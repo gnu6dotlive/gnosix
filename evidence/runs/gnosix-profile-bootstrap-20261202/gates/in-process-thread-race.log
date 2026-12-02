@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/in_gnu_os_desktop_profiles-334b60532e05573f)
+
+running 2 tests
+test authority_tests::concurrent_initial_provisioners_commit_once_and_report_existing_state ... ok
+test authority_tests::concurrent_initial_provisioners_with_divergent_plans_fail_closed ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 83 filtered out; finished in 0.00s
+

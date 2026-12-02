@@ -1,0 +1,49 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/gnosix_application_launch-2ad9f6a9daa7d802)
+
+running 36 tests
+test execution::tests::completed_job_is_not_mistaken_for_manager_transport_failure ... ok
+test execution::tests::execution_names_are_bounded_unique_and_not_application_labels ... ok
+test execution::tests::invalid_encoding_fails_before_contacting_the_manager ... ok
+test execution::tests::transient_contract_is_exact_and_cannot_expand_arguments ... ok
+test tests::a_dbus_activatable_entry_without_exec_refuses_rather_than_falling_back ... ok
+test tests::a_built_argv_with_no_program_is_refused_rather_than_launched ... ok
+test tests::a_hidden_entry_is_not_presentable_for_a_product_surface ... ok
+test tests::a_desktop_action_runs_its_own_exec_against_the_same_generation ... ok
+test tests::a_missing_try_exec_refuses_an_otherwise_valid_entry ... ok
+test tests::a_launchable_entry_produces_a_launched_receipt ... ok
+test tests::a_reference_from_an_older_catalog_generation_is_refused ... ok
+test tests::a_no_display_entry_is_not_presentable ... ok
+test tests::a_shell_metacharacter_in_exec_is_literal_text_and_never_a_command_boundary ... ok
+test tests::a_refused_launch_produces_a_receipt_that_does_not_claim_a_launch ... ok
+test tests::a_required_file_field_code_is_dropped_rather_than_filled_with_an_invention ... ok
+test tests::a_present_try_exec_allows_the_launch ... ok
+test tests::a_single_file_field_code_inlines_into_its_token ... ok
+test tests::a_percent_literal_is_preserved ... ok
+test tests::a_terminal_entry_is_refused_when_no_terminal_is_configured ... ok
+test tests::a_spawn_failure_is_reported_as_a_failure_not_a_launch ... ok
+test tests::a_terminal_entry_wraps_the_argv_in_the_configured_terminal ... ok
+test tests::an_entry_with_neither_exec_nor_dbus_activation_is_filtered_by_the_catalog ... ok
+test tests::an_unknown_entry_is_refused_rather_than_launched ... ok
+test tests::the_parser_still_rejects_an_unsupported_field_code_at_catalog_time ... ok
+test tests::multiple_files_expand_into_separate_arguments ... ok
+test tests::exec_quoting_is_honoured_without_shell_interpretation ... ok
+test tests::an_action_receipt_names_the_action_and_a_plain_one_is_unchanged ... ok
+test tests::an_action_the_catalog_did_not_honour_is_refused_not_approximated ... ok
+test tests::policy_and_stale_generation_never_invoke_executor ... ok
+test tests::the_icon_and_name_field_codes_expand ... ok
+test tests::resolution_is_deterministic_for_an_unchanged_catalog ... ok
+test tests::the_reference_exposes_the_generation_it_is_bound_to ... ok
+test tests::url_field_codes_are_dropped_when_only_files_were_supplied ... ok
+test tests::urls_expand_and_are_reported_separately_from_files ... ok
+test tests::typed_execution_failure_is_not_a_policy_refusal_or_success ... ok
+test tests::validated_plan_is_forwarded_once_with_exact_program_arguments_and_owner ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests examples/lifetime_probe.rs (/mnt/sandbox/builds/cargo/debug/examples/lifetime_probe-f89fa39af13af5f7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

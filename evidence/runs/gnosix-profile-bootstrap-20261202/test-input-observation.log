@@ -1,0 +1,66 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/gnosix_input_observation-95fdc456715cd7d2)
+
+running 4 tests
+test resync_snapshot::tests::incomplete_unknown_duplicate_or_wrong_schema_snapshot_fails_closed ... ok
+test resync_snapshot::tests::pressed_pointer_button_or_active_gesture_is_active ... ok
+test resync_snapshot::tests::pressed_key_or_modifier_is_active ... ok
+test resync_snapshot::tests::complete_known_empty_snapshot_is_the_only_all_released_state ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/complete_producer.rs (/mnt/sandbox/builds/cargo/debug/deps/complete_producer-fb3f53ed97d8ed13)
+
+running 2 tests
+test complete_producer_stream_faults_poison_pending_tap_before_release ... ok
+test complete_cpp_producer_traces_reach_the_real_super_arbiter ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/producer_claims.rs (/mnt/sandbox/builds/cargo/debug/deps/producer_claims-4949cb3139c55ee8)
+
+running 2 tests
+test compositor_owned_pointer_gesture_can_begin_without_button_participation ... ok
+test binding_claim_on_super_itself_precedes_release_and_suppresses_tap ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/producer_generation.rs (/mnt/sandbox/builds/cargo/debug/deps/producer_generation-7e329370183c42b8)
+
+running 7 tests
+test invalidation_cannot_reuse_skip_or_overflow_generation ... ok
+test ordinary_input_cannot_advance_or_skip_generation ... ok
+test late_old_generation_input_cannot_complete_a_new_generation_tap ... ok
+test invalidation_requires_new_generation_and_complete_snapshot_before_rearm ... ok
+test stale_or_future_snapshot_cannot_change_generation ... ok
+test record_gap_duplicate_wrong_instance_remain_fail_closed ... ok
+test projection_serialization_preserves_explicit_generation_and_records ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/record_v1_replay.rs (/mnt/sandbox/builds/cargo/debug/deps/record_v1_replay-3c2a43b2a058a101)
+
+running 9 tests
+test an_event_sequence_gap_invalidates_the_stream_without_a_tap ... ok
+test pointer_gesture_claim_after_super_suppresses_tap_without_motion_records ... ok
+test duplicate_event_sequence_and_wrong_compositor_poison_pending_gesture ... ok
+test gesture_sequence_ids_cannot_be_reused_after_completion ... ok
+test transparent_or_failed_binding_claim_still_consumes_super_tap ... ok
+test late_binding_outcome_does_not_invent_a_second_key_press ... ok
+test cancellation_or_device_removal_requires_a_fresh_all_released_boundary ... ok
+test subscription_while_super_is_held_cannot_reinterpret_release_as_tap ... ok
+test versioned_record_traces_replay_through_the_qualified_super_arbiter ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resync_adapter.rs (/mnt/sandbox/builds/cargo/debug/deps/resync_adapter-9fc789838dfd7193)
+
+running 5 tests
+test active_snapshot_cannot_rearm_and_bad_order_or_instance_poison_the_stream ... ok
+test old_generation_snapshot_never_rearms_after_invalidation ... ok
+test previous_generation_cannot_rearm_after_explicit_state_invalidation ... ok
+test resume_unknown_then_authoritative_neutral_snapshot_rearms_only_new_gestures ... ok
+test compiled_cpp_inventory_helper_output_replays_without_uncertain_taps ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

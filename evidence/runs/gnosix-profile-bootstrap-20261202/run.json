@@ -1,0 +1,52 @@
+{
+  "run_id": "gnosix-profile-bootstrap-20261202",
+  "timestamp": "2026-12-02T23:53:07Z",
+  "workstream": "DEFAULT-PROFILE-BOOTSTRAP",
+  "result": "PASS",
+  "base_commit": "66d801b",
+  "repository_checks": {
+    "profile": "ci",
+    "overall": "PASS",
+    "passed": 38,
+    "total": 38,
+    "duration_ms": 4644,
+    "summary": "summary.json",
+    "provenance": "provenance.json"
+  },
+  "gates": [
+    {
+      "name": "concurrent_initial_provisioners_commit_once_and_report_existing_state",
+      "kind": "ten threads held at the commit boundary",
+      "command": "cargo test -p in-gnu-os-desktop-profiles concurrent_initial_provisioners",
+      "log": "gates/in-process-thread-race.log",
+      "sha256": "1700cea43d44d6d27068c30f8b3926acff29a32bef5d6b4c2c2b4035d41ea449",
+      "result": "PASS",
+      "red_against_unfixed_code": true
+    },
+    {
+      "name": "concurrent_first_boot_processes_commit_once_across_processes",
+      "kind": "ten real processes held at the same boundary",
+      "command": "cargo test -p in-gnu-os-desktop-profiles concurrent_first_boot_processes",
+      "log": "gates/multi-process-race.log",
+      "sha256": "d5c9a2ad06d385ad86cc900d55b6c153ee5eded2b1e0a8390d20bdb7c87beb62",
+      "result": "PASS",
+      "red_against_unfixed_code": true
+    },
+    {
+      "name": "crash_between_candidate_write_and_install_leaves_a_provisionable_store",
+      "kind": "SIGKILL between candidate write and atomic install",
+      "command": "cargo test -p in-gnu-os-desktop-profiles crash_between_candidate",
+      "log": "gates/crash-between-candidate-and-install.log",
+      "sha256": "b72be5a50451f065ebba659bd9688cd2bd58904a6457dbe87fa142989b2cfb02",
+      "result": "PASS",
+      "red_against_unfixed_code": true
+    }
+  ],
+  "defects_found": [
+    "lost initial-commit race surfaced ProfileStoreError::StaleVersion to the losing first-boot caller",
+    "a candidate written but never installed left the store Unrecoverable with no previous generation",
+    "ensure_initialized failed with EEXIST on the marker a crashed attempt had already written"
+  ],
+  "claim": "SOURCE-QUALIFIED",
+  "carry_over": "Phase 3 scene handshake (gnos-ux-scene projection on an empty environment) is not proven and is not claimed."
+}
