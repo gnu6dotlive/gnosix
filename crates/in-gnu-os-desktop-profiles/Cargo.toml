@@ -20,6 +20,9 @@ thiserror = "1.0"
 [features]
 r12-production-writer = []
 r12-production-provisioner = []
+# Compile-time gate for the repository's crash-consistency and multi-process
+# concurrency gates. No production build enables it.
+test-hooks = []
 
 [[example]]
 name = "private_fixture_profile"

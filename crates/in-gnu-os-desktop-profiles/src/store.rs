@@ -352,7 +352,15 @@ impl DesktopProfileStore {
                         })
                     }
                     CandidateRead::Invalid(_, _) => Ok(ProfileLoadOutcome::Unrecoverable { issue }),
-                    CandidateRead::Missing if !has_pending && !issue.initialized_marker => {
+                    // A candidate that exists without a current or previous
+                    // generation is a commit that was written but never
+                    // installed: process death between the candidate write and
+                    // the atomic rename. Nothing durable was committed, so the
+                    // store is still absent and the next caller may provision
+                    // it. The abandoned candidate is discarded by the next
+                    // commit while it holds the store lock.
+                    CandidateRead::Missing if has_pending => Ok(ProfileLoadOutcome::Absent),
+                    CandidateRead::Missing if !issue.initialized_marker => {
                         Ok(ProfileLoadOutcome::Absent)
                     }
                     CandidateRead::Missing => Ok(ProfileLoadOutcome::Unrecoverable { issue }),
@@ -468,13 +476,21 @@ impl DesktopProfileStore {
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
         set_private_file_mode(&mut options);
-        let mut file = options
-            .open(&path)
-            .map_err(|source| ProfileStoreError::Io {
-                operation: "create initialized marker",
-                path: path.clone(),
-                source,
-            })?;
+        let mut file = match options.open(&path) {
+            Ok(file) => file,
+            // The marker outlives a commit that died before installing its
+            // candidate. Re-initialising an already-marked store is a no-op,
+            // not an error: the marker records that the store was initialised,
+            // not that a document was committed.
+            Err(source) if source.kind() == io::ErrorKind::AlreadyExists => return Ok(()),
+            Err(source) => {
+                return Err(ProfileStoreError::Io {
+                    operation: "create initialized marker",
+                    path: path.clone(),
+                    source,
+                })
+            }
+        };
         file.write_all(b"gnosix-desktop-profile-document-v1\n")
             .and_then(|_| file.sync_all())
             .map_err(|source| ProfileStoreError::Io {
@@ -538,12 +554,24 @@ impl DesktopProfileStore {
             }
         };
 
+        // Any candidate still present belongs to a commit that died before
+        // installing it: the store lock is held, so no live writer owns one.
+        // Discarding them keeps a crash from accumulating scratch files and
+        // keeps the directory honest for the next load.
+        for name in self.pending_candidates()? {
+            remove_file_if_exists(
+                &self.directory.join(name),
+                "discard abandoned profile candidate",
+            )?;
+        }
         if !current_exists {
             self.ensure_initialized()?;
         }
         let bytes =
             serde_json::to_vec_pretty(document).map_err(|_| ProfileStoreError::Serialization)?;
         let pending = self.write_pending(&bytes)?;
+        #[cfg(any(test, feature = "test-hooks"))]
+        crate::test_hooks::after_pending_write(&pending);
         if current_exists {
             let previous_path = self.previous_path();
             remove_file_if_exists(&previous_path, "remove older profile generation")?;

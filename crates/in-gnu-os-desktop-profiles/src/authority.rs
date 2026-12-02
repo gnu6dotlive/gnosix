@@ -429,34 +429,93 @@ fn initial_profile_document(
     Ok(document)
 }
 
+/// Reads the store and reports whether the approved initial document is already
+/// installed.
+///
+/// `Ok(None)` means the store is absent and may be provisioned. A current
+/// document equal to the approved plan is already provisioned; any other
+/// current document is divergent and must fail closed, because provisioning
+/// never overwrites an existing profile.
+#[cfg(any(test, feature = "r12-production-provisioner"))]
+fn existing_initial_profile(
+    store: &DesktopProfileStore,
+    expected_document: &DesktopProfileDocument,
+) -> Result<Option<InitialProfileProvisionReceipt>, InitialProfileProvisionError> {
+    match store.load()? {
+        ProfileLoadOutcome::Absent => Ok(None),
+        ProfileLoadOutcome::Current { document, version } if document == *expected_document => {
+            Ok(Some(InitialProfileProvisionReceipt {
+                status: InitialProfileProvisionStatus::AlreadyProvisioned,
+                version,
+            }))
+        }
+        ProfileLoadOutcome::Current { document, .. } => {
+            Err(InitialProfileProvisionError::DivergentExistingState {
+                revision: document.revision,
+            })
+        }
+        ProfileLoadOutcome::Recoverable { issue, .. }
+        | ProfileLoadOutcome::Unrecoverable { issue } => {
+            Err(InitialProfileProvisionError::RecoveryRequired(issue))
+        }
+    }
+}
+
 #[cfg(any(test, feature = "r12-production-provisioner"))]
 pub fn provision_initial_profile(
     store: &DesktopProfileStore,
     plan: &InitialProfileProvisionPlan,
 ) -> Result<InitialProfileProvisionReceipt, InitialProfileProvisionError> {
+    provision_initial_profile_inner(store, plan, || {})
+}
+
+/// Provisioning with an explicit pause between observing the store absent and
+/// attempting the initial commit.
+///
+/// This exists so the concurrency gate can hold every caller at the exact
+/// point where the initial-commit race is decided. It is compiled only for the
+/// repository's own tests and for the `test-hooks` feature; no production
+/// build enables it, and it cannot be reached through the public API otherwise.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn provision_initial_profile_with_hook<F: FnOnce()>(
+    store: &DesktopProfileStore,
+    plan: &InitialProfileProvisionPlan,
+    before_initial_commit: F,
+) -> Result<InitialProfileProvisionReceipt, InitialProfileProvisionError> {
+    provision_initial_profile_inner(store, plan, before_initial_commit)
+}
+
+#[cfg(any(test, feature = "r12-production-provisioner"))]
+fn provision_initial_profile_inner<F: FnOnce()>(
+    store: &DesktopProfileStore,
+    plan: &InitialProfileProvisionPlan,
+    before_initial_commit: F,
+) -> Result<InitialProfileProvisionReceipt, InitialProfileProvisionError> {
     let expected_document = initial_profile_document(plan)?;
-    match store.load()? {
-        ProfileLoadOutcome::Absent => {}
-        ProfileLoadOutcome::Current { document, version } => {
-            if document == expected_document {
-                return Ok(InitialProfileProvisionReceipt {
-                    status: InitialProfileProvisionStatus::AlreadyProvisioned,
-                    version,
-                });
-            }
-            return Err(InitialProfileProvisionError::DivergentExistingState {
-                revision: document.revision,
-            });
-        }
-        ProfileLoadOutcome::Recoverable { issue, .. }
-        | ProfileLoadOutcome::Unrecoverable { issue } => {
-            return Err(InitialProfileProvisionError::RecoveryRequired(issue));
-        }
+    if let Some(receipt) = existing_initial_profile(store, &expected_document)? {
+        return Ok(receipt);
     }
 
-    let commit = store
+    before_initial_commit();
+
+    let commit = match store
         .open_writer()
-        .commit(&ProfileVersion::Absent, &expected_document)?;
+        .commit(&ProfileVersion::Absent, &expected_document)
+    {
+        Ok(commit) => commit,
+        // A concurrent first-boot caller committed first. When that caller
+        // installed the same approved document, provisioning is complete and
+        // this caller reports the existing state instead of surfacing a CAS
+        // failure that is not an error at the product level. Any other winner
+        // is a divergent store and still fails closed.
+        Err(lost @ ProfileStoreError::StaleVersion { .. }) => {
+            return match existing_initial_profile(store, &expected_document)? {
+                Some(receipt) => Ok(receipt),
+                None => Err(lost.into()),
+            };
+        }
+        Err(other) => return Err(other.into()),
+    };
     let verified = match store.load_for_identity()? {
         ProfileLoadOutcome::Current { document, version } => {
             document == expected_document && version == commit.version

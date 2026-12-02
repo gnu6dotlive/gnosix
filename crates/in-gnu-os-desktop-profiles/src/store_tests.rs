@@ -14,6 +14,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Barrier};
+use std::time::{Duration, Instant};
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(1);
 
@@ -997,4 +998,98 @@ fn legacy_v1_cannot_smuggle_donor11_fields_under_the_old_schema_number() {
             }
         }
     ));
+}
+
+/// The crash window the workstream specification names: the candidate has been
+/// written and synced, and the process dies before the atomic install.
+///
+/// The helper is killed with SIGKILL while it holds the store lock, so the
+/// kernel releases the lock and the candidate survives on disk. A store with no
+/// committed generation must still be provisionable afterwards: nothing durable
+/// happened, so the crash is not a data loss and must not demand manual
+/// recovery.
+#[test]
+fn crash_between_candidate_write_and_install_leaves_a_provisionable_store() {
+    let temp = TempDir::new("gnosix-r12-profile-store-crash");
+    let store = store(&temp);
+    let marker = temp.0.join("crash-marker");
+
+    let mut child = std::process::Command::new(std::env::current_exe().expect("test binary"))
+        .args([
+            "--exact",
+            "store::tests::crash_helper_writes_candidate_then_blocks",
+            "--ignored",
+        ])
+        .env("GNOSIX_TEST_CRASH_STORE", &temp.0)
+        .env("GNOSIX_TEST_CRASH_MARKER", &marker)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("spawn crash helper");
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !marker.exists() {
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("crash helper never reached the candidate window");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    child.kill().expect("kill the helper inside the window");
+    let status = child.wait().expect("reap the killed helper");
+    assert!(!status.success(), "the helper must not survive the kill");
+
+    assert_eq!(
+        store.pending_candidates().expect("read candidates").len(),
+        1,
+        "the killed commit must leave exactly one candidate behind"
+    );
+
+    assert!(
+        matches!(
+            store.load().expect("load after crash"),
+            ProfileLoadOutcome::Absent
+        ),
+        "a candidate that was never installed is not a committed generation"
+    );
+
+    let receipt = store
+        .open_writer()
+        .commit(&ProfileVersion::Absent, &profile_document(1))
+        .expect("provision after a crashed first commit");
+    assert_eq!(receipt.version.revision(), Some(1));
+    assert!(
+        store
+            .pending_candidates()
+            .expect("read candidates")
+            .is_empty(),
+        "the abandoned candidate must be discarded by the next commit"
+    );
+    assert!(matches!(
+        store.load().expect("load after recovery"),
+        ProfileLoadOutcome::Current { document, .. } if document.revision == 1
+    ));
+}
+
+/// Child half of the crash gate. It is configured through the environment
+/// because it runs in its own process; the supervisor kills it in the window.
+#[test]
+#[ignore = "child process of crash_between_candidate_write_and_install_leaves_a_provisionable_store"]
+fn crash_helper_writes_candidate_then_blocks() {
+    let dir =
+        PathBuf::from(std::env::var("GNOSIX_TEST_CRASH_STORE").expect("crash store directory"));
+    let marker = PathBuf::from(std::env::var("GNOSIX_TEST_CRASH_MARKER").expect("crash marker"));
+    let store = DesktopProfileStore::new(
+        dir.join("profiles"),
+        FilesystemOutputIdentityStore::new(dir.join("identity")),
+    );
+    crate::test_hooks::set_crash_after_pending_write(Some(crate::test_hooks::CrashPoint {
+        marker,
+    }));
+    let _ = store
+        .open_writer()
+        .commit(&ProfileVersion::Absent, &profile_document(1));
+    panic!("the crash hook must be killed before the commit can complete");
 }
