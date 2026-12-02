@@ -24,9 +24,11 @@ A retained private receipt digest proves continuity with preserved engineering p
 
 ## Profile store and bounded live write
 
-**Claim:** the profile store/projection contract is source-qualified; an authenticated Bar-edge write/CAS/restart/restore path was live-qualified on an isolated selected profile. Default personal-profile provisioning is not public or claimed.
+**Claim:** the profile store/projection contract is source-qualified; an authenticated Bar-edge write/CAS/restart/restore path was live-qualified on an isolated selected profile. First-boot provisioning of the default Personal profile is source-qualified: idempotent, race-safe across concurrent callers, and crash-consistent across a kill between the candidate write and the atomic install. It has not been observed in a live session.
 
 **Store implementation:** `2151d272fad815ce77a9db179e4afe0dbb433fdd`. **Retained private provenance:** store receipt `sha256:646344ca3386e2e37cd2fcd11f6f1a5c9e571b788057dbc41d81be99cbf25237`; isolated live-write receipt `sha256:41bac5f4d81666fdf84666af0bb2761c27c8cd1186e2f7aa82448f61b7e03387`.
+
+**Provisioning evidence:** `c8f3bcf`, `evidence/runs/gnosix-profile-bootstrap-20261202/run.json` (repository checks 38/38, three gates observed red before green).
 
 ## Typed workspace activation
 

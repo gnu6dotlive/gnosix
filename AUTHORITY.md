@@ -28,7 +28,7 @@ The selected activation lifecycle is lazy-start/session-resident and has been qu
 ## Still separate or open
 
 - Whole-product release acceptance and end-user accessibility review.
-- Default personal-profile provisioning/selection for ordinary daily use.
+- Live-session deployment of default personal-profile provisioning, and profile selection for ordinary daily use.
 - Broader Settings/provider mutation capabilities beyond individually admitted operations.
 - Production `gnoshow` integration/control boundaries.
 - Any global keybinding/input producer backend beyond the currently qualified bounded observation/research scopes.

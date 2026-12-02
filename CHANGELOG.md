@@ -48,3 +48,7 @@ Rust and GPUI, in daily use by its author. Experimental; see
 - Tabler Icons, stroked natively.
 - One text editor for every field, by grapheme, with input methods.
 - The scene split into modules (a proven pure move).
+- First boot provisions the ratified default Personal profile without manual
+  seeding: concurrent callers converge on one profile, and a crash between the
+  candidate write and the atomic install leaves the store provisionable rather
+  than requiring recovery.

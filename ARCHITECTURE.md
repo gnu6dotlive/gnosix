@@ -35,7 +35,7 @@ Historical standalone probes and labs remain qualification tools. Their existenc
 
 `in-gnu-os-desktop-profiles` owns the bounded profile document/store contract. Profile CAS, recovery, revisioning, and cross-validation are separate from presentation. `gnos.ux` consumes effective projections and does not receive raw profile-writer authority.
 
-Current live profile-write evidence is bounded to an authenticated isolated profile qualification. Default personal-profile provisioning remains a separate product/deployment obligation.
+Current live profile-write evidence is bounded to an authenticated isolated profile qualification. First-boot provisioning of the default Personal profile is source-qualified by hermetic gates; deploying it in a live session remains a product/deployment obligation.
 
 ## Activation and lifecycle
 
