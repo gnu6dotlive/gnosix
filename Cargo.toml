@@ -31,6 +31,7 @@ members = ["crates/gnos-ux-surface","crates/gnos-ux-gpui","crates/gnos-ux-sdk","
     "crates/gnos-utilities",
     "crates/gnos-clock",
     "crates/gnos-notifications",
+    "crates/gnos-tray-watcher",
     "crates/gnos-lock",
     "crates/gnos-i18n",
     "crates/gnos-icons",

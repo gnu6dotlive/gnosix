@@ -928,6 +928,9 @@ impl SceneHost {
             cx.notify();
         });
         let tray_subscription = if product_mode {
+            // TRAY-02: the watcher the host registers with, unless another
+            // serves already.
+            crate::product_tray_watcher::ensure_watcher();
             let session = crate::product_tray::TraySession::shared(cx);
             product_runtime.set_tray(session.read(cx).snapshot().clone());
             Some(cx.observe(&session, |this, session, cx| {
