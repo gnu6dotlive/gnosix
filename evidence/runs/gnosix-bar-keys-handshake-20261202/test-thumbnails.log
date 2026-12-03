@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/gnos_thumbnails-dc3ab049b9c91442)
+
+running 8 tests
+test policy::tests::a_star_covers_a_prefix_and_only_a_prefix ... ok
+test policy::tests::the_default_list_excludes_what_is_installed_here ... ok
+test policy::tests::the_initial_class_counts_too ... ok
+test scale::tests::a_pixel_is_the_mean_of_what_it_covers ... ok
+test scale::tests::an_opaque_format_comes_out_opaque_and_the_stride_is_honoured ... ok
+test scale::tests::the_miniature_keeps_the_window_shape_inside_its_box ... ok
+test scale::tests::nonsense_is_refused_not_read_past ... ok
+test policy::tests::an_entry_names_its_class_whatever_the_case ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/gnos-thumbnails-probe.rs (/mnt/sandbox/builds/cargo/debug/deps/gnos_thumbnails_probe-9b04622a865aafcf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

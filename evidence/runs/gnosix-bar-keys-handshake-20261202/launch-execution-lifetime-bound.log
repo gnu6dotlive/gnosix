@@ -1,0 +1,1 @@
+production executes only validated plans through the fixed transient-service backend; no product properties or direct fallback

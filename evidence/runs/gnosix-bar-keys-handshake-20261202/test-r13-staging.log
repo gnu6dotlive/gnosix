@@ -1,0 +1,12 @@
+test_build_failure_cannot_be_reported_as_pass (__main__.StagingContract.test_build_failure_cannot_be_reported_as_pass) ... ok
+test_default_mode_retains_build_both (__main__.StagingContract.test_default_mode_retains_build_both) ... ok
+test_frozen_mode_builds_caller_and_preserves_exact_authority (__main__.StagingContract.test_frozen_mode_builds_caller_and_preserves_exact_authority) ... ok
+test_invalid_artifacts_fail_before_build (__main__.StagingContract.test_invalid_artifacts_fail_before_build) ... ok
+test_invalid_pin_fails_before_build (__main__.StagingContract.test_invalid_pin_fails_before_build) ... ok
+test_production_pin_and_consumers (__main__.StagingContract.test_production_pin_and_consumers) ... ok
+test_snapshot_survives_supplied_path_change_during_build (__main__.StagingContract.test_snapshot_survives_supplied_path_change_during_build) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.214s
+
+OK
