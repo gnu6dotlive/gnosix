@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "outputs": [
+    {
+      "output": "HDMI-A-1",
+      "description": "LG Electronics LG QHD 005KMHWY2601",
+      "mode": {
+        "width": 2560,
+        "height": 1440,
+        "refresh_mhz": 74960
+      },
+      "x": 10,
+      "y": 590,
+      "scale": 1.0,
+      "transform": 3
+    },
+    {
+      "output": "DP-2",
+      "description": "Acer Technologies ED320QR S TJNAA0033W01",
+      "mode": {
+        "width": 1920,
+        "height": 1080,
+        "refresh_mhz": 164920
+      },
+      "x": 1450,
+      "y": 1330,
+      "scale": 1.0,
+      "transform": 3
+    }
+  ]
+}

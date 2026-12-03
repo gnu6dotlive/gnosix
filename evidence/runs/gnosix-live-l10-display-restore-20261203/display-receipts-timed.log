@@ -1,0 +1,23 @@
+Dec 03 13:51:52.084273 GNOS_UX_DISPLAY_RESTORE state=no_layout
+Dec 03 13:53:30.193649 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 13:53:30.267508 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+Dec 03 13:53:35.961813 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 13:53:36.005766 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+Dec 03 13:53:36.553712 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 13:53:36.571618 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+Dec 03 13:53:37.039656 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 13:53:37.057519 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+Dec 03 13:53:45.881968 GNOS_UX_SETTINGS_LIVE display=kept written=Ok(())
+Dec 03 13:55:33.137403 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 13:55:33.153254 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+Dec 03 13:55:44.891666 GNOS_UX_SETTINGS_LIVE display=kept written=Ok(())
+Dec 03 13:56:02.728408 GNOS_UX_DISPLAY_RESTORE state=applied kept=2 applied=1 unchanged=1 absent=0 ambiguous=0 failed=0
+Dec 03 13:56:22.619813 GNOS_UX_DISPLAY_RESTORE state=applied kept=2 applied=0 unchanged=2 absent=0 ambiguous=0 failed=0
+Dec 03 13:56:44.352399 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 13:56:44.367512 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+Dec 03 13:56:45.118523 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 13:56:45.134720 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+Dec 03 13:56:45.850378 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 13:56:45.858862 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+Dec 03 13:56:47.856738 GNOS_UX_SETTINGS_LIVE display=kept written=Ok(())
+Dec 03 13:56:59.906744 GNOS_UX_DISPLAY_RESTORE state=applied kept=2 applied=1 unchanged=1 absent=0 ambiguous=0 failed=0
