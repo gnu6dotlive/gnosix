@@ -1,0 +1,6 @@
+--- /home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/.ci-cache/live-20261202/profiles-unit-before.txt	2026-12-02 21:56:21.569575918 -0500
++++ /home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/.ci-cache/live-20261202/profiles-unit-after.txt	2026-12-02 22:15:57.511913488 -0500
+@@ -1,2 +1,2 @@
+-ExecStart={ path=/home/tension_atoi/.local/lib/gnosix/in-gnu-os-profiled ; argv[]=/home/tension_atoi/.local/lib/gnosix/in-gnu-os-profiled --profile-directory ${GNOSIX_PROFILE_DIRECTORY} --identity-directory ${GNOSIX_IDENTITY_DIRECTORY} --profile-id ${GNOSIX_SELECTED_PROFILE_ID} ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
++ExecStart={ path=/home/tension_atoi/.local/lib/gnosix/in-gnu-os-profiled ; argv[]=/home/tension_atoi/.local/lib/gnosix/in-gnu-os-profiled --profile-directory ${GNOSIX_PROFILE_DIRECTORY} --identity-directory ${GNOSIX_IDENTITY_DIRECTORY} --profile-id ${GNOSIX_SELECTED_PROFILE_ID} ; ignore_errors=no ; start_time=[Wed 2026-12-02 22:15:55 EST] ; stop_time=[n/a] ; pid=1650800 ; code=(null) ; status=0/0 }
+ EnvironmentFiles=/home/tension_atoi/.config/gnosix/profile-authority.env (ignore_errors=no)

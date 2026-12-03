@@ -1,0 +1,64 @@
+GNOS_UX_BAR_KEYS state=start module=Workspaces
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=stop
+GNOS_UX_BAR_KEYS state=start module=Workspaces
+GNOS_UX_BAR_KEYS state=stop
+GNOS_UX_BAR_KEYS state=start module=Workspaces
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+GNOS_UX_BAR_KEYS state=use module=StatusIcons done=true
+GNOS_UX_BAR_KEYS state=stop
+GNOS_UX_BAR_KEYS state=start module=Workspaces
+GNOS_UX_BAR_KEYS state=stop
+GNOS_UX_BAR_KEYS state=start module=Workspaces
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=focus module=Workspaces
+GNOS_UX_BAR_KEYS state=focus module=Workspaces
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+GNOS_UX_BAR_KEYS state=focus module=Power
+GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=focus module=Workspaces
+GNOS_UX_BAR_KEYS state=use module=Workspaces done=true
+GNOS_UX_BAR_KEYS state=stop
+GNOS_UX_BAR_KEYS state=start module=Workspaces
+GNOS_UX_BAR_KEYS state=stop
+GNOS_UX_BAR_KEYS state=start module=Workspaces
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=move module=Clock dir=1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=focus module=Workspaces
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=focus module=Workspaces
+GNOS_UX_BAR_KEYS state=move module=Workspaces dir=1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+GNOS_UX_BAR_KEYS state=move module=StatusIcons dir=-1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=move module=StatusIcons dir=1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=focus module=Power
+GNOS_UX_BAR_KEYS state=focus module=Power
+GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=move module=Clock dir=-1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=move module=Clock dir=1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=move module=Clock dir=-1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+GNOS_UX_BAR_KEYS state=focus module=Clock
+GNOS_UX_BAR_KEYS state=move module=Clock dir=-1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=move module=Clock dir=1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=move module=Clock dir=-1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=move module=Clock dir=1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=move module=Clock dir=-1 outcome=NO_CLIENT
+GNOS_UX_BAR_KEYS state=stop
+GNOS_UX_BAR_KEYS state=start module=Workspaces
+GNOS_UX_BAR_KEYS state=stop
+GNOS_UX_BAR_KEYS state=start module=Workspaces
+GNOS_UX_BAR_KEYS state=stop

@@ -1,0 +1,16 @@
+/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/.ci-cache/live-20261202/store/identity:
+total 12
+drwxr-xr-x 1 tension_atoi tension_atoi 218 Dec  2 21:59 .
+drwxr-xr-x 1 tension_atoi tension_atoi  32 Dec  2 21:59 ..
+-rw------- 1 tension_atoi tension_atoi  35 Dec  2 21:59 output-identities-v1.initialized
+-rw------- 1 tension_atoi tension_atoi   2 Dec  2 21:59 output-identities-v1.issued
+-rw------- 1 tension_atoi tension_atoi 254 Dec  2 21:59 output-identities-v1.json
+-rw------- 1 tension_atoi tension_atoi   0 Dec  2 21:59 output-identities-v1.lock
+
+/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/.ci-cache/live-20261202/store/profiles:
+total 8
+drwx------ 1 tension_atoi tension_atoi 158 Dec  2 21:59 .
+drwxr-xr-x 1 tension_atoi tension_atoi  32 Dec  2 21:59 ..
+-rw------- 1 tension_atoi tension_atoi  35 Dec  2 21:59 desktop-profiles-v1.initialized
+-rw------- 1 tension_atoi tension_atoi 482 Dec  2 21:59 desktop-profiles-v1.json
+-rw------- 1 tension_atoi tension_atoi   0 Dec  2 21:59 desktop-profiles-v1.lock

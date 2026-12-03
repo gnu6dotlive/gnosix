@@ -1,0 +1,34 @@
+{
+  "schema_version": 5,
+  "revision": 1,
+  "profiles": [
+    {
+      "id": [
+        201,
+        120,
+        117,
+        59,
+        108,
+        239,
+        59,
+        38,
+        208,
+        93,
+        191,
+        182,
+        146,
+        130,
+        91,
+        46
+      ],
+      "name": "Personal",
+      "preferences": {
+        "visual": {},
+        "motion": {},
+        "accessibility": {},
+        "bar": {}
+      }
+    }
+  ],
+  "output_profile_selections": []
+}

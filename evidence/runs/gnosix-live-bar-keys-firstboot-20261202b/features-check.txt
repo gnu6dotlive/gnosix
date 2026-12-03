@@ -1,0 +1,3 @@
+gnos_ux_profile_client 1191
+gnos_ux_activation_client 934
+gnos_ux_indicator_client 1427
