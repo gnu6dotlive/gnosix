@@ -1,0 +1,11 @@
+[package]
+name = "gnosix-keyboard-input"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+
+# Repository-hermetic: no Wayland, no GPUI. The profile authority depends on
+# it, and that authority's checks run on the CI runner.
+[dependencies]
+in-gnu-os-desktop-profiles = { path = "../in-gnu-os-desktop-profiles" }

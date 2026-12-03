@@ -107,6 +107,9 @@ pub const CLIPPY_TARGETS: &[(&str, &[&str])] = &[
         "clippy-desktop-profiles",
         &["-p", "in-gnu-os-desktop-profiles"],
     ),
+    // GNOSIX-INPUT-02: the keyboard executor the profile authority calls.
+    // Hermetic on purpose, so the runner checks it too.
+    ("clippy-keyboard-input", &["-p", "gnosix-keyboard-input"]),
     // The qualification tool itself, at the same strictness. "It is only
     // tooling" is precisely the reasoning that lets a harness rot, and this
     // crate is now the thing every other gate is read through.
@@ -208,6 +211,7 @@ pub const TEST_TARGETS: &[(&str, &[&str])] = &[
         "test-desktop-profiles",
         &["-p", "in-gnu-os-desktop-profiles", "--lib"],
     ),
+    ("test-keyboard-input", &["-p", "gnosix-keyboard-input"]),
     ("test-hyprland", &["-p", "gnosix-hyprland", "--lib"]),
     ("test-thumbnails", &["-p", "gnos-thumbnails"]),
     ("test-text", &["-p", "gnos-text"]),

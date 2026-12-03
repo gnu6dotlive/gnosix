@@ -7,6 +7,7 @@ members = ["crates/gnos-ux-surface","crates/gnos-ux-gpui","crates/gnos-ux-sdk","
     "crates/gnosix-activation-protocol",
     "crates/gnosix-desktop-model",
     "crates/gnosix-hyprland",
+    "crates/gnosix-keyboard-input",
     "crates/gnos-thumbnails",
     "crates/in-gnu-os-output-identity",
     "crates/in-gnu-os-output-identity-projection",

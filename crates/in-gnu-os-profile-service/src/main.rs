@@ -1,5 +1,10 @@
+use gnosix_keyboard_input::{
+    HyprlandKeyboardInputIo, KeyboardInputIo, KeyboardInputSettingsExecutor, KeyboardNameValidator,
+    KeyboardReconcileOutcome, XkbCliValidator,
+};
 use in_gnu_os_desktop_profiles::{
-    DesktopProfileId, DesktopProfileSeed, DesktopProfileStore, bar_writer::BarProfileWriter,
+    DesktopProfileId, DesktopProfileSeed, DesktopProfileStore, KeyboardPreference,
+    ProfileLoadOutcome, bar_writer::BarProfileWriter,
 };
 use in_gnu_os_output_identity::{FilesystemOutputIdentityStore, OutputIdentityStore};
 use std::path::PathBuf;
@@ -11,6 +16,7 @@ fn run() -> Result<(), String> {
     let store = DesktopProfileStore::new(profiles, identity_store.clone());
 
     first_boot(&store, &identity_store, profile_id)?;
+    let keyboard = durable_keyboard(&store, profile_id);
 
     let writer = BarProfileWriter::new(store, profile_id, *uuid::Uuid::new_v4().as_bytes());
     writer
@@ -22,9 +28,93 @@ fn run() -> Result<(), String> {
     ])
     .map_err(|e| e.to_string())?;
     let _connection = in_gnu_os_profile_service::serve(writer).map_err(|e| e.to_string())?;
+    // The Bar is served first; the keyboard is reconciled once, after.
+    let io = HyprlandKeyboardInputIo::from_env();
+    println!(
+        "{}",
+        reconcile_keyboard(
+            keyboard,
+            io.as_ref().map(|io| io as &dyn KeyboardInputIo),
+            &XkbCliValidator,
+        )
+    );
     // Blocking signal iterator; no perpetual polling loop or compositor dependency.
     let _ = signals.forever().next();
     Ok(())
+}
+
+/// The deployed profile's durable keyboard preference. `Ok(None)`: the
+/// profile has no keyboard override.
+fn durable_keyboard(
+    store: &DesktopProfileStore,
+    profile_id: DesktopProfileId,
+) -> Result<Option<KeyboardPreference>, String> {
+    match store.load().map_err(|e| e.to_string())? {
+        ProfileLoadOutcome::Current { document, .. } => Ok(document
+            .profiles
+            .into_iter()
+            .find(|profile| profile.id == profile_id)
+            .and_then(|profile| profile.preferences.keyboard)),
+        _ => Err("profile store is not current".into()),
+    }
+}
+
+/// GNOSIX-INPUT-02: this authority owns the durable keyboard layout and is
+/// its one mutation path to the compositor. Every start reconciles once and
+/// leaves exactly one `IN_GNU_OS_KEYBOARD` line in the journal, whatever the
+/// outcome.
+///
+/// - **No preference:** nothing is written; the compositor keeps its own
+///   configuration.
+/// - **Compositor already holds the layout:** nothing is written.
+/// - **It differs:** the layout is applied and read back.
+/// - **Failure** (invalid layout, no compositor, unobservable value): nothing
+///   is written and nothing falls back to a default. The authority keeps
+///   serving profiles; a keyboard failure is not a profile failure.
+fn reconcile_keyboard(
+    keyboard: Result<Option<KeyboardPreference>, String>,
+    io: Result<&dyn KeyboardInputIo, &gnosix_keyboard_input::KeyboardInputSettingsError>,
+    validator: &dyn KeyboardNameValidator,
+) -> String {
+    let preference = match keyboard {
+        Ok(Some(preference)) => preference,
+        Ok(None) => return "IN_GNU_OS_KEYBOARD outcome=no_preference".into(),
+        Err(reason) => {
+            return format!("IN_GNU_OS_KEYBOARD outcome=refused reason=\"{reason}\"");
+        }
+    };
+    let io = match io {
+        Ok(io) => io,
+        Err(reason) => {
+            return format!("IN_GNU_OS_KEYBOARD outcome=refused reason=\"{reason}\"");
+        }
+    };
+    match KeyboardInputSettingsExecutor::new(io, validator).reconcile(&preference) {
+        Ok(KeyboardReconcileOutcome::Unchanged(s)) => format!(
+            "IN_GNU_OS_KEYBOARD outcome=unchanged layout={} variant={} options={}",
+            s.kb_layout, s.kb_variant, s.kb_options
+        ),
+        Ok(KeyboardReconcileOutcome::Applied(receipt)) => {
+            let prior = |option| {
+                receipt
+                    .snapshot
+                    .prior(option)
+                    .cloned()
+                    .flatten()
+                    .unwrap_or_default()
+            };
+            format!(
+                "IN_GNU_OS_KEYBOARD outcome=applied layout={} variant={} options={} prior_layout={} prior_variant={} prior_options={}",
+                receipt.applied.kb_layout,
+                receipt.applied.kb_variant,
+                receipt.applied.kb_options,
+                prior("input:kb_layout"),
+                prior("input:kb_variant"),
+                prior("input:kb_options"),
+            )
+        }
+        Err(reason) => format!("IN_GNU_OS_KEYBOARD outcome=refused reason=\"{reason}\""),
+    }
 }
 
 /// The ratified default profile, compiled in from the one shipped file.
@@ -302,5 +392,142 @@ mod tests {
         };
         assert_eq!(doc2, document);
         assert_eq!(ver2, version);
+    }
+
+    /// A compositor double: records every write, observes what it holds.
+    struct Compositor {
+        live: std::cell::RefCell<[(&'static str, String); 3]>,
+        writes: std::cell::Cell<usize>,
+    }
+    impl Compositor {
+        fn holding(layout: &str, variant: &str, options: &str) -> Self {
+            Self {
+                live: std::cell::RefCell::new([
+                    ("input:kb_layout", layout.into()),
+                    ("input:kb_variant", variant.into()),
+                    ("input:kb_options", options.into()),
+                ]),
+                writes: std::cell::Cell::new(0),
+            }
+        }
+    }
+    impl KeyboardInputIo for Compositor {
+        fn get_live_option(&self, option: &str) -> Option<String> {
+            let live = self.live.borrow();
+            live.iter()
+                .find(|(o, _)| *o == option)
+                .map(|(_, v)| v.clone())
+        }
+        fn apply_live(
+            &self,
+            fields: &[(&'static str, String)],
+        ) -> Result<(), gnosix_keyboard_input::KeyboardInputSettingsError> {
+            self.writes.set(self.writes.get() + 1);
+            let mut live = self.live.borrow_mut();
+            for (field, value) in fields {
+                let option = format!("input:{field}");
+                if let Some(slot) = live.iter_mut().find(|(o, _)| *o == option) {
+                    slot.1 = value.clone();
+                }
+            }
+            Ok(())
+        }
+    }
+    struct Compiles(bool);
+    impl KeyboardNameValidator for Compiles {
+        fn validate(
+            &self,
+            layout: &str,
+            _variant: Option<&str>,
+            _options: &[String],
+        ) -> Result<(), gnosix_keyboard_input::KeyboardInputSettingsError> {
+            if self.0 {
+                Ok(())
+            } else {
+                Err(
+                    gnosix_keyboard_input::KeyboardInputSettingsError::NameNotValidated(format!(
+                        "{layout} does not compile"
+                    )),
+                )
+            }
+        }
+    }
+    fn ca_fr() -> KeyboardPreference {
+        KeyboardPreference::parse("ca", Some("fr"), Vec::<String>::new()).unwrap()
+    }
+
+    #[test]
+    fn a_login_with_the_persisted_layout_already_live_writes_nothing() {
+        // Non-regression of 2026-12-02: a session start must not rewrite a
+        // valid layout.
+        let compositor = Compositor::holding("ca", "fr", "");
+        let line = reconcile_keyboard(Ok(Some(ca_fr())), Ok(&compositor), &Compiles(true));
+        assert_eq!(
+            line,
+            "IN_GNU_OS_KEYBOARD outcome=unchanged layout=ca variant=fr options="
+        );
+        assert_eq!(compositor.writes.get(), 0);
+    }
+
+    #[test]
+    fn a_compositor_reset_to_us_is_brought_back_to_the_durable_layout() {
+        let compositor = Compositor::holding("us", "", "");
+        let line = reconcile_keyboard(Ok(Some(ca_fr())), Ok(&compositor), &Compiles(true));
+        assert_eq!(
+            line,
+            "IN_GNU_OS_KEYBOARD outcome=applied layout=ca variant=fr options= prior_layout=us prior_variant= prior_options="
+        );
+        assert_eq!(compositor.writes.get(), 1);
+    }
+
+    #[test]
+    fn an_invalid_durable_layout_is_refused_with_no_fallback_write() {
+        let compositor = Compositor::holding("us", "", "");
+        let line = reconcile_keyboard(Ok(Some(ca_fr())), Ok(&compositor), &Compiles(false));
+        assert!(
+            line.starts_with("IN_GNU_OS_KEYBOARD outcome=refused"),
+            "{line}"
+        );
+        assert_eq!(compositor.writes.get(), 0);
+        assert_eq!(
+            compositor.get_live_option("input:kb_layout").as_deref(),
+            Some("us")
+        );
+    }
+
+    #[test]
+    fn no_preference_and_no_compositor_write_nothing_and_say_so() {
+        let compositor = Compositor::holding("us", "", "");
+        let none = reconcile_keyboard(Ok(None), Ok(&compositor), &Compiles(true));
+        assert_eq!(none, "IN_GNU_OS_KEYBOARD outcome=no_preference");
+        let missing = gnosix_keyboard_input::KeyboardInputSettingsError::Transport(
+            "no HYPRLAND_INSTANCE_SIGNATURE".into(),
+        );
+        let absent = reconcile_keyboard(Ok(Some(ca_fr())), Err(&missing), &Compiles(true));
+        assert!(
+            absent.starts_with("IN_GNU_OS_KEYBOARD outcome=refused"),
+            "{absent}"
+        );
+        assert_eq!(compositor.writes.get(), 0);
+    }
+
+    #[test]
+    fn the_durable_keyboard_is_read_from_the_deployed_profile() {
+        let root = std::env::temp_dir().join(format!(
+            "gnosix-profiled-keyboard-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _guard = TestDir(root.clone());
+        let identity_store = FilesystemOutputIdentityStore::new(root.join("identities"));
+        std::fs::create_dir_all(root.join("identities")).unwrap();
+        let store = DesktopProfileStore::new(root.join("profiles"), identity_store.clone());
+        let profile_id = DesktopProfileId::from_bytes([7; 16]);
+        // The shipped seed carries no keyboard override.
+        first_boot(&store, &identity_store, profile_id).unwrap();
+        assert_eq!(durable_keyboard(&store, profile_id), Ok(None));
     }
 }
