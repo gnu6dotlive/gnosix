@@ -558,6 +558,8 @@ struct SceneHost {
     product_pointer: Option<Point2>,
     bar_pointer_zone: BarPointerZone,
     bar_reveal_state: BarRevealState,
+    /// BAR-03B: whether the profile's first read has settled (latched).
+    profile_settled: bool,
     product_bar_edge: SurfaceEdge,
     bar_transition_qualification: Option<(crate::product_bar::BarTransitionQualification, Instant)>,
     /// A qualified travel waiting for `--qualify-bar-delay-ms` (BAR-01F).
@@ -790,6 +792,15 @@ impl SceneHost {
         #[cfg(feature = "r12-production-client")]
         let profile_subscription = cx.observe(&profile_session, |this, session, cx| {
             let snapshot = session.read(cx).snapshot.clone();
+            if !this.profile_settled
+                && !matches!(
+                    session.read(cx).status,
+                    crate::product_profile::ProfileStatus::Loading
+                )
+            {
+                this.profile_settled = true;
+                println!("GNOS_UX_BAR_PROFILE_SETTLED");
+            }
             let mut preferences = this.product_runtime.preferences().clone();
             crate::product_profile::apply_bar_projection(&mut preferences, snapshot.as_ref());
             let edge = if this.review_native_rail {
@@ -1137,8 +1148,18 @@ connectivity={} checked={} overlay={} scene_output={}",
         } else {
             Vec::new()
         };
+        // BAR-03B: until the profile's first read settles, the Bar is held
+        // hidden and reserves nothing.
+        #[cfg(feature = "r12-production-client")]
+        let profile_settled = !matches!(
+            profile_session.read(cx).status,
+            crate::product_profile::ProfileStatus::Loading
+        );
+        #[cfg(not(feature = "r12-production-client"))]
+        let profile_settled = true;
         let bar_reveal_state =
-            BarInteractionPolicy::from_preferences(product_runtime.preferences()).initial_state();
+            BarInteractionPolicy::settled(product_runtime.preferences(), profile_settled)
+                .initial_state();
 
         println!(
             "GNOS_UX_SCENE_START pid={} identity={} namespace={} host_token={} scene_id={} output={} scene_grammar={}@{} cycle={}",
@@ -1673,6 +1694,7 @@ connectivity={} checked={} overlay={} scene_output={}",
             product_pointer: None,
             bar_pointer_zone: BarPointerZone::Outside,
             bar_reveal_state,
+            profile_settled,
             product_bar_edge: match &bar_transition_pending {
                 Some(plan) => plan.first_edge(),
                 None => bar_transition_qualification.as_ref().map_or_else(
@@ -1921,6 +1943,12 @@ connectivity={} checked={} overlay={} scene_output={}",
         false
     }
 
+    /// The Bar's interaction policy, held like a Bar shown on hover until the
+    /// profile's first read has settled (BAR-03B).
+    fn bar_policy(&self) -> BarInteractionPolicy {
+        BarInteractionPolicy::settled(self.product_runtime.preferences(), self.profile_settled)
+    }
+
     fn effective_reduced_motion(&self) -> bool {
         self.motion_preference.effective_reduced_motion()
     }
@@ -2103,8 +2131,7 @@ impl Render for SceneHost {
                     self.attention_close(&all, cx);
                 }
             }
-            let bar_policy =
-                BarInteractionPolicy::from_preferences(self.product_runtime.preferences());
+            let bar_policy = self.bar_policy();
             self.bar_reveal_state = if transition_active {
                 BarRevealState::Visible
             } else {
@@ -5708,9 +5735,7 @@ impl Render for SceneHost {
                             false
                         };
                         let next_reveal = next_state(
-                            BarInteractionPolicy::from_preferences(
-                                this.product_runtime.preferences(),
-                            ),
+                            this.bar_policy(),
                             this.bar_reveal_state,
                             zone,
                             this.product_panel.is_open(),
@@ -5775,7 +5800,7 @@ impl Render for SceneHost {
                     let pointer_changed = this.product_pointer.take().is_some();
                     this.bar_pointer_zone = BarPointerZone::Outside;
                     let next_reveal = next_state(
-                        BarInteractionPolicy::from_preferences(this.product_runtime.preferences()),
+                        this.bar_policy(),
                         this.bar_reveal_state,
                         BarPointerZone::Outside,
                         this.product_panel.is_open(),

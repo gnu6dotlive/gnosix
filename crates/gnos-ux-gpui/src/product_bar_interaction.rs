@@ -54,6 +54,19 @@ impl BarInteractionPolicy {
         }
     }
 
+    /// The policy a scene may act on (BAR-03B). Until the profile's first read
+    /// has settled, the scene does not know whether its Bar is persistent: it
+    /// holds the Bar like one shown on hover (hidden, reserving nothing), so a
+    /// Bar that turns out to be shown on hover never pushes the windows aside
+    /// for the few frames the read takes.
+    pub fn settled(preferences: &EffectiveProductPreferences, profile_settled: bool) -> Self {
+        if profile_settled {
+            Self::from_preferences(preferences)
+        } else {
+            Self::hover_reveal()
+        }
+    }
+
     pub const fn mode(self) -> BarRevealMode {
         self.mode
     }
@@ -616,6 +629,31 @@ mod tests {
         assert!(persistent.reserves(Visible));
         // The choice means nothing to a persistent Bar.
         assert!(persistent.reserving_when_shown(false).reserves(Visible));
+    }
+
+    #[test]
+    fn nothing_is_reserved_until_the_profile_has_settled() {
+        // BAR-03B: defaults would make a persistent Bar; before the read
+        // settles, the scene holds it hidden and reserves nothing.
+        let preferences = resolve_without_profile_authority(
+            ProductPreferenceDefaults::default(),
+            SystemProductPreferences::default(),
+        );
+        assert_eq!(
+            BarInteractionPolicy::from_preferences(&preferences).mode(),
+            BarRevealMode::AlwaysVisible
+        );
+        let waiting = BarInteractionPolicy::settled(&preferences, false);
+        assert_eq!(waiting.initial_state(), BarRevealState::Hidden);
+        assert!(!waiting.reserves(BarRevealState::Hidden));
+        assert!(!waiting.reserves(BarRevealState::Visible));
+        // Once settled, the profile decides.
+        let settled = BarInteractionPolicy::settled(&preferences, true);
+        assert_eq!(
+            settled,
+            BarInteractionPolicy::from_preferences(&preferences)
+        );
+        assert!(settled.reserves(BarRevealState::Visible));
     }
 
     #[test]
