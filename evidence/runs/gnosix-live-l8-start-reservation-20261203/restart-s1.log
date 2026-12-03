@@ -1,0 +1,4 @@
+Dec 03 12:39:50.375704 gnos-ux-scene[13723]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=1 host_token=58939836203009 epoch=1 edge=top zone=0
+Dec 03 12:39:50.414897 gnos-ux-scene[13723]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=58939836203010 epoch=1 edge=top zone=0
+Dec 03 12:39:50.438072 gnos-ux-scene[13723]: GNOS_UX_BAR_PROFILE_SETTLED
+Dec 03 12:39:50.438072 gnos-ux-scene[13723]: GNOS_UX_BAR_PROFILE_SETTLED
