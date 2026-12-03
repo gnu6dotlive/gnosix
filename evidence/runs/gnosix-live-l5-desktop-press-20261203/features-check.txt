@@ -1,0 +1,6 @@
+gnos_ux_profile_client 1327
+gnos_ux_activation_client 934
+gnos_ux_indicator_client 1427
+keyboard_write state 1
+evdev.lst 1
+1

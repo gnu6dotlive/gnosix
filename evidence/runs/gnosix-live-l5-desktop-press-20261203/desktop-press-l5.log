@@ -1,0 +1,10 @@
+Dec 03 10:48:51.358557 gnosisos-x8664 gnos-ux-scene[3789256]: GNOS_UX_DESKTOP press at=[284,1662] takes_presses=false
+Dec 03 10:48:57.895303 gnosisos-x8664 gnos-ux-scene[3789256]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 03 10:48:57.895303 gnosisos-x8664 gnos-ux-scene[3789256]: GNOS_UX_DESKTOP takes_presses=true
+Dec 03 10:49:27.896885 gnosisos-x8664 gnos-ux-scene[3789256]: GNOS_UX_BAR_KEYS state=stop reason=idle after_key_ms=30001
+Dec 03 10:49:27.896885 gnosisos-x8664 gnos-ux-scene[3789256]: GNOS_UX_DESKTOP takes_presses=false
+Dec 03 10:50:19.721575 gnosisos-x8664 gnos-ux-scene[3789256]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 03 10:50:19.721575 gnosisos-x8664 gnos-ux-scene[3789256]: GNOS_UX_DESKTOP takes_presses=true
+Dec 03 10:50:32.774206 gnosisos-x8664 gnos-ux-scene[3789256]: GNOS_UX_DESKTOP press at=[745,1974] takes_presses=true
+Dec 03 10:50:32.782644 gnosisos-x8664 gnos-ux-scene[3789256]: GNOS_UX_BAR_KEYS state=stop reason=press after_key_ms=13061
+Dec 03 10:50:32.782644 gnosisos-x8664 gnos-ux-scene[3789256]: GNOS_UX_DESKTOP takes_presses=false

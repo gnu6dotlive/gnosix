@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "next_record_id": 1,
+  "output_hubs": [],
+  "bindings": [],
+  "audit": [
+    {
+      "kind": "registry_initialized",
+      "revision": 1,
+      "authority_reference": "in-gnu-os-profiled first boot"
+    }
+  ]
+}
