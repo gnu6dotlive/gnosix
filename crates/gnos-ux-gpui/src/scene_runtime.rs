@@ -1895,13 +1895,16 @@ connectivity={} checked={} overlay={} scene_output={}",
         crate::rail_topology::RailSide::from_edge(self.product_bar_edge)
     }
 
-    /// A surface extruded from the native rail is out (or still going in):
-    /// a hover-revealed Bar stays out with it, so the pointer travelling into
-    /// Settings or a popout neither hides the rail nor takes the surface away.
+    /// A surface extruded from the native rail is out (or still going in), or
+    /// the keyboard drives the rail: a hover-revealed Bar stays out with it,
+    /// so the pointer travelling into Settings or a popout neither hides the
+    /// rail nor takes the surface away.
     #[cfg(feature = "component-lab")]
     fn rail_surface_out(&self) -> bool {
         self.review_native_rail
-            && (self.settings.frame().is_some()
+            // BAR-02B: a Bar driven from the keyboard is seen while it is.
+            && (self.bar_keys.is_some()
+                || self.settings.frame().is_some()
                 || self.bar_popout.frame().is_some()
                 || self.utilities.frame().is_some()
                 || self.session.frame().is_some()
