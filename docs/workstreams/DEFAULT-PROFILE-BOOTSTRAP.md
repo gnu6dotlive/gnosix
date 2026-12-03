@@ -139,6 +139,15 @@ When a session starts without an initialized profile:
   and `apply_bar_projection` carries it into the scene's preferences. An
   impostor authority and a foreign caller are both refused. The operator's
   session is never touched.
+* **Defects the gate found (fixed 2026-12-02):** on an empty machine the
+  authority could not start. Nothing created the R11 identity registry the
+  profile store reads under lock, and R12 served only a profile some
+  identified output selects, while identifying an output needs an
+  operator-approved binding. R11 gains a `RegistryInitialized` audit event and
+  `initialize_empty_registry`; R12 serves the deployed profile as the default
+  until any output has a selection. `in-gnu-os-profiled` runs both in
+  `first_boot`, and `an_empty_machine_boots_to_a_served_and_writable_default_profile`
+  covers it in process.
 * **Still not claimed:** a live `gnos-ux-scene` receiving that projection in a
   real session. It needs a nested-session observation, the requirement that
   keeps the STATUS claim at SOURCE-QUALIFIED.

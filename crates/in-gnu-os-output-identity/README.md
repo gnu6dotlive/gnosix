@@ -23,6 +23,14 @@ implicit migration. Corrupt, future-version, or structurally invalid documents
 must fail closed; a storage adapter must preserve the prior valid document and
 surface recovery rather than silently resetting identities.
 
+On first boot, `authority::initialize_empty_registry` (behind
+`r11-production-provisioner`) commits an empty registry as revision 1 with a
+`RegistryInitialized` audit event, so authorities that read identities under
+lock can start before any output is identified. It is idempotent, race-safe
+and read back, and it never writes over a damaged store. `RegistryInitialized`
+is valid only as the first revision. Binaries older than this event cannot
+read a registry that carries it.
+
 The schema records opaque 256-bit EDID/serial fingerprints, optional make/model
 and physical-size corroboration, connector history, an authority approval
 reference, and revision. The adapter is responsible for descriptor acquisition
