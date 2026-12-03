@@ -151,9 +151,35 @@ When a session starts without an initialized profile:
   until any output has a selection. `in-gnu-os-profiled` runs both in
   `first_boot`, and `an_empty_machine_boots_to_a_served_and_writable_default_profile`
   covers it in process.
-* **Still not claimed:** a live `gnos-ux-scene` receiving that projection in a
-  real session. It needs a nested-session observation, the requirement that
-  keeps the STATUS claim at SOURCE-QUALIFIED.
+* **Live observation (2026-12-02):**
+  - **Setup:** a release build of this branch (scene with
+    `r12`/`r13`/`indicator-production-client`) was swapped into the author's
+    session. A runtime drop-in pointed the real `in-gnu-os-profiles.service`
+    at empty stores. Both were restored afterwards; the real stores were
+    byte-identical and the live scene was back at its own sha256.
+  - **What it showed:**
+    - The authority initialized both stores.
+    - The scene receipted `GNOS_UX_UXE05_PROFILE status=Current
+      revision=Some(1)`.
+    - A startup write took the store to revision 2.
+    - Each of the four keyboard reorders (`outcome=SENT`) added one revision,
+      ending at 6.
+  - **Evidence:** `evidence/runs/gnosix-live-bar-keys-firstboot-20261202b/`.
+    The first attempt, `…-20261202/`, built the scene without its clients and
+    proves no handshake; its `NOTE.md` says why.
+* **Defect the live run found (fixed 2026-12-02):** the deployed authority
+  never loaded the shipped seed.
+  - It looked for the seed at `/usr/share/gnosix/profiles/`, which nothing
+    installs, and then relative to its working directory, which is valid only
+    in the source tree.
+  - It then fell back silently to empty preferences; the profile reported
+    `edge=Top`, not the seed's `left`.
+  - The hermetic gates missed it because they run from the source tree.
+  - The seed is now compiled into `in-gnu-os-profiled` from the one shipped
+    file. `an_empty_machine_boots_to_a_served_and_writable_default_profile`
+    asserts that the provisioned Bar edge is the seed's.
+  - This fix has not been observed live yet. That, and the author's
+    confirmation, keep the STATUS claim at SOURCE-QUALIFIED.
 
 ---
 

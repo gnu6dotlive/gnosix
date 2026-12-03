@@ -27,16 +27,19 @@ fn run() -> Result<(), String> {
     Ok(())
 }
 
-fn resolve_seed() -> DesktopProfileSeed {
-    for candidate in [
-        "/usr/share/gnosix/profiles/default-profile-seed.json",
-        "share/gnosix/profiles/default-profile-seed.json",
-    ] {
-        if let Ok(seed) = DesktopProfileSeed::from_json_file(candidate) {
-            return seed;
-        }
-    }
-    DesktopProfileSeed::default()
+/// The ratified default profile, compiled in from the one shipped file.
+///
+/// It used to be looked up at `/usr/share/gnosix/profiles/` and then relative
+/// to the working directory. Nothing installs the first path, and the second
+/// is only valid from the source tree. So the deployed authority silently
+/// provisioned empty preferences instead of the seed (observed live
+/// 2026-12-02: the first-booted profile reported `edge=Top`, not the seed's
+/// `left`). Compiling the seed in leaves one source and no path to miss.
+const SHIPPED_SEED: &str = include_str!("../../../share/gnosix/profiles/default-profile-seed.json");
+
+fn shipped_seed() -> Result<DesktopProfileSeed, String> {
+    DesktopProfileSeed::from_json_str(SHIPPED_SEED)
+        .map_err(|e| format!("shipped default profile seed is invalid: {e}"))
 }
 
 /// Every start: whatever store is absent is initialized, in order; whatever
@@ -73,7 +76,7 @@ fn bootstrap_if_absent(
                 }
                 _ => Vec::new(),
             };
-            let mut seed = resolve_seed();
+            let mut seed = shipped_seed()?;
             seed.profile.id = profile_id;
             let plan = seed.into_provision_plan(output_hubs);
             in_gnu_os_desktop_profiles::provision_initial_profile(store, &plan)
@@ -187,12 +190,18 @@ mod tests {
         let snapshot = writer.read().expect("the default profile is served");
         assert_eq!(snapshot.profile_id, profile_id);
         assert_eq!(snapshot.identity_revision, 1);
+        // The shipped seed is what was provisioned, wherever the binary runs
+        // from: its Bar is on the left, where empty preferences mean Top.
+        assert_eq!(
+            snapshot.edge,
+            Some(in_gnu_os_desktop_profiles::BarEdgePreference::Left)
+        );
         let receipt = writer.apply(in_gnu_os_desktop_profiles::SetBarEdge {
             request_id: [4; 16],
             epoch: snapshot.epoch,
             profile_id,
             expected: snapshot.version,
-            edge: in_gnu_os_desktop_profiles::BarEdgePreference::Left,
+            edge: in_gnu_os_desktop_profiles::BarEdgePreference::Right,
         });
         assert_eq!(
             receipt.code,
