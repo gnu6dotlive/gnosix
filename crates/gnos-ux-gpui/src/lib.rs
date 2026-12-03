@@ -33,6 +33,7 @@ pub mod product_clock;
 pub mod product_controller;
 pub mod product_design;
 pub mod product_diagnostics;
+pub mod product_display_restore;
 pub mod product_focus;
 pub mod product_focus_coordinator;
 pub mod product_hull;

@@ -8,8 +8,15 @@
 //!
 //! A change takes effect at once and is observed by reading the outputs
 //! again. Keeping it (the product asks, and reverts on its own when nobody
-//! answers) is the caller's; [`layout_lua`] writes what is kept as a Lua
-//! file Hyprland's own config can load.
+//! answers) is the caller's; [`write_kept`] writes what is kept.
+//!
+//! The kept layout is `displays.json` ([`KeptLayout`]). It names each output
+//! by its description (maker, model, serial), never by its connector: a
+//! port can hold another screen tomorrow. The product applies it at session
+//! start ([`restore_plan`]), so it survives a reboot with nothing added to
+//! Hyprland's config. `displays.lua` beside it is the same layout as
+//! `hl.monitor({ output = "desc:…" })` lines, for whoever wants Hyprland to
+//! load it itself.
 
 use serde::{Deserialize, Serialize};
 use std::process::Command;
@@ -95,7 +102,12 @@ impl DisplayOutput {
 /// What one output should become: every field Hyprland needs to place it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DisplaySpec {
+    /// The connector it is applied through (`HDMI-A-1`).
     pub output: String,
+    /// The output's own name (maker, model, serial): what a kept layout
+    /// matches on.
+    #[serde(default)]
+    pub description: String,
     pub mode: DisplayMode,
     pub x: i32,
     pub y: i32,
@@ -116,6 +128,7 @@ impl DisplaySpec {
             .unwrap_or(output.mode);
         Self {
             output: output.name.clone(),
+            description: output.description.clone(),
             mode,
             x: output.x,
             y: output.y,
@@ -132,6 +145,8 @@ pub enum DisplayError {
     /// A value out of what Hyprland takes.
     BadValue(&'static str),
     Hyprctl(String),
+    /// The kept layout could not be read or written.
+    Kept(String),
 }
 
 /// The scales the product offers.
@@ -145,11 +160,39 @@ fn valid_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// The one line of Lua that applies `spec`; checked values only.
+/// A description that can stand inside a Lua string as it is: printable
+/// ASCII, no quote, no backslash.
+fn valid_description(description: &str) -> bool {
+    !description.is_empty()
+        && description.len() <= 128
+        && description
+            .bytes()
+            .all(|b| (0x20..=0x7e).contains(&b) && b != b'"' && b != b'\\')
+}
+
+/// The one line of Lua that applies `spec` now, through its connector;
+/// checked values only.
 pub fn monitor_lua(spec: &DisplaySpec) -> Result<String, DisplayError> {
     if !valid_name(&spec.output) {
         return Err(DisplayError::BadName);
     }
+    spec_lua(&spec.output, spec)
+}
+
+/// The line a kept layout holds: the output named by its description when
+/// it has a usable one, else by its connector.
+pub fn kept_monitor_lua(spec: &DisplaySpec) -> Result<String, DisplayError> {
+    if !valid_name(&spec.output) {
+        return Err(DisplayError::BadName);
+    }
+    if valid_description(&spec.description) {
+        spec_lua(&format!("desc:{}", spec.description), spec)
+    } else {
+        spec_lua(&spec.output, spec)
+    }
+}
+
+fn spec_lua(target: &str, spec: &DisplaySpec) -> Result<String, DisplayError> {
     if !(0.25..=4.0).contains(&spec.scale) || !spec.scale.is_finite() {
         return Err(DisplayError::BadValue("scale"));
     }
@@ -165,7 +208,7 @@ pub fn monitor_lua(spec: &DisplaySpec) -> Result<String, DisplayError> {
     }
     Ok(format!(
         "hl.monitor({{ output = \"{}\", mode = \"{}\", position = \"{}x{}\", scale = {:.6}, transform = {} }})",
-        spec.output,
+        target,
         m.spec(),
         spec.x,
         spec.y,
@@ -177,14 +220,128 @@ pub fn monitor_lua(spec: &DisplaySpec) -> Result<String, DisplayError> {
 /// The kept layout as a Lua file Hyprland's config can `dofile`.
 pub fn layout_lua(specs: &[DisplaySpec]) -> Result<String, DisplayError> {
     let mut out = String::from(
-        "-- Written by Gnosix (Settings > Display). Load it from hyprland.lua, after\n\
-         -- your own hl.monitor lines: dofile(os.getenv(\"HOME\") .. \"/.config/gnosix/displays.lua\")\n",
+        "-- Written by Gnosix (Settings > Display). Gnosix applies this layout at session\n\
+         -- start (from displays.json). To have Hyprland apply it itself, load it from\n\
+         -- hyprland.lua, after your own hl.monitor lines:\n\
+         -- dofile(os.getenv(\"HOME\") .. \"/.config/gnosix/displays.lua\")\n",
     );
     for spec in specs {
-        out.push_str(&monitor_lua(spec)?);
+        out.push_str(&kept_monitor_lua(spec)?);
         out.push('\n');
     }
     Ok(out)
+}
+
+/// The kept layout file's version.
+pub const KEPT_LAYOUT_VERSION: u32 = 1;
+
+/// `displays.json`: the layout the person kept.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KeptLayout {
+    pub version: u32,
+    pub outputs: Vec<DisplaySpec>,
+}
+
+/// The kept layout as JSON; every spec is checked as it would be kept.
+pub fn kept_json(specs: &[DisplaySpec]) -> Result<String, DisplayError> {
+    for spec in specs {
+        kept_monitor_lua(spec)?;
+    }
+    serde_json::to_string_pretty(&KeptLayout {
+        version: KEPT_LAYOUT_VERSION,
+        outputs: specs.to_vec(),
+    })
+    .map_err(|e| DisplayError::Kept(e.to_string()))
+}
+
+/// Read a kept layout; another version is refused, not guessed at.
+pub fn parse_kept(text: &str) -> Result<Vec<DisplaySpec>, DisplayError> {
+    let layout: KeptLayout =
+        serde_json::from_str(text).map_err(|e| DisplayError::Kept(e.to_string()))?;
+    if layout.version != KEPT_LAYOUT_VERSION {
+        return Err(DisplayError::Kept(format!(
+            "version {} (expected {KEPT_LAYOUT_VERSION})",
+            layout.version
+        )));
+    }
+    Ok(layout.outputs)
+}
+
+fn write_atomic(path: &std::path::Path, text: &str) -> Result<(), DisplayError> {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, text)
+        .and_then(|()| std::fs::rename(&tmp, path))
+        .map_err(|e| DisplayError::Kept(format!("{}: {e}", path.display())))
+}
+
+/// Keep `specs` in `dir`: `displays.json` (what is applied at session
+/// start), then `displays.lua` (the same layout for Hyprland's config).
+pub fn write_kept(dir: &std::path::Path, specs: &[DisplaySpec]) -> Result<(), DisplayError> {
+    let json = kept_json(specs)?;
+    let lua = layout_lua(specs)?;
+    std::fs::create_dir_all(dir).map_err(|e| DisplayError::Kept(e.to_string()))?;
+    write_atomic(&dir.join("displays.json"), &json)?;
+    write_atomic(&dir.join("displays.lua"), &lua)
+}
+
+/// What applying a kept layout to the outputs present takes.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RestorePlan {
+    /// Specs to apply, each through the connector its output is on now.
+    pub apply: Vec<DisplaySpec>,
+    /// Kept outputs already as kept.
+    pub unchanged: usize,
+    /// Kept outputs not connected (or disabled) now.
+    pub absent: usize,
+    /// Kept outputs whose description several connected outputs share.
+    pub ambiguous: usize,
+}
+
+/// Match each kept spec to the output present with its description (by
+/// connector only when the kept spec has no description), and keep what
+/// differs. A disabled output is left as it is.
+pub fn restore_plan(kept: &[DisplaySpec], present: &[DisplayOutput]) -> RestorePlan {
+    let mut plan = RestorePlan::default();
+    for spec in kept {
+        let matches: Vec<&DisplayOutput> = present
+            .iter()
+            .filter(|o| !o.disabled)
+            .filter(|o| {
+                if spec.description.is_empty() {
+                    o.name == spec.output
+                } else {
+                    o.description == spec.description
+                }
+            })
+            .collect();
+        let output = match matches.as_slice() {
+            [] => {
+                plan.absent += 1;
+                continue;
+            }
+            [one] => *one,
+            _ => {
+                plan.ambiguous += 1;
+                continue;
+            }
+        };
+        let target = DisplaySpec {
+            output: output.name.clone(),
+            description: output.description.clone(),
+            ..spec.clone()
+        };
+        let now = DisplaySpec::of(output);
+        let same = now.mode == target.mode
+            && (now.x, now.y, now.transform) == (target.x, target.y, target.transform)
+            && (now.scale - target.scale).abs() < 0.001;
+        if same {
+            plan.unchanged += 1;
+        } else {
+            plan.apply.push(target);
+        }
+    }
+    plan
 }
 
 /// Apply `spec` now (`hyprctl eval`).
@@ -570,6 +727,112 @@ mod tests {
         }
         assert_eq!(rotation_label(1), "90°");
         assert_eq!(rate_label(74960), "74.96 Hz");
+    }
+
+    #[test]
+    fn a_kept_layout_names_each_output_by_its_description() {
+        let outputs = parse_outputs(JSON);
+        let spec = DisplaySpec::of(&outputs[0]);
+        assert_eq!(spec.description, "LG QHD");
+        assert_eq!(
+            kept_monitor_lua(&spec).unwrap(),
+            r#"hl.monitor({ output = "desc:LG QHD", mode = "2560x1440@74.96", position = "-630x590", scale = 1.000000, transform = 0 })"#
+        );
+        // Live application stays on the connector.
+        assert!(
+            monitor_lua(&spec)
+                .unwrap()
+                .contains(r#"output = "HDMI-A-1""#)
+        );
+        // A description that cannot stand in a Lua string falls back to the
+        // connector; it is never evaluated.
+        for bad in ["", "LG\"; os.exit() --", "a\\b", "line\nbreak", "écran"] {
+            let s = DisplaySpec {
+                description: bad.into(),
+                ..spec.clone()
+            };
+            assert!(
+                kept_monitor_lua(&s)
+                    .unwrap()
+                    .contains(r#"output = "HDMI-A-1""#),
+                "{bad:?}"
+            );
+        }
+        let lua = layout_lua(&[spec]).unwrap();
+        assert!(
+            lua.lines()
+                .any(|l| l.starts_with(r#"hl.monitor({ output = "desc:LG QHD""#))
+        );
+    }
+
+    #[test]
+    fn a_kept_layout_round_trips_and_refuses_another_version() {
+        let specs: Vec<_> = parse_outputs(JSON).iter().map(DisplaySpec::of).collect();
+        let json = kept_json(&specs).unwrap();
+        assert_eq!(parse_kept(&json).unwrap(), specs);
+        let other = json.replace("\"version\": 1", "\"version\": 2");
+        assert!(matches!(parse_kept(&other), Err(DisplayError::Kept(_))));
+        assert!(matches!(parse_kept("not json"), Err(DisplayError::Kept(_))));
+        let mut bad = specs[0].clone();
+        bad.output = "x)".into();
+        assert_eq!(kept_json(&[bad]), Err(DisplayError::BadName));
+    }
+
+    #[test]
+    fn keeping_writes_the_json_and_the_lua_beside_it() {
+        let dir = std::env::temp_dir().join(format!("gnos-displays-{}", std::process::id()));
+        let specs: Vec<_> = parse_outputs(JSON).iter().map(DisplaySpec::of).collect();
+        write_kept(&dir, &specs).unwrap();
+        let json = std::fs::read_to_string(dir.join("displays.json")).unwrap();
+        assert_eq!(parse_kept(&json).unwrap(), specs);
+        let lua = std::fs::read_to_string(dir.join("displays.lua")).unwrap();
+        assert_eq!(lua.lines().filter(|l| l.contains("desc:")).count(), 2);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn restoring_follows_the_screen_not_the_port() {
+        let outputs = parse_outputs(JSON);
+        // Kept: the LG rotated (transform 3).
+        let kept = DisplaySpec {
+            transform: 3,
+            ..DisplaySpec::of(&outputs[0])
+        };
+        // Today the LG is on another port, and a TV holds HDMI-A-1.
+        let tv = DisplayOutput {
+            description: "Samsung TV".into(),
+            ..outputs[0].clone()
+        };
+        let lg_moved = DisplayOutput {
+            name: "DP-3".into(),
+            ..outputs[0].clone()
+        };
+        let plan = restore_plan(std::slice::from_ref(&kept), &[tv.clone(), lg_moved.clone()]);
+        assert_eq!(plan.apply.len(), 1);
+        assert_eq!(plan.apply[0].output, "DP-3");
+        assert_eq!(plan.apply[0].transform, 3);
+        // Already as kept: nothing to apply.
+        let lg_rotated = DisplayOutput {
+            transform: 3,
+            ..lg_moved.clone()
+        };
+        let plan = restore_plan(std::slice::from_ref(&kept), &[lg_rotated]);
+        assert_eq!((plan.apply.len(), plan.unchanged), (0, 1));
+        // Unplugged, or disabled: left alone.
+        let plan = restore_plan(std::slice::from_ref(&kept), std::slice::from_ref(&tv));
+        assert_eq!((plan.apply.len(), plan.absent), (0, 1));
+        let off = DisplayOutput {
+            disabled: true,
+            ..lg_moved.clone()
+        };
+        assert_eq!(restore_plan(std::slice::from_ref(&kept), &[off]).absent, 1);
+        // Two screens with the same description: not guessed.
+        let twin = DisplayOutput {
+            name: "DP-4".into(),
+            ..lg_moved.clone()
+        };
+        let plan = restore_plan(std::slice::from_ref(&kept), &[lg_moved, twin]);
+        assert_eq!((plan.apply.len(), plan.ambiguous), (0, 1));
     }
 
     #[test]
