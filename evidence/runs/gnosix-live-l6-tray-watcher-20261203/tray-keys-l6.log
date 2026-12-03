@@ -1,0 +1,5 @@
+Dec 03 11:35:42.264538 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 03 11:35:43.988484 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_BAR_KEYS state=focus module=Tray
+Dec 03 11:35:51.555353 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_BAR_KEYS state=use module=Tray done=true
+Dec 03 11:35:51.556425 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_BAR_KEYS state=stop reason=used after_key_ms=1
+Dec 03 11:35:51.561136 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_INTENT outcome=completed operation=Activate tone=Success

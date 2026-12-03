@@ -1,0 +1,19 @@
+Dec 03 11:34:32.093670 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_WATCHER state=serving
+Dec 03 11:34:32.093854 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_WATCHER state=item_registered item=:1.79/StatusNotifierItem
+Dec 03 11:34:32.093895 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_WATCHER state=item_registered item=org.kde.StatusNotifierItem-5342-1/StatusNotifierItem
+Dec 03 11:34:32.096506 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_WATCHER state=item_registered item=org.kde.StatusNotifierItem-5334-1/StatusNotifierItem
+Dec 03 11:34:32.223330 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_WATCHER state=host_registered host=org.kde.StatusNotifierHost-gnosix-3977327
+Dec 03 11:34:32.223448 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_HOST_REGISTERED host=org.kde.StatusNotifierHost-gnosix-3977327 watcher=org.kde.StatusNotifierWatcher coexistence=coexist_as_secondary_host
+Dec 03 11:34:32.259984 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_RECEIPT available=true items=3 output=DP-2
+Dec 03 11:34:32.259984 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_RECEIPT available=true items=3 output=HDMI-A-1
+Dec 03 11:34:32.259984 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_SNAPSHOT source=initial resolved=3
+Dec 03 11:34:32.535213 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_WATCHER state=item_registered item=:1.332/org/ayatana/NotificationItem/steam
+Dec 03 11:34:33.662463 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_RECEIPT available=true items=4 output=DP-2
+Dec 03 11:34:33.662463 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_RECEIPT available=true items=4 output=HDMI-A-1
+Dec 03 11:34:33.724647 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_WATCHER state=item_registered item=:1.7904/org/blueman/sni
+Dec 03 11:34:33.729994 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_RECEIPT available=true items=5 output=DP-2
+Dec 03 11:34:33.729994 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_TRAY_RECEIPT available=true items=5 output=HDMI-A-1
+Dec 03 11:34:33.739117 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_BAR_MODULES side=Left modules=[{Workspaces};{Tray};{Clock};{StatusIcons};{Power}]
+Dec 03 11:34:33.749683 gnosisos-x8664 gnos-ux-scene[3977327]: GNOS_UX_BAR_MODULES side=Left modules=[{Workspaces};{Tray};{Clock};{StatusIcons};{Power}]
+PID=3977327
+Comm=gnos-ux-scene
