@@ -1,0 +1,3 @@
+Dec 03 06:16:25.421533 gnosisos-x8664 in-gnu-os-profiled[2767189]: IN_GNU_OS_KEYBOARD outcome=applied layout=ca variant=fr-legacy options= prior_layout=ca prior_variant=fr prior_options= trigger=settings
+Dec 03 06:17:30.733336 gnosisos-x8664 in-gnu-os-profiled[2767189]: IN_GNU_OS_KEYBOARD outcome=applied layout=fr variant=latin9_nodeadkeys options= prior_layout=ca prior_variant=fr-legacy prior_options= trigger=settings
+Dec 03 06:18:01.779364 gnosisos-x8664 in-gnu-os-profiled[2767189]: IN_GNU_OS_KEYBOARD outcome=applied layout=ca variant= options= prior_layout=fr prior_variant=latin9_nodeadkeys prior_options= trigger=settings

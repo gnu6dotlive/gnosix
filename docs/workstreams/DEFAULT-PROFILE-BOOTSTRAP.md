@@ -2,7 +2,7 @@
 
 > **Document Type:** Autonomous Agent Handoff Specification  
 > **Repository:** `~/Projects/gnosix`  
-> **Status:** CLOSED 2026-12-02 — Phase 3 handshake gated on a private bus; live-session observation not claimed  
+> **Status:** CLOSED 2026-12-02 — Phase 3 handshake gated on a private bus; first boot of the seed observed live 2026-12-03, the author's confirmation pending  
 > **Ratified Date:** 2026-10-27  
 > **Target Subsystem:** `in-gnu-os-desktop-profiles`, `in-gnu-os-profile-service`, `gnos-ux-scene`  
 
@@ -122,7 +122,7 @@ When a session starts without an initialized profile:
   3. `concurrent_first_boot_processes_commit_once_across_processes` — the same
      guarantee across ten real processes.
 
-### Phase 3: Service-Level Provisioning & Projection Export — DELIVERED (live observation open)
+### Phase 3: Service-Level Provisioning & Projection Export — DELIVERED (observed live 2026-12-03)
 * Location: `crates/in-gnu-os-profile-service/src/main.rs`
   (the specification named `lib.rs`; the bootstrap runs in the binary before the
   D-Bus service starts, so it lives with the startup path).
@@ -178,8 +178,35 @@ When a session starts without an initialized profile:
   - The seed is now compiled into `in-gnu-os-profiled` from the one shipped
     file. `an_empty_machine_boots_to_a_served_and_writable_default_profile`
     asserts that the provisioned Bar edge is the seed's.
-  - This fix has not been observed live yet. That, and the author's
-    confirmation, keep the STATUS claim at SOURCE-QUALIFIED.
+  - Observed live on 2026-12-03 (run L2, below): first boot provisioned
+    `"edge": "left"`.
+* **Live observation (2026-12-03, runs L2 and L2-bis):**
+  - **Setup:** the same swap as above, with release builds of main `d86bf70`
+    (L2) and of `72dcc6a`, merged as #18 (L2-bis). Both were restored
+    afterwards: the live scene was back at its own sha256, the unit
+    configuration was unchanged, the real stores were byte-identical and the
+    keyboard layout was back to its values before each run.
+  - **What it showed:**
+    - First boot provisioned the seed: the Bar was on the left.
+    - The start reconcile logged `IN_GNU_OS_KEYBOARD outcome=no_preference
+      trigger=start` and left the layout unchanged.
+  - **Defect L2 found (fixed by #18):**
+    - The seed's Bar is hover-revealed (`persistent: false`,
+      `show_on_hover: true`). On the native rail it started hidden and never
+      came back, so the author could not reach Settings.
+    - The rail touches its edge, so the grammar gives it no sensing region,
+      and a hidden body is not input.
+    - `hidden_reveal_region` now gives such a Bar an 8 px reveal strip along
+      its edge. L2-bis observed the Bar appear at the left edge and hide on
+      leaving, on both outputs.
+  - **Still open:** while the Bar is hidden, the author sees an empty strip at
+    its edge; its cause is not known.
+  - **Evidence:**
+    - `evidence/runs/gnosix-live-l2-keyboard-settings-20261203/` (L2,
+      stopped at P3);
+    - `evidence/runs/gnosix-live-l2b-rail-reveal-keyboard-20261203/` (L2-bis).
+  - The author's confirmation still keeps the STATUS claim at
+    SOURCE-QUALIFIED.
 
 ---
 
