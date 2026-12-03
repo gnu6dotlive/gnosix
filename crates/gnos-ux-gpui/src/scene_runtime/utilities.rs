@@ -95,6 +95,9 @@ pub(super) struct UtilitiesState {
     /// after it is sent).
     pub(super) prompt: Option<WifiPrompt>,
     pub(super) reported: Option<String>,
+    /// GNOSIX-INPUT-02: the keyboard layout as Settings last read it.
+    #[cfg(feature = "r12-production-client")]
+    pub(super) keyboard: super::keyboard_settings::KeyboardState,
 }
 
 /// Run a future on a private current-thread runtime (zbus here runs on
@@ -805,6 +808,10 @@ impl SceneHost {
                     p.text.chars().count(),
                 )
             }),
+            #[cfg(feature = "r12-production-client")]
+            keyboard: self.settings_keyboard_facts(),
+            #[cfg(not(feature = "r12-production-client"))]
+            keyboard: crate::settings_keyboard::KeyboardFacts::NONE,
         }
     }
 
@@ -1498,6 +1505,12 @@ impl SceneHost {
                 );
                 self.refresh_settings_lines(cx);
                 cx.notify();
+            }
+            LiveControl::KeyboardPicker
+            | LiveControl::KeyboardChoose(_)
+            | LiveControl::KeyboardClear => {
+                #[cfg(feature = "r12-production-client")]
+                self.settings_keyboard_control(control, cx);
             }
             LiveControl::DefaultApp(index) => {
                 use gnosix_application_catalog::defaults::{

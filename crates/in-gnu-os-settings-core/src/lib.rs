@@ -7,6 +7,9 @@
 use in_gnu_os_desktop_profiles::BarEdgePreference;
 use std::{fmt, time::Duration};
 
+mod keyboard_catalog;
+pub use keyboard_catalog::*;
+
 /// Provenance shown next to the effective Bar edge in a Settings surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BarEdgeSettingProvenance {
