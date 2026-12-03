@@ -1895,6 +1895,26 @@ connectivity={} checked={} overlay={} scene_output={}",
         crate::rail_topology::RailSide::from_edge(self.product_bar_edge)
     }
 
+    /// A surface extruded from the native rail is out (or still going in):
+    /// a hover-revealed Bar stays out with it, so the pointer travelling into
+    /// Settings or a popout neither hides the rail nor takes the surface away.
+    #[cfg(feature = "component-lab")]
+    fn rail_surface_out(&self) -> bool {
+        self.review_native_rail
+            && (self.settings.frame().is_some()
+                || self.bar_popout.frame().is_some()
+                || self.utilities.frame().is_some()
+                || self.session.frame().is_some()
+                || self.workspaces.frame().is_some()
+                || self.overflow.frame().is_some()
+                || self.tray_menu.frame().is_some())
+    }
+
+    #[cfg(not(feature = "component-lab"))]
+    fn rail_surface_out(&self) -> bool {
+        false
+    }
+
     fn effective_reduced_motion(&self) -> bool {
         self.motion_preference.effective_reduced_motion()
     }
@@ -2086,7 +2106,7 @@ impl Render for SceneHost {
                     bar_policy,
                     self.bar_reveal_state,
                     self.bar_pointer_zone,
-                    self.product_panel.is_open(),
+                    self.product_panel.is_open() || self.rail_surface_out(),
                 )
             };
             let bar_visible = self.bar_reveal_state.is_visible();
@@ -3207,10 +3227,14 @@ impl Render for SceneHost {
                     crate::product_shell_material::MaterialInputs {
                         // While the rail travels, the frame is its base
                         // border and the rail is painted as arms (TOPO-01B).
+                        // A hidden rail leaves the ordinary border too.
                         border: if transition_active {
                             crate::reference_bar::reference_shell_border_for(false)
                         } else {
-                            crate::reference_bar::reference_shell_border_on(self.rail_side())
+                            crate::reference_bar::reference_shell_border_shown(
+                                self.rail_side(),
+                                bar_visible,
+                            )
                         },
                         output: (viewport.width, viewport.height),
                         palette: crate::product_shell_material::MaterialPalette {

@@ -1956,6 +1956,20 @@ pub fn reference_shell_border_on(
     }
 }
 
+/// The shell around a rail on `side` that may be hidden: a hover-revealed
+/// Bar that is out of sight leaves the ordinary border on its side, as an
+/// output without a Bar does, never an empty rail-wide strip of material.
+pub fn reference_shell_border_shown(
+    side: crate::rail_topology::RailSide,
+    bar_shown: bool,
+) -> crate::product_shell_material::ShellBorder {
+    if bar_shown {
+        reference_shell_border_on(side)
+    } else {
+        reference_shell_border_for(false)
+    }
+}
+
 /// The same border on an output with or without a Bar (an excluded output
 /// keeps the ordinary border thickness on the Bar's side).
 pub fn reference_shell_border_for(bar_present: bool) -> crate::product_shell_material::ShellBorder {
@@ -3080,6 +3094,48 @@ pub fn idle_bar_row_modules(
             .filter_map(|(entry, e)| e.map(|e| (entry, e))),
     );
     modules
+}
+
+#[cfg(test)]
+mod hidden_rail_border_tests {
+    use super::*;
+    use crate::rail_topology::RailSide;
+
+    /// L2-bis (2026-12-03): while the seed's Bar was hidden, the author saw
+    /// an empty strip at its edge: the shell kept the rail's width there.
+    #[test]
+    fn a_hidden_rail_leaves_the_ordinary_border_on_every_side() {
+        for side in [
+            RailSide::Left,
+            RailSide::Right,
+            RailSide::Top,
+            RailSide::Bottom,
+        ] {
+            let hidden = reference_shell_border_shown(side, false);
+            for edge in [hidden.left, hidden.top, hidden.right, hidden.bottom] {
+                assert_eq!(edge, BORDER_THICKNESS, "{side:?}");
+            }
+            assert_eq!(hidden.radius, BORDER_ROUNDING);
+        }
+    }
+
+    #[test]
+    fn a_shown_rail_keeps_its_width_on_its_side_only() {
+        for side in [
+            RailSide::Left,
+            RailSide::Right,
+            RailSide::Top,
+            RailSide::Bottom,
+        ] {
+            let shown = reference_shell_border_shown(side, true);
+            assert_eq!(shown, reference_shell_border_on(side), "{side:?}");
+            let (l, t, r, b) = side.insets4();
+            assert_eq!(
+                (shown.left, shown.top, shown.right, shown.bottom),
+                (l, t, r, b)
+            );
+        }
+    }
 }
 
 #[cfg(test)]
