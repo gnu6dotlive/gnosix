@@ -1,0 +1,1 @@
+observation schema depends only on the pure arbiter and serde; no host, transport, or execution API

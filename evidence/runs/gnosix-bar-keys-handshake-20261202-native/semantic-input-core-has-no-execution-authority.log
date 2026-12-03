@@ -1,0 +1,1 @@
+pure typed core has only validated identity/serde dependencies and no host/execution API
