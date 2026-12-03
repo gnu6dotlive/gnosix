@@ -87,6 +87,9 @@ mod session;
 mod shell_prefs;
 #[cfg(feature = "component-lab")]
 mod utilities;
+// GNOSIX-INPUT-02: the keyboard layout in Settings.
+#[cfg(all(feature = "component-lab", feature = "r12-production-client"))]
+mod keyboard_settings;
 #[cfg(feature = "component-lab")]
 mod workspaces;
 // ARCH-01A: parts of the scene, each in its module; their free items are
@@ -6223,6 +6226,15 @@ impl Render for SceneHost {
                             return;
                         }
                         if this.settings.is_open() {
+                            // GNOSIX-INPUT-02: the keyboard layout search.
+                            #[cfg(all(
+                                feature = "component-lab",
+                                feature = "r12-production-client"
+                            ))]
+                            if this.settings_keyboard_key(event, cx) {
+                                cx.stop_propagation();
+                                return;
+                            }
                             // SETTINGS-02C: a passphrase being typed.
                             #[cfg(feature = "component-lab")]
                             if this.settings_prompt_key(event, cx) {

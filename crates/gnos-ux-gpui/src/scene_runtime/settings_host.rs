@@ -95,6 +95,10 @@ impl SceneHost {
         if page == crate::settings_pages::PageId::Lock {
             self.settings_read_lock();
         }
+        #[cfg(feature = "r12-production-client")]
+        if page == crate::settings_pages::PageId::LanguageAndRegion {
+            self.settings_read_keyboard(cx);
+        }
         let live = self.settings_live_facts(cx);
         #[cfg(feature = "r12-production-client")]
         let (profile_status, profile_ready) = {

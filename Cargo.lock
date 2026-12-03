@@ -2182,6 +2182,7 @@ dependencies = [
  "gpui-pre",
  "gpui-pre-platform",
  "image",
+ "in-gnu-os-desktop-profiles",
  "in-gnu-os-settings-core",
  "in-gnu-os-settings-read-model",
  "serde",

@@ -62,8 +62,11 @@ The selected activation lifecycle is lazy-start/session-resident and has been qu
   writes and their projections never interleave. `reconcile` writes only if the compositor differs, so a
   login with a valid persisted layout writes nothing. A profile without a keyboard preference writes
   nothing either; clearing the override writes nothing to the compositor, which keeps what it holds.
-  No Settings surface sends `SetKeyboard` yet; the scene's client (`ProfileClient::set_keyboard_once`)
-  exists.
+  Its one sender is Settings' Language & input page in a scene built with `component-lab` and
+  `r12-production-client`: it reads the profile's layout, offers every layout and variant of the `xkb` rules
+  list (`/usr/share/X11/xkb/rules/evdev.lst`, read as data, never executed), and sends one
+  `set_keyboard_once` per pick or clear. The scene validates nothing itself and shows the authority's
+  answer; it holds no keyboard authority and never calls `hyprctl` or `xkbcli`.
 - **Visibility**: every start and every projected `SetKeyboard` leave exactly one
   `IN_GNU_OS_KEYBOARD outcome=…` journal line (`trigger=start` or `trigger=settings`): `no_preference`,
   `unchanged`, `applied` (with the prior values), or `refused` with its reason. The same outcome is

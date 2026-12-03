@@ -105,7 +105,7 @@ impl PageId {
             Self::Deck => t("Deck"),
             Self::Apps => t("Apps"),
             Self::Notifications => t("Notifications"),
-            Self::LanguageAndRegion => t("Language & region"),
+            Self::LanguageAndRegion => t("Language & input"),
             Self::Lock => t("Lock screen"),
             Self::Surfaces => t("Surfaces"),
             Self::Behaviour => t("Behaviour"),
@@ -300,6 +300,12 @@ pub enum LiveControl {
     WifiPassword(u8),
     /// Make this device the default for its kind.
     DefaultDevice(gnos_audio::AudioEndpointId, gnos_audio::AudioEndpointKind),
+    /// GNOSIX-INPUT-02: open (or close) the keyboard layout picker.
+    KeyboardPicker,
+    /// Write the layout shown at this index of the open picker.
+    KeyboardChoose(u8),
+    /// Clear the profile's layout: the compositor keeps the one it has.
+    KeyboardClear,
 }
 
 /// SETTINGS-02: the live facts the pages show beside the observed services.
@@ -349,6 +355,8 @@ pub struct LiveFacts {
     /// A text prompt in progress: what it asks for, and the text as typed
     /// (the page shows it masked).
     pub prompt: Option<(String, usize)>,
+    /// GNOSIX-INPUT-02: the profile's keyboard layout and its picker.
+    pub keyboard: crate::settings_keyboard::KeyboardFacts,
 }
 
 /// A bounded value a stepper moves.
@@ -1298,14 +1306,107 @@ fn language_lines(live: &LiveFacts) -> Vec<SettingsLine> {
             &[("language", &name(&live.language_active))],
         ),
     };
-    vec![
+    let mut lines = vec![
         SettingsLine::Header(t("Language").into()),
         live_choice(t("Shell language"), value, LiveControl::Language),
         SettingsLine::Caption(
             t("Applies at once; a few texts follow at their next change.").into(),
         ),
         SettingsLine::Caption(t("Dates and numbers follow the system's region.").into()),
-    ]
+    ];
+    lines.extend(keyboard_lines(&live.keyboard));
+    lines
+}
+
+/// GNOSIX-INPUT-02: the keyboard layout the profile holds, a picker over
+/// every layout `xkb` describes, and what the profile authority said of the
+/// last change. Nothing here is written but through that authority.
+fn keyboard_lines(keyboard: &crate::settings_keyboard::KeyboardFacts) -> Vec<SettingsLine> {
+    let mut lines = vec![SettingsLine::Header(t("Keyboard").into())];
+    if !keyboard.writable {
+        lines.push(SettingsLine::Caption(
+            t("This build cannot change the keyboard layout.").into(),
+        ));
+        return lines;
+    }
+    let current = match &keyboard.current {
+        _ if keyboard.busy => t("Reading…").into(),
+        None => t("Unknown: the profile authority is not available").into(),
+        Some(None) => t("The compositor's own").into(),
+        Some(Some(label)) => label.clone(),
+    };
+    let ready = keyboard.current.is_some() && !keyboard.busy;
+    match &keyboard.picker {
+        Some(picker) => {
+            lines.push(live_choice(
+                t("Keyboard layout"),
+                current,
+                LiveControl::KeyboardPicker,
+            ));
+            lines.push(SettingsLine::Value {
+                label: t("Search").into(),
+                value: format!("{}|", picker.query),
+            });
+            lines.push(SettingsLine::Caption(
+                t("Type to filter. Enter takes the first, Escape closes.").into(),
+            ));
+            if let Some(error) = &picker.error {
+                lines.push(SettingsLine::Caption(tf(
+                    "The layout list cannot be read: {reason}",
+                    &[("reason", error)],
+                )));
+            } else if picker.shown.is_empty() {
+                lines.push(SettingsLine::Caption(t("No layout matches.").into()));
+            }
+            for (index, (label, is_current)) in picker.shown.iter().enumerate() {
+                let Ok(index) = u8::try_from(index) else {
+                    break;
+                };
+                lines.push(if *is_current {
+                    SettingsLine::Value {
+                        label: label.clone(),
+                        value: t("Current").into(),
+                    }
+                } else if ready {
+                    live_choice(label, t("Use").into(), LiveControl::KeyboardChoose(index))
+                } else {
+                    SettingsLine::Value {
+                        label: label.clone(),
+                        value: String::new(),
+                    }
+                });
+            }
+            if picker.more > 0 {
+                lines.push(SettingsLine::Caption(tf(
+                    "{count} more: refine the search.",
+                    &[("count", &picker.more.to_string())],
+                )));
+            }
+        }
+        None if ready => lines.push(live_choice(
+            t("Keyboard layout"),
+            current,
+            LiveControl::KeyboardPicker,
+        )),
+        None => lines.push(SettingsLine::Value {
+            label: t("Keyboard layout").into(),
+            value: current,
+        }),
+    }
+    if ready && matches!(keyboard.current, Some(Some(_))) {
+        lines.push(live_choice(
+            t("Use the compositor's layout"),
+            t("Clear").into(),
+            LiveControl::KeyboardClear,
+        ));
+    }
+    if let Some(status) = &keyboard.status {
+        lines.push(SettingsLine::Caption(status.clone()));
+    }
+    lines.push(SettingsLine::Caption(
+        t("Your profile keeps it; a layout is kept only if it compiles.").into(),
+    ));
+    lines
 }
 
 /// APPS-01: one choice per role; a click moves to the next installed
@@ -2190,6 +2291,7 @@ mod tests {
         },
         bluetooth: Vec::new(),
         prompt: None,
+        keyboard: crate::settings_keyboard::KeyboardFacts::NONE,
     };
 
     #[cfg(feature = "component-lab")]
@@ -2703,5 +2805,125 @@ mod tests {
             page_lines(PageId::Audio, &f)[1].label(),
             "Audio status unavailable"
         );
+    }
+
+    fn keyboard_actions(lines: &[SettingsLine]) -> Vec<LiveControl> {
+        lines
+            .iter()
+            .filter_map(|line| match line {
+                SettingsLine::Choice {
+                    action: SettingsAction::Live(control),
+                    ..
+                } => Some(*control),
+                _ => None,
+            })
+            .filter(|control| {
+                matches!(
+                    control,
+                    LiveControl::KeyboardPicker
+                        | LiveControl::KeyboardChoose(_)
+                        | LiveControl::KeyboardClear
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_keyboard_section_offers_nothing_this_build_or_moment_cannot_do() {
+        use crate::settings_keyboard::KeyboardFacts;
+        // No profile client compiled in: said, never offered.
+        let lines = keyboard_lines(&KeyboardFacts::NONE);
+        assert!(keyboard_actions(&lines).is_empty());
+        assert!(lines.iter().any(|l| matches!(l, SettingsLine::Caption(_))));
+        // Unknown (authority unavailable) or busy: shown, not actionable.
+        for facts in [
+            KeyboardFacts {
+                writable: true,
+                ..KeyboardFacts::NONE
+            },
+            KeyboardFacts {
+                writable: true,
+                busy: true,
+                current: Some(Some("ca fr".into())),
+                ..KeyboardFacts::NONE
+            },
+        ] {
+            assert!(keyboard_actions(&keyboard_lines(&facts)).is_empty());
+        }
+    }
+
+    #[test]
+    fn the_keyboard_layout_opens_a_picker_and_clears_only_what_the_profile_holds() {
+        use crate::settings_keyboard::{KeyboardFacts, KeyboardPickerFacts};
+        let none = KeyboardFacts {
+            writable: true,
+            current: Some(None),
+            ..KeyboardFacts::NONE
+        };
+        assert_eq!(
+            keyboard_actions(&keyboard_lines(&none)),
+            [LiveControl::KeyboardPicker]
+        );
+        let held = KeyboardFacts {
+            current: Some(Some("ca fr".into())),
+            status: Some("Saved.".into()),
+            ..none.clone()
+        };
+        let lines = keyboard_lines(&held);
+        assert_eq!(
+            keyboard_actions(&lines),
+            [LiveControl::KeyboardPicker, LiveControl::KeyboardClear]
+        );
+        assert!(lines.iter().any(|l| matches!(l,
+            SettingsLine::Choice { value, .. } if value == "ca fr")));
+        assert!(lines.contains(&SettingsLine::Caption("Saved.".into())));
+
+        let open = KeyboardFacts {
+            picker: Some(KeyboardPickerFacts {
+                query: "can".into(),
+                shown: vec![
+                    ("French (Canada) · ca".into(), false),
+                    ("French (Canada, legacy) · ca fr-legacy".into(), true),
+                    ("English (Canada) · ca eng".into(), false),
+                ],
+                more: 4,
+                error: None,
+            }),
+            ..held
+        };
+        let lines = keyboard_lines(&open);
+        assert_eq!(
+            keyboard_actions(&lines),
+            [
+                LiveControl::KeyboardPicker,
+                LiveControl::KeyboardChoose(0),
+                LiveControl::KeyboardChoose(2),
+                LiveControl::KeyboardClear,
+            ]
+        );
+        assert!(lines.iter().any(|l| matches!(l,
+            SettingsLine::Value { label, value } if label.contains("legacy") && value == "Current")));
+        assert!(lines.iter().any(|l| matches!(l,
+            SettingsLine::Value { value, .. } if value == "can|")));
+        assert!(lines.iter().any(|l| matches!(l,
+            SettingsLine::Caption(text) if text.starts_with("4 "))));
+    }
+
+    #[test]
+    fn an_unreadable_layout_list_is_said_on_the_page() {
+        use crate::settings_keyboard::{KeyboardFacts, KeyboardPickerFacts};
+        let facts = KeyboardFacts {
+            writable: true,
+            current: Some(None),
+            picker: Some(KeyboardPickerFacts {
+                error: Some("/usr/share/X11/xkb/rules/evdev.lst: not found".into()),
+                ..KeyboardPickerFacts::default()
+            }),
+            ..KeyboardFacts::NONE
+        };
+        let lines = keyboard_lines(&facts);
+        assert_eq!(keyboard_actions(&lines), [LiveControl::KeyboardPicker]);
+        assert!(lines.iter().any(|l| matches!(l,
+            SettingsLine::Caption(text) if text.contains("evdev.lst"))));
     }
 }

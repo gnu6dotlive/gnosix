@@ -282,6 +282,7 @@ pub mod reference_bar;
 pub mod session_panel;
 #[cfg(feature = "component-lab")]
 pub mod session_view;
+pub mod settings_keyboard;
 pub mod settings_pages;
 pub mod settings_panel;
 pub mod settings_view;
