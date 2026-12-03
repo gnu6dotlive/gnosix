@@ -1,0 +1,18 @@
+[package]
+name = "gnos-tray-watcher"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+description = "Native StatusNotifierItem watcher for Gnosix: applications register their tray icons with the shell"
+
+[dependencies]
+zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
+tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
+futures-lite = "2"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }

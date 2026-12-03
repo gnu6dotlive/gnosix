@@ -23,6 +23,7 @@ gnos-i18n = { path = "../gnos-i18n" }
 gnos-icons = { path = "../gnos-icons" }
 gnos-modules = { path = "../gnos-modules" }
 gnos-notifications = { path = "../gnos-notifications" }
+gnos-tray-watcher = { path = "../gnos-tray-watcher" }
 gnos-text = { path = "../gnos-text" }
 gnos-clock = { path = "../gnos-clock" }
 gnos-ux-profile-client = { path = "../gnos-ux-profile-client", optional = true }

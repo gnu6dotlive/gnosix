@@ -2127,6 +2127,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gnos-tray-watcher"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "tokio",
+ "zbus",
+]
+
+[[package]]
 name = "gnos-utilities"
 version = "0.1.0"
 dependencies = [
@@ -2167,6 +2176,7 @@ dependencies = [
  "gnos-power",
  "gnos-text",
  "gnos-thumbnails",
+ "gnos-tray-watcher",
  "gnos-utilities",
  "gnos-ux-activation-client",
  "gnos-ux-indicator-client",

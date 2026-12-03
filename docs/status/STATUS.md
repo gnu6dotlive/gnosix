@@ -29,6 +29,7 @@ desktop for others yet.
 | Dashboard | **QUALIFIED** | Calendar, media controls (MPRIS) and resources from the Bar's clock. |
 | Workspaces | **QUALIFIED** | A workspace manager extruded from the Bar, with live window thumbnails (memory only, never while the session is locked, an application deny-list). |
 | Notifications | **PROVEN** | Gnosix is the session's notification service (`org.freedesktop.Notifications`), with per-application rules and do not disturb. |
+| Tray | **SOURCE-QUALIFIED** | TRAY-02: Gnosix serves the StatusNotifierItem watcher (`org.kde.StatusNotifierWatcher`) itself, so applications can register their tray icons with no other shell running. It never displaces a watcher that already serves, and the Bar's tray hosts with whichever one owns the name. Qualified by registry laws and a private-bus test. The author's live session has served it since 2026-11-24 from a build of an earlier tree; a build of this tree has not been observed live yet. |
 | Lock screen | **QUALIFIED** | Session lock with PAM, idle lock and its settings. |
 | Settings | **QUALIFIED** | One Settings surface: Bar, Deck, surfaces, displays (resolution, rate, scale, rotation, position, with keep-or-revert), default applications, notifications, language, wallpaper, advanced values. |
 | Desktop | **QUALIFIED** | The wallpaper and desktop modules (clock, audio visualizer) drawn by Gnosix on each output. |

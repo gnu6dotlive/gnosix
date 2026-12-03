@@ -72,6 +72,7 @@ pub mod product_tray_ownership;
 pub mod product_tray_presentation;
 pub mod product_tray_relay;
 pub mod product_tray_transport;
+pub mod product_tray_watcher;
 mod product_typography;
 pub mod product_workspace_presentation;
 #[cfg(feature = "component-lab")]
