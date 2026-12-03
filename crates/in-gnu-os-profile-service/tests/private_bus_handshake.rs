@@ -259,6 +259,8 @@ fn await_authority(bus: &zbus::blocking::Connection, authority: &mut Authority) 
 }
 
 #[test]
+#[ignore = "host-native: pidfd authentication needs a dbus-daemon whose credentials carry \
+            ProcessFD (dbus >= 1.15); run by `cargo xtask native` (test-profile-handshake)"]
 fn first_boot_handshake_reaches_the_scene_preferences_over_a_private_bus() {
     let root = TempDir::new();
     let profiles = root.0.join("profiles");

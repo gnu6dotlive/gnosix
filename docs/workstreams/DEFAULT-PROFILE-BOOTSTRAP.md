@@ -138,7 +138,10 @@ When a session starts without an initialized profile:
   `ProfileClient` authenticates the authority, reads the bootstrapped snapshot,
   and `apply_bar_projection` carries it into the scene's preferences. An
   impostor authority and a foreign caller are both refused. The operator's
-  session is never touched.
+  session is never touched. It is host-native (`test-profile-handshake`,
+  `cargo xtask native`): pidfd authentication needs a `dbus-daemon` whose
+  credentials carry `ProcessFD` (dbus >= 1.15), which the GitHub runner's does
+  not.
 * **Defects the gate found (fixed 2026-12-02):** on an empty machine the
   authority could not start. Nothing created the R11 identity registry the
   profile store reads under lock, and R12 served only a profile some

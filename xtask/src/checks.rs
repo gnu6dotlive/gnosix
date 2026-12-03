@@ -18,10 +18,20 @@ use crate::model::CheckClass;
 // `wayland-client`), which the CI runner image does not have.
 const HOST_NATIVE_PACKAGES: &[&str] = &["gnos-ux-gpui", "gnos-audio", "gnosix-hyprland"];
 
+// Integration tests whose question only the host can answer. The private-bus
+// profile handshake authenticates by pidfd, which needs a dbus-daemon whose
+// GetConnectionCredentials carries ProcessFD (dbus >= 1.15); the CI runner's
+// does not (2026-12-02, `MissingProcessFd`). The test is `#[ignore]`d in the
+// hermetic package run and runs here, `--ignored`, in `native` only.
+const HOST_NATIVE_TESTS: &[&str] = &["private_bus_handshake"];
+
 fn cargo_check_class(extra: &[&str]) -> CheckClass {
     let mut index = 0;
     while index + 1 < extra.len() {
         if extra[index] == "-p" && HOST_NATIVE_PACKAGES.contains(&extra[index + 1]) {
+            return CheckClass::HostNative;
+        }
+        if extra[index] == "--test" && HOST_NATIVE_TESTS.contains(&extra[index + 1]) {
             return CheckClass::HostNative;
         }
         index += 1;
@@ -118,6 +128,19 @@ pub const TEST_TARGETS: &[(&str, &[&str])] = &[
             "gnos-ux-profile-client",
             "-p",
             "in-gnu-os-caller-auth",
+        ],
+    ),
+    // DEFAULT-PROFILE-BOOTSTRAP Phase 3: the first-boot handshake on a private
+    // bus, pidfd-authenticated both ways (HOST_NATIVE_TESTS).
+    (
+        "test-profile-handshake",
+        &[
+            "-p",
+            "in-gnu-os-profile-service",
+            "--test",
+            "private_bus_handshake",
+            "--",
+            "--ignored",
         ],
     ),
     (
