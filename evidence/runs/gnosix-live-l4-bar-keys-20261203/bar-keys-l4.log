@@ -1,0 +1,23 @@
+Dec 03 08:19:32.666309 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:20:02.668278 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=stop reason=idle after_key_ms=30001
+Dec 03 08:21:49.390955 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:21:53.363454 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=focus module=Workspaces
+Dec 03 08:21:53.761360 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=focus module=Clock
+Dec 03 08:21:55.585364 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+Dec 03 08:21:56.945513 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=use module=StatusIcons done=true
+Dec 03 08:21:56.946463 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=stop reason=used after_key_ms=0
+Dec 03 08:22:27.980541 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:22:32.520445 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=stop reason=signal after_key_ms=4539
+Dec 03 08:23:06.188908 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:23:36.191599 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=stop reason=idle after_key_ms=30002
+Dec 03 08:24:51.448436 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:24:55.949368 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=stop reason=signal after_key_ms=4500
+Dec 03 08:25:16.525403 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:25:16.917589 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=focus module=Workspaces
+Dec 03 08:25:24.477531 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=stop reason=signal after_key_ms=7559
+Dec 03 08:26:00.681126 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:26:08.606246 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=stop reason=signal after_key_ms=7925
+Dec 03 08:26:54.530282 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:27:05.411875 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=stop reason=signal after_key_ms=94
+Dec 03 08:28:22.146139 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:28:42.872160 gnosisos-x8664 gnos-ux-scene[3398181]: GNOS_UX_BAR_KEYS state=stop reason=escape after_key_ms=1
