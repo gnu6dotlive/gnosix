@@ -2286,6 +2286,7 @@ dependencies = [
  "gnosix-desktop-model",
  "in-gnu-os-activation",
  "in-gnu-os-caller-auth",
+ "in-gnu-os-desktop-profiles",
  "libc",
  "serde_json",
  "sha2",
