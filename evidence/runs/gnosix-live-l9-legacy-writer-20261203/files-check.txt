@@ -1,0 +1,3 @@
+/home/tension_atoi/.local/bin/in.gnu.os: OK
+/home/tension_atoi/.config/gnosis/gnosis.toml: OK
+/home/tension_atoi/.config/systemd/user/in.gnu.os.service: OK

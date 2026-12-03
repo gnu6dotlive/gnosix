@@ -67,6 +67,10 @@ The selected activation lifecycle is lazy-start/session-resident and has been qu
   list (`/usr/share/X11/xkb/rules/evdev.lst`, read as data, never executed), and sends one
   `set_keyboard_once` per pick or clear. The scene validates nothing itself and shows the authority's
   answer; it holds no keyboard authority and never calls `hyprctl` or `xkbcli`.
+- **No other writer**: nothing else may write the layout at login. The legacy engine unit
+  (`in.gnu.os.service`, outside this repository) that applied its own `input` table at login was disabled
+  on the author's station on 2026-12-03 (operator decision; reversible, nothing deleted). A host that still
+  runs such a unit has two writers, and the last one wins.
 - **Visibility**: every start and every projected `SetKeyboard` leave exactly one
   `IN_GNU_OS_KEYBOARD outcome=…` journal line (`trigger=start` or `trigger=settings`): `no_preference`,
   `unchanged`, `applied` (with the prior values), or `refused` with its reason. The same outcome is
