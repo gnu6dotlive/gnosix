@@ -26,13 +26,25 @@
 //! snapshot captured before applying. Snapshots are in memory; this module
 //! creates no persistent store, no daemon, no IPC surface.
 //!
+//! ## Idempotence
+//!
+//! [`KeyboardInputSettingsExecutor::reconcile`] validates, observes, and
+//! applies only when the live values differ from the durable ones. A session
+//! start with a valid persisted layout writes nothing.
+//!
 //! ## Caller boundary
 //!
 //! There is no ambient authority here: the caller must already hold mutation
 //! authority and supply an already-constructed preference. This type does not
-//! authenticate callers, and it is not wired to any live session, unit, or
-//! D-Bus service. Retiring the previously external input-settings writer is
-//! separate work and is not performed here.
+//! authenticate callers. Its one live caller is the profile authority
+//! (`in-gnu-os-profiled`), which owns the durable preference and reconciles it
+//! when it starts.
+//!
+//! ## Why a crate of its own
+//!
+//! The profile authority is a repository-hermetic package; `gnosix-hyprland`
+//! needs the host's Wayland libraries. This crate depends only on the profile
+//! types and spawns nothing but `hyprctl` (`getoption`, `eval`) and `xkbcli`.
 
 use in_gnu_os_desktop_profiles::KeyboardPreference;
 
@@ -110,10 +122,8 @@ impl KeyboardNameValidator for XkbCliValidator {
             .arg("--test")
             .arg("--layout")
             .arg(layout);
-        if let Some(variant) = variant {
-            if !variant.is_empty() {
-                cmd.arg("--variant").arg(variant);
-            }
+        if let Some(variant) = variant.filter(|variant| !variant.is_empty()) {
+            cmd.arg("--variant").arg(variant);
         }
         if !options.is_empty() {
             cmd.arg("--options").arg(options.join(","));
@@ -147,25 +157,46 @@ pub trait KeyboardInputIo {
     ) -> Result<(), KeyboardInputSettingsError>;
 }
 
-/// Compositor-backed IO over [`crate::HyprctlLuaBackend`].
+/// Compositor-backed IO: `hyprctl -i <instance> getoption|eval`, nothing else.
 pub struct HyprlandKeyboardInputIo {
-    hyprctl: crate::HyprctlLuaBackend,
+    instance_signature: String,
 }
 
 impl HyprlandKeyboardInputIo {
-    pub fn new(hyprctl: crate::HyprctlLuaBackend) -> Self {
-        Self { hyprctl }
+    /// The compositor of this session, from `HYPRLAND_INSTANCE_SIGNATURE`.
+    pub fn from_env() -> Result<Self, KeyboardInputSettingsError> {
+        let signature = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").map_err(|_| {
+            KeyboardInputSettingsError::Transport("no HYPRLAND_INSTANCE_SIGNATURE".into())
+        })?;
+        if signature.trim().is_empty() {
+            return Err(KeyboardInputSettingsError::Transport(
+                "empty HYPRLAND_INSTANCE_SIGNATURE".into(),
+            ));
+        }
+        Ok(Self {
+            instance_signature: signature,
+        })
+    }
+
+    fn run(&self, mode: &'static str, argument: &str) -> Result<String, ()> {
+        let output = std::process::Command::new("hyprctl")
+            .args(["-i", &self.instance_signature, mode, argument])
+            .output()
+            .map_err(|_| ())?;
+        if !output.status.success() {
+            return Err(());
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
     }
 }
 
 impl KeyboardInputIo for HyprlandKeyboardInputIo {
     fn get_live_option(&self, option: &str) -> Option<String> {
-        // `hyprctl getoption <opt>` prints `kind: value`; reuse the bounded
-        // backend rather than spawning anything else. `[[EMPTY]]` is
+        // `hyprctl getoption <opt>` prints `kind: value`. `[[EMPTY]]` is
         // Hyprland's placeholder for an unset string; it means empty, not missing.
-        let out = self.hyprctl.run("getoption", option).ok()?;
+        let out = self.run("getoption", option).ok()?;
         let line = out.trim().lines().next()?.trim();
-        let value = line.splitn(2, ':').nth(1)?.trim();
+        let value = line.split_once(':')?.1.trim();
         Some(if value == "[[EMPTY]]" {
             String::new()
         } else {
@@ -179,7 +210,6 @@ impl KeyboardInputIo for HyprlandKeyboardInputIo {
     ) -> Result<(), KeyboardInputSettingsError> {
         let lua = build_eval_lua(fields);
         let reply = self
-            .hyprctl
             .run("eval", &lua)
             .map_err(|_| KeyboardInputSettingsError::Transport("hyprctl eval failed".into()))?;
         if reply.trim() != "ok" {
@@ -283,6 +313,15 @@ pub struct KeyboardApplicationReceipt {
     pub verified: bool,
 }
 
+/// What [`KeyboardInputSettingsExecutor::reconcile`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeyboardReconcileOutcome {
+    /// The compositor already held the durable values; nothing was written.
+    Unchanged(KeyboardInputSettings),
+    /// The durable values were applied and read back.
+    Applied(KeyboardApplicationReceipt),
+}
+
 /// Absorbed `input_settings` executor, restricted to keyboard layout.
 pub struct KeyboardInputSettingsExecutor<
     'a,
@@ -300,6 +339,28 @@ impl<'a, IO: KeyboardInputIo + ?Sized, V: KeyboardNameValidator + ?Sized>
         Self { io, validator }
     }
 
+    /// Validate, then apply only if the compositor differs from the durable
+    /// preference. An unobservable value is an error, never "assume equal".
+    pub fn reconcile(
+        &self,
+        pref: &KeyboardPreference,
+    ) -> Result<KeyboardReconcileOutcome, KeyboardInputSettingsError> {
+        let settings = KeyboardInputSettings::from(pref);
+        self.validate(pref, &settings)?;
+        let mut unchanged = true;
+        for (option, requested) in settings.pairs() {
+            let observed = self.io.get_live_option(option).ok_or_else(|| {
+                KeyboardInputSettingsError::Transport(format!("cannot observe {option}"))
+            })?;
+            unchanged &= observed == requested;
+        }
+        if unchanged {
+            return Ok(KeyboardReconcileOutcome::Unchanged(settings));
+        }
+        self.apply_validated(settings)
+            .map(KeyboardReconcileOutcome::Applied)
+    }
+
     /// Validate against `xkb`, snapshot prior live values, apply atomically,
     /// then read back and verify. Fail closed at every step.
     pub fn apply(
@@ -307,14 +368,27 @@ impl<'a, IO: KeyboardInputIo + ?Sized, V: KeyboardNameValidator + ?Sized>
         pref: &KeyboardPreference,
     ) -> Result<KeyboardApplicationReceipt, KeyboardInputSettingsError> {
         let settings = KeyboardInputSettings::from(pref);
+        self.validate(pref, &settings)?;
+        self.apply_validated(settings)
+    }
 
-        // 1. The name must actually compile; a name check that cannot run fails closed.
+    /// The name must actually compile; a name check that cannot run fails closed.
+    fn validate(
+        &self,
+        pref: &KeyboardPreference,
+        settings: &KeyboardInputSettings,
+    ) -> Result<(), KeyboardInputSettingsError> {
         self.validator.validate(
             &settings.kb_layout,
             non_empty(&settings.kb_variant),
             &pref.options,
-        )?;
+        )
+    }
 
+    fn apply_validated(
+        &self,
+        settings: KeyboardInputSettings,
+    ) -> Result<KeyboardApplicationReceipt, KeyboardInputSettingsError> {
         // 2. Snapshot current live values BEFORE applying, in memory.
         let mut prior = [
             (KEYBOARD_INPUT_OPTIONS[0].to_string(), None),
@@ -700,5 +774,62 @@ mod tests {
         // KeyboardPreference cannot be constructed invalid upstream, and the
         // executor itself never invents a layout.
         assert!(KeyboardPreference::parse("", None::<&str>, Vec::<String>::new()).is_err());
+    }
+
+    #[test]
+    fn a_session_start_with_the_persisted_layout_writes_nothing() {
+        // Non-regression of 2026-12-02: a login must not rewrite a valid layout.
+        let io = live_ca();
+        let outcome = KeyboardInputSettingsExecutor::new(&io, &OkValidator)
+            .reconcile(&ca_fr())
+            .unwrap();
+        assert!(matches!(outcome, KeyboardReconcileOutcome::Unchanged(_)));
+        assert!(io.applied.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_differing_compositor_is_reconciled_to_the_durable_layout() {
+        let io = FakeIo::new(vec![
+            ("input:kb_layout", "us"),
+            ("input:kb_variant", ""),
+            ("input:kb_options", ""),
+        ]);
+        let outcome = KeyboardInputSettingsExecutor::new(&io, &OkValidator)
+            .reconcile(&ca_fr())
+            .unwrap();
+        let KeyboardReconcileOutcome::Applied(receipt) = outcome else {
+            panic!("a differing compositor must be applied");
+        };
+        assert!(receipt.verified);
+        assert_eq!(
+            receipt.snapshot.prior("input:kb_layout"),
+            Some(&Some("us".into()))
+        );
+        assert_eq!(io.applied.borrow().len(), 1);
+        assert_eq!(io.get("input:kb_layout").as_deref(), Some("ca"));
+    }
+
+    #[test]
+    fn reconcile_refuses_an_invalid_layout_even_when_the_compositor_matches() {
+        let io = live_ca();
+        let err = KeyboardInputSettingsExecutor::new(&io, &RejectValidator)
+            .reconcile(&ca_fr())
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            KeyboardInputSettingsError::NameNotValidated(_)
+        ));
+        assert!(io.applied.borrow().is_empty());
+    }
+
+    #[test]
+    fn reconcile_never_assumes_an_unobservable_value_is_equal() {
+        let mut io = live_ca();
+        io.unobservable = vec!["input:kb_variant".into()];
+        let err = KeyboardInputSettingsExecutor::new(&io, &OkValidator)
+            .reconcile(&ca_fr())
+            .unwrap_err();
+        assert!(matches!(err, KeyboardInputSettingsError::Transport(_)));
+        assert!(io.applied.borrow().is_empty());
     }
 }

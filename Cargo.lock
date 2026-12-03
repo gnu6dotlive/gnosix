@@ -2286,7 +2286,6 @@ dependencies = [
  "gnosix-desktop-model",
  "in-gnu-os-activation",
  "in-gnu-os-caller-auth",
- "in-gnu-os-desktop-profiles",
  "libc",
  "serde_json",
  "sha2",
@@ -2324,6 +2323,13 @@ dependencies = [
  "gnosix-input-observation",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "gnosix-keyboard-input"
+version = "0.1.0"
+dependencies = [
+ "in-gnu-os-desktop-profiles",
 ]
 
 [[package]]
@@ -3189,6 +3195,7 @@ name = "in-gnu-os-profile-service"
 version = "0.1.0"
 dependencies = [
  "gnos-ux-profile-client",
+ "gnosix-keyboard-input",
  "in-gnu-os-caller-auth",
  "in-gnu-os-desktop-profiles",
  "in-gnu-os-output-identity",

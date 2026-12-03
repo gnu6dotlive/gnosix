@@ -41,22 +41,37 @@ The selected activation lifecycle is lazy-start/session-resident and has been qu
 - **Semantic contract**: `in-gnu-os-settings-core::keyboard_layout_setting_descriptor()`
   (`input.keyboard.layout`, `SettingCategory::Input`, `SettingScope::User`, `ApplyStrategy::Immediate`,
   `PrivilegeRequirement::Never`). It declares semantics; it does not claim mutation authority.
-- **Mutation authority**: `gnosix-hyprland::input_settings::KeyboardInputSettingsExecutor`. Exact
+- **Mutation authority**: `in-gnu-os-profiled`, the profile authority that owns the durable state,
+  through `gnosix-keyboard-input::KeyboardInputSettingsExecutor`. That crate is repository-hermetic
+  (no Wayland, no GPUI) and spawns only `hyprctl -i <instance> getoption|eval` and `xkbcli`. Exact
   operation set: project exactly `input:kb_layout`, `input:kb_variant`, `input:kb_options` (three strings)
   via one atomic `hl.config({input = {...}})`. It validates the name against `xkb` first
   (`xkbcli compile-keymap --test`, fail closed if unavailable), snapshots prior live values in memory,
   applies, then reads back and verifies; any step that cannot be observed is an error, never a silent
   no-op. `restore` reissues the snapshot. No generic command execution, no shell, no other compositor
   key, no persistent store, no daemon, no IPC.
-- **Caller trust boundary**: no ambient authority inside this type; the caller must already hold mutation
-  authority and supply an already-constructed preference. No caller authentication is added here.
+- **Caller trust boundary**: the executor carries no ambient authority. Its one caller is
+  `in-gnu-os-profiled` itself, reading its own store; no D-Bus method exposes it, so there is no remote
+  caller to authenticate. The preference it applies is the deployed profile's (`--profile-id`).
+- **When**: once per authority start, after the profile service is on the bus. `reconcile` validates,
+  observes, and writes only if the compositor differs, so a login with a valid persisted layout writes
+  nothing. A profile without a keyboard preference writes nothing either; the compositor keeps its own
+  configuration. A change made later in Settings is not yet applied: no keyboard write path exists.
+- **Visibility**: every start leaves exactly one `IN_GNU_OS_KEYBOARD outcome=…` journal line:
+  `no_preference`, `unchanged`, `applied` (with the prior values), or `refused` with its reason.
+- **Failure**: an invalid layout, a missing compositor, or an unobservable value writes nothing and falls
+  back to nothing. The authority keeps serving profiles; a keyboard failure is not a profile failure.
 - **Freshness / replay**: prior values are snapshotted immediately before applying, in memory; no replay
   protection beyond re-reading live state.
-- **Not yet admitted**: the executor is **not connected to any live session, unit, or transport**. It does
-  not disable, retire, or outvote any other writer. Until a single writer is enforced at runtime **and**
-  any previously external input-settings writer is neutralized, **no exclusive ownership of
-  `compositor.input.keyboard` is claimed**, and no "no other component can rewrite it" claim is made.
-  `docs/status/STATUS.md` continues to list any global keybinding/input producer backend as open.
+- **Other writers, not exclusive**:
+  - The host's legacy `in.gnu.os` service applied `shell.input.*` at login. On the author's workstation
+    that startup apply is disabled by a host drop-in (`GNOSIS_QUALIFICATION_MODE=1`, 2026-12-03); the
+    drop-in is host configuration, not part of this repository.
+  - The same service still exposes `org.gnosis.Engine.SetShellProperty("shell.input.*")` on the session
+    bus. No running client calls it, but nothing prevents one. It goes away when that service's
+    remaining roles (it also serves the desktop Settings portal) are absorbed.
+  - Until then, **no exclusive ownership of `compositor.input.keyboard` is claimed**.
+    `docs/status/STATUS.md` continues to list any global keybinding/input producer backend as open.
 - Production `gnoshow` integration/control boundaries.
 - Any global keybinding/input producer backend beyond the currently qualified bounded observation/research scopes.
 - New external-control or cross-process transports unless explicitly ratified.
