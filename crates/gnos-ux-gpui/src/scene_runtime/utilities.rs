@@ -1606,16 +1606,12 @@ impl SceneHost {
                     .iter()
                     .map(gnos_utilities::DisplaySpec::of)
                     .collect();
-                let written = gnos_utilities::layout_lua(&specs)
-                    .map_err(|e| format!("{e:?}"))
-                    .and_then(|lua| {
-                        let path = gnos_lock::default_path()
-                            .and_then(|p| p.parent().map(|d| d.join("displays.lua")))
-                            .ok_or_else(|| "no config directory".to_owned())?;
-                        let tmp = path.with_extension("lua.tmp");
-                        std::fs::write(&tmp, lua)
-                            .and_then(|()| std::fs::rename(&tmp, &path))
-                            .map_err(|e| e.to_string())
+                // DISPLAY-02: displays.json is applied again at session
+                // start; displays.lua is the same layout for Hyprland.
+                let written = crate::product_display_restore::kept_layout_dir()
+                    .ok_or_else(|| "no config directory".to_owned())
+                    .and_then(|dir| {
+                        gnos_utilities::write_kept(&dir, &specs).map_err(|e| format!("{e:?}"))
                     });
                 println!("GNOS_UX_SETTINGS_LIVE display=kept written={written:?}");
             }

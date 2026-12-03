@@ -942,6 +942,8 @@ impl SceneHost {
             // TRAY-02: the watcher the host registers with, unless another
             // serves already.
             crate::product_tray_watcher::ensure_watcher();
+            // DISPLAY-02: the layout kept in Settings › Display, again.
+            crate::product_display_restore::ensure_restored();
             let session = crate::product_tray::TraySession::shared(cx);
             product_runtime.set_tray(session.read(cx).snapshot().clone());
             Some(cx.observe(&session, |this, session, cx| {
