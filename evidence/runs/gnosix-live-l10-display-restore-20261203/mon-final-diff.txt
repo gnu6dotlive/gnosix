@@ -1,0 +1,6 @@
+--- /mnt/sandbox/ci-cache/gnosix-l10-display02/.ci-cache/live-l10/l10-mon-before.txt	2026-12-03 13:50:56.309806970 -0500
++++ /mnt/sandbox/ci-cache/gnosix-l10-display02/.ci-cache/live-l10/mon-final.txt	2026-12-03 13:57:41.302781498 -0500
+@@ -1,2 +1,2 @@
+ {"name":"HDMI-A-1","description":"LG Electronics LG QHD 005KMHWY2601","transform":3,"x":10,"y":590,"scale":1,"w":2560,"h":1440,"disabled":false}
+-{"name":"DP-2","description":"Acer Technologies ED320QR S TJNAA0033W01","transform":0,"x":1450,"y":1330,"scale":1,"w":1920,"h":1080,"disabled":false}
++{"name":"DP-2","description":"Acer Technologies ED320QR S TJNAA0033W01","transform":3,"x":1450,"y":1330,"scale":1,"w":1920,"h":1080,"disabled":false}

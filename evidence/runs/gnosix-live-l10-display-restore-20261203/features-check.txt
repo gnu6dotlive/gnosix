@@ -1,0 +1,5 @@
+gnos_ux_profile_client 1330
+gnos_ux_indicator_client 1427
+GNOS_UX_BAR_PROFILE_SETTLED 1
+GNOS_UX_DISPLAY_RESTORE 5
+displays.json 3

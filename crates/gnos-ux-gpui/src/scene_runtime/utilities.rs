@@ -57,6 +57,11 @@ impl BrightnessEntry {
     }
 }
 
+/// DISPLAY-02: how often, and for how long (20 × 50 ms), a change is read
+/// back until Hyprland shows it.
+const DISPLAY_SETTLE_READS: usize = 20;
+const DISPLAY_SETTLE_INTERVAL: Duration = Duration::from_millis(50);
+
 pub(super) struct WifiPrompt {
     pub(super) network: gnos_network::WifiNetwork,
     pub(super) text: String,
@@ -87,6 +92,9 @@ pub(super) struct UtilitiesState {
     pub(super) displays: Vec<gnos_utilities::DisplayOutput>,
     pub(super) display_busy: bool,
     pub(super) display_revert: Option<(Vec<gnos_utilities::DisplaySpec>, Instant)>,
+    /// DISPLAY-02: "Keep" came while a change was being applied; the
+    /// layout is kept once it is.
+    pub(super) display_keep_pending: bool,
     /// SETTINGS-03B: the notification preferences, and whether the running
     /// service has been given them.
     pub(super) notification_prefs: Option<gnos_notifications::prefs::NotificationPrefs>,
@@ -1020,7 +1028,9 @@ impl SceneHost {
     }
 
     /// DISPLAY-01: apply specs one after the other, then read the outputs
-    /// back (what is shown is what Hyprland reports).
+    /// back (what is shown is what Hyprland reports). Hyprland makes the
+    /// change after `hyprctl eval` returns, so the read is taken again until
+    /// it shows the change (DISPLAY-02: L10 kept a read taken too early).
     fn display_apply(
         &mut self,
         specs: Vec<gnos_utilities::DisplaySpec>,
@@ -1028,21 +1038,83 @@ impl SceneHost {
         cx: &mut Context<Self>,
     ) {
         self.utilities_state.display_busy = true;
+        let executor = cx.background_executor().clone();
         cx.spawn(async move |this, cx| {
-            let (outcome, read) = cx
-                .background_executor()
+            let timer = executor.clone();
+            let (outcome, read, settled) = executor
                 .spawn(async move {
                     let outcome = specs
                         .iter()
                         .map(gnos_utilities::apply)
                         .find(Result::is_err)
                         .unwrap_or(Ok(()));
-                    (outcome, gnos_utilities::read_outputs())
+                    let mut read = gnos_utilities::read_outputs();
+                    let mut settled = false;
+                    if outcome.is_ok() {
+                        for _ in 0..DISPLAY_SETTLE_READS {
+                            if read
+                                .as_ref()
+                                .is_ok_and(|outputs| gnos_utilities::reflects(&specs, outputs))
+                            {
+                                settled = true;
+                                break;
+                            }
+                            timer.timer(DISPLAY_SETTLE_INTERVAL).await;
+                            read = gnos_utilities::read_outputs();
+                        }
+                    }
+                    (outcome, read, settled)
                 })
                 .await;
             let _ = this.update(cx, |view, cx| {
                 view.utilities_state.display_busy = false;
-                println!("GNOS_UX_SETTINGS_LIVE display={what} outcome={outcome:?}");
+                println!(
+                    "GNOS_UX_SETTINGS_LIVE display={what} outcome={outcome:?} settled={settled}"
+                );
+                if let Ok(outputs) = read {
+                    view.utilities_state.displays = outputs;
+                }
+                if std::mem::take(&mut view.utilities_state.display_keep_pending) {
+                    view.display_keep(cx);
+                }
+                view.refresh_settings_lines(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// DISPLAY-02: keep the layout as Hyprland reports it now (a fresh
+    /// read, never the last one shown): `displays.json`, applied again at
+    /// session start, and `displays.lua`, the same layout for Hyprland.
+    fn display_keep(&mut self, cx: &mut Context<Self>) {
+        self.utilities_state.display_busy = true;
+        cx.spawn(async move |this, cx| {
+            let (written, read) = cx
+                .background_executor()
+                .spawn(async move {
+                    let read = gnos_utilities::read_outputs();
+                    let written = match &read {
+                        Ok(outputs) => {
+                            let specs: Vec<_> = outputs
+                                .iter()
+                                .map(gnos_utilities::DisplaySpec::of)
+                                .collect();
+                            crate::product_display_restore::kept_layout_dir()
+                                .ok_or_else(|| "no config directory".to_owned())
+                                .and_then(|dir| {
+                                    gnos_utilities::write_kept(&dir, &specs)
+                                        .map_err(|e| format!("{e:?}"))
+                                })
+                        }
+                        Err(error) => Err(format!("{error:?}")),
+                    };
+                    (written, read)
+                })
+                .await;
+            let _ = this.update(cx, |view, cx| {
+                view.utilities_state.display_busy = false;
+                println!("GNOS_UX_SETTINGS_LIVE display=kept written={written:?}");
                 if let Ok(outputs) = read {
                     view.utilities_state.displays = outputs;
                 }
@@ -1600,20 +1672,12 @@ impl SceneHost {
                 if self.utilities_state.display_revert.take().is_none() {
                     return;
                 }
-                let specs: Vec<_> = self
-                    .utilities_state
-                    .displays
-                    .iter()
-                    .map(gnos_utilities::DisplaySpec::of)
-                    .collect();
-                // DISPLAY-02: displays.json is applied again at session
-                // start; displays.lua is the same layout for Hyprland.
-                let written = crate::product_display_restore::kept_layout_dir()
-                    .ok_or_else(|| "no config directory".to_owned())
-                    .and_then(|dir| {
-                        gnos_utilities::write_kept(&dir, &specs).map_err(|e| format!("{e:?}"))
-                    });
-                println!("GNOS_UX_SETTINGS_LIVE display=kept written={written:?}");
+                if self.utilities_state.display_busy {
+                    self.utilities_state.display_keep_pending = true;
+                    println!("GNOS_UX_SETTINGS_LIVE display=keep_pending");
+                } else {
+                    self.display_keep(cx);
+                }
             }
             LiveControl::DisplayRevert => {
                 if let Some((previous, _)) = self.utilities_state.display_revert.take() {

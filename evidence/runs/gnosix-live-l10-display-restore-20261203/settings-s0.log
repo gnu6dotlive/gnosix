@@ -1,0 +1,12 @@
+GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+GNOS_UX_SETTINGS_LIVE display=kept written=Ok(())
+GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(())
+GNOS_UX_SETTINGS_LIVE display=kept written=Ok(())

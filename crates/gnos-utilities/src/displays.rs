@@ -285,6 +285,25 @@ pub fn write_kept(dir: &std::path::Path, specs: &[DisplaySpec]) -> Result<(), Di
     write_atomic(&dir.join("displays.lua"), &lua)
 }
 
+/// Whether `now` already is `target` (mode, position, rotation, scale).
+fn same_layout(now: &DisplaySpec, target: &DisplaySpec) -> bool {
+    now.mode == target.mode
+        && (now.x, now.y, now.transform) == (target.x, target.y, target.transform)
+        && (now.scale - target.scale).abs() < 0.001
+}
+
+/// Whether the outputs read show every spec applied. Hyprland applies an
+/// `hl.monitor` after `hyprctl eval` returns, so a read taken at once can
+/// still show the output as it was.
+pub fn reflects(specs: &[DisplaySpec], outputs: &[DisplayOutput]) -> bool {
+    specs.iter().all(|spec| {
+        outputs
+            .iter()
+            .find(|o| o.name == spec.output)
+            .is_some_and(|o| same_layout(&DisplaySpec::of(o), spec))
+    })
+}
+
 /// What applying a kept layout to the outputs present takes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RestorePlan {
@@ -331,11 +350,7 @@ pub fn restore_plan(kept: &[DisplaySpec], present: &[DisplayOutput]) -> RestoreP
             description: output.description.clone(),
             ..spec.clone()
         };
-        let now = DisplaySpec::of(output);
-        let same = now.mode == target.mode
-            && (now.x, now.y, now.transform) == (target.x, target.y, target.transform)
-            && (now.scale - target.scale).abs() < 0.001;
-        if same {
+        if same_layout(&DisplaySpec::of(output), &target) {
             plan.unchanged += 1;
         } else {
             plan.apply.push(target);
@@ -833,6 +848,28 @@ mod tests {
         };
         let plan = restore_plan(std::slice::from_ref(&kept), &[lg_moved, twin]);
         assert_eq!((plan.apply.len(), plan.ambiguous), (0, 1));
+    }
+
+    #[test]
+    fn a_read_reflects_a_change_only_once_hyprland_has_made_it() {
+        let outputs = parse_outputs(JSON);
+        let asked = DisplaySpec {
+            transform: 0,
+            ..DisplaySpec::of(&outputs[1])
+        };
+        // The read taken at once still shows the Acer as it was (90°).
+        assert!(!reflects(std::slice::from_ref(&asked), &outputs));
+        let made = DisplayOutput {
+            transform: 0,
+            ..outputs[1].clone()
+        };
+        assert!(reflects(
+            std::slice::from_ref(&asked),
+            &[outputs[0].clone(), made.clone()]
+        ));
+        // An output that is gone is not reflected.
+        assert!(!reflects(std::slice::from_ref(&asked), &outputs[..1]));
+        assert!(reflects(&[], &outputs));
     }
 
     #[test]
