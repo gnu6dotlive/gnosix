@@ -2,7 +2,7 @@
 
 > **Document Type:** Autonomous Agent Handoff Specification  
 > **Repository:** `~/Projects/gnosix`  
-> **Status:** CLOSED 2026-12-02 — one named carry-over (Phase 3 scene handshake)  
+> **Status:** CLOSED 2026-12-02 — Phase 3 handshake gated on a private bus; live-session observation not claimed  
 > **Ratified Date:** 2026-10-27  
 > **Target Subsystem:** `in-gnu-os-desktop-profiles`, `in-gnu-os-profile-service`, `gnos-ux-scene`  
 
@@ -122,7 +122,7 @@ When a session starts without an initialized profile:
   3. `concurrent_first_boot_processes_commit_once_across_processes` — the same
      guarantee across ten real processes.
 
-### Phase 3: Service-Level Provisioning & Projection Export — PARTIAL
+### Phase 3: Service-Level Provisioning & Projection Export — DELIVERED (live observation open)
 * Location: `crates/in-gnu-os-profile-service/src/main.rs`
   (the specification named `lib.rs`; the bootstrap runs in the binary before the
   D-Bus service starts, so it lives with the startup path).
@@ -131,10 +131,17 @@ When a session starts without an initialized profile:
   source tree, reads the R11 identity registry, and provisions an absent store.
   `bootstrap_initializes_absent_store_with_identities_and_is_idempotent` covers
   the service path.
-* **Carry-over:** the scene handshake gate (`gnos-ux-scene` receiving a valid
-  projection on an empty environment) is **not** proven and is not claimed. It
-  needs a nested-session observation, the same requirement that keeps the
-  STATUS claim at SOURCE-QUALIFIED.
+* **Handshake gate (2026-12-02):**
+  `tests/private_bus_handshake.rs` starts the real `in-gnu-os-profiled` on an
+  absent store against a private `dbus-daemon`, with a minimal `systemd1`
+  stand-in answering `GetUnitByPIDFD` from the bus-pinned pid. The real
+  `ProfileClient` authenticates the authority, reads the bootstrapped snapshot,
+  and `apply_bar_projection` carries it into the scene's preferences. An
+  impostor authority and a foreign caller are both refused. The operator's
+  session is never touched.
+* **Still not claimed:** a live `gnos-ux-scene` receiving that projection in a
+  real session. It needs a nested-session observation, the requirement that
+  keeps the STATUS claim at SOURCE-QUALIFIED.
 
 ---
 
