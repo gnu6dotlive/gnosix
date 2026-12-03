@@ -1,0 +1,3 @@
+input:kb_layout=ca
+input:kb_variant=fr
+input:kb_options=

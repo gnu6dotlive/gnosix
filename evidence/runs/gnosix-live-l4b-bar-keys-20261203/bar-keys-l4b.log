@@ -1,0 +1,33 @@
+Dec 03 08:47:52.723844 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:47:52.723844 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_DESKTOP takes_presses=true
+Dec 03 08:47:58.872535 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=focus module=Workspaces
+Dec 03 08:47:59.239200 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=focus module=Clock
+Dec 03 08:47:59.575319 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+Dec 03 08:48:00.279221 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=use module=StatusIcons done=true
+Dec 03 08:48:00.283626 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=stop reason=used after_key_ms=4
+Dec 03 08:48:00.283626 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_DESKTOP takes_presses=false
+Dec 03 08:48:57.554759 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_MODULES side=Left modules=[{Power rect=[2.0,16.0,40.0,24.0]};{Workspaces rect=[2.0,46.0,40.0,0.0]};{Clock rect=[2.0,403.5,40.0,105.0]};{StatusIcon
+Dec 03 08:48:57.556562 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_MODULES side=Left modules=[{Power rect=[2.0,16.0,40.0,24.0]};{Workspaces rect=[2.0,46.0,40.0,0.0]};{Clock rect=[2.0,1143.5,40.0,105.0]};{StatusIco
+Dec 03 08:49:01.058703 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_MODULES side=Left modules=[{Power rect=[2.0,16.0,40.0,24.0]};{Workspaces rect=[2.0,46.0,40.0,0.0]};{Clock rect=[2.0,418.5,40.0,105.0]};{StatusIcon
+Dec 03 08:49:01.060267 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_MODULES side=Left modules=[{Power rect=[2.0,16.0,40.0,24.0]};{Workspaces rect=[2.0,46.0,40.0,0.0]};{Clock rect=[2.0,1158.5,40.0,105.0]};{StatusIco
+Dec 03 08:49:47.103453 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_MODULES side=Left modules=[{Power rect=[2.0,16.0,40.0,24.0]};{Workspaces rect=[2.0,46.0,40.0,0.0]};{Clock rect=[2.0,403.5,40.0,105.0]};{StatusIcon
+Dec 03 08:49:47.104985 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_MODULES side=Left modules=[{Power rect=[2.0,16.0,40.0,24.0]};{Workspaces rect=[2.0,46.0,40.0,0.0]};{Clock rect=[2.0,1143.5,40.0,105.0]};{StatusIco
+Dec 03 08:49:48.104544 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_MODULES side=Left modules=[{Power rect=[2.0,16.0,40.0,24.0]};{Workspaces rect=[2.0,46.0,40.0,0.0]};{Clock rect=[2.0,418.5,40.0,105.0]};{StatusIcon
+Dec 03 08:49:48.106079 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_MODULES side=Left modules=[{Power rect=[2.0,16.0,40.0,24.0]};{Workspaces rect=[2.0,46.0,40.0,0.0]};{Clock rect=[2.0,1158.5,40.0,105.0]};{StatusIco
+Dec 03 08:50:13.950821 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:50:13.950821 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_DESKTOP takes_presses=true
+Dec 03 08:51:04.202747 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=stop reason=escape after_key_ms=0
+Dec 03 08:51:04.202747 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_DESKTOP takes_presses=false
+Dec 03 08:51:25.362232 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:51:25.362232 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_DESKTOP takes_presses=true
+Dec 03 08:51:28.714101 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=focus module=Workspaces
+Dec 03 08:51:58.715280 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=stop reason=idle after_key_ms=30001
+Dec 03 08:51:58.715280 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_DESKTOP takes_presses=false
+Dec 03 08:52:42.873101 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:52:42.873101 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_DESKTOP takes_presses=true
+Dec 03 08:53:12.875298 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=stop reason=idle after_key_ms=30002
+Dec 03 08:53:12.875298 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_DESKTOP takes_presses=false
+Dec 03 08:53:42.280136 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=start module=Power
+Dec 03 08:53:42.280136 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_DESKTOP takes_presses=true
+Dec 03 08:54:02.686404 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_BAR_KEYS state=stop reason=escape after_key_ms=0
+Dec 03 08:54:02.686404 gnosisos-x8664 gnos-ux-scene[3503814]: GNOS_UX_DESKTOP takes_presses=false
