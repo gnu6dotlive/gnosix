@@ -457,6 +457,7 @@ mod tests {
                         text_scale: text_scale.map(|value| TextScale::try_from(value).unwrap()),
                     },
                     bar: Default::default(),
+                    keyboard: None,
                 },
             },
         }
