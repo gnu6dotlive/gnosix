@@ -373,6 +373,19 @@ pub fn catalogue() -> Vec<Check> {
         vec!["python3".into(), "tools/i18n.py".into(), "--check".into()],
     ));
 
+    // The README's claims board is drawn from STATUS.md; a status change that
+    // is not redrawn there fails here instead of drifting (the previous,
+    // hand-drawn evidence image did). Standard library only.
+    checks.push(Check::spawn(
+        "readme-claims-board",
+        CheckClass::RepositoryHermetic,
+        vec![
+            "python3".into(),
+            "tools/readme_assets.py".into(),
+            "--check".into(),
+        ],
+    ));
+
     checks.push(Check::spawn(
         "diff-check",
         CheckClass::RepositoryHermetic,
