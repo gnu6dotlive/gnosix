@@ -246,6 +246,42 @@ impl DesktopEntryId {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DesktopEntryIdError(pub String);
 
+/// Setting id for the durable keyboard-layout preference.
+pub const KEYBOARD_LAYOUT_SETTING_ID: &str = "input.keyboard.layout";
+
+/// Descriptor for the keyboard-layout setting.
+///
+/// Category [`SettingCategory::Input`], user scope, no privilege. The durable
+/// value is `in_gnu_os_desktop_profiles::KeyboardPreference`; a malformed
+/// value fails closed in that crate and never falls back to another layout.
+///
+/// `apply` is [`ApplyStrategy::Immediate`]: choosing a layout needs no session
+/// restart *once applied*. This descriptor does not claim mutation authority
+/// or that anything applies it — no writer is created here, nothing is
+/// projected to a compositor, and this crate neither reads nor writes any
+/// config file. That is separate work.
+pub fn keyboard_layout_setting_descriptor() -> SettingDescriptor {
+    SettingDescriptor {
+        id: SettingId::parse(KEYBOARD_LAYOUT_SETTING_ID)
+            .expect("KEYBOARD_LAYOUT_SETTING_ID is a valid setting id"),
+        category: SettingCategory::Input,
+        scope: SettingScope::User,
+        apply: ApplyStrategy::Immediate,
+        privilege: PrivilegeRequirement::Never,
+        title: "Keyboard layout".into(),
+        description: "Keyboard layout, variant and XKB options for typing.".into(),
+        search_terms: vec![
+            "keyboard".into(),
+            "layout".into(),
+            "clavier".into(),
+            "disposition".into(),
+            "xkb".into(),
+            "variant".into(),
+            "options".into(),
+        ],
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DefaultApplicationTarget {
     MimeType(String),
@@ -445,6 +481,45 @@ mod tests {
         assert!(SettingId::parse("Apps.Default").is_err());
         assert!(SettingId::parse("apps..web").is_err());
         assert!(SettingId::parse(".apps").is_err());
+    }
+
+    #[test]
+    fn keyboard_layout_descriptor_is_a_typed_input_setting() {
+        let descriptor = keyboard_layout_setting_descriptor();
+        assert_eq!(descriptor.id.as_str(), KEYBOARD_LAYOUT_SETTING_ID);
+        assert_eq!(descriptor.id.as_str(), "input.keyboard.layout");
+        assert_eq!(descriptor.category, SettingCategory::Input);
+        assert_eq!(descriptor.scope, SettingScope::User);
+        assert_eq!(descriptor.apply, ApplyStrategy::Immediate);
+        assert_ne!(descriptor.apply, ApplyStrategy::RestartSession);
+        assert_ne!(descriptor.apply, ApplyStrategy::RebootRequired);
+        assert_eq!(descriptor.privilege, PrivilegeRequirement::Never);
+        assert!(SettingId::parse(KEYBOARD_LAYOUT_SETTING_ID).is_ok());
+    }
+
+    #[test]
+    fn keyboard_layout_descriptor_does_not_claim_mutation_or_application() {
+        let descriptor = keyboard_layout_setting_descriptor();
+        let text = format!(
+            "{} {} {}",
+            descriptor.title, descriptor.description, descriptor.id
+        )
+        .to_ascii_lowercase();
+        for forbidden in ["applied", "applies", "write", "persisted", "saved", "owns"] {
+            assert!(
+                !text.contains(forbidden),
+                "descriptor must not claim {forbidden}: {text}"
+            );
+        }
+    }
+
+    #[test]
+    fn keyboard_layout_is_searchable_in_english_and_french() {
+        let descriptor = keyboard_layout_setting_descriptor();
+        for query in ["keyboard", "layout", "clavier", "disposition", "xkb"] {
+            assert!(descriptor.matches_query(query), "query {query} must match");
+        }
+        assert!(!descriptor.matches_query("wallpaper"));
     }
 
     #[test]

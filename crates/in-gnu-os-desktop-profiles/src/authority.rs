@@ -76,6 +76,9 @@ impl DesiredOutputPreferences {
                 edge: self.bar_edge,
                 ..BarPreferences::default()
             },
+            // Output-scoped preferences carry no keyboard override; keyboard
+            // layout is not projected from per-output desired state.
+            keyboard: None,
         }
     }
 

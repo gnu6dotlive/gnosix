@@ -16,6 +16,8 @@ use thiserror::Error;
 
 mod authority;
 mod bar_write_contract;
+pub mod keyboard;
+pub use keyboard::*;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod test_hooks;
 pub use bar_write_contract::*;
@@ -228,6 +230,10 @@ pub struct DesktopPreferences {
     pub accessibility: AccessibilityPreferences,
     #[serde(default)]
     pub bar: BarPreferences,
+    /// Durable keyboard-layout preference. `None` means no override; it is not
+    /// a request for a fallback layout, and nothing in this crate applies it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keyboard: Option<KeyboardPreference>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -619,6 +625,7 @@ mod tests {
                     edge: Some(BarEdgePreference::Left),
                     ..BarPreferences::default()
                 },
+                keyboard: None,
             },
         });
         document
