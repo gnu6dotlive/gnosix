@@ -98,13 +98,50 @@ pub(super) struct BarKeys {
     /// The module the keyboard is on.
     pub entry: IdleBarEntry,
     pub last_key: Instant,
+    /// When this drive began: its idle wakes end with it.
+    pub since: Instant,
+}
+
+/// How long the keyboard may still go without a key.
+fn idle_left(since_last_key: Duration) -> Duration {
+    IDLE.saturating_sub(since_last_key)
 }
 
 /// What the next frame does with the layer's keyboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum BarKeysWant {
     Take,
-    Give,
+    Give(BarKeysStop),
+}
+
+/// Why the keyboard goes back, as the journal says it
+/// (`GNOS_UX_BAR_KEYS state=stop reason=…`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum BarKeysStop {
+    /// No key for [`IDLE`].
+    Idle,
+    /// A second signal.
+    Signal,
+    /// A press anywhere.
+    Press,
+    Escape,
+    /// Enter or Space used a module (done or refused).
+    Used,
+    /// The Bar lost its modules while driven.
+    NoModules,
+}
+
+impl BarKeysStop {
+    pub(super) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Idle => "idle",
+            Self::Signal => "signal",
+            Self::Press => "press",
+            Self::Escape => "escape",
+            Self::Used => "used",
+            Self::NoModules => "no_modules",
+        }
+    }
 }
 
 impl SceneHost {
@@ -131,7 +168,7 @@ impl SceneHost {
     pub(super) fn bar_keys_signal(&mut self, output: Option<&str>, cx: &mut Context<Self>) {
         let here = self.runtime_output.as_ref().map(RuntimeId::as_str);
         if self.bar_keys.is_some() {
-            self.bar_keys_want = Some(BarKeysWant::Give);
+            self.bar_keys_want = Some(BarKeysWant::Give(BarKeysStop::Signal));
         } else if output.is_some() && output == here {
             self.bar_keys_want = Some(BarKeysWant::Take);
         } else {
@@ -140,14 +177,22 @@ impl SceneHost {
         cx.notify();
     }
 
+    /// What the next frame does: the asked take or give, else the idle give.
+    /// An asked give keeps its own reason when the idle limit has also passed.
+    fn bar_keys_due(&self) -> Option<BarKeysWant> {
+        self.bar_keys_want.or_else(|| {
+            self.bar_keys
+                .as_ref()
+                .filter(|keys| keys.last_key.elapsed() >= IDLE)
+                .map(|_| BarKeysWant::Give(BarKeysStop::Idle))
+        })
+    }
+
     /// Apply a pending take or give, with the window (each frame).
     pub(super) fn bar_keys_apply(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(keys) = &self.bar_keys
-            && keys.last_key.elapsed() >= IDLE
-        {
-            self.bar_keys_want = Some(BarKeysWant::Give);
-        }
-        match self.bar_keys_want.take() {
+        let due = self.bar_keys_due();
+        self.bar_keys_want = None;
+        match due {
             Some(BarKeysWant::Take) => {
                 let Some(first) = self.bar_keys_modules().first().map(|m| m.entry) else {
                     println!("GNOS_UX_BAR_KEYS state=refused reason=no_modules");
@@ -157,19 +202,25 @@ impl SceneHost {
                     gpui::layer_shell::KeyboardInteractivity::Exclusive,
                 );
                 window.focus(&self.settings_focus, cx);
+                let now = Instant::now();
                 self.bar_keys = Some(BarKeys {
                     entry: first,
-                    last_key: Instant::now(),
+                    last_key: now,
+                    since: now,
                 });
                 println!("GNOS_UX_BAR_KEYS state=start module={first:?}");
                 self.schedule_bar_keys_idle(cx);
                 cx.notify();
             }
-            Some(BarKeysWant::Give) => {
+            Some(BarKeysWant::Give(reason)) => {
                 window
                     .set_keyboard_interactivity(gpui::layer_shell::KeyboardInteractivity::OnDemand);
-                if self.bar_keys.take().is_some() {
-                    println!("GNOS_UX_BAR_KEYS state=stop");
+                if let Some(keys) = self.bar_keys.take() {
+                    println!(
+                        "GNOS_UX_BAR_KEYS state=stop reason={} after_key_ms={}",
+                        reason.as_str(),
+                        keys.last_key.elapsed().as_millis()
+                    );
                 }
                 cx.notify();
             }
@@ -177,11 +228,28 @@ impl SceneHost {
         }
     }
 
-    /// Wake when the idle limit could have passed.
+    /// Wake when the idle limit could have passed, and again for what is left
+    /// of it after each key, until this drive ends. The scene does not redraw
+    /// at rest, so without the later wakes a key pressed after the start
+    /// would keep the keyboard until something else drew a frame.
     fn schedule_bar_keys_idle(&self, cx: &mut Context<Self>) {
+        let Some(since) = self.bar_keys.as_ref().map(|keys| keys.since) else {
+            return;
+        };
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(IDLE).await;
-            let _ = this.update(cx, |_, cx| cx.notify());
+            let mut wait = IDLE;
+            loop {
+                cx.background_executor().timer(wait).await;
+                let left = this.update(cx, |host, cx| {
+                    let keys = host.bar_keys.as_ref().filter(|keys| keys.since == since)?;
+                    cx.notify();
+                    Some(idle_left(keys.last_key.elapsed()))
+                });
+                match left {
+                    Ok(Some(left)) if !left.is_zero() => wait = left,
+                    _ => break,
+                }
+            }
         })
         .detach();
     }
@@ -189,7 +257,7 @@ impl SceneHost {
     /// A press anywhere gives the keyboard back.
     pub(super) fn bar_keys_pointer(&mut self, cx: &mut Context<Self>) {
         if self.bar_keys.is_some() {
-            self.bar_keys_want = Some(BarKeysWant::Give);
+            self.bar_keys_want = Some(BarKeysWant::Give(BarKeysStop::Press));
             cx.notify();
         }
     }
@@ -212,7 +280,7 @@ impl SceneHost {
         // output went away): there is nothing left to drive.
         if modules.is_empty() {
             println!("GNOS_UX_BAR_KEYS state=refused reason=no_modules");
-            self.bar_keys_want = Some(BarKeysWant::Give);
+            self.bar_keys_want = Some(BarKeysWant::Give(BarKeysStop::NoModules));
             cx.notify();
             return true;
         }
@@ -248,9 +316,11 @@ impl SceneHost {
                         "GNOS_UX_BAR_KEYS state=use module={entry:?} done=false reason={reason}"
                     ),
                 }
-                self.bar_keys_want = Some(BarKeysWant::Give);
+                self.bar_keys_want = Some(BarKeysWant::Give(BarKeysStop::Used));
             }
-            ("escape", None) => self.bar_keys_want = Some(BarKeysWant::Give),
+            ("escape", None) => {
+                self.bar_keys_want = Some(BarKeysWant::Give(BarKeysStop::Escape));
+            }
             _ => {}
         }
         cx.notify();
@@ -686,5 +756,88 @@ mod tests {
         scene.with(|host, _, _| host.bar_rest_previous = None);
         assert!(scene.key("right"), "the key is still the Bar's");
         assert_eq!(scene.driven(), None, "and nothing panicked");
+    }
+
+    /// L2-bis (2026-12-03): the Bar keys stopped after 16 s and the line did
+    /// not say why, so the 30 s release could not be told from a press or a
+    /// second signal.
+    #[test]
+    fn every_stop_says_why() {
+        let given = |scene: &Scene| {
+            scene.with(|host, _, _| match host.bar_keys_due() {
+                Some(BarKeysWant::Give(reason)) => Some(reason),
+                _ => None,
+            })
+        };
+        let event = |key: &str| gpui::KeyDownEvent {
+            keystroke: gpui::Keystroke::parse(key).expect("keystroke"),
+            is_held: false,
+            prefer_character_input: false,
+        };
+        let scene = Scene::new(&BAR);
+        scene.signal(Some("DP-1"));
+        assert_eq!(given(&scene), None, "a fresh drive is not due to stop");
+
+        scene.with(|host, window, cx| host.bar_keys_key(&event("escape"), window, cx));
+        assert_eq!(given(&scene), Some(BarKeysStop::Escape));
+        scene.with(|host, window, cx| host.bar_keys_apply(window, cx));
+        assert_eq!(scene.driven(), None);
+
+        scene.signal(Some("DP-1"));
+        scene.with(|host, _, cx| host.bar_keys_pointer(cx));
+        assert_eq!(given(&scene), Some(BarKeysStop::Press));
+        scene.with(|host, window, cx| host.bar_keys_apply(window, cx));
+
+        scene.signal(Some("DP-1"));
+        scene.with(|host, _, cx| host.bar_keys_signal(Some("HDMI-A-1"), cx));
+        assert_eq!(given(&scene), Some(BarKeysStop::Signal));
+        scene.with(|host, window, cx| host.bar_keys_apply(window, cx));
+
+        scene.signal(Some("DP-1"));
+        scene.with(|host, window, cx| host.bar_keys_key(&event("enter"), window, cx));
+        assert_eq!(given(&scene), Some(BarKeysStop::Used));
+        scene.with(|host, window, cx| host.bar_keys_apply(window, cx));
+
+        scene.signal(Some("DP-1"));
+        scene.with(|host, _, _| host.bar_rest_previous = None);
+        scene.with(|host, window, cx| host.bar_keys_key(&event("right"), window, cx));
+        assert_eq!(given(&scene), Some(BarKeysStop::NoModules));
+        scene.with(|host, window, cx| host.bar_keys_apply(window, cx));
+        assert_eq!(scene.driven(), None);
+    }
+
+    #[test]
+    fn thirty_seconds_without_a_key_give_the_keyboard_back_as_idle() {
+        let scene = Scene::new(&BAR);
+        scene.signal(Some("DP-1"));
+        let back = |by: Duration| {
+            scene.with(|host, _, _| {
+                let keys = host.bar_keys.as_mut().expect("driven");
+                keys.last_key = Instant::now().checked_sub(by).expect("clock");
+            })
+        };
+        back(IDLE - Duration::from_secs(1));
+        assert_eq!(scene.with(|host, _, _| host.bar_keys_due()), None);
+        back(IDLE);
+        assert_eq!(
+            scene.with(|host, _, _| host.bar_keys_due()),
+            Some(BarKeysWant::Give(BarKeysStop::Idle))
+        );
+        // An asked give keeps its own reason past the idle limit.
+        scene.with(|host, _, cx| host.bar_keys_pointer(cx));
+        assert_eq!(
+            scene.with(|host, _, _| host.bar_keys_due()),
+            Some(BarKeysWant::Give(BarKeysStop::Press))
+        );
+        scene.with(|host, window, cx| host.bar_keys_apply(window, cx));
+        assert_eq!(scene.driven(), None);
+    }
+
+    #[test]
+    fn the_idle_wake_waits_for_what_is_left_after_the_last_key() {
+        assert_eq!(idle_left(Duration::ZERO), IDLE);
+        assert_eq!(idle_left(Duration::from_secs(12)), Duration::from_secs(18));
+        assert_eq!(idle_left(IDLE), Duration::ZERO);
+        assert_eq!(idle_left(IDLE + Duration::from_secs(5)), Duration::ZERO);
     }
 }
