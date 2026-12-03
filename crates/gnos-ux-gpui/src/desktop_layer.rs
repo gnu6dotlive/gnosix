@@ -162,6 +162,14 @@ impl DesktopLayer {
 
     fn pointer(&mut self, x: f32, y: f32, phase: u8, cx: &mut Context<Self>) {
         self.model.update(cx, |model, cx| {
+            // L4-bis: a press the desktop hears is said, so a release that
+            // does not come can be told from a press that never arrived.
+            if phase == 0 {
+                println!(
+                    "GNOS_UX_DESKTOP press at=[{x:.0},{y:.0}] takes_presses={}",
+                    model.takes_presses
+                );
+            }
             let (x, y) = (x - model.inset[3], y - model.inset[0]);
             if phase == 0 && model.takes_presses {
                 cx.emit(DesktopEvent::Pressed);
