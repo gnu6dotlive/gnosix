@@ -181,6 +181,10 @@ pub struct BarPreferenceOverrides {
     pub persistent: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub show_on_hover: Option<bool>,
+    /// BAR-03A: whether a Bar shown on hover reserves its space while it is
+    /// out. `None` is the product default: it overlays the windows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reveal_reserves: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace_count: Option<WorkspaceDisplayCount>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -247,6 +251,10 @@ pub struct BarPreferences {
     pub persistent: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub show_on_hover: Option<bool>,
+    /// BAR-03A: whether a Bar shown on hover reserves its space while it is
+    /// out. `None` is the product default: it overlays the windows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reveal_reserves: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace_count: Option<WorkspaceDisplayCount>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -290,6 +298,7 @@ impl BarPreferences {
         BarPreferenceOverrides {
             persistent: self.persistent,
             show_on_hover: self.show_on_hover,
+            reveal_reserves: self.reveal_reserves,
             workspace_count: self.workspace_count,
             workspace_display: self.workspace_display,
             tray_compact: self.tray_compact,
@@ -310,6 +319,7 @@ impl BarPreferences {
     pub fn set_overrides(&mut self, overrides: BarPreferenceOverrides) {
         self.persistent = overrides.persistent;
         self.show_on_hover = overrides.show_on_hover;
+        self.reveal_reserves = overrides.reveal_reserves;
         self.workspace_count = overrides.workspace_count;
         self.workspace_display = overrides.workspace_display;
         self.tray_compact = overrides.tray_compact;
@@ -821,5 +831,32 @@ mod donor_bar_preference_tests {
         let encoded = serde_json::to_value(&bar).unwrap();
         assert_eq!(encoded["edge"], "left");
         assert_eq!(encoded["workspace_count"], 7);
+    }
+
+    #[test]
+    fn the_reservation_of_a_bar_shown_on_hover_is_durable_and_absent_by_default() {
+        // BAR-03A: absence is the product default (overlay) and writes nothing.
+        let mut bar = BarPreferences::default();
+        assert!(!serde_json::to_string(&bar)
+            .unwrap()
+            .contains("reveal_reserves"));
+        // A chosen value travels through the overrides and back.
+        bar.set_overrides(BarPreferenceOverrides {
+            reveal_reserves: Some(true),
+            ..Default::default()
+        });
+        assert_eq!(bar.reveal_reserves, Some(true));
+        assert_eq!(bar.overrides().reveal_reserves, Some(true));
+        let json = serde_json::to_string(&bar).unwrap();
+        assert!(json.contains("\"reveal_reserves\":true"));
+        assert_eq!(serde_json::from_str::<BarPreferences>(&json).unwrap(), bar);
+        // An explicit `false` stays distinct from absence.
+        bar.set_overrides(BarPreferenceOverrides {
+            reveal_reserves: Some(false),
+            ..Default::default()
+        });
+        assert!(serde_json::to_string(&bar)
+            .unwrap()
+            .contains("\"reveal_reserves\":false"));
     }
 }

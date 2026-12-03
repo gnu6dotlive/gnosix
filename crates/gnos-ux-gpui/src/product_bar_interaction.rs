@@ -15,26 +15,40 @@ pub enum BarRevealMode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BarInteractionPolicy {
     mode: BarRevealMode,
+    /// BAR-03A: whether a Bar shown on hover reserves its space while out.
+    reveal_reserves: bool,
 }
 
 impl BarInteractionPolicy {
     pub const fn always_visible() -> Self {
         Self {
             mode: BarRevealMode::AlwaysVisible,
+            reveal_reserves: false,
         }
     }
 
+    /// A Bar shown on hover; by default it overlays the windows when it comes
+    /// out, so nothing moves under the pointer.
     pub const fn hover_reveal() -> Self {
         Self {
             mode: BarRevealMode::HoverReveal,
+            reveal_reserves: false,
+        }
+    }
+
+    /// The same policy, with a Bar shown on hover reserving its space (or not)
+    /// while it is out.
+    pub const fn reserving_when_shown(self, reveal_reserves: bool) -> Self {
+        Self {
+            reveal_reserves,
+            ..self
         }
     }
 
     pub fn from_preferences(preferences: &EffectiveProductPreferences) -> Self {
-        if preferences.bar_overrides.persistent == Some(false)
-            && preferences.bar_overrides.show_on_hover == Some(true)
-        {
-            Self::hover_reveal()
+        let overrides = &preferences.bar_overrides;
+        if overrides.persistent == Some(false) && overrides.show_on_hover == Some(true) {
+            Self::hover_reveal().reserving_when_shown(overrides.reveal_reserves == Some(true))
         } else {
             Self::always_visible()
         }
@@ -42,6 +56,17 @@ impl BarInteractionPolicy {
 
     pub const fn mode(self) -> BarRevealMode {
         self.mode
+    }
+
+    /// Whether the Bar reserves its space in `state`: a persistent Bar always,
+    /// a hidden one never, and one shown on hover only when the operator chose
+    /// it (BAR-03A).
+    pub const fn reserves(self, state: BarRevealState) -> bool {
+        state.is_visible()
+            && match self.mode {
+                BarRevealMode::AlwaysVisible => true,
+                BarRevealMode::HoverReveal => self.reveal_reserves,
+            }
     }
 
     pub const fn initial_state(self) -> BarRevealState {
@@ -174,12 +199,16 @@ pub fn pointer_zone(
 }
 
 pub fn project_frame(
+    policy: BarInteractionPolicy,
     mut frame: SceneFrame,
     viewport: SurfaceViewport,
     placement: ResolvedBarPlacement,
     state: BarRevealState,
 ) -> SceneFrame {
     if state.is_visible() {
+        if !policy.reserves(state) {
+            frame.reservation = SceneReservationIntent::NONE;
+        }
         return frame;
     }
     if let Ok(regions) = project_resolved_bar_pointer_regions(viewport, placement) {
@@ -476,6 +505,7 @@ mod tests {
         .unwrap();
         let frame = layout.frame(MonitorSceneId::new(9), SceneEpoch::new(3));
         let projected = project_frame(
+            BarInteractionPolicy::hover_reveal(),
             frame,
             viewport,
             layout.bar_placement,
@@ -510,7 +540,7 @@ mod tests {
     }
 
     #[test]
-    fn visible_frame_preserves_surface_input_and_full_reservation() {
+    fn a_reserving_visible_frame_preserves_surface_input_and_full_reservation() {
         use gnos_ux_surface::{
             envelope::SurfaceEdge,
             grammar::{BarSensingPolicy, SurfaceViewport},
@@ -532,14 +562,85 @@ mod tests {
         let frame = layout.frame(MonitorSceneId::new(9), SceneEpoch::new(4));
         let expected_input = frame.input_regions.clone();
         let expected_reservation = frame.reservation;
-        let projected = project_frame(
-            frame,
-            viewport,
-            layout.bar_placement,
-            BarRevealState::Visible,
+        for policy in [
+            BarInteractionPolicy::always_visible(),
+            BarInteractionPolicy::hover_reveal().reserving_when_shown(true),
+        ] {
+            let projected = project_frame(
+                policy,
+                frame.clone(),
+                viewport,
+                layout.bar_placement,
+                BarRevealState::Visible,
+            );
+            assert_eq!(projected.input_regions, expected_input);
+            assert_eq!(projected.reservation, expected_reservation);
+        }
+    }
+
+    #[test]
+    fn a_bar_shown_on_hover_overlays_the_windows_by_default() {
+        use gnos_ux_surface::scene::{MonitorSceneId, SceneEpoch, SceneNodeId};
+        let viewport = SurfaceViewport::try_new(1920.0, 1080.0).unwrap();
+        let policy = BarInteractionPolicy::hover_reveal();
+        for edge in EDGES {
+            let layout = native_layout(viewport, edge);
+            let frame = layout.frame(MonitorSceneId::new(9), SceneEpoch::new(6));
+            let expected_input = frame.input_regions.clone();
+            assert_ne!(frame.reservation, SceneReservationIntent::NONE, "{edge:?}");
+            let shown = project_frame(
+                policy,
+                frame,
+                viewport,
+                layout.bar_placement,
+                BarRevealState::Visible,
+            );
+            // Out and hearing the pointer, but nothing under it moves.
+            assert_eq!(shown.reservation, SceneReservationIntent::NONE, "{edge:?}");
+            assert_eq!(shown.input_regions, expected_input, "{edge:?}");
+            assert!(shown.node(SceneNodeId::BAR).is_some());
+            assert!(shown.validate().is_valid(), "{edge:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_chosen_reservation_or_a_persistent_bar_reserves() {
+        use BarRevealState::{Hidden, Visible};
+        let overlay = BarInteractionPolicy::hover_reveal();
+        let reserving = overlay.reserving_when_shown(true);
+        let persistent = BarInteractionPolicy::always_visible();
+        assert!(!overlay.reserves(Visible));
+        assert!(!overlay.reserves(Hidden));
+        assert!(reserving.reserves(Visible));
+        assert!(!reserving.reserves(Hidden));
+        assert!(persistent.reserves(Visible));
+        // The choice means nothing to a persistent Bar.
+        assert!(persistent.reserving_when_shown(false).reserves(Visible));
+    }
+
+    #[test]
+    fn the_profile_chooses_the_reservation_of_a_bar_shown_on_hover() {
+        let mut preferences = resolve_without_profile_authority(
+            ProductPreferenceDefaults::default(),
+            SystemProductPreferences::default(),
         );
-        assert_eq!(projected.input_regions, expected_input);
-        assert_eq!(projected.reservation, expected_reservation);
+        preferences.bar_overrides.persistent = Some(false);
+        preferences.bar_overrides.show_on_hover = Some(true);
+        for (choice, reserves) in [(None, false), (Some(false), false), (Some(true), true)] {
+            preferences.bar_overrides.reveal_reserves = choice;
+            let policy = BarInteractionPolicy::from_preferences(&preferences);
+            assert_eq!(policy.mode(), BarRevealMode::HoverReveal);
+            assert_eq!(
+                policy.reserves(BarRevealState::Visible),
+                reserves,
+                "{choice:?}"
+            );
+        }
+        // On a persistent Bar the choice changes nothing.
+        preferences.bar_overrides.persistent = Some(true);
+        preferences.bar_overrides.reveal_reserves = Some(false);
+        let policy = BarInteractionPolicy::from_preferences(&preferences);
+        assert!(policy.reserves(BarRevealState::Visible));
     }
 
     const EDGES: [gnos_ux_surface::envelope::SurfaceEdge; 4] = [
@@ -621,7 +722,13 @@ mod tests {
             let layout = native_layout(viewport, edge);
             let placement = layout.bar_placement;
             let frame = layout.frame(MonitorSceneId::new(9), SceneEpoch::new(5));
-            let projected = project_frame(frame, viewport, placement, BarRevealState::Hidden);
+            let projected = project_frame(
+                BarInteractionPolicy::hover_reveal(),
+                frame,
+                viewport,
+                placement,
+                BarRevealState::Hidden,
+            );
             let reveal = hidden_reveal_region(viewport, placement).unwrap();
             assert!(projected.input_regions.contains(&reveal), "{edge:?}");
             assert!(
@@ -634,6 +741,7 @@ mod tests {
             assert!(!rectangles_overlap(reveal, layout.dock), "{edge:?}");
             // Projecting twice does not add the strip twice.
             let again = project_frame(
+                BarInteractionPolicy::hover_reveal(),
                 projected.clone(),
                 viewport,
                 placement,

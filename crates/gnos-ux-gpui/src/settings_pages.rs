@@ -164,6 +164,8 @@ pub enum SettingsAction {
     CycleEdge,
     CyclePersistent,
     CycleShowOnHover,
+    /// BAR-03A: whether a Bar shown on hover reserves its space.
+    CycleRevealReserves,
     CycleTrayCompact,
     CycleWorkspaceDisplay,
     WorkspaceCountDown,
@@ -456,6 +458,7 @@ impl SettingsAction {
             Self::CycleEdge => "edge".into(),
             Self::CyclePersistent => "persistent".into(),
             Self::CycleShowOnHover => "show_on_hover".into(),
+            Self::CycleRevealReserves => "reveal_reserves".into(),
             Self::CycleTrayCompact => "tray_compact".into(),
             Self::CycleWorkspaceDisplay => "workspace_display".into(),
             Self::WorkspaceCountDown => "workspace_count_down".into(),
@@ -516,6 +519,9 @@ pub fn bar_edit(
         }
         SettingsAction::CyclePersistent => next.persistent = cycle_bool(current.persistent),
         SettingsAction::CycleShowOnHover => next.show_on_hover = cycle_bool(current.show_on_hover),
+        SettingsAction::CycleRevealReserves => {
+            next.reveal_reserves = cycle_bool(current.reveal_reserves)
+        }
         SettingsAction::CycleTrayCompact => next.tray_compact = cycle_bool(current.tray_compact),
         SettingsAction::CycleWorkspaceDisplay => {
             next.workspace_display = match current.workspace_display {
@@ -1802,6 +1808,11 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                         on_off(o.show_on_hover),
                         SettingsAction::CycleShowOnHover,
                     ),
+                    choice(
+                        t("Reserve space when shown"),
+                        on_off(o.reveal_reserves),
+                        SettingsAction::CycleRevealReserves,
+                    ),
                     SettingsLine::Stepper {
                         label: t("Workspaces shown").into(),
                         value: count,
@@ -1825,6 +1836,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                     value(t("Edge"), edge),
                     value(t("Always visible"), on_off(o.persistent)),
                     value(t("Show on hover"), on_off(o.show_on_hover)),
+                    value(t("Reserve space when shown"), on_off(o.reveal_reserves)),
                     value(t("Workspaces shown"), count),
                     value(t("Workspace display"), display),
                     value(t("Compact tray"), on_off(o.tray_compact)),
@@ -2706,10 +2718,12 @@ mod tests {
             .iter()
             .map(SettingsLine::name)
             .collect();
+        // Edge, always visible, show on hover, reserve space when shown
+        // (BAR-03A), then the workspaces.
         assert_eq!(
-            &kinds[..7],
+            &kinds[..8],
             [
-                "header", "choice", "choice", "choice", "stepper", "choice", "choice"
+                "header", "choice", "choice", "choice", "choice", "stepper", "choice", "choice"
             ]
         );
         assert_eq!(&kinds[kinds.len() - 2..], ["value", "caption"]);
@@ -2771,6 +2785,15 @@ mod tests {
         let off = step(SettingsAction::CyclePersistent, &on).unwrap();
         assert_eq!(off.persistent, Some(false));
         assert_eq!(step(SettingsAction::CyclePersistent, &off).unwrap(), none);
+        // BAR-03A: the reservation of a Bar shown on hover, and nothing else.
+        let reserves = step(SettingsAction::CycleRevealReserves, &none).unwrap();
+        assert_eq!(reserves.reveal_reserves, Some(true));
+        let overlays = step(SettingsAction::CycleRevealReserves, &reserves).unwrap();
+        assert_eq!(overlays.reveal_reserves, Some(false));
+        assert_eq!(
+            step(SettingsAction::CycleRevealReserves, &overlays).unwrap(),
+            none
+        );
         let six = step(SettingsAction::WorkspaceCountUp, &none).unwrap();
         assert_eq!(six.workspace_count.map(|c| c.get()), Some(6));
         let mut one = none.clone();

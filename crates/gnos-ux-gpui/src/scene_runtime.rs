@@ -2123,7 +2123,9 @@ impl Render for SceneHost {
             } else {
                 BarSensingPolicy::None
             };
-            let reservation_policy = if bar_visible {
+            // BAR-03A: a Bar shown on hover overlays the windows unless the
+            // operator chose that it reserves its space.
+            let reservation_policy = if bar_policy.reserves(self.bar_reveal_state) {
                 BarReservationPolicy::ReserveOccupiedExtent
             } else {
                 BarReservationPolicy::Overlay
@@ -2793,6 +2795,7 @@ impl Render for SceneHost {
                 frame
             } else {
                 project_bar_reveal_frame(
+                    bar_policy,
                     frame,
                     viewport,
                     layout.bar_placement,

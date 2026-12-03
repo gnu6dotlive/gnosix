@@ -279,6 +279,7 @@
   "Refresh rate": "Fréquence",
   "Refused: {reason}. Nothing was saved.": "Refusée : {reason}. Rien n'a été enregistré.",
   "Remaining: {percent}%": "Restant : {percent} %",
+  "Reserve space when shown": "Réserver la place quand elle apparaît",
   "Resolution": "Résolution",
   "Resources": "Ressources",
   "Revert": "Annuler",
