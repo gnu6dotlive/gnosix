@@ -99,9 +99,12 @@ impl PrivateBus {
         }
     }
 
+    /// The scene side's connection. Every call it makes fails after a bounded
+    /// wait, so a silent authority fails this gate instead of hanging it.
     fn connect(&self) -> zbus::blocking::Connection {
         zbus::blocking::connection::Builder::address(self.address.as_str())
             .unwrap()
+            .method_timeout(Duration::from_secs(15))
             .build()
             .unwrap()
     }
@@ -162,8 +165,8 @@ impl Manager {
         &self,
         pidfd: OwnedFd,
     ) -> zbus::fdo::Result<(OwnedObjectPath, String, Vec<u8>)> {
-        let pid = pid_of(&pidfd)
-            .ok_or_else(|| zbus::fdo::Error::InvalidArgs("not a pidfd".into()))?;
+        let pid =
+            pid_of(&pidfd).ok_or_else(|| zbus::fdo::Error::InvalidArgs("not a pidfd".into()))?;
         let unit = *self
             .0
             .lock()
@@ -246,7 +249,10 @@ fn await_authority(bus: &zbus::blocking::Connection, authority: &mut Authority) 
             }
             panic!("the authority exited before serving ({status}): {stderr}");
         }
-        assert!(Instant::now() < deadline, "the authority never took {BUS_NAME}");
+        assert!(
+            Instant::now() < deadline,
+            "the authority never took {BUS_NAME}"
+        );
         std::thread::sleep(Duration::from_millis(50));
     }
 }
@@ -258,9 +264,8 @@ fn first_boot_handshake_reaches_the_scene_preferences_over_a_private_bus() {
     let identities = root.0.join("identities");
     std::fs::create_dir_all(&profiles).unwrap();
     std::fs::create_dir_all(&identities).unwrap();
-    let store = || {
-        DesktopProfileStore::new(&profiles, FilesystemOutputIdentityStore::new(&identities))
-    };
+    let store =
+        || DesktopProfileStore::new(&profiles, FilesystemOutputIdentityStore::new(&identities));
     assert!(
         matches!(store().load().unwrap(), ProfileLoadOutcome::Absent),
         "precondition: first boot, no profile store"
@@ -291,23 +296,35 @@ fn first_boot_handshake_reaches_the_scene_preferences_over_a_private_bus() {
         panic!("the authority did not bootstrap the absent store");
     };
     assert_eq!(document.profiles.len(), 1);
-    assert_eq!(document.profiles[0].id, DesktopProfileId::from_bytes(PROFILE_ID));
+    assert_eq!(
+        document.profiles[0].id,
+        DesktopProfileId::from_bytes(PROFILE_ID)
+    );
 
     // The scene's client authenticates the authority and reads it.
     let client = ProfileClient::from_connection(connection.clone());
     let snapshot = client.read().expect("authenticated profile read");
-    assert_eq!(snapshot.profile_id, DesktopProfileId::from_bytes(PROFILE_ID));
+    assert_eq!(
+        snapshot.profile_id,
+        DesktopProfileId::from_bytes(PROFILE_ID)
+    );
     let ProfileVersion::Current { revision, .. } = snapshot.version else {
-        panic!("the snapshot carries no current version: {:?}", snapshot.version);
+        panic!(
+            "the snapshot carries no current version: {:?}",
+            snapshot.version
+        );
     };
     assert_eq!(revision, document.revision);
 
     // The scene projects it: its Bar preferences now come from the profile.
     let mut effective = EffectiveProductPreferences::default();
-    gnos_ux_gpui::product_profile::apply_bar_projection(&mut effective, Some(&snapshot));
+    in_gnu_os_settings_read_model::apply_bar_projection(&mut effective, Some(&snapshot));
     assert_eq!(effective.bar_edge, Some(snapshot.effective_edge()));
     assert_eq!(effective.profile_revision, Some(revision));
-    assert_eq!(effective.identity_revision, Some(snapshot.identity_revision));
+    assert_eq!(
+        effective.identity_revision,
+        Some(snapshot.identity_revision)
+    );
     assert_eq!(effective.bar_overrides, snapshot.preferences);
 
     // The handshake is real in both directions. An owner that is not the

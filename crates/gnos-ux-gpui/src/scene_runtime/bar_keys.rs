@@ -567,7 +567,11 @@ mod tests {
         assert!(!scene.key("right"), "an idle Bar leaves keys to the scene");
         scene.signal(Some("DP-1"));
         assert!(scene.key("a"), "a driven Bar keeps every key");
-        assert_eq!(scene.driven(), Some(E::Logo), "an unbound key changes nothing");
+        assert_eq!(
+            scene.driven(),
+            Some(E::Logo),
+            "an unbound key changes nothing"
+        );
     }
 
     #[test]
@@ -609,18 +613,29 @@ mod tests {
         assert!(!scene.with(|host, _, _| host.stack.is_open()));
         scene.signal(Some("DP-1"));
         scene.key("enter");
-        assert!(scene.with(|host, _, _| host.stack.is_open()), "Enter opens it");
-        assert_eq!(scene.driven(), None, "using a module gives the keyboard back");
+        assert!(
+            scene.with(|host, _, _| host.stack.is_open()),
+            "Enter opens it"
+        );
+        assert_eq!(
+            scene.driven(),
+            None,
+            "using a module gives the keyboard back"
+        );
         scene.signal(Some("DP-1"));
         scene.key("space");
-        assert!(!scene.with(|host, _, _| host.stack.is_open()), "Space closes it");
+        assert!(
+            !scene.with(|host, _, _| host.stack.is_open()),
+            "Space closes it"
+        );
     }
 
     #[test]
     fn modules_without_an_action_refuse_with_a_reason() {
         let scene = Scene::new(&BAR);
         // No tray provider in the test process: no item to activate.
-        let tray = scene.with(|host, window, cx| host.bar_keys_use(E::Tray, (0.0, 0.0), window, cx));
+        let tray =
+            scene.with(|host, window, cx| host.bar_keys_use(E::Tray, (0.0, 0.0), window, cx));
         assert_eq!(tray, Err("no_tray_items"));
         // The active window's click has no action today; neither has its key.
         let at = centre(placed(&BAR)[2].clip);
@@ -638,14 +653,22 @@ mod tests {
     }
 
     #[test]
-    fn enter_on_the_overflow_opens_its_panel() {
+    fn enter_on_the_overflow_asks_the_shell_to_bring_its_panel_out() {
         let scene = Scene::new(&[E::Logo, E::Overflow]);
         scene.signal(Some("DP-1"));
         scene.key("right");
         assert_eq!(scene.driven(), Some(E::Overflow));
         scene.key("enter");
-        scene.cx.borrow_mut().run_until_parked();
-        assert!(scene.with(|host, _, _| host.overflow.is_open()));
+        // As a click does: the shell's attention holds the overflow and asks
+        // the next frame to bring the panel out. Whether the panel can (an
+        // anchor, hidden modules) is the panel's own rule, not the key's.
+        let asked = scene.with(|host, _, _| {
+            host.attention_state
+                .effects
+                .contains(&(crate::attention::Attendant::Overflow, true))
+        });
+        assert!(asked, "Enter on the overflow asks for its panel");
+        assert_eq!(scene.driven(), None);
     }
 
     #[test]
