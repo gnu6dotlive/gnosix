@@ -1,0 +1,6 @@
+RequiredBy=
+WantedBy=graphical-session.target
+ActiveState=active
+FragmentPath=/home/tension_atoi/.config/systemd/user/in.gnu.os.service
+UnitFileState=enabled
+MainPID=1970851

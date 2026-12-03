@@ -1,0 +1,5 @@
+input:kb_layout=ca
+input:kb_variant=fr
+input:kb_options=
+input:repeat_rate=35
+input:repeat_delay=250

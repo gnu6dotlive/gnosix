@@ -1,0 +1,4 @@
+in.gnu.os.service
+  graphical-session.target
+  wayland-session@hyprland.desktop.target
+  wayland-wm@hyprland.desktop.service
