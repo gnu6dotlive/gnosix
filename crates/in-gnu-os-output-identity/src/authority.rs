@@ -253,6 +253,71 @@ pub fn provision_initial_identity(
     })
 }
 
+/// First boot: commit an empty registry (revision 1, `RegistryInitialized`)
+/// when none exists, so the authorities that read identities under lock (the
+/// profile store) can start before any output has been identified. Hubs and
+/// bindings come later, through the writer, as revisions 2 and up.
+///
+/// Idempotent and race-safe: an existing current registry, including one a
+/// concurrent caller just committed, is `AlreadyProvisioned`. A damaged store
+/// is never initialized over; it requires explicit recovery. A registry
+/// initialized here is not a prefix of `provision_initial_identity`'s plans,
+/// which start from revision 0.
+#[cfg(any(test, feature = "r11-production-provisioner"))]
+pub fn initialize_empty_registry(
+    store: crate::FilesystemOutputIdentityStore,
+    authority_reference: &str,
+) -> Result<InitialIdentityProvisionReceipt, InitialIdentityProvisionError> {
+    let current = |store: &crate::FilesystemOutputIdentityStore| match store.load()? {
+        crate::LoadOutcome::Current(document) => Ok(Some(document.revision)),
+        crate::LoadOutcome::Absent => Ok(None),
+        crate::LoadOutcome::Recoverable { issue, .. }
+        | crate::LoadOutcome::Unrecoverable { issue } => {
+            Err(InitialIdentityProvisionError::RecoveryRequired(issue))
+        }
+    };
+    if let Some(revision) = current(&store)? {
+        return Ok(InitialIdentityProvisionReceipt {
+            status: InitialIdentityProvisionStatus::AlreadyProvisioned,
+            final_revision: revision,
+        });
+    }
+    let mut document = OutputIdentityRegistry::new().document().clone();
+    document.revision = 1;
+    document
+        .audit
+        .push(crate::RegistryAuditEvent::RegistryInitialized {
+            revision: 1,
+            authority_reference: authority_reference.to_owned(),
+        });
+    document
+        .validate()
+        .map_err(InitialIdentityProvisionError::InvalidPlan)?;
+    match store.commit(0, &document) {
+        Ok(_) => {}
+        // Another first boot won the race: whatever it committed stands.
+        Err(StoreError::StaleRevision { .. }) => {
+            if let Some(revision) = current(&store)? {
+                return Ok(InitialIdentityProvisionReceipt {
+                    status: InitialIdentityProvisionStatus::AlreadyProvisioned,
+                    final_revision: revision,
+                });
+            }
+            return Err(InitialIdentityProvisionError::IndependentVerificationFailed);
+        }
+        Err(error) => return Err(error.into()),
+    }
+    match store.load()? {
+        crate::LoadOutcome::Current(read) if read == document => {
+            Ok(InitialIdentityProvisionReceipt {
+                status: InitialIdentityProvisionStatus::Provisioned,
+                final_revision: 1,
+            })
+        }
+        _ => Err(InitialIdentityProvisionError::IndependentVerificationFailed),
+    }
+}
+
 impl IdentityAuthorityWriter {
     /// Only the authority adapter inside this package can issue the writer.
     #[allow(dead_code)] // Internal issuance seam for the future in.gnu.os authority adapter.
@@ -410,6 +475,66 @@ mod tests {
 
     fn observation() -> OutputObservation {
         OutputObservation::new([BindingEvidence::EdidFingerprint([7; 32])]).with_connector("DP-2")
+    }
+
+    #[test]
+    fn first_boot_initializes_an_empty_registry_once_that_readers_hold_under_lock() {
+        let temp = TempStore::new();
+        assert!(matches!(
+            temp.store.load().unwrap(),
+            crate::LoadOutcome::Absent
+        ));
+        let first = initialize_empty_registry(temp.store.clone(), "first-boot").unwrap();
+        assert_eq!(first.status, InitialIdentityProvisionStatus::Provisioned);
+        assert_eq!(first.final_revision, 1);
+        let crate::LoadOutcome::Current(document) = temp.store.load().unwrap() else {
+            panic!("an initialized registry is current");
+        };
+        assert!(document.output_hubs.is_empty() && document.bindings.is_empty());
+        assert_eq!(
+            document.audit,
+            vec![crate::RegistryAuditEvent::RegistryInitialized {
+                revision: 1,
+                authority_reference: "first-boot".into(),
+            }]
+        );
+        // The profile store's read path: a current snapshot under the lock.
+        assert_eq!(temp.store.locked_current_snapshot().unwrap().revision(), 1);
+        // Idempotent; it never rewrites what is there.
+        let again = initialize_empty_registry(temp.store.clone(), "second-boot").unwrap();
+        assert_eq!(
+            again.status,
+            InitialIdentityProvisionStatus::AlreadyProvisioned
+        );
+        assert_eq!(again.final_revision, 1);
+        // Hubs follow as ordinary revisions on top of it.
+        let mut writer = IdentityAuthorityWriter::open(temp.store.clone()).unwrap();
+        assert_eq!(writer.register_hub(id(1), 1, "provisioning").unwrap(), 2);
+    }
+
+    #[test]
+    fn registry_initialization_is_only_ever_the_first_revision() {
+        let temp = TempStore::new();
+        let mut writer = IdentityAuthorityWriter::open(temp.store.clone()).unwrap();
+        writer.register_hub(id(1), 0, "provisioning").unwrap();
+        let mut document = writer.document().clone();
+        document.revision = 2;
+        document
+            .audit
+            .push(crate::RegistryAuditEvent::RegistryInitialized {
+                revision: 2,
+                authority_reference: "late".into(),
+            });
+        assert!(document.validate().is_err());
+        let mut unnamed = OutputIdentityRegistry::new().document().clone();
+        unnamed.revision = 1;
+        unnamed
+            .audit
+            .push(crate::RegistryAuditEvent::RegistryInitialized {
+                revision: 1,
+                authority_reference: " ".into(),
+            });
+        assert!(unnamed.validate().is_err());
     }
 
     #[test]

@@ -78,11 +78,7 @@ impl DesktopProfileStore {
             }
         };
         validate_identity_refs(&document, Some(&identity))?;
-        if !document
-            .output_profile_selections
-            .iter()
-            .any(|s| s.profile_id == profile_id)
-        {
+        if !serves_profile(&document.output_profile_selections, profile_id) {
             return Err(ProfileStoreError::UnknownSelectedProfile(profile_id));
         }
         let profile = document
@@ -1124,6 +1120,50 @@ fn validate_identity_refs(
         }
     }
     Ok(())
+}
+
+/// Whether the authority serves `profile_id`. First boot: until any output
+/// has a selection, the deployed profile is the default every output falls
+/// back to. Once one output selects a profile, only selected profiles are
+/// served.
+#[cfg(any(test, feature = "r12-production-writer"))]
+fn serves_profile(
+    selections: &[crate::OutputProfileSelection],
+    profile_id: crate::DesktopProfileId,
+) -> bool {
+    selections.is_empty() || selections.iter().any(|s| s.profile_id == profile_id)
+}
+
+#[cfg(test)]
+mod serves_profile_tests {
+    use super::serves_profile;
+    use crate::{DesktopProfileId, OutputProfileSelection};
+    use in_gnu_os_output_identity::DurableOutputHubId;
+
+    fn selection(hub: u8, profile: u8) -> OutputProfileSelection {
+        OutputProfileSelection {
+            output_hub_id: DurableOutputHubId::from_bytes([hub; 16]),
+            profile_id: DesktopProfileId::from_bytes([profile; 16]),
+        }
+    }
+
+    #[test]
+    fn with_no_selection_the_deployed_profile_is_the_default() {
+        assert!(serves_profile(&[], DesktopProfileId::from_bytes([1; 16])));
+    }
+
+    #[test]
+    fn once_an_output_selects_only_selected_profiles_are_served() {
+        let selections = [selection(5, 1)];
+        assert!(serves_profile(
+            &selections,
+            DesktopProfileId::from_bytes([1; 16])
+        ));
+        assert!(!serves_profile(
+            &selections,
+            DesktopProfileId::from_bytes([2; 16])
+        ));
+    }
 }
 
 fn remove_file_if_exists(path: &Path, operation: &'static str) -> Result<(), ProfileStoreError> {

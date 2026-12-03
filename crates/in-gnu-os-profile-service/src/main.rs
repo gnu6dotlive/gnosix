@@ -10,7 +10,7 @@ fn run() -> Result<(), String> {
     let identity_store = FilesystemOutputIdentityStore::new(identities);
     let store = DesktopProfileStore::new(profiles, identity_store.clone());
 
-    bootstrap_if_absent(&store, &identity_store, profile_id)?;
+    first_boot(&store, &identity_store, profile_id)?;
 
     let writer = BarProfileWriter::new(store, profile_id, *uuid::Uuid::new_v4().as_bytes());
     writer
@@ -37,6 +37,23 @@ fn resolve_seed() -> DesktopProfileSeed {
         }
     }
     DesktopProfileSeed::default()
+}
+
+/// Every start: whatever store is absent is initialized, in order; whatever
+/// exists is left as it is; a damaged store stops the authority.
+fn first_boot(
+    store: &DesktopProfileStore,
+    identity_store: &FilesystemOutputIdentityStore,
+    profile_id: DesktopProfileId,
+) -> Result<(), String> {
+    // The profile store reads identities under lock, so an absent identity
+    // registry is initialized (empty, audited) before the profile is.
+    in_gnu_os_output_identity::authority::initialize_empty_registry(
+        identity_store.clone(),
+        "in-gnu-os-profiled first boot",
+    )
+    .map_err(|e| format!("identity registry bootstrap failed: {e}"))?;
+    bootstrap_if_absent(store, identity_store, profile_id)
 }
 
 fn bootstrap_if_absent(
@@ -141,6 +158,46 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn an_empty_machine_boots_to_a_served_and_writable_default_profile() {
+        let root = std::env::temp_dir().join(format!(
+            "gnosix-profiled-empty-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _guard = TestDir(root.clone());
+        let identity_store = FilesystemOutputIdentityStore::new(root.join("identities"));
+        std::fs::create_dir_all(root.join("identities")).unwrap();
+        let store = DesktopProfileStore::new(root.join("profiles"), identity_store.clone());
+        let profile_id = DesktopProfileId::from_bytes([7; 16]);
+
+        first_boot(&store, &identity_store, profile_id).unwrap();
+        // A second start changes nothing.
+        let before = store.load().unwrap();
+        first_boot(&store, &identity_store, profile_id).unwrap();
+        assert_eq!(store.load().unwrap(), before);
+
+        // No output is identified yet: the deployed profile is the default.
+        let mut writer = BarProfileWriter::new(store, profile_id, [3; 16]);
+        let snapshot = writer.read().expect("the default profile is served");
+        assert_eq!(snapshot.profile_id, profile_id);
+        assert_eq!(snapshot.identity_revision, 1);
+        let receipt = writer.apply(in_gnu_os_desktop_profiles::SetBarEdge {
+            request_id: [4; 16],
+            epoch: snapshot.epoch,
+            profile_id,
+            expected: snapshot.version,
+            edge: in_gnu_os_desktop_profiles::BarEdgePreference::Left,
+        });
+        assert_eq!(
+            receipt.code,
+            in_gnu_os_desktop_profiles::BarWriteCode::Applied
+        );
     }
 
     #[test]
