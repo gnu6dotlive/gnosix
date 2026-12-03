@@ -7,6 +7,10 @@ pub use in_gnu_os_desktop_profiles::{
     DesktopProfileId, ProfileVersion, SetBarEdge, SetBarPreferenceOverrides, WorkspaceDisplayCount,
     WorkspaceDisplayMode,
 };
+pub use in_gnu_os_desktop_profiles::{
+    KeyboardPreference, KeyboardProfileSnapshot, KeyboardProjectionOutcome, KeyboardWriteReceipt,
+    SetKeyboardPreference,
+};
 use zbus::blocking::{Connection, Proxy};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BarApplyState {
@@ -39,6 +43,22 @@ trait BarTransport {
         Err(SendFailure::Rejected)
     }
 }
+/// The outcome of one keyboard write, reconciled against a fresh read.
+#[derive(Clone, Debug)]
+pub struct KeyboardApplyResult {
+    pub state: BarApplyState,
+    /// The authority's receipt; its `compositor` says what the compositor
+    /// did (or why the layout was refused), for Settings to show.
+    pub receipt: Option<KeyboardWriteReceipt>,
+    pub projection: Option<KeyboardProfileSnapshot>,
+}
+trait KeyboardTransport {
+    fn read_keyboard(&self) -> Result<KeyboardProfileSnapshot, String>;
+    fn send_keyboard(
+        &self,
+        request: &SetKeyboardPreference,
+    ) -> Result<KeyboardWriteReceipt, SendFailure>;
+}
 pub struct ProfileClient {
     connection: Connection,
 }
@@ -63,6 +83,13 @@ impl ProfileClient {
     }
     pub fn apply_preferences_once(&self, request: &SetBarPreferenceOverrides) -> BarApplyResult {
         apply_preferences_once(self, request)
+    }
+    pub fn read_keyboard(&self) -> Result<KeyboardProfileSnapshot, String> {
+        KeyboardTransport::read_keyboard(self)
+    }
+    /// One keyboard write, then a fresh read. Never retried automatically.
+    pub fn set_keyboard_once(&self, request: &SetKeyboardPreference) -> KeyboardApplyResult {
+        set_keyboard_once(self, request)
     }
     fn proxy(&self) -> Result<Proxy<'_>, String> {
         let bus =
@@ -163,6 +190,60 @@ impl BarTransport for ProfileClient {
         let receipt: BarWriteReceipt =
             serde_json::from_str(&raw).map_err(|_| SendFailure::Unknown)?;
         if receipt.request_id != request.request_id {
+            return Err(SendFailure::Unknown);
+        }
+        Ok(receipt)
+    }
+}
+impl KeyboardTransport for ProfileClient {
+    fn read_keyboard(&self) -> Result<KeyboardProfileSnapshot, String> {
+        let raw: String = self
+            .proxy()?
+            .call("ReadKeyboard", &())
+            .map_err(|e| e.to_string())?;
+        if raw.len() > 16384 {
+            return Err("oversized keyboard projection".into());
+        }
+        let value: KeyboardProfileSnapshot =
+            serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+        if !matches!(value.version, ProfileVersion::Current { .. }) {
+            return Err("missing profile version".into());
+        }
+        Ok(value)
+    }
+    fn send_keyboard(
+        &self,
+        request: &SetKeyboardPreference,
+    ) -> Result<KeyboardWriteReceipt, SendFailure> {
+        let ProfileVersion::Current { revision, etag } = request.expected else {
+            return Err(SendFailure::Rejected);
+        };
+        let keyboard =
+            serde_json::to_string(&request.keyboard).map_err(|_| SendFailure::Rejected)?;
+        if keyboard.len() > 8192 {
+            return Err(SendFailure::Rejected);
+        }
+        // Lookup/authentication failures precede dispatch: known unavailability.
+        let proxy = self.proxy().map_err(|_| SendFailure::Unavailable)?;
+        let raw: String = proxy
+            .call(
+                "SetKeyboard",
+                &(
+                    request.request_id.to_vec(),
+                    request.epoch.to_vec(),
+                    request.profile_id.into_bytes().to_vec(),
+                    revision,
+                    etag.to_vec(),
+                    keyboard,
+                ),
+            )
+            .map_err(classify_send_error)?;
+        if raw.len() > 16384 {
+            return Err(SendFailure::Unknown);
+        }
+        let receipt: KeyboardWriteReceipt =
+            serde_json::from_str(&raw).map_err(|_| SendFailure::Unknown)?;
+        if receipt.write.request_id != request.request_id {
             return Err(SendFailure::Unknown);
         }
         Ok(receipt)
@@ -271,6 +352,203 @@ fn apply_preferences_once(
         state,
         receipt: Some(receipt),
         projection,
+    }
+}
+fn set_keyboard_once(
+    transport: &impl KeyboardTransport,
+    request: &SetKeyboardPreference,
+) -> KeyboardApplyResult {
+    let receipt = transport.send_keyboard(request);
+    // Also reconcile unknown outcomes, but never infer attribution from matching value alone.
+    let projection = transport
+        .read_keyboard()
+        .ok()
+        .filter(|projection| projection.profile_id == request.profile_id);
+    let receipt = match receipt {
+        Ok(receipt) => receipt,
+        Err(error) => {
+            return KeyboardApplyResult {
+                state: match error {
+                    SendFailure::Unavailable => BarApplyState::Unavailable,
+                    SendFailure::Rejected => BarApplyState::Failed,
+                    SendFailure::Unknown => BarApplyState::OutcomeUnknown,
+                },
+                receipt: None,
+                projection,
+            };
+        }
+    };
+    let state = match receipt.write.code {
+        BarWriteCode::Applied | BarWriteCode::AlreadySatisfied => {
+            if projection.as_ref().is_some_and(|projection| {
+                projection.epoch == request.epoch
+                    && Some(&projection.version) == receipt.write.version.as_ref()
+                    && projection.keyboard == request.keyboard
+            }) {
+                BarApplyState::Applied
+            } else {
+                BarApplyState::CommittedUnconfirmed
+            }
+        }
+        BarWriteCode::Conflict => BarApplyState::Conflict,
+        BarWriteCode::AuthorityUnavailable => BarApplyState::Unavailable,
+        BarWriteCode::Invalid | BarWriteCode::Failed => BarApplyState::Failed,
+    };
+    KeyboardApplyResult {
+        state,
+        receipt: Some(receipt),
+        projection,
+    }
+}
+#[cfg(test)]
+mod keyboard_tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn ca_fr() -> KeyboardPreference {
+        KeyboardPreference::parse("ca", Some("fr"), Vec::<String>::new()).unwrap()
+    }
+    fn version(revision: u8) -> ProfileVersion {
+        ProfileVersion::Current {
+            revision: u64::from(revision),
+            etag: [revision; 32],
+        }
+    }
+    fn fresh(keyboard: Option<KeyboardPreference>) -> KeyboardProfileSnapshot {
+        KeyboardProfileSnapshot {
+            epoch: [1; 16],
+            profile_id: DesktopProfileId::from_bytes([2; 16]),
+            version: version(2),
+            keyboard,
+        }
+    }
+    fn request() -> SetKeyboardPreference {
+        SetKeyboardPreference {
+            request_id: [7; 16],
+            epoch: [1; 16],
+            profile_id: DesktopProfileId::from_bytes([2; 16]),
+            expected: version(1),
+            keyboard: Some(ca_fr()),
+        }
+    }
+    /// `answer: None` loses the receipt after sending.
+    struct Authority {
+        sends: Cell<usize>,
+        answer: Option<(BarWriteCode, Option<KeyboardProjectionOutcome>)>,
+        fresh: Option<KeyboardProfileSnapshot>,
+    }
+    impl KeyboardTransport for Authority {
+        fn read_keyboard(&self) -> Result<KeyboardProfileSnapshot, String> {
+            self.fresh.clone().ok_or("unavailable".into())
+        }
+        fn send_keyboard(
+            &self,
+            request: &SetKeyboardPreference,
+        ) -> Result<KeyboardWriteReceipt, SendFailure> {
+            self.sends.set(self.sends.get() + 1);
+            let (code, compositor) = self.answer.clone().ok_or(SendFailure::Unknown)?;
+            let committed = matches!(code, BarWriteCode::Applied | BarWriteCode::AlreadySatisfied);
+            Ok(KeyboardWriteReceipt {
+                write: BarWriteReceipt {
+                    request_id: request.request_id,
+                    code,
+                    version: committed.then(|| version(2)),
+                },
+                compositor,
+            })
+        }
+    }
+    fn unchanged() -> Option<KeyboardProjectionOutcome> {
+        Some(KeyboardProjectionOutcome::Unchanged {
+            layout: "ca".into(),
+            variant: "fr".into(),
+            options: String::new(),
+        })
+    }
+
+    #[test]
+    fn a_committed_layout_read_back_fresh_is_applied_with_the_compositor_word() {
+        let authority = Authority {
+            sends: Cell::new(0),
+            answer: Some((BarWriteCode::Applied, unchanged())),
+            fresh: Some(fresh(Some(ca_fr()))),
+        };
+        let result = set_keyboard_once(&authority, &request());
+        assert_eq!(result.state, BarApplyState::Applied);
+        assert_eq!(result.receipt.unwrap().compositor, unchanged());
+        assert_eq!(authority.sends.get(), 1);
+    }
+
+    #[test]
+    fn a_layout_that_does_not_compile_is_a_failure_that_says_why() {
+        let refused = Some(KeyboardProjectionOutcome::Refused {
+            reason: "zz does not compile".into(),
+        });
+        let result = set_keyboard_once(
+            &Authority {
+                sends: Cell::new(0),
+                answer: Some((BarWriteCode::Invalid, refused.clone())),
+                fresh: Some(fresh(None)),
+            },
+            &request(),
+        );
+        assert_eq!(result.state, BarApplyState::Failed);
+        assert_eq!(result.receipt.unwrap().compositor, refused);
+        assert_eq!(result.projection.unwrap().keyboard, None);
+    }
+
+    #[test]
+    fn a_lost_receipt_is_unknown_and_never_retried() {
+        let authority = Authority {
+            sends: Cell::new(0),
+            answer: None,
+            fresh: Some(fresh(Some(ca_fr()))),
+        };
+        let result = set_keyboard_once(&authority, &request());
+        // The fresh read matches, but a matching value never proves attribution.
+        assert_eq!(result.state, BarApplyState::OutcomeUnknown);
+        assert_eq!(authority.sends.get(), 1);
+    }
+
+    #[test]
+    fn a_receipt_without_a_matching_fresh_read_is_not_applied() {
+        let mut moved_on = fresh(Some(ca_fr()));
+        moved_on.version = version(3);
+        let mut other_epoch = fresh(Some(ca_fr()));
+        other_epoch.epoch = [9; 16];
+        for fresh_read in [None, Some(fresh(None)), Some(moved_on), Some(other_epoch)] {
+            let result = set_keyboard_once(
+                &Authority {
+                    sends: Cell::new(0),
+                    answer: Some((BarWriteCode::Applied, unchanged())),
+                    fresh: fresh_read,
+                },
+                &request(),
+            );
+            assert_eq!(result.state, BarApplyState::CommittedUnconfirmed);
+        }
+    }
+
+    #[test]
+    fn conflict_unavailable_and_failed_are_not_success() {
+        for (code, state) in [
+            (BarWriteCode::Conflict, BarApplyState::Conflict),
+            (
+                BarWriteCode::AuthorityUnavailable,
+                BarApplyState::Unavailable,
+            ),
+            (BarWriteCode::Failed, BarApplyState::Failed),
+        ] {
+            let result = set_keyboard_once(
+                &Authority {
+                    sends: Cell::new(0),
+                    answer: Some((code, None)),
+                    fresh: Some(fresh(Some(ca_fr()))),
+                },
+                &request(),
+            );
+            assert_eq!(result.state, state);
+        }
     }
 }
 #[cfg(test)]

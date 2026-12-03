@@ -677,6 +677,123 @@ fn bounded_writer_replay_capacity_fails_closed_without_eviction() {
     assert_eq!(writer.apply(first), receipt);
 }
 
+fn ca_fr() -> crate::KeyboardPreference {
+    crate::KeyboardPreference::parse("ca", Some("fr"), Vec::<String>::new()).unwrap()
+}
+fn keyboard_request(
+    writer: &crate::bar_writer::BarProfileWriter,
+    request_id: u8,
+    keyboard: Option<crate::KeyboardPreference>,
+) -> crate::SetKeyboardPreference {
+    let snapshot = writer.read_keyboard().unwrap();
+    crate::SetKeyboardPreference {
+        request_id: [request_id; 16],
+        epoch: snapshot.epoch,
+        profile_id: snapshot.profile_id,
+        expected: snapshot.version,
+        keyboard,
+    }
+}
+#[test]
+fn keyboard_write_is_durable_and_leaves_every_other_preference_alone() {
+    let (mut writer, dir) = bounded_fixture();
+    let before = DesktopProfileAuthority::issue(DesktopProfileStore::new(
+        dir.0.join("profiles"),
+        in_gnu_os_output_identity::FilesystemOutputIdentityStore::new(dir.0.join("identity")),
+    ))
+    .current_document()
+    .unwrap();
+    assert_eq!(writer.read_keyboard().unwrap().keyboard, None);
+
+    let request = keyboard_request(&writer, 20, Some(ca_fr()));
+    let receipt = writer.apply_keyboard(request.clone());
+    assert_eq!(receipt.code, crate::BarWriteCode::Applied);
+    // A replay of the same request returns the same receipt; the same id
+    // with another body is refused.
+    assert_eq!(writer.apply_keyboard(request.clone()), receipt);
+    let mut reused = request;
+    reused.keyboard = None;
+    assert_eq!(
+        writer.apply_keyboard(reused).code,
+        crate::BarWriteCode::Invalid
+    );
+
+    // A restarted authority reads it back at the receipt's version.
+    let restarted = reopen_bar_writer(&dir, [11; 16]);
+    let snapshot = restarted.read_keyboard().unwrap();
+    assert_eq!(snapshot.keyboard, Some(ca_fr()));
+    assert_eq!(Some(snapshot.version), receipt.version);
+
+    let mut after = DesktopProfileAuthority::issue(DesktopProfileStore::new(
+        dir.0.join("profiles"),
+        in_gnu_os_output_identity::FilesystemOutputIdentityStore::new(dir.0.join("identity")),
+    ))
+    .current_document()
+    .unwrap();
+    after.profiles[0].preferences.keyboard = None;
+    after.revision = before.revision;
+    assert_eq!(after, before);
+}
+#[test]
+fn keyboard_write_uses_profile_cas_shared_with_the_bar() {
+    let (mut writer, _dir) = bounded_fixture();
+    let keyboard = keyboard_request(&writer, 21, Some(ca_fr()));
+    // A Bar write lands first: the keyboard request now names a stale version.
+    assert_eq!(
+        writer.apply(bar_request(&writer)).code,
+        crate::BarWriteCode::Applied
+    );
+    let before = writer.read_keyboard().unwrap();
+    assert_eq!(
+        writer.apply_keyboard(keyboard).code,
+        crate::BarWriteCode::Conflict
+    );
+    assert_eq!(writer.read_keyboard().unwrap(), before);
+}
+#[test]
+fn keyboard_write_refuses_other_profile_and_prior_epoch_without_mutation() {
+    let (mut writer, _dir) = bounded_fixture();
+    let before = writer.read_keyboard().unwrap();
+    let mut request = keyboard_request(&writer, 22, Some(ca_fr()));
+    request.profile_id = DesktopProfileId::from_bytes([2; 16]);
+    assert_eq!(
+        writer.apply_keyboard(request).code,
+        crate::BarWriteCode::Invalid
+    );
+    let mut request = keyboard_request(&writer, 23, Some(ca_fr()));
+    request.epoch = [7; 16];
+    assert_eq!(
+        writer.apply_keyboard(request).code,
+        crate::BarWriteCode::AuthorityUnavailable
+    );
+    assert_eq!(writer.read_keyboard().unwrap(), before);
+}
+#[test]
+fn clearing_the_keyboard_preference_removes_the_override_and_nothing_else() {
+    let (mut writer, _dir) = bounded_fixture();
+    let set = keyboard_request(&writer, 24, Some(ca_fr()));
+    assert_eq!(
+        writer.apply_keyboard(set).code,
+        crate::BarWriteCode::Applied
+    );
+    let bar_before = writer.read().unwrap();
+    let clear = keyboard_request(&writer, 25, None);
+    assert_eq!(
+        writer.apply_keyboard(clear).code,
+        crate::BarWriteCode::Applied
+    );
+    assert_eq!(writer.read_keyboard().unwrap().keyboard, None);
+    let bar_after = writer.read().unwrap();
+    assert_eq!(bar_after.edge, bar_before.edge);
+    assert_eq!(bar_after.preferences, bar_before.preferences);
+    // Clearing what is already clear writes nothing.
+    let again = keyboard_request(&writer, 26, None);
+    let version = writer.read_keyboard().unwrap().version;
+    let receipt = writer.apply_keyboard(again);
+    assert_eq!(receipt.code, crate::BarWriteCode::AlreadySatisfied);
+    assert_eq!(receipt.version, Some(version));
+}
+
 fn initial_profile_plan() -> InitialProfileProvisionPlan {
     let profile_id = DesktopProfileId::from_bytes([42; 16]);
     InitialProfileProvisionPlan {

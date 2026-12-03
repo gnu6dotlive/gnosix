@@ -14,7 +14,10 @@
 //! installed, else the built-in default): every assertion compares against
 //! the store the binary wrote, not against a seed's content.
 
-use gnos_ux_profile_client::{BUS_NAME, ProfileClient, ProfileVersion};
+use gnos_ux_profile_client::{
+    BUS_NAME, BarApplyState, KeyboardPreference, KeyboardProjectionOutcome, ProfileClient,
+    ProfileVersion, SetKeyboardPreference,
+};
 use in_gnu_os_desktop_profiles::{DesktopProfileId, DesktopProfileStore, ProfileLoadOutcome};
 use in_gnu_os_output_identity::FilesystemOutputIdentityStore;
 use in_gnu_os_settings_read_model::EffectiveProductPreferences;
@@ -225,6 +228,9 @@ fn start_authority(bus: &PrivateBus, root: &Path, profiles: &Path, identities: &
         .arg("--profile-id")
         .arg(hex(&PROFILE_ID))
         .env("DBUS_SESSION_BUS_ADDRESS", &bus.address)
+        // Never the operator's compositor: run from a live session, the
+        // authority would otherwise project a keyboard write onto it.
+        .env_remove("HYPRLAND_INSTANCE_SIGNATURE")
         .current_dir(root)
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -348,4 +354,109 @@ fn first_boot_handshake_reaches_the_scene_preferences_over_a_private_bus() {
     }
     let refused = client.read().expect_err("a foreign caller is refused");
     assert!(refused.contains("caller refused"), "{refused}");
+}
+
+#[test]
+#[ignore = "host-native: pidfd authentication needs a dbus-daemon whose credentials carry \
+            ProcessFD (dbus >= 1.15), and validation needs xkbcli; run by `cargo xtask native` \
+            (test-profile-handshake)"]
+fn a_settings_keyboard_write_is_validated_committed_and_projected_over_a_private_bus() {
+    let root = TempDir::new();
+    let profiles = root.0.join("profiles");
+    let identities = root.0.join("identities");
+    std::fs::create_dir_all(&profiles).unwrap();
+    std::fs::create_dir_all(&identities).unwrap();
+    let store =
+        || DesktopProfileStore::new(&profiles, FilesystemOutputIdentityStore::new(&identities));
+    let durable_keyboard = || {
+        let ProfileLoadOutcome::Current { document, .. } = store().load().unwrap() else {
+            panic!("the profile store is not current");
+        };
+        document.profiles[0].preferences.keyboard.clone()
+    };
+
+    let bus_dir = root.0.join("bus");
+    std::fs::create_dir_all(&bus_dir).unwrap();
+    let bus = PrivateBus::start(&bus_dir);
+    let units = Arc::new(Mutex::new(Units::default()));
+    units
+        .lock()
+        .unwrap()
+        .by_pid
+        .insert(std::process::id(), SCENE_UNIT);
+    let _systemd = systemd(&bus, units.clone());
+    let mut authority = start_authority(&bus, &root.0, &profiles, &identities);
+    units
+        .lock()
+        .unwrap()
+        .by_pid
+        .insert(authority.0.id(), AUTHORITY_UNIT);
+    let connection = bus.connect();
+    await_authority(&connection, &mut authority);
+
+    let client = ProfileClient::from_connection(connection.clone());
+    let before = client.read_keyboard().expect("authenticated keyboard read");
+    assert_eq!(before.keyboard, None, "the shipped seed has no keyboard");
+    let write = |request_id: u8, layout: &str, variant: Option<&str>| {
+        let current = client.read_keyboard().unwrap();
+        client.set_keyboard_once(&SetKeyboardPreference {
+            request_id: [request_id; 16],
+            epoch: current.epoch,
+            profile_id: current.profile_id,
+            expected: current.version,
+            keyboard: Some(
+                KeyboardPreference::parse(layout, variant, Vec::<String>::new()).unwrap(),
+            ),
+        })
+    };
+
+    // A well-formed name that does not compile against xkb never becomes durable.
+    let refused = write(1, "zz", None);
+    assert_eq!(refused.state, BarApplyState::Failed);
+    assert!(
+        matches!(
+            refused.receipt.as_ref().and_then(|r| r.compositor.clone()),
+            Some(KeyboardProjectionOutcome::Refused { .. })
+        ),
+        "{refused:?}"
+    );
+    assert_eq!(client.read_keyboard().unwrap(), before);
+    assert_eq!(durable_keyboard(), None);
+
+    // A layout that compiles is committed. This authority has no compositor,
+    // so the projection says so; it never reports a write it did not make.
+    let applied = write(2, "ca", Some("fr"));
+    assert_eq!(applied.state, BarApplyState::Applied, "{applied:?}");
+    let compositor = applied.receipt.unwrap().compositor;
+    assert!(
+        matches!(
+            &compositor,
+            Some(KeyboardProjectionOutcome::Refused { reason })
+                if reason.contains("HYPRLAND_INSTANCE_SIGNATURE")
+        ),
+        "{compositor:?}"
+    );
+    let ca_fr = KeyboardPreference::parse("ca", Some("fr"), Vec::<String>::new()).unwrap();
+    assert_eq!(durable_keyboard(), Some(ca_fr.clone()));
+    assert_eq!(
+        client.read_keyboard().unwrap().keyboard,
+        Some(ca_fr.clone())
+    );
+
+    // A caller outside the scene's unit cannot write.
+    let current = client.read_keyboard().unwrap();
+    units
+        .lock()
+        .unwrap()
+        .by_pid
+        .insert(std::process::id(), IMPOSTOR_UNIT);
+    let foreign = client.set_keyboard_once(&SetKeyboardPreference {
+        request_id: [3; 16],
+        epoch: current.epoch,
+        profile_id: current.profile_id,
+        expected: current.version,
+        keyboard: None,
+    });
+    assert_eq!(foreign.state, BarApplyState::Unavailable, "{foreign:?}");
+    assert_eq!(durable_keyboard(), Some(ca_fr));
 }
