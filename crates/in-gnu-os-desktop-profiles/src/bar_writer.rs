@@ -1,5 +1,6 @@
-//! Designated R12 host seam. Only bounded Bar preferences on one existing
-//! selected profile can change. The raw writer and whole-document mutation never escape.
+//! Designated R12 host seam. Only bounded Bar preferences and the durable
+//! keyboard layout on one existing selected profile can change. The raw writer
+//! and whole-document mutation never escape.
 use crate::*;
 use std::collections::HashMap;
 const CAPACITY: usize = 1024;
@@ -8,24 +9,28 @@ const CAPACITY: usize = 1024;
 enum BarMutation {
     Edge(SetBarEdge),
     Overrides(SetBarPreferenceOverrides),
+    Keyboard(SetKeyboardPreference),
 }
 impl BarMutation {
     fn request_id(&self) -> [u8; 16] {
         match self {
             Self::Edge(request) => request.request_id,
             Self::Overrides(request) => request.request_id,
+            Self::Keyboard(request) => request.request_id,
         }
     }
     fn epoch(&self) -> [u8; 16] {
         match self {
             Self::Edge(request) => request.epoch,
             Self::Overrides(request) => request.epoch,
+            Self::Keyboard(request) => request.epoch,
         }
     }
     fn profile_id(&self) -> DesktopProfileId {
         match self {
             Self::Edge(request) => request.profile_id,
             Self::Overrides(request) => request.profile_id,
+            Self::Keyboard(request) => request.profile_id,
         }
     }
 }
@@ -61,6 +66,31 @@ impl BarProfileWriter {
     pub fn apply_overrides(&mut self, request: SetBarPreferenceOverrides) -> BarWriteReceipt {
         self.apply_mutation(BarMutation::Overrides(request))
     }
+    /// The selected profile's durable keyboard preference, at the version a
+    /// keyboard write must name.
+    pub fn read_keyboard(&self) -> Result<KeyboardProfileSnapshot, ProfileStoreError> {
+        let snapshot = self.read()?;
+        let (document, version) = self.load_expected(&snapshot.version)?;
+        let keyboard = document
+            .profiles
+            .into_iter()
+            .find(|profile| profile.id == self.profile_id)
+            .ok_or(ProfileStoreError::UnknownSelectedProfile(self.profile_id))?
+            .preferences
+            .keyboard;
+        Ok(KeyboardProfileSnapshot {
+            epoch: self.epoch,
+            profile_id: self.profile_id,
+            version,
+            keyboard,
+        })
+    }
+    /// Commit the durable keyboard preference. This validates syntax only (the
+    /// type cannot hold a malformed name); whether the name compiles against
+    /// `xkb` is the authority's check, made before it calls this.
+    pub fn apply_keyboard(&mut self, request: SetKeyboardPreference) -> BarWriteReceipt {
+        self.apply_mutation(BarMutation::Keyboard(request))
+    }
     fn apply_mutation(&mut self, mutation: BarMutation) -> BarWriteReceipt {
         let request_id = mutation.request_id();
         let refusal = |code| BarWriteReceipt {
@@ -87,6 +117,7 @@ impl BarProfileWriter {
             let result = match &mutation {
                 BarMutation::Edge(request) => self.apply_edge_uncached(request),
                 BarMutation::Overrides(request) => self.apply_overrides_uncached(request),
+                BarMutation::Keyboard(request) => self.apply_keyboard_uncached(request),
             };
             match result {
                 Ok((code, version)) => BarWriteReceipt {
@@ -180,6 +211,19 @@ impl BarProfileWriter {
             .preferences
             .bar
             .set_overrides(request.preferences.clone());
+        let version = self.commit_changed(&request.expected, document)?;
+        Ok((BarWriteCode::Applied, version))
+    }
+    fn apply_keyboard_uncached(
+        &self,
+        request: &SetKeyboardPreference,
+    ) -> Result<(BarWriteCode, ProfileVersion), ProfileStoreError> {
+        let (mut document, version) = self.load_expected(&request.expected)?;
+        let profile = self.profile_mut(&mut document)?;
+        if profile.preferences.keyboard == request.keyboard {
+            return Ok((BarWriteCode::AlreadySatisfied, version));
+        }
+        profile.preferences.keyboard = request.keyboard.clone();
         let version = self.commit_changed(&request.expected, document)?;
         Ok((BarWriteCode::Applied, version))
     }

@@ -1,12 +1,14 @@
 use gnosix_keyboard_input::{
-    HyprlandKeyboardInputIo, KeyboardInputIo, KeyboardInputSettingsExecutor, KeyboardNameValidator,
-    KeyboardReconcileOutcome, XkbCliValidator,
+    HyprlandKeyboardInputIo, KeyboardInputIo, KeyboardInputSettingsError,
+    KeyboardInputSettingsExecutor, KeyboardNameValidator, KeyboardReconcileOutcome,
+    XkbCliValidator,
 };
 use in_gnu_os_desktop_profiles::{
     DesktopProfileId, DesktopProfileSeed, DesktopProfileStore, KeyboardPreference,
-    ProfileLoadOutcome, bar_writer::BarProfileWriter,
+    KeyboardProjectionOutcome, bar_writer::BarProfileWriter,
 };
 use in_gnu_os_output_identity::{FilesystemOutputIdentityStore, OutputIdentityStore};
+use in_gnu_os_profile_service::KeyboardProjection;
 use std::path::PathBuf;
 
 fn run() -> Result<(), String> {
@@ -16,7 +18,6 @@ fn run() -> Result<(), String> {
     let store = DesktopProfileStore::new(profiles, identity_store.clone());
 
     first_boot(&store, &identity_store, profile_id)?;
-    let keyboard = durable_keyboard(&store, profile_id);
 
     let writer = BarProfileWriter::new(store, profile_id, *uuid::Uuid::new_v4().as_bytes());
     writer
@@ -27,42 +28,51 @@ fn run() -> Result<(), String> {
         signal_hook::consts::SIGINT,
     ])
     .map_err(|e| e.to_string())?;
-    let _connection = in_gnu_os_profile_service::serve(writer).map_err(|e| e.to_string())?;
-    // The Bar is served first; the keyboard is reconciled once, after.
-    let io = HyprlandKeyboardInputIo::from_env();
-    println!(
-        "{}",
-        reconcile_keyboard(
-            keyboard,
-            io.as_ref().map(|io| io as &dyn KeyboardInputIo),
-            &XkbCliValidator,
-        )
-    );
+    let (_connection, keyboard) = in_gnu_os_profile_service::serve(
+        writer,
+        HostKeyboard {
+            io: HyprlandKeyboardInputIo::from_env(),
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    // The Bar is served first; the keyboard is reconciled once, after, from
+    // the durable preference as it is then (a Settings write may already
+    // have landed).
+    println!("{} trigger=start", keyboard.reconcile_durable());
     // Blocking signal iterator; no perpetual polling loop or compositor dependency.
     let _ = signals.forever().next();
     Ok(())
 }
 
-/// The deployed profile's durable keyboard preference. `Ok(None)`: the
-/// profile has no keyboard override.
-fn durable_keyboard(
-    store: &DesktopProfileStore,
-    profile_id: DesktopProfileId,
-) -> Result<Option<KeyboardPreference>, String> {
-    match store.load().map_err(|e| e.to_string())? {
-        ProfileLoadOutcome::Current { document, .. } => Ok(document
-            .profiles
-            .into_iter()
-            .find(|profile| profile.id == profile_id)
-            .and_then(|profile| profile.preferences.keyboard)),
-        _ => Err("profile store is not current".into()),
+/// The session's compositor and `xkb` data, as the authority's keyboard
+/// projection.
+struct HostKeyboard {
+    io: Result<HyprlandKeyboardInputIo, KeyboardInputSettingsError>,
+}
+
+impl KeyboardProjection for HostKeyboard {
+    fn validate(&self, preference: &KeyboardPreference) -> Result<(), String> {
+        XkbCliValidator
+            .validate(
+                preference.layout.as_str(),
+                preference.variant.as_ref().map(|v| v.as_str()),
+                &preference.options,
+            )
+            .map_err(|e| e.to_string())
+    }
+    fn reconcile(&self, preference: Option<&KeyboardPreference>) -> KeyboardProjectionOutcome {
+        reconcile_keyboard(
+            preference,
+            self.io.as_ref().map(|io| io as &dyn KeyboardInputIo),
+            &XkbCliValidator,
+        )
     }
 }
 
 /// GNOSIX-INPUT-02: this authority owns the durable keyboard layout and is
-/// its one mutation path to the compositor. Every start reconciles once and
-/// leaves exactly one `IN_GNU_OS_KEYBOARD` line in the journal, whatever the
-/// outcome.
+/// its one mutation path to the compositor. Every start, and every Settings
+/// write, reconciles once and leaves exactly one `IN_GNU_OS_KEYBOARD` line in
+/// the journal, whatever the outcome.
 ///
 /// - **No preference:** nothing is written; the compositor keeps its own
 ///   configuration.
@@ -72,28 +82,27 @@ fn durable_keyboard(
 ///   is written and nothing falls back to a default. The authority keeps
 ///   serving profiles; a keyboard failure is not a profile failure.
 fn reconcile_keyboard(
-    keyboard: Result<Option<KeyboardPreference>, String>,
-    io: Result<&dyn KeyboardInputIo, &gnosix_keyboard_input::KeyboardInputSettingsError>,
+    preference: Option<&KeyboardPreference>,
+    io: Result<&dyn KeyboardInputIo, &KeyboardInputSettingsError>,
     validator: &dyn KeyboardNameValidator,
-) -> String {
-    let preference = match keyboard {
-        Ok(Some(preference)) => preference,
-        Ok(None) => return "IN_GNU_OS_KEYBOARD outcome=no_preference".into(),
-        Err(reason) => {
-            return format!("IN_GNU_OS_KEYBOARD outcome=refused reason=\"{reason}\"");
-        }
+) -> KeyboardProjectionOutcome {
+    let Some(preference) = preference else {
+        return KeyboardProjectionOutcome::NoPreference;
     };
     let io = match io {
         Ok(io) => io,
         Err(reason) => {
-            return format!("IN_GNU_OS_KEYBOARD outcome=refused reason=\"{reason}\"");
+            return KeyboardProjectionOutcome::Refused {
+                reason: reason.to_string(),
+            };
         }
     };
-    match KeyboardInputSettingsExecutor::new(io, validator).reconcile(&preference) {
-        Ok(KeyboardReconcileOutcome::Unchanged(s)) => format!(
-            "IN_GNU_OS_KEYBOARD outcome=unchanged layout={} variant={} options={}",
-            s.kb_layout, s.kb_variant, s.kb_options
-        ),
+    match KeyboardInputSettingsExecutor::new(io, validator).reconcile(preference) {
+        Ok(KeyboardReconcileOutcome::Unchanged(s)) => KeyboardProjectionOutcome::Unchanged {
+            layout: s.kb_layout,
+            variant: s.kb_variant,
+            options: s.kb_options,
+        },
         Ok(KeyboardReconcileOutcome::Applied(receipt)) => {
             let prior = |option| {
                 receipt
@@ -103,17 +112,18 @@ fn reconcile_keyboard(
                     .flatten()
                     .unwrap_or_default()
             };
-            format!(
-                "IN_GNU_OS_KEYBOARD outcome=applied layout={} variant={} options={} prior_layout={} prior_variant={} prior_options={}",
-                receipt.applied.kb_layout,
-                receipt.applied.kb_variant,
-                receipt.applied.kb_options,
-                prior("input:kb_layout"),
-                prior("input:kb_variant"),
-                prior("input:kb_options"),
-            )
+            KeyboardProjectionOutcome::Applied {
+                prior_layout: prior("input:kb_layout"),
+                prior_variant: prior("input:kb_variant"),
+                prior_options: prior("input:kb_options"),
+                layout: receipt.applied.kb_layout,
+                variant: receipt.applied.kb_variant,
+                options: receipt.applied.kb_options,
+            }
         }
-        Err(reason) => format!("IN_GNU_OS_KEYBOARD outcome=refused reason=\"{reason}\""),
+        Err(reason) => KeyboardProjectionOutcome::Refused {
+            reason: reason.to_string(),
+        },
     }
 }
 
@@ -461,7 +471,7 @@ mod tests {
         // Non-regression of 2026-12-02: a session start must not rewrite a
         // valid layout.
         let compositor = Compositor::holding("ca", "fr", "");
-        let line = reconcile_keyboard(Ok(Some(ca_fr())), Ok(&compositor), &Compiles(true));
+        let line = reconcile_keyboard(Some(&ca_fr()), Ok(&compositor), &Compiles(true)).to_string();
         assert_eq!(
             line,
             "IN_GNU_OS_KEYBOARD outcome=unchanged layout=ca variant=fr options="
@@ -472,7 +482,7 @@ mod tests {
     #[test]
     fn a_compositor_reset_to_us_is_brought_back_to_the_durable_layout() {
         let compositor = Compositor::holding("us", "", "");
-        let line = reconcile_keyboard(Ok(Some(ca_fr())), Ok(&compositor), &Compiles(true));
+        let line = reconcile_keyboard(Some(&ca_fr()), Ok(&compositor), &Compiles(true)).to_string();
         assert_eq!(
             line,
             "IN_GNU_OS_KEYBOARD outcome=applied layout=ca variant=fr options= prior_layout=us prior_variant= prior_options="
@@ -483,7 +493,8 @@ mod tests {
     #[test]
     fn an_invalid_durable_layout_is_refused_with_no_fallback_write() {
         let compositor = Compositor::holding("us", "", "");
-        let line = reconcile_keyboard(Ok(Some(ca_fr())), Ok(&compositor), &Compiles(false));
+        let line =
+            reconcile_keyboard(Some(&ca_fr()), Ok(&compositor), &Compiles(false)).to_string();
         assert!(
             line.starts_with("IN_GNU_OS_KEYBOARD outcome=refused"),
             "{line}"
@@ -498,12 +509,12 @@ mod tests {
     #[test]
     fn no_preference_and_no_compositor_write_nothing_and_say_so() {
         let compositor = Compositor::holding("us", "", "");
-        let none = reconcile_keyboard(Ok(None), Ok(&compositor), &Compiles(true));
+        let none = reconcile_keyboard(None, Ok(&compositor), &Compiles(true)).to_string();
         assert_eq!(none, "IN_GNU_OS_KEYBOARD outcome=no_preference");
         let missing = gnosix_keyboard_input::KeyboardInputSettingsError::Transport(
             "no HYPRLAND_INSTANCE_SIGNATURE".into(),
         );
-        let absent = reconcile_keyboard(Ok(Some(ca_fr())), Err(&missing), &Compiles(true));
+        let absent = reconcile_keyboard(Some(&ca_fr()), Err(&missing), &Compiles(true)).to_string();
         assert!(
             absent.starts_with("IN_GNU_OS_KEYBOARD outcome=refused"),
             "{absent}"
@@ -528,6 +539,7 @@ mod tests {
         let profile_id = DesktopProfileId::from_bytes([7; 16]);
         // The shipped seed carries no keyboard override.
         first_boot(&store, &identity_store, profile_id).unwrap();
-        assert_eq!(durable_keyboard(&store, profile_id), Ok(None));
+        let writer = BarProfileWriter::new(store, profile_id, [3; 16]);
+        assert_eq!(writer.read_keyboard().unwrap().keyboard, None);
     }
 }

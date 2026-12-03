@@ -21,6 +21,8 @@ pub use keyboard::*;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod test_hooks;
 pub use bar_write_contract::*;
+mod keyboard_write_contract;
+pub use keyboard_write_contract::*;
 mod shell_preferences;
 pub use shell_preferences::*;
 #[cfg(test)]

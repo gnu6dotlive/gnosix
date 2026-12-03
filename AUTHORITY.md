@@ -50,19 +50,31 @@ The selected activation lifecycle is lazy-start/session-resident and has been qu
   applies, then reads back and verifies; any step that cannot be observed is an error, never a silent
   no-op. `restore` reissues the snapshot. No generic command execution, no shell, no other compositor
   key, no persistent store, no daemon, no IPC.
-- **Caller trust boundary**: the executor carries no ambient authority. Its one caller is
-  `in-gnu-os-profiled` itself, reading its own store; no D-Bus method exposes it, so there is no remote
-  caller to authenticate. The preference it applies is the deployed profile's (`--profile-id`).
-- **When**: once per authority start, after the profile service is on the bus. `reconcile` validates,
-  observes, and writes only if the compositor differs, so a login with a valid persisted layout writes
-  nothing. A profile without a keyboard preference writes nothing either; the compositor keeps its own
-  configuration. A change made later in Settings is not yet applied: no keyboard write path exists.
-- **Visibility**: every start leaves exactly one `IN_GNU_OS_KEYBOARD outcome=…` journal line:
-  `no_preference`, `unchanged`, `applied` (with the prior values), or `refused` with its reason.
-- **Failure**: an invalid layout, a missing compositor, or an unobservable value writes nothing and falls
-  back to nothing. The authority keeps serving profiles; a keyboard failure is not a profile failure.
-- **Freshness / replay**: prior values are snapshotted immediately before applying, in memory; no replay
-  protection beyond re-reading live state.
+- **Caller trust boundary**: the executor carries no ambient authority; only `in-gnu-os-profiled` calls
+  it. Two bounded methods on `in.gnu.os.DesktopProfiles1` reach it, each authenticated by pidfd like the
+  Bar's (the caller must be `gnos-ux-scene.service`): `ReadKeyboard` returns the selected profile's
+  preference at an exact version, and `SetKeyboard` takes one `KeyboardPreference` or `null` (clear the
+  override) against that version. Nothing else of the profile, and no compositor key, is reachable.
+- **When**: once per authority start, after the profile service is on the bus, from the durable value read
+  under the writer's lock, and once per `SetKeyboard`. `SetKeyboard` validates the name against `xkb`
+  **before** committing (a name that does not compile never becomes durable), commits by profile CAS
+  (a stale version is a conflict, as for the Bar), then reconciles while still holding the lock, so two
+  writes and their projections never interleave. `reconcile` writes only if the compositor differs, so a
+  login with a valid persisted layout writes nothing. A profile without a keyboard preference writes
+  nothing either; clearing the override writes nothing to the compositor, which keeps what it holds.
+  No Settings surface sends `SetKeyboard` yet; the scene's client (`ProfileClient::set_keyboard_once`)
+  exists.
+- **Visibility**: every start and every projected `SetKeyboard` leave exactly one
+  `IN_GNU_OS_KEYBOARD outcome=…` journal line (`trigger=start` or `trigger=settings`): `no_preference`,
+  `unchanged`, `applied` (with the prior values), or `refused` with its reason. The same outcome is
+  returned to the caller in the write's receipt.
+- **Failure**: an invalid layout, a missing compositor, or an unobservable value writes nothing to the
+  compositor and falls back to nothing. A committed preference whose projection is refused stays durable
+  and is projected again at the next start. The authority keeps serving profiles; a keyboard failure is
+  not a profile failure.
+- **Freshness / replay**: writes carry the exact profile version and a request id; a replayed request
+  returns its first receipt, the same id with another body is refused. Prior compositor values are
+  snapshotted immediately before applying, in memory.
 - **Other writers, not exclusive**:
   - The host's legacy `in.gnu.os` service applied `shell.input.*` at login. On the author's workstation
     that startup apply is disabled by a host drop-in (`GNOSIS_QUALIFICATION_MODE=1`, 2026-12-03); the
