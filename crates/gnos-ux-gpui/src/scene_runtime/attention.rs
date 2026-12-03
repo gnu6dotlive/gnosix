@@ -39,6 +39,14 @@ pub(super) struct AttentionState {
     give_way_reported: Vec<(Attendant, Option<f32>)>,
 }
 
+impl AttentionState {
+    /// Whether the next frame is asked to bring `key` out (`out`) or in.
+    #[cfg(test)]
+    pub(super) fn asks(&self, key: Attendant, out: bool) -> bool {
+        self.effects.contains(&(key, out))
+    }
+}
+
 fn area_of(f: &crate::bar_popout_host::PopoutFrame) -> Area {
     let v = f.visible;
     Area::new(v.left(), v.top(), v.right(), v.bottom())

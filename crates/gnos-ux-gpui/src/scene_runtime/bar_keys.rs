@@ -664,8 +664,7 @@ mod tests {
         // anchor, hidden modules) is the panel's own rule, not the key's.
         let asked = scene.with(|host, _, _| {
             host.attention_state
-                .effects
-                .contains(&(crate::attention::Attendant::Overflow, true))
+                .asks(crate::attention::Attendant::Overflow, true)
         });
         assert!(asked, "Enter on the overflow asks for its panel");
         assert_eq!(scene.driven(), None);
