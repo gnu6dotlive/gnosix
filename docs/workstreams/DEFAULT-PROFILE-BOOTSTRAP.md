@@ -199,12 +199,21 @@ When a session starts without an initialized profile:
     - `hidden_reveal_region` now gives such a Bar an 8 px reveal strip along
       its edge. L2-bis observed the Bar appear at the left edge and hide on
       leaving, on both outputs.
-  - **Still open:** while the Bar is hidden, the author sees an empty strip at
-    its edge; its cause is not known.
+  - **Defect L2-bis found (fixed by #20):**
+    - While the Bar was hidden, the author still saw an empty strip at its
+      edge. The shell kept the rail's width on that side.
+    - `reference_shell_border_shown` now leaves the ordinary border there.
+    - The Bar stays out while Settings, a popout, Utilities, Session,
+      Workspaces, the overflow or a tray menu is out, so those surfaces
+      stay joined to it.
+    - L3 observed only the thin frame while the Bar was hidden, on both
+      outputs. The Bar stayed out with a status popout and with Settings,
+      and hid once Settings had closed.
   - **Evidence:**
     - `evidence/runs/gnosix-live-l2-keyboard-settings-20261203/` (L2,
       stopped at P3);
-    - `evidence/runs/gnosix-live-l2b-rail-reveal-keyboard-20261203/` (L2-bis).
+    - `evidence/runs/gnosix-live-l2b-rail-reveal-keyboard-20261203/` (L2-bis);
+    - `evidence/runs/gnosix-live-l3-hidden-rail-20261203/` (L3).
   - The author's confirmation still keeps the STATUS claim at
     SOURCE-QUALIFIED.
 
