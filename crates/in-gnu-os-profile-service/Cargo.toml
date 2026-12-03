@@ -15,3 +15,9 @@ zbus = "5.19.0"
 serde_json = "1"
 uuid = { version = "1.26.1", features = ["v4"] }
 signal-hook = "0.3.18"
+[dev-dependencies]
+# DEFAULT-PROFILE-BOOTSTRAP Phase 3: the handshake gate reads through the real
+# client and projects the snapshot into the scene's preferences.
+gnos-ux-profile-client = { path = "../gnos-ux-profile-client" }
+gnos-ux-gpui = { path = "../gnos-ux-gpui", features = ["r12-production-client"] }
+in-gnu-os-settings-read-model = { path = "../in-gnu-os-settings-read-model" }
