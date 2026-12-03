@@ -1,0 +1,12 @@
+Dec 03 15:26:17.182324 GNOS_UX_DISPLAY_RESTORE state=applied kept=2 applied=1 unchanged=1 absent=0 ambiguous=0 failed=0
+Dec 03 15:26:45.300838 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 15:26:45.345471 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(()) settled=true
+Dec 03 15:26:47.372906 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 15:26:47.394419 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(()) settled=true
+Dec 03 15:26:48.085054 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 15:26:48.101380 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(()) settled=true
+Dec 03 15:26:48.768928 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 15:26:48.829851 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(()) settled=true
+Dec 03 15:26:49.412959 GNOS_UX_SETTINGS_LIVE display_change output=DP-2 setting=Rotation dir=1
+Dec 03 15:26:49.429455 GNOS_UX_SETTINGS_LIVE display=applied outcome=Ok(()) settled=true
+Dec 03 15:26:50.830883 GNOS_UX_SETTINGS_LIVE display=kept written=Ok(())

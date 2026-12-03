@@ -1,0 +1,5 @@
+gnos_ux_profile_client 1330
+gnos_ux_indicator_client 1427
+GNOS_UX_DISPLAY_RESTORE 5
+settled= 4
+keep_pending 1

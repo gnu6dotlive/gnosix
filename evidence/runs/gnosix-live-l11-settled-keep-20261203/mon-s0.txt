@@ -1,0 +1,2 @@
+{"name":"HDMI-A-1","description":"LG Electronics LG QHD 005KMHWY2601","transform":3,"x":10,"y":590,"scale":1,"w":2560,"h":1440,"disabled":false}
+{"name":"DP-2","description":"Acer Technologies ED320QR S TJNAA0033W01","transform":3,"x":1450,"y":1330,"scale":1,"w":1920,"h":1080,"disabled":false}
