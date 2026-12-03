@@ -170,6 +170,8 @@ impl SceneHost {
     pub(super) fn attach_desktop(&mut self, model: Entity<DesktopModel>, cx: &mut Context<Self>) {
         let placed = cx.subscribe(&model, |this, _, event: &DesktopEvent, cx| match event {
             DesktopEvent::Placed(kind, place) => this.desktop_placed(*kind, *place, cx),
+            // BAR-02B: a press on the bare desktop gives the keyboard back.
+            DesktopEvent::Pressed => this.bar_keys_pointer(cx),
         });
         let release = cx.on_release({
             let model = model.clone();
@@ -384,6 +386,22 @@ impl SceneHost {
                     "GNOS_UX_DESKTOP inset=[{:.0},{:.0},{:.0},{:.0}]",
                     inset[0], inset[1], inset[2], inset[3]
                 );
+                cx.notify();
+            }
+        });
+    }
+
+    /// BAR-02B: the bare desktop takes presses while the Bar holds the
+    /// keyboard, and stops taking them when the keyboard goes back.
+    pub(super) fn sync_desktop_presses(&mut self, cx: &mut Context<Self>) {
+        let Some(model) = self.desktop_state.model.clone() else {
+            return;
+        };
+        let takes = self.bar_keys.is_some();
+        model.update(cx, |m, cx| {
+            if m.takes_presses != takes {
+                m.takes_presses = takes;
+                println!("GNOS_UX_DESKTOP takes_presses={takes}");
                 cx.notify();
             }
         });

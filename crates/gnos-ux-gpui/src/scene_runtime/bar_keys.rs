@@ -12,8 +12,10 @@
 //! - **Shift + arrows** move the module one place earlier or later in the
 //!   order, across groups at their ends; the profile learns it as a drop
 //!   would (BAR-01I).
-//! - **Escape**, a second signal, a press anywhere or 30 s without a key
-//!   give the keyboard back, so the shell never keeps it by accident.
+//! - **Escape**, a second signal, a press on the shell or on the bare
+//!   desktop, or 30 s without a key give the keyboard back, so the shell
+//!   never keeps it by accident. A press in an application window is not the
+//!   shell's to see; the 30 s cover it.
 
 use super::*;
 use crate::bar_pointer_routing::BarPointerIntent;
@@ -210,6 +212,7 @@ impl SceneHost {
                 });
                 println!("GNOS_UX_BAR_KEYS state=start module={first:?}");
                 self.schedule_bar_keys_idle(cx);
+                self.sync_desktop_presses(cx);
                 cx.notify();
             }
             Some(BarKeysWant::Give(reason)) => {
@@ -222,6 +225,7 @@ impl SceneHost {
                         keys.last_key.elapsed().as_millis()
                     );
                 }
+                self.sync_desktop_presses(cx);
                 cx.notify();
             }
             None => {}
@@ -254,7 +258,7 @@ impl SceneHost {
         .detach();
     }
 
-    /// A press anywhere gives the keyboard back.
+    /// A press on the shell, or on the bare desktop, gives the keyboard back.
     pub(super) fn bar_keys_pointer(&mut self, cx: &mut Context<Self>) {
         if self.bar_keys.is_some() {
             self.bar_keys_want = Some(BarKeysWant::Give(BarKeysStop::Press));
@@ -831,6 +835,39 @@ mod tests {
         );
         scene.with(|host, window, cx| host.bar_keys_apply(window, cx));
         assert_eq!(scene.driven(), None);
+    }
+
+    /// L4 (2026-12-03): a press on the desktop did not give the keyboard
+    /// back, because the desktop took input on its modules only.
+    #[test]
+    fn the_bare_desktop_takes_presses_only_while_the_bar_holds_the_keyboard() {
+        let scene = Scene::new(&BAR);
+        let model = scene.with(|host, _, cx| {
+            let model = cx.new(|_| crate::desktop_layer::DesktopModel::default());
+            host.desktop_state.model = Some(model.clone());
+            model
+        });
+        let takes = |scene: &Scene| scene.with(|_, _, cx| model.read(cx).takes_presses);
+        assert!(!takes(&scene), "an idle Bar leaves the desktop as it is");
+        scene.signal(Some("DP-1"));
+        assert!(
+            takes(&scene),
+            "a driven Bar has the bare desktop take presses"
+        );
+        // The desktop's press, as its subscription delivers it.
+        scene.with(|host, window, cx| {
+            host.bar_keys_pointer(cx);
+            host.bar_keys_apply(window, cx);
+        });
+        assert_eq!(scene.driven(), None);
+        assert!(!takes(&scene), "and gives them back with the keyboard");
+    }
+
+    #[test]
+    fn the_desktop_takes_the_whole_surface_only_while_it_takes_presses() {
+        use crate::desktop_layer::desktop_input_region;
+        assert_eq!(desktop_input_region(false, vec![1, 2]), Some(vec![1, 2]));
+        assert_eq!(desktop_input_region(true, vec![1, 2]), None);
     }
 
     #[test]
