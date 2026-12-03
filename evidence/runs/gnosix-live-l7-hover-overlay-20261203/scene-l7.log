@@ -1,0 +1,15 @@
+Dec 03 12:13:14.278504 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SETTINGS_LIVE wifi_networks=1
+Dec 03 12:13:32.996612 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=858 edge=left zone=44 intent=[0.0,0.0,0.0,44.0] bar=[0.0,0
+Dec 03 12:13:47.430514 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=929 edge=top zone=0 intent=[0.0,0.0,0.0,0.0] bar=[0.0,0.0,
+Dec 03 12:13:50.676168 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=962 edge=left zone=44 intent=[0.0,0.0,0.0,44.0] bar=[0.0,0
+Dec 03 12:13:51.085722 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=975 edge=top zone=0 intent=[0.0,0.0,0.0,0.0] bar=[0.0,0.0,
+Dec 03 12:14:07.172315 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=1019 edge=left zone=44 intent=[0.0,0.0,0.0,44.0] bar=[0.0,
+Dec 03 12:14:10.725242 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=1041 edge=top zone=0 intent=[0.0,0.0,0.0,0.0] bar=[0.0,0.0
+Dec 03 12:14:20.048543 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=1065 edge=left zone=44 intent=[0.0,0.0,0.0,44.0] bar=[0.0,
+Dec 03 12:14:31.078198 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=1106 edge=top zone=0 intent=[0.0,0.0,0.0,0.0] bar=[0.0,0.0
+Dec 03 12:14:32.669625 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=1113 edge=left zone=44 intent=[0.0,0.0,0.0,44.0] bar=[0.0,
+Dec 03 12:14:33.119422 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=1132 edge=top zone=0 intent=[0.0,0.0,0.0,0.0] bar=[0.0,0.0
+Dec 03 12:14:34.788601 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=1138 edge=left zone=44 intent=[0.0,0.0,0.0,44.0] bar=[0.0,
+Dec 03 12:14:35.520759 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=1164 edge=top zone=0 intent=[0.0,0.0,0.0,0.0] bar=[0.0,0.0
+Dec 03 12:14:36.164339 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=1170 edge=left zone=44 intent=[0.0,0.0,0.0,44.0] bar=[0.0,
+Dec 03 12:14:37.534726 gnosisos-x8664 gnos-ux-scene[4109949]: GNOS_UX_SCENE_RESERVATION_APPLIED scene_id=2 host_token=17652096543227906 epoch=1193 edge=top zone=0 intent=[0.0,0.0,0.0,0.0] bar=[0.0,0.0

@@ -1,0 +1,4 @@
+epoch=1 edge=left zone=60
+epoch=1 edge=left zone=60
+epoch=4 edge=top zone=0
+epoch=4 edge=top zone=0
