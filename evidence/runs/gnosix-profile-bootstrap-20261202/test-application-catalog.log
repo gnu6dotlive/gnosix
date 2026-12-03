@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/gnosix_application_catalog-3bfd37bb6ed933b1)
+
+running 14 tests
+test defaults::tests::a_file_without_the_section_gains_one ... ok
+test defaults::tests::setting_a_role_rewrites_its_types_and_keeps_everything_else ... ok
+test defaults::tests::only_a_plain_desktop_id_is_written ... ok
+test tests::exec_is_tokenized_without_shell_and_unknown_field_codes_fail ... ok
+test tests::desktop_actions_follow_the_actions_key_and_drop_what_they_cannot_honour ... ok
+test tests::locale_resolution_prefers_specific_then_language_then_base ... ok
+test tests::higher_precedence_root_shadows_lower_desktop_id ... ok
+test tests::generation_changes_when_effective_source_bytes_change ... ok
+test tests::startup_wm_class_and_desktop_id_support_presentation_matching ... ok
+test defaults::tests::the_default_is_the_first_listed_in_the_defaults_section_only ... ok
+test tests::dbus_activatable_application_may_omit_exec ... ok
+test tests::categories_and_keywords_are_preserved_as_search_metadata ... ok
+test tests::visibility_obeys_current_desktop_only_show_in_and_not_show_in ... ok
+test tests::nested_paths_form_desktop_file_ids_and_hidden_entry_shadows_lower ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

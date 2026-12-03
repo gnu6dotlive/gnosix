@@ -1,0 +1,632 @@
+{
+  "schema": "gnosix.xtask.verification.v1",
+  "profile": "ci",
+  "git_commit": "dc92bc9de6c344ddd54de8be4692d99b38302918",
+  "dirty": true,
+  "results": [
+    {
+      "name": "test-profile-ingress",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "in-gnu-os-profile-service",
+        "-p",
+        "gnos-ux-profile-client",
+        "-p",
+        "in-gnu-os-caller-auth"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 123,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-profile-ingress.log",
+      "log_sha256": "90648c213014dc2ed60d535b16c3459f659a62e7fcf7a1ea9b916524f9fdbea2"
+    },
+    {
+      "name": "test-indicator-client",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnos-ux-indicator-client"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 120,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-indicator-client.log",
+      "log_sha256": "3430b41f2bf1cc0c74d5a190a8f3cd8dae6a2c646087a9ed0d4c2181353e741d"
+    },
+    {
+      "name": "test-application-launch",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnosix-application-launch",
+        "--lib"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 117,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-application-launch.log",
+      "log_sha256": "2a2b435a488f8114ad2b84a62b3de22e02193aac865e0cfe0a2447d5799cd4a1"
+    },
+    {
+      "name": "test-application-catalog",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnosix-application-catalog",
+        "--lib"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 103,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-application-catalog.log",
+      "log_sha256": "7fa0585851718db2ae9f8b295d7236747b2ab87c166cad0cf1cf446e4eb40272"
+    },
+    {
+      "name": "test-input-core",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnosix-input-core",
+        "--lib"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 104,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-input-core.log",
+      "log_sha256": "f15e0c08936a442d78f2c07f12b552c1c65b49242aafad580608972a608b46f9"
+    },
+    {
+      "name": "test-input-observation",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnosix-input-observation"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 110,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-input-observation.log",
+      "log_sha256": "be6f30b511545b9f3a80c3e6c0b641fb3ce6ae5745e19f6652a0f41a9cc8f600"
+    },
+    {
+      "name": "test-input-runtime-observer",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnosix-input-runtime-observer"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 104,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-input-runtime-observer.log",
+      "log_sha256": "98ba90342bc901767635b1fd36784c1ae3eb267808df59a38345eed36cc8d420"
+    },
+    {
+      "name": "test-desktop-profiles",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "in-gnu-os-desktop-profiles",
+        "--lib"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 394,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-desktop-profiles.log",
+      "log_sha256": "3ab9d9e8f7f612424bf9805ac04608c8405b2019314ff2cadee14b4c67bfe611"
+    },
+    {
+      "name": "test-thumbnails",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnos-thumbnails"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 103,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-thumbnails.log",
+      "log_sha256": "4af28b0e065701a70c66f0f684e34a787a998fa2dca6279102839074cd05b3d1"
+    },
+    {
+      "name": "test-text",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnos-text"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 104,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-text.log",
+      "log_sha256": "e47e23b0712ef15860d4a1ae107fab346daf57b7309427b1b8882a1e269ef2c1"
+    },
+    {
+      "name": "test-xtask",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "test",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "xtask",
+        "--bin",
+        "xtask"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 156,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-xtask.log",
+      "log_sha256": "65058aefe57b5950b3188a84a95ad5d341f0057cfebdd89f89adafa730e621fa"
+    },
+    {
+      "name": "clippy-profile-ingress",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "clippy",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "in-gnu-os-profile-service",
+        "-p",
+        "gnos-ux-profile-client",
+        "-p",
+        "in-gnu-os-caller-auth",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 147,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/clippy-profile-ingress.log",
+      "log_sha256": "22e0df986057b9ba5be07526ac5fb348862a3dedef42108383cc3e088acbb889"
+    },
+    {
+      "name": "clippy-indicator-client",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "clippy",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnos-ux-indicator-client",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 127,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/clippy-indicator-client.log",
+      "log_sha256": "c92508a29848820f033cd2ea015c85dde0953c88b07cc967ce34b7c08f610549"
+    },
+    {
+      "name": "clippy-application-launch",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "clippy",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnosix-application-launch",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 130,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/clippy-application-launch.log",
+      "log_sha256": "c92508a29848820f033cd2ea015c85dde0953c88b07cc967ce34b7c08f610549"
+    },
+    {
+      "name": "clippy-application-catalog",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "clippy",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnosix-application-catalog",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 120,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/clippy-application-catalog.log",
+      "log_sha256": "a5f4c585ee974ca44916ac30a98bbc189e067a7e0a6bc6d2e8d6bc525be724af"
+    },
+    {
+      "name": "clippy-input-core",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "clippy",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnosix-input-core",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 115,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/clippy-input-core.log",
+      "log_sha256": "a5f4c585ee974ca44916ac30a98bbc189e067a7e0a6bc6d2e8d6bc525be724af"
+    },
+    {
+      "name": "clippy-input-observation",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "clippy",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnosix-input-observation",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 115,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/clippy-input-observation.log",
+      "log_sha256": "a5f4c585ee974ca44916ac30a98bbc189e067a7e0a6bc6d2e8d6bc525be724af"
+    },
+    {
+      "name": "clippy-input-runtime-observer",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "clippy",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnosix-input-runtime-observer",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 115,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/clippy-input-runtime-observer.log",
+      "log_sha256": "a5f4c585ee974ca44916ac30a98bbc189e067a7e0a6bc6d2e8d6bc525be724af"
+    },
+    {
+      "name": "clippy-desktop-profiles",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "clippy",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "in-gnu-os-desktop-profiles",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 116,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/clippy-desktop-profiles.log",
+      "log_sha256": "a5f4c585ee974ca44916ac30a98bbc189e067a7e0a6bc6d2e8d6bc525be724af"
+    },
+    {
+      "name": "clippy-thumbnails",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "clippy",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "gnos-thumbnails",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 114,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/clippy-thumbnails.log",
+      "log_sha256": "a5f4c585ee974ca44916ac30a98bbc189e067a7e0a6bc6d2e8d6bc525be724af"
+    },
+    {
+      "name": "clippy-xtask",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "clippy",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "xtask",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 129,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/clippy-xtask.log",
+      "log_sha256": "c92508a29848820f033cd2ea015c85dde0953c88b07cc967ce34b7c08f610549"
+    },
+    {
+      "name": "fmt",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "fmt",
+        "--check"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 1398,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "i18n-coverage",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "python3",
+        "tools/i18n.py",
+        "--check"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 81,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/i18n-coverage.log",
+      "log_sha256": "7e668b7b9dde1eb1e90cc79714b5893c74f8e5f920180c05698c99feb84902dd"
+    },
+    {
+      "name": "diff-check",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 1,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/diff-check.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "test-r13-staging",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "python3",
+        "tools/test_stage_r13_production_caller.py"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 242,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/test-r13-staging.log",
+      "log_sha256": "1ed6a5ed140f70bb3b767577639c9714854b85c07c12d605a42d46c136f4db14"
+    },
+    {
+      "name": "lockfile-present",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "git",
+        "ls-files",
+        "--error-unmatch",
+        "Cargo.lock"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 0,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/lockfile-present.log",
+      "log_sha256": "3e503ffd2d2f0c135bc5d8c97cba5aff82676478d90cb002333ed9583b92c5a0"
+    },
+    {
+      "name": "build-profile-authority",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "/home/tension_atoi/.rustup/toolchains/1.97.0-x86_64-unknown-linux-gnu/bin/cargo",
+        "build",
+        "--locked",
+        "-p",
+        "in-gnu-os-profile-service",
+        "--bin",
+        "in-gnu-os-profiled"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 132,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/build-profile-authority.log",
+      "log_sha256": "22e0df986057b9ba5be07526ac5fb348862a3dedef42108383cc3e088acbb889"
+    },
+    {
+      "name": "launch-reference-catalog-bound",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:launch-reference-catalog-bound>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 0,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/launch-reference-catalog-bound.log",
+      "log_sha256": "36b64b9f6082c57ad04e39d1bc778b784c60405132add968961c182773f8baab"
+    },
+    {
+      "name": "launch-path-no-shell",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:launch-path-no-shell>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 0,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/launch-path-no-shell.log",
+      "log_sha256": "498dbe7eee793b8a1ea08ee7a3c159facc2fd393923ad175b4f3206336bc5c0a"
+    },
+    {
+      "name": "launch-execution-lifetime-bound",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:launch-execution-lifetime-bound>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 0,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/launch-execution-lifetime-bound.log",
+      "log_sha256": "875e7746f0cd82298e46e85a44e61a4c722f8e66fdea674150c2d00160a0581e"
+    },
+    {
+      "name": "launch-plan-not-hand-constructible",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:launch-plan-not-hand-constructible>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 0,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/launch-plan-not-hand-constructible.log",
+      "log_sha256": "c4041cb936d2e664e7c7911f78915792c04ba05c9f69b9252c1d552a0c1e4a90"
+    },
+    {
+      "name": "profile-writer-crate-private",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:profile-writer-crate-private>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 0,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/profile-writer-crate-private.log",
+      "log_sha256": "4cd02f1a8c696c320551abeaaa8cbf4e64d178d774f8bbf428efcf08cbd30a16"
+    },
+    {
+      "name": "capabilities-remain-separate",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:capabilities-remain-separate>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 0,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/capabilities-remain-separate.log",
+      "log_sha256": "b078519e07ad910bd027c796651b28e295ce031b17e6fa2f7ed69bbb923103b8"
+    },
+    {
+      "name": "activation-authority-no-spawn",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:activation-authority-no-spawn>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 0,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/activation-authority-no-spawn.log",
+      "log_sha256": "517a54042184141ed8ddfb494d8c4c51511985a6cbe2de599159dd4b6594ae4c"
+    },
+    {
+      "name": "appstack-view-supplies-no-command",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:appstack-view-supplies-no-command>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 2,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/appstack-view-supplies-no-command.log",
+      "log_sha256": "d44969d80002fe95684b4a46308abaa689ad0951d381ee16f8a97b2d145fd825"
+    },
+    {
+      "name": "semantic-input-core-has-no-execution-authority",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:semantic-input-core-has-no-execution-authority>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 1,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/semantic-input-core-has-no-execution-authority.log",
+      "log_sha256": "eedc243f73a2dc800fbbba1646f549129cdfbe8bf25adf4b61bbc73c05cb5e15"
+    },
+    {
+      "name": "input-observation-contract-has-no-host-or-execution-authority",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:input-observation-contract-has-no-host-or-execution-authority>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 0,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/input-observation-contract-has-no-host-or-execution-authority.log",
+      "log_sha256": "13b3810b9c7aa429426ca86e42f96435973ac61a13b198e8ee7d6fdb16edca59"
+    },
+    {
+      "name": "input-runtime-observer-is-read-only-transport",
+      "class": "REPOSITORY_HERMETIC",
+      "argv": [
+        "<in-process:source-rule:input-runtime-observer-is-read-only-transport>"
+      ],
+      "exit_status": 0,
+      "disposition": "PASS",
+      "duration_ms": 0,
+      "log_path": "/home/tension_atoi/Projects/gnosix/target/xtask/input-runtime-observer-is-read-only-transport.log",
+      "log_sha256": "c81f871c4bd3ec4e3e3566e8e1dbac50f279e85ab70a9ed3c7b0a272806e5218"
+    }
+  ],
+  "overall": "PASS",
+  "started_unix_ms": 1796255573155,
+  "duration_ms": 4644
+}

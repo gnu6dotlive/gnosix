@@ -2,9 +2,16 @@
 
 > **Document Type:** Autonomous Agent Handoff Specification  
 > **Repository:** `~/Projects/gnosix`  
-> **Status:** APPROVED / IN PROGRESS  
+> **Status:** CLOSED 2026-12-02 — one named carry-over (Phase 3 scene handshake)  
 > **Ratified Date:** 2026-10-27  
 > **Target Subsystem:** `in-gnu-os-desktop-profiles`, `in-gnu-os-profile-service`, `gnos-ux-scene`  
+
+> [!NOTE]
+> This specification was written before implementation. Where it names an API
+> that was not built, the delivered API is recorded below and the original is
+> marked superseded. The claim boundary is in
+> [`docs/status/STATUS.md`](../status/STATUS.md); this document is the
+> engineering record.
 
 ---
 
@@ -85,27 +92,78 @@ When a session starts without an initialized profile:
 
 ## 5. Implementation Phases & Milestones
 
-### Phase 1: Canonical Seed Template & Deserialization Invariants
+### Phase 1: Canonical Seed Template & Deserialization Invariants — DELIVERED
 * Location: `crates/in-gnu-os-desktop-profiles/src/seed.rs`
-* **Deliverable:** Define the hermetic `DesktopProfileSeed` structure, embedding default ratified surfaces (Bar on top/bottom, default workspace topology, AppStack keybindings).
-* **Gate:** Source-level qualification proving `DesktopProfileSeed::into_document()` passes all schema validations and produces a valid Gen-1 CAS hash.
+* **Delivered:** `DesktopProfileSeed` with the ratified default Personal profile
+  (`c978753b-6cef-3b26-d05d-bfb692825b2e`), `into_document`, and
+  `into_provision_plan`; the seed ships as
+  `share/gnosix/profiles/default-profile-seed.json`.
+* **Gate:** met — `into_document` passes schema validation and produces a valid
+  Gen-1 document. The seed does not mint a CAS token: the store derives the
+  version from the committed bytes.
 
-### Phase 2: Idempotent First-Boot Provisioner
-* Location: `crates/in-gnu-os-desktop-profiles/src/store.rs`
-* **Deliverable:** Implement `DesktopProfileStore::initialize_default_if_absent(&self, seed: &DesktopProfileSeed, identity_snapshot: &LockedIdentitySnapshot) -> Result<DesktopProfileDocument, StoreError>`.
-* **Gate:** Concurrency test proving that 10 concurrent threads racing to initialize the store result in exactly one successful commit, nine clean CAS rejections/re-reads, and zero corrupt `.pending` files.
+### Phase 2: Idempotent First-Boot Provisioner — DELIVERED
+* Location: `crates/in-gnu-os-desktop-profiles/src/authority.rs`
+* **Superseded signature:**
+  `DesktopProfileStore::initialize_default_if_absent(&self, seed, identity_snapshot)`.
+  It was never implemented and should not be. The store is documented as a
+  schema/CAS/projection type that chooses no production paths and allocates no
+  identifiers; provisioning is policy over the store, not part of it.
+* **Delivered:** `provision_initial_profile(&DesktopProfileStore, &InitialProfileProvisionPlan)`
+  behind `r12-production-provisioner`. It validates the plan, refuses divergent
+  or recoverable stores, commits from `ProfileVersion::Absent`, and verifies the
+  result through an independent readback.
+* **Gates:** met, in three forms.
+  1. `concurrent_initial_provisioners_commit_once_and_report_existing_state` —
+     ten threads held at the commit boundary: one commit, nine existing-state
+     receipts, revision 1, no pending candidate.
+  2. `concurrent_initial_provisioners_with_divergent_plans_fail_closed` — one
+     commit, nine `DivergentExistingState`, no silent adoption.
+  3. `concurrent_first_boot_processes_commit_once_across_processes` — the same
+     guarantee across ten real processes.
 
-### Phase 3: Service-Level Provisioning & Projection Export
-* Location: `crates/in-gnu-os-profile-service/src/lib.rs`
-* **Deliverable:** Wire the bootstrap sequence into the session startup handshake before `gnos-ux-scene` acquires initial surface reservations.
-* **Gate:** Integration test proving `gnos-ux-scene` receives a valid `DesktopProfileProjection` on an empty test environment without manual profile seeding.
+### Phase 3: Service-Level Provisioning & Projection Export — PARTIAL
+* Location: `crates/in-gnu-os-profile-service/src/main.rs`
+  (the specification named `lib.rs`; the bootstrap runs in the binary before the
+  D-Bus service starts, so it lives with the startup path).
+* **Delivered:** `bootstrap_if_absent` runs before `BarProfileWriter` is
+  constructed, resolves the seed from `/usr/share/gnosix/profiles/` or the
+  source tree, reads the R11 identity registry, and provisions an absent store.
+  `bootstrap_initializes_absent_store_with_identities_and_is_idempotent` covers
+  the service path.
+* **Carry-over:** the scene handshake gate (`gnos-ux-scene` receiving a valid
+  projection on an empty environment) is **not** proven and is not claimed. It
+  needs a nested-session observation, the same requirement that keeps the
+  STATUS claim at SOURCE-QUALIFIED.
 
 ---
 
 ## 6. Verification & Evidence Requirements
 
-Autonomous agents taking on this workstream must qualify their changes according to the repository evidence contract:
+1. **Repository Check:** `cargo xtask ci` passes with zero warnings and all
+   tests green (38/38 at closure).
+2. **Crash-Consistency Check:** `crash_between_candidate_write_and_install_leaves_a_provisionable_store`
+   kills a child with SIGKILL between the candidate write and the atomic
+   install, then proves the store is still `Absent` and that a retry provisions
+   it. The pause point lives in `src/test_hooks.rs` behind the `test-hooks`
+   feature, which no production build enables.
+3. **Evidence Record:** `evidence/runs/gnosix-profile-bootstrap-20261202/`
+   carries the xtask summary, provenance and logs, plus the gate results.
 
-1. **Repository Check:** `cargo xtask ci` must pass with zero warnings and all tests green.
-2. **Crash-Consistency Check:** Simulate process kill during profile initialization (`kill -9` between `.pending` write and atomic rename); verify the store recovers cleanly without reading partial state.
-3. **Evidence Record:** Commit raw test output and qualification JSON to `evidence/runs/gnosix-profile-bootstrap-<timestamp>/run.json`.
+---
+
+## 7. Closure record
+
+The specification named three gates. None had been implemented when the
+workstream was declared in progress, and implementing them exposed two product
+defects:
+
+| Defect | Effect | Fix |
+| --- | --- | --- |
+| Lost initial-commit race surfaced `StaleVersion` | A first boot started by two processes failed the losing one | Re-read on a lost CAS: the same document reports `AlreadyProvisioned`, anything else stays divergent |
+| Candidate written, never installed, marker present | Store became `Unrecoverable` with no previous generation: a killed first boot bricked the profile store | A pending candidate proves an uninstalled commit; the store is `Absent` and the next commit discards the candidate under the lock |
+| `ensure_initialized` used `create_new` | The retry after a crash failed with `EEXIST` on the marker | Re-initialising a marked store is a no-op |
+
+Each gate was observed red against the unfixed code before it was observed
+green. The defects are the reason the gates exist; a gate that has never been
+red is not evidence.

@@ -1,0 +1,1 @@
+open_writer is pub(crate), DesktopProfileWriter has no public constructor, and the designated authority is the production caller

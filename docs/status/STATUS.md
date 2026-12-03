@@ -42,7 +42,8 @@ desktop for others yet.
 | --- | --- | --- |
 | Current-session multi-output routing | **PROVEN** | Output-local surfaces and topology add/remove/reattach for the current session; not physical-hardware identity. |
 | Durable logical output identity | **SOURCE-QUALIFIED** | Persistent logical identities with explicit association to session outputs. |
-| Profile store | **PROVEN** | The durable profile behind every setting, written through its authenticated authority. Default personal-profile provisioning is not claimed. |
+| Profile store | **PROVEN** | The durable profile behind every setting, written through its authenticated authority. |
+| Default profile provisioning | **SOURCE-QUALIFIED** | First-boot provisioning of the ratified default Personal profile: idempotent, race-safe under concurrent callers, and crash-consistent across a kill between the candidate write and the atomic install. Not yet observed in a live session. |
 | Typed workspace activation | **PROVEN** | Exact workspace activation through the authenticated scene caller. |
 | User-session lifecycle | **PROVEN** | UWSM/greetd session start and selected lazy-start activation. |
 | Accessibility mechanics | **SOURCE-QUALIFIED** | Keyboard traversal, focus and bounded AT-SPI naming on implemented surfaces; end-user screen-reader usability is not claimed. |

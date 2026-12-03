@@ -1,0 +1,47 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/gnos_ux_profile_client-b9a086dd197f0079)
+
+running 10 tests
+test donor11_tests::lost_preference_receipt_is_never_inferred_from_matching_value ... ok
+test tests::authority_refusal_and_failed_commit_are_not_success_even_when_value_matches ... ok
+test donor11_tests::preference_batch_requires_matching_fresh_projection_after_receipt ... ok
+test tests::matching_fresh_projection_confirms_applied ... ok
+test tests::receipt_without_fresh_projection_is_not_applied ... ok
+test tests::unknown_outcome_is_never_retried ... ok
+test tests::projection_wire_rejects_unknown_fields_and_invalid_edges ... ok
+test tests::wrong_epoch_or_changed_revision_never_confirms_a_receipt ... ok
+test tests::stale_conflict_reconciles_fresh_truth_without_reporting_applied ... ok
+test tests::known_authentication_refusal_is_not_an_ambiguous_commit ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/in_gnu_os_caller_auth-6f9014b96c81a9b1)
+
+running 6 tests
+test tests::authority_name_is_not_authenticated_as_the_ui_or_another_process ... ok
+test tests::exact_current_unit_is_accepted ... ok
+test tests::missing_pidfd_has_no_pid_fallback ... ok
+test tests::same_uid_wrong_unit_is_refused ... ok
+test tests::stale_or_mismatched_invocation_is_refused ... ok
+test tests::wrong_uid_is_refused_even_for_expected_unit ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/in_gnu_os_profile_service-9730499dcacec3be)
+
+running 4 tests
+test donor11_tests::donor_preferences_wire_decodes_only_the_five_bounded_fields ... ok
+test tests::all_four_edges_decode_to_only_the_bounded_operation ... ok
+test donor11_tests::donor_preferences_wire_refuses_unknown_enum_ordinal_and_out_of_range_count ... ok
+test tests::malformed_edge_and_ids_are_refused_before_dispatch ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/mnt/sandbox/builds/cargo/debug/deps/in_gnu_os_profiled-bebd9ab72c488ff9)
+
+running 2 tests
+test tests::deployment_has_no_implicit_paths_profile_or_bootstrap ... ok
+test tests::bootstrap_initializes_absent_store_with_identities_and_is_idempotent ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

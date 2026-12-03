@@ -30,7 +30,7 @@ A passing check proves only the bounded contract exercised by that check. It doe
 
 The integrated tree contains qualified native product surfaces, current-session multi-output routing, durable logical identity/profile contracts, installed typed workspace activation, application lifetime separation, and qualified user-session lifecycle work.
 
-Whole-product release acceptance remains open. End-user screen-reader usability is not claimed. Default personal-profile provisioning and other individually named open capabilities remain separate work; consult the current status/register before changing those boundaries.
+Whole-product release acceptance remains open. End-user screen-reader usability is not claimed. Default personal-profile provisioning is source-qualified: it is proven by hermetic gates, not by a live-session observation, and the `gnos-ux-scene` handshake that consumes it remains separate work. Other individually named open capabilities remain separate work; consult the current status/register before changing those boundaries.
 
 ## Checkpoints
 

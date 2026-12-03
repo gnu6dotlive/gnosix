@@ -1,0 +1,76 @@
+{
+  "schema": "gnosix.xtask.provenance.v1",
+  "timestamp_unix_ms": 1796255577805,
+  "source": {
+    "git_commit": "dc92bc9de6c344ddd54de8be4692d99b38302918",
+    "git_tree": "94d1f957041868ad05f55ddf1a3a35da921f33e3",
+    "branch": "feat/profile-bootstrap-closure-20261202",
+    "dirty": true,
+    "dirty_paths": [
+      "?? .github/assets/arch-small.png"
+    ]
+  },
+  "toolchain": {
+    "rustc_version": "1.97.0",
+    "rustc_host": "x86_64-unknown-linux-gnu",
+    "rustc_commit_hash": "2d8144b7880597b6e6d3dfd63a9a9efae3f533d3",
+    "cargo_version": "cargo 1.97.0 (c980f4866 2026-06-30)",
+    "pinned_channel": "1.97.0",
+    "matches_pin": true
+  },
+  "platform": {
+    "os": "linux",
+    "arch": "x86_64"
+  },
+  "dependencies": {
+    "cargo_lock_sha256": "91b40dc90dffa3c9ef1b3e267421b54fe7b404aecbe9336c28504da13ede35ef",
+    "patched_crates": [
+      {
+        "crate_name": "gpui-pre-linux",
+        "path": "vendor/gpui-pre-linux-0.3.5",
+        "version": "0.3.5",
+        "tracked_in_git": true
+      }
+    ]
+  },
+  "qualification": {
+    "profile": "ci",
+    "checks_run": 38,
+    "checks_passed": 38,
+    "overall": "PASS",
+    "observed_test_counts": {
+      "test-application-catalog": "14",
+      "test-application-launch": "36",
+      "test-desktop-profiles": "83",
+      "test-indicator-client": "9",
+      "test-input-core": "27",
+      "test-input-observation": "4",
+      "test-input-runtime-observer": "0",
+      "test-profile-ingress": "10",
+      "test-text": "10",
+      "test-thumbnails": "8",
+      "test-xtask": "96"
+    },
+    "feature_sets": [
+      "default",
+      "r13-production-client",
+      "component-lab"
+    ]
+  },
+  "artifacts": [
+    {
+      "path": "/home/tension_atoi/Projects/gnosix/target/debug/gnos-ux-scene",
+      "sha256": "",
+      "size_bytes": 0,
+      "present": false,
+      "absence_reason": "debug/gnos-ux-scene was not found under /home/tension_atoi/Projects/gnosix/target; was the build gate run?"
+    },
+    {
+      "path": "/home/tension_atoi/Projects/gnosix/target/debug/gnos-ux-lab",
+      "sha256": "",
+      "size_bytes": 0,
+      "present": false,
+      "absence_reason": "debug/gnos-ux-lab was not found under /home/tension_atoi/Projects/gnosix/target; was the build gate run?"
+    }
+  ]
+}

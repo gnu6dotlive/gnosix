@@ -8,6 +8,8 @@ use super::*;
 use in_gnu_os_output_identity::DurableOutputHubId;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Barrier};
+use std::time::{Duration, Instant};
 
 fn hub(byte: u8) -> DurableOutputHubId {
     DurableOutputHubId::from_bytes([byte; 16])
@@ -785,6 +787,181 @@ fn initial_profile_provisioner_refuses_recovery_state() {
     ));
 }
 
+/// Ten first-boot callers over one store, released together.
+///
+/// The provisioner owns the initial-commit race: exactly one caller installs
+/// the document, and every other caller reports the existing provisioned state
+/// instead of surfacing a CAS failure the product would have to interpret.
+#[test]
+fn concurrent_initial_provisioners_commit_once_and_report_existing_state() {
+    const CALLERS: usize = 10;
+    let (seed_store, dir) = store_with_hubs(&[hub(1), hub(2)]);
+    drop(seed_store);
+    let plan = initial_profile_plan();
+
+    let barrier = Arc::new(Barrier::new(CALLERS));
+    let handles: Vec<_> = (0..CALLERS)
+        .map(|_| {
+            let barrier = Arc::clone(&barrier);
+            let plan = plan.clone();
+            let store = DesktopProfileStore::new(
+                dir.0.join("profiles"),
+                in_gnu_os_output_identity::FilesystemOutputIdentityStore::new(
+                    dir.0.join("identity"),
+                ),
+            );
+            std::thread::spawn(move || {
+                // Every caller is held after observing the store absent and
+                // released together, so the initial-commit race is decided by
+                // the store rather than by thread scheduling.
+                provision_initial_profile_with_hook(&store, &plan, || {
+                    barrier.wait();
+                })
+            })
+        })
+        .collect();
+    let results: Vec<_> = handles
+        .into_iter()
+        .map(|handle| handle.join().expect("caller thread panicked"))
+        .collect();
+
+    assert!(
+        results.iter().all(Result::is_ok),
+        "a lost initial-commit race is not a provisioning failure: {results:?}"
+    );
+    assert_eq!(
+        results
+            .iter()
+            .filter(|result| matches!(
+                result,
+                Ok(receipt) if receipt.status == InitialProfileProvisionStatus::Provisioned
+            ))
+            .count(),
+        1
+    );
+    assert_eq!(
+        results
+            .iter()
+            .filter(|result| matches!(
+                result,
+                Ok(receipt) if receipt.status == InitialProfileProvisionStatus::AlreadyProvisioned
+            ))
+            .count(),
+        CALLERS - 1
+    );
+
+    let store = DesktopProfileStore::new(
+        dir.0.join("profiles"),
+        in_gnu_os_output_identity::FilesystemOutputIdentityStore::new(dir.0.join("identity")),
+    );
+    match store.load().expect("load provisioned store") {
+        ProfileLoadOutcome::Current { document, version } => {
+            assert_eq!(version.revision(), Some(1));
+            assert_eq!(document.revision, 1);
+            assert_eq!(document.profiles.len(), 1);
+            assert_eq!(document.profiles[0].id, plan.profile.id);
+        }
+        other => panic!("expected one committed profile document, got {other:?}"),
+    }
+    assert_no_pending_candidates(&dir);
+}
+
+/// A divergent caller that loses the race must not adopt the winner's profile.
+#[test]
+fn concurrent_initial_provisioners_with_divergent_plans_fail_closed() {
+    const CALLERS: usize = 10;
+    let (seed_store, dir) = store_with_hubs(&[hub(1), hub(2)]);
+    drop(seed_store);
+
+    let barrier = Arc::new(Barrier::new(CALLERS));
+    let handles: Vec<_> = (0..CALLERS)
+        .map(|index| {
+            let barrier = Arc::clone(&barrier);
+            let plan = initial_profile_plan_with_id(100 + index as u8);
+            let store = DesktopProfileStore::new(
+                dir.0.join("profiles"),
+                in_gnu_os_output_identity::FilesystemOutputIdentityStore::new(
+                    dir.0.join("identity"),
+                ),
+            );
+            std::thread::spawn(move || {
+                provision_initial_profile_with_hook(&store, &plan, || {
+                    barrier.wait();
+                })
+            })
+        })
+        .collect();
+    let results: Vec<_> = handles
+        .into_iter()
+        .map(|handle| handle.join().expect("caller thread panicked"))
+        .collect();
+
+    assert_eq!(
+        results
+            .iter()
+            .filter(|result| matches!(
+                result,
+                Ok(receipt) if receipt.status == InitialProfileProvisionStatus::Provisioned
+            ))
+            .count(),
+        1
+    );
+    assert_eq!(
+        results
+            .iter()
+            .filter(|result| matches!(
+                result,
+                Err(InitialProfileProvisionError::DivergentExistingState { revision: 1 })
+            ))
+            .count(),
+        CALLERS - 1
+    );
+
+    let store = DesktopProfileStore::new(
+        dir.0.join("profiles"),
+        in_gnu_os_output_identity::FilesystemOutputIdentityStore::new(dir.0.join("identity")),
+    );
+    match store.load().expect("load provisioned store") {
+        ProfileLoadOutcome::Current { document, version } => {
+            assert_eq!(version.revision(), Some(1));
+            assert_eq!(document.profiles.len(), 1);
+            let winner = document.profiles[0].id;
+            assert!(
+                (100..100 + CALLERS as u8)
+                    .map(|byte| DesktopProfileId::from_bytes([byte; 16]))
+                    .any(|candidate| candidate == winner),
+                "the committed profile must belong to one of the racing callers"
+            );
+        }
+        other => panic!("expected one committed profile document, got {other:?}"),
+    }
+    assert_no_pending_candidates(&dir);
+}
+
+fn initial_profile_plan_with_id(byte: u8) -> InitialProfileProvisionPlan {
+    let mut plan = initial_profile_plan();
+    let id = DesktopProfileId::from_bytes([byte; 16]);
+    plan.profile.id = id;
+    for selection in &mut plan.output_selections {
+        selection.profile_id = id;
+    }
+    plan
+}
+
+/// A crash between the pending write and the atomic rename must not leave a
+/// candidate behind once the commit has completed.
+fn assert_no_pending_candidates(dir: &Dir) {
+    let entries = std::fs::read_dir(dir.0.join("profiles")).expect("read profiles directory");
+    let leftovers: Vec<_> = entries
+        .map(|entry| entry.expect("directory entry").file_name())
+        .filter(|name| name.to_string_lossy().contains(".pending"))
+        .collect();
+    assert!(
+        leftovers.is_empty(),
+        "completed provisioning left pending candidates: {leftovers:?}"
+    );
+}
+
 fn donor_overrides_request(
     writer: &crate::bar_writer::BarProfileWriter,
     request_id: [u8; 16],
@@ -857,4 +1034,163 @@ fn donor_override_batch_uses_the_same_profile_cas_and_cross_operation_replay_dom
         first.apply_overrides(collision).code,
         crate::BarWriteCode::Invalid
     );
+}
+
+/// Ten first boots as ten real processes over one store.
+///
+/// The in-process gate proves the provisioner's race handling; this one proves
+/// the same guarantee across process boundaries, where the store lock and the
+/// CAS are the only coordination. Every caller is held after observing the
+/// store absent, so the race is decided by the store and not by process start
+/// order.
+#[test]
+fn concurrent_first_boot_processes_commit_once_across_processes() {
+    const CALLERS: usize = 10;
+    let (seed_store, dir) = store_with_hubs(&[hub(1), hub(2)]);
+    drop(seed_store);
+    let barrier_dir = dir.0.join("barrier");
+    std::fs::create_dir_all(&barrier_dir).expect("create barrier directory");
+
+    let children: Vec<_> = (0..CALLERS)
+        .map(|_| {
+            std::process::Command::new(std::env::current_exe().expect("test binary"))
+                .args([
+                    "--exact",
+                    "authority_tests::multi_process_provisioner_helper",
+                    "--ignored",
+                ])
+                .env("GNOSIX_TEST_RACE_STORE", &dir.0)
+                .env("GNOSIX_TEST_RACE_BARRIER", &barrier_dir)
+                .env("GNOSIX_TEST_RACE_CALLERS", CALLERS.to_string())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .expect("spawn first-boot caller")
+        })
+        .collect();
+
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let mut children = children;
+    loop {
+        if children
+            .iter_mut()
+            .all(|child| matches!(child.try_wait(), Ok(Some(_))))
+        {
+            break;
+        }
+        if Instant::now() >= deadline {
+            for child in &mut children {
+                let _ = child.kill();
+            }
+            panic!("first-boot callers did not finish in time");
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    for child in &mut children {
+        let status = child.wait().expect("reap first-boot caller");
+        assert!(status.success(), "a first-boot caller failed: {status:?}");
+    }
+
+    let mut provisioned = 0;
+    let mut already = 0;
+    for entry in std::fs::read_dir(&barrier_dir).expect("read barrier directory") {
+        let entry = entry.expect("barrier entry");
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.starts_with("result.") {
+            continue;
+        }
+        let outcome = std::fs::read_to_string(entry.path()).expect("read caller outcome");
+        match outcome.trim() {
+            "provisioned" => provisioned += 1,
+            "already-provisioned" => already += 1,
+            other => panic!("caller reported {other}"),
+        }
+    }
+    assert_eq!(provisioned, 1, "exactly one process installs the profile");
+    assert_eq!(
+        already,
+        CALLERS - 1,
+        "every losing process reports the existing profile"
+    );
+
+    let store = DesktopProfileStore::new(
+        dir.0.join("profiles"),
+        in_gnu_os_output_identity::FilesystemOutputIdentityStore::new(dir.0.join("identity")),
+    );
+    match store.load().expect("load provisioned store") {
+        ProfileLoadOutcome::Current { document, version } => {
+            assert_eq!(version.revision(), Some(1));
+            assert_eq!(document.revision, 1);
+        }
+        other => panic!("expected one committed profile document, got {other:?}"),
+    }
+    assert_no_pending_candidates(&dir);
+}
+
+/// Child half of the multi-process gate. Configured through the environment
+/// because it is a separate process.
+#[test]
+#[ignore = "child process of concurrent_first_boot_processes_commit_once_across_processes"]
+fn multi_process_provisioner_helper() {
+    let root =
+        PathBuf::from(std::env::var("GNOSIX_TEST_RACE_STORE").expect("race store directory"));
+    let barrier_dir =
+        PathBuf::from(std::env::var("GNOSIX_TEST_RACE_BARRIER").expect("race barrier directory"));
+    let callers: usize = std::env::var("GNOSIX_TEST_RACE_CALLERS")
+        .expect("race caller count")
+        .parse()
+        .expect("race caller count is a number");
+
+    let store = DesktopProfileStore::new(
+        root.join("profiles"),
+        in_gnu_os_output_identity::FilesystemOutputIdentityStore::new(root.join("identity")),
+    );
+    let plan = initial_profile_plan();
+
+    let result = provision_initial_profile_with_hook(&store, &plan, || {
+        rendezvous(&barrier_dir, callers);
+    });
+
+    let outcome = match result {
+        Ok(receipt) => match receipt.status {
+            InitialProfileProvisionStatus::Provisioned => "provisioned",
+            InitialProfileProvisionStatus::AlreadyProvisioned => "already-provisioned",
+        },
+        Err(error) => {
+            let outcome = format!("error:{error}");
+            std::fs::write(
+                barrier_dir.join(format!("result.{}", std::process::id())),
+                outcome,
+            )
+            .expect("record caller outcome");
+            return;
+        }
+    };
+    std::fs::write(
+        barrier_dir.join(format!("result.{}", std::process::id())),
+        outcome,
+    )
+    .expect("record caller outcome");
+}
+
+/// Cross-process rendezvous: announce arrival, then wait for every caller.
+fn rendezvous(dir: &std::path::Path, callers: usize) {
+    std::fs::write(dir.join(format!("ready.{}", std::process::id())), b"")
+        .expect("announce arrival");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let arrived = std::fs::read_dir(dir)
+            .expect("read barrier directory")
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with("ready."))
+            .count();
+        if arrived >= callers {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "only {arrived} of {callers} callers reached the barrier"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
