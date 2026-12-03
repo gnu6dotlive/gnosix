@@ -146,6 +146,7 @@ pub const TEST_TARGETS: &[(&str, &[&str])] = &[
         &[
             "-p",
             "gnos-ux-gpui",
+            "--lib",
             "--features",
             "component-lab",
             "--bin",

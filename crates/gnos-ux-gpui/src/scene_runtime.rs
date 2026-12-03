@@ -6218,7 +6218,7 @@ impl Render for SceneHost {
                         }
                         // BAR-02B: the Bar driven from the keyboard.
                         #[cfg(feature = "component-lab")]
-                        if this.bar_keys_key(event, cx) {
+                        if this.bar_keys_key(event, window, cx) {
                             cx.stop_propagation();
                             return;
                         }

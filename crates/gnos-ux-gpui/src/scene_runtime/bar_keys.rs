@@ -16,8 +16,10 @@
 //!   give the keyboard back, so the shell never keeps it by accident.
 
 use super::*;
+use crate::bar_pointer_routing::BarPointerIntent;
 use crate::bar_strip::{ModulePlacement, moved};
 use crate::reference_bar::{BarModuleOrder, IdleBarEntry};
+use blobin_ui_core::layout::Rect;
 
 /// The keyboard returns after this long without a key.
 const IDLE: Duration = Duration::from_secs(30);
@@ -196,6 +198,7 @@ impl SceneHost {
     pub(super) fn bar_keys_key(
         &mut self,
         event: &gpui::KeyDownEvent,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
         let Some(keys) = self.bar_keys.as_mut() else {
@@ -205,7 +208,14 @@ impl SceneHost {
         let entry = keys.entry;
         let shift = event.keystroke.modifiers.shift;
         let modules = self.bar_keys_modules();
-        let at = modules.iter().position(|m| m.entry == entry).unwrap_or(0);
+        // The Bar lost its modules while driven (it travelled, or the
+        // output went away): there is nothing left to drive.
+        if modules.is_empty() {
+            println!("GNOS_UX_BAR_KEYS state=refused reason=no_modules");
+            self.bar_keys_want = Some(BarKeysWant::Give);
+            cx.notify();
+            return true;
+        }
         let step: Option<isize> = match event.keystroke.key.as_str() {
             "left" | "up" => Some(-1),
             "right" | "down" => Some(1),
@@ -219,15 +229,25 @@ impl SceneHost {
                 );
             }
             (_, Some(dir)) => {
-                let next = (at as isize + dir).clamp(0, modules.len() as isize - 1) as usize;
-                if let (Some(m), Some(keys)) = (modules.get(next), self.bar_keys.as_mut()) {
-                    keys.entry = m.entry;
-                    println!("GNOS_UX_BAR_KEYS state=focus module={:?}", m.entry);
+                let next = focus_step(&modules, entry, dir);
+                if let Some(keys) = self.bar_keys.as_mut() {
+                    keys.entry = next;
+                    println!("GNOS_UX_BAR_KEYS state=focus module={next:?}");
                 }
             }
             ("enter" | "space", None) => {
-                let done = self.bar_keys_use(entry, cx);
-                println!("GNOS_UX_BAR_KEYS state=use module={entry:?} done={done}");
+                let used = modules
+                    .iter()
+                    .find(|m| m.entry == entry)
+                    .map(|m| centre(m.clip))
+                    .ok_or("not_on_bar")
+                    .and_then(|at| self.bar_keys_use(entry, at, window, cx));
+                match used {
+                    Ok(()) => println!("GNOS_UX_BAR_KEYS state=use module={entry:?} done=true"),
+                    Err(reason) => println!(
+                        "GNOS_UX_BAR_KEYS state=use module={entry:?} done=false reason={reason}"
+                    ),
+                }
                 self.bar_keys_want = Some(BarKeysWant::Give);
             }
             ("escape", None) => self.bar_keys_want = Some(BarKeysWant::Give),
@@ -247,31 +267,9 @@ impl SceneHost {
         let Some(order) = self.bar_rest_order.clone() else {
             return "NO_ORDER";
         };
-        let Some((g, i)) = order
-            .0
-            .iter()
-            .enumerate()
-            .find_map(|(g, group)| group.iter().position(|e| *e == entry).map(|i| (g, i)))
-        else {
-            return "HIDDEN";
-        };
-        let to = if dir < 0 {
-            if i > 0 {
-                Some((g, i - 1))
-            } else if g > 0 {
-                Some((g - 1, order.0[g - 1].len()))
-            } else {
-                None
-            }
-        } else if i + 1 < order.0[g].len() {
-            Some((g, i + 1))
-        } else if g < 2 {
-            Some((g + 1, 0))
-        } else {
-            None
-        };
-        let Some(to) = to else {
-            return "AT_END";
+        let to = match move_target(&order, entry, dir) {
+            Ok(to) => to,
+            Err(outcome) => return outcome,
         };
         let next: BarModuleOrder = moved(&order, entry, Some(to));
         let outcome = self.write_module_order(&next, cx);
@@ -281,14 +279,46 @@ impl SceneHost {
         outcome
     }
 
-    /// Use a module as a click on it would.
-    fn bar_keys_use(&mut self, entry: IdleBarEntry, cx: &mut Context<Self>) -> bool {
+    /// Use a module as a click on it would (`bar_module_up`): the same
+    /// owners, at the module's centre. A refusal names its reason, so no
+    /// module the keyboard can reach answers with a bare silence.
+    fn bar_keys_use(
+        &mut self,
+        entry: IdleBarEntry,
+        at: (f32, f32),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), &'static str> {
         match entry {
             IdleBarEntry::Overflow => {
                 self.toggle_overflow(cx);
-                true
+                Ok(())
             }
-            other => self.use_hidden_module(other, cx),
+            // RAIL-01: the logo's click is the AppStack's toggle.
+            IdleBarEntry::Logo => self
+                .rail_intent(BarPointerIntent::ToggleLauncher, at, window, cx)
+                .then_some(())
+                .ok_or("refused"),
+            // The first item the rail presents, as a primary click on it:
+            // activate, or its menu when that is its primary action.
+            IdleBarEntry::Tray => {
+                if self.rail_tray_count() == 0 {
+                    return Err("no_tray_items");
+                }
+                self.rail_tray(0, false, at, cx)
+                    .then_some(())
+                    .ok_or("tray_unavailable")
+            }
+            // The click's own route. Today the router asks for a popout the
+            // host has no content for, so the refusal is the click's too.
+            IdleBarEntry::ActiveWindow => self
+                .rail_click(at.0, at.1, false, window, cx)
+                .then_some(())
+                .ok_or("no_click_action"),
+            other => self
+                .use_hidden_module(other, cx)
+                .then_some(())
+                .ok_or("no_click_action"),
         }
     }
 
@@ -311,5 +341,328 @@ impl SceneHost {
                 .border_2()
                 .border_color(rgba(crate::reference_bar::COLOR_PRIMARY)),
         )
+    }
+}
+
+/// The centre of a module's footprint on the material.
+fn centre(r: Rect) -> (f32, f32) {
+    (r.x + r.width / 2.0, r.y + r.height / 2.0)
+}
+
+/// The module an arrow lands on: one step along the Bar, held at its ends.
+/// A module no longer on the Bar counts as the first. `modules` is not empty.
+fn focus_step(modules: &[ModulePlacement], entry: IdleBarEntry, dir: isize) -> IdleBarEntry {
+    let at = modules.iter().position(|m| m.entry == entry).unwrap_or(0);
+    let last = modules.len().saturating_sub(1) as isize;
+    modules[(at as isize + dir).clamp(0, last) as usize].entry
+}
+
+/// Where Shift + arrow moves `entry` in the order: one place earlier or
+/// later, across a group's end; refused for a hidden module or at the Bar's
+/// ends.
+fn move_target(
+    order: &BarModuleOrder,
+    entry: IdleBarEntry,
+    dir: isize,
+) -> Result<(usize, usize), &'static str> {
+    let (g, i) = order
+        .0
+        .iter()
+        .enumerate()
+        .find_map(|(g, group)| group.iter().position(|e| *e == entry).map(|i| (g, i)))
+        .ok_or("HIDDEN")?;
+    let last_group = order.0.len() - 1;
+    let to = if dir < 0 {
+        if i > 0 {
+            Some((g, i - 1))
+        } else if g > 0 {
+            Some((g - 1, order.0[g - 1].len()))
+        } else {
+            None
+        }
+    } else if i + 1 < order.0[g].len() {
+        Some((g, i + 1))
+    } else if g < last_group {
+        Some((g + 1, 0))
+    } else {
+        None
+    };
+    to.ok_or("AT_END")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use IdleBarEntry as E;
+
+    fn placed(entries: &[IdleBarEntry]) -> Vec<ModulePlacement> {
+        entries
+            .iter()
+            .enumerate()
+            .map(|(i, entry)| {
+                let rect = Rect::new(i as f32 * 40.0, 0.0, 32.0, 32.0);
+                ModulePlacement {
+                    entry: *entry,
+                    rect,
+                    clip: rect,
+                    horizontal: true,
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn arrows_step_along_the_bar_and_hold_at_its_ends() {
+        let modules = placed(&[E::Logo, E::Workspaces, E::ActiveWindow, E::Tray]);
+        assert_eq!(focus_step(&modules, E::Logo, 1), E::Workspaces);
+        assert_eq!(focus_step(&modules, E::Tray, -1), E::ActiveWindow);
+        assert_eq!(focus_step(&modules, E::Logo, -1), E::Logo);
+        assert_eq!(focus_step(&modules, E::Tray, 1), E::Tray);
+        // A module that left the Bar: the arrow starts from the first.
+        assert_eq!(focus_step(&modules, E::Power, 1), E::Workspaces);
+        // One module: every arrow stays on it.
+        let one = placed(&[E::Clock]);
+        assert_eq!(focus_step(&one, E::Clock, 1), E::Clock);
+        assert_eq!(focus_step(&one, E::Clock, -1), E::Clock);
+    }
+
+    #[test]
+    fn shift_arrows_move_within_and_across_groups() {
+        let order = BarModuleOrder::default();
+        assert_eq!(move_target(&order, E::Workspaces, -1), Ok((0, 0)));
+        assert_eq!(move_target(&order, E::Logo, 1), Ok((0, 1)));
+        // Across a group's end: to the next group's start, or the previous
+        // group's end.
+        assert_eq!(move_target(&order, E::Workspaces, 1), Ok((1, 0)));
+        assert_eq!(move_target(&order, E::ActiveWindow, -1), Ok((0, 2)));
+        assert_eq!(move_target(&order, E::ActiveWindow, 1), Ok((2, 0)));
+        assert_eq!(move_target(&order, E::Tray, -1), Ok((1, 1)));
+    }
+
+    #[test]
+    fn shift_arrows_refuse_at_the_ends_and_for_hidden_modules() {
+        let order = BarModuleOrder::default();
+        assert_eq!(move_target(&order, E::Logo, -1), Err("AT_END"));
+        assert_eq!(move_target(&order, E::Power, 1), Err("AT_END"));
+        assert_eq!(move_target(&order, E::Overflow, 1), Err("HIDDEN"));
+        // An empty middle group is still crossed one step at a time.
+        let order = BarModuleOrder([vec![E::Logo], vec![], vec![E::Power]]);
+        assert_eq!(move_target(&order, E::Logo, 1), Ok((1, 0)));
+        assert_eq!(move_target(&order, E::Power, -1), Ok((1, 0)));
+    }
+
+    #[test]
+    fn a_module_is_used_at_the_centre_of_its_clip() {
+        assert_eq!(centre(Rect::new(10.0, 20.0, 30.0, 40.0)), (25.0, 40.0));
+    }
+
+    /// A real `SceneHost` in a GPUI test window, on output `DP-1`, its Bar
+    /// across the top with `entries` in that order. The test binary carries
+    /// no `--product-scene`, so no provider, portal or compositor is reached;
+    /// the keyboard path below is the product's own.
+    struct Scene {
+        /// Kept alive for as long as the window it opened.
+        _app: gpui::TestAppContext,
+        cx: std::cell::RefCell<&'static mut gpui::VisualTestContext>,
+        host: gpui::Entity<SceneHost>,
+    }
+
+    impl Scene {
+        fn new(entries: &[IdleBarEntry]) -> Self {
+            let mut app = gpui::TestAppContext::single();
+            let slot = std::rc::Rc::new(std::cell::RefCell::new(None));
+            let built = slot.clone();
+            let window = app.add_window(move |_, cx: &mut Context<SceneHost>| {
+                *built.borrow_mut() = Some(cx.entity());
+                SceneHost::new(
+                    MonitorSceneId::new(1),
+                    Some(RuntimeId::new("DP-1")),
+                    (0, 0),
+                    None,
+                    SceneSemanticConsumer::default(),
+                    Arc::new(ApplicationCatalog::empty()),
+                    ProductFocusCoordinator::new(),
+                    ProductHostWindows::new(),
+                    cx,
+                )
+            });
+            let cx = gpui::VisualTestContext::from_window(window.into(), &app).into_mut();
+            cx.run_until_parked();
+            let host = slot.borrow_mut().take().expect("the scene host was built");
+            let scene = Self {
+                _app: app,
+                cx: std::cell::RefCell::new(cx),
+                host,
+            };
+            let placements = placed(entries);
+            scene.with(|host, _, _| {
+                host.bar_rest_previous = Some((crate::rail_topology::RailSide::Top, placements));
+            });
+            scene
+        }
+
+        fn with<R>(
+            &self,
+            f: impl FnOnce(&mut SceneHost, &mut Window, &mut Context<SceneHost>) -> R,
+        ) -> R {
+            let host = self.host.clone();
+            self.cx
+                .borrow_mut()
+                .update(|window, cx| host.update(cx, |host, cx| f(host, window, cx)))
+        }
+
+        /// `SIGUSR1` reached this process naming `output`; the next frame.
+        fn signal(&self, output: Option<&str>) {
+            self.with(|host, window, cx| {
+                host.bar_keys_signal(output, cx);
+                host.bar_keys_apply(window, cx);
+            });
+        }
+
+        /// One key while driven (then the next frame); whether the Bar took it.
+        fn key(&self, keystroke: &str) -> bool {
+            let event = gpui::KeyDownEvent {
+                keystroke: gpui::Keystroke::parse(keystroke).expect("keystroke"),
+                is_held: false,
+                prefer_character_input: false,
+            };
+            self.with(|host, window, cx| {
+                let taken = host.bar_keys_key(&event, window, cx);
+                host.bar_keys_apply(window, cx);
+                taken
+            })
+        }
+
+        fn driven(&self) -> Option<IdleBarEntry> {
+            self.with(|host, _, _| host.bar_keys.as_ref().map(|keys| keys.entry))
+        }
+    }
+
+    const BAR: [IdleBarEntry; 4] = [E::Logo, E::Workspaces, E::ActiveWindow, E::Tray];
+
+    #[test]
+    fn the_signal_takes_the_keyboard_only_on_the_focused_output() {
+        let scene = Scene::new(&BAR);
+        scene.signal(Some("HDMI-A-1"));
+        assert_eq!(scene.driven(), None, "another output was focused");
+        scene.signal(None);
+        assert_eq!(scene.driven(), None, "no output was focused");
+        scene.signal(Some("DP-1"));
+        assert_eq!(scene.driven(), Some(E::Logo), "starts on the first module");
+        // A second signal gives the keyboard back, wherever it names.
+        scene.signal(Some("HDMI-A-1"));
+        assert_eq!(scene.driven(), None);
+    }
+
+    #[test]
+    fn a_bar_without_modules_refuses_the_keyboard() {
+        let scene = Scene::new(&[]);
+        scene.signal(Some("DP-1"));
+        assert_eq!(scene.driven(), None);
+    }
+
+    #[test]
+    fn keys_are_the_bars_only_while_driven() {
+        let scene = Scene::new(&BAR);
+        assert!(!scene.key("right"), "an idle Bar leaves keys to the scene");
+        scene.signal(Some("DP-1"));
+        assert!(scene.key("a"), "a driven Bar keeps every key");
+        assert_eq!(scene.driven(), Some(E::Logo), "an unbound key changes nothing");
+    }
+
+    #[test]
+    fn arrows_move_the_focus_along_the_bar_and_hold_at_its_ends() {
+        let scene = Scene::new(&BAR);
+        scene.signal(Some("DP-1"));
+        scene.key("right");
+        scene.key("down");
+        assert_eq!(scene.driven(), Some(E::ActiveWindow));
+        scene.key("left");
+        assert_eq!(scene.driven(), Some(E::Workspaces));
+        for _ in 0..3 {
+            scene.key("up");
+        }
+        assert_eq!(scene.driven(), Some(E::Logo));
+        for _ in 0..6 {
+            scene.key("right");
+        }
+        assert_eq!(scene.driven(), Some(E::Tray));
+    }
+
+    #[test]
+    fn escape_and_a_press_give_the_keyboard_back() {
+        let scene = Scene::new(&BAR);
+        scene.signal(Some("DP-1"));
+        scene.key("escape");
+        assert_eq!(scene.driven(), None);
+        scene.signal(Some("DP-1"));
+        scene.with(|host, window, cx| {
+            host.bar_keys_pointer(cx);
+            host.bar_keys_apply(window, cx);
+        });
+        assert_eq!(scene.driven(), None);
+    }
+
+    #[test]
+    fn enter_on_the_logo_toggles_the_appstack_as_its_click_does() {
+        let scene = Scene::new(&BAR);
+        assert!(!scene.with(|host, _, _| host.stack.is_open()));
+        scene.signal(Some("DP-1"));
+        scene.key("enter");
+        assert!(scene.with(|host, _, _| host.stack.is_open()), "Enter opens it");
+        assert_eq!(scene.driven(), None, "using a module gives the keyboard back");
+        scene.signal(Some("DP-1"));
+        scene.key("space");
+        assert!(!scene.with(|host, _, _| host.stack.is_open()), "Space closes it");
+    }
+
+    #[test]
+    fn modules_without_an_action_refuse_with_a_reason() {
+        let scene = Scene::new(&BAR);
+        // No tray provider in the test process: no item to activate.
+        let tray = scene.with(|host, window, cx| host.bar_keys_use(E::Tray, (0.0, 0.0), window, cx));
+        assert_eq!(tray, Err("no_tray_items"));
+        // The active window's click has no action today; neither has its key.
+        let at = centre(placed(&BAR)[2].clip);
+        let active =
+            scene.with(|host, window, cx| host.bar_keys_use(E::ActiveWindow, at, window, cx));
+        assert_eq!(active, Err("no_click_action"));
+        // Enter on a refusing module still gives the keyboard back.
+        scene.signal(Some("DP-1"));
+        scene.key("right");
+        scene.key("right");
+        scene.key("right");
+        assert_eq!(scene.driven(), Some(E::Tray));
+        scene.key("enter");
+        assert_eq!(scene.driven(), None);
+    }
+
+    #[test]
+    fn enter_on_the_overflow_opens_its_panel() {
+        let scene = Scene::new(&[E::Logo, E::Overflow]);
+        scene.signal(Some("DP-1"));
+        scene.key("right");
+        assert_eq!(scene.driven(), Some(E::Overflow));
+        scene.key("enter");
+        scene.cx.borrow_mut().run_until_parked();
+        assert!(scene.with(|host, _, _| host.overflow.is_open()));
+    }
+
+    #[test]
+    fn shift_arrows_without_a_known_order_write_nothing() {
+        let scene = Scene::new(&BAR);
+        scene.signal(Some("DP-1"));
+        let outcome = scene.with(|host, _, cx| host.bar_keys_move(E::Logo, 1, cx));
+        assert_eq!(outcome, "NO_ORDER");
+        assert!(scene.with(|host, _, _| host.bar_order_pending.is_none()));
+    }
+
+    #[test]
+    fn a_bar_that_loses_its_modules_while_driven_gives_the_keyboard_back() {
+        let scene = Scene::new(&BAR);
+        scene.signal(Some("DP-1"));
+        scene.with(|host, _, _| host.bar_rest_previous = None);
+        assert!(scene.key("right"), "the key is still the Bar's");
+        assert_eq!(scene.driven(), None, "and nothing panicked");
     }
 }
