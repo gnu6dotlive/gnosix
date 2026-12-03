@@ -1,6 +1,7 @@
 use crate::product_preferences::EffectiveProductPreferences;
 use gnos_ux_surface::{
-    grammar::{Point2, ResolvedBarPlacement, SurfaceViewport},
+    envelope::SurfaceEdge,
+    grammar::{GeometryRect, Point2, ResolvedBarPlacement, SurfaceViewport},
     pointer_regions::project_resolved_bar_pointer_regions,
     scene::{SceneFrame, SceneReservationIntent},
 };
@@ -91,29 +92,81 @@ pub const fn next_state(
     }
 }
 
+/// The strip along the screen edge that reveals a hidden Bar whose body touches
+/// that edge. Hyprland keeps a 10 px outer gap there while nothing is reserved,
+/// so 8 px stays clear of the windows.
+pub const EDGE_TOUCHING_REVEAL_STRIP: f32 = 8.0;
+
+/// What reveals the Bar while it is hidden.
+///
+/// The grammar gives a sensing region only for the gap between an inset body
+/// and its edge: a body touching its edge is meant to be its own input. A
+/// hidden body is not input, though, so such a Bar (the native rail) would
+/// never come back. For it, the reveal is the body's own strip along the edge.
+pub fn hidden_reveal_region(
+    viewport: SurfaceViewport,
+    placement: ResolvedBarPlacement,
+) -> Option<GeometryRect> {
+    if let Some(sensing) = placement.sensing_region() {
+        return Some(sensing);
+    }
+    let body = placement.allocation();
+    let strip = EDGE_TOUCHING_REVEAL_STRIP;
+    let (left, top, right, bottom) = match placement.edge() {
+        SurfaceEdge::Left if body.left() <= 0.0 => {
+            (0.0, body.top(), strip.min(body.right()), body.bottom())
+        }
+        SurfaceEdge::Right if body.right() >= viewport.width => (
+            (viewport.width - strip).max(body.left()),
+            body.top(),
+            viewport.width,
+            body.bottom(),
+        ),
+        SurfaceEdge::Top if body.top() <= 0.0 => {
+            (body.left(), 0.0, body.right(), strip.min(body.bottom()))
+        }
+        SurfaceEdge::Bottom if body.bottom() >= viewport.height => (
+            body.left(),
+            (viewport.height - strip).max(body.top()),
+            body.right(),
+            viewport.height,
+        ),
+        _ => return None,
+    };
+    GeometryRect::try_new(left, top, right, bottom, 0.0)
+        .ok()
+        .filter(|rect| rect.width() > 0.0 && rect.height() > 0.0)
+}
+
 pub fn pointer_zone(
     viewport: SurfaceViewport,
     placement: ResolvedBarPlacement,
     painted_state: BarRevealState,
     pointer: Point2,
 ) -> BarPointerZone {
+    // The retained semantic allocation is not input while its Bar is unpainted.
+    // Other surfaces (notably the bottom Dock) may occupy those same bounds.
+    if !painted_state.is_visible() {
+        return if hidden_reveal_region(viewport, placement)
+            .is_some_and(|reveal| reveal.contains_point(pointer.x(), pointer.y()))
+        {
+            BarPointerZone::Reveal
+        } else {
+            BarPointerZone::Outside
+        };
+    }
     let Ok(regions) = project_resolved_bar_pointer_regions(viewport, placement) else {
         return BarPointerZone::Outside;
     };
-    // The retained semantic allocation is not input while its Bar is unpainted.
-    // Other surfaces (notably the bottom Dock) may occupy those same bounds.
-    if painted_state.is_visible()
-        && regions.regions().iter().any(|region| {
-            region.role().as_str() == "surface"
+    let within = |role: &str| {
+        regions.regions().iter().any(|region| {
+            region.role().as_str() == role
                 && region.bounds().contains_point(pointer.x(), pointer.y())
         })
-    {
-        return BarPointerZone::Surface;
-    }
-    if regions.regions().iter().any(|region| {
-        region.role().as_str() == "reveal"
-            && region.bounds().contains_point(pointer.x(), pointer.y())
-    }) {
+    };
+    if within("surface") {
+        BarPointerZone::Surface
+    } else if within("reveal") {
         BarPointerZone::Reveal
     } else {
         BarPointerZone::Outside
@@ -139,6 +192,13 @@ pub fn project_frame(
         frame
             .input_regions
             .retain(|input| !surface_regions.iter().any(|surface| surface == input));
+    }
+    // An edge-touching body has no grammar sensor in the frame: its reveal
+    // strip has to be input, or the hidden surface never hears the pointer.
+    if let Some(reveal) = hidden_reveal_region(viewport, placement)
+        && !frame.input_regions.contains(&reveal)
+    {
+        frame.input_regions.push(reveal);
     }
     frame.reservation = SceneReservationIntent::NONE;
     frame
@@ -480,5 +540,127 @@ mod tests {
         );
         assert_eq!(projected.input_regions, expected_input);
         assert_eq!(projected.reservation, expected_reservation);
+    }
+
+    const EDGES: [gnos_ux_surface::envelope::SurfaceEdge; 4] = [
+        SurfaceEdge::Top,
+        SurfaceEdge::Right,
+        SurfaceEdge::Bottom,
+        SurfaceEdge::Left,
+    ];
+
+    fn native_layout(
+        viewport: SurfaceViewport,
+        edge: SurfaceEdge,
+    ) -> crate::product_scene::ProductLayout {
+        let placement = crate::reference_bar::native_bar_placement(viewport, edge).unwrap();
+        crate::product_scene::ProductLayout::resolve_reactive_with_exact_bar_placement(
+            viewport, &mut None, false, true, None, placement,
+        )
+        .unwrap()
+    }
+
+    /// L2 (2026-12-03): the seed's hover-reveal Bar on the native rail stayed
+    /// hidden for good, because a body touching its edge has no grammar sensor.
+    #[test]
+    fn a_hidden_native_rail_comes_back_from_its_screen_edge() {
+        let viewport = SurfaceViewport::try_new(1920.0, 1080.0).unwrap();
+        let policy = BarInteractionPolicy::hover_reveal();
+        for edge in EDGES {
+            let placement = native_layout(viewport, edge).bar_placement;
+            assert!(placement.sensing_region().is_none(), "{edge:?}");
+            let body = placement.allocation();
+            let reveal = hidden_reveal_region(viewport, placement).expect("edge strip");
+            let at_edge = match edge {
+                SurfaceEdge::Top => Point2::new(body.left() + body.width() * 0.5, 0.5),
+                SurfaceEdge::Bottom => {
+                    Point2::new(body.left() + body.width() * 0.5, viewport.height - 0.5)
+                }
+                SurfaceEdge::Left => Point2::new(0.5, body.top() + body.height() * 0.5),
+                SurfaceEdge::Right => {
+                    Point2::new(viewport.width - 0.5, body.top() + body.height() * 0.5)
+                }
+            };
+            let zone = pointer_zone(viewport, placement, policy.initial_state(), at_edge);
+            assert_eq!(zone, BarPointerZone::Reveal, "{edge:?}");
+            let shown = next_state(policy, policy.initial_state(), zone, false);
+            assert_eq!(shown, BarRevealState::Visible, "{edge:?}");
+            // Once painted, the body holds it; leaving the body hides it again.
+            let inside = body_center(body);
+            let zone = pointer_zone(viewport, placement, shown, inside);
+            assert_eq!(zone, BarPointerZone::Surface, "{edge:?}");
+            assert_eq!(next_state(policy, shown, zone, false), shown);
+            let away = center(
+                GeometryRect::try_new(0.0, 0.0, viewport.width, viewport.height, 0.0).unwrap(),
+            );
+            let zone = pointer_zone(viewport, placement, shown, away);
+            assert_eq!(
+                next_state(policy, shown, zone, false),
+                BarRevealState::Hidden,
+                "{edge:?}"
+            );
+            // The hidden body itself is not a sensor: only its edge strip.
+            assert_eq!(
+                pointer_zone(viewport, placement, BarRevealState::Hidden, inside),
+                BarPointerZone::Outside,
+                "{edge:?}"
+            );
+            let across = match edge {
+                SurfaceEdge::Top | SurfaceEdge::Bottom => reveal.height(),
+                SurfaceEdge::Left | SurfaceEdge::Right => reveal.width(),
+            };
+            assert_eq!(across, EDGE_TOUCHING_REVEAL_STRIP, "{edge:?}");
+        }
+    }
+
+    #[test]
+    fn a_hidden_native_rail_frame_takes_input_only_on_its_edge_strip() {
+        use gnos_ux_surface::scene::{MonitorSceneId, SceneEpoch, SceneNodeId};
+        let viewport = SurfaceViewport::try_new(1920.0, 1080.0).unwrap();
+        for edge in EDGES {
+            let layout = native_layout(viewport, edge);
+            let placement = layout.bar_placement;
+            let frame = layout.frame(MonitorSceneId::new(9), SceneEpoch::new(5));
+            let projected = project_frame(frame, viewport, placement, BarRevealState::Hidden);
+            let reveal = hidden_reveal_region(viewport, placement).unwrap();
+            assert!(projected.input_regions.contains(&reveal), "{edge:?}");
+            assert!(
+                !projected.input_regions.contains(&placement.allocation()),
+                "{edge:?}"
+            );
+            assert!(projected.node(SceneNodeId::BAR).is_some());
+            assert_eq!(projected.reservation, SceneReservationIntent::NONE);
+            assert!(projected.validate().is_valid(), "{edge:?}");
+            assert!(!rectangles_overlap(reveal, layout.dock), "{edge:?}");
+            // Projecting twice does not add the strip twice.
+            let again = project_frame(
+                projected.clone(),
+                viewport,
+                placement,
+                BarRevealState::Hidden,
+            );
+            assert_eq!(again.input_regions, projected.input_regions);
+        }
+    }
+
+    #[test]
+    fn an_inset_bar_keeps_the_grammar_sensor_as_its_reveal() {
+        let viewport = SurfaceViewport::try_new(1280.0, 800.0).unwrap();
+        for edge in EDGES {
+            let placement = crate::product_bar::presentation_placement_with_sensing(
+                viewport,
+                edge,
+                14.0,
+                gnos_ux_surface::grammar::BarSensingPolicy::EdgeStrip { thickness: 16.0 },
+            )
+            .unwrap()
+            .resolve(viewport)
+            .unwrap();
+            assert_eq!(
+                hidden_reveal_region(viewport, placement),
+                placement.sensing_region(),
+                "{edge:?}"
+            );
+        }
     }
 }
