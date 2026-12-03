@@ -21,6 +21,8 @@ pub const DESKTOP_NAMESPACE: &str = "gnosix-desktop";
 
 pub enum DesktopEvent {
     Placed(ModuleKind, ModulePlace),
+    /// BAR-02B: a press on the desktop while it takes every press.
+    Pressed,
 }
 
 /// What the dictation element shows.
@@ -79,7 +81,17 @@ pub struct DesktopModel {
     /// the surface spans the whole output so the wallpaper reaches under the
     /// Bar, and the modules keep to the rest.
     pub inset: [f32; 4],
+    /// BAR-02B: while the Bar holds the keyboard, the bare desktop takes
+    /// presses too (the layer is under every window, so only presses that
+    /// land on the desktop itself), and each one gives the keyboard back.
+    pub takes_presses: bool,
     reported: Option<String>,
+}
+
+/// The desktop's input region: its modules, or the whole surface while it
+/// takes every press (`None`, as the platform reads it).
+pub fn desktop_input_region<T>(takes_presses: bool, modules: Vec<T>) -> Option<Vec<T>> {
+    (!takes_presses).then_some(modules)
 }
 
 impl EventEmitter<DesktopEvent> for DesktopModel {}
@@ -151,6 +163,9 @@ impl DesktopLayer {
     fn pointer(&mut self, x: f32, y: f32, phase: u8, cx: &mut Context<Self>) {
         self.model.update(cx, |model, cx| {
             let (x, y) = (x - model.inset[3], y - model.inset[0]);
+            if phase == 0 && model.takes_presses {
+                cx.emit(DesktopEvent::Pressed);
+            }
             let out = match phase {
                 0 => model.modules.pointer_down(x, y),
                 1 => model.modules.pointer_moved(x, y),
@@ -390,7 +405,7 @@ impl Render for DesktopLayer {
         let viewport = window.viewport_size();
         let viewport = (f32::from(viewport.width), f32::from(viewport.height));
         let scale = window.scale_factor();
-        let (rects, clock_el, vis_el, dict_el, wallpaper, inset) =
+        let (rects, clock_el, vis_el, dict_el, wallpaper, inset, takes_presses) =
             self.model.update(cx, |model, _cx| {
                 // The modules live in what the shell leaves free; the wallpaper
                 // covers the whole output.
@@ -450,6 +465,7 @@ impl Render for DesktopLayer {
                     dict_el,
                     model.wallpaper.clone(),
                     model.inset,
+                    model.takes_presses,
                 )
             });
         let [top, _, _, left] = inset;
@@ -459,7 +475,7 @@ impl Render for DesktopLayer {
                 Bounds::new(point(px(*x + left), px(*y + top)), size(px(*w), px(*h)))
             })
             .collect();
-        window.set_input_region(Some(&bounds));
+        window.set_input_region(desktop_input_region(takes_presses, bounds).as_deref());
         let mut root = div()
             .id("gnosix-desktop")
             .size_full()
