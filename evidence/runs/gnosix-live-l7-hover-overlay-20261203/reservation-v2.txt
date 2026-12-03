@@ -1,0 +1,10 @@
+epoch=1019 edge=left zone=44
+epoch=1041 edge=top zone=0
+epoch=1065 edge=left zone=44
+epoch=1106 edge=top zone=0
+epoch=1113 edge=left zone=44
+epoch=1132 edge=top zone=0
+epoch=1138 edge=left zone=44
+epoch=1164 edge=top zone=0
+epoch=1170 edge=left zone=44
+epoch=1193 edge=top zone=0

@@ -1,0 +1,2 @@
+"persistent": false
+"show_on_hover": true
