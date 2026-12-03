@@ -1,0 +1,26 @@
+    Checking log v0.4.34
+    Checking tracing-core v0.1.36
+    Checking bytemuck v1.25.2
+    Checking thiserror v2.0.20
+    Checking serde_core v1.0.229
+    Checking uuid v1.26.1
+    Checking in-gnu-os-activation v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/in-gnu-os-activation)
+    Checking wayland-sys v0.31.11
+    Checking xkeysym v0.2.1
+    Checking wayland-backend v0.3.17
+    Checking tracing v0.1.44
+    Checking calloop v0.14.4
+    Checking xkbcommon v0.8.0
+    Checking wayland-client v0.31.15
+    Checking wayland-csd-frame v0.3.0
+    Checking serde_json v1.0.151
+    Checking wayland-protocols v0.32.13
+    Checking calloop-wayland-source v0.4.1
+    Checking wayland-cursor v0.31.14
+    Checking wayland-protocols-wlr v0.3.12
+    Checking wayland-protocols-misc v0.3.12
+    Checking wayland-protocols-experimental v20250721.0.1
+    Checking smithay-client-toolkit v0.20.0
+    Checking gnos-ux-surface v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnos-ux-surface)
+    Checking gnosix-hyprland v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnosix-hyprland)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.57s

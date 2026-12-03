@@ -1,0 +1,17 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/gnos_text-e3d76b5589c8ed02)
+
+running 10 tests
+test tests::ime_mark_and_unmark_commit ... ok
+test tests::grapheme_backspace_does_not_split_emoji_or_combining ... ok
+test tests::directional_selection_retracts_at_unicode_grapheme_boundaries ... ok
+test tests::pasted_content_replaces_exact_utf16_range ... ok
+test tests::length_cap_and_choice_of_unicode_boundary ... ok
+test tests::text_a_field_would_refuse_never_enters_it ... ok
+test tests::reversed_utf16_selection_keeps_direction_and_replacement_is_atomic ... ok
+test tests::selection_clipboard_and_invalid_paths ... ok
+test tests::utf16_surrogate_and_combining_mark_roundtrip ... ok
+test tests::a_line_field_takes_a_slash_but_never_a_line_break ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,7 @@
+   Compiling in-gnu-os-caller-auth v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/in-gnu-os-caller-auth)
+   Compiling gnosix-activation-protocol v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnosix-activation-protocol)
+   Compiling gnos-ux-indicator-client v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnos-ux-indicator-client)
+   Compiling gnos-ux-activation-client v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnos-ux-activation-client)
+   Compiling gnos-ux-profile-client v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnos-ux-profile-client)
+   Compiling gnos-ux-gpui v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnos-ux-gpui)
+    Finished `release` profile [optimized] target(s) in 29.51s

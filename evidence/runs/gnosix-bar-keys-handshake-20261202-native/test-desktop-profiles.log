@@ -1,0 +1,94 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/in_gnu_os_desktop_profiles-334b60532e05573f)
+
+running 87 tests
+test authority_tests::a_desired_state_equal_to_the_current_state_has_an_empty_diff ... ok
+test authority_tests::a_changed_text_scale_is_named_in_the_diff ... ok
+test authority_tests::a_changed_bar_edge_is_named_in_the_diff ... ok
+test authority_tests::adding_an_output_is_named_as_a_profile_addition ... ok
+test authority_tests::a_preview_reports_the_diff_without_writing_anything ... ok
+test authority_tests::each_output_resolves_to_its_own_profile ... ok
+test authority_tests::each_preference_is_named_independently ... ok
+test authority_tests::a_first_mutation_against_an_absent_document_commits ... ok
+test authority_tests::a_mutation_authorised_against_a_stale_version_is_refused ... ok
+test authority_tests::multi_process_provisioner_helper ... ignored, child process of concurrent_first_boot_processes_commit_once_across_processes
+test authority_tests::a_damaged_store_refuses_a_mutation_rather_than_computing_a_diff_against_it ... ok
+test authority_tests::bounded_writer_recovery_refusal_never_replaces_corrupt_bytes ... ok
+test authority_tests::the_diff_is_deterministic_for_the_same_intent ... ok
+test authority_tests::initial_profile_provisioner_refuses_divergent_current_document_without_mutation ... ok
+test authority_tests::concurrent_bar_edge_writers_use_profile_cas_and_do_not_last_write_win ... ok
+test authority_tests::initial_profile_provisioner_is_idempotent_for_exact_existing_document ... ok
+test authority_tests::bounded_writer_invalid_r11_cannot_produce_normal_projection_or_commit ... ok
+test donor_bar_preference_tests::donor_bar_overrides_preserve_absence_false_and_explicit_values ... ok
+test authority_tests::the_authority_exposes_no_way_to_obtain_the_raw_writer ... ok
+test donor_bar_preference_tests::persisted_bar_preferences_embed_exact_overrides_without_touching_edge ... ok
+test donor_bar_preference_tests::workspace_display_count_accepts_only_the_ratified_one_through_twenty_range ... ok
+test donor_bar_preference_tests::workspace_display_mode_round_trips_only_symbolic_names ... ok
+test seed::tests::default_seed_into_document_produces_valid_gen1 ... ok
+test authority_tests::initial_profile_provisioner_commits_absent_store_and_projects_both_outputs ... ok
+test shell_preferences::tests::a_module_layout_round_trips_and_refuses_duplicates ... ok
+test authority_tests::re_applying_the_same_desired_state_writes_nothing ... ok
+test shell_preferences::tests::bounded_values_refuse_their_outside ... ok
+test shell_preferences::tests::deck_pins_are_desktop_ids_bounded_and_unique ... ok
+test authority_tests::bounded_writer_rejects_other_profile_and_prior_host_epoch_without_mutation ... ok
+test authority_tests::the_receipt_names_both_versions ... ok
+test shell_preferences::tests::whole_blocks_are_explicit ... ok
+test seed::tests::seed_json_roundtrip ... ok
+test store::serves_profile_tests::once_an_output_selects_only_selected_profiles_are_served ... ok
+test store::serves_profile_tests::with_no_selection_the_deployed_profile_is_the_default ... ok
+test seed::tests::default_template_file_loads_and_validates ... ok
+test authority_tests::bounded_bar_writer_preserves_other_profiles_and_preferences ... ok
+test store::tests::crash_helper_writes_candidate_then_blocks ... ignored, child process of crash_between_candidate_write_and_install_leaves_a_provisionable_store
+test authority_tests::bounded_writer_restart_preserves_durable_edge_and_refuses_old_epoch_replay ... ok
+test store::tests::a_schema3_profile_loads_and_upgrades_and_cannot_carry_deck_pins ... ok
+test authority_tests::initial_profile_provisioner_refuses_recovery_state ... ok
+test store::tests::duplicate_output_selection_and_unknown_profile_remain_invalid ... ok
+test store::tests::absent_store_commits_complete_profile_document_with_revision_one ... ok
+test store::tests::invalid_document_does_not_create_or_mutate_store ... ok
+test store::tests::a_schema4_profile_loads_and_upgrades_and_cannot_carry_desktop_widgets ... ok
+test store::tests::legacy_v1_cannot_smuggle_donor11_fields_under_the_old_schema_number ... ok
+test store::tests::a_schema2_profile_loads_and_upgrades_and_cannot_carry_shell_preferences ... ok
+test authority_tests::bounded_writer_two_instances_preserve_exact_revision_and_digest_cas ... ok
+test authority_tests::explicit_recovery_retains_the_last_known_bar_edge ... ok
+test store::tests::interrupted_post_rotation_commit_never_appears_as_partial_current ... ok
+test store::tests::output_selection_requires_live_snapshot_and_known_durable_id ... ok
+test store::tests::persisted_b1_and_r11_fixture_artifacts_are_valid_inputs ... ok
+test store::tests::legacy_v1_profile_loads_as_current_compat_view_and_first_commit_upgrades ... ok
+test store::tests::profile_writer_uses_only_its_bound_identity_registry ... ok
+test store::tests::future_schema_is_unrecoverable_and_never_falls_back_or_overwrites ... ok
+test store::tests::read_only_projection_fails_closed_when_identity_authority_is_absent ... ok
+test store::tests::recovery_fails_when_no_valid_previous_generation_exists ... ok
+test store::tests::read_only_projection_distinguishes_absent_document_from_unselected_output ... ok
+test store::tests::read_only_projection_does_not_fall_back_when_current_and_previous_are_damaged ... ok
+test tests::duplicate_profile_ids_are_rejected ... ok
+test tests::empty_document_is_valid_and_has_no_output_selection ... ok
+test tests::explicit_bar_edges_use_stable_names_and_round_trip ... ok
+test tests::duplicate_output_selections_are_rejected ... ok
+test tests::future_schema_is_rejected_without_downgrade ... ok
+test store::tests::recovery_token_is_bound_to_the_observed_corrupt_bytes ... ok
+test tests::invalid_text_scale_is_rejected_during_deserialization ... ok
+test tests::historical_profile_without_bar_preference_remains_valid ... ok
+test store::tests::corrupt_current_is_recoverable_only_as_an_explicit_previous_candidate ... ok
+test store::tests::two_concurrent_profile_writers_have_one_cas_winner ... ok
+test tests::malformed_persisted_bar_edge_is_rejected ... ok
+test tests::output_selection_resolves_only_by_durable_output_identity ... ok
+test store::tests::stale_cas_is_rejected_without_overwriting_the_winning_document ... ok
+test authority_tests::donor_override_batch_uses_the_same_profile_cas_and_cross_operation_replay_domain ... ok
+test tests::profile_name_must_contain_non_whitespace_text ... ok
+test store::tests::validated_load_rejects_a_dangling_id_after_identity_recovery ... ok
+test store::tests::session_projection_uses_the_profile_stores_bound_r11_authority ... ok
+test tests::selection_cannot_reference_a_missing_profile ... ok
+test store::tests::profile_recovery_fails_closed_if_previous_hub_is_not_in_current_r11 ... ok
+test tests::schema_rejects_unknown_fields ... ok
+test tests::profile_document_round_trips_without_session_or_runtime_state ... ok
+test tests::text_scale_is_positive_and_uses_a_relative_basis_point_unit ... ok
+test store::tests::read_only_projection_uses_only_validated_durable_hub_selection ... ok
+test authority_tests::bounded_writer_applies_and_clears_only_the_five_donor_overrides ... ok
+test authority_tests::concurrent_initial_provisioners_commit_once_and_report_existing_state ... ok
+test authority_tests::concurrent_initial_provisioners_with_divergent_plans_fail_closed ... ok
+test store::tests::crash_between_candidate_write_and_install_leaves_a_provisionable_store ... ok
+test authority_tests::concurrent_first_boot_processes_commit_once_across_processes ... ok
+test authority_tests::bounded_writer_replay_capacity_fails_closed_without_eviction ... ok
+
+test result: ok. 85 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.30s
+

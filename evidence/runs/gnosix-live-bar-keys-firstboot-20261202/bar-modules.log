@@ -1,0 +1,3 @@
+GNOS_UX_BAR_MODULES side=Left modules=[{Workspaces rect=[10.0,16.0,40.0,0.0]};{StatusIcons rect=[10.0,1040.0,40.0,24.0]}]
+GNOS_UX_BAR_MODULES side=Left modules=[{Workspaces rect=[10.0,16.0,40.0,0.0]};{StatusIcons rect=[10.0,2520.0,40.0,24.0]}]
+GNOS_UX_BAR_MODULES side=Left modules=[{Workspaces rect=[10.0,16.0,40.0,0.0]};{Clock rect=[10.0,779.0,40.0,105.0]};{StatusIcons rect=[10.0,896.0,40.0,168.0]}]

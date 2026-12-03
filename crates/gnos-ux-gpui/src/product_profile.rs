@@ -1,8 +1,7 @@
 //! In-process Settings/read-projection coordinator. No files, writer or polling.
-use crate::product_preferences::{EffectiveProductPreferences, PreferenceValueSource};
 use gnos_ux_profile_client::{
     BarApplyResult, BarApplyState, BarEdgePreference, BarPreferenceOverrides, BarProfileSnapshot,
-    ProfileClient, ProfileVersion, SetBarEdge, SetBarPreferenceOverrides,
+    ProfileClient, SetBarEdge, SetBarPreferenceOverrides,
 };
 use gpui::{App, AppContext, Context, Entity, Global};
 
@@ -169,33 +168,11 @@ impl ProfileSession {
         };
     }
 }
-/// Merge only this validated preference. Other preference domains retain their
-/// independently established provenance; this is not a whole-profile projection.
-pub fn apply_bar_projection(
-    effective: &mut EffectiveProductPreferences,
-    snapshot: Option<&BarProfileSnapshot>,
-) {
-    if let Some(snapshot) = snapshot {
-        effective.bar_edge = Some(snapshot.effective_edge());
-        effective.bar_edge_source = Some(if snapshot.edge.is_some() {
-            PreferenceValueSource::DurableProfile
-        } else {
-            PreferenceValueSource::ProductDefault
-        });
-        effective.bar_overrides = snapshot.preferences.clone();
-        effective.identity_revision = Some(snapshot.identity_revision);
-        effective.profile_revision = match snapshot.version {
-            ProfileVersion::Current { revision, .. } => Some(revision),
-            ProfileVersion::Absent => None,
-        };
-    } else {
-        effective.bar_edge = None;
-        effective.bar_edge_source = None;
-        effective.bar_overrides = BarPreferenceOverrides::default();
-        effective.identity_revision = None;
-        effective.profile_revision = None;
-    }
-}
+/// The scene's projection of the authority's Bar snapshot. It lives with the
+/// read model it fills, so the first-boot handshake gate can drive it without
+/// building the scene (whose providers would change the authority binary
+/// under test).
+pub use in_gnu_os_settings_read_model::apply_bar_projection;
 
 /// Coalesce validated changes until the current endpoint settles. This avoids
 /// restarting from an endpoint while geometry is still in flight.
@@ -213,6 +190,8 @@ pub fn take_relocation_target(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::product_preferences::EffectiveProductPreferences;
+    use gnos_ux_profile_client::ProfileVersion;
     #[test]
     fn failed_fresh_read_never_promotes_settings_to_applied() {
         let mut session = ProfileSession {
@@ -288,8 +267,9 @@ mod tests {
 #[cfg(test)]
 mod donor11_tests {
     use super::*;
+    use crate::product_preferences::EffectiveProductPreferences;
     use gnos_ux_profile_client::{
-        BarPreferenceOverrides, WorkspaceDisplayCount, WorkspaceDisplayMode,
+        BarPreferenceOverrides, ProfileVersion, WorkspaceDisplayCount, WorkspaceDisplayMode,
     };
 
     #[test]

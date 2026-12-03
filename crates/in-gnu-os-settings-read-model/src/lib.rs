@@ -413,6 +413,36 @@ pub fn resolve_effective_preferences(
     ))
 }
 
+/// Merge only the authority's validated Bar snapshot. Other preference
+/// domains retain their independently established provenance; this is not a
+/// whole-profile projection. `None` (no trustworthy snapshot) clears the Bar
+/// facts rather than inventing them.
+pub fn apply_bar_projection(
+    effective: &mut EffectiveProductPreferences,
+    snapshot: Option<&in_gnu_os_desktop_profiles::BarProfileSnapshot>,
+) {
+    if let Some(snapshot) = snapshot {
+        effective.bar_edge = Some(snapshot.effective_edge());
+        effective.bar_edge_source = Some(if snapshot.edge.is_some() {
+            PreferenceValueSource::DurableProfile
+        } else {
+            PreferenceValueSource::ProductDefault
+        });
+        effective.bar_overrides = snapshot.preferences.clone();
+        effective.identity_revision = Some(snapshot.identity_revision);
+        effective.profile_revision = match snapshot.version {
+            in_gnu_os_desktop_profiles::ProfileVersion::Current { revision, .. } => Some(revision),
+            in_gnu_os_desktop_profiles::ProfileVersion::Absent => None,
+        };
+    } else {
+        effective.bar_edge = None;
+        effective.bar_edge_source = None;
+        effective.bar_overrides = BarPreferenceOverrides::default();
+        effective.identity_revision = None;
+        effective.profile_revision = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

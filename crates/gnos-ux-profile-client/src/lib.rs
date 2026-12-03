@@ -48,6 +48,13 @@ impl ProfileClient {
             .map(|connection| Self { connection })
             .map_err(|e| e.to_string())
     }
+    /// A client on a bus connection the caller already holds (a private
+    /// qualification bus). Nothing is trusted because of where the
+    /// connection came from: every call still authenticates the authority's
+    /// unique owner through that bus's own credentials and systemd.
+    pub fn from_connection(connection: Connection) -> Self {
+        Self { connection }
+    }
     pub fn read(&self) -> Result<BarProfileSnapshot, String> {
         BarTransport::read(self)
     }

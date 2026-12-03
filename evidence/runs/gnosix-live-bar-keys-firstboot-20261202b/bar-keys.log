@@ -1,0 +1,67 @@
+Dec 02 23:36:00.000173 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:36pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:36:00.000173 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:36pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:36:01.119377 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 02 23:36:07.252001 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=stop
+Dec 02 23:36:47.689658 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 02 23:36:49.949293 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Clock
+Dec 02 23:36:59.177230 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+Dec 02 23:37:00.000152 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:37pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:37:00.000152 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:37pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:37:00.093819 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=use module=StatusIcons done=true
+Dec 02 23:37:00.094866 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=stop
+Dec 02 23:37:13.407928 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 02 23:37:29.321583 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Clock
+Dec 02 23:37:32.457686 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Workspaces
+Dec 02 23:37:34.041858 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Workspaces
+Dec 02 23:37:34.361778 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Clock
+Dec 02 23:37:34.745698 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Workspaces
+Dec 02 23:37:35.001915 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=use module=Workspaces done=true
+Dec 02 23:37:35.003356 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=stop
+Dec 02 23:38:00.000275 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:38pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:38:00.000275 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:38pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:38:48.596010 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 02 23:38:55.332307 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Clock
+Dec 02 23:39:00.007189 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:39pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:39:00.007189 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:39pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:39:00.074863 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+Dec 02 23:39:00.938852 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Power
+Dec 02 23:39:01.370912 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+Dec 02 23:39:01.626873 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Clock
+Dec 02 23:39:01.994828 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+Dec 02 23:39:02.251682 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Power
+Dec 02 23:39:08.059032 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+Dec 02 23:39:08.460155 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=use module=StatusIcons done=true
+Dec 02 23:39:08.462202 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=stop
+Dec 02 23:39:35.717982 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 02 23:39:38.412826 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Clock
+Dec 02 23:39:40.188873 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=move module=Clock dir=1 outcome=SENT
+Dec 02 23:39:40.987432 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=move module=Clock dir=-1 outcome=SENT
+Dec 02 23:39:41.851373 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=move module=Clock dir=1 outcome=SENT
+Dec 02 23:39:46.060515 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=stop
+Dec 02 23:40:00.001763 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:40pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:40:00.001763 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:40pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:40:39.147412 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 02 23:40:46.717651 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=StatusIcons
+Dec 02 23:40:47.164323 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=focus module=Clock
+Dec 02 23:40:49.084318 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=move module=Clock dir=-1 outcome=SENT
+Dec 02 23:40:50.464347 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=stop
+Dec 02 23:41:00.000063 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:41pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:41:00.000063 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:41pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:41:10.567185 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 02 23:41:25.861661 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_BAR_KEYS state=stop
+Dec 02 23:42:00.000224 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:42pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:42:00.000224 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:42pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:43:00.000160 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:43pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:43:00.000160 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:43pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:44:00.000127 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:44pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:44:00.000127 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:44pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:45:00.000118 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:45pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:45:00.000118 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:45pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:46:00.000191 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:46pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:46:00.000191 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:46pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:47:00.000200 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:47pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:47:00.000200 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:47pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:48:00.000100 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:48pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:48:00.000100 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:48pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1
+Dec 02 23:49:00.000125 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:49pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=DP-2
+Dec 02 23:49:00.000125 gnosisos-x8664 gnos-ux-scene[1834648]: GNOS_UX_STATUS_RECEIPT source=clock clock=11:49pm clock_height=105 status=[lock(caps=false,num=true),audio(volume-high),network(wifi-3),bluetooth(bluetooth),power(profile-performance,error=false)] status_height=168 scene_output=HDMI-A-1

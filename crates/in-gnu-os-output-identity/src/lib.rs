@@ -103,6 +103,12 @@ pub struct BindingRecord {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RegistryAuditEvent {
+    /// First boot: the registry exists before any output was identified, so
+    /// the authorities that read it can start. Only ever revision 1.
+    RegistryInitialized {
+        revision: u64,
+        authority_reference: String,
+    },
     HubCreated {
         revision: u64,
         output_hub_id: DurableOutputHubId,
@@ -793,6 +799,16 @@ fn validate_document(document: &RegistryDocument) -> Result<(), RegistryError> {
             ));
         }
         match event {
+            RegistryAuditEvent::RegistryInitialized {
+                authority_reference,
+                ..
+            } => {
+                if authority_reference.trim().is_empty() || expected_revision != 1 {
+                    return Err(RegistryError::InvalidDocument(
+                        "registry initialization must be the first audited revision",
+                    ));
+                }
+            }
             RegistryAuditEvent::HubCreated {
                 output_hub_id,
                 authority_reference,
@@ -932,7 +948,8 @@ fn validate_document(document: &RegistryDocument) -> Result<(), RegistryError> {
 
 fn audit_revision(event: &RegistryAuditEvent) -> u64 {
     match event {
-        RegistryAuditEvent::HubCreated { revision, .. }
+        RegistryAuditEvent::RegistryInitialized { revision, .. }
+        | RegistryAuditEvent::HubCreated { revision, .. }
         | RegistryAuditEvent::Bound { revision, .. }
         | RegistryAuditEvent::Rebound { revision, .. }
         | RegistryAuditEvent::AmbiguityResolved { revision, .. }

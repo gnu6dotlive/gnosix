@@ -344,6 +344,33 @@ fn i18n_coverage_is_a_repository_hermetic_ci_gate() {
 }
 
 #[test]
+fn the_pidfd_profile_handshake_runs_only_on_the_host() {
+    // The CI runner's dbus-daemon carries no ProcessFD in its credentials, so
+    // pidfd caller authentication cannot be answered there (2026-12-02).
+    let check = checks::catalogue()
+        .into_iter()
+        .find(|check| check.name == "test-profile-handshake")
+        .expect("the check exists");
+    assert_eq!(check.class, CheckClass::HostNative);
+    assert!(
+        !checks::checks_for(Profile::Ci)
+            .iter()
+            .any(|check| check.name == "test-profile-handshake")
+    );
+    assert!(
+        checks::checks_for(Profile::Native)
+            .iter()
+            .any(|check| check.name == "test-profile-handshake")
+    );
+    // The hermetic package run still builds the gate; it only skips running it.
+    let ingress = checks::catalogue()
+        .into_iter()
+        .find(|check| check.name == "test-profile-ingress")
+        .expect("the check exists");
+    assert_eq!(ingress.class, CheckClass::RepositoryHermetic);
+}
+
+#[test]
 fn checks_that_need_libwayland_never_run_in_ci() {
     // The runner image has no libwayland (pkg-config `wayland-client`); a
     // check reaching it there fails (2026-10-20). It runs in `native` only.

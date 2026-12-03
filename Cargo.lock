@@ -3187,9 +3187,11 @@ dependencies = [
 name = "in-gnu-os-profile-service"
 version = "0.1.0"
 dependencies = [
+ "gnos-ux-profile-client",
  "in-gnu-os-caller-auth",
  "in-gnu-os-desktop-profiles",
  "in-gnu-os-output-identity",
+ "in-gnu-os-settings-read-model",
  "serde_json",
  "signal-hook",
  "uuid",

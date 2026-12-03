@@ -43,10 +43,11 @@ desktop for others yet.
 | Current-session multi-output routing | **PROVEN** | Output-local surfaces and topology add/remove/reattach for the current session; not physical-hardware identity. |
 | Durable logical output identity | **SOURCE-QUALIFIED** | Persistent logical identities with explicit association to session outputs. |
 | Profile store | **PROVEN** | The durable profile behind every setting, written through its authenticated authority. |
-| Default profile provisioning | **SOURCE-QUALIFIED** | First-boot provisioning of the ratified default Personal profile: idempotent, race-safe under concurrent callers, and crash-consistent across a kill between the candidate write and the atomic install. Not yet observed in a live session. |
+| Default profile provisioning | **SOURCE-QUALIFIED** | First-boot provisioning of the ratified default Personal profile: idempotent, race-safe under concurrent callers, and crash-consistent across a kill between the candidate write and the atomic install. On an empty machine the authority initializes an empty, audited identity registry and, until an output is identified, serves the deployed profile as the default. The first-boot handshake (the real authority binary on empty stores, pidfd-authenticated in both directions, read by the scene's client and projected into its preferences) is exercised on a private bus. Observed live on 2026-12-02: a release build was swapped into the author's session on empty stores, then restored. The scene read the first-booted profile through the authority, and four keyboard reorders committed four revisions. The same run found that the deployed authority provisioned empty preferences instead of the shipped seed. The seed is now compiled in; that fix has not been observed live. |
 | Typed workspace activation | **PROVEN** | Exact workspace activation through the authenticated scene caller. |
 | User-session lifecycle | **PROVEN** | UWSM/greetd session start and selected lazy-start activation. |
 | Accessibility mechanics | **SOURCE-QUALIFIED** | Keyboard traversal, focus and bounded AT-SPI naming on implemented surfaces; end-user screen-reader usability is not claimed. |
+| Keyboard on the Bar | **SOURCE-QUALIFIED** | BAR-02B: a signal gives the focused output's Bar the keyboard; arrows move between modules, Shift + arrows reorder them, Enter or Space uses a module as its click does (a module without an action refuses with a reason), and Escape, a press or 30 s give it back. Exercised on a real scene host in GPUI test windows. Exposed only under `--review-native-rail`. Observed live on 2026-12-02 with the author typing: the signal, the arrows, Enter on a module, Shift + arrows committed to the profile, and a second signal. Not observed live: the tray and active-window routes (neither module was laid out) and the 30 s release. |
 | `gnoshow` rendering substrate | **EXPERIMENTAL** | A rear-plane renderer; production integration is separate work. |
 
 ## Open obligations
@@ -54,7 +55,7 @@ desktop for others yet.
 - **Whole-product acceptance** (R19) is open: 26.11 is a public experimental release, not a stable desktop for others.
 - **The author's review** of the QUALIFIED surfaces above (MEGA-REVIEW-02); each moves to PROVEN when confirmed.
 - **End-user screen-reader usability** has not had its human review.
-- **Keyboard on the Bar** (focus, arrows, Enter) is designed, not built.
+- **Keyboard on the Bar** in the default product (outside `--review-native-rail`) awaits ratification. Its tray and active-window routes and its 30 s release have not been observed live.
 - **Mods**: third-party modules as confined processes are designed, not built; a threat model comes first.
 
 ## License

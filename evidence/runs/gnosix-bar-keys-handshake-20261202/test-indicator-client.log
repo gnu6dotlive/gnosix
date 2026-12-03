@@ -1,0 +1,16 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests src/lib.rs (/mnt/sandbox/builds/cargo/debug/deps/gnos_ux_indicator_client-e650bd780e2b4f84)
+
+running 9 tests
+test tests::an_empty_registry_presents_nothing ... ok
+test tests::a_vanished_publisher_is_forgotten ... ok
+test tests::a_change_that_breaks_the_contract_is_discarded_whole ... ok
+test tests::a_change_without_a_generation_is_discarded ... ok
+test tests::a_second_publisher_does_not_take_the_surface_from_the_one_talking ... ok
+test tests::a_newer_generation_is_applied ... ok
+test tests::unknown_states_are_refused ... ok
+test tests::an_older_generation_is_discarded ... ok
+test tests::publisher_id_is_the_suffix_of_the_well_known_name ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

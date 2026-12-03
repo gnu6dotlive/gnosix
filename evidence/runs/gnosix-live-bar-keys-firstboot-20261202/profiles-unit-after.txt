@@ -1,0 +1,2 @@
+ExecStart={ path=/home/tension_atoi/.local/lib/gnosix/in-gnu-os-profiled ; argv[]=/home/tension_atoi/.local/lib/gnosix/in-gnu-os-profiled --profile-directory ${GNOSIX_PROFILE_DIRECTORY} --identity-directory ${GNOSIX_IDENTITY_DIRECTORY} --profile-id ${GNOSIX_SELECTED_PROFILE_ID} ; ignore_errors=no ; start_time=[Wed 2026-12-02 22:15:55 EST] ; stop_time=[n/a] ; pid=1650800 ; code=(null) ; status=0/0 }
+EnvironmentFiles=/home/tension_atoi/.config/gnosix/profile-authority.env (ignore_errors=no)

@@ -15,8 +15,10 @@ November) with what is ready.
 - **A threat model** before mods: the authorities, D-Bus caller
   authentication, the keyboard, notifications on the lock screen, thumbnail
   capture.
-- **Keyboard on the Bar**: focus, arrows between modules, Enter to open,
-  moving a module from the keyboard.
+- **Keyboard on the Bar**: the BAR-02B engine exists (focus, arrows between
+  modules, Enter as the module's click, moving a module from the keyboard)
+  behind hermetic gates; exposing it outside `--review-native-rail` and
+  observing it in a live session remain to be ratified.
 - **One shape for the shell**: one signed distance field for the frame, the
   Bar, every extruded surface and the Deck.
 - **Mods**: third-party modules as confined processes that describe their

@@ -1,0 +1,6 @@
+    Checking in-gnu-os-caller-auth v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/in-gnu-os-caller-auth)
+    Checking gnosix-activation-protocol v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnosix-activation-protocol)
+    Checking gnos-ux-activation-client v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnos-ux-activation-client)
+    Checking gnos-ux-profile-client v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnos-ux-profile-client)
+    Checking gnos-ux-gpui v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnos-ux-gpui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.86s

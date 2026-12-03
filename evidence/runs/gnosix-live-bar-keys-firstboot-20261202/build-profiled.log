@@ -1,0 +1,50 @@
+   Compiling crossbeam-utils v0.8.23
+   Compiling fastrand v2.5.0
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling indexmap v2.14.2
+   Compiling rustix v1.1.5
+   Compiling serde_json v1.0.151
+   Compiling syn v3.0.6
+   Compiling syn v2.0.119
+   Compiling memchr v2.8.3
+   Compiling tracing-core v0.1.36
+   Compiling digest v0.10.7
+   Compiling uuid v1.26.1
+   Compiling sha2 v0.10.9
+   Compiling futures-lite v2.6.1
+   Compiling piper v0.2.5
+   Compiling concurrent-queue v2.5.0
+   Compiling async-channel v2.5.0
+   Compiling toml_edit v0.25.15+spec-1.1.0
+   Compiling async-executor v1.14.0
+   Compiling blocking v1.7.0
+   Compiling proc-macro-crate v3.5.0
+   Compiling enumflags2_derive v0.7.12
+   Compiling thiserror-impl v1.0.69
+   Compiling tracing-attributes v0.1.31
+   Compiling async-recursion v1.1.1
+   Compiling serde_derive v1.0.229
+   Compiling serde_repr v0.1.21
+   Compiling async-trait v0.1.92
+   Compiling tracing v0.1.44
+   Compiling thiserror v1.0.69
+   Compiling gnosix-desktop-model v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/gnosix-desktop-model)
+   Compiling polling v3.11.0
+   Compiling async-io v2.6.0
+   Compiling async-signal v0.2.14
+   Compiling async-process v2.5.0
+   Compiling zvariant_utils v4.2.0
+   Compiling enumflags2 v0.7.12
+   Compiling zcheapstr v1.1.0
+   Compiling in-gnu-os-output-identity v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/in-gnu-os-output-identity)
+   Compiling zvariant_derive v5.15.0
+   Compiling zvariant v5.15.0
+   Compiling in-gnu-os-output-identity-projection v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/in-gnu-os-output-identity-projection)
+   Compiling in-gnu-os-desktop-profiles v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/in-gnu-os-desktop-profiles)
+   Compiling zbus_names v4.3.4
+   Compiling zbus_macros v5.19.0
+   Compiling zbus v5.19.0
+   Compiling in-gnu-os-caller-auth v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/in-gnu-os-caller-auth)
+   Compiling in-gnu-os-profile-service v0.1.0 (/home/tension_atoi/Projects/gnosix/.claude/worktrees/bar-keys-handshake/crates/in-gnu-os-profile-service)
+    Finished `release` profile [optimized] target(s) in 16.72s
