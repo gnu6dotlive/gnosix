@@ -1,0 +1,23 @@
+Dec 03 06:14:10.000180 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:14:20.330230 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:16:06.071422 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:16:08.031675 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_picker open=true
+Dec 03 06:16:16.208793 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:16:25.424354 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_write state=Applied compositor=IN_GNU_OS_KEYBOARD outcome=applied layout=ca variant=fr-legacy options= prior_layout=ca prior_variant=fr prior_options=
+Dec 03 06:16:56.346077 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:16:57.858829 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_picker open=true
+Dec 03 06:17:06.353862 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:17:16.563440 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:17:26.567424 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:17:30.735790 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_write state=Applied compositor=IN_GNU_OS_KEYBOARD outcome=applied layout=fr variant=latin9_nodeadkeys options= prior_layout=ca prior_variant=fr-legacy prior_options=
+Dec 03 06:17:44.338299 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:17:45.633041 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_picker open=true
+Dec 03 06:17:54.385526 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:18:01.782156 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_write state=Applied compositor=IN_GNU_OS_KEYBOARD outcome=applied layout=ca variant= options= prior_layout=fr prior_variant=latin9_nodeadkeys prior_options=
+Dec 03 06:19:03.331857 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_read outcome=current
+Dec 03 06:19:05.042016 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_SETTINGS_LIVE keyboard_write state=Applied compositor=IN_GNU_OS_KEYBOARD outcome=no_preference
+Dec 03 06:20:03.985547 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 03 06:20:04.156472 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_BAR_KEYS state=use module=Workspaces done=true
+Dec 03 06:20:04.157855 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_BAR_KEYS state=stop
+Dec 03 06:20:16.215836 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_BAR_KEYS state=start module=Workspaces
+Dec 03 06:20:32.682932 gnosisos-x8664 gnos-ux-scene[2767264]: GNOS_UX_BAR_KEYS state=stop
