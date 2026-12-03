@@ -30,6 +30,33 @@ The selected activation lifecycle is lazy-start/session-resident and has been qu
 - Whole-product release acceptance and end-user accessibility review.
 - Live-session deployment of default personal-profile provisioning, and profile selection for ordinary daily use.
 - Broader Settings/provider mutation capabilities beyond individually admitted operations.
+
+## Keyboard-layout input (`compositor.input.keyboard`)
+
+- **State owner**: the durable preference is `in-gnu-os-desktop-profiles::KeyboardPreference`
+  (`DesktopPreferences::keyboard`, additive and optional; `None` means no durable override and is not a
+  request for a fallback layout). Malformed values cannot be constructed or decoded; nothing silently
+  substitutes `us`. Syntactic validity is not existence: validity against real `xkb` data is checked at
+  mutation time.
+- **Semantic contract**: `in-gnu-os-settings-core::keyboard_layout_setting_descriptor()`
+  (`input.keyboard.layout`, `SettingCategory::Input`, `SettingScope::User`, `ApplyStrategy::Immediate`,
+  `PrivilegeRequirement::Never`). It declares semantics; it does not claim mutation authority.
+- **Mutation authority**: `gnosix-hyprland::input_settings::KeyboardInputSettingsExecutor`. Exact
+  operation set: project exactly `input:kb_layout`, `input:kb_variant`, `input:kb_options` (three strings)
+  via one atomic `hl.config({input = {...}})`. It validates the name against `xkb` first
+  (`xkbcli compile-keymap --test`, fail closed if unavailable), snapshots prior live values in memory,
+  applies, then reads back and verifies; any step that cannot be observed is an error, never a silent
+  no-op. `restore` reissues the snapshot. No generic command execution, no shell, no other compositor
+  key, no persistent store, no daemon, no IPC.
+- **Caller trust boundary**: no ambient authority inside this type; the caller must already hold mutation
+  authority and supply an already-constructed preference. No caller authentication is added here.
+- **Freshness / replay**: prior values are snapshotted immediately before applying, in memory; no replay
+  protection beyond re-reading live state.
+- **Not yet admitted**: the executor is **not connected to any live session, unit, or transport**. It does
+  not disable, retire, or outvote any other writer. Until a single writer is enforced at runtime **and**
+  any previously external input-settings writer is neutralized, **no exclusive ownership of
+  `compositor.input.keyboard` is claimed**, and no "no other component can rewrite it" claim is made.
+  `docs/status/STATUS.md` continues to list any global keybinding/input producer backend as open.
 - Production `gnoshow` integration/control boundaries.
 - Any global keybinding/input producer backend beyond the currently qualified bounded observation/research scopes.
 - New external-control or cross-process transports unless explicitly ratified.
