@@ -1,0 +1,6 @@
+GNOS_UX_DECK_PANEL 1
+GNOS_UX_DECK_MODULE 2
+gnosix.settings 3
+GNOS_UX_DECK_REVEAL 1
+deck_form 4
+profiled deck_hides 5
