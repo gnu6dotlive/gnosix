@@ -73,6 +73,8 @@ mod tests {
         "Session",        // i18n
         "Visualiser",     // i18n
         "Dictation",      // i18n
+        "AppStack",       // i18n
+        "Settings",       // i18n
     ];
 
     /// The native modules' descriptions, for the catalogue (MODS-01B shows
@@ -86,6 +88,8 @@ mod tests {
         "The sound playing, as bars on the desktop.",     // i18n
         "The workspaces of the output; the workspace manager opens out of it.", // i18n
         "The microphone, and what it is hearing.",        // i18n
+        "Every application, searched and launched; its card in the Deck becomes the search field.", // i18n
+        "Opens Settings from the Deck.", // i18n
     ];
 
     #[test]

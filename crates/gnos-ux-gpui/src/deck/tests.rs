@@ -111,30 +111,55 @@ fn ignored_tags_never_make_an_appcard() {
 }
 
 #[test]
-fn the_layout_separates_pins_from_running_and_ends_with_the_control() {
+fn the_layout_separates_pins_from_running_and_ends_with_the_modules() {
+    use modules::DeckModuleId::{AppStack, Dictation, Settings};
     let (_, installed) = catalog("layout");
     let pins = vec!["alpha-notes.desktop".to_owned()];
     let cards = deck_cards(&pins, &installed, &[window(1, "x")], |_| None, |_| false);
     let layout = deck_layout(&cards, 100.0, 700.0);
     assert_eq!(layout.cards.len(), 2);
-    assert_eq!(layout.separators.len(), 2, "pins | running | control");
+    assert_eq!(layout.separators.len(), 2, "pins | running | modules");
     assert_eq!(layout.cards[0].x, 100.0 + PAD);
     assert!(layout.separators[0].x > layout.cards[0].x + CARD);
     assert!(layout.cards[1].x > layout.separators[0].x);
-    assert!(layout.control.x > layout.cards[1].x + CARD);
+    // DECK-MOD-01: the default row of modules follows the appcards, each a
+    // card of the appcards' own size, one gap apart.
+    let order: Vec<_> = layout.modules.iter().map(|(m, _)| *m).collect();
+    assert_eq!(order, vec![Dictation, Settings, AppStack]);
+    let mut previous_end = layout.separators[1].x + SEPARATOR;
+    for (_, card) in &layout.modules {
+        assert_eq!((card.width, card.height), (CARD, CARD));
+        assert_eq!(card.y, layout.cards[0].y, "on the appcards' row");
+        assert_eq!(card.x, previous_end + GAP);
+        previous_end = card.x + CARD;
+    }
+    assert_eq!(layout.module(AppStack), Some(layout.control));
     assert_eq!(
-        layout.control.x + CONTROL + PAD,
+        layout.control.x + CARD + PAD,
         layout.deck.x + layout.deck.width,
-        "the Deck ends one pad after the control"
+        "the Deck ends one pad after its last module"
     );
     assert_eq!(layout.deck.height, HEIGHT);
-    // DICTATION-01: the microphone stands just before the control.
-    assert!(layout.dictation.x > layout.cards[1].x + CARD);
-    assert_eq!(layout.dictation.x + DICTATION_SLOT + GAP, layout.control.x);
-    // No cards: the microphone and the control, no separator.
+    // No cards: the modules alone, no separator.
     let alone = deck_layout(&[], 0.0, 0.0);
     assert!(alone.separators.is_empty());
-    assert_eq!(alone.deck.width, 2.0 * PAD + DICTATION_SLOT + GAP + CONTROL);
+    assert_eq!(alone.deck.width, 2.0 * PAD + 3.0 * CARD + 2.0 * GAP);
+}
+
+#[test]
+fn the_row_follows_the_pinned_modules_and_their_order() {
+    use modules::DeckModuleId::{AppStack, Dictation, Settings};
+    // The microphone unpinned, the AppStack moved before Settings.
+    let spacing = DeckSpacing {
+        modules: Some(vec![AppStack, Settings]),
+        ..Default::default()
+    };
+    let layout = deck_layout_spaced(&[], &spacing, 0.0, 0.0);
+    let order: Vec<_> = layout.modules.iter().map(|(m, _)| *m).collect();
+    assert_eq!(order, vec![AppStack, Settings]);
+    assert_eq!(layout.module(Dictation), None);
+    assert_eq!(layout.control.x, PAD, "the AppStack's card comes first");
+    assert_eq!(layout.deck.width, 2.0 * PAD + 2.0 * CARD + GAP);
 }
 
 #[test]
@@ -149,11 +174,32 @@ fn pins_round_trip_and_a_malformed_file_is_refused() {
     );
     let pins = DeckPins {
         pinned: vec!["a.desktop".into(), "b.desktop".into()],
+        modules: modules::DeckModules::default()
+            .unpin(modules::DeckModuleId::Dictation)
+            .unwrap(),
     };
     pins.save(&path).unwrap();
     assert_eq!(DeckPins::load(&path).unwrap(), pins);
+    // A store written before modules existed: its pins, the default row.
+    std::fs::write(
+        &path,
+        "{\"schema\":\"gnosix.deck.v1\",\"pinned\":[\"a.desktop\"]}",
+    )
+    .unwrap();
+    let old = DeckPins::load(&path).unwrap();
+    assert_eq!(old.pinned, vec!["a.desktop".to_owned()]);
+    assert_eq!(old.modules, modules::DeckModules::default());
     std::fs::write(&path, "{\"schema\":\"other\",\"pinned\":[]}").unwrap();
     assert!(DeckPins::load(&path).is_err());
+    std::fs::write(
+        &path,
+        "{\"schema\":\"gnosix.deck.v1\",\"pinned\":[],\"modules\":\"x\"}",
+    )
+    .unwrap();
+    assert!(
+        DeckPins::load(&path).is_err(),
+        "malformed modules are refused"
+    );
 }
 
 #[test]

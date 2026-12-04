@@ -64,7 +64,7 @@ impl SceneHost {
         if self
             .deck_shape
             .as_ref()
-            .is_some_and(|deck| deck.card_at(x, y).is_some())
+            .is_some_and(|deck| deck.card_at(x, y).is_some() || deck.module_at(x, y).is_some())
         {
             return Affordance::Press;
         }

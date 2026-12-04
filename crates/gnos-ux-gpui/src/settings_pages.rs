@@ -1693,6 +1693,7 @@ fn plugin_lines(registry: &'static gnos_modules::Registry) -> Vec<SettingsLine> 
         gnos_modules::Place::Bar => t("Bar"),
         gnos_modules::Place::WorkspaceManager => t("Workspace manager"),
         gnos_modules::Place::Desktop => t("Desktop"),
+        gnos_modules::Place::Deck => t("Deck"),
     };
     let not_run = |r: &gnos_modules::Refusal| match r {
         gnos_modules::Refusal::NotNative => {
@@ -2194,6 +2195,7 @@ fn module_catalogue(layout: &BarModuleLayout, writable: bool) -> Vec<SettingsLin
         gnos_modules::Place::Bar => t("Bar"),
         gnos_modules::Place::WorkspaceManager => t("Workspace manager"),
         gnos_modules::Place::Desktop => t("Desktop"),
+        gnos_modules::Place::Deck => t("Deck"),
     };
     let line = |m: BarModule, place: String| {
         let man = manifest(m)?;

@@ -1,0 +1,12 @@
+schema = "gnosix.module.v1"
+id = "gnosix.settings"
+name = "Settings"
+description = "Opens Settings from the Deck."
+icon = "settings"
+version = "1.0.0"
+places = ["deck"]
+needs = []
+
+[provider]
+kind = "native"
+entry = "settings"

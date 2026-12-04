@@ -470,3 +470,51 @@ fn tabs_show_a_category_and_chips_ask_for_a_mode() {
     let chip = f.chips.iter().find(|(_, _, _, active)| *active).unwrap();
     assert_eq!(chip.1, "Name");
 }
+
+// DECK-MOD-01: the Deck row folded into the open AppStack.
+
+#[test]
+fn folded_the_appstack_card_is_the_field_and_the_other_modules_keep_their_side() {
+    use crate::deck::modules::DeckModuleId::{AppStack, Dictation, Settings};
+    use crate::deck::wave::{WaveInput, deck_shape_spaced};
+    // The AppStack between the microphone and Settings.
+    let spacing = crate::deck::DeckSpacing {
+        modules: Some(vec![Dictation, AppStack, Settings]),
+        ..Default::default()
+    };
+    let rest = crate::deck::deck_layout_spaced(&[], &spacing, 400.0, 700.0);
+    let mut g = geometry(true);
+    g.rest = rest.deck;
+    g.rest_control = rest.control;
+    let mut host = StackHost::new();
+    host.set_geometry(g);
+    host.set_rows(rows(10), "");
+    host.open();
+    settle(&mut host);
+    let frame = host.frame().unwrap();
+    let mut shape = deck_shape_spaced(
+        &[],
+        &spacing,
+        400.0,
+        700.0,
+        true,
+        (0.0, 4000.0),
+        &WaveInput::default(),
+    );
+    fold_deck(&mut shape, &frame);
+
+    let mic = shape.module(Dictation).unwrap();
+    let field = shape.module(AppStack).unwrap();
+    let settings = shape.module(Settings).unwrap();
+    assert_eq!(field, frame.control);
+    assert_eq!(shape.control, frame.control);
+    // The microphone stays before the field, Settings after it, a gap
+    // apart, inside the row: nothing stands in the search field.
+    assert!((mic.x + mic.width + crate::deck::GAP - field.x).abs() < 1e-3);
+    assert!((field.x + field.width + crate::deck::GAP - settings.x).abs() < 1e-3);
+    assert!(mic.x >= frame.row.x + crate::deck::PAD - 1e-3);
+    assert!(
+        (settings.x + settings.width + crate::deck::PAD - (frame.row.x + frame.row.width)).abs()
+            < 1e-3
+    );
+}

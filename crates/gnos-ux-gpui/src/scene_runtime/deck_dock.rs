@@ -216,8 +216,59 @@ impl SceneHost {
                     .children(rows),
             );
         }
+        // DECK-MOD-01: the modules' cards, in the appcards' environment: the
+        // same tile, sized by the same wave. The AppStack's card gives way
+        // to the search field while the AppStack is out; the microphone's
+        // glyph is painted by the dictation element standing on its card.
+        let stack_out = self.stack.is_visible();
+        let settings_open = self.settings.is_open();
+        for (module, rect) in &shape.modules {
+            use crate::deck::modules::DeckModuleId;
+            if *module == DeckModuleId::AppStack && stack_out {
+                continue;
+            }
+            let scale = rect.width / crate::deck::CARD;
+            let tile = ICON * scale;
+            let active = match module {
+                DeckModuleId::Settings => settings_open,
+                DeckModuleId::AppStack | DeckModuleId::Dictation => false,
+            };
+            let glyph = (*module != DeckModuleId::Dictation).then(|| {
+                crate::icons::icon(
+                    module.icon(),
+                    20.0 * scale,
+                    if active {
+                        COLOR_PRIMARY
+                    } else {
+                        COLOR_ON_SURFACE
+                    },
+                )
+            });
+            dock = dock.child(
+                div()
+                    .absolute()
+                    .left(px(rect.x - origin.0))
+                    .top(px(rect.y - origin.1))
+                    .w(px(rect.width))
+                    .h(px(rect.height))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .w(px(tile))
+                            .h(px(tile))
+                            .rounded(px(10.0 * scale))
+                            .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .children(glyph),
+                    ),
+            );
+        }
         let control = shape.control;
-        let affordance = if self.stack.is_visible() {
+        let affordance = if stack_out {
             let search: gpui::AnyView = self.appstack_search.clone().into();
             Some(
                 div()
@@ -232,7 +283,10 @@ impl SceneHost {
                     .into_any_element(),
             )
         } else {
-            affordance
+            // DECK-MOD-01: at rest the AppStack is a module card, painted
+            // with the other modules above, not the labelled button.
+            let _ = affordance;
+            None
         };
         dock.when_some(affordance, |dock, affordance| {
             dock.child(
@@ -435,7 +489,12 @@ impl SceneHost {
     /// DECK-01A: `GNOS_UX_DECK` when the Deck's geometry or appcards change.
     #[cfg(feature = "component-lab")]
     pub(super) fn report_deck(&mut self, deck: GeometryRect) {
-        let layout = crate::deck::deck_layout(&self.deck_cards, deck.left(), deck.top());
+        let spacing = crate::deck::DeckSpacing {
+            modules: Some(self.deck_pins.modules.order().to_vec()),
+            ..Default::default()
+        };
+        let layout =
+            crate::deck::deck_layout_spaced(&self.deck_cards, &spacing, deck.left(), deck.top());
         let r = |r: &blobin_ui_core::layout::Rect| {
             format!("[{:.1},{:.1},{:.1},{:.1}]", r.x, r.y, r.width, r.height)
         };
@@ -455,8 +514,14 @@ impl SceneHost {
             })
             .collect::<Vec<_>>()
             .join(";");
+        let modules = layout
+            .modules
+            .iter()
+            .map(|(module, rect)| format!("{{{} rect={}}}", module.manifest_id(), r(rect)))
+            .collect::<Vec<_>>()
+            .join(";");
         let line = format!(
-            "GNOS_UX_DECK deck={} control={} separators={} cards=[{cards}]",
+            "GNOS_UX_DECK deck={} control={} separators={} cards=[{cards}] modules=[{modules}]",
             r(&layout.deck),
             r(&layout.control),
             layout.separators.len()

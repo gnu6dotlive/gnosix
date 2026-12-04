@@ -28,10 +28,14 @@ pub(super) struct DeckPress {
 impl SceneHost {
     /// The row's spacing while a drag reshapes it.
     pub(super) fn deck_spacing(&self) -> DeckSpacing {
-        self.deck_drag
+        let mut spacing = self
+            .deck_drag
             .as_ref()
             .map(|drag| drag.spacing(&self.deck_cards))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // DECK-MOD-01: the row's modules, as pinned.
+        spacing.modules = Some(self.deck_pins.modules.order().to_vec());
+        spacing
     }
 
     /// The sheet's rows where they stand this frame, and its clip.
@@ -423,7 +427,10 @@ impl SceneHost {
         } else if !self.deck_pins_writable {
             "REFUSED detail=store_unreadable".to_owned()
         } else if let Some(path) = crate::deck::DeckPins::default_path() {
-            let next = crate::deck::DeckPins { pinned: pins };
+            let next = crate::deck::DeckPins {
+                pinned: pins,
+                modules: self.deck_pins.modules.clone(),
+            };
             match next.save(&path) {
                 Ok(()) => {
                     self.deck_pins = next;
@@ -438,6 +445,32 @@ impl SceneHost {
             "GNOS_UX_DECK_PIN op={op} key={key} outcome={outcome} pins=[{}]",
             self.deck_pins.pinned.join(";")
         );
+    }
+
+    /// DECK-MOD-01: a click on a module's card.
+    fn deck_module_activate(
+        &mut self,
+        module: crate::deck::modules::DeckModuleId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::deck::modules::DeckModuleId;
+        println!(
+            "GNOS_UX_DECK_MODULE module={} op=activate",
+            module.manifest_id()
+        );
+        match module {
+            DeckModuleId::AppStack => {
+                let outcome = self.stack.toggle();
+                self.apply_stack_outcome(outcome, window, cx);
+            }
+            DeckModuleId::Settings => {
+                self.attention_toggle(crate::attention::Attendant::Settings, cx);
+            }
+            // HANDY-03 gives the microphone its action (the dictation
+            // toggle); until then its card only shows the published state.
+            DeckModuleId::Dictation => {}
+        }
     }
 
     /// Primary press. Returns whether the Deck took it.
@@ -462,6 +495,12 @@ impl SceneHost {
         let Some(shape) = &self.deck_shape else {
             return false;
         };
+        // DECK-MOD-01: a module's card is its own button.
+        if let Some(module) = shape.module_at(x, y) {
+            self.deck_module_press = Some(module);
+            self.close_deck_sheet("press", cx);
+            return true;
+        }
         let Some(index) = shape.card_at(x, y) else {
             self.close_deck_sheet("press", cx);
             return false;
@@ -498,6 +537,16 @@ impl SceneHost {
                 .and_then(|(rows, _, clip)| row_at(&rows, clip, x, y));
             if let Some(index) = self.deck_sheet.release(row) {
                 self.run_sheet_item(index, window, cx);
+            }
+            return true;
+        }
+        if let Some(pressed) = self.deck_module_press.take() {
+            let released = self
+                .deck_shape
+                .as_ref()
+                .and_then(|shape| shape.module_at(x, y));
+            if released == Some(pressed) {
+                self.deck_module_activate(pressed, window, cx);
             }
             return true;
         }

@@ -180,6 +180,10 @@ pub struct DeckShape {
     pub cards: Vec<Rect>,
     pub scales: Vec<f32>,
     pub separators: Vec<Rect>,
+    /// DECK-MOD-01: the modules' cards as the wave sizes them, in row order.
+    pub modules: Vec<(super::modules::DeckModuleId, Rect)>,
+    /// The AppStack module's card (the stretched search field while the
+    /// AppStack is out).
     pub control: Rect,
     /// The envelope, in scene coordinates.
     pub outline: Vec<HullCommand>,
@@ -203,6 +207,23 @@ impl DeckShape {
             .position(|r| x >= r.x - GAP / 2.0 && x < r.x + r.width + GAP / 2.0)
     }
 
+    /// DECK-MOD-01: the module whose card holds the point, by the same rule
+    /// as `card_at`.
+    pub fn module_at(&self, x: f32, y: f32) -> Option<super::modules::DeckModuleId> {
+        if !self.bounds.contains(x, y) {
+            return None;
+        }
+        self.modules
+            .iter()
+            .find(|(_, r)| x >= r.x - GAP / 2.0 && x < r.x + r.width + GAP / 2.0)
+            .map(|(module, _)| *module)
+    }
+
+    /// A module's card this frame, when it is pinned.
+    pub fn module(&self, id: super::modules::DeckModuleId) -> Option<Rect> {
+        self.modules.iter().find(|(m, _)| *m == id).map(|(_, r)| *r)
+    }
+
     /// The same shape moved by `dy` (BAR-01C: a Deck sliding into its edge
     /// and out of the new one).
     pub fn translated(mut self, dy: f32) -> Self {
@@ -210,6 +231,7 @@ impl DeckShape {
         mv(&mut self.base);
         mv(&mut self.control);
         mv(&mut self.bounds);
+        self.modules.iter_mut().for_each(|(_, rect)| mv(rect));
         self.cards.iter_mut().for_each(mv);
         self.separators.iter_mut().for_each(mv);
         self.gaps.iter_mut().for_each(mv);
@@ -299,7 +321,8 @@ pub fn deck_shape_spaced(
             .iter()
             .zip(&rest)
             .map(|(slot, (x, w))| match slot {
-                Slot::Card(_) | Slot::Gap => {
+                // DECK-MOD-01: a module's card rides the wave like an appcard.
+                Slot::Card(_) | Slot::Gap | Slot::Module(_) => {
                     1.0 + (tuning.magnify - 1.0) * amount * tuning.bell(x + w / 2.0 - wave.pointer)
                 }
                 _ => 1.0,
@@ -375,6 +398,7 @@ pub fn deck_shape_spaced(
     let mut gaps = Vec::new();
     let mut separators = Vec::new();
     let mut control = Rect::new(0.0, 0.0, 0.0, 0.0);
+    let mut modules = Vec::new();
     for (i, slot) in slots.iter().enumerate() {
         let x = left + grown[i];
         match slot {
@@ -393,8 +417,14 @@ pub fn deck_shape_spaced(
                 super::SEPARATOR,
                 CARD * 0.6,
             )),
-            Slot::Dictation => {}
-            Slot::Control => control = Rect::new(x, top + PAD, super::CONTROL, CARD),
+            Slot::Module(module) => {
+                let size = CARD * scales[i] * presence[i];
+                let card = flip_rect(Rect::new(x, bottom - PAD - size, size, size));
+                if *module == super::modules::DeckModuleId::AppStack {
+                    control = card;
+                }
+                modules.push((*module, card));
+            }
         }
     }
 
@@ -502,6 +532,7 @@ pub fn deck_shape_spaced(
         cards: shape_cards,
         scales: card_scales,
         separators,
+        modules,
         control,
         outline,
         bounds,

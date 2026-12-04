@@ -4,7 +4,7 @@ name = "Dictation"
 description = "The microphone, and what it is hearing."
 icon = "microphone"
 version = "1.0.0"
-places = ["desktop"]
+places = ["deck", "desktop"]
 needs = ["indicators"]
 
 [provider]
