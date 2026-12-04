@@ -21,11 +21,11 @@ use std::fmt;
 
 pub use in_gnu_os_desktop_profiles::{
     BarDensityPercent, BarEdgePreference, BarModule, BarModuleLayout, BarModulePlace,
-    BarPreferenceOverrides, BarThickness, ClockFormat, DeckMagnifyPercent, DeckPinError, DeckPinId,
-    DeckPinList, DeckReachTenths, DeckShoulderPx, DeckTuning, DesktopAnchorEdge, DesktopAnchorMode,
-    DesktopAnchorOffset, DesktopFraction, DesktopModuleAnchor, DesktopModuleLayout,
-    DesktopModulePlace, MotionTempoPercent, StatusIconSet, TitleMaxWidth, WorkspaceDisplayCount,
-    WorkspaceDisplayCountError, WorkspaceDisplayMode,
+    BarPreferenceOverrides, BarThickness, ClockFormat, DeckForm, DeckMagnifyPercent, DeckPinError,
+    DeckPinId, DeckPinList, DeckReachTenths, DeckShoulderPx, DeckTuning, DesktopAnchorEdge,
+    DesktopAnchorMode, DesktopAnchorOffset, DesktopFraction, DesktopModuleAnchor,
+    DesktopModuleLayout, DesktopModulePlace, MotionTempoPercent, StatusIconSet, TitleMaxWidth,
+    WorkspaceDisplayCount, WorkspaceDisplayCountError, WorkspaceDisplayMode,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

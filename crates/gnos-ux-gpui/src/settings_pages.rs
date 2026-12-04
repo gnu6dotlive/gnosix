@@ -15,7 +15,7 @@ use gnos_bluetooth::BluetoothSnapshot;
 use gnos_i18n::{t, tf};
 use gnos_network::NetworkSnapshot;
 use gnos_power::PowerSnapshot;
-use in_gnu_os_settings_read_model::{BarModule, BarModuleLayout, BarPreferenceOverrides};
+use in_gnu_os_settings_read_model::{BarModule, BarModuleLayout, BarPreferenceOverrides, DeckForm};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PageId {
@@ -167,6 +167,10 @@ pub enum SettingsAction {
     /// BAR-03A: whether a Bar shown on hover reserves its space.
     CycleRevealReserves,
     CycleTrayCompact,
+    /// BAR-04B: whether the Deck hides until the pointer reaches its edge.
+    CycleDeckHides,
+    /// DECK-FORM-01: the Deck's form.
+    CycleDeckForm,
     CycleWorkspaceDisplay,
     WorkspaceCountDown,
     WorkspaceCountUp,
@@ -460,6 +464,8 @@ impl SettingsAction {
             Self::CycleShowOnHover => "show_on_hover".into(),
             Self::CycleRevealReserves => "reveal_reserves".into(),
             Self::CycleTrayCompact => "tray_compact".into(),
+            Self::CycleDeckHides => "deck_hides".into(),
+            Self::CycleDeckForm => "deck_form".into(),
             Self::CycleWorkspaceDisplay => "workspace_display".into(),
             Self::WorkspaceCountDown => "workspace_count_down".into(),
             Self::WorkspaceCountUp => "workspace_count_up".into(),
@@ -523,6 +529,14 @@ pub fn bar_edit(
             next.reveal_reserves = cycle_bool(current.reveal_reserves)
         }
         SettingsAction::CycleTrayCompact => next.tray_compact = cycle_bool(current.tray_compact),
+        SettingsAction::CycleDeckHides => next.deck_hides = cycle_bool(current.deck_hides),
+        SettingsAction::CycleDeckForm => {
+            next.deck_form = match current.deck_form {
+                None => Some(DeckForm::Apart),
+                Some(DeckForm::Apart) => Some(DeckForm::Fused),
+                Some(DeckForm::Fused) => None,
+            }
+        }
         SettingsAction::CycleWorkspaceDisplay => {
             next.workspace_display = match current.workspace_display {
                 None => Some(WorkspaceDisplayMode::Shapes),
@@ -2242,7 +2256,38 @@ fn deck_lines(o: &BarPreferenceOverrides, writable: bool) -> Vec<SettingsLine> {
             )
         },
     );
+    let hides = if writable {
+        SettingsLine::Choice {
+            label: t("Hide until the pointer reaches its edge").into(),
+            value: on_off(o.deck_hides),
+            action: SettingsAction::CycleDeckHides,
+        }
+    } else {
+        SettingsLine::Value {
+            label: t("Hide until the pointer reaches its edge").into(),
+            value: on_off(o.deck_hides),
+        }
+    };
+    let form_value: String = match o.deck_form {
+        None => t("Default").into(),
+        Some(DeckForm::Fused) => t("One material with the frame").into(),
+        Some(DeckForm::Apart) => t("A separate shape").into(),
+    };
+    let form = if writable {
+        SettingsLine::Choice {
+            label: t("Deck form").into(),
+            value: form_value,
+            action: SettingsAction::CycleDeckForm,
+        }
+    } else {
+        SettingsLine::Value {
+            label: t("Deck form").into(),
+            value: form_value,
+        }
+    };
     vec![
+        hides,
+        form,
         bounded_line(t("Peak"), tempo(m), ShellStep::DeckMagnify, writable),
         bounded_line(
             t("Reach"),
@@ -2705,6 +2750,55 @@ mod tests {
                 .count(),
             4
         );
+        // BAR-04B: whether the Deck hides comes first, as a choice.
+        assert_eq!(
+            lines[1],
+            SettingsLine::Choice {
+                label: "Hide until the pointer reaches its edge".into(),
+                value: "Default".into(),
+                action: SettingsAction::CycleDeckHides,
+            }
+        );
+    }
+
+    #[test]
+    fn the_deck_hides_steps_through_on_off_and_default() {
+        let step = |action, from: &BarPreferenceOverrides| match bar_edit(action, None, from) {
+            Some(BarEdit::Overrides(next)) => Some(next),
+            _ => None,
+        };
+        let none = BarPreferenceOverrides::default();
+        let on = step(SettingsAction::CycleDeckHides, &none).unwrap();
+        assert_eq!(on.deck_hides, Some(true));
+        let off = step(SettingsAction::CycleDeckHides, &on).unwrap();
+        assert_eq!(off.deck_hides, Some(false));
+        assert_eq!(
+            step(SettingsAction::CycleDeckHides, &off)
+                .unwrap()
+                .deck_hides,
+            None
+        );
+        assert_eq!(SettingsAction::CycleDeckHides.slug(), "deck_hides");
+    }
+
+    #[test]
+    fn the_decks_form_steps_through_apart_fused_and_default() {
+        let step = |action, from: &BarPreferenceOverrides| match bar_edit(action, None, from) {
+            Some(BarEdit::Overrides(next)) => Some(next),
+            _ => None,
+        };
+        let none = BarPreferenceOverrides::default();
+        let apart = step(SettingsAction::CycleDeckForm, &none).unwrap();
+        assert_eq!(apart.deck_form, Some(DeckForm::Apart));
+        let fused = step(SettingsAction::CycleDeckForm, &apart).unwrap();
+        assert_eq!(fused.deck_form, Some(DeckForm::Fused));
+        assert_eq!(
+            step(SettingsAction::CycleDeckForm, &fused)
+                .unwrap()
+                .deck_form,
+            None
+        );
+        assert_eq!(SettingsAction::CycleDeckForm.slug(), "deck_form");
     }
 
     #[test]

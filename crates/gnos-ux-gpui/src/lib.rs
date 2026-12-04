@@ -31,6 +31,7 @@ pub mod product_bar_settings;
 pub mod product_clock;
 #[cfg(feature = "r13-production-client")]
 pub mod product_controller;
+pub mod product_deck_reveal;
 pub mod product_design;
 pub mod product_diagnostics;
 pub mod product_display_restore;

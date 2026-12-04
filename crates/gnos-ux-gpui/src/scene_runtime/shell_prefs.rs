@@ -159,8 +159,9 @@ impl SceneHost {
         if deck_right <= panel_left || deck_left >= panel_right {
             return 0.0;
         }
-        // The Deck stands 16 px off its edge (TOPO-01C2b).
-        let deck_reach = 16.0 + crate::deck::HEIGHT;
+        // The Deck stands 16 px off its edge (TOPO-01C2b), or on the frame
+        // (DECK-FORM-01).
+        let deck_reach = self.deck_edge_gap() + crate::deck::HEIGHT;
         deck_reach - border + gap
     }
 

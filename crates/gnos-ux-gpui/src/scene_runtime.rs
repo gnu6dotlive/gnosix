@@ -73,6 +73,10 @@ mod dashboard;
 #[cfg(feature = "component-lab")]
 mod deck_actions;
 #[cfg(feature = "component-lab")]
+mod deck_form;
+#[cfg(feature = "component-lab")]
+mod deck_reveal;
+#[cfg(feature = "component-lab")]
 mod desktop;
 #[cfg(feature = "component-lab")]
 mod launch_feedback;
@@ -383,6 +387,18 @@ struct SceneHost {
     deck_drag: Option<crate::deck::drag::DeckDrag>,
     #[cfg(feature = "component-lab")]
     deck_last_pointer: Option<(f32, f32)>,
+    /// BAR-04B: how far the Deck has slid out (0 shown, 1 hidden), where it
+    /// is going, what waits for its delay, and the pointer it answers.
+    #[cfg(feature = "component-lab")]
+    deck_hide: f32,
+    #[cfg(feature = "component-lab")]
+    deck_hide_target: bool,
+    #[cfg(feature = "component-lab")]
+    deck_hide_pending: Option<bool>,
+    #[cfg(feature = "component-lab")]
+    deck_hide_tick: Option<Instant>,
+    #[cfg(feature = "component-lab")]
+    deck_hover_pointer: Option<(f32, f32)>,
     #[cfg(feature = "component-lab")]
     deck_drag_reported: Option<String>,
     /// BAR-01B: the route of the travel in progress (for the conveyor), the
@@ -1571,6 +1587,16 @@ connectivity={} checked={} overlay={} scene_output={}",
             #[cfg(feature = "component-lab")]
             deck_last_pointer: None,
             #[cfg(feature = "component-lab")]
+            deck_hide: 0.0,
+            #[cfg(feature = "component-lab")]
+            deck_hide_target: false,
+            #[cfg(feature = "component-lab")]
+            deck_hide_pending: None,
+            #[cfg(feature = "component-lab")]
+            deck_hide_tick: None,
+            #[cfg(feature = "component-lab")]
+            deck_hover_pointer: None,
+            #[cfg(feature = "component-lab")]
             deck_drag_reported: None,
             #[cfg(feature = "component-lab")]
             bar_travel_route: None,
@@ -2478,7 +2504,8 @@ impl Render for SceneHost {
                 );
                 let free = viewport.width - inset_left - inset_right;
                 let left = inset_left + ((free - width) / 2.0).max(0.0);
-                let bottom = layout.dock.bottom();
+                // DECK-FORM-01: one material with the frame rests on it.
+                let bottom = viewport.height - self.deck_edge_gap();
                 // DECK-01B: the wave widens the Deck about the pointer; the
                 // Dock envelope takes the widened base.
                 self.deck_rest_left = left;
@@ -2520,7 +2547,10 @@ impl Render for SceneHost {
                 let dock = layout.dock;
                 // The nominal Dock stands 16 px above the output's bottom
                 // edge (`ProductLayout::resolve`); its mirror hangs 16 px
-                // below the top edge.
+                // below the top edge (on the frame, DECK-FORM-01).
+                #[cfg(feature = "component-lab")]
+                let top = self.deck_edge_gap();
+                #[cfg(not(feature = "component-lab"))]
                 let top = 16.0;
                 let moved = GeometryRect::try_new(
                     dock.left(),
@@ -2531,7 +2561,7 @@ impl Render for SceneHost {
                 );
                 let safe = GeometryRect::try_new(
                     16.0,
-                    16.0,
+                    top.min(16.0),
                     viewport.width - 16.0,
                     viewport.height - crate::rail_topology::rail_width() - 16.0,
                     0.0,
@@ -2724,7 +2754,7 @@ impl Render for SceneHost {
                 if let Some(relocation) = &relocation
                     && !dock_on_top
                 {
-                    let rest_top = viewport.height - 16.0 - crate::deck::HEIGHT;
+                    let rest_top = viewport.height - self.deck_edge_gap() - crate::deck::HEIGHT;
                     let lifted = shape.base.y;
                     let b = relocation.clearance();
                     let top = rest_top + (lifted - rest_top) * b;
@@ -2746,6 +2776,20 @@ impl Render for SceneHost {
                         };
                         shape = shape.translated(dy);
                     }
+                }
+                // BAR-04B: a hidden Deck slides out through its own edge.
+                let wants_hidden = self.deck_wants_hidden(viewport, dock_on_top);
+                self.request_deck_hidden(wants_hidden, "frame", cx);
+                if self.deck_hide > 0.0 {
+                    let b = shape.bounds;
+                    shape = shape.translated(crate::product_deck_reveal::slide_offset(
+                        self.deck_hide,
+                        b.y,
+                        b.height,
+                        viewport.height,
+                        dock_on_top,
+                        bar_travel::DECK_CLEARANCE,
+                    ));
                 }
                 self.deck_shape = Some(shape);
                 self.report_deck_drag();
@@ -2976,6 +3020,9 @@ impl Render for SceneHost {
                 .is_some_and(|r| r.of(|side| side == crate::rail_topology::RailSide::Bottom) > 0.0);
             #[cfg(not(feature = "component-lab"))]
             let deck_relocating = false;
+            // BAR-04B: a hidden (or hiding) Deck leaves its place too.
+            #[cfg(feature = "component-lab")]
+            let deck_relocating = deck_relocating || self.deck_hide > 0.0;
             let dock_region = layout.dock;
             #[allow(unused_mut)]
             let mut input_regions = frame
@@ -2999,6 +3046,14 @@ impl Render for SceneHost {
                         && (region.top() - dock_region.top()).abs() < 1.0
                         && (region.width() - dock_region.width()).abs() < 1.0
                 }) && !deck_relocating;
+            }
+            // BAR-04B: the hidden Deck listens on its edge.
+            #[cfg(feature = "component-lab")]
+            if self.review_native_rail {
+                let on_top = self.rail_side() == crate::rail_topology::RailSide::Bottom;
+                if let Some(strip) = self.deck_reveal_strip(viewport, on_top) {
+                    input_regions.push(strip);
+                }
             }
             #[cfg(feature = "component-lab")]
             if self.review_native_rail {
@@ -3381,6 +3436,9 @@ impl Render for SceneHost {
             // one shape (not while the Bar travels: its arms are painted on
             // the bare frame). A surface with its own opacity stays out and
             // paints its own hull.
+            // DECK-FORM-01: one material with the frame.
+            #[cfg(feature = "component-lab")]
+            let deck_fused = self.deck_fused();
             #[cfg(feature = "component-lab")]
             let field_shape = if self.review_native_rail
                 && !transition_active
@@ -3433,6 +3491,15 @@ impl Render for SceneHost {
                     .filter(|p| p.width > 0.5 && p.height > 0.5)
                     .map(|p| crate::shell_field_paint::member_flush(edges(p), hole)),
                 );
+                // DECK-FORM-01: a Deck of one material with the frame is the
+                // field's too.
+                if deck_fused && let Some(shape) = &self.deck_shape {
+                    members.extend(crate::shell_field_paint::deck_members(
+                        shape,
+                        self.stack.frame().is_some(),
+                        hole,
+                    ));
+                }
                 Some(
                     self.shell_field
                         .shape(
@@ -3458,8 +3525,7 @@ impl Render for SceneHost {
             // DECK-01C: with the AppStack out, that outline is the Deck and
             // its grid as one envelope.
             #[cfg(feature = "component-lab")]
-            let deck_outline = self
-                .review_native_rail
+            let deck_outline = (self.review_native_rail && !(deck_fused && field_shape.is_some()))
                 .then(|| self.deck_shape.as_ref().map(|shape| shape.outline.clone()))
                 .flatten();
             let paint_perf = self.perf_counters.clone();
