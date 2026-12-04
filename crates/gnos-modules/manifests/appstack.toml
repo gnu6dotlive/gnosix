@@ -1,0 +1,12 @@
+schema = "gnosix.module.v1"
+id = "gnosix.appstack"
+name = "AppStack"
+description = "Every application, searched and launched; its card in the Deck becomes the search field."
+icon = "search"
+version = "1.0.0"
+places = ["deck"]
+needs = ["applications"]
+
+[provider]
+kind = "native"
+entry = "appstack"

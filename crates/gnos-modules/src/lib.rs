@@ -49,6 +49,9 @@ pub const NATIVE: &[(&str, &str)] = &[
     ("session", include_str!("../manifests/session.toml")),
     ("visualiser", include_str!("../manifests/visualiser.toml")),
     ("dictation", include_str!("../manifests/dictation.toml")),
+    // DECK-MOD-01: the Deck's own modules.
+    ("appstack", include_str!("../manifests/appstack.toml")),
+    ("settings", include_str!("../manifests/settings.toml")),
 ];
 
 /// The native implementations a manifest can boot.
@@ -61,6 +64,8 @@ pub const NATIVE_ENTRIES: &[&str] = &[
     "power",
     "visualiser",
     "dictation",
+    "appstack",
+    "settings",
 ];
 
 /// Where a module can stand.
@@ -70,6 +75,8 @@ pub enum Place {
     Bar,
     WorkspaceManager,
     Desktop,
+    /// DECK-MOD-01: a card of the Deck, beside the appcards.
+    Deck,
 }
 
 impl Place {
@@ -78,6 +85,7 @@ impl Place {
             Self::Bar => "bar",
             Self::WorkspaceManager => "workspace_manager",
             Self::Desktop => "desktop",
+            Self::Deck => "deck",
         }
     }
 }

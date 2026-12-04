@@ -432,5 +432,12 @@
   "{count} pictures in {folder}": "{count} images dans {folder}",
   "{n} slots": "{n} emplacements",
   "{used} of {total}": "{used} sur {total}",
-  "{value} (no other installed)": "{value} (aucune autre installée)"
+  "{value} (no other installed)": "{value} (aucune autre installée)",
+  "AppStack": "AppStack",
+  "Every application, searched and launched; its card in the Deck becomes the search field.": "Toutes les applications, cherchées et lancées ; sa carte dans le Deck devient le champ de recherche.",
+  "Opens Settings from the Deck.": "Ouvre les Paramètres depuis le Deck.",
+  "The Deck's own cards, after your applications. A click on its place pins or unpins a module; the arrows move it.": "Les cartes propres au Deck, après vos applications. Un clic sur sa place épingle ou désépingle un module ; les flèches le déplacent.",
+  "In the Deck · {n}": "Dans le Deck · {n}",
+  "Always in the Deck · {n}": "Toujours dans le Deck · {n}",
+  "Not in the Deck": "Hors du Deck"
 }

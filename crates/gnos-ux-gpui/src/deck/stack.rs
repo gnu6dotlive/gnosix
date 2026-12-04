@@ -1036,6 +1036,20 @@ pub fn fold_deck(shape: &mut super::wave::DeckShape, frame: &StackFrame) {
     for separator in &mut shape.separators {
         separator.x += frame.row_shift;
     }
+    // DECK-MOD-01: the AppStack's card is the stretched search field; the
+    // modules before it move with the row, those after it keep their place
+    // against the row's end.
+    let rest_control = shape.control;
+    let grown = frame.control.width - rest_control.width;
+    for (module, card) in &mut shape.modules {
+        if *module == super::modules::DeckModuleId::AppStack {
+            *card = frame.control;
+        } else if card.x > rest_control.x {
+            card.x += frame.row_shift + grown;
+        } else {
+            card.x += frame.row_shift;
+        }
+    }
     shape.control = frame.control;
     shape.base = frame.row;
     shape.tab = None;

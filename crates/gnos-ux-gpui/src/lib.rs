@@ -259,6 +259,9 @@ pub mod dashboard_panel;
 pub mod dashboard_view;
 #[cfg(feature = "component-lab")]
 pub mod deck;
+/// DECK-MOD-01: the Deck's modules, a pure model Settings also reads.
+#[path = "deck/modules.rs"]
+pub mod deck_modules;
 #[cfg(feature = "component-lab")]
 pub mod desktop_layer;
 pub mod desktop_modules;

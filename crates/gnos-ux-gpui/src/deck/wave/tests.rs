@@ -50,6 +50,7 @@ fn at_rest_the_shape_is_the_rest_layout() {
     assert_eq!(shape.cards, rest.cards);
     assert_eq!(shape.separators, rest.separators);
     assert_eq!(shape.control, rest.control);
+    assert_eq!(shape.modules, rest.modules);
     assert_eq!(shape.bounds, rest.deck);
     assert!(shape.scales.iter().all(|s| *s == 1.0));
     assert!(shape.tab.is_none());
@@ -344,6 +345,7 @@ fn spacing_opens_a_gap_and_closes_a_carried_cards_slot() {
     let spacing = DeckSpacing {
         presence: vec![1.0, 0.0, 1.0],
         gaps: vec![(0, 0.5)],
+        modules: None,
     };
     let rest = deck_layout(&cards, 0.0, 0.0);
     let spaced = deck_layout_spaced(&cards, &spacing, 0.0, 0.0);
@@ -397,4 +399,51 @@ fn a_sheet_stands_on_vertical_walls_with_round_corners_and_fillets() {
             "({x}, {h}) has no mirror"
         );
     }
+}
+
+// DECK-MOD-01: the modules are cards of the row.
+
+#[test]
+fn a_module_rides_the_wave_like_an_appcard_and_keeps_its_slot() {
+    use crate::deck::modules::DeckModuleId::{AppStack, Dictation, Settings};
+    let cards = cards(1, 1);
+    let rest = deck_layout(&cards, 100.0, 700.0);
+
+    // The pointer on the microphone's card, the wave fully out.
+    let mic = rest.module(Dictation).unwrap();
+    let pointer = mic.x + mic.width / 2.0 - rest.deck.x;
+    let shape = deck_shape(&cards, 100.0, 700.0, true, SPAN, &wave(pointer, 1.0));
+    let grown = shape.module(Dictation).unwrap();
+    assert!(grown.width > CARD, "the card under the pointer grows");
+    assert_eq!(grown.width, grown.height);
+    // The cards stay in row order and never overlap: the microphone does
+    // not slide over its neighbours.
+    let order: Vec<_> = shape.modules.iter().map(|(m, _)| *m).collect();
+    assert_eq!(order, vec![Dictation, Settings, AppStack]);
+    let last = shape.cards.last().unwrap();
+    let mut previous_end = last.x + last.width;
+    for (_, card) in &shape.modules {
+        assert!(card.x >= previous_end + GAP - 1e-3);
+        previous_end = card.x + card.width;
+    }
+    assert_eq!(shape.module(AppStack), Some(shape.control));
+    // Standing on the base like the appcards.
+    assert!((grown.y + grown.height - (shape.base.y + HEIGHT - PAD)).abs() < 1e-3);
+}
+
+#[test]
+fn a_point_finds_its_module_and_not_an_appcard() {
+    use crate::deck::modules::DeckModuleId::Settings;
+    let cards = cards(1, 0);
+    let shape = deck_shape(&cards, 100.0, 700.0, true, SPAN, &wave(0.0, 0.0));
+    let settings = shape.module(Settings).unwrap();
+    let (x, y) = (settings.x + 4.0, settings.y + 4.0);
+    assert_eq!(shape.module_at(x, y), Some(Settings));
+    assert_eq!(shape.card_at(x, y), None);
+    assert_eq!(shape.card_at(shape.cards[0].x + 4.0, y), Some(0));
+    assert_eq!(shape.module_at(shape.cards[0].x + 4.0, y), None);
+    assert_eq!(shape.module_at(x, shape.bounds.y - 50.0), None);
+    // Moved with the Deck (BAR-04B's slide), the card moves too.
+    let moved = shape.clone().translated(30.0);
+    assert_eq!(moved.module(Settings).unwrap().y, settings.y + 30.0);
 }

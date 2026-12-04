@@ -184,6 +184,10 @@ pub enum SettingsAction {
     ModuleOrder(BarModule, i8),
     /// SETTINGS-02: a live system control (a power, not a preference).
     Live(LiveControl),
+    /// DECK-MOD-01: pin a Deck module, or unpin it.
+    DeckModulePin(crate::deck_modules::DeckModuleId),
+    /// DECK-MOD-01: a Deck module one place earlier (-1) or later (+1).
+    DeckModuleOrder(crate::deck_modules::DeckModuleId, i8),
 }
 
 /// SET-02A: one of the surfaces' settings.
@@ -481,6 +485,12 @@ impl SettingsAction {
                 if d < 0 { "earlier" } else { "later" }
             ),
             Self::Live(control) => format!("live_{control:?}").to_lowercase(),
+            Self::DeckModulePin(m) => format!("deck_module_pin_{}", m.manifest_id()),
+            Self::DeckModuleOrder(m, d) => format!(
+                "deck_module_{}_{}",
+                m.manifest_id(),
+                if d < 0 { "earlier" } else { "later" }
+            ),
         }
     }
 }
@@ -514,7 +524,9 @@ pub fn bar_edit(
     use in_gnu_os_settings_read_model::{WorkspaceDisplayCount, WorkspaceDisplayMode};
     let mut next = current.clone();
     match action {
-        SettingsAction::Live(_) => return None,
+        SettingsAction::Live(_)
+        | SettingsAction::DeckModulePin(_)
+        | SettingsAction::DeckModuleOrder(..) => return None,
         SettingsAction::CycleEdge => {
             return Some(BarEdit::Edge(match edge {
                 Some(BarEdgePreference::Top) | None => BarEdgePreference::Right,
@@ -765,6 +777,9 @@ pub struct SettingsFacts<'a> {
     pub profile_ready: bool,
     /// SETTINGS-02: facts the live controls show.
     pub live: &'a LiveFacts,
+    /// DECK-MOD-01: the Deck's pinned modules, and whether their store can
+    /// be written; None where there is no Deck.
+    pub deck_modules: Option<(&'a crate::deck_modules::DeckModules, bool)>,
 }
 
 fn source(source: Option<PreferenceValueSource>) -> &'static str {
@@ -1693,6 +1708,7 @@ fn plugin_lines(registry: &'static gnos_modules::Registry) -> Vec<SettingsLine> 
         gnos_modules::Place::Bar => t("Bar"),
         gnos_modules::Place::WorkspaceManager => t("Workspace manager"),
         gnos_modules::Place::Desktop => t("Desktop"),
+        gnos_modules::Place::Deck => t("Deck"),
     };
     let not_run = |r: &gnos_modules::Refusal| match r {
         gnos_modules::Refusal::NotNative => {
@@ -1876,6 +1892,9 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
             let writable = facts.profile_writes && facts.profile_ready;
             let mut lines = vec![SettingsLine::Header(t("Deck").into())];
             lines.extend(deck_lines(&p.bar_overrides, writable));
+            if let Some((modules, store_writable)) = facts.deck_modules {
+                lines.extend(deck_module_lines(modules, store_writable));
+            }
             lines.push(value(
                 t("Profile"),
                 facts
@@ -2194,6 +2213,7 @@ fn module_catalogue(layout: &BarModuleLayout, writable: bool) -> Vec<SettingsLin
         gnos_modules::Place::Bar => t("Bar"),
         gnos_modules::Place::WorkspaceManager => t("Workspace manager"),
         gnos_modules::Place::Desktop => t("Desktop"),
+        gnos_modules::Place::Deck => t("Deck"),
     };
     let line = |m: BarModule, place: String| {
         let man = manifest(m)?;
@@ -2233,6 +2253,79 @@ fn module_catalogue(layout: &BarModuleLayout, writable: bool) -> Vec<SettingsLin
     if !available.is_empty() {
         lines.push(SettingsLine::Header(t("Available modules").into()));
         lines.extend(available);
+    }
+    lines
+}
+
+/// DECK-MOD-01: what a Settings action makes of the Deck's modules. `None`
+/// for an action that is not about them; a refusal is kept as it is typed.
+pub fn deck_module_edit(
+    action: SettingsAction,
+    modules: &crate::deck_modules::DeckModules,
+) -> Option<Result<crate::deck_modules::DeckModules, crate::deck_modules::ModuleEditRefusal>> {
+    match action {
+        SettingsAction::DeckModulePin(module) => Some(if modules.is_pinned(module) {
+            modules.unpin(module)
+        } else {
+            modules.pin(module)
+        }),
+        SettingsAction::DeckModuleOrder(module, direction) => {
+            let Some(at) = modules.order().iter().position(|m| *m == module) else {
+                return Some(Err(crate::deck_modules::ModuleEditRefusal::NotPinned));
+            };
+            let to = if direction < 0 {
+                at.saturating_sub(1)
+            } else {
+                at + 1
+            };
+            Some(modules.moved(module, to))
+        }
+        _ => None,
+    }
+}
+
+/// DECK-MOD-01: the Deck's modules as a catalogue (operator, 2026-11-12):
+/// the pinned ones in row order, then those that can be pinned back. The
+/// AppStack and Settings are always in the Deck; they only move.
+fn deck_module_lines(
+    modules: &crate::deck_modules::DeckModules,
+    writable: bool,
+) -> Vec<SettingsLine> {
+    let registry = crate::modules::registry();
+    let line = |module: crate::deck_modules::DeckModuleId, place: String| {
+        let manifest = registry
+            .booted
+            .iter()
+            .find(|m| m.id == module.manifest_id());
+        SettingsLine::Module {
+            icon: module.icon().to_owned(),
+            label: t(manifest.map_or(module.name(), |m| m.name.as_str())).to_owned(),
+            detail: manifest.map_or(String::new(), |m| t(m.description.as_str()).to_owned()),
+            place,
+            actions: writable.then_some([
+                SettingsAction::DeckModulePin(module),
+                SettingsAction::DeckModuleOrder(module, -1),
+                SettingsAction::DeckModuleOrder(module, 1),
+            ]),
+        }
+    };
+    let mut lines = vec![
+        SettingsLine::Header(t("Modules").into()),
+        SettingsLine::Caption(
+            t("The Deck's own cards, after your applications. A click on its place pins or unpins a module; the arrows move it.").into(),
+        ),
+    ];
+    for (index, module) in modules.order().iter().enumerate() {
+        let n = (index + 1).to_string();
+        let place = if module.removable() {
+            tf("In the Deck · {n}", &[("n", &n)])
+        } else {
+            tf("Always in the Deck · {n}", &[("n", &n)])
+        };
+        lines.push(line(*module, place));
+    }
+    for module in modules.unpinned() {
+        lines.push(line(module, t("Not in the Deck").to_owned()));
     }
     lines
 }
@@ -2523,6 +2616,7 @@ mod tests {
             profile_status: None,
             profile_ready: false,
             live: &LIVE,
+            deck_modules: None,
         }
     }
 
@@ -3042,5 +3136,85 @@ mod tests {
         assert_eq!(keyboard_actions(&lines), [LiveControl::KeyboardPicker]);
         assert!(lines.iter().any(|l| matches!(l,
             SettingsLine::Caption(text) if text.contains("evdev.lst"))));
+    }
+
+    // DECK-MOD-01: the Deck's modules in Settings › Deck.
+
+    #[test]
+    fn the_deck_page_lists_its_modules_pinned_first_then_those_to_pin_back() {
+        use crate::deck_modules::{DeckModuleId as M, DeckModules};
+        let (p, n, b, a) = empty();
+        let modules = DeckModules::default().unpin(M::Dictation).unwrap();
+        let mut f = facts(&p, &n, &b, &a);
+        f.deck_modules = Some((&modules, true));
+        let lines = page_lines(PageId::Deck, &f);
+        let found: Vec<(&str, &str, bool)> = lines
+            .iter()
+            .filter_map(|line| match line {
+                SettingsLine::Module {
+                    icon,
+                    place,
+                    actions,
+                    ..
+                } => Some((icon.as_str(), place.as_str(), actions.is_some())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            found,
+            vec![
+                ("settings", "Always in the Deck · 1", true),
+                ("search", "Always in the Deck · 2", true),
+                ("microphone", "Not in the Deck", true),
+            ]
+        );
+        // A store that cannot be written shows the modules without actions.
+        f.deck_modules = Some((&modules, false));
+        assert!(page_lines(PageId::Deck, &f).iter().all(|line| !matches!(
+            line,
+            SettingsLine::Module {
+                actions: Some(_),
+                ..
+            }
+        )));
+        // No Deck: no modules section.
+        f.deck_modules = None;
+        assert!(
+            !page_lines(PageId::Deck, &f)
+                .iter()
+                .any(|line| matches!(line, SettingsLine::Module { .. }))
+        );
+    }
+
+    #[test]
+    fn deck_module_actions_pin_unpin_and_move_with_typed_refusals() {
+        use crate::deck_modules::{DeckModuleId as M, DeckModules, ModuleEditRefusal as R};
+        let all = DeckModules::default();
+        let unpinned = deck_module_edit(SettingsAction::DeckModulePin(M::Dictation), &all)
+            .unwrap()
+            .unwrap();
+        assert_eq!(unpinned.order(), &[M::Settings, M::AppStack]);
+        let back = deck_module_edit(SettingsAction::DeckModulePin(M::Dictation), &unpinned)
+            .unwrap()
+            .unwrap();
+        assert_eq!(back, all);
+        assert_eq!(
+            deck_module_edit(SettingsAction::DeckModulePin(M::AppStack), &all),
+            Some(Err(R::NotRemovable))
+        );
+        let earlier = deck_module_edit(SettingsAction::DeckModuleOrder(M::AppStack, -1), &all)
+            .unwrap()
+            .unwrap();
+        assert_eq!(earlier.order(), &[M::Dictation, M::AppStack, M::Settings]);
+        // At an end, a move changes nothing.
+        assert_eq!(
+            deck_module_edit(SettingsAction::DeckModuleOrder(M::AppStack, 1), &all),
+            Some(Ok(all.clone()))
+        );
+        assert_eq!(
+            deck_module_edit(SettingsAction::DeckModuleOrder(M::Dictation, 1), &unpinned),
+            Some(Err(R::NotPinned))
+        );
+        assert_eq!(deck_module_edit(SettingsAction::CycleEdge, &all), None);
     }
 }

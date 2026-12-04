@@ -24,6 +24,7 @@ use gnosix_application_catalog::{CatalogGeneration, DesktopEntryId};
 use std::path::{Path, PathBuf};
 
 pub mod drag;
+pub use crate::deck_modules as modules;
 pub mod sheet;
 pub mod stack;
 pub mod stack_content;
@@ -40,10 +41,9 @@ pub const GAP: f32 = 8.0;
 pub const PAD: f32 = 10.0;
 /// The separator's painted width; it takes a gap on each side.
 pub const SEPARATOR: f32 = 1.0;
-/// The AppStack control's slot (DECK-01C turns it into the search field).
-pub const CONTROL: f32 = 96.0;
-/// DICTATION-01: the microphone's slot in the Deck's strip.
-pub const DICTATION_SLOT: f32 = 32.0;
+// DECK-MOD-01: the AppStack control, Settings and the microphone are
+// modules, each a card of the appcards' own size (`CARD`). The AppStack's
+// card is the slot DECK-01C turns into the search field.
 /// The Deck's height.
 pub const HEIGHT: f32 = CARD + 2.0 * PAD;
 /// Running indicator: at most this many dots per appcard.
@@ -183,9 +183,17 @@ pub struct DeckLayout {
     /// One rect per card, in card order.
     pub cards: Vec<Rect>,
     pub separators: Vec<Rect>,
-    /// DICTATION-01: the microphone's slot in the Deck's strip.
-    pub dictation: Rect,
+    /// DECK-MOD-01: the pinned modules' cards, in row order.
+    pub modules: Vec<(modules::DeckModuleId, Rect)>,
+    /// The AppStack module's card (the slot the search field takes).
     pub control: Rect,
+}
+
+impl DeckLayout {
+    /// A module's card, when it is pinned.
+    pub fn module(&self, id: modules::DeckModuleId) -> Option<Rect> {
+        self.modules.iter().find(|(m, _)| *m == id).map(|(_, r)| *r)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -194,9 +202,8 @@ enum Slot {
     /// An open slot where a dragged appcard would land (DECK-01D).
     Gap,
     Separator,
-    /// DICTATION-01: the microphone's slot, in the Deck's own strip.
-    Dictation,
-    Control,
+    /// DECK-MOD-01: a module's card.
+    Module(modules::DeckModuleId),
 }
 
 /// How a drag reshapes the row (DECK-01D): a card being carried away keeps
@@ -209,6 +216,9 @@ pub struct DeckSpacing {
     pub presence: Vec<f32>,
     /// Open slots: (before this card index, presence).
     pub gaps: Vec<(usize, f32)>,
+    /// DECK-MOD-01: the pinned modules in row order; `None` is the default
+    /// row (`DeckModules::default`).
+    pub modules: Option<Vec<modules::DeckModuleId>>,
 }
 
 impl DeckSpacing {
@@ -248,20 +258,23 @@ fn slots(cards: &[DeckCard], spacing: &DeckSpacing) -> Vec<(Slot, f32)> {
     if !cards.is_empty() || !spacing.gaps.is_empty() {
         out.push((Slot::Separator, 1.0));
     }
-    // DICTATION-01: the microphone sits in the Deck's strip, before the
-    // control. The Deck is the surface that already has the right material and
-    // the right extrusion.
-    out.push((Slot::Dictation, 1.0));
-    out.push((Slot::Control, 1.0));
+    // DECK-MOD-01: the modules follow the appcards, each a card.
+    let default_row;
+    let row: &[modules::DeckModuleId] = match &spacing.modules {
+        Some(row) => row,
+        None => {
+            default_row = modules::DeckModules::default();
+            default_row.order()
+        }
+    };
+    out.extend(row.iter().map(|module| (Slot::Module(*module), 1.0)));
     out
 }
 
 fn slot_width(slot: Slot) -> f32 {
     match slot {
-        Slot::Card(_) | Slot::Gap => CARD,
+        Slot::Card(_) | Slot::Gap | Slot::Module(_) => CARD,
         Slot::Separator => SEPARATOR,
-        Slot::Dictation => DICTATION_SLOT,
-        Slot::Control => CONTROL,
     }
 }
 
@@ -293,7 +306,7 @@ pub fn deck_layout_spaced(cards: &[DeckCard], spacing: &DeckSpacing, x: f32, y: 
         deck: Rect::new(x, y, deck_width_spaced(cards, spacing), HEIGHT),
         cards: Vec::with_capacity(cards.len()),
         separators: Vec::new(),
-        dictation: Rect::new(0.0, 0.0, 0.0, 0.0),
+        modules: Vec::new(),
         control: Rect::new(0.0, 0.0, 0.0, 0.0),
     };
     let mut at = x + PAD;
@@ -308,9 +321,12 @@ pub fn deck_layout_spaced(cards: &[DeckCard], spacing: &DeckSpacing, x: f32, y: 
                     .separators
                     .push(Rect::new(at, top + CARD * 0.2, SEPARATOR, CARD * 0.6))
             }
-            Slot::Control => layout.control = Rect::new(at, top, CONTROL, CARD),
-            Slot::Dictation => {
-                layout.dictation = Rect::new(at, top, DICTATION_SLOT, DICTATION_SLOT)
+            Slot::Module(module) => {
+                let card = Rect::new(at, top, CARD, CARD);
+                if module == modules::DeckModuleId::AppStack {
+                    layout.control = card;
+                }
+                layout.modules.push((module, card));
             }
         }
         at += (width + GAP) * presence;
@@ -322,6 +338,9 @@ pub fn deck_layout_spaced(cards: &[DeckCard], spacing: &DeckSpacing, x: f32, y: 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DeckPins {
     pub pinned: Vec<String>,
+    /// DECK-MOD-01: the pinned modules, in row order. A store written
+    /// before modules existed has none recorded: the default row.
+    pub modules: modules::DeckModules,
 }
 
 const SCHEMA: &str = "gnosix.deck.v1";
@@ -363,7 +382,17 @@ impl DeckPins {
                     .ok_or("pinned: expected strings")
             })
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(Self { pinned })
+        let modules = match value.get("modules") {
+            None => modules::DeckModules::default(),
+            Some(list) => modules::DeckModules::from_ids(
+                list.as_array()
+                    .ok_or("modules: expected an array")?
+                    .iter()
+                    .map(|v| v.as_str().ok_or("modules: expected strings"))
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+        };
+        Ok(Self { pinned, modules })
     }
 
     pub fn save(&self, path: &Path) -> Result<(), String> {
@@ -373,6 +402,7 @@ impl DeckPins {
         let text = serde_json::to_string_pretty(&serde_json::json!({
             "schema": SCHEMA,
             "pinned": self.pinned,
+            "modules": self.modules.ids(),
         }))
         .map_err(|e| format!("encode: {e}"))?;
         let tmp = path.with_extension("json.tmp");

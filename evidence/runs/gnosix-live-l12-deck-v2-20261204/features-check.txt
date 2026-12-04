@@ -1,0 +1,6 @@
+GNOS_UX_DECK_REVEAL 1
+deck_hides 4
+deck_form 4
+GNOS_UX_DISPLAY_RESTORE 5
+GNOS_UX_BAR_PROFILE_SETTLED 1
+profiled deck_hides 5

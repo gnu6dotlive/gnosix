@@ -383,6 +383,10 @@ struct SceneHost {
     deck_sheet_reported: Option<String>,
     #[cfg(feature = "component-lab")]
     deck_press: Option<deck_actions::DeckPress>,
+    /// DECK-MOD-01: the module whose card is pressed (it acts on a release
+    /// over the same card).
+    #[cfg(feature = "component-lab")]
+    deck_module_press: Option<crate::deck::modules::DeckModuleId>,
     #[cfg(feature = "component-lab")]
     deck_drag: Option<crate::deck::drag::DeckDrag>,
     #[cfg(feature = "component-lab")]
@@ -1582,6 +1586,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             deck_sheet_reported: None,
             #[cfg(feature = "component-lab")]
             deck_press: None,
+            #[cfg(feature = "component-lab")]
+            deck_module_press: None,
             #[cfg(feature = "component-lab")]
             deck_drag: None,
             #[cfg(feature = "component-lab")]
@@ -3280,6 +3286,7 @@ impl Render for SceneHost {
                 // DECK-01D: a press or a drag keeps the whole output, so the
                 // release is seen wherever it lands.
                 if self.deck_press.is_some()
+                    || self.deck_module_press.is_some()
                     || self.deck_drag.is_some()
                     || self.bar_press.is_some()
                     || self.bar_drag.is_some()
@@ -5505,14 +5512,16 @@ impl Render for SceneHost {
                 // DICTATION-DOCK: the microphone's default anchor is its slot
                 // in the Deck's strip. The profile's anchor is the detached
                 // mode, for when the Dock is not where the element should be.
-                let deck_slot = crate::deck::deck_layout(
-                    &self.deck_cards,
-                    layout.dock.left(),
-                    layout.dock.top(),
-                )
-                .dictation;
+                // DECK-MOD-01: the slot is the microphone module's card as the
+                // Deck is shaped this frame (the wave, a drag, the AppStack
+                // out), so the element stays on its card. Without a Deck shape
+                // it falls to its desktop place.
+                let deck_slot = self
+                    .deck_shape
+                    .as_ref()
+                    .and_then(|shape| shape.module(crate::deck::modules::DeckModuleId::Dictation));
                 let element = if carried || anchor.is_none() {
-                    if anchor.is_none() && !carried {
+                    if let (Some(deck_slot), true) = (deck_slot, anchor.is_none() && !carried) {
                         // The Deck's slot: the surface that already has the
                         // right material and the right extrusion.
                         let patch = (deck_slot.x, deck_slot.y, deck_slot.width, deck_slot.height);

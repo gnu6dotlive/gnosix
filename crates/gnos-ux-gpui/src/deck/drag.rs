@@ -188,7 +188,11 @@ impl DeckDrag {
                 (before, (g.width.value / CARD).clamp(0.0, 1.0))
             })
             .collect();
-        DeckSpacing { presence, gaps }
+        DeckSpacing {
+            presence,
+            gaps,
+            modules: None,
+        }
     }
 
     fn source_target(&self) -> f32 {
