@@ -275,6 +275,7 @@ fn the_tab_grows_on_into_a_sheet_and_its_body_rides_the_crest() {
         width: 160.0,
         extrusion: height,
         height,
+        across: false,
     });
     let shape = deck_shape(&cards, 0.0, 700.0, true, SPAN, &input);
     let tab = shape.tab.clone().expect("a sheet");
@@ -367,6 +368,7 @@ fn a_sheet_stands_on_vertical_walls_with_round_corners_and_fillets() {
         width: 160.0,
         extrusion: TAB + 100.0,
         height: TAB + 100.0,
+        across: false,
     };
     let top = tab.extrusion;
     let profile = tab_profile(&bell, tab, top, HEIGHT / 2.0, &tuning);
@@ -470,7 +472,7 @@ fn a_turned_deck_asks_the_unturned_row_and_maps_back_and_forth() {
         let (bx, by) = turn.unmap(x, y);
         assert!((bx - 130.0).abs() < 1e-3 && (by - 712.0).abs() < 1e-3);
         let turned = shape.clone().turned(turn);
-        assert!(turned.tab.is_none());
+        assert!(turned.tab.is_none(), "no label at rest");
         // A quarter turn swaps the base's width and height.
         if quarter % 2 == 1 {
             assert!((turned.base.width - shape.base.height).abs() < 1e-3);

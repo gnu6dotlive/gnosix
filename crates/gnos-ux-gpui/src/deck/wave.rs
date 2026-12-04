@@ -148,6 +148,10 @@ pub struct TabInput {
     pub extrusion: f32,
     /// The height its content is laid out for: `TAB`, or the sheet's.
     pub height: f32,
+    /// DECK-FORM-01D: the content is laid across the row (a turned Deck's
+    /// label: the tab is a line high along the row and as deep as the
+    /// text is wide, so turned it holds the text upright).
+    pub across: bool,
 }
 
 impl TabInput {
@@ -157,6 +161,7 @@ impl TabInput {
             width,
             extrusion,
             height: TAB,
+            across: false,
         }
     }
 }
@@ -287,17 +292,20 @@ impl DeckShape {
         }
     }
 
-    /// DECK-FORM-01C: the shape turned. Its label tab is not (DECK-FORM-01D
-    /// lays a turned Deck's label out separately).
+    /// DECK-FORM-01C: the shape turned, its label tab with it (laid across
+    /// the row, DECK-FORM-01D, so its text stands upright).
     pub fn turned(self, turn: DeckTurn) -> Self {
         if turn.quarter.is_multiple_of(4) {
             return self;
         }
-        let mut local = self.clone();
-        local.tab = None;
+        let local = self.clone();
         let mut out = self;
-        out.tab = None;
         let r = |r: &mut Rect| *r = turn.rect(*r);
+        if let Some(tab) = &mut out.tab {
+            r(&mut tab.text_box);
+            r(&mut tab.body);
+            r(&mut tab.clip);
+        }
         r(&mut out.base);
         r(&mut out.control);
         r(&mut out.bounds);
@@ -595,8 +603,16 @@ pub fn deck_shape_spaced(
         } else {
             (top - crest, top - crest + TAB)
         };
-        let text_box = Rect::new(t.center - t.width / 2.0, name_y, t.width, TAB);
-        let body = Rect::new(text_box.x, body_y, t.width, body_height);
+        let (text_box, body) = if t.across {
+            let text = Rect::new(t.center - t.width / 2.0, top - crest, t.width, t.height);
+            (
+                text,
+                Rect::new(text.x, top - crest + t.height, t.width, 0.0),
+            )
+        } else {
+            let text = Rect::new(t.center - t.width / 2.0, name_y, t.width, TAB);
+            (text, Rect::new(text.x, body_y, t.width, body_height))
+        };
         let clip = Rect::new(text_box.x, top - crest, t.width, (crest - peak).max(0.0));
         DeckTab {
             text_box: flip_rect(text_box),
@@ -683,6 +699,9 @@ pub struct DeckWave {
     /// the height its content keeps while it is out.
     sheet: Option<f32>,
     sheet_shown: Option<f32>,
+    /// DECK-FORM-01D: on a turned Deck, the label's width: the depth its
+    /// tab extrudes to (laid across the row).
+    across: Option<f32>,
     tuning: WaveTuning,
     last_tick: Option<Instant>,
 }
@@ -777,7 +796,7 @@ impl DeckWave {
 
     pub fn input(&self) -> WaveInput {
         let extrusion = self.tab_extrusion.value.max(0.0);
-        let height = self.sheet_shown.unwrap_or(TAB);
+        let height = self.sheet_shown.or(self.across).unwrap_or(TAB);
         WaveInput {
             pointer: self.anchor,
             amount: (self.lift.value / AMOUNT_PX).clamp(0.0, 1.0),
@@ -786,6 +805,7 @@ impl DeckWave {
                 width: self.tab_width.value,
                 extrusion: extrusion.min(height),
                 height,
+                across: self.sheet_shown.is_none() && self.across.is_some(),
             }),
             tuning: self.tuning,
         }
@@ -799,9 +819,14 @@ impl DeckWave {
         }
     }
 
+    /// DECK-FORM-01D: a turned Deck's label extrudes as deep as it is wide.
+    pub fn set_across(&mut self, across: Option<f32>) {
+        self.across = across;
+    }
+
     fn tab_extrusion_target(&self) -> f32 {
         if self.pointer.is_some() && self.hovered.is_some() {
-            self.sheet.unwrap_or(TAB)
+            self.sheet.or(self.across).unwrap_or(TAB)
         } else {
             0.0
         }

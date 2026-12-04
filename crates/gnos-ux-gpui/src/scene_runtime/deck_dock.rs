@@ -333,11 +333,10 @@ impl SceneHost {
             let shape = self.deck_shape.as_ref()?;
             shape.bounds.contains(x, y).then(|| {
                 // DECK-FORM-01D: a turned Deck's wave runs along its own
-                // row, asked unturned; it shows no label yet.
-                let turned = shape.turn.is_some();
+                // row, asked unturned (its label stands upright).
                 let card = shape
                     .card_at(x, y)
-                    .filter(|_| !dragging && !turned)
+                    .filter(|_| !dragging)
                     .and_then(|i| self.deck_cards.get(i).map(|c| (i, c.name.clone())));
                 let (_, (lx, _)) = shape.localised((x, y));
                 (lx - self.deck_rest_left, card)
@@ -358,7 +357,8 @@ impl SceneHost {
                 key.as_deref().unwrap_or("None"),
                 pointer.map_or("exit".to_owned(), |(x, y)| format!("{x:.1},{y:.1}"))
             );
-            if !dragging {
+            // A turned Deck shows its label, not yet its sheet.
+            if !dragging && self.deck_turn.is_none() {
                 self.deck_sheet_hover(key.as_deref(), cx);
             }
         }

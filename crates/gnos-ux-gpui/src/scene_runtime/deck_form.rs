@@ -236,6 +236,58 @@ mod tests {
     }
 
     #[test]
+    fn a_turned_decks_label_is_laid_across_the_row_and_stands_upright() {
+        use crate::deck::wave::{TAB, TabInput};
+        let cards: Vec<_> = (0..3)
+            .map(|i| crate::deck::DeckCard {
+                key: format!("c{i}"),
+                entry: None,
+                name: format!("C{i}"),
+                icon: None,
+                pinned: true,
+                windows: Vec::new(),
+                focused: false,
+            })
+            .collect();
+        let rest = deck_shape(
+            &cards,
+            100.0,
+            300.0,
+            true,
+            (0.0, 1000.0),
+            &WaveInput::default(),
+        );
+        let centre = rest.cards[1].x + rest.cards[1].width / 2.0;
+        let label = 140.0;
+        let input = WaveInput {
+            tab: Some(TabInput {
+                center: centre,
+                width: TAB,
+                extrusion: label,
+                height: label,
+                across: true,
+            }),
+            ..WaveInput::default()
+        };
+        let shape = deck_shape(&cards, 100.0, 300.0, true, (0.0, 1000.0), &input);
+        let pivot = (
+            shape.base.x + shape.base.width / 2.0,
+            shape.base.y + shape.base.height / 2.0,
+        );
+        let turned = shape.turned(DeckTurn {
+            quarter: 1,
+            pivot,
+            at: (60.0, 400.0),
+        });
+        let text = turned.tab.expect("the label turns with the Deck").text_box;
+        // Turned, the text box is as wide as the label and a line high.
+        assert!((text.width - label).abs() < 1.0, "{text:?}");
+        assert!((text.height - TAB).abs() < 1.0, "{text:?}");
+        // It stands beside the Deck, toward the screen.
+        assert!(text.x >= turned.base.x + turned.base.width - 1.0);
+    }
+
+    #[test]
     fn a_fused_deck_rests_on_the_frame_and_a_separate_one_stands_off_it() {
         assert_eq!(edge_gap(None), crate::reference_bar::BORDER_THICKNESS);
         assert_eq!(

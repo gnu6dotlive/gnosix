@@ -2729,6 +2729,15 @@ impl Render for SceneHost {
                     };
                     let snap = self.effective_reduced_motion();
                     let before = self.deck_wave.input();
+                    // DECK-FORM-01D: a turned Deck's label is a line high
+                    // along the row and as deep as it is wide.
+                    let width = if self.deck_turn.is_some() {
+                        self.deck_wave.set_across(Some(label_width));
+                        crate::deck::wave::TAB
+                    } else {
+                        self.deck_wave.set_across(None);
+                        width
+                    };
                     self.deck_wave.aim_tab(center, width, snap);
                     if self.deck_wave.input() != before {
                         shape = build(&self.deck_wave);
