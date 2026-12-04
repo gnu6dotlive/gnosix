@@ -185,6 +185,10 @@ pub struct BarPreferenceOverrides {
     /// out. `None` is the product default: it overlays the windows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reveal_reserves: Option<bool>,
+    /// BAR-04B: whether the Deck hides until the pointer reaches its edge.
+    /// `None` is the product default: the Deck stays visible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck_hides: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace_count: Option<WorkspaceDisplayCount>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -255,6 +259,10 @@ pub struct BarPreferences {
     /// out. `None` is the product default: it overlays the windows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reveal_reserves: Option<bool>,
+    /// BAR-04B: whether the Deck hides until the pointer reaches its edge.
+    /// `None` is the product default: the Deck stays visible.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck_hides: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace_count: Option<WorkspaceDisplayCount>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -299,6 +307,7 @@ impl BarPreferences {
             persistent: self.persistent,
             show_on_hover: self.show_on_hover,
             reveal_reserves: self.reveal_reserves,
+            deck_hides: self.deck_hides,
             workspace_count: self.workspace_count,
             workspace_display: self.workspace_display,
             tray_compact: self.tray_compact,
@@ -320,6 +329,7 @@ impl BarPreferences {
         self.persistent = overrides.persistent;
         self.show_on_hover = overrides.show_on_hover;
         self.reveal_reserves = overrides.reveal_reserves;
+        self.deck_hides = overrides.deck_hides;
         self.workspace_count = overrides.workspace_count;
         self.workspace_display = overrides.workspace_display;
         self.tray_compact = overrides.tray_compact;
@@ -858,5 +868,23 @@ mod donor_bar_preference_tests {
         assert!(serde_json::to_string(&bar)
             .unwrap()
             .contains("\"reveal_reserves\":false"));
+    }
+
+    #[test]
+    fn whether_the_deck_hides_is_durable_and_absent_by_default() {
+        // BAR-04B: absence is the product default (the Deck stays visible).
+        let mut bar = BarPreferences::default();
+        assert!(!serde_json::to_string(&bar).unwrap().contains("deck_hides"));
+        bar.set_overrides(BarPreferenceOverrides {
+            deck_hides: Some(true),
+            ..Default::default()
+        });
+        assert_eq!(bar.overrides().deck_hides, Some(true));
+        let json = serde_json::to_string(&bar).unwrap();
+        assert!(json.contains("\"deck_hides\":true"));
+        assert_eq!(serde_json::from_str::<BarPreferences>(&json).unwrap(), bar);
+        // A profile written before BAR-04B still reads.
+        let old: BarPreferences = serde_json::from_str(r#"{"edge":"left"}"#).unwrap();
+        assert_eq!(old.deck_hides, None);
     }
 }

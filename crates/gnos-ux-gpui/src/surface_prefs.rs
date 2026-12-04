@@ -874,6 +874,23 @@ pub const TUNABLES: &[Tunable] = &[
         "Gap between toasts and the Deck", // i18n
         Unit::Px, 8, 0, 64, 4
     ),
+    // BAR-04B: a Deck that hides (Settings › Deck) comes back from a strip
+    // along its edge, each way after its own delay.
+    tune(
+        "deck_reveal_strip_px",
+        "Edge that brings the hidden Deck back", // i18n
+        Unit::Px, 10, 2, 48, 2
+    ),
+    tune(
+        "deck_reveal_delay_ms",
+        "Delay before the hidden Deck comes back", // i18n
+        Unit::Ms, 150, 0, 1500, 50
+    ),
+    tune(
+        "deck_hide_delay_ms",
+        "Delay before the Deck hides again", // i18n
+        Unit::Ms, 600, 0, 3000, 100
+    ),
     tune(
         "icon_weight_pct",
         "Icon stroke weight", // i18n

@@ -167,6 +167,8 @@ pub enum SettingsAction {
     /// BAR-03A: whether a Bar shown on hover reserves its space.
     CycleRevealReserves,
     CycleTrayCompact,
+    /// BAR-04B: whether the Deck hides until the pointer reaches its edge.
+    CycleDeckHides,
     CycleWorkspaceDisplay,
     WorkspaceCountDown,
     WorkspaceCountUp,
@@ -460,6 +462,7 @@ impl SettingsAction {
             Self::CycleShowOnHover => "show_on_hover".into(),
             Self::CycleRevealReserves => "reveal_reserves".into(),
             Self::CycleTrayCompact => "tray_compact".into(),
+            Self::CycleDeckHides => "deck_hides".into(),
             Self::CycleWorkspaceDisplay => "workspace_display".into(),
             Self::WorkspaceCountDown => "workspace_count_down".into(),
             Self::WorkspaceCountUp => "workspace_count_up".into(),
@@ -523,6 +526,7 @@ pub fn bar_edit(
             next.reveal_reserves = cycle_bool(current.reveal_reserves)
         }
         SettingsAction::CycleTrayCompact => next.tray_compact = cycle_bool(current.tray_compact),
+        SettingsAction::CycleDeckHides => next.deck_hides = cycle_bool(current.deck_hides),
         SettingsAction::CycleWorkspaceDisplay => {
             next.workspace_display = match current.workspace_display {
                 None => Some(WorkspaceDisplayMode::Shapes),
@@ -2242,7 +2246,20 @@ fn deck_lines(o: &BarPreferenceOverrides, writable: bool) -> Vec<SettingsLine> {
             )
         },
     );
+    let hides = if writable {
+        SettingsLine::Choice {
+            label: t("Hide until the pointer reaches its edge").into(),
+            value: on_off(o.deck_hides),
+            action: SettingsAction::CycleDeckHides,
+        }
+    } else {
+        SettingsLine::Value {
+            label: t("Hide until the pointer reaches its edge").into(),
+            value: on_off(o.deck_hides),
+        }
+    };
     vec![
+        hides,
         bounded_line(t("Peak"), tempo(m), ShellStep::DeckMagnify, writable),
         bounded_line(
             t("Reach"),
@@ -2705,6 +2722,35 @@ mod tests {
                 .count(),
             4
         );
+        // BAR-04B: whether the Deck hides comes first, as a choice.
+        assert_eq!(
+            lines[1],
+            SettingsLine::Choice {
+                label: "Hide until the pointer reaches its edge".into(),
+                value: "Default".into(),
+                action: SettingsAction::CycleDeckHides,
+            }
+        );
+    }
+
+    #[test]
+    fn the_deck_hides_steps_through_on_off_and_default() {
+        let step = |action, from: &BarPreferenceOverrides| match bar_edit(action, None, from) {
+            Some(BarEdit::Overrides(next)) => Some(next),
+            _ => None,
+        };
+        let none = BarPreferenceOverrides::default();
+        let on = step(SettingsAction::CycleDeckHides, &none).unwrap();
+        assert_eq!(on.deck_hides, Some(true));
+        let off = step(SettingsAction::CycleDeckHides, &on).unwrap();
+        assert_eq!(off.deck_hides, Some(false));
+        assert_eq!(
+            step(SettingsAction::CycleDeckHides, &off)
+                .unwrap()
+                .deck_hides,
+            None
+        );
+        assert_eq!(SettingsAction::CycleDeckHides.slug(), "deck_hides");
     }
 
     #[test]

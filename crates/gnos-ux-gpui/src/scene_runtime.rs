@@ -73,6 +73,8 @@ mod dashboard;
 #[cfg(feature = "component-lab")]
 mod deck_actions;
 #[cfg(feature = "component-lab")]
+mod deck_reveal;
+#[cfg(feature = "component-lab")]
 mod desktop;
 #[cfg(feature = "component-lab")]
 mod launch_feedback;
@@ -383,6 +385,18 @@ struct SceneHost {
     deck_drag: Option<crate::deck::drag::DeckDrag>,
     #[cfg(feature = "component-lab")]
     deck_last_pointer: Option<(f32, f32)>,
+    /// BAR-04B: how far the Deck has slid out (0 shown, 1 hidden), where it
+    /// is going, what waits for its delay, and the pointer it answers.
+    #[cfg(feature = "component-lab")]
+    deck_hide: f32,
+    #[cfg(feature = "component-lab")]
+    deck_hide_target: bool,
+    #[cfg(feature = "component-lab")]
+    deck_hide_pending: Option<bool>,
+    #[cfg(feature = "component-lab")]
+    deck_hide_tick: Option<Instant>,
+    #[cfg(feature = "component-lab")]
+    deck_hover_pointer: Option<(f32, f32)>,
     #[cfg(feature = "component-lab")]
     deck_drag_reported: Option<String>,
     /// BAR-01B: the route of the travel in progress (for the conveyor), the
@@ -1571,6 +1585,16 @@ connectivity={} checked={} overlay={} scene_output={}",
             #[cfg(feature = "component-lab")]
             deck_last_pointer: None,
             #[cfg(feature = "component-lab")]
+            deck_hide: 0.0,
+            #[cfg(feature = "component-lab")]
+            deck_hide_target: false,
+            #[cfg(feature = "component-lab")]
+            deck_hide_pending: None,
+            #[cfg(feature = "component-lab")]
+            deck_hide_tick: None,
+            #[cfg(feature = "component-lab")]
+            deck_hover_pointer: None,
+            #[cfg(feature = "component-lab")]
             deck_drag_reported: None,
             #[cfg(feature = "component-lab")]
             bar_travel_route: None,
@@ -2747,6 +2771,20 @@ impl Render for SceneHost {
                         shape = shape.translated(dy);
                     }
                 }
+                // BAR-04B: a hidden Deck slides out through its own edge.
+                let wants_hidden = self.deck_wants_hidden(viewport, dock_on_top);
+                self.request_deck_hidden(wants_hidden, "frame", cx);
+                if self.deck_hide > 0.0 {
+                    let b = shape.bounds;
+                    shape = shape.translated(crate::product_deck_reveal::slide_offset(
+                        self.deck_hide,
+                        b.y,
+                        b.height,
+                        viewport.height,
+                        dock_on_top,
+                        bar_travel::DECK_CLEARANCE,
+                    ));
+                }
                 self.deck_shape = Some(shape);
                 self.report_deck_drag();
                 // A drag reports where it lands, not every step of the row;
@@ -2976,6 +3014,9 @@ impl Render for SceneHost {
                 .is_some_and(|r| r.of(|side| side == crate::rail_topology::RailSide::Bottom) > 0.0);
             #[cfg(not(feature = "component-lab"))]
             let deck_relocating = false;
+            // BAR-04B: a hidden (or hiding) Deck leaves its place too.
+            #[cfg(feature = "component-lab")]
+            let deck_relocating = deck_relocating || self.deck_hide > 0.0;
             let dock_region = layout.dock;
             #[allow(unused_mut)]
             let mut input_regions = frame
@@ -2999,6 +3040,14 @@ impl Render for SceneHost {
                         && (region.top() - dock_region.top()).abs() < 1.0
                         && (region.width() - dock_region.width()).abs() < 1.0
                 }) && !deck_relocating;
+            }
+            // BAR-04B: the hidden Deck listens on its edge.
+            #[cfg(feature = "component-lab")]
+            if self.review_native_rail {
+                let on_top = self.rail_side() == crate::rail_topology::RailSide::Bottom;
+                if let Some(strip) = self.deck_reveal_strip(viewport, on_top) {
+                    input_regions.push(strip);
+                }
             }
             #[cfg(feature = "component-lab")]
             if self.review_native_rail {

@@ -75,7 +75,8 @@ impl SceneHost {
                 .deck_drag
                 .as_mut()
                 .is_some_and(|drag| drag.tick(now, reduced));
-            return wave || drag;
+            let hide = self.tick_deck_hide();
+            return wave || drag || hide;
         }
         false
     }
@@ -254,6 +255,8 @@ impl SceneHost {
     /// label tab. Settings and the open AppStack take the pointer first.
     #[cfg(feature = "component-lab")]
     pub(super) fn deck_pointer(&mut self, pointer: Option<(f32, f32)>, cx: &mut Context<Self>) {
+        // BAR-04B: the hidden Deck answers this pointer.
+        self.deck_hover_pointer = pointer;
         // DECK-01D: a drag carries its ghost; a press may become one; an
         // open sheet holds the wave while the pointer is above the row.
         if let Some((x, y)) = pointer {
