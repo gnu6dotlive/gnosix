@@ -43,6 +43,16 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
 
+/// The panel's rectangles for one size (DECK-PANEL-01).
+#[derive(Clone, Copy, Debug)]
+struct Placed {
+    envelope: Rect,
+    clip: Rect,
+    row: Rect,
+    row_shift: f32,
+    control: Rect,
+}
+
 /// One tile (D05).
 pub const TILE: f32 = 96.0;
 pub const TILE_ICON: f32 = 48.0;
@@ -312,6 +322,9 @@ pub struct StackHost {
     last_tick: Option<Instant>,
     /// DECK-PANEL-01: what the panel shows.
     content: PanelContent,
+    /// DECK-PANEL-01: a switch of content is under way (until the size
+    /// settles): the new content is laid out at its final place.
+    switching: bool,
 }
 
 impl Default for StackHost {
@@ -344,6 +357,7 @@ impl StackHost {
             press: None,
             last_tick: None,
             content: PanelContent::AppStack,
+            switching: false,
         }
     }
 
@@ -378,6 +392,10 @@ impl StackHost {
             return outcome;
         }
         let to_appstack = content == PanelContent::AppStack;
+        let kind_changed = (content == PanelContent::AppStack) != was_appstack;
+        if kind_changed {
+            self.switching = true;
+        }
         if changed {
             self.press = None;
             self.hovered = None;
@@ -674,6 +692,7 @@ impl StackHost {
         };
         if self.open {
             self.open = false;
+            self.switching = false;
             self.motion.set_open(false);
             self.opener = None;
             self.press = None;
@@ -990,6 +1009,9 @@ impl StackHost {
         }
         let moving = self.needs_frame();
         if !moving {
+            self.switching = false;
+        }
+        if !moving {
             self.last_tick = None;
         }
         moving
@@ -1016,6 +1038,33 @@ impl StackHost {
         let phase = self.motion.phase().clamp(0.0, 1.0);
         let extra = self.extra.value.max(0.0) * phase;
         let width = g.rest.width + (self.width.value - g.rest.width) * phase;
+        let current = self.placed(g, extra, width);
+        // DECK-PANEL-01 (consigne 21): during a switch the new content is
+        // laid out where it will stand once the panel has its new size, and
+        // the panel reveals it as it resizes. Laid out against the moving
+        // far edge, the apps slid with it.
+        let laid = if self.switching {
+            self.placed(g, self.target_extra(g), self.open_width(g))
+        } else {
+            current
+        };
+        let mut frame = self.lay_out(g, phase, laid);
+        if self.switching {
+            frame.envelope = current.envelope;
+            frame.row = current.row;
+            frame.row_shift = current.row_shift;
+            frame.control = current.control;
+            frame.clip = current.clip;
+            frame.radius = (HEIGHT / 2.0)
+                .min(current.envelope.height / 2.0)
+                .min(current.envelope.width / 2.0);
+        }
+        Some(frame)
+    }
+
+    /// The envelope, its content area, the row and the control for an
+    /// extra depth and a width.
+    fn placed(&self, g: StackGeometry, extra: f32, width: f32) -> Placed {
         let centre = g.rest.x + g.rest.width / 2.0;
         let left = (centre - width / 2.0).clamp(g.span.0, (g.span.1 - width).max(g.span.0));
         let row = Rect::new(left, g.rest.y, width, g.rest.height);
@@ -1056,6 +1105,26 @@ impl StackHost {
                 ),
             )
         };
+        Placed {
+            envelope,
+            clip,
+            row,
+            row_shift,
+            control,
+        }
+    }
+
+    /// The content inside an envelope: the hosted box, or the AppStack's
+    /// feedback, tabs, grid and chips riding the far edge.
+    fn lay_out(&self, g: StackGeometry, phase: f32, placed: Placed) -> StackFrame {
+        let Placed {
+            envelope,
+            clip,
+            row,
+            row_shift,
+            control,
+        } = placed;
+        let (left, width) = (envelope.x, envelope.width);
         // DECK-PANEL-01: a hosted content gets its box, laid out as when
         // fully open and riding the far edge like the grid; nothing of the
         // AppStack is painted.
@@ -1069,7 +1138,7 @@ impl StackHost {
                 envelope.y + envelope.height - GRID_PAD - height
             };
             let hosted = Rect::new(x, y, box_width, height);
-            return Some(StackFrame {
+            return StackFrame {
                 phase,
                 envelope,
                 radius: (HEIGHT / 2.0).min(envelope.height / 2.0),
@@ -1087,7 +1156,7 @@ impl StackHost {
                 chips: Vec::new(),
                 content: self.content,
                 hosted: Some(hosted),
-            });
+            };
         }
         // Content rides the far edge, laid out as when fully open: from the
         // far edge, the feedback, the tabs, the grid; the chips beside the
@@ -1175,7 +1244,7 @@ impl StackHost {
             .into_iter()
             .map(|(mode, label, rect)| (mode, label, rect, mode == self.mode))
             .collect();
-        Some(StackFrame {
+        StackFrame {
             phase,
             envelope,
             radius: (HEIGHT / 2.0).min(envelope.height / 2.0),
@@ -1193,7 +1262,7 @@ impl StackHost {
             chips,
             content: self.content,
             hosted: None,
-        })
+        }
     }
 }
 

@@ -172,6 +172,10 @@ pub struct SettingsFrame {
     /// Paint nothing below this y: a bottom Bar's inner edge when the panel
     /// stands on it (TOPO-01C2b, T06); the output's height otherwise.
     pub clip_bottom: f32,
+    /// Paint nothing left of / right of these x: the Deck's envelope while
+    /// it resizes around a hosted Settings; the output's width otherwise.
+    pub clip_left: f32,
+    pub clip_right: f32,
     pub title: Rect,
     pub close: Rect,
     pub nav: Vec<NavPaint>,
@@ -235,6 +239,11 @@ struct Geometry {
     /// Settings has no surface of its own: no extrusion, no hull, no
     /// give-way; the Deck's envelope is its material and its motion.
     hosted: Option<Rect>,
+    /// SETTINGS-DECK-01: what of the box is out of the Deck yet (the
+    /// envelope's content area). The box is laid out at its full size from
+    /// the start; what has not come out is not painted, so it never covers
+    /// the Deck's row while the panel opens (consigne 20).
+    hosted_clip: Option<Rect>,
 }
 
 impl Geometry {
@@ -422,6 +431,7 @@ impl SettingsHost {
             top,
             stand: None,
             hosted: None,
+            hosted_clip: None,
         })
     }
 
@@ -445,11 +455,12 @@ impl SettingsHost {
             top: border,
             stand: Some((anchor, ceiling)),
             hosted: None,
+            hosted_clip: None,
         })
     }
 
     /// SETTINGS-DECK-01: Settings in the Deck's panel, in the box it gives.
-    pub fn set_geometry_hosted(&mut self, viewport: (f32, f32), rect: Rect) -> bool {
+    pub fn set_geometry_hosted(&mut self, viewport: (f32, f32), rect: Rect, clip: Rect) -> bool {
         self.apply_geometry(Geometry {
             viewport,
             border: 0.0,
@@ -459,7 +470,26 @@ impl SettingsHost {
             top: 0.0,
             stand: None,
             hosted: Some(rect),
+            hosted_clip: Some(clip),
         })
+    }
+
+    /// SETTINGS-DECK-01 (consigne 22): the panel shows something else
+    /// now; until Settings is told to close, nothing of it is painted (an
+    /// empty clip), and it keeps no edge geometry to retract from.
+    pub fn withdraw_hosted(&mut self) -> bool {
+        let Some(g) = self.geometry.filter(|g| g.hosted.is_some()) else {
+            return false;
+        };
+        let none = Rect::new(0.0, 0.0, 0.0, 0.0);
+        if g.hosted_clip == Some(none) {
+            return false;
+        }
+        self.geometry = Some(Geometry {
+            hosted_clip: Some(none),
+            ..g
+        });
+        true
     }
 
     /// Whether Settings stands in the Deck's panel.
@@ -839,7 +869,17 @@ impl SettingsHost {
             if !self.open {
                 return None;
             }
-            return Some(self.lay_out(g, rect, None, rect.y, rect.y + rect.height));
+            let clip = g.hosted_clip.unwrap_or(rect);
+            let mut frame = self.lay_out(
+                g,
+                rect,
+                None,
+                rect.y.max(clip.y),
+                (rect.y + rect.height).min(clip.y + clip.height),
+            );
+            frame.clip_left = clip.x;
+            frame.clip_right = clip.x + clip.width;
+            return Some(frame);
         }
         if !self.motion.is_visible() {
             return None;
@@ -1016,6 +1056,8 @@ impl SettingsHost {
             hull,
             clip_top,
             clip_bottom,
+            clip_left: 0.0,
+            clip_right: g.viewport.0,
             title,
             close,
             nav,
@@ -1058,7 +1100,7 @@ mod tests {
         // its content out there, with no surface of its own.
         let mut host = SettingsHost::new();
         let rect = Rect::new(300.0, 200.0, 880.0, 600.0);
-        host.set_geometry_hosted((2560.0, 1440.0), rect);
+        host.set_geometry_hosted((2560.0, 1440.0), rect, rect);
         assert!(host.is_hosted());
         assert!(host.frame().is_none(), "closed: nothing");
         host.open();
@@ -1077,6 +1119,29 @@ mod tests {
         host.close();
         assert!(host.frame().is_none());
         assert!(!host.needs_frame());
+    }
+
+    #[test]
+    fn hosted_it_paints_only_what_has_come_out_of_the_deck() {
+        // The box at its full size, the envelope's content area still
+        // short of it: what lies past that area (over the Deck's row) is
+        // clipped.
+        let mut host = SettingsHost::new();
+        let rect = Rect::new(100.0, 216.0, 880.0, 1620.0);
+        let clip = Rect::new(84.0, 1200.0, 912.0, 640.0);
+        host.set_geometry_hosted((1080.0, 1920.0), rect, clip);
+        host.open();
+        let frame = host.frame().unwrap();
+        assert_eq!(frame.panel, rect, "laid out at its full size");
+        assert_eq!((frame.clip_top, frame.clip_bottom), (1200.0, 1836.0));
+        assert_eq!((frame.clip_left, frame.clip_right), (84.0, 996.0));
+        // The panel switched away: nothing of Settings is painted until it
+        // closes, and closing leaves nothing at an edge place.
+        assert!(host.withdraw_hosted());
+        let frame = host.frame().unwrap();
+        assert!(frame.clip_bottom <= frame.clip_top || frame.clip_right <= frame.clip_left);
+        host.close();
+        assert!(host.frame().is_none());
     }
 
     #[test]

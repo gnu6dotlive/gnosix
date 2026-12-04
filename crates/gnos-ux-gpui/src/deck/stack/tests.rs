@@ -51,6 +51,58 @@ fn geometry(grows_up: bool) -> StackGeometry {
     }
 }
 
+#[test]
+fn a_switch_lays_the_new_content_out_where_it_will_stand() {
+    // DECK-PANEL-01 (consigne 21, « apps jump or slide »): from Settings
+    // back to the AppStack the apps were laid out against the moving far
+    // edge and slid with it. During a switch the new content stands at its
+    // final place while the panel resizes around it.
+    let mut host = open_host(12, true);
+    let mut t = Instant::now();
+    host.show(PanelContent::Hosted {
+        width: 880.0,
+        height: 700.0,
+    });
+    while host.tick(t, false) {
+        t += Duration::from_millis(16);
+    }
+    let hosted_height = host.frame().unwrap().envelope.height;
+    // Settings → AppStack: the tiles stand still, the envelope moves.
+    host.show(PanelContent::AppStack);
+    let mut tiles_seen: Option<Vec<Rect>> = None;
+    let mut envelopes = Vec::new();
+    while host.tick(t, false) {
+        t += Duration::from_millis(16);
+        let frame = host.frame().unwrap();
+        envelopes.push(frame.envelope.height);
+        let tiles: Vec<Rect> = frame.tiles.iter().map(|tile| tile.rect).collect();
+        match &tiles_seen {
+            None => tiles_seen = Some(tiles),
+            Some(first) => assert_eq!(&tiles, first, "the apps slid"),
+        }
+        assert!(envelopes.len() < 400);
+    }
+    assert!(envelopes.len() > 3, "the panel resized over several frames");
+    assert!(
+        (envelopes[0] - hosted_height).abs() < hosted_height,
+        "it started from Settings' size"
+    );
+    // AppStack → Settings: the hosted box stands still likewise.
+    host.show(PanelContent::Hosted {
+        width: 880.0,
+        height: 700.0,
+    });
+    let mut box_seen = None;
+    while host.tick(t, false) {
+        t += Duration::from_millis(16);
+        let hosted = host.frame().unwrap().hosted.expect("hosted");
+        match box_seen {
+            None => box_seen = Some(hosted),
+            Some(first) => assert_eq!(hosted, first, "Settings' box slid"),
+        }
+    }
+}
+
 fn settle(host: &mut StackHost) {
     host.tick(Instant::now(), true);
 }

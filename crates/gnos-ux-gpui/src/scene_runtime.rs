@@ -3136,7 +3136,7 @@ impl Render for SceneHost {
                 let hosted_box = self
                     .stack
                     .frame()
-                    .and_then(|frame| frame.hosted)
+                    .and_then(|frame| frame.hosted.map(|rect| (rect, frame.clip)))
                     .filter(|_| self.settings.is_open());
                 if self.settings.is_open()
                     && self.stack.is_open()
@@ -3154,9 +3154,18 @@ impl Render for SceneHost {
                 }
                 // T06: under a bottom Bar the Dock is at the top, and Settings
                 // stands on the Bar instead.
-                let settings_geometry = if let Some(rect) = hosted_box {
+                // Consigne 22: the panel switched away from Settings a frame
+                // before Settings is told to close; given its edge geometry in
+                // that frame, Settings retracted at the top of the screen over
+                // the AppStack. Open in the Deck, it stays the Deck's until it
+                // closes (and closing hosted leaves nothing to paint).
+                let stays_hosted =
+                    hosted_box.is_none() && self.settings.is_open() && self.settings.is_hosted();
+                let settings_geometry = if let Some((rect, clip)) = hosted_box {
                     self.settings
-                        .set_geometry_hosted((viewport.width, viewport.height), rect)
+                        .set_geometry_hosted((viewport.width, viewport.height), rect, clip)
+                } else if stays_hosted {
+                    self.settings.withdraw_hosted()
                 } else if side == crate::rail_topology::RailSide::Bottom {
                     self.settings.set_geometry_standing(
                         (viewport.width, viewport.height),
