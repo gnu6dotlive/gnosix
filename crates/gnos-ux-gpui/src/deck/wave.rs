@@ -193,12 +193,62 @@ pub struct DeckShape {
     /// The open slots of a drag (DECK-01D), where the card would land.
     pub gaps: Vec<Rect>,
     pub grows_up: bool,
+    /// DECK-FORM-01C: a turned Deck is laid out unturned (`local`) and
+    /// painted through its turn; hits are asked of the unturned shape.
+    pub turn: Option<DeckTurn>,
+    pub local: Option<Box<DeckShape>>,
+}
+
+/// DECK-FORM-01C: a quarter turn of the Deck, clockwise on the screen:
+/// the unturned Deck's centre `pivot` comes to `at`. 1 lays the row from
+/// top to bottom with its hump toward the right (a Deck against the left
+/// edge), 3 the mirror (the right edge), 2 upside down. (The unturned Deck
+/// is laid out where it fits on the screen; only its turn is painted.)
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeckTurn {
+    pub quarter: u8,
+    pub pivot: (f32, f32),
+    pub at: (f32, f32),
+}
+
+impl DeckTurn {
+    fn rotate(quarter: u8, dx: f32, dy: f32) -> (f32, f32) {
+        match quarter % 4 {
+            1 => (-dy, dx),
+            2 => (-dx, -dy),
+            3 => (dy, -dx),
+            _ => (dx, dy),
+        }
+    }
+
+    /// A point of the unturned Deck, where it is painted.
+    pub fn map(&self, x: f32, y: f32) -> (f32, f32) {
+        let (dx, dy) = Self::rotate(self.quarter, x - self.pivot.0, y - self.pivot.1);
+        (self.at.0 + dx, self.at.1 + dy)
+    }
+
+    /// A point on the screen, in the unturned Deck.
+    pub fn unmap(&self, x: f32, y: f32) -> (f32, f32) {
+        let back = (4 - self.quarter % 4) % 4;
+        let (dx, dy) = Self::rotate(back, x - self.at.0, y - self.at.1);
+        (self.pivot.0 + dx, self.pivot.1 + dy)
+    }
+
+    pub fn rect(&self, r: Rect) -> Rect {
+        let (ax, ay) = self.map(r.x, r.y);
+        let (bx, by) = self.map(r.x + r.width, r.y + r.height);
+        Rect::new(ax.min(bx), ay.min(by), (ax - bx).abs(), (ay - by).abs())
+    }
 }
 
 impl DeckShape {
     /// The card under `(x, y)`: a point inside the shape whose x falls on a
     /// card or within half a gap of it.
     pub fn card_at(&self, x: f32, y: f32) -> Option<usize> {
+        if let (Some(turn), Some(local)) = (self.turn, &self.local) {
+            let (x, y) = turn.unmap(x, y);
+            return local.card_at(x, y);
+        }
         if !self.bounds.contains(x, y) {
             return None;
         }
@@ -210,6 +260,10 @@ impl DeckShape {
     /// DECK-MOD-01: the module whose card holds the point, by the same rule
     /// as `card_at`.
     pub fn module_at(&self, x: f32, y: f32) -> Option<super::modules::DeckModuleId> {
+        if let (Some(turn), Some(local)) = (self.turn, &self.local) {
+            let (x, y) = turn.unmap(x, y);
+            return local.module_at(x, y);
+        }
         if !self.bounds.contains(x, y) {
             return None;
         }
@@ -222,6 +276,58 @@ impl DeckShape {
     /// A module's card this frame, when it is pinned.
     pub fn module(&self, id: super::modules::DeckModuleId) -> Option<Rect> {
         self.modules.iter().find(|(m, _)| *m == id).map(|(_, r)| *r)
+    }
+
+    /// The unturned shape and a screen point in it (the shape itself when
+    /// it is not turned).
+    pub fn localised(&self, (x, y): (f32, f32)) -> (&DeckShape, (f32, f32)) {
+        match (self.turn, &self.local) {
+            (Some(turn), Some(local)) => (local, turn.unmap(x, y)),
+            _ => (self, (x, y)),
+        }
+    }
+
+    /// DECK-FORM-01C: the shape turned. Its label tab is not (DECK-FORM-01D
+    /// lays a turned Deck's label out separately).
+    pub fn turned(self, turn: DeckTurn) -> Self {
+        if turn.quarter.is_multiple_of(4) {
+            return self;
+        }
+        let mut local = self.clone();
+        local.tab = None;
+        let mut out = self;
+        out.tab = None;
+        let r = |r: &mut Rect| *r = turn.rect(*r);
+        r(&mut out.base);
+        r(&mut out.control);
+        r(&mut out.bounds);
+        out.modules.iter_mut().for_each(|(_, rect)| r(rect));
+        out.cards.iter_mut().for_each(r);
+        out.separators.iter_mut().for_each(r);
+        out.gaps.iter_mut().for_each(r);
+        let p = |q: Point2| {
+            let (x, y) = turn.map(q.x(), q.y());
+            Point2::new(x, y)
+        };
+        for command in &mut out.outline {
+            *command = match *command {
+                HullCommand::MoveTo(a) => HullCommand::MoveTo(p(a)),
+                HullCommand::LineTo(a) => HullCommand::LineTo(p(a)),
+                HullCommand::CubicTo {
+                    control1,
+                    control2,
+                    to,
+                } => HullCommand::CubicTo {
+                    control1: p(control1),
+                    control2: p(control2),
+                    to: p(to),
+                },
+                other => other,
+            };
+        }
+        out.turn = Some(turn);
+        out.local = Some(Box::new(local));
+        out
     }
 
     /// The same shape moved by `dy` (BAR-01C: a Deck sliding into its edge
@@ -256,6 +362,10 @@ impl DeckShape {
                 },
                 other => other,
             };
+        }
+        // A turned shape moves with its pivot; its unturned layout stays.
+        if let Some(turn) = &mut self.turn {
+            turn.at.1 += dy;
         }
         self
     }
@@ -539,6 +649,8 @@ pub fn deck_shape_spaced(
         tab: tab_shape,
         gaps,
         grows_up,
+        turn: None,
+        local: None,
     }
 }
 

@@ -447,3 +447,63 @@ fn a_point_finds_its_module_and_not_an_appcard() {
     let moved = shape.clone().translated(30.0);
     assert_eq!(moved.module(Settings).unwrap().y, settings.y + 30.0);
 }
+
+// DECK-FORM-01C: a turned Deck is painted turned and asked unturned.
+
+#[test]
+fn a_turned_deck_asks_the_unturned_row_and_maps_back_and_forth() {
+    use crate::deck::modules::DeckModuleId::AppStack;
+    let cards = cards(2, 0);
+    let shape = deck_shape(&cards, 100.0, 700.0, true, SPAN, &wave(0.0, 0.0));
+    let pivot = (
+        shape.base.x + shape.base.width / 2.0,
+        shape.base.y + shape.base.height / 2.0,
+    );
+    for quarter in 1..4 {
+        let turn = DeckTurn {
+            quarter,
+            pivot,
+            at: (60.0, 500.0),
+        };
+        // map and unmap are inverse.
+        let (x, y) = turn.map(130.0, 712.0);
+        let (bx, by) = turn.unmap(x, y);
+        assert!((bx - 130.0).abs() < 1e-3 && (by - 712.0).abs() < 1e-3);
+        let turned = shape.clone().turned(turn);
+        assert!(turned.tab.is_none());
+        // A quarter turn swaps the base's width and height.
+        if quarter % 2 == 1 {
+            assert!((turned.base.width - shape.base.height).abs() < 1e-3);
+            assert!((turned.base.height - shape.base.width).abs() < 1e-3);
+        }
+        let control = turned.module(AppStack).unwrap();
+        assert_eq!(control, turned.control);
+        let centre = (
+            control.x + control.width / 2.0,
+            control.y + control.height / 2.0,
+        );
+        assert_eq!(turned.module_at(centre.0, centre.1), Some(AppStack));
+        let card = turned.cards[1];
+        assert_eq!(
+            turned.card_at(card.x + card.width / 2.0, card.y + card.height / 2.0),
+            Some(1)
+        );
+        let (local, _) = turned.localised(centre);
+        assert!(local.turn.is_none());
+    }
+    // No turn: the shape itself.
+    let same = shape.clone().turned(DeckTurn {
+        quarter: 4,
+        pivot,
+        at: pivot,
+    });
+    assert!(same.turn.is_none());
+    // A turned shape slides with its pivot.
+    let turn = DeckTurn {
+        quarter: 1,
+        pivot,
+        at: (60.0, 500.0),
+    };
+    let slid = shape.clone().turned(turn).translated(10.0);
+    assert_eq!(slid.turn.unwrap().at, (60.0, 510.0));
+}
