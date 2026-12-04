@@ -79,6 +79,7 @@
   "Dec": "déc.",
   "December": "décembre",
   "Deck": "Deck",
+  "Deck edge": "Bord du Deck",
   "Deck form": "Forme du Deck",
   "Deck sheet row height": "Hauteur des rangées de la feuille du Deck",
   "Default": "Par défaut",
@@ -439,5 +440,6 @@
   "The Deck's own cards, after your applications. A click on its place pins or unpins a module; the arrows move it.": "Les cartes propres au Deck, après vos applications. Un clic sur sa place épingle ou désépingle un module ; les flèches le déplacent.",
   "In the Deck · {n}": "Dans le Deck · {n}",
   "Always in the Deck · {n}": "Toujours dans le Deck · {n}",
-  "Not in the Deck": "Hors du Deck"
+  "Not in the Deck": "Hors du Deck",
+  "Auto (opposite the Bar's edge, else the bottom)": "Auto (en bas, ou à l'opposé de la Bar)"
 }

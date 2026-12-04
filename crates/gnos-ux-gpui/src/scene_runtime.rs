@@ -357,6 +357,12 @@ struct SceneHost {
     deck_wave: crate::deck::wave::DeckWave,
     #[cfg(feature = "component-lab")]
     deck_shape: Option<crate::deck::wave::DeckShape>,
+    /// DECK-FORM-01D: a Deck on a side edge (true: the left one) and its
+    /// turn this frame; `None` on the top and bottom edges.
+    #[cfg(feature = "component-lab")]
+    deck_side: Option<bool>,
+    #[cfg(feature = "component-lab")]
+    deck_turn: Option<crate::deck::wave::DeckTurn>,
     #[cfg(feature = "component-lab")]
     deck_rest_left: f32,
     #[cfg(feature = "component-lab")]
@@ -1696,6 +1702,10 @@ connectivity={} checked={} overlay={} scene_output={}",
             #[cfg(feature = "component-lab")]
             deck_shape: None,
             #[cfg(feature = "component-lab")]
+            deck_side: None,
+            #[cfg(feature = "component-lab")]
+            deck_turn: None,
+            #[cfg(feature = "component-lab")]
             deck_rest_left: 0.0,
             #[cfg(feature = "component-lab")]
             deck_wave_frames: 0,
@@ -2512,6 +2522,13 @@ impl Render for SceneHost {
                 let left = inset_left + ((free - width) / 2.0).max(0.0);
                 // DECK-FORM-01: one material with the frame rests on it.
                 let bottom = viewport.height - self.deck_edge_gap();
+                // DECK-FORM-01D: a Deck on a side edge stands upright there:
+                // laid out unturned where that fits, painted turned.
+                let (left, bottom) = self
+                    .side_deck_centre(viewport, width)
+                    .map_or((left, bottom), |(cx, cy)| {
+                        (cx - width / 2.0, cy + crate::deck::HEIGHT / 2.0)
+                    });
                 // DECK-01B: the wave widens the Deck about the pointer; the
                 // Dock envelope takes the widened base.
                 self.deck_rest_left = left;
@@ -2541,10 +2558,15 @@ impl Render for SceneHost {
             #[cfg(feature = "component-lab")]
             let dock_on_top = self.review_native_rail
                 && match &relocation {
+                    // DECK-FORM-01D: a Deck on the right edge hangs, so its
+                    // hump, turned, faces the screen.
+                    _ if self.deck_side.is_some() => self.deck_side == Some(false),
                     Some(relocation) => relocation.side() == crate::rail_topology::RailSide::Bottom,
+                    // The Deck's edge: the top when the operator or the Bar's
+                    // bottom edge says so.
                     None => {
                         !transition_active
-                            && self.rail_side() == crate::rail_topology::RailSide::Bottom
+                            && self.deck_edge() == crate::rail_topology::RailSide::Top
                     }
                 };
             #[cfg(not(feature = "component-lab"))]
@@ -2554,8 +2576,13 @@ impl Render for SceneHost {
                 // The nominal Dock stands 16 px above the output's bottom
                 // edge (`ProductLayout::resolve`); its mirror hangs 16 px
                 // below the top edge (on the frame, DECK-FORM-01).
+                // DECK-FORM-01D: a side Deck hangs where it is laid out.
                 #[cfg(feature = "component-lab")]
-                let top = self.deck_edge_gap();
+                let top = if self.deck_side.is_some() {
+                    dock.top()
+                } else {
+                    self.deck_edge_gap()
+                };
                 #[cfg(not(feature = "component-lab"))]
                 let top = 16.0;
                 let moved = GeometryRect::try_new(
@@ -2759,6 +2786,7 @@ impl Render for SceneHost {
                 // stepping.
                 if let Some(relocation) = &relocation
                     && !dock_on_top
+                    && self.deck_side.is_none()
                 {
                     let rest_top = viewport.height - self.deck_edge_gap() - crate::deck::HEIGHT;
                     let lifted = shape.base.y;
@@ -2771,7 +2799,9 @@ impl Render for SceneHost {
                 // BAR-01C: a Deck that changes edge slides into its edge and
                 // out of the new one, its hump included. Only what is painted
                 // moves; the Dock node keeps its place in the frame.
-                if let Some(relocation) = &relocation {
+                if let Some(relocation) = &relocation
+                    && self.deck_side.is_none()
+                {
                     let k = relocation.of(|side| side == crate::rail_topology::RailSide::Bottom);
                     if k > 0.0 {
                         let b = shape.bounds;
@@ -2783,19 +2813,38 @@ impl Render for SceneHost {
                         shape = shape.translated(dy);
                     }
                 }
-                // BAR-04B: a hidden Deck slides out through its own edge.
+                // DECK-FORM-01D: a side Deck is painted through its turn.
+                if let Some(turn) = self.deck_turn {
+                    shape = shape.turned(turn);
+                }
+                // BAR-04B: a hidden Deck slides out through its own edge (a
+                // side Deck through its side).
                 let wants_hidden = self.deck_wants_hidden(viewport, dock_on_top);
                 self.request_deck_hidden(wants_hidden, "frame", cx);
                 if self.deck_hide > 0.0 {
                     let b = shape.bounds;
-                    shape = shape.translated(crate::product_deck_reveal::slide_offset(
-                        self.deck_hide,
-                        b.y,
-                        b.height,
-                        viewport.height,
-                        dock_on_top,
-                        bar_travel::DECK_CLEARANCE,
-                    ));
+                    let clearance = bar_travel::DECK_CLEARANCE;
+                    shape = match self.deck_side {
+                        Some(left) => shape.shifted(
+                            crate::product_deck_reveal::slide_offset(
+                                self.deck_hide,
+                                b.x,
+                                b.width,
+                                viewport.width,
+                                left,
+                                clearance,
+                            ),
+                            0.0,
+                        ),
+                        None => shape.translated(crate::product_deck_reveal::slide_offset(
+                            self.deck_hide,
+                            b.y,
+                            b.height,
+                            viewport.height,
+                            dock_on_top,
+                            clearance,
+                        )),
+                    };
                 }
                 self.deck_shape = Some(shape);
                 self.report_deck_drag();

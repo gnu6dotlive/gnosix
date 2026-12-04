@@ -332,8 +332,17 @@ impl DeckShape {
 
     /// The same shape moved by `dy` (BAR-01C: a Deck sliding into its edge
     /// and out of the new one).
-    pub fn translated(mut self, dy: f32) -> Self {
-        let mv = |r: &mut Rect| r.y += dy;
+    pub fn translated(self, dy: f32) -> Self {
+        self.shifted(0.0, dy)
+    }
+
+    /// The same shape moved by `(dx, dy)` (DECK-FORM-01D: a side Deck
+    /// sliding out through its side).
+    pub fn shifted(mut self, dx: f32, dy: f32) -> Self {
+        let mv = |r: &mut Rect| {
+            r.x += dx;
+            r.y += dy;
+        };
         mv(&mut self.base);
         mv(&mut self.control);
         mv(&mut self.bounds);
@@ -346,7 +355,7 @@ impl DeckShape {
             mv(&mut tab.body);
             mv(&mut tab.clip);
         }
-        let p = |q: Point2| Point2::new(q.x(), q.y() + dy);
+        let p = |q: Point2| Point2::new(q.x() + dx, q.y() + dy);
         for command in &mut self.outline {
             *command = match *command {
                 HullCommand::MoveTo(a) => HullCommand::MoveTo(p(a)),
@@ -365,6 +374,7 @@ impl DeckShape {
         }
         // A turned shape moves with its pivot; its unturned layout stays.
         if let Some(turn) = &mut self.turn {
+            turn.at.0 += dx;
             turn.at.1 += dy;
         }
         self

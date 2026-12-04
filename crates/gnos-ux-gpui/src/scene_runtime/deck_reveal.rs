@@ -14,11 +14,13 @@ impl SceneHost {
     }
 
     fn deck_strip_area(&self, viewport: SurfaceViewport, on_top: bool) -> reveal::Area {
-        reveal::reveal_strip(
-            (viewport.width, viewport.height),
-            on_top,
-            crate::surface_prefs::advanced("deck_reveal_strip_px") as f32,
-        )
+        let strip = crate::surface_prefs::advanced("deck_reveal_strip_px") as f32;
+        let viewport = (viewport.width, viewport.height);
+        // DECK-FORM-01D: a side Deck comes back from its side.
+        match self.deck_side {
+            Some(left) => reveal::reveal_strip_side(viewport, left, strip),
+            None => reveal::reveal_strip(viewport, on_top, strip),
+        }
     }
 
     /// Whether the Deck wants to be hidden now.

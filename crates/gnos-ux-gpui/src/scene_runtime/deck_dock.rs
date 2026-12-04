@@ -332,11 +332,15 @@ impl SceneHost {
         let over = pointer.filter(|_| !covered).and_then(|(x, y)| {
             let shape = self.deck_shape.as_ref()?;
             shape.bounds.contains(x, y).then(|| {
+                // DECK-FORM-01D: a turned Deck's wave runs along its own
+                // row, asked unturned; it shows no label yet.
+                let turned = shape.turn.is_some();
                 let card = shape
                     .card_at(x, y)
-                    .filter(|_| !dragging)
+                    .filter(|_| !dragging && !turned)
                     .and_then(|i| self.deck_cards.get(i).map(|c| (i, c.name.clone())));
-                (x - self.deck_rest_left, card)
+                let (_, (lx, _)) = shape.localised((x, y));
+                (lx - self.deck_rest_left, card)
             })
         });
         let (rest_x, card) = match over {
@@ -496,8 +500,16 @@ impl SceneHost {
             modules: Some(self.deck_pins.modules.order().to_vec()),
             ..Default::default()
         };
-        let layout =
+        let mut layout =
             crate::deck::deck_layout_spaced(&self.deck_cards, &spacing, deck.left(), deck.top());
+        // DECK-FORM-01D: a turned Deck reports where it stands, turned.
+        if let Some(turn) = self.deck_turn {
+            let m = |r: &mut blobin_ui_core::layout::Rect| *r = turn.rect(*r);
+            m(&mut layout.deck);
+            m(&mut layout.control);
+            layout.cards.iter_mut().for_each(m);
+            layout.modules.iter_mut().for_each(|(_, r)| m(r));
+        }
         let r = |r: &blobin_ui_core::layout::Rect| {
             format!("[{:.1},{:.1},{:.1},{:.1}]", r.x, r.y, r.width, r.height)
         };
@@ -524,10 +536,12 @@ impl SceneHost {
             .collect::<Vec<_>>()
             .join(";");
         let line = format!(
-            "GNOS_UX_DECK deck={} control={} separators={} cards=[{cards}] modules=[{modules}]",
+            "GNOS_UX_DECK deck={} control={} separators={} cards=[{cards}] modules=[{modules}]{}",
             r(&layout.deck),
             r(&layout.control),
-            layout.separators.len()
+            layout.separators.len(),
+            self.deck_turn
+                .map_or(String::new(), |t| format!(" turn={}", t.quarter))
         );
         if self.deck_reported.as_deref() != Some(line.as_str()) {
             println!("{line}");

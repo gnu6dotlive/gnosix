@@ -307,7 +307,9 @@ impl SceneHost {
             drag.pointer = pointer;
         }
         if let Some(shape) = &self.deck_shape {
-            let target = drop_target(shape, &self.deck_cards, &drag, drag.pointer);
+            // DECK-FORM-01D: a turned Deck is asked unturned.
+            let (shape, pointer) = shape.localised(drag.pointer);
+            let target = drop_target(shape, &self.deck_cards, &drag, pointer);
             if drag.retarget(target) {
                 println!(
                     "GNOS_UX_DECK_DRAG state=target key={} target={} pointer={:.1},{:.1}",
@@ -632,10 +634,12 @@ impl SceneHost {
 
     /// Secondary press: a card's sheet opens at once, or closes.
     pub(super) fn deck_secondary(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
+        // DECK-FORM-01D: a turned Deck shows no sheet.
         if self.settings.is_open()
             || self.stack.is_visible()
             || self.bar_panel_open()
             || self.deck_drag.is_some()
+            || self.deck_turn.is_some()
         {
             return false;
         }
