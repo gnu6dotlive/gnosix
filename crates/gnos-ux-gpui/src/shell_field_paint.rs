@@ -84,6 +84,59 @@ pub fn member_flush(
     )
 }
 
+/// DECK-FORM-01: a Deck of one material with the frame, as field members:
+/// its base, flush with the frame (the field fills the joint with the
+/// fillet), and its hump while the wave is up, a rounded box over the grown
+/// cards reaching down into the base. With the AppStack out (`folded`),
+/// the Deck and its grid are one box out of the frame.
+pub fn deck_members(
+    shape: &crate::deck::wave::DeckShape,
+    folded: bool,
+    hole: crate::product_shell_material::Rect,
+) -> Vec<FieldBox> {
+    let base = shape.base;
+    let mut out = vec![member_flush(
+        (base.x, base.y, base.x + base.width, base.y + base.height),
+        hole,
+    )];
+    if folded {
+        let b = shape.bounds;
+        out.push(member_flush(
+            (b.x, b.y, b.x + b.width, b.y + b.height),
+            hole,
+        ));
+        return out;
+    }
+    let (top, bottom) = (shape.bounds.y, shape.bounds.y + shape.bounds.height);
+    let rise = if shape.grows_up {
+        base.y - top
+    } else {
+        bottom - (base.y + base.height)
+    };
+    if rise > 0.5 {
+        let (l, r) = shape
+            .cards
+            .iter()
+            .zip(&shape.scales)
+            .filter(|(_, s)| **s > 1.01)
+            .fold((f32::MAX, f32::MIN), |(l, r), (c, _)| {
+                (l.min(c.x), r.max(c.x + c.width))
+            });
+        if l < r {
+            let pad = crate::deck::PAD;
+            let radius = (rise / 2.0 + pad).min(24.0);
+            let middle = base.y + base.height / 2.0;
+            let (t, b) = if shape.grows_up {
+                (top, middle)
+            } else {
+                (middle, bottom)
+            };
+            out.push(FieldBox::new(l - pad, t, r + pad, b, radius));
+        }
+    }
+    out
+}
+
 /// The traced shell: its edge and the bands of its inner shadow.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ShellShape {

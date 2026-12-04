@@ -73,6 +73,8 @@ mod dashboard;
 #[cfg(feature = "component-lab")]
 mod deck_actions;
 #[cfg(feature = "component-lab")]
+mod deck_form;
+#[cfg(feature = "component-lab")]
 mod deck_reveal;
 #[cfg(feature = "component-lab")]
 mod desktop;
@@ -2502,7 +2504,8 @@ impl Render for SceneHost {
                 );
                 let free = viewport.width - inset_left - inset_right;
                 let left = inset_left + ((free - width) / 2.0).max(0.0);
-                let bottom = layout.dock.bottom();
+                // DECK-FORM-01: one material with the frame rests on it.
+                let bottom = viewport.height - self.deck_edge_gap();
                 // DECK-01B: the wave widens the Deck about the pointer; the
                 // Dock envelope takes the widened base.
                 self.deck_rest_left = left;
@@ -2544,7 +2547,10 @@ impl Render for SceneHost {
                 let dock = layout.dock;
                 // The nominal Dock stands 16 px above the output's bottom
                 // edge (`ProductLayout::resolve`); its mirror hangs 16 px
-                // below the top edge.
+                // below the top edge (on the frame, DECK-FORM-01).
+                #[cfg(feature = "component-lab")]
+                let top = self.deck_edge_gap();
+                #[cfg(not(feature = "component-lab"))]
                 let top = 16.0;
                 let moved = GeometryRect::try_new(
                     dock.left(),
@@ -2555,7 +2561,7 @@ impl Render for SceneHost {
                 );
                 let safe = GeometryRect::try_new(
                     16.0,
-                    16.0,
+                    top.min(16.0),
                     viewport.width - 16.0,
                     viewport.height - crate::rail_topology::rail_width() - 16.0,
                     0.0,
@@ -2748,7 +2754,7 @@ impl Render for SceneHost {
                 if let Some(relocation) = &relocation
                     && !dock_on_top
                 {
-                    let rest_top = viewport.height - 16.0 - crate::deck::HEIGHT;
+                    let rest_top = viewport.height - self.deck_edge_gap() - crate::deck::HEIGHT;
                     let lifted = shape.base.y;
                     let b = relocation.clearance();
                     let top = rest_top + (lifted - rest_top) * b;
@@ -3430,6 +3436,9 @@ impl Render for SceneHost {
             // one shape (not while the Bar travels: its arms are painted on
             // the bare frame). A surface with its own opacity stays out and
             // paints its own hull.
+            // DECK-FORM-01: one material with the frame.
+            #[cfg(feature = "component-lab")]
+            let deck_fused = self.deck_fused();
             #[cfg(feature = "component-lab")]
             let field_shape = if self.review_native_rail
                 && !transition_active
@@ -3482,6 +3491,15 @@ impl Render for SceneHost {
                     .filter(|p| p.width > 0.5 && p.height > 0.5)
                     .map(|p| crate::shell_field_paint::member_flush(edges(p), hole)),
                 );
+                // DECK-FORM-01: a Deck of one material with the frame is the
+                // field's too.
+                if deck_fused && let Some(shape) = &self.deck_shape {
+                    members.extend(crate::shell_field_paint::deck_members(
+                        shape,
+                        self.stack.frame().is_some(),
+                        hole,
+                    ));
+                }
                 Some(
                     self.shell_field
                         .shape(
@@ -3507,8 +3525,7 @@ impl Render for SceneHost {
             // DECK-01C: with the AppStack out, that outline is the Deck and
             // its grid as one envelope.
             #[cfg(feature = "component-lab")]
-            let deck_outline = self
-                .review_native_rail
+            let deck_outline = (self.review_native_rail && !(deck_fused && field_shape.is_some()))
                 .then(|| self.deck_shape.as_ref().map(|shape| shape.outline.clone()))
                 .flatten();
             let paint_perf = self.perf_counters.clone();
