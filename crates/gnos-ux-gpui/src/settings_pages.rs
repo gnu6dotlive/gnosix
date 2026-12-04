@@ -730,6 +730,9 @@ pub enum SettingsLine {
         detail: String,
         place: String,
         actions: Option<[SettingsAction; 3]>,
+        /// DECK-MOD-01 (L13, operator 2026-12-04): the place is a fact, not a
+        /// control. It shows as text and takes no click; only the arrows act.
+        fixed: bool,
     },
 }
 
@@ -2228,6 +2231,7 @@ fn module_catalogue(layout: &BarModuleLayout, writable: bool) -> Vec<SettingsLin
                 SettingsAction::ModuleOrder(m, -1),
                 SettingsAction::ModuleOrder(m, 1),
             ]),
+            fixed: false,
         })
     };
     let groups = layout.groups();
@@ -2292,6 +2296,8 @@ fn deck_module_lines(
     writable: bool,
 ) -> Vec<SettingsLine> {
     let registry = crate::modules::registry();
+    // The AppStack and Settings never leave the Deck: their place is not a
+    // button to press and be refused (L13: eleven refused clicks).
     let line = |module: crate::deck_modules::DeckModuleId, place: String| {
         let manifest = registry
             .booted
@@ -2307,6 +2313,7 @@ fn deck_module_lines(
                 SettingsAction::DeckModuleOrder(module, -1),
                 SettingsAction::DeckModuleOrder(module, 1),
             ]),
+            fixed: !module.removable(),
         }
     };
     let mut lines = vec![
@@ -3148,24 +3155,26 @@ mod tests {
         let mut f = facts(&p, &n, &b, &a);
         f.deck_modules = Some((&modules, true));
         let lines = page_lines(PageId::Deck, &f);
-        let found: Vec<(&str, &str, bool)> = lines
+        let found: Vec<(&str, &str, bool, bool)> = lines
             .iter()
             .filter_map(|line| match line {
                 SettingsLine::Module {
                     icon,
                     place,
                     actions,
+                    fixed,
                     ..
-                } => Some((icon.as_str(), place.as_str(), actions.is_some())),
+                } => Some((icon.as_str(), place.as_str(), actions.is_some(), *fixed)),
                 _ => None,
             })
             .collect();
+        // The AppStack and Settings move but their place is no control.
         assert_eq!(
             found,
             vec![
-                ("settings", "Always in the Deck · 1", true),
-                ("search", "Always in the Deck · 2", true),
-                ("microphone", "Not in the Deck", true),
+                ("settings", "Always in the Deck · 1", true, true),
+                ("search", "Always in the Deck · 2", true, true),
+                ("microphone", "Not in the Deck", true, false),
             ]
         );
         // A store that cannot be written shows the modules without actions.

@@ -156,7 +156,9 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
                             .child(line(&label, COLOR_ON_SURFACE, 13.0, 18.0))
                             .child(line(&detail, COLOR_ON_SURFACE_VARIANT, 11.0, 15.0)),
                     )
-                    .when(paint.buttons.is_empty(), |d| {
+                    // The place alone (no writable profile), or a fixed place
+                    // beside its arrows: text, not a button.
+                    .when(paint.buttons.len() < 3, |d| {
                         d.child(line(&place, COLOR_ON_SURFACE_VARIANT, 13.0, 18.0).flex_none())
                     }),
             );
@@ -168,9 +170,21 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
                     .items_center()
                     .justify_center()
             };
-            if let [(place_rect, _), (earlier, _), (later, _)] = paint.buttons[..] {
+            let arrows = match paint.buttons[..] {
+                [(place_rect, _), (earlier, _), (later, _)] => {
+                    row = row.child(button(place_rect).child(line(
+                        &place,
+                        COLOR_PRIMARY,
+                        13.0,
+                        18.0,
+                    )));
+                    Some((earlier, later))
+                }
+                [(earlier, _), (later, _)] => Some((earlier, later)),
+                _ => None,
+            };
+            if let Some((earlier, later)) = arrows {
                 row = row
-                    .child(button(place_rect).child(line(&place, COLOR_PRIMARY, 13.0, 18.0)))
                     .child(button(earlier).child(crate::icons::icon(
                         "chevron-up",
                         16.0,

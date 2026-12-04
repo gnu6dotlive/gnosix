@@ -135,22 +135,25 @@ fn line_buttons(line: &SettingsLine, rect: Rect) -> Vec<(Rect, SettingsAction)> 
                 *up,
             ),
         ],
-        // MODS-01B: [place] [earlier] [later], from the right edge.
+        // MODS-01B: [place] [earlier] [later], from the right edge. A fixed
+        // place (DECK-MOD-01) is text, not a button: [earlier] [later].
         SettingsLine::Module {
             actions: Some([place, earlier, later]),
+            fixed,
             ..
         } => {
             let later_x = rect.x + rect.width - STEP_SIZE;
             let earlier_x = later_x - STEP_SIZE - 8.0;
             let place_w = MODULE_PLACE_WIDTH.min(rect.width * 0.3);
-            vec![
-                (
-                    Rect::new(earlier_x - 12.0 - place_w, mid, place_w, STEP_SIZE),
-                    *place,
-                ),
+            let arrows = [
                 (Rect::new(earlier_x, mid, STEP_SIZE, STEP_SIZE), *earlier),
                 (Rect::new(later_x, mid, STEP_SIZE, STEP_SIZE), *later),
-            ]
+            ];
+            let place = (!*fixed).then_some((
+                Rect::new(earlier_x - 12.0 - place_w, mid, place_w, STEP_SIZE),
+                *place,
+            ));
+            place.into_iter().chain(arrows).collect()
         }
         _ => Vec::new(),
     }
@@ -1299,5 +1302,42 @@ mod tests {
         let first = &host.frame().unwrap().lines[0];
         assert!(first.rect.y < area.y + 1.0);
         assert_ne!(first.line.label(), "line 0");
+    }
+
+    #[test]
+    fn a_fixed_module_place_is_no_button_and_keeps_its_arrows() {
+        use crate::deck_modules::DeckModuleId as M;
+        let line = |fixed| SettingsLine::Module {
+            icon: "settings".into(),
+            label: "Settings".into(),
+            detail: String::new(),
+            place: "Always in the Deck · 1".into(),
+            actions: Some([
+                SettingsAction::DeckModulePin(M::Settings),
+                SettingsAction::DeckModuleOrder(M::Settings, -1),
+                SettingsAction::DeckModuleOrder(M::Settings, 1),
+            ]),
+            fixed,
+        };
+        let rect = Rect::new(0.0, 0.0, 600.0, 52.0);
+        let free: Vec<_> = line_buttons(&line(false), rect)
+            .into_iter()
+            .map(|(_, a)| a)
+            .collect();
+        assert_eq!(free.len(), 3);
+        assert_eq!(free[0], SettingsAction::DeckModulePin(M::Settings));
+        let fixed = line_buttons(&line(true), rect);
+        assert_eq!(
+            fixed.iter().map(|(_, a)| *a).collect::<Vec<_>>(),
+            vec![
+                SettingsAction::DeckModuleOrder(M::Settings, -1),
+                SettingsAction::DeckModuleOrder(M::Settings, 1),
+            ],
+            "no place to press and be refused"
+        );
+        // The arrows stand where they stand on a free line.
+        let free_rects = line_buttons(&line(false), rect);
+        assert_eq!(fixed[0].0, free_rects[1].0);
+        assert_eq!(fixed[1].0, free_rects[2].0);
     }
 }

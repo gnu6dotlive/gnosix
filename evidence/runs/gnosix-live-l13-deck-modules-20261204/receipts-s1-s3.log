@@ -1,0 +1,40 @@
+Dec 04 13:48:38.807189 GNOS_UX_DECK_MODULE module=gnosix.appstack op=activate
+Dec 04 13:48:40.305186 GNOS_UX_DECK_MODULE module=gnosix.settings op=activate
+Dec 04 13:48:50.479300 GNOS_UX_DECK_MODULE module=gnosix.appstack op=activate
+Dec 04 13:48:56.215382 GNOS_UX_DECK_MODULE module=gnosix.appstack op=activate
+Dec 04 13:49:06.805557 GNOS_UX_DECK_MODULE module=gnosix.settings op=activate
+Dec 04 13:49:20.437779 GNOS_UX_DECK_MODULE module=gnosix.settings op=activate
+Dec 04 13:49:52.053935 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.dictation outcome=SAVED modules=[gnosix.settings;gnosix.appstack]
+Dec 04 13:49:52.054175 GNOS_UX_DECK deck=[586.5,2482.0,301.0,68.0] control=[829.5,2492.0,48.0,48.0] separators=1};{cachyos-pi.desktop pinned=true windows=0 focused=false rect=[652.5,2492.0,48.0,48.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=f
+Dec 04 13:49:52.230385 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.dictation outcome=SAVED modules=[gnosix.dictation;gnosix.settings;gnosix.appstack]
+Dec 04 13:49:52.230619 GNOS_UX_DECK deck=[558.5,2482.0,357.0,68.0] control=[857.5,2492.0,48.0,48.0] separators=1};{cachyos-pi.desktop pinned=true windows=0 focused=false rect=[624.5,2492.0,48.0,48.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=f
+Dec 04 13:49:52.724275 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.appstack outcome=REFUSED detail=NotRemovable modules=[gnosix.dictation;gnosix.settings;gnosix.appstack]
+Dec 04 13:49:53.370268 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.appstack outcome=REFUSED detail=NotRemovable modules=[gnosix.dictation;gnosix.settings;gnosix.appstack]
+Dec 04 13:49:54.218390 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.appstack outcome=REFUSED detail=NotRemovable modules=[gnosix.dictation;gnosix.settings;gnosix.appstack]
+Dec 04 13:49:58.766604 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.dictation outcome=SAVED modules=[gnosix.settings;gnosix.appstack]
+Dec 04 13:49:58.766863 GNOS_UX_DECK deck=[586.5,2482.0,301.0,68.0] control=[829.5,2492.0,48.0,48.0] separators=1};{cachyos-pi.desktop pinned=true windows=0 focused=false rect=[652.5,2492.0,48.0,48.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=f
+Dec 04 13:50:16.736762 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.dictation outcome=SAVED modules=[gnosix.dictation;gnosix.settings;gnosix.appstack]
+Dec 04 13:50:16.736998 GNOS_UX_DECK deck=[558.5,2482.0,357.0,68.0] control=[857.5,2492.0,48.0,48.0] separators=1};{cachyos-pi.desktop pinned=true windows=0 focused=false rect=[624.5,2492.0,48.0,48.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=f
+Dec 04 13:50:34.286813 GNOS_UX_DECK_MODULE module=gnosix.appstack op=activate
+Dec 04 13:50:51.331039 GNOS_UX_DECK_MODULE module=gnosix.settings op=activate
+Dec 04 13:50:55.795320 GNOS_UX_DECK_MODULE op=deck_module_gnosix.appstack_earlier outcome=SAVED modules=[gnosix.dictation;gnosix.appstack;gnosix.settings]
+Dec 04 13:50:55.795586 GNOS_UX_DECK deck=[558.5,2482.0,357.0,68.0] control=[801.5,2492.0,48.0,48.0] separators=1};{cachyos-pi.desktop pinned=true windows=0 focused=false rect=[624.5,2492.0,48.0,48.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=f
+Dec 04 13:50:59.935690 GNOS_UX_DECK_MODULE op=deck_module_gnosix.dictation_later outcome=SAVED modules=[gnosix.appstack;gnosix.dictation;gnosix.settings]
+Dec 04 13:50:59.935992 GNOS_UX_DECK deck=[558.5,2482.0,357.0,68.0] control=[745.5,2492.0,48.0,48.0] separators=1};{cachyos-pi.desktop pinned=true windows=0 focused=false rect=[624.5,2492.0,48.0,48.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=f
+Dec 04 13:51:01.481408 GNOS_UX_DECK_MODULE op=deck_module_gnosix.dictation_later outcome=SAVED modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:01.481637 GNOS_UX_DECK deck=[558.5,2482.0,357.0,68.0] control=[745.5,2492.0,48.0,48.0] separators=1};{cachyos-pi.desktop pinned=true windows=0 focused=false rect=[624.5,2492.0,48.0,48.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=f
+Dec 04 13:51:20.399525 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:20.843546 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:21.173598 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:21.447564 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:21.697571 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:22.559584 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:22.727651 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:22.889602 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:23.049575 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:23.219524 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:23.381854 GNOS_UX_DECK_MODULE op=deck_module_pin_gnosix.settings outcome=REFUSED detail=NotRemovable modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:34.859916 GNOS_UX_DECK_MODULE op=deck_module_gnosix.appstack_later outcome=SAVED modules=[gnosix.settings;gnosix.appstack;gnosix.dictation]
+Dec 04 13:51:34.860235 GNOS_UX_DECK deck=[558.5,2482.0,357.0,68.0] control=[801.5,2492.0,48.0,48.0] separators=1};{cachyos-pi.desktop pinned=true windows=0 focused=false rect=[624.5,2492.0,48.0,48.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=f
+Dec 04 13:51:36.413961 GNOS_UX_DECK_MODULE op=deck_module_gnosix.appstack_earlier outcome=SAVED modules=[gnosix.appstack;gnosix.settings;gnosix.dictation]
+Dec 04 13:51:36.414246 GNOS_UX_DECK deck=[558.5,2482.0,357.0,68.0] control=[745.5,2492.0,48.0,48.0] separators=1};{cachyos-pi.desktop pinned=true windows=0 focused=false rect=[624.5,2492.0,48.0,48.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=f
