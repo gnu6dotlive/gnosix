@@ -24,7 +24,7 @@ use gnosix_application_catalog::{CatalogGeneration, DesktopEntryId};
 use std::path::{Path, PathBuf};
 
 pub mod drag;
-pub mod modules;
+pub use crate::deck_modules as modules;
 pub mod sheet;
 pub mod stack;
 pub mod stack_content;

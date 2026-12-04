@@ -447,6 +447,42 @@ impl SceneHost {
         );
     }
 
+    /// DECK-MOD-01: persist the Deck's modules. They live in the pins store
+    /// (`gnosix.deck.v1`) even when the pins themselves are a profile edit:
+    /// the stored pins are read back and kept as they are, only the modules
+    /// change. A store refused at start is never rewritten; a failed write
+    /// keeps the modules as they were.
+    pub(super) fn save_deck_modules(
+        &mut self,
+        modules: crate::deck::modules::DeckModules,
+        cx: &mut Context<Self>,
+    ) -> String {
+        if modules == self.deck_pins.modules {
+            return "UNCHANGED".to_owned();
+        }
+        if !self.deck_pins_writable {
+            return "REFUSED detail=store_unreadable".to_owned();
+        }
+        let Some(path) = crate::deck::DeckPins::default_path() else {
+            return "REFUSED detail=no_state_dir".to_owned();
+        };
+        let mut stored = match crate::deck::DeckPins::load(&path) {
+            Ok(stored) => stored,
+            Err(error) => return format!("REFUSED detail=store_{error}"),
+        };
+        stored.modules = modules.clone();
+        match stored.save(&path) {
+            Ok(()) => {
+                self.deck_pins.modules = modules;
+                self.deck_module_press = None;
+                self.start_motion_driver(cx);
+                cx.notify();
+                "SAVED".to_owned()
+            }
+            Err(error) => format!("FAILED detail={error}"),
+        }
+    }
+
     /// DECK-MOD-01: a click on a module's card.
     fn deck_module_activate(
         &mut self,

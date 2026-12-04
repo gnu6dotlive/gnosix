@@ -127,6 +127,12 @@ impl SceneHost {
                 profile_status: profile_status.as_deref(),
                 profile_ready,
                 live: &live,
+                #[cfg(feature = "component-lab")]
+                deck_modules: self
+                    .review_native_rail
+                    .then_some((&self.deck_pins.modules, self.deck_pins_writable)),
+                #[cfg(not(feature = "component-lab"))]
+                deck_modules: None,
             },
         );
         self.settings.set_lines(lines)
@@ -143,6 +149,20 @@ impl SceneHost {
     ) {
         if let crate::settings_pages::SettingsAction::Live(control) = action {
             self.settings_live(control, cx);
+            return;
+        }
+        // DECK-MOD-01: the Deck's modules, kept in the pins store.
+        if let Some(edit) = crate::settings_pages::deck_module_edit(action, &self.deck_pins.modules)
+        {
+            let outcome = match edit {
+                Ok(modules) => self.save_deck_modules(modules, cx),
+                Err(refusal) => format!("REFUSED detail={refusal:?}"),
+            };
+            println!(
+                "GNOS_UX_DECK_MODULE op={} outcome={outcome} modules=[{}]",
+                action.slug(),
+                self.deck_pins.modules.ids().join(";")
+            );
             return;
         }
         let preferences = self.product_runtime.preferences();
