@@ -497,8 +497,18 @@ impl SceneHost {
         );
         match module {
             DeckModuleId::AppStack => {
+                // SETTINGS-DECK-01 (P02): from Settings, the magnifier
+                // switches the panel to the AppStack; Settings goes in.
+                let from_settings = self.settings.is_open()
+                    && matches!(
+                        self.stack.content(),
+                        crate::deck::stack::PanelContent::Hosted { .. }
+                    );
                 let outcome = self.stack.toggle();
                 self.apply_stack_outcome(outcome, window, cx);
+                if from_settings {
+                    self.attention_close(&[crate::attention::Attendant::Settings], cx);
+                }
             }
             DeckModuleId::Settings => {
                 self.attention_toggle(crate::attention::Attendant::Settings, cx);
@@ -511,7 +521,26 @@ impl SceneHost {
 
     /// Primary press. Returns whether the Deck took it.
     pub(super) fn deck_pointer_down(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
-        if self.settings.is_open() || self.stack.is_visible() || self.bar_panel_open() {
+        if self.bar_panel_open() {
+            return false;
+        }
+        // SETTINGS-DECK-01 (P02): while the Deck's panel is out, its
+        // buttons still choose (the gear, the magnifier when it is a card,
+        // the microphone); the appcards wait.
+        if self.settings.is_open() || self.stack.is_visible() {
+            let appstack_field = self.stack.is_visible()
+                && self.stack.content() == crate::deck::stack::PanelContent::AppStack;
+            let module = self
+                .deck_shape
+                .as_ref()
+                .and_then(|shape| shape.module_at(x, y))
+                .filter(|module| {
+                    !(appstack_field && *module == crate::deck::modules::DeckModuleId::AppStack)
+                });
+            if module.is_some() {
+                self.deck_module_press = module;
+                return true;
+            }
             return false;
         }
         if self.deck_sheet.is_open() {

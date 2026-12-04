@@ -231,18 +231,31 @@ struct Geometry {
     /// bottom Bar's inner edge `anchor` and stays below `ceiling` (the Dock's
     /// bottom, at the top of the output).
     stand: Option<(f32, f32)>,
+    /// SETTINGS-DECK-01: the box the Deck's panel gives Settings. Hosted,
+    /// Settings has no surface of its own: no extrusion, no hull, no
+    /// give-way; the Deck's envelope is its material and its motion.
+    hosted: Option<Rect>,
 }
 
 impl Geometry {
     fn width(self) -> f32 {
+        if let Some(rect) = self.hosted {
+            return rect.width;
+        }
         let free = self.viewport.0 - self.bar - self.right;
         MAX_WIDTH.min(free - 50.0).max(3.0 * PADDING + 1.0)
     }
     fn x(self) -> f32 {
+        if let Some(rect) = self.hosted {
+            return rect.x;
+        }
         let free = self.viewport.0 - self.bar - self.right;
         self.bar + ((free - self.width()) / 2.0).max(0.0)
     }
     fn max_height(self) -> f32 {
+        if let Some(rect) = self.hosted {
+            return rect.height;
+        }
         if let Some((anchor, ceiling)) = self.stand {
             return (anchor - ceiling.max(self.border) - BOTTOM_MARGIN)
                 .max(TITLE_HEIGHT + 3.0 * PADDING);
@@ -360,8 +373,13 @@ impl SettingsHost {
         (TITLE_HEIGHT + body + 3.0 * PADDING).min(g.max_height())
     }
 
+    /// The panel's height now: the hosted box's, or its own follower's.
+    fn panel_height(&self, g: Geometry) -> f32 {
+        g.hosted.map_or(self.height.value, |rect| rect.height)
+    }
+
     fn page_viewport(&self, g: Geometry) -> f32 {
-        (self.height.value - TITLE_HEIGHT - 3.0 * PADDING)
+        (self.panel_height(g) - TITLE_HEIGHT - 3.0 * PADDING)
             .max(0.0)
             .min(g.max_height())
     }
@@ -403,6 +421,7 @@ impl SettingsHost {
             floor,
             top,
             stand: None,
+            hosted: None,
         })
     }
 
@@ -425,7 +444,35 @@ impl SettingsHost {
             floor: viewport.1,
             top: border,
             stand: Some((anchor, ceiling)),
+            hosted: None,
         })
+    }
+
+    /// SETTINGS-DECK-01: Settings in the Deck's panel, in the box it gives.
+    pub fn set_geometry_hosted(&mut self, viewport: (f32, f32), rect: Rect) -> bool {
+        self.apply_geometry(Geometry {
+            viewport,
+            border: 0.0,
+            bar: 0.0,
+            right: 0.0,
+            floor: viewport.1,
+            top: 0.0,
+            stand: None,
+            hosted: Some(rect),
+        })
+    }
+
+    /// Whether Settings stands in the Deck's panel.
+    pub fn is_hosted(&self) -> bool {
+        self.geometry.is_some_and(|g| g.hosted.is_some())
+    }
+
+    /// SETTINGS-DECK-01: the size Settings asks the Deck's panel for: its
+    /// full width and its content's height (the panel caps both to its
+    /// room).
+    pub fn preferred_size(&self) -> (f32, f32) {
+        let body = nav_height_with(NAV_ITEM, NAV_CATEGORY).max(self.content_height());
+        (MAX_WIDTH, TITLE_HEIGHT + body + 3.0 * PADDING)
     }
 
     fn apply_geometry(&mut self, g: Geometry) -> bool {
@@ -485,6 +532,11 @@ impl SettingsHost {
         if self.open {
             self.open = false;
             self.motion.set_open(false);
+            // Hosted, the Deck's envelope carries the retraction; a motion
+            // of its own would paint Settings at its edge place meanwhile.
+            if self.is_hosted() {
+                self.motion.snap();
+            }
             self.press = None;
             outcome.closed = true;
             outcome.changed = true;
@@ -637,6 +689,9 @@ impl SettingsHost {
                     ..Default::default()
                 }
             }
+            // Hosted, a press outside the box is the Deck's (its buttons
+            // switch or close the panel).
+            _ if self.is_hosted() => SettingsOutcome::default(),
             // A press outside closes (focus-grab semantics).
             _ => self.close(),
         }
@@ -710,7 +765,8 @@ impl SettingsHost {
             return false;
         };
         self.motion.needs_frame()
-            || (self.motion.is_visible()
+            || (g.hosted.is_none()
+                && self.motion.is_visible()
                 && !self.height.is_settled(self.target_height(g), SETTLE_PX))
     }
 
@@ -746,6 +802,7 @@ impl SettingsHost {
     /// closes), nothing while closed.
     pub fn input_rects(&self) -> Vec<Rect> {
         match self.geometry {
+            Some(g) if self.open && g.hosted.is_some() => g.hosted.into_iter().collect(),
             Some(g) if self.open || self.motion.is_visible() => {
                 vec![Rect::new(0.0, 0.0, g.viewport.0, g.viewport.1)]
             }
@@ -756,7 +813,7 @@ impl SettingsHost {
     /// FOCUS-01D: the body it has fully out, and the edge it comes out of.
     pub fn body(&self) -> Option<(GeometryRect, SurfaceEdge)> {
         let g = self.geometry?;
-        if !self.open {
+        if !self.open || g.hosted.is_some() {
             return None;
         }
         let height = self.height.value.max(0.0);
@@ -778,6 +835,12 @@ impl SettingsHost {
 
     pub fn frame(&self) -> Option<SettingsFrame> {
         let g = self.geometry?;
+        if let Some(rect) = g.hosted {
+            if !self.open {
+                return None;
+            }
+            return Some(self.lay_out(g, rect, None, rect.y, rect.y + rect.height));
+        }
         if !self.motion.is_visible() {
             return None;
         }
@@ -831,6 +894,21 @@ impl SettingsHost {
             )?;
             fused_hull(border, visible, edge)
         });
+        Some(self.lay_out(g, panel, hull, clip_top, clip_bottom))
+    }
+
+    /// The panel's content laid out in `panel`, its own surface (edge) or
+    /// the Deck's box (hosted).
+    fn lay_out(
+        &self,
+        g: Geometry,
+        panel: Rect,
+        hull: Option<ConnectiveHullGeometry>,
+        clip_top: f32,
+        clip_bottom: f32,
+    ) -> SettingsFrame {
+        let width = panel.width;
+        let height = panel.height;
         let title = Rect::new(
             panel.x + PADDING,
             panel.y + PADDING,
@@ -930,7 +1008,7 @@ impl SettingsHost {
                 .press
                 .and_then(|p| Self::target_at(close, &nav, page_area, &lines, p))
                 == hovered;
-        Some(SettingsFrame {
+        SettingsFrame {
             hovered,
             pressed,
             focused,
@@ -947,7 +1025,7 @@ impl SettingsHost {
             nav_area,
             nav_scroll,
             nav_max,
-        })
+        }
     }
 }
 
@@ -972,6 +1050,43 @@ mod tests {
 
     fn settle(host: &mut SettingsHost) {
         host.tick(Instant::now(), true);
+    }
+
+    #[test]
+    fn hosted_in_the_decks_panel_it_is_the_box_and_nothing_more() {
+        // SETTINGS-DECK-01: the Deck's panel gives a box; Settings lays
+        // its content out there, with no surface of its own.
+        let mut host = SettingsHost::new();
+        let rect = Rect::new(300.0, 200.0, 880.0, 600.0);
+        host.set_geometry_hosted((2560.0, 1440.0), rect);
+        assert!(host.is_hosted());
+        assert!(host.frame().is_none(), "closed: nothing");
+        host.open();
+        let frame = host.frame().expect("open at once, no extrusion of its own");
+        assert_eq!(frame.panel, rect);
+        assert!(frame.hull.is_none());
+        assert_eq!((frame.clip_top, frame.clip_bottom), (200.0, 800.0));
+        assert!(frame.page_area.height > 400.0);
+        assert!(host.body().is_none(), "nothing to make room for");
+        assert_eq!(host.input_rects(), vec![rect]);
+        // A press outside the box is the Deck's: Settings stays open.
+        let outside = host.pointer_down(100.0, 100.0);
+        assert!(!outside.consumed && host.is_open());
+        assert!(host.pointer_down(400.0, 300.0).consumed);
+        // Closing leaves nothing behind at an edge place.
+        host.close();
+        assert!(host.frame().is_none());
+        assert!(!host.needs_frame());
+    }
+
+    #[test]
+    fn it_asks_the_panel_for_its_width_and_its_contents_height() {
+        let mut host = SettingsHost::new();
+        let (w, h) = host.preferred_size();
+        assert_eq!(w, MAX_WIDTH);
+        assert!(h > TITLE_HEIGHT + 3.0 * PADDING);
+        host.set_lines(vec![SettingsLine::Caption("x".into()); 60]);
+        assert!(host.preferred_size().1 > h, "a long page asks for more");
     }
 
     #[test]

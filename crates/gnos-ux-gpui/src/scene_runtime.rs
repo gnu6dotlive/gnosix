@@ -3131,9 +3131,33 @@ impl Render for SceneHost {
                         size: gpui::Size::new(px(rect.width), px(rect.height)),
                     });
                 }
+                // SETTINGS-DECK-01: open in the Deck's panel, Settings takes the
+                // box the panel gives, and asks it for its own size.
+                let hosted_box = self
+                    .stack
+                    .frame()
+                    .and_then(|frame| frame.hosted)
+                    .filter(|_| self.settings.is_open());
+                if self.settings.is_open()
+                    && self.stack.is_open()
+                    && let crate::deck::stack::PanelContent::Hosted { width, height } =
+                        self.stack.content()
+                {
+                    let (w, h) = self.settings.preferred_size();
+                    if (w - width).abs() > 0.5 || (h - height).abs() > 0.5 {
+                        self.stack.show(crate::deck::stack::PanelContent::Hosted {
+                            width: w,
+                            height: h,
+                        });
+                        self.start_motion_driver(cx);
+                    }
+                }
                 // T06: under a bottom Bar the Dock is at the top, and Settings
                 // stands on the Bar instead.
-                let settings_geometry = if side == crate::rail_topology::RailSide::Bottom {
+                let settings_geometry = if let Some(rect) = hosted_box {
+                    self.settings
+                        .set_geometry_hosted((viewport.width, viewport.height), rect)
+                } else if side == crate::rail_topology::RailSide::Bottom {
                     self.settings.set_geometry_standing(
                         (viewport.width, viewport.height),
                         crate::reference_bar::BORDER_THICKNESS,
@@ -3490,7 +3514,15 @@ impl Render for SceneHost {
                     [
                         (self.notification_toasts.frame().map(|f| f.panel), "toasts"),
                         (self.notification_centre.frame().map(|f| f.panel), "centre"),
-                        (self.settings.frame().map(|f| f.panel), "settings"),
+                        // SETTINGS-DECK-01: hosted Settings is inside the
+                        // Deck's panel, not a field member of its own.
+                        (
+                            self.settings
+                                .frame()
+                                .filter(|_| !self.settings.is_hosted())
+                                .map(|f| f.panel),
+                            "settings",
+                        ),
                     ]
                     .into_iter()
                     .filter(|(_, slug)| !own(slug))

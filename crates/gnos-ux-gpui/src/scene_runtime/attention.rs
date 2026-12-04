@@ -337,9 +337,26 @@ impl SceneHost {
             Attendant::Status(_) => status,
             _ => None,
         });
-        let settings = self.settings.frame().map(|f| {
-            let p = f.panel;
-            Area::new(p.x, p.y, p.x + p.width, p.y + p.height)
+        // SETTINGS-DECK-01: hosted, Settings is the Deck's panel: its
+        // body is the whole envelope (the Deck's row with its buttons
+        // included), its source the gear.
+        let hosted_envelope = self
+            .stack
+            .frame()
+            .filter(|frame| frame.hosted.is_some())
+            .map(|frame| frame.envelope);
+        let settings = match hosted_envelope {
+            Some(p) => Some(Area::new(p.x, p.y, p.x + p.width, p.y + p.height)),
+            None => self.settings.frame().map(|f| {
+                let p = f.panel;
+                Area::new(p.x, p.y, p.x + p.width, p.y + p.height)
+            }),
+        };
+        let settings_source = hosted_envelope.and_then(|_| {
+            self.deck_shape
+                .as_ref()
+                .and_then(|shape| shape.module(crate::deck::modules::DeckModuleId::Settings))
+                .map(|r| Area::new(r.x, r.y, r.x + r.width, r.y + r.height))
         });
         let places = [
             (
@@ -357,7 +374,7 @@ impl SceneHost {
                 self.module_area(IdleBarEntry::Overflow),
                 self.overflow.frame().as_ref().map(area_of),
             ),
-            (Attendant::Settings, None, settings),
+            (Attendant::Settings, settings_source, settings),
         ];
         for (key, source, body) in places {
             self.attention.place(key, source, body);
@@ -527,6 +544,7 @@ impl SceneHost {
                         self.settings.close()
                     };
                     self.apply_settings_outcome(outcome, window, cx);
+                    self.settings_in_deck(out, window, cx);
                 }
                 _ => {}
             }
@@ -601,5 +619,40 @@ impl SceneHost {
             }
         }
         changed
+    }
+}
+
+impl SceneHost {
+    /// SETTINGS-DECK-01: Settings opens and closes in the Deck's panel
+    /// (operator decisions P01–P03, 2026-11-12). Opening shows it in the
+    /// panel (a switch when the AppStack is out); closing puts the panel
+    /// back when it still shows Settings. Without a Deck to extrude from,
+    /// Settings keeps its own surface.
+    pub(super) fn settings_in_deck(
+        &mut self,
+        out: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::deck::stack::PanelContent;
+        if !self.review_native_rail || !self.stack.has_geometry() {
+            return;
+        }
+        let outcome = if out {
+            let (width, height) = self.settings.preferred_size();
+            self.stack.show(PanelContent::Hosted { width, height })
+        } else if self.stack.is_open()
+            && matches!(self.stack.content(), PanelContent::Hosted { .. })
+        {
+            self.stack.close()
+        } else {
+            return;
+        };
+        println!(
+            "GNOS_UX_DECK_PANEL content={} op={}",
+            if out { "settings" } else { "none" },
+            if out { "show" } else { "close" }
+        );
+        self.apply_stack_outcome(outcome, window, cx);
     }
 }
