@@ -1,0 +1,1 @@
+/home/tension_atoi/.local/state/gnosix/deck.json: OK
