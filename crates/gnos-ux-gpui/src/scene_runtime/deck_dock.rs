@@ -220,7 +220,10 @@ impl SceneHost {
         // same tile, sized by the same wave. The AppStack's card gives way
         // to the search field while the AppStack is out; the microphone's
         // glyph is painted by the dictation element standing on its card.
-        let stack_out = self.stack.is_visible();
+        // SETTINGS-DECK-01: only the AppStack's content turns its card
+        // into the field; with Settings shown the magnifier stays a card.
+        let stack_out = self.stack.is_visible()
+            && self.stack.content() == crate::deck::stack::PanelContent::AppStack;
         let settings_open = self.settings.is_open();
         for (module, rect) in &shape.modules {
             use crate::deck::modules::DeckModuleId;

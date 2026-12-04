@@ -51,6 +51,58 @@ fn geometry(grows_up: bool) -> StackGeometry {
     }
 }
 
+#[test]
+fn a_switch_lays_the_new_content_out_where_it_will_stand() {
+    // DECK-PANEL-01 (consigne 21, « apps jump or slide »): from Settings
+    // back to the AppStack the apps were laid out against the moving far
+    // edge and slid with it. During a switch the new content stands at its
+    // final place while the panel resizes around it.
+    let mut host = open_host(12, true);
+    let mut t = Instant::now();
+    host.show(PanelContent::Hosted {
+        width: 880.0,
+        height: 700.0,
+    });
+    while host.tick(t, false) {
+        t += Duration::from_millis(16);
+    }
+    let hosted_height = host.frame().unwrap().envelope.height;
+    // Settings → AppStack: the tiles stand still, the envelope moves.
+    host.show(PanelContent::AppStack);
+    let mut tiles_seen: Option<Vec<Rect>> = None;
+    let mut envelopes = Vec::new();
+    while host.tick(t, false) {
+        t += Duration::from_millis(16);
+        let frame = host.frame().unwrap();
+        envelopes.push(frame.envelope.height);
+        let tiles: Vec<Rect> = frame.tiles.iter().map(|tile| tile.rect).collect();
+        match &tiles_seen {
+            None => tiles_seen = Some(tiles),
+            Some(first) => assert_eq!(&tiles, first, "the apps slid"),
+        }
+        assert!(envelopes.len() < 400);
+    }
+    assert!(envelopes.len() > 3, "the panel resized over several frames");
+    assert!(
+        (envelopes[0] - hosted_height).abs() < hosted_height,
+        "it started from Settings' size"
+    );
+    // AppStack → Settings: the hosted box stands still likewise.
+    host.show(PanelContent::Hosted {
+        width: 880.0,
+        height: 700.0,
+    });
+    let mut box_seen = None;
+    while host.tick(t, false) {
+        t += Duration::from_millis(16);
+        let hosted = host.frame().unwrap().hosted.expect("hosted");
+        match box_seen {
+            None => box_seen = Some(hosted),
+            Some(first) => assert_eq!(hosted, first, "Settings' box slid"),
+        }
+    }
+}
+
 fn settle(host: &mut StackHost) {
     host.tick(Instant::now(), true);
 }
@@ -517,4 +569,152 @@ fn folded_the_appstack_card_is_the_field_and_the_other_modules_keep_their_side()
         (settings.x + settings.width + crate::deck::PAD - (frame.row.x + frame.row.width)).abs()
             < 1e-3
     );
+}
+
+// DECK-PANEL-01: one panel, several contents.
+
+const SETTINGS: PanelContent = PanelContent::Hosted {
+    width: 700.0,
+    height: 380.0,
+};
+
+#[test]
+fn a_hosted_content_gets_its_box_and_the_row_keeps_its_cards() {
+    let g = geometry(true);
+    let mut host = StackHost::new();
+    host.set_geometry(g);
+    host.set_rows(rows(10), "");
+    let outcome = host.show(SETTINGS);
+    assert!(outcome.consumed && outcome.changed);
+    assert!(!outcome.opened, "no search field to focus");
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    assert_eq!(f.content, SETTINGS);
+    let hosted = f.hosted.expect("a hosted box");
+    assert_eq!(f.grid, hosted);
+    assert!((hosted.width - 700.0).abs() < 1e-3);
+    assert!((hosted.height - 380.0).abs() < 1e-3);
+    // Inside the extruded part, padded like the grid.
+    assert!(hosted.x >= f.clip.x + GRID_PAD - 1e-3);
+    assert!(hosted.x + hosted.width <= f.clip.x + f.clip.width - GRID_PAD + 1e-3);
+    assert!(hosted.y >= f.clip.y + GRID_PAD - 1e-3);
+    assert!(hosted.y + hosted.height <= f.clip.y + f.clip.height + 1e-3);
+    // Nothing of the AppStack is laid out.
+    assert!(f.tiles.is_empty() && f.tabs.is_empty() && f.chips.is_empty());
+    assert!(f.headings.is_empty() && f.feedback.is_none() && !f.empty);
+    // No search field: the control keeps a card's width, and the row's
+    // cards stay where the Deck stood (the envelope is centred on it).
+    assert_eq!(f.control.width, g.rest_control.width);
+    assert!(f.row_shift.abs() < 1e-3);
+    assert!((f.envelope.width - (700.0 + 2.0 * GRID_PAD)).abs() < 1e-3);
+}
+
+#[test]
+fn switching_content_resizes_the_panel_without_closing_it() {
+    let mut host = open_host(10, true);
+    let apps = host.frame().unwrap().envelope;
+    let outcome = host.show(SETTINGS);
+    assert!(outcome.changed && outcome.closed, "the field is cleared");
+    assert!(host.is_open());
+    // Step by step: the panel stays fully out and its size goes from the
+    // AppStack's toward Settings', never through the closed Deck.
+    let rest_width = geometry(true).rest.width;
+    let mut now = Instant::now();
+    let mut previous = apps.width;
+    let mut steps = 0;
+    while host.tick(now, false) {
+        now += Duration::from_millis(8);
+        let f = host.frame().expect("never hidden during a switch");
+        assert_eq!(f.phase, 1.0, "the extrusion does not replay");
+        assert!(f.envelope.width > rest_width);
+        // A second-order response may overshoot; it never collapses.
+        assert!(f.envelope.width >= apps.width.min(700.0 + 2.0 * GRID_PAD) - 40.0);
+        previous = f.envelope.width;
+        steps += 1;
+        assert!(steps < 2000, "the switch settles");
+    }
+    assert!(steps > 1, "it moves over several frames");
+    let settled = host.frame().unwrap();
+    assert!((previous - settled.envelope.width).abs() < 1.0);
+    assert!((settled.envelope.width - (700.0 + 2.0 * GRID_PAD)).abs() < 1.0);
+    assert!(settled.hosted.is_some());
+
+    // And back: the AppStack's field is focused again, its grid laid out.
+    let back = host.show(PanelContent::AppStack);
+    assert!(back.changed && back.opened && !back.closed);
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    assert!(f.hosted.is_none());
+    assert_eq!(f.tiles.len(), 10);
+    assert!((f.envelope.width - apps.width).abs() < 1.0);
+}
+
+#[test]
+fn reduced_motion_switches_at_once() {
+    let mut host = open_host(10, true);
+    host.show(SETTINGS);
+    host.tick(Instant::now(), true);
+    let f = host.frame().unwrap();
+    assert!((f.envelope.width - (700.0 + 2.0 * GRID_PAD)).abs() < 1.0);
+}
+
+#[test]
+fn a_module_button_toggles_its_own_content_and_switches_from_the_other() {
+    let mut host = StackHost::new();
+    host.set_geometry(geometry(true));
+    host.set_rows(rows(4), "");
+    // The gear: out on Settings.
+    assert!(host.toggle_content(SETTINGS).changed);
+    assert!(host.is_open());
+    // The magnifier while Settings is out: a switch, not a close.
+    let switched = host.toggle();
+    assert!(host.is_open() && switched.opened);
+    assert_eq!(host.content(), PanelContent::AppStack);
+    // The gear again: back to Settings; then the gear once more closes.
+    host.toggle_content(SETTINGS);
+    assert!(host.is_open());
+    let other_size = PanelContent::Hosted {
+        width: 500.0,
+        height: 300.0,
+    };
+    assert!(
+        host.toggle_content(other_size).closed,
+        "same kind: it closes"
+    );
+    assert!(!host.is_open());
+}
+
+#[test]
+fn a_hosted_content_keeps_its_keys_and_presses_and_escape_still_closes() {
+    let mut host = StackHost::new();
+    host.set_geometry(geometry(true));
+    host.set_rows(rows(10), "");
+    host.show(SETTINGS);
+    settle(&mut host);
+    let hosted = host.frame().unwrap().hosted.unwrap();
+    let inside = (hosted.x + 20.0, hosted.y + 20.0);
+    assert!(!host.key(StackKey::Down).consumed);
+    assert!(!host.key(StackKey::Enter).consumed);
+    assert!(!host.pointer_down(inside.0, inside.1).consumed);
+    assert!(!host.wheel(inside.0, inside.1, 48.0).consumed);
+    assert!(host.affordance_at(inside.0, inside.1).is_none());
+    assert!(host.is_open());
+    assert!(host.key(StackKey::Escape).closed);
+}
+
+#[test]
+fn a_hosted_content_taller_than_the_room_is_capped() {
+    let g = geometry(true);
+    let mut host = StackHost::new();
+    host.set_geometry(g);
+    host.show(PanelContent::Hosted {
+        width: 5000.0,
+        height: 5000.0,
+    });
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    assert!(f.envelope.width <= g.span.1 - g.span.0 + 1e-3);
+    assert!(f.envelope.y >= g.limit - 1e-3, "never past the limit");
+    let hosted = f.hosted.unwrap();
+    assert!(hosted.y >= f.clip.y && hosted.y + hosted.height <= f.clip.y + f.clip.height + 1e-3);
 }

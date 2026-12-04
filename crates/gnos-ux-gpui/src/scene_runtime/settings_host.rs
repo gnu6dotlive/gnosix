@@ -220,6 +220,12 @@ impl SceneHost {
         if let Some(action) = action {
             self.apply_settings_action(action, cx);
         }
+        // SETTINGS-DECK-01 (consigne 21): Settings closed by itself (its
+        // Escape, its ✕) emptied the Deck's panel without putting it back;
+        // every close now puts the panel back when it still shows Settings.
+        if closed {
+            self.settings_in_deck(false, window, cx);
+        }
         if opened || changed {
             self.refresh_settings_lines(cx);
         }

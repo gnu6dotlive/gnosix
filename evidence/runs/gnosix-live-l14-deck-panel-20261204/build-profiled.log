@@ -1,0 +1,8 @@
+   Compiling in-gnu-os-output-identity v0.1.0 (/mnt/sandbox/ci-cache/gnosix-l14-deck-panel/crates/in-gnu-os-output-identity)
+   Compiling gnosix-desktop-model v0.1.0 (/mnt/sandbox/ci-cache/gnosix-l14-deck-panel/crates/gnosix-desktop-model)
+   Compiling in-gnu-os-caller-auth v0.1.0 (/mnt/sandbox/ci-cache/gnosix-l14-deck-panel/crates/in-gnu-os-caller-auth)
+   Compiling in-gnu-os-output-identity-projection v0.1.0 (/mnt/sandbox/ci-cache/gnosix-l14-deck-panel/crates/in-gnu-os-output-identity-projection)
+   Compiling in-gnu-os-desktop-profiles v0.1.0 (/mnt/sandbox/ci-cache/gnosix-l14-deck-panel/crates/in-gnu-os-desktop-profiles)
+   Compiling gnosix-keyboard-input v0.1.0 (/mnt/sandbox/ci-cache/gnosix-l14-deck-panel/crates/gnosix-keyboard-input)
+   Compiling in-gnu-os-profile-service v0.1.0 (/mnt/sandbox/ci-cache/gnosix-l14-deck-panel/crates/in-gnu-os-profile-service)
+    Finished `release` profile [optimized] target(s) in 3.77s

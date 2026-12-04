@@ -223,6 +223,8 @@ pub fn settings_layer(
     let hull = frame.hull;
     let clip_top = frame.clip_top;
     let clip_bottom = frame.clip_bottom;
+    let clip_left = frame.clip_left;
+    let clip_right = frame.clip_right;
     let scene = Bounds::new(
         point(px(0.0), px(0.0)),
         size(px(viewport.0), px(viewport.1)),
@@ -232,8 +234,11 @@ pub fn settings_layer(
         move |_, _, window, _| {
             let mask = ContentMask {
                 bounds: Bounds::new(
-                    point(px(0.0), px(clip_top)),
-                    size(px(viewport.0), px((clip_bottom - clip_top).max(0.0))),
+                    point(px(clip_left), px(clip_top)),
+                    size(
+                        px((clip_right - clip_left).max(0.0)),
+                        px((clip_bottom - clip_top).max(0.0)),
+                    ),
                 ),
             };
             window.with_content_mask(Some(mask), |window| {
@@ -320,15 +325,15 @@ pub fn settings_layer(
         .children(page_state);
     let content = div()
         .absolute()
-        .left(px(0.0))
+        .left(px(clip_left))
         .top(px(clip_top))
-        .w(px(viewport.0))
+        .w(px((clip_right - clip_left).max(0.0)))
         .h(px((clip_bottom - clip_top).max(0.0)))
         .overflow_hidden()
         .child(
             div()
                 .absolute()
-                .left(px(0.0))
+                .left(px(-clip_left))
                 .top(px(-clip_top))
                 .w(px(viewport.0))
                 .h(px(viewport.1))

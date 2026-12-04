@@ -229,6 +229,11 @@ impl SceneHost {
         } else if changed && !opened && !closed {
             self.report_stack("changed");
         }
+        // SETTINGS-DECK-01: the panel went back in by itself (Escape, a
+        // press outside) while it showed Settings: Settings goes in too.
+        if !self.stack.is_open() && self.settings.is_open() && self.settings.is_hosted() {
+            self.attention_close(&[crate::attention::Attendant::Settings], cx);
+        }
         if changed || opened || closed {
             self.start_motion_driver(cx);
             cx.notify();

@@ -43,6 +43,16 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
 
+/// The panel's rectangles for one size (DECK-PANEL-01).
+#[derive(Clone, Copy, Debug)]
+struct Placed {
+    envelope: Rect,
+    clip: Rect,
+    row: Rect,
+    row_shift: f32,
+    control: Rect,
+}
+
 /// One tile (D05).
 pub const TILE: f32 = 96.0;
 pub const TILE_ICON: f32 = 48.0;
@@ -163,6 +173,20 @@ pub struct StackOutcome {
     pub mode: Option<ApplicationSearchMode>,
 }
 
+/// DECK-PANEL-01: what the Deck's panel holds. The envelope, its extrusion
+/// and its motion are one; the content decides its size. Switching content
+/// while the panel is out only retargets that size, on the same response:
+/// the panel never closes to change what it shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum PanelContent {
+    /// The application grid and its search field (this host's own).
+    #[default]
+    AppStack,
+    /// A content another host lays out and paints in the panel (Settings):
+    /// the size it asks for.
+    Hosted { width: f32, height: f32 },
+}
+
 /// Where the Deck stands, from the scene.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StackGeometry {
@@ -255,6 +279,10 @@ pub struct StackFrame {
     pub headings: Vec<(String, Rect)>,
     pub tabs: Vec<(StackTab, Rect, bool)>,
     pub chips: Vec<(ApplicationSearchMode, &'static str, Rect, bool)>,
+    /// DECK-PANEL-01: the content shown, and for a hosted content the box
+    /// its host lays out in (inside the clip, padded like the grid).
+    pub content: PanelContent,
+    pub hosted: Option<Rect>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -292,6 +320,11 @@ pub struct StackHost {
     opener: Option<f32>,
     press: Option<Press>,
     last_tick: Option<Instant>,
+    /// DECK-PANEL-01: what the panel shows.
+    content: PanelContent,
+    /// DECK-PANEL-01: a switch of content is under way (until the size
+    /// settles): the new content is laid out at its final place.
+    switching: bool,
 }
 
 impl Default for StackHost {
@@ -323,6 +356,79 @@ impl StackHost {
             opener: None,
             press: None,
             last_tick: None,
+            content: PanelContent::AppStack,
+            switching: false,
+        }
+    }
+
+    /// Whether the panel has a place (a Deck to extrude from).
+    pub fn has_geometry(&self) -> bool {
+        self.geometry.is_some()
+    }
+
+    /// DECK-PANEL-01: what the panel shows.
+    pub fn content(&self) -> PanelContent {
+        self.content
+    }
+
+    fn hosted(&self) -> Option<(f32, f32)> {
+        match self.content {
+            PanelContent::AppStack => None,
+            PanelContent::Hosted { width, height } => Some((width.max(0.0), height.max(0.0))),
+        }
+    }
+
+    /// DECK-PANEL-01: show this content. Closed, the panel opens on it;
+    /// open on another content, it stays out and its size retargets; open
+    /// on the same kind of content, only a new size is taken. Returns
+    /// `opened` when the AppStack's field is to be focused.
+    pub fn show(&mut self, content: PanelContent) -> StackOutcome {
+        let was_appstack = self.content == PanelContent::AppStack;
+        let changed = self.content != content;
+        self.content = content;
+        if !self.open {
+            let mut outcome = self.open();
+            outcome.opened = content == PanelContent::AppStack;
+            return outcome;
+        }
+        let to_appstack = content == PanelContent::AppStack;
+        let kind_changed = (content == PanelContent::AppStack) != was_appstack;
+        if kind_changed {
+            self.switching = true;
+        }
+        if changed {
+            self.press = None;
+            self.hovered = None;
+            if to_appstack && !was_appstack {
+                self.feedback = None;
+                self.tab = StackTab::All;
+                self.relayout();
+                self.current = (!self.layout.tiles.is_empty()).then_some(0);
+                self.scroll = 0.0;
+            }
+        }
+        StackOutcome {
+            consumed: true,
+            changed,
+            opened: changed && to_appstack && !was_appstack,
+            // Leaving the AppStack for another content: its field is cleared.
+            closed: changed && was_appstack && !to_appstack,
+            ..Default::default()
+        }
+    }
+
+    /// DECK-PANEL-01: a module's button. The panel out on this kind of
+    /// content goes back in; otherwise it shows it.
+    pub fn toggle_content(&mut self, content: PanelContent) -> StackOutcome {
+        let same_kind = matches!(
+            (self.content, content),
+            (PanelContent::AppStack, PanelContent::AppStack)
+                | (PanelContent::Hosted { .. }, PanelContent::Hosted { .. })
+        );
+        if self.open && same_kind {
+            self.close()
+        } else {
+            self.show(content)
         }
     }
 
@@ -400,6 +506,11 @@ impl StackHost {
     /// while searching, A02), or a search field of at least `SEARCH_MIN`,
     /// whichever is wider, inside the span.
     fn open_width(&self, g: StackGeometry) -> f32 {
+        if let Some((width, _)) = self.hosted() {
+            return (width + 2.0 * GRID_PAD)
+                .max(g.rest.width)
+                .min(g.span.1 - g.span.0);
+        }
         let grid = self.grid_width() + 2.0 * GRID_PAD;
         let search = g.rest.width + (SEARCH_MIN - g.rest_control.width).max(0.0);
         grid.max(search).max(g.rest.width).min(g.span.1 - g.span.0)
@@ -455,6 +566,10 @@ impl StackHost {
     }
 
     fn target_extra(&self, g: StackGeometry) -> f32 {
+        if let Some((_, height)) = self.hosted() {
+            let cap = (g.room() - GRID_PAD - ROW_GAP).max(0.0);
+            return GRID_PAD + height.min(cap) + ROW_GAP;
+        }
         GRID_PAD
             + self.feedback_height()
             + self.tabs_band(g)
@@ -577,6 +692,7 @@ impl StackHost {
         };
         if self.open {
             self.open = false;
+            self.switching = false;
             self.motion.set_open(false);
             self.opener = None;
             self.press = None;
@@ -588,8 +704,9 @@ impl StackHost {
         outcome
     }
 
+    /// The AppStack's own control: `toggle_content(PanelContent::AppStack)`.
     pub fn toggle(&mut self) -> StackOutcome {
-        if self.open { self.close() } else { self.open() }
+        self.toggle_content(PanelContent::AppStack)
     }
 
     fn max_scroll(&self, g: StackGeometry) -> f32 {
@@ -627,6 +744,14 @@ impl StackHost {
     pub fn key(&mut self, key: StackKey) -> StackOutcome {
         if !self.open {
             return StackOutcome::default();
+        }
+        // DECK-PANEL-01: a hosted content takes its own keys; Escape still
+        // puts the panel back.
+        if self.hosted().is_some() {
+            return match key {
+                StackKey::Escape => self.close(),
+                _ => StackOutcome::default(),
+            };
         }
         let mut outcome = StackOutcome {
             consumed: true,
@@ -685,6 +810,9 @@ impl StackHost {
     /// of its own, which shows the text cursor itself.)
     pub fn affordance_at(&self, x: f32, y: f32) -> Option<crate::cursor::Affordance> {
         let frame = self.frame()?;
+        if frame.hosted.is_some() {
+            return None;
+        }
         if !frame.clip.contains(x, y) {
             return None;
         }
@@ -768,6 +896,10 @@ impl StackHost {
         let Some(frame) = self.frame() else {
             return self.close();
         };
+        // DECK-PANEL-01: a press in a hosted content is its host's.
+        if frame.hosted.is_some() && frame.clip.contains(x, y) {
+            return outcome;
+        }
         if frame.clip.contains(x, y) {
             // DECK-02: a tab shows its applications; a chip sets the
             // search's mode (the scene rewrites the field).
@@ -825,7 +957,11 @@ impl StackHost {
     /// toward the end); the current tile stays.
     pub fn wheel(&mut self, x: f32, y: f32, delta_px: f32) -> StackOutcome {
         let mut outcome = StackOutcome::default();
-        if !self.open || !self.frame().is_some_and(|f| f.clip.contains(x, y)) {
+        if !self.open
+            || !self
+                .frame()
+                .is_some_and(|f| f.hosted.is_none() && f.clip.contains(x, y))
+        {
             return outcome;
         }
         outcome.consumed = true;
@@ -873,6 +1009,9 @@ impl StackHost {
         }
         let moving = self.needs_frame();
         if !moving {
+            self.switching = false;
+        }
+        if !moving {
             self.last_tick = None;
         }
         moving
@@ -899,6 +1038,33 @@ impl StackHost {
         let phase = self.motion.phase().clamp(0.0, 1.0);
         let extra = self.extra.value.max(0.0) * phase;
         let width = g.rest.width + (self.width.value - g.rest.width) * phase;
+        let current = self.placed(g, extra, width);
+        // DECK-PANEL-01 (consigne 21): during a switch the new content is
+        // laid out where it will stand once the panel has its new size, and
+        // the panel reveals it as it resizes. Laid out against the moving
+        // far edge, the apps slid with it.
+        let laid = if self.switching {
+            self.placed(g, self.target_extra(g), self.open_width(g))
+        } else {
+            current
+        };
+        let mut frame = self.lay_out(g, phase, laid);
+        if self.switching {
+            frame.envelope = current.envelope;
+            frame.row = current.row;
+            frame.row_shift = current.row_shift;
+            frame.control = current.control;
+            frame.clip = current.clip;
+            frame.radius = (HEIGHT / 2.0)
+                .min(current.envelope.height / 2.0)
+                .min(current.envelope.width / 2.0);
+        }
+        Some(frame)
+    }
+
+    /// The envelope, its content area, the row and the control for an
+    /// extra depth and a width.
+    fn placed(&self, g: StackGeometry, extra: f32, width: f32) -> Placed {
         let centre = g.rest.x + g.rest.width / 2.0;
         let left = (centre - width / 2.0).clamp(g.span.0, (g.span.1 - width).max(g.span.0));
         let row = Rect::new(left, g.rest.y, width, g.rest.height);
@@ -913,13 +1079,85 @@ impl StackHost {
                 Rect::new(left, g.rest.y + g.rest.height, width, extra),
             )
         };
-        let row_shift = left - g.rest.x;
-        let control = Rect::new(
-            g.rest_control.x + row_shift,
-            g.rest_control.y,
-            g.rest_control.width + (width - g.rest.width),
-            g.rest_control.height,
-        );
+        // DECK-PANEL-01: with a hosted content there is no search field:
+        // the row's cards keep their size and stay centred in the envelope
+        // (where the Deck stood, unless the span pushed the envelope).
+        let (row_shift, control) = if self.hosted().is_some() {
+            let row_shift = left + (width - g.rest.width) / 2.0 - g.rest.x;
+            (
+                row_shift,
+                Rect::new(
+                    g.rest_control.x + row_shift,
+                    g.rest_control.y,
+                    g.rest_control.width,
+                    g.rest_control.height,
+                ),
+            )
+        } else {
+            let row_shift = left - g.rest.x;
+            (
+                row_shift,
+                Rect::new(
+                    g.rest_control.x + row_shift,
+                    g.rest_control.y,
+                    g.rest_control.width + (width - g.rest.width),
+                    g.rest_control.height,
+                ),
+            )
+        };
+        Placed {
+            envelope,
+            clip,
+            row,
+            row_shift,
+            control,
+        }
+    }
+
+    /// The content inside an envelope: the hosted box, or the AppStack's
+    /// feedback, tabs, grid and chips riding the far edge.
+    fn lay_out(&self, g: StackGeometry, phase: f32, placed: Placed) -> StackFrame {
+        let Placed {
+            envelope,
+            clip,
+            row,
+            row_shift,
+            control,
+        } = placed;
+        let (left, width) = (envelope.x, envelope.width);
+        // DECK-PANEL-01: a hosted content gets its box, laid out as when
+        // fully open and riding the far edge like the grid; nothing of the
+        // AppStack is painted.
+        if let Some((hosted_width, _)) = self.hosted() {
+            let height = (self.target_extra(g) - GRID_PAD - ROW_GAP).max(0.0);
+            let box_width = hosted_width.min((width - 2.0 * GRID_PAD).max(0.0));
+            let x = left + (width - box_width) / 2.0;
+            let y = if g.grows_up {
+                envelope.y + GRID_PAD
+            } else {
+                envelope.y + envelope.height - GRID_PAD - height
+            };
+            let hosted = Rect::new(x, y, box_width, height);
+            return StackFrame {
+                phase,
+                envelope,
+                radius: (HEIGHT / 2.0).min(envelope.height / 2.0),
+                row,
+                row_shift,
+                control,
+                clip,
+                grid: hosted,
+                columns: 0,
+                feedback: None,
+                tiles: Vec::new(),
+                empty: false,
+                headings: Vec::new(),
+                tabs: Vec::new(),
+                chips: Vec::new(),
+                content: self.content,
+                hosted: Some(hosted),
+            };
+        }
         // Content rides the far edge, laid out as when fully open: from the
         // far edge, the feedback, the tabs, the grid; the chips beside the
         // Deck row (mirrored when the Deck hangs from the top).
@@ -1006,7 +1244,7 @@ impl StackHost {
             .into_iter()
             .map(|(mode, label, rect)| (mode, label, rect, mode == self.mode))
             .collect();
-        Some(StackFrame {
+        StackFrame {
             phase,
             envelope,
             radius: (HEIGHT / 2.0).min(envelope.height / 2.0),
@@ -1022,7 +1260,9 @@ impl StackHost {
             headings,
             tabs,
             chips,
-        })
+            content: self.content,
+            hosted: None,
+        }
     }
 }
 
