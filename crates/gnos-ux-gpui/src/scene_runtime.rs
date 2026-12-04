@@ -2756,23 +2756,42 @@ impl Render for SceneHost {
                     layout.dock.top(),
                 );
                 let (_, inset_top, _, inset_bottom) = self.rail_side().insets4();
+                // DECK-FORM-01D: beside a turned Deck the panel opens
+                // sideways, toward the screen, from where the Deck is painted.
+                let border = crate::reference_bar::BORDER_THICKNESS;
+                let beside = self.deck_side;
+                let (rest, rest_control, stack_span) = match self.deck_turn {
+                    Some(turn) => {
+                        let rest = turn.rect(rest_layout.deck);
+                        let stack_span = if beside == Some(true) {
+                            (rest.x + rest.width, viewport.width - border - 16.0)
+                        } else {
+                            (border + 16.0, rest.x)
+                        };
+                        (rest, turn.rect(rest_layout.control), stack_span)
+                    }
+                    None => (rest_layout.deck, rest_layout.control, span),
+                };
                 let geometry = crate::deck::stack::StackGeometry {
                     viewport: (viewport.width, viewport.height),
-                    border: crate::reference_bar::BORDER_THICKNESS,
-                    rest: rest_layout.deck,
-                    rest_control: rest_layout.control,
+                    border,
+                    rest,
+                    rest_control,
                     grows_up: !dock_on_top,
-                    span,
+                    span: stack_span,
                     limit: if dock_on_top {
                         viewport.height - inset_bottom - 16.0
                     } else {
                         inset_top + 16.0
                     },
+                    beside,
                 };
                 if self.stack.set_geometry(geometry) {
                     self.report_stack("synced");
                 }
-                if let Some(frame) = self.stack.frame() {
+                // Beside a turned Deck the Deck stays as it is; the panel
+                // stands beside it.
+                if let Some(frame) = self.stack.frame().filter(|_| beside.is_none()) {
                     let mut folded = crate::deck::wave::deck_shape_spaced(
                         &self.deck_cards,
                         &spacing,
@@ -3497,6 +3516,11 @@ impl Render for SceneHost {
                     if let Some(shape) = &self.deck_shape {
                         shapes.push(shape.outline.clone());
                     }
+                    // DECK-FORM-01D: the panel beside a turned Deck.
+                    #[cfg(feature = "component-lab")]
+                    if let Some(f) = self.stack.frame().filter(|_| self.deck_turn.is_some()) {
+                        shapes.push(crate::deck::stack::rounded_outline(f.envelope, f.radius));
+                    }
                     shapes
                         .iter()
                         .flat_map(|outline| crate::product_hull::outline_bands(outline, BLUR_BAND))
@@ -3600,11 +3624,24 @@ impl Render for SceneHost {
                 // DECK-FORM-01: a Deck of one material with the frame is the
                 // field's too.
                 if deck_fused && let Some(shape) = &self.deck_shape {
+                    let beside = self.deck_turn.is_some();
                     members.extend(crate::shell_field_paint::deck_members(
                         shape,
-                        self.stack.frame().is_some(),
+                        self.stack.frame().is_some() && !beside,
                         hole,
                     ));
+                    // DECK-FORM-01D: the panel beside it joins the same
+                    // material.
+                    if let Some(f) = self.stack.frame().filter(|_| beside) {
+                        let e = f.envelope;
+                        members.push(gnos_ux_surface::grammar::shell_field::FieldBox::new(
+                            e.x,
+                            e.y,
+                            e.x + e.width,
+                            e.y + e.height,
+                            f.radius,
+                        ));
+                    }
                 }
                 Some(
                     self.shell_field
@@ -3634,6 +3671,14 @@ impl Render for SceneHost {
             let deck_outline = (self.review_native_rail && !(deck_fused && field_shape.is_some()))
                 .then(|| self.deck_shape.as_ref().map(|shape| shape.outline.clone()))
                 .flatten();
+            // DECK-FORM-01D: the panel beside a turned Deck has its own
+            // outline (in the field when the Deck is one with the frame).
+            #[cfg(feature = "component-lab")]
+            let beside_panel = self
+                .deck_turn
+                .and_then(|_| self.stack.frame())
+                .map(|f| crate::deck::stack::rounded_outline(f.envelope, f.radius))
+                .filter(|_| self.review_native_rail && !(deck_fused && field_shape.is_some()));
             let paint_perf = self.perf_counters.clone();
             let preview_native_rail = self.review_native_rail;
             // The native rail paints the Deck itself.
@@ -3701,16 +3746,17 @@ impl Render for SceneHost {
                                 }
                             }
                         }
-                        if let Some(outline) = &deck_outline
-                            && let Some(path) = crate::product_hull::outline_path(
+                        // DECK-FORM-01D: and the panel beside a turned Deck.
+                        for outline in deck_outline.iter().chain(beside_panel.iter()) {
+                            if let Some(path) = crate::product_hull::outline_path(
                                 Bounds::new(bounds.origin, gpui::Size::default()),
                                 outline,
-                            )
-                        {
-                            window.paint_path(
-                                path,
-                                rgba(u32::from_be_bytes(material.surface.to_u8())),
-                            );
+                            ) {
+                                window.paint_path(
+                                    path,
+                                    rgba(u32::from_be_bytes(material.surface.to_u8())),
+                                );
+                            }
                         }
                     }
                     paint_product_scene_with_transition(

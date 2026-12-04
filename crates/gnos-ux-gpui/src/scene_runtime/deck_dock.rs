@@ -227,7 +227,9 @@ impl SceneHost {
         let settings_open = self.settings.is_open();
         for (module, rect) in &shape.modules {
             use crate::deck::modules::DeckModuleId;
-            if *module == DeckModuleId::AppStack && stack_out {
+            // Folded, the AppStack's card is the search field; beside a
+            // turned Deck it stays the button (DECK-FORM-01D).
+            if *module == DeckModuleId::AppStack && stack_out && self.deck_turn.is_none() {
                 continue;
             }
             let scale = rect.width / crate::deck::CARD;
@@ -270,7 +272,12 @@ impl SceneHost {
                     ),
             );
         }
-        let control = shape.control;
+        // DECK-FORM-01D: beside a turned Deck the search field is the
+        // panel's, on top of it.
+        let control = match self.stack.frame() {
+            Some(frame) if self.deck_turn.is_some() => frame.control,
+            _ => shape.control,
+        };
         let affordance = if stack_out {
             let search: gpui::AnyView = self.appstack_search.clone().into();
             Some(

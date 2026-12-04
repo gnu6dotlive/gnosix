@@ -530,8 +530,11 @@ impl SceneHost {
         // buttons still choose (the gear, the magnifier when it is a card,
         // the microphone); the appcards wait.
         if self.settings.is_open() || self.stack.is_visible() {
+            // Folded, the AppStack's card is the search field; beside a
+            // turned Deck it stays the button (DECK-FORM-01D).
             let appstack_field = self.stack.is_visible()
-                && self.stack.content() == crate::deck::stack::PanelContent::AppStack;
+                && self.stack.content() == crate::deck::stack::PanelContent::AppStack
+                && self.deck_turn.is_none();
             let module = self
                 .deck_shape
                 .as_ref()
