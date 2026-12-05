@@ -798,3 +798,44 @@ fn a_hosted_content_taller_than_the_room_is_capped() {
     let hosted = f.hosted.unwrap();
     assert!(hosted.y >= f.clip.y && hosted.y + hosted.height <= f.clip.y + f.clip.height + 1e-3);
 }
+
+#[test]
+fn the_dp2_report_of_consigne_12_has_no_conflict() {
+    // APPSTACK-SPACE-01: the receipts read on DP-2 (portrait 1080×1920):
+    // the search field, the grid, and the modules folded around the field
+    // (Settings before it, the microphone after it, row shift −169).
+    let parts = vec![
+        ("search".to_owned(), Rect::new(379.0, 1852.0, 386.0, 48.0)),
+        ("grid".to_owned(), Rect::new(199.0, 1342.0, 616.0, 460.0)),
+        (
+            "module:gnosix.settings".to_owned(),
+            Rect::new(323.0, 1852.0, 48.0, 48.0),
+        ),
+        (
+            "module:gnosix.dictation".to_owned(),
+            Rect::new(773.0, 1852.0, 48.0, 48.0),
+        ),
+    ];
+    let (overlaps, outside) = layout_conflicts(&parts, (1080.0, 1920.0));
+    assert!(overlaps.is_empty(), "{overlaps:?}");
+    assert!(outside.is_empty(), "{outside:?}");
+}
+
+#[test]
+fn conflicts_name_both_parts_and_what_leaves_the_output() {
+    let parts = vec![
+        ("search".to_owned(), Rect::new(100.0, 100.0, 200.0, 48.0)),
+        ("dictation".to_owned(), Rect::new(280.0, 90.0, 48.0, 48.0)),
+        ("grid".to_owned(), Rect::new(100.0, -40.0, 300.0, 100.0)),
+        // Touching edges is not an overlap.
+        ("card:0".to_owned(), Rect::new(52.0, 100.0, 48.0, 48.0)),
+    ];
+    let (overlaps, outside) = layout_conflicts(&parts, (1080.0, 1920.0));
+    assert_eq!(overlaps.len(), 1);
+    assert_eq!(
+        (overlaps[0].0.as_str(), overlaps[0].1.as_str()),
+        ("search", "dictation")
+    );
+    assert_eq!(overlaps[0].2, Rect::new(280.0, 100.0, 20.0, 38.0));
+    assert_eq!(outside, vec!["grid".to_owned()]);
+}

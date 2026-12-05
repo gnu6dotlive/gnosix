@@ -97,6 +97,69 @@ impl SceneHost {
         );
     }
 
+    /// APPSTACK-SPACE-01: `GNOS_UX_APPSTACK_CONFLICTS`, the parts of the
+    /// open AppStack and of the folded Deck that overlap or leave the
+    /// output, printed when they change (`none` when there are none). The
+    /// scene measures its own layout; no screenshot is needed to know
+    /// whether the field, the grid and the cards compete for room.
+    #[cfg(feature = "component-lab")]
+    pub(super) fn report_stack_conflicts(
+        &mut self,
+        frame: &crate::deck::stack::StackFrame,
+        folded: &crate::deck::wave::DeckShape,
+        output: (f32, f32),
+    ) {
+        // Only once the panel stands: while it extrudes its parts cross by
+        // design.
+        if frame.phase < 0.999 {
+            return;
+        }
+        let mut parts = vec![
+            ("search".to_owned(), frame.control),
+            ("grid".to_owned(), frame.grid),
+        ];
+        parts.extend(
+            folded
+                .modules
+                .iter()
+                .filter(|(module, _)| *module != crate::deck::modules::DeckModuleId::AppStack)
+                .map(|(module, rect)| (format!("module:{}", module.manifest_id()), *rect)),
+        );
+        parts.extend(
+            folded
+                .cards
+                .iter()
+                .enumerate()
+                .map(|(i, rect)| (format!("card:{i}"), *rect)),
+        );
+        let (overlaps, outside) = crate::deck::stack::layout_conflicts(&parts, output);
+        let rect = |r: blobin_ui_core::layout::Rect| {
+            format!("[{:.1},{:.1},{:.1},{:.1}]", r.x, r.y, r.width, r.height)
+        };
+        let line = if overlaps.is_empty() && outside.is_empty() {
+            "none".to_owned()
+        } else {
+            format!(
+                "overlaps=[{}] outside=[{}]",
+                overlaps
+                    .iter()
+                    .map(|(a, b, common)| format!("{{{a}+{b} {}}}", rect(*common)))
+                    .collect::<Vec<_>>()
+                    .join(";"),
+                outside.join(";")
+            )
+        };
+        if self.stack_conflicts_reported.as_deref() != Some(line.as_str()) {
+            println!(
+                "GNOS_UX_APPSTACK_CONFLICTS output={:.0}x{:.0} envelope={} {line}",
+                output.0,
+                output.1,
+                rect(frame.envelope)
+            );
+            self.stack_conflicts_reported = Some(line);
+        }
+    }
+
     /// UXE-03: an icon file for a desktop-entry icon name, cached.
     #[cfg(feature = "component-lab")]
     pub(super) fn app_icon(&mut self, name: &str) -> Option<std::path::PathBuf> {

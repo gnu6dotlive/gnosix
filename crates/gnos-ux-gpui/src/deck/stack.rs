@@ -1362,6 +1362,39 @@ pub fn fold_deck(shape: &mut super::wave::DeckShape, frame: &StackFrame) {
     shape.outline = rounded_outline(frame.envelope, frame.radius);
 }
 
+/// APPSTACK-SPACE-01: the parts of an open AppStack and of the Deck around
+/// it that overlap, and the parts that leave the output. The scene reports
+/// them itself, so a conflict is measured where it happens instead of being
+/// asked of a screenshot. Overlaps under half a pixel are rounding, not
+/// conflicts. Parts are named by the caller (`search`, `grid`, `module:…`,
+/// `card:N`, `dictation`); the envelope is not a part, it holds them.
+pub fn layout_conflicts(
+    parts: &[(String, Rect)],
+    output: (f32, f32),
+) -> (Vec<(String, String, Rect)>, Vec<String>) {
+    const SLACK: f32 = 0.5;
+    let mut overlaps = Vec::new();
+    for (i, (a, ra)) in parts.iter().enumerate() {
+        for (b, rb) in &parts[i + 1..] {
+            let common = ra.intersect(*rb);
+            if common.width > SLACK && common.height > SLACK {
+                overlaps.push((a.clone(), b.clone(), common));
+            }
+        }
+    }
+    let outside = parts
+        .iter()
+        .filter(|(_, r)| {
+            r.x < -SLACK
+                || r.y < -SLACK
+                || r.x + r.width > output.0 + SLACK
+                || r.y + r.height > output.1 + SLACK
+        })
+        .map(|(name, _)| name.clone())
+        .collect();
+    (overlaps, outside)
+}
+
 /// A rounded rectangle as hull commands, clockwise.
 pub fn rounded_outline(rect: Rect, radius: f32) -> Vec<HullCommand> {
     const KAPPA: f32 = 0.552_284_8;
