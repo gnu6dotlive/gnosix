@@ -839,3 +839,46 @@ fn conflicts_name_both_parts_and_what_leaves_the_output() {
     assert_eq!(overlaps[0].2, Rect::new(280.0, 100.0, 20.0, 38.0));
     assert_eq!(outside, vec!["grid".to_owned()]);
 }
+
+#[test]
+fn late_frames_never_make_the_open_appstack_swing() {
+    // MOTION-STABLE-01 / APPSTACK-SPACE-01: on DP-2 the frames came 50 ms
+    // and more apart. Once the AppStack is open its height follows its
+    // content; when that target changed (new rows, a new geometry) the
+    // height's spring diverged in one step and the envelope swung between
+    // the Deck's row and twice its height. With frames up to 100 ms apart
+    // it now goes to its new height without passing it, and stays.
+    for gap in [16_u64, 50, 70, 100] {
+        let mut host = open_host(1, true);
+        let mut t = Instant::now();
+        host.tick(t, false);
+        let before = host.frame().expect("open").envelope.height;
+        host.set_rows(rows(30), "");
+        let mut heights = Vec::new();
+        loop {
+            t += Duration::from_millis(gap);
+            let moving = host.tick(t, false);
+            heights.push(host.frame().expect("open").envelope.height);
+            if !moving {
+                break;
+            }
+            assert!(heights.len() < 400, "gap={gap}: never settles");
+        }
+        let settled = *heights.last().unwrap();
+        assert!(
+            settled > before + 100.0,
+            "gap={gap}: it grew ({before} → {settled})"
+        );
+        assert!(
+            heights
+                .iter()
+                .all(|h| *h >= before - 1.0 && *h <= settled + 1.0),
+            "gap={gap}: swung outside {before}..{settled}: {heights:?}"
+        );
+        for _ in 0..20 {
+            t += Duration::from_millis(gap);
+            host.tick(t, false);
+        }
+        assert_eq!(host.frame().expect("open").envelope.height, settled);
+    }
+}
