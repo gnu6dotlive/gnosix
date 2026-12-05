@@ -75,6 +75,11 @@ pub struct BubbleInput {
     pub size: (f32, f32),
     /// Distance from the pointer's tip (companion).
     pub pointer_gap: f32,
+    /// The companion's sides last frame (right of the tip, below it), kept
+    /// while they still fit: without it the bubble swapped sides each time
+    /// the text grew a line or the pointer crossed the threshold
+    /// (consigne 18: `grows=up`, `down`, `up` within one dictation).
+    pub sides: Option<(bool, bool)>,
 }
 
 /// Where the bubble stands: its top-left corner, and the side it grows
@@ -85,6 +90,8 @@ pub struct BubbleAnchor {
     pub y: f32,
     /// True when it hangs from its top edge and grows downwards.
     pub grows_down: bool,
+    /// The companion stands right of the pointer (anchored forms: true).
+    pub right_of_pointer: bool,
 }
 
 /// The anchor on this screen, or `None` when the bubble is not on this
@@ -102,12 +109,14 @@ pub fn place(input: BubbleInput) -> Option<BubbleAnchor> {
                 x: clamp_x(x),
                 y: clamp_y(bottom - BUBBLE_GAP - h),
                 grows_down: false,
+                right_of_pointer: true,
             }
         } else {
             BubbleAnchor {
                 x: clamp_x(x),
                 y: clamp_y(top + BUBBLE_GAP),
                 grows_down: true,
+                right_of_pointer: true,
             }
         }
     };
@@ -115,18 +124,31 @@ pub fn place(input: BubbleInput) -> Option<BubbleAnchor> {
         BubbleForm::Companion => {
             let (px, py) = input.pointer?;
             let gap = input.pointer_gap;
-            // Below and right of the tip; past an edge, the other side.
-            let x = if px + gap + w > right - BUBBLE_GAP {
-                px - gap - w
+            // Below and right of the tip by default; a side that does not
+            // fit gives way to the other; a side already taken is kept
+            // while it fits.
+            let fits_right = px + gap + w <= right - BUBBLE_GAP;
+            let fits_left = px - gap - w >= left + BUBBLE_GAP;
+            let fits_below = py + gap + h <= bottom - BUBBLE_GAP;
+            let fits_above = py - gap - h >= top + BUBBLE_GAP;
+            let (was_right, was_below) = input.sides.unwrap_or((true, true));
+            let on_right = if was_right {
+                fits_right || !fits_left
             } else {
-                px + gap
+                !fits_left && fits_right
             };
-            let below = py + gap + h <= bottom - BUBBLE_GAP;
+            let below = if was_below {
+                fits_below || !fits_above
+            } else {
+                !fits_above && fits_below
+            };
+            let x = if on_right { px + gap } else { px - gap - w };
             let y = if below { py + gap } else { py - gap - h };
             Some(BubbleAnchor {
                 x: clamp_x(x),
                 y: clamp_y(y),
                 grows_down: below,
+                right_of_pointer: on_right,
             })
         }
         BubbleForm::OnCard | BubbleForm::Corner if !input.started_here => None,
@@ -140,12 +162,14 @@ pub fn place(input: BubbleInput) -> Option<BubbleAnchor> {
                     x,
                     y: (cy + ch + BUBBLE_GAP).max(top + BUBBLE_GAP),
                     grows_down: true,
+                    right_of_pointer: true,
                 }
             } else {
                 BubbleAnchor {
                     x,
                     y: (cy - BUBBLE_GAP - h).min(bottom - BUBBLE_GAP - h),
                     grows_down: false,
+                    right_of_pointer: true,
                 }
             })
         }
@@ -168,6 +192,7 @@ mod tests {
             deck_on_top: false,
             size: (320.0, 90.0),
             pointer_gap: 20.0,
+            sides: None,
         }
     }
 
@@ -279,5 +304,36 @@ mod tests {
         }
         assert_eq!(BubbleForm::from_index(99), BubbleForm::Companion);
         assert_eq!(BubbleForm::CHOICES.len(), 3);
+    }
+
+    #[test]
+    fn the_companion_keeps_its_side_while_it_fits() {
+        // Pointer low on the screen: below it does not fit, above it does.
+        let low = BubbleInput {
+            pointer: Some((400.0, 1760.0)),
+            ..input(BubbleForm::Companion)
+        };
+        let a = place(low).unwrap();
+        assert!(!a.grows_down);
+        // Once above, it stays above even where below would fit again.
+        let mid = BubbleInput {
+            pointer: Some((400.0, 900.0)),
+            sides: Some((a.right_of_pointer, a.grows_down)),
+            ..input(BubbleForm::Companion)
+        };
+        assert!(!place(mid).unwrap().grows_down);
+        // Without a remembered side, the default is below.
+        let fresh = BubbleInput {
+            pointer: Some((400.0, 900.0)),
+            ..input(BubbleForm::Companion)
+        };
+        assert!(place(fresh).unwrap().grows_down);
+        // Near the top, above no longer fits: it goes back below.
+        let high = BubbleInput {
+            pointer: Some((400.0, 60.0)),
+            sides: Some((true, false)),
+            ..input(BubbleForm::Companion)
+        };
+        assert!(place(high).unwrap().grows_down);
     }
 }

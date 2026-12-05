@@ -651,6 +651,9 @@ struct SceneHost {
     /// character was reported on this screen.
     #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
     dictation_first_paint_reported: bool,
+    /// DICTATION-UX-02: the companion's sides, kept while they fit.
+    #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+    dictation_bubble_sides: Option<(bool, bool)>,
     product_epoch: u64,
     /// Stable focus handles for the interactive product controls, keyed by
     /// durable product identity so focus survives unrelated semantic
@@ -1832,6 +1835,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             dictation_bubble_reported: None,
             #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
             dictation_first_paint_reported: false,
+            #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+            dictation_bubble_sides: None,
             product_epoch: 0,
             scene: None,
             frame: None,
@@ -5790,6 +5795,7 @@ impl Render for SceneHost {
                         size: (crate::desktop_layer::DICTATION_SURFACE_WIDTH, target_height),
                         pointer_gap: crate::surface_prefs::advanced("dictation_companion_gap_px")
                             as f32,
+                        sides: self.dictation_bubble_sides,
                     };
                     let anchor = if pointer.live { place(input) } else { None };
                     match anchor {
@@ -5810,6 +5816,8 @@ impl Render for SceneHost {
                                 self.start_motion_driver(cx);
                             }
                             self.dictation_bubble_follow = Some((fx, fy));
+                            self.dictation_bubble_sides =
+                                Some((anchor.right_of_pointer, anchor.grows_down));
                             let at = crate::desktop_layer::DictationBubbleAt {
                                 x: fx.value,
                                 edge: if anchor.grows_down {
@@ -5834,6 +5842,7 @@ impl Render for SceneHost {
                         }
                         None => {
                             self.dictation_bubble_follow = None;
+                            self.dictation_bubble_sides = None;
                             if self.dictation_bubble_reported.take().is_some() {
                                 println!(
                                     "GNOS_UX_DICTATION_BUBBLE form={} screen={} grows=none",
