@@ -56,15 +56,35 @@ impl SceneHost {
             })
             .collect::<Vec<_>>()
             .join(";");
-        // DECK-02: the tabs, the headings and the chips painted.
-        let tabs = frame
-            .tabs
-            .iter()
-            .map(|(tab, r, current)| {
-                format!("{{{} rect={} current={current}}}", tab.slug(), rect(*r))
+        // APPSTACK-UX-02: the rail (fixed ASCII slugs), the headings and
+        // the chips painted.
+        let rail = frame
+            .rail
+            .as_ref()
+            .map(|rail| {
+                rail.entries
+                    .iter()
+                    .map(|e| {
+                        format!(
+                            "{{{} rect={} current={} in_view={} count={} enabled={}}}",
+                            e.scope.slug(),
+                            rect(e.rect),
+                            e.current,
+                            e.in_view,
+                            e.count.map_or("-".to_owned(), |n| n.to_string()),
+                            e.enabled
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(";")
             })
-            .collect::<Vec<_>>()
-            .join(";");
+            .unwrap_or_default();
+        let rail_view = frame
+            .rail
+            .as_ref()
+            .map_or("None".to_owned(), |r| rect(r.view));
+        let rail_hidden = frame.rail_hidden.map_or("-", |h| h.slug());
+        let empty_kind = frame.empty.map_or("none", |e| e.slug());
         let headings = frame
             .headings
             .iter()
@@ -84,15 +104,16 @@ impl SceneHost {
             .collect::<Vec<_>>()
             .join(";");
         println!(
-            "GNOS_UX_APPSTACK state={state} open={} phase={:.3} envelope={} search={} grid={} columns={} empty={} feedback={} current={current} tab={} tabs=[{tabs}] chips=[{chips}] headings=[{headings}] tiles=[{tiles}]",
+            "GNOS_UX_APPSTACK state={state} open={} phase={:.3} envelope={} search={} rail_view={rail_view} rail_hidden={rail_hidden} grid={} columns={} empty={} empty_kind={empty_kind} feedback={} current={current} keys={} scope={} rail=[{rail}] chips=[{chips}] headings=[{headings}] tiles=[{tiles}]",
             self.stack.is_open(),
             frame.phase,
             rect(frame.envelope),
             rect(frame.control),
             rect(frame.grid),
             frame.columns,
-            frame.empty,
+            frame.empty.is_some(),
             frame.feedback.is_some(),
+            frame.keys.slug(),
             self.stack.tab().slug(),
         );
     }
@@ -118,6 +139,10 @@ impl SceneHost {
             ("search".to_owned(), frame.control),
             ("grid".to_owned(), frame.grid),
         ];
+        // APPSTACK-UX-02: the rail is a part of its own.
+        if let Some(rail) = &frame.rail {
+            parts.push(("rail".to_owned(), rail.view));
+        }
         parts.extend(
             folded
                 .modules
@@ -237,7 +262,37 @@ impl SceneHost {
             })
             .collect();
         let ordered = crate::deck::stack::order_rows(rows, self.stack.frequency(), query_empty);
-        self.stack.set_rows(ordered, &text)
+        // APPSTACK-UX-02: the rail lists the catalogue's categories (every
+        // visible application), not only the results.
+        let catalogue = self.stack.set_catalogue(
+            content
+                .iter()
+                .map(|c| crate::deck::stack_content::AppCategory::of(&c.categories)),
+        );
+        let changed = self.stack.set_rows(ordered, &text) || catalogue;
+        self.report_stack_scope();
+        changed
+    }
+
+    /// APPSTACK-UX-02: `GNOS_UX_APPSTACK_SCOPE`, when the scope moved.
+    #[cfg(feature = "component-lab")]
+    pub(super) fn report_stack_scope(&mut self) {
+        if let Some(via) = self.stack.take_scope_event() {
+            let scope = self.stack.tab();
+            let count = self
+                .stack
+                .rail_entries()
+                .iter()
+                .find(|e| e.scope == scope)
+                .and_then(|e| e.count)
+                .map_or("-".to_owned(), |n| n.to_string());
+            println!(
+                "GNOS_UX_APPSTACK_SCOPE scope={} via={} keys={} count={count}",
+                scope.slug(),
+                via.slug(),
+                self.stack.keys().slug()
+            );
+        }
     }
 
     /// DECK-01C: apply an AppStack outcome. Returns whether the event was
@@ -257,6 +312,8 @@ impl SceneHost {
             launch,
             drag,
             mode,
+            keys_moved,
+            quiet,
         } = outcome;
         // DECK-02 (A03): a chip sets the search's mode prefix.
         if let Some(mode) = mode {
@@ -287,9 +344,15 @@ impl SceneHost {
         if let Some(row) = drag {
             self.deck_tile_drag(row, cx);
         }
+        // APPSTACK-UX-02: the scope's receipt, the keyboard's move, and a
+        // hover-only change repainted without a receipt.
+        self.report_stack_scope();
+        if keys_moved {
+            self.report_stack("keys");
+        }
         if let Some((entry, generation)) = launch {
             self.launch_from_stack(entry, generation, window, cx);
-        } else if changed && !opened && !closed {
+        } else if changed && !opened && !closed && !keys_moved && !quiet {
             self.report_stack("changed");
         }
         // SETTINGS-DECK-01: the panel went back in by itself (Escape, a

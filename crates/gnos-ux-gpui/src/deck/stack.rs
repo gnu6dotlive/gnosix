@@ -31,7 +31,8 @@
 
 use super::HEIGHT;
 use super::stack_content::{
-    ContentLayout, Laid, StackTab, chip_rects, lay_out, marked, tab_rects, tabs,
+    AppCategory, ContentLayout, Laid, RailEntry, StackEmpty, StackTab, chip_rects, lay_out, marked,
+    rail_entries,
 };
 use crate::product_application_search::{ApplicationSearchMode, ApplicationSearchQuery};
 use blobin_ui_core::layout::Rect;
@@ -68,8 +69,10 @@ const MAX_COLUMNS: usize = 6;
 /// The grid's viewport holds at most four rows of tiles and two headings;
 /// more scrolls.
 const MAX_CONTENT: f32 = 4.0 * TILE + 3.0 * TILE_GAP + 2.0 * (super::stack_content::HEADING + 4.0);
-/// Between the tabs, the grid and the chips.
+/// Between the grid and the chips.
 const BAND_GAP: f32 = 8.0;
+/// APPSTACK-UX-02: between the rail and the grid's column.
+pub const RAIL_GAP: f32 = 14.0;
 /// The search field is never narrower than this once open.
 pub const SEARCH_MIN: f32 = 280.0;
 /// The "No results" block.
@@ -171,6 +174,89 @@ pub struct StackOutcome {
     /// A chip was pressed (DECK-02, A03): the scene rewrites the field's
     /// mode prefix.
     pub mode: Option<ApplicationSearchMode>,
+    /// APPSTACK-UX-02: the keyboard moved between the grid and the rail.
+    pub keys_moved: bool,
+    /// A hover-only change: repaint, no receipt.
+    pub quiet: bool,
+}
+
+/// APPSTACK-UX-02: what holds the AppStack's keyboard.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StackKeys {
+    #[default]
+    Grid,
+    Rail,
+}
+
+impl StackKeys {
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Grid => "grid",
+            Self::Rail => "rail",
+        }
+    }
+}
+
+/// APPSTACK-UX-02: what moved the scope (the category the grid shows).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScopeVia {
+    Press,
+    Keys,
+    Search,
+    Open,
+}
+
+impl ScopeVia {
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Press => "press",
+            Self::Keys => "keys",
+            Self::Search => "search",
+            Self::Open => "open",
+        }
+    }
+}
+
+/// APPSTACK-UX-02: why no rail stands (it fails closed).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RailHidden {
+    /// The scene has not measured the labels yet.
+    Unmeasured,
+    /// The catalogue has fewer than one category: only All would remain.
+    NoCategories,
+    /// Not one column fits beside it.
+    Narrow,
+}
+
+impl RailHidden {
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Unmeasured => "unmeasured",
+            Self::NoCategories => "no_categories",
+            Self::Narrow => "narrow",
+        }
+    }
+}
+
+/// One entry of the rail as painted.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RailPaint {
+    pub scope: StackTab,
+    pub rect: Rect,
+    pub current: bool,
+    pub hovered: bool,
+    /// The keyboard's ring: the current entry while the rail holds it.
+    pub focused: bool,
+    pub count: Option<usize>,
+    pub enabled: bool,
+    pub in_view: bool,
+}
+
+/// The rail as painted: its view (entries are clipped to it).
+#[derive(Clone, Debug, PartialEq)]
+pub struct RailFrame {
+    pub view: Rect,
+    pub entries: Vec<RailPaint>,
 }
 
 /// DECK-PANEL-01: what the Deck's panel holds. The envelope, its extrusion
@@ -266,6 +352,9 @@ pub struct TilePaint {
     pub rect: Rect,
     pub current: bool,
     pub hovered: bool,
+    /// APPSTACK-UX-02: the keyboard's ring (the current tile while the grid
+    /// holds the keyboard).
+    pub focused: bool,
     /// The name's characters the query matched (A02).
     pub marked: Vec<usize>,
 }
@@ -290,11 +379,14 @@ pub struct StackFrame {
     pub columns: usize,
     pub feedback: Option<(Rect, String)>,
     pub tiles: Vec<TilePaint>,
-    pub empty: bool,
-    /// DECK-02: the letter headings painted, the tab strip (the current
-    /// one marked) and the chips (the active one marked).
+    /// APPSTACK-UX-02: why no tile shows, if none does.
+    pub empty: Option<StackEmpty>,
+    /// DECK-02: the letter headings painted and the chips (the active one
+    /// marked). APPSTACK-UX-02: the rail replaces the tabs.
     pub headings: Vec<(String, Rect)>,
-    pub tabs: Vec<(StackTab, Rect, bool)>,
+    pub rail: Option<RailFrame>,
+    pub rail_hidden: Option<RailHidden>,
+    pub keys: StackKeys,
     pub chips: Vec<(ApplicationSearchMode, &'static str, Rect, bool)>,
     /// DECK-PANEL-01: the content shown, and for a hosted content the box
     /// its host lays out in (inside the clip, padded like the grid).
@@ -319,7 +411,18 @@ pub struct StackHost {
     /// and text; the content laid out. `current` and `hovered` count tiles
     /// in the layout's reading order.
     tab: StackTab,
-    tabs: Vec<StackTab>,
+    /// APPSTACK-UX-02: the rail's entries (All, then the catalogue's
+    /// categories), the categories the scene says the catalogue holds, the
+    /// measured labels (none: no rail, fail closed), what holds the
+    /// keyboard, the rail's own scroll and hover, and the last scope change
+    /// for the scene's receipt.
+    rail: Vec<RailEntry>,
+    catalogue: Vec<AppCategory>,
+    labels: Option<[f32; 10]>,
+    keys: StackKeys,
+    rail_scroll: f32,
+    rail_hovered: Option<usize>,
+    scope_event: Option<ScopeVia>,
     mode: ApplicationSearchMode,
     text: String,
     layout: ContentLayout,
@@ -358,7 +461,17 @@ impl StackHost {
             rows: Vec::new(),
             query: String::new(),
             tab: StackTab::All,
-            tabs: vec![StackTab::All],
+            rail: vec![RailEntry {
+                scope: StackTab::All,
+                count: None,
+                enabled: true,
+            }],
+            catalogue: Vec::new(),
+            labels: None,
+            keys: StackKeys::Grid,
+            rail_scroll: 0.0,
+            rail_hovered: None,
+            scope_event: None,
             mode: ApplicationSearchMode::Name,
             text: String::new(),
             layout: ContentLayout::default(),
@@ -419,6 +532,9 @@ impl StackHost {
             if to_appstack && !was_appstack {
                 self.feedback = None;
                 self.tab = StackTab::All;
+                self.keys = StackKeys::Grid;
+                self.rail_scroll = 0.0;
+                self.rail_hovered = None;
                 self.relayout();
                 self.current = (!self.layout.tiles.is_empty()).then_some(0);
                 self.scroll = 0.0;
@@ -481,8 +597,169 @@ impl StackHost {
         self.tab
     }
 
-    pub fn tabs(&self) -> &[StackTab] {
-        &self.tabs
+    /// APPSTACK-UX-02: the rail's entries.
+    pub fn rail_entries(&self) -> &[RailEntry] {
+        &self.rail
+    }
+
+    pub fn keys(&self) -> StackKeys {
+        self.keys
+    }
+
+    /// The categories the catalogue holds (the scene's, all applications,
+    /// not only the results). Returns whether it changed.
+    pub fn set_catalogue(&mut self, categories: impl IntoIterator<Item = AppCategory>) -> bool {
+        let mut catalogue: Vec<AppCategory> = categories.into_iter().collect();
+        catalogue.sort();
+        catalogue.dedup();
+        if catalogue == self.catalogue {
+            return false;
+        }
+        self.catalogue = catalogue;
+        self.relayout();
+        true
+    }
+
+    /// The scopes' labels as the scene measured them, in `StackTab::SCOPES`
+    /// order. Returns whether they changed.
+    pub fn set_label_widths(&mut self, widths: [f32; 10]) -> bool {
+        if self.labels == Some(widths) {
+            return false;
+        }
+        self.labels = Some(widths);
+        self.relayout();
+        true
+    }
+
+    /// The last scope change, once (for the scene's receipt).
+    pub fn take_scope_event(&mut self) -> Option<ScopeVia> {
+        self.scope_event.take()
+    }
+
+    /// APPSTACK-UX-02 (§ 2.5): why no tile shows, if none does.
+    fn empty_kind(&self) -> Option<StackEmpty> {
+        if !self.layout.tiles.is_empty() {
+            return None;
+        }
+        Some(if !self.searching() {
+            StackEmpty::NoApplications
+        } else {
+            match self.tab {
+                StackTab::Category(c) if !self.rows.is_empty() => StackEmpty::NoResultsIn(c),
+                _ => StackEmpty::NoResults,
+            }
+        })
+    }
+
+    /// The rail's width for the entries it shows.
+    fn rail_width(&self) -> f32 {
+        let widths: Vec<f32> = match self.labels {
+            Some(labels) => self.rail.iter().map(|e| labels[e.scope.index()]).collect(),
+            None => Vec::new(),
+        };
+        crate::panel_rail::width(&widths, true)
+    }
+
+    /// Why no rail stands, or `None` when it stands.
+    fn rail_hidden(&self, g: StackGeometry) -> Option<RailHidden> {
+        if self.labels.is_none() {
+            return Some(RailHidden::Unmeasured);
+        }
+        if self.rail.len() < 2 {
+            return Some(RailHidden::NoCategories);
+        }
+        let room = g.span.1 - g.span.0 - 2.0 * GRID_PAD - self.rail_width() - RAIL_GAP;
+        if room < TILE {
+            return Some(RailHidden::Narrow);
+        }
+        None
+    }
+
+    fn rail_shown(&self, g: StackGeometry) -> bool {
+        self.hosted().is_none() && g.beside.is_none() && self.rail_hidden(g).is_none()
+    }
+
+    /// The rail and its gap, when it stands.
+    fn rail_band(&self, g: StackGeometry) -> f32 {
+        if self.rail_shown(g) {
+            self.rail_width() + RAIL_GAP
+        } else {
+            0.0
+        }
+    }
+
+    /// The columns that fit beside the rail (it keeps its width; the grid
+    /// gives up columns first).
+    fn fit_columns(&self, g: StackGeometry) -> usize {
+        if !self.rail_shown(g) {
+            return g.columns();
+        }
+        let width = g.span.1 - g.span.0 - 2.0 * GRID_PAD - self.rail_band(g);
+        let fit = ((width + TILE_GAP) / (TILE + TILE_GAP)).floor();
+        (fit.max(1.0) as usize).min(MAX_COLUMNS)
+    }
+
+    /// The scope changes (its first tile current, the grid scrolled home).
+    fn set_scope(&mut self, scope: StackTab, via: ScopeVia) -> bool {
+        if scope == self.tab {
+            return false;
+        }
+        self.tab = scope;
+        self.relayout();
+        self.current = (!self.layout.tiles.is_empty()).then_some(0);
+        self.scroll = 0.0;
+        self.hovered = None;
+        self.scope_event = Some(via);
+        self.keep_rail_entry_visible();
+        true
+    }
+
+    fn keep_rail_entry_visible(&mut self) {
+        let Some(frame) = self.frame() else {
+            return;
+        };
+        let (Some(rail), Some(i)) = (
+            frame.rail,
+            self.rail.iter().position(|e| e.scope == self.tab),
+        ) else {
+            return;
+        };
+        let layout = crate::panel_rail::lay_out(
+            &vec![crate::panel_rail::ENTRY; self.rail.len()],
+            rail.view,
+            self.rail_scroll,
+        );
+        self.rail_scroll = layout.scroll_to_show(i, self.rail_scroll);
+    }
+
+    /// The enabled entry `step` entries away from the current one (or the
+    /// first / last with `to_end`).
+    fn rail_step(&self, step: i32, to_end: bool) -> Option<StackTab> {
+        let enabled: Vec<usize> = (0..self.rail.len())
+            .filter(|&i| self.rail[i].enabled)
+            .collect();
+        if enabled.is_empty() {
+            return None;
+        }
+        if to_end {
+            let i = if step < 0 {
+                enabled[0]
+            } else {
+                enabled[enabled.len() - 1]
+            };
+            return Some(self.rail[i].scope);
+        }
+        let at = self
+            .rail
+            .iter()
+            .position(|e| e.scope == self.tab)
+            .unwrap_or(0);
+        let next = if step < 0 {
+            enabled.iter().rev().find(|&&i| i < at).copied()
+        } else {
+            enabled.iter().find(|&&i| i > at).copied()
+        }?;
+        Some(self.rail[next].scope)
     }
 
     fn searching(&self) -> bool {
@@ -494,20 +771,28 @@ impl StackHost {
         let Some(g) = self.geometry else {
             return;
         };
-        self.tabs = tabs(&self.rows);
-        if !self.tabs.contains(&self.tab) {
+        // APPSTACK-UX-02: the rail's entries come from the catalogue, the
+        // counts from the results (never an estimate).
+        let searching = self.searching();
+        self.rail = rail_entries(&self.catalogue, searching.then_some(self.rows.as_slice()));
+        if !self.rail.iter().any(|e| e.scope == self.tab) {
             self.tab = StackTab::All;
         }
-        // APPSTACK-UX-02 (01A): the scoped search lands with the rail
-        // (01B); until then a search is laid out in All, as before.
-        let searching = self.searching();
+        let scope = if self.rail_shown(g) {
+            self.tab
+        } else {
+            StackTab::All
+        };
         self.layout = lay_out(
             &self.rows,
             &self.frequency,
-            if searching { StackTab::All } else { self.tab },
+            scope,
             searching,
-            g.columns(),
+            self.fit_columns(g),
         );
+        if self.rail_hovered.is_some_and(|h| h >= self.rail.len()) {
+            self.rail_hovered = None;
+        }
         let n = self.layout.tiles.len();
         if self.current.is_some_and(|c| c >= n) {
             self.current = n.checked_sub(1);
@@ -531,7 +816,7 @@ impl StackHost {
                 .max(g.rest.width)
                 .min(g.span.1 - g.span.0);
         }
-        let grid = self.grid_width() + 2.0 * GRID_PAD;
+        let grid = self.grid_width() + 2.0 * GRID_PAD + self.rail_band(g);
         let search = if g.beside.is_some() {
             SEARCH_MIN + 2.0 * GRID_PAD
         } else {
@@ -542,21 +827,6 @@ impl StackHost {
 
     fn inner_width(&self, g: StackGeometry) -> f32 {
         self.open_width(g) - 2.0 * GRID_PAD
-    }
-
-    /// Tabs show when there are two categories at least: with one, its
-    /// tab would only repeat All.
-    fn show_tabs(&self) -> bool {
-        !self.searching() && self.tabs.len() > 2
-    }
-
-    /// The tab strip's band (its lines and a gap), or nothing.
-    fn tabs_band(&self, g: StackGeometry) -> f32 {
-        if self.show_tabs() {
-            tab_rects(&self.tabs, 0.0, 0.0, self.inner_width(g)).1 + BAND_GAP
-        } else {
-            0.0
-        }
     }
 
     /// The chips' band (their lines and a gap): always there (A03).
@@ -575,17 +845,21 @@ impl StackHost {
     /// The grid viewport's height: the content up to `MAX_CONTENT`, inside
     /// the room.
     fn content_height(&self, g: StackGeometry) -> f32 {
-        let natural = if self.rows.is_empty() {
+        let grid = if self.layout.tiles.is_empty() {
             EMPTY_HEIGHT
         } else {
             self.layout.height.min(MAX_CONTENT)
         };
-        let cap = g.room()
-            - GRID_PAD
-            - ROW_GAP
-            - self.feedback_height()
-            - self.tabs_band(g)
-            - self.chips_band(g);
+        // APPSTACK-UX-02: while the rail stands the panel is never shorter
+        // than the rail (it scrolls only when the room is short).
+        let rail = if self.rail_shown(g) {
+            crate::panel_rail::natural_height(&vec![crate::panel_rail::ENTRY; self.rail.len()])
+                .min(MAX_CONTENT)
+        } else {
+            0.0
+        };
+        let natural = grid.max(rail);
+        let cap = g.room() - GRID_PAD - ROW_GAP - self.feedback_height() - self.chips_band(g);
         natural.min(cap).max(0.0)
     }
 
@@ -594,12 +868,7 @@ impl StackHost {
             let cap = (g.room() - GRID_PAD - ROW_GAP).max(0.0);
             return GRID_PAD + height.min(cap) + ROW_GAP;
         }
-        GRID_PAD
-            + self.feedback_height()
-            + self.tabs_band(g)
-            + self.content_height(g)
-            + self.chips_band(g)
-            + ROW_GAP
+        GRID_PAD + self.feedback_height() + self.content_height(g) + self.chips_band(g) + ROW_GAP
     }
 
     fn rows_shown(&self, g: StackGeometry) -> usize {
@@ -640,8 +909,18 @@ impl StackHost {
             return false;
         }
         if query_changed {
+            let was_searching = self.searching();
             self.query = query.to_owned();
             let parsed = ApplicationSearchQuery::parse(query);
+            // APPSTACK-UX-02: a search starts in All; clearing the query
+            // keeps the scope.
+            if !was_searching && !parsed.text.is_empty() && self.tab != StackTab::All {
+                self.tab = StackTab::All;
+                self.scope_event = Some(ScopeVia::Search);
+            }
+            if !parsed.text.is_empty() {
+                self.keys = StackKeys::Grid;
+            }
             self.mode = parsed.mode;
             self.text = parsed.text;
             self.feedback = None;
@@ -674,15 +953,10 @@ impl StackHost {
 
     /// Show `tab` (DECK-02, A01): the first tile becomes current.
     pub fn select_tab(&mut self, tab: StackTab) -> bool {
-        if tab == self.tab || !self.tabs.contains(&tab) {
+        if !self.rail.iter().any(|e| e.scope == tab && e.enabled) {
             return false;
         }
-        self.tab = tab;
-        self.relayout();
-        self.current = (!self.layout.tiles.is_empty()).then_some(0);
-        self.scroll = 0.0;
-        self.hovered = None;
-        true
+        self.set_scope(tab, ScopeVia::Press)
     }
 
     pub fn open(&mut self) -> StackOutcome {
@@ -694,6 +968,9 @@ impl StackHost {
             self.open = true;
             self.feedback = None;
             self.tab = StackTab::All;
+            self.keys = StackKeys::Grid;
+            self.rail_scroll = 0.0;
+            self.rail_hovered = None;
             self.relayout();
             self.current = (!self.layout.tiles.is_empty()).then_some(0);
             self.scroll = 0.0;
@@ -781,7 +1058,41 @@ impl StackHost {
             consumed: true,
             ..Default::default()
         };
+        // APPSTACK-UX-02 (§ 3.6): the rail holds the keyboard.
+        let rail_stands = self.geometry.is_some_and(|g| self.rail_shown(g));
+        if self.keys == StackKeys::Rail {
+            if !rail_stands {
+                self.keys = StackKeys::Grid;
+            } else {
+                let next = match key {
+                    StackKey::Up => self.rail_step(-1, false),
+                    StackKey::Down => self.rail_step(1, false),
+                    StackKey::PageUp => self.rail_step(-1, true),
+                    StackKey::PageDown => self.rail_step(1, true),
+                    StackKey::Tab | StackKey::Enter | StackKey::Right => {
+                        self.keys = StackKeys::Grid;
+                        outcome.changed = true;
+                        outcome.keys_moved = true;
+                        return outcome;
+                    }
+                    StackKey::Escape => return self.close(),
+                    StackKey::BackTab | StackKey::Left => None,
+                };
+                if let Some(scope) = next {
+                    outcome.changed = self.set_scope(scope, ScopeVia::Keys);
+                }
+                return outcome;
+            }
+        }
         let n = self.layout.tiles.len();
+        // Shift+Tab from the first tile (or an empty grid) enters the rail.
+        if key == StackKey::BackTab && rail_stands && self.current.is_none_or(|i| i == 0) {
+            self.keys = StackKeys::Rail;
+            self.keep_rail_entry_visible();
+            outcome.changed = true;
+            outcome.keys_moved = true;
+            return outcome;
+        }
         let (Some(g), Some(i)) = (self.geometry, self.current.filter(|_| n > 0)) else {
             return match key {
                 StackKey::Escape => self.close(),
@@ -840,11 +1151,30 @@ impl StackHost {
         if !frame.clip.contains(x, y) {
             return None;
         }
+        if let Some(entry) = self.rail_entry_at(&frame, x, y) {
+            return Some(if entry.enabled {
+                crate::cursor::Affordance::Press
+            } else {
+                crate::cursor::Affordance::Inert
+            });
+        }
         Some(if self.tile_at(x, y).is_some() {
             crate::cursor::Affordance::Press
         } else {
             crate::cursor::Affordance::Inert
         })
+    }
+
+    /// The rail's entry under a point, inside its view.
+    fn rail_entry_at(&self, frame: &StackFrame, x: f32, y: f32) -> Option<RailPaint> {
+        let rail = frame.rail.as_ref()?;
+        if !rail.view.contains(x, y) {
+            return None;
+        }
+        rail.entries
+            .iter()
+            .find(|e| e.in_view && e.rect.contains(x, y))
+            .copied()
     }
 
     fn tile_at(&self, x: f32, y: f32) -> Option<usize> {
@@ -900,6 +1230,16 @@ impl StackHost {
             self.hovered = hovered;
             outcome.changed = true;
         }
+        // APPSTACK-UX-02: the rail's hover is quiet (a repaint, no receipt).
+        let rail_hovered = self.frame().and_then(|frame| {
+            let entry = self.rail_entry_at(&frame, x, y)?;
+            self.rail.iter().position(|e| e.scope == entry.scope)
+        });
+        if rail_hovered != self.rail_hovered {
+            self.rail_hovered = rail_hovered;
+            outcome.quiet = !outcome.changed;
+            outcome.changed = true;
+        }
         outcome
     }
 
@@ -927,9 +1267,13 @@ impl StackHost {
         if frame.clip.contains(x, y) {
             // DECK-02: a tab shows its applications; a chip sets the
             // search's mode (the scene rewrites the field).
-            if let Some((tab, _, _)) = frame.tabs.iter().find(|(_, r, _)| r.contains(x, y)) {
+            // APPSTACK-UX-02: a press on an enabled entry shows its category
+            // at once; the keyboard stays where it was.
+            if let Some(entry) = self.rail_entry_at(&frame, x, y) {
                 outcome.consumed = true;
-                outcome.changed = self.select_tab(*tab);
+                if entry.enabled {
+                    outcome.changed = self.set_scope(entry.scope, ScopeVia::Press);
+                }
                 return outcome;
             }
             if let Some((mode, _, _, _)) = frame.chips.iter().find(|(_, _, r, _)| r.contains(x, y))
@@ -989,6 +1333,24 @@ impl StackHost {
             return outcome;
         }
         outcome.consumed = true;
+        // APPSTACK-UX-02: over a rail that overflows, the rail scrolls.
+        if let Some(rail) = self.frame().and_then(|f| f.rail)
+            && rail.view.contains(x, y)
+        {
+            let layout = crate::panel_rail::lay_out(
+                &vec![crate::panel_rail::ENTRY; self.rail.len()],
+                rail.view,
+                self.rail_scroll,
+            );
+            if layout.max_scroll > 0.0 {
+                let before = self.rail_scroll;
+                if delta_px.is_finite() {
+                    self.rail_scroll = (self.rail_scroll + delta_px).clamp(0.0, layout.max_scroll);
+                }
+                outcome.changed = self.rail_scroll != before;
+                return outcome;
+            }
+        }
         let before = self.scroll;
         if delta_px.is_finite() {
             self.scroll += delta_px;
@@ -1073,13 +1435,22 @@ impl StackHost {
         // laid out where it will stand once the panel has its new size, and
         // the panel reveals it as it resizes. Laid out against the moving
         // far edge, the apps slid with it.
-        let laid = if self.switching {
-            self.placed(g, self.target_extra(g), self.open_width(g))
+        // APPSTACK-UX-02 (§ 2.3): the AppStack's content is always laid out
+        // at the target size, scaled by the opening phase, so a reshape (the
+        // search fit, a scope change) never slides the rail or the tiles; the
+        // envelope's edges move around them on their followers. A hosted
+        // content keeps its own path except during a switch.
+        let laid = if self.switching || self.hosted().is_none() {
+            self.placed(
+                g,
+                self.target_extra(g) * phase,
+                g.rest.width + (self.open_width(g) - g.rest.width) * phase,
+            )
         } else {
             current
         };
         let mut frame = self.lay_out(g, phase, laid);
-        if self.switching {
+        if self.switching || self.hosted().is_none() {
             frame.envelope = current.envelope;
             frame.row = current.row;
             frame.row_shift = current.row_shift;
@@ -1218,9 +1589,11 @@ impl StackHost {
                 columns: 0,
                 feedback: None,
                 tiles: Vec::new(),
-                empty: false,
+                empty: None,
                 headings: Vec::new(),
-                tabs: Vec::new(),
+                rail: None,
+                rail_hidden: None,
+                keys: self.keys,
                 chips: Vec::new(),
                 content: self.content,
                 hosted: Some(hosted),
@@ -1229,19 +1602,22 @@ impl StackHost {
         // Content rides the far edge, laid out as when fully open: from the
         // far edge, the feedback, the tabs, the grid; the chips beside the
         // Deck row (mirrored when the Deck hangs from the top).
+        // APPSTACK-UX-02: the rail on the panel's left, the grid centred
+        // in the column beside it.
         let grid_width = self.grid_width();
-        let gx = left + (width - grid_width) / 2.0;
+        let rail_band = self.rail_band(g);
+        let column_x = left + GRID_PAD + rail_band;
+        let column_width = (width - 2.0 * GRID_PAD - rail_band).max(0.0);
+        let gx = column_x + ((column_width - grid_width) / 2.0).max(0.0);
         let inner = self.inner_width(g);
         let bx = left + GRID_PAD;
         let content = self.content_height(g);
         let feedback_height = self.feedback_height();
-        let tabs_band = self.tabs_band(g);
-        let (grid_y, tabs_y, chips_y, feedback) = if !top_down {
+        let (grid_y, chips_y, feedback) = if !top_down {
             let top = envelope.y + GRID_PAD;
-            let grid_y = top + feedback_height + tabs_band;
+            let grid_y = top + feedback_height;
             (
                 grid_y,
-                top + feedback_height,
                 grid_y + content + BAND_GAP,
                 Rect::new(gx, top, grid_width, FEEDBACK_HEIGHT),
             )
@@ -1251,12 +1627,36 @@ impl StackHost {
             let bottom = envelope.y + envelope.height - GRID_PAD;
             (
                 grid_y,
-                grid_y + content + BAND_GAP,
                 chips_y,
                 Rect::new(gx, bottom - FEEDBACK_HEIGHT, grid_width, FEEDBACK_HEIGHT),
             )
         };
         let grid = Rect::new(gx, grid_y, grid_width, content);
+        let rail_hidden = self.rail_hidden(g);
+        let rail = self.rail_shown(g).then(|| {
+            let view = Rect::new(bx, grid_y, self.rail_width(), content);
+            let layout = crate::panel_rail::lay_out(
+                &vec![crate::panel_rail::ENTRY; self.rail.len()],
+                view,
+                self.rail_scroll,
+            );
+            let entries = self
+                .rail
+                .iter()
+                .enumerate()
+                .map(|(i, entry)| RailPaint {
+                    scope: entry.scope,
+                    rect: layout.rows[i],
+                    current: entry.scope == self.tab,
+                    hovered: self.rail_hovered == Some(i) && entry.enabled,
+                    focused: self.keys == StackKeys::Rail && entry.scope == self.tab,
+                    count: entry.count,
+                    enabled: entry.enabled,
+                    in_view: layout.in_view(i),
+                })
+                .collect();
+            RailFrame { view, entries }
+        });
         let columns = self.columns();
         let name_marks = self.searching() && self.mode == ApplicationSearchMode::Name;
         let mut tiles = Vec::new();
@@ -1283,6 +1683,7 @@ impl StackHost {
                             rect: placed,
                             current: self.current == Some(n),
                             hovered: self.hovered == Some(n),
+                            focused: self.current == Some(n) && self.keys == StackKeys::Grid,
                             marked: if name_marks {
                                 marked(&app.name, &self.text)
                             } else {
@@ -1298,15 +1699,6 @@ impl StackHost {
                 _ => {}
             }
         }
-        let tabs = if self.show_tabs() {
-            tab_rects(&self.tabs, bx, tabs_y, inner)
-                .0
-                .into_iter()
-                .map(|(tab, rect)| (tab, rect, tab == self.tab))
-                .collect()
-        } else {
-            Vec::new()
-        };
         let chips = chip_rects(bx, chips_y, inner)
             .0
             .into_iter()
@@ -1324,9 +1716,11 @@ impl StackHost {
             columns,
             feedback: self.feedback.clone().map(|text| (feedback, text)),
             tiles,
-            empty: self.rows.is_empty(),
+            empty: self.empty_kind(),
             headings,
-            tabs,
+            rail,
+            rail_hidden,
+            keys: self.keys,
             chips,
             content: self.content,
             hosted: None,

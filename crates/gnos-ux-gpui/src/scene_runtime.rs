@@ -2823,6 +2823,19 @@ impl Render for SceneHost {
                     }
                     None => (rest_layout.deck, rest_layout.control, span),
                 };
+                // APPSTACK-UX-02: the rail's labels, measured with the window's
+                // text system (no rail until they are: it fails closed).
+                let mut label_widths = [0.0_f32; 10];
+                for (i, scope) in crate::deck::stack_content::StackTab::SCOPES
+                    .iter()
+                    .enumerate()
+                {
+                    label_widths[i] =
+                        deck_text_width(window, scope.label(), crate::panel_rail::LABEL_PX);
+                }
+                if self.stack.set_label_widths(label_widths) {
+                    self.report_stack("synced");
+                }
                 let geometry = crate::deck::stack::StackGeometry {
                     viewport: (viewport.width, viewport.height),
                     border,

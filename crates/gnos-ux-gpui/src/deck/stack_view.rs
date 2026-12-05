@@ -14,7 +14,8 @@
 //! matched in the primary colour, a dot when the application runs and a
 //! mark when it is pinned.
 
-use super::stack::{StackFrame, TILE_ICON, TILE_RADIUS, TilePaint, risen};
+use super::stack::{RailFrame, RailPaint, StackFrame, TILE_ICON, TILE_RADIUS, TilePaint, risen};
+use super::stack_content::StackEmpty;
 use crate::notification_view::{line, with_alpha};
 use crate::reference_bar::{
     COLOR_ERROR, COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_PRIMARY,
@@ -141,13 +142,77 @@ fn tile_element(tile: TilePaint, origin: (f32, f32)) -> Div {
     if raised {
         element = element.bg(with_alpha(COLOR_PRIMARY, TINT_ALPHA));
     }
-    if tile.current {
+    // APPSTACK-UX-02: one ring at a time, on the tile only while the grid
+    // holds the keyboard.
+    if tile.focused {
         element = element.border_2().border_color(rgba(COLOR_PRIMARY));
     }
     element
 }
 
-/// A tab or a chip: a pill, filled when it is the current one.
+/// APPSTACK-UX-02 (§ 2.6): one rail entry: the current one tinted with a
+/// primary label, a hovered one with the state layer, the keyboard's ring
+/// on the current entry while the rail holds it, a disabled one dimmed; the
+/// count (while searching) in its slot on the right.
+fn rail_entry(entry: RailPaint, origin: (f32, f32)) -> Div {
+    let label_color = if !entry.enabled {
+        COLOR_OUTLINE
+    } else if entry.current {
+        COLOR_PRIMARY
+    } else if entry.hovered {
+        COLOR_ON_SURFACE
+    } else {
+        COLOR_ON_SURFACE_VARIANT
+    };
+    let mut element = placed(entry.rect, origin)
+        .rounded(px(crate::panel_rail::RADIUS))
+        .flex()
+        .items_center()
+        .px(px(crate::panel_rail::INSET))
+        .gap(px(crate::panel_rail::COUNT_GAP))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .text_ellipsis()
+                .whitespace_nowrap()
+                .text_size(px(crate::panel_rail::LABEL_PX))
+                .line_height(px(crate::panel_rail::LINE_PX))
+                .text_color(rgba(label_color))
+                .child(entry.scope.label().to_owned()),
+        )
+        .child(
+            div()
+                .w(px(crate::panel_rail::COUNT))
+                .flex_shrink_0()
+                .flex()
+                .justify_end()
+                .text_size(px(crate::panel_rail::LABEL_PX))
+                .line_height(px(crate::panel_rail::LINE_PX))
+                .text_color(rgba(label_color))
+                .children(entry.count.map(|n| n.to_string())),
+        );
+    if entry.current {
+        element = element.bg(with_alpha(COLOR_PRIMARY, TINT_ALPHA));
+    } else if entry.hovered {
+        element = element.bg(with_alpha(COLOR_ON_SURFACE, 0x14));
+    }
+    if entry.focused {
+        element = element.border_2().border_color(rgba(COLOR_PRIMARY));
+    }
+    element
+}
+
+/// The rail, clipped to its view.
+fn rail_element(rail: RailFrame, origin: (f32, f32)) -> Div {
+    let at = (rail.view.x, rail.view.y);
+    placed(rail.view, origin)
+        .overflow_hidden()
+        .children(rail.entries.into_iter().map(|entry| rail_entry(entry, at)))
+}
+
+/// A chip: a pill, filled when it is the current one.
 fn pill(rect: Rect, origin: (f32, f32), label: &str, on: bool, outlined: bool) -> Div {
     let mut pill = placed(rect, origin)
         .rounded(px(rect.height / 2.0))
@@ -186,24 +251,36 @@ fn heading(label: &str, rect: Rect, origin: (f32, f32)) -> Div {
     )
 }
 
-fn empty_state(grid: Rect, origin: (f32, f32)) -> Div {
+/// APPSTACK-UX-02 (§ 2.5): why the grid's column is empty.
+fn empty_state(kind: StackEmpty, grid: Rect, origin: (f32, f32)) -> Div {
+    let (title, detail) = match kind {
+        StackEmpty::NoApplications => (
+            gnos_i18n::t("No applications").to_owned(),
+            gnos_i18n::t("None of the installed entries can be shown"),
+        ),
+        StackEmpty::NoResults => (
+            gnos_i18n::t("No results").to_owned(),
+            gnos_i18n::t("Try searching for something else"),
+        ),
+        StackEmpty::NoResultsIn(category) => (
+            gnos_i18n::tf(
+                "No results in {category}",
+                &[("category", category.label())],
+            ),
+            gnos_i18n::t("Other categories hold results"),
+        ),
+        StackEmpty::UnknownMode => (
+            gnos_i18n::t("Unknown search mode").to_owned(),
+            gnos_i18n::t("Type @ to see the modes"),
+        ),
+    };
     placed(grid, origin)
         .flex()
         .flex_col()
         .items_center()
         .justify_center()
-        .child(line(
-            gnos_i18n::t("No results"),
-            COLOR_ON_SURFACE_VARIANT,
-            16.0,
-            22.0,
-        ))
-        .child(line(
-            gnos_i18n::t("Try searching for something else"),
-            COLOR_OUTLINE,
-            NAME_PX,
-            NAME_LINE,
-        ))
+        .child(line(&title, COLOR_ON_SURFACE_VARIANT, 16.0, 22.0))
+        .child(line(detail, COLOR_OUTLINE, NAME_PX, NAME_LINE))
 }
 
 /// The grid layer, in scene coordinates: the extruded part of the envelope
@@ -235,21 +312,15 @@ pub fn stack_layer(frame: StackFrame) -> Div {
         );
     }
     layer = layer
-        .children(
-            frame
-                .tabs
-                .iter()
-                .map(|(tab, rect, current)| pill(*rect, origin, tab.label(), *current, false)),
-        )
+        .children(frame.rail.map(|rail| rail_element(rail, origin)))
         .children(
             frame
                 .chips
                 .iter()
                 .map(|(_, label, rect, active)| pill(*rect, origin, label, *active, true)),
         );
-    if frame.empty {
-        layer.child(empty_state(grid, origin))
-    } else {
-        layer.child(content)
+    match frame.empty {
+        Some(kind) => layer.child(empty_state(kind, grid, origin)),
+        None => layer.child(content),
     }
 }

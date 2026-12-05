@@ -456,5 +456,11 @@
   "Terminal": "Terminal",
   "Window class": "Classe de fenêtre",
   "Generic name": "Nom générique",
-  "Identifier": "Identifiant"
+  "Identifier": "Identifiant",
+  "No applications": "Aucune application",
+  "None of the installed entries can be shown": "Aucune des entrées installées ne peut être affichée",
+  "No results in {category}": "Aucun résultat dans {category}",
+  "Other categories hold results": "D'autres catégories en contiennent",
+  "Unknown search mode": "Mode de recherche inconnu",
+  "Type @ to see the modes": "Tapez @ pour voir les modes"
 }

@@ -183,6 +183,59 @@ fn a_switch_lays_the_new_content_out_where_it_will_stand() {
     }
 }
 
+#[test]
+fn the_rail_and_six_columns_fit_dp2_in_portrait() {
+    use crate::deck::stack_content::AppCategory;
+    // Consigne 12's DP-2: 1080 × 1920, the Deck at the bottom.
+    let rest = Rect::new(352.0, 1842.0, 310.0, 68.0);
+    let g = StackGeometry {
+        beside: None,
+        viewport: (1080.0, 1920.0),
+        border: 10.0,
+        rest,
+        rest_control: Rect::new(604.0, 1852.0, 48.0, 48.0),
+        grows_up: true,
+        span: (26.0, 1054.0),
+        limit: 26.0,
+    };
+    let cats = [
+        "Network",
+        "Office",
+        "Graphics",
+        "Audio",
+        "Development",
+        "Game",
+        "System",
+        "Utility",
+        "Unknown",
+    ];
+    let rows: Vec<AppRow> = (0..40)
+        .map(|i| categorised(&format!("a{i:02}"), &format!("A{i:02}"), &[cats[i % 9]]))
+        .collect();
+    let mut host = StackHost::new();
+    host.set_geometry(g);
+    // The French labels as measured: the widest is 94 px.
+    host.set_label_widths([30.0, 50.0, 60.0, 70.0, 50.0, 94.0, 40.0, 50.0, 60.0, 40.0]);
+    host.set_catalogue(AppCategory::ALL);
+    host.set_rows(rows, "");
+    host.open();
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    let rail = f.rail.as_ref().expect("the rail stands");
+    assert_eq!(f.columns, 6);
+    assert_eq!(rail.entries.len(), 10);
+    assert!(f.envelope.x >= 26.0 - 0.5 && f.envelope.x + f.envelope.width <= 1054.0 + 0.5);
+    assert!(rail.view.height >= 378.0, "no scroll: {}", rail.view.height);
+    let parts = vec![
+        ("search".to_owned(), f.control),
+        ("rail".to_owned(), rail.view),
+        ("grid".to_owned(), f.grid),
+    ];
+    let (overlaps, outside) = layout_conflicts(&parts, (1080.0, 1920.0));
+    assert!(overlaps.is_empty(), "{overlaps:?}");
+    assert!(outside.is_empty(), "{outside:?}");
+}
+
 fn settle(host: &mut StackHost) {
     host.tick(Instant::now(), true);
 }
@@ -362,7 +415,10 @@ fn enter_launches_the_current_tile_and_escape_closes() {
     let mut host = open_host(3, true);
     host.set_rows(Vec::new(), "zzz");
     assert!(host.key(StackKey::Enter).launch.is_none());
-    assert!(host.frame().unwrap().empty);
+    assert_eq!(
+        host.frame().unwrap().empty,
+        Some(crate::deck::stack_content::StackEmpty::NoResults)
+    );
 }
 
 #[test]
@@ -539,48 +595,61 @@ fn categorised(id: &str, name: &str, categories: &[&str]) -> AppRow {
     r
 }
 
-#[test]
-fn tabs_show_a_category_and_chips_ask_for_a_mode() {
-    use crate::deck::stack_content::{AppCategory, StackTab};
+/// APPSTACK-UX-02: a host whose labels are measured (80 px each) and whose
+/// catalogue holds the rows' categories: the rail stands.
+fn rail_host(rows: Vec<AppRow>, grows_up: bool) -> StackHost {
+    use crate::deck::stack_content::AppCategory;
     let mut host = StackHost::new();
-    host.set_geometry(geometry(true));
+    host.set_geometry(geometry(grows_up));
+    host.set_label_widths([80.0; 10]);
+    host.set_catalogue(rows.iter().map(|r| AppCategory::of(&r.categories)));
+    host.set_rows(rows, "");
+    host.open();
+    settle(&mut host);
+    host
+}
+
+fn four_categories() -> Vec<AppRow> {
     let mut running = categorised("term", "Terminal", &["System", "TerminalEmulator"]);
     running.running = true;
     running.pinned = true;
-    host.set_rows(
-        vec![
-            categorised("web", "Browser", &["Network", "WebBrowser"]),
-            running,
-            categorised("paint", "Paint", &["Graphics"]),
-        ],
-        "",
-    );
-    host.open();
-    settle(&mut host);
+    vec![
+        categorised("web", "Browser", &["Network", "WebBrowser"]),
+        running,
+        categorised("paint", "Paint", &["Graphics"]),
+    ]
+}
+
+#[test]
+fn the_rail_shows_a_category_and_chips_still_ask_for_a_mode() {
+    use crate::deck::stack_content::{AppCategory, StackTab};
+    let mut host = rail_host(four_categories(), true);
     let f = host.frame().unwrap();
-    let labels: Vec<_> = f.tabs.iter().map(|(t, _, _)| t.label()).collect();
-    assert_eq!(labels, ["All", "Internet", "Graphics", "System"]);
-    assert!(f.tabs[0].2, "All is current");
+    let rail = f.rail.as_ref().expect("the rail stands");
+    let slugs: Vec<_> = rail.entries.iter().map(|e| e.scope.slug()).collect();
+    assert_eq!(slugs, ["all", "internet", "graphics", "system"]);
+    assert!(rail.entries[0].current, "All is current");
     assert_eq!(f.chips.len(), 9);
     assert!(f.chips[0].3, "Name is the active mode");
-    // The tabs ride the far edge, the chips stand by the Deck row.
-    assert!(f.tabs[0].1.y < f.grid.y);
+    // The rail stands left of the grid, the chips by the Deck row.
+    assert!(rail.view.x + rail.view.width + RAIL_GAP <= f.grid.x + 0.5);
     assert!(f.chips[0].2.y > f.grid.y + f.grid.height);
     // A press on System shows only the terminal, its state on the tile.
-    let system = f
-        .tabs
-        .iter()
-        .find(|(t, _, _)| *t == StackTab::Category(AppCategory::System))
-        .unwrap()
-        .1;
+    let system = rail.entries[3].rect;
     let out = host.pointer_down(system.x + 4.0, system.y + 4.0);
     assert!(out.consumed && out.changed);
+    assert_eq!(host.take_scope_event(), Some(ScopeVia::Press));
     host.pointer_up(system.x + 4.0, system.y + 4.0);
     settle(&mut host);
     let f = host.frame().unwrap();
     assert_eq!(host.tab(), StackTab::Category(AppCategory::System));
     assert_eq!(f.tiles.len(), 1);
     assert!(f.tiles[0].row.running && f.tiles[0].row.pinned);
+    assert_eq!(
+        host.keys(),
+        StackKeys::Grid,
+        "a press leaves the keyboard on the grid"
+    );
     // A press on the Terminal chip asks the scene for that mode.
     let chip = f
         .chips
@@ -591,16 +660,285 @@ fn tabs_show_a_category_and_chips_ask_for_a_mode() {
     let out = host.pointer_down(chip.x + 3.0, chip.y + 3.0);
     assert_eq!(out.mode, Some(ApplicationSearchMode::TerminalOnly));
     host.pointer_up(chip.x + 3.0, chip.y + 3.0);
-    // Searching hides the tabs, marks the letters and fits the results.
+}
+
+#[test]
+fn a_search_starts_in_all_and_the_rail_counts_its_results() {
+    use crate::deck::stack_content::{AppCategory, StackTab};
+    let mut host = rail_host(four_categories(), true);
+    assert!(host.select_tab(StackTab::Category(AppCategory::Graphics)));
+    host.take_scope_event();
+    // A search moves the scope to All, and the rail counts.
     host.set_rows(vec![categorised("paint", "Paint", &["Graphics"])], "pnt");
     settle(&mut host);
+    assert_eq!(host.tab(), StackTab::All);
+    assert_eq!(host.take_scope_event(), Some(ScopeVia::Search));
     let f = host.frame().unwrap();
-    assert!(f.tabs.is_empty());
-    assert!(f.headings.is_empty());
-    assert_eq!(f.columns, 1);
+    let rail = f.rail.as_ref().unwrap();
+    let counts: Vec<_> = rail
+        .entries
+        .iter()
+        .map(|e| (e.scope.slug(), e.count, e.enabled))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("all", Some(1), true),
+            ("internet", Some(0), false),
+            ("graphics", Some(1), true),
+            ("system", Some(0), false),
+        ]
+    );
     assert_eq!(f.tiles[0].marked, vec![0, 3, 4]);
-    let chip = f.chips.iter().find(|(_, _, _, active)| *active).unwrap();
-    assert_eq!(chip.1, "Name");
+    // A press on a disabled entry does nothing; on one with results, it
+    // narrows them.
+    let internet = rail.entries[1].rect;
+    let out = host.pointer_down(internet.x + 4.0, internet.y + 4.0);
+    assert!(out.consumed && !out.changed);
+    let graphics = rail.entries[2].rect;
+    assert!(
+        host.pointer_down(graphics.x + 4.0, graphics.y + 4.0)
+            .changed
+    );
+    assert_eq!(host.tab(), StackTab::Category(AppCategory::Graphics));
+    // Clearing the query keeps the scope and removes the counts.
+    host.set_rows(four_categories(), "");
+    settle(&mut host);
+    assert_eq!(host.tab(), StackTab::Category(AppCategory::Graphics));
+    assert!(
+        host.frame()
+            .unwrap()
+            .rail
+            .unwrap()
+            .entries
+            .iter()
+            .all(|e| e.count.is_none())
+    );
+}
+
+#[test]
+fn a_narrowed_category_left_without_results_says_so() {
+    use crate::deck::stack_content::{AppCategory, StackEmpty, StackTab};
+    let mut host = rail_host(four_categories(), true);
+    host.set_rows(
+        vec![
+            categorised("web", "Browser", &["Network"]),
+            categorised("paint", "Paint", &["Graphics"]),
+        ],
+        "b",
+    );
+    assert!(host.select_tab(StackTab::Category(AppCategory::Internet)));
+    host.set_rows(vec![categorised("paint", "Paint", &["Graphics"])], "pa");
+    settle(&mut host);
+    assert_eq!(host.tab(), StackTab::Category(AppCategory::Internet));
+    let f = host.frame().unwrap();
+    assert_eq!(
+        f.empty,
+        Some(StackEmpty::NoResultsIn(AppCategory::Internet))
+    );
+    assert_eq!(
+        f.rail.unwrap().entries[0].count,
+        Some(1),
+        "All counts more than 0"
+    );
+}
+
+#[test]
+fn shift_tab_from_the_first_tile_enters_the_rail_and_tab_or_enter_come_back() {
+    use crate::deck::stack_content::{AppCategory, StackTab};
+    let mut host = rail_host(four_categories(), true);
+    let out = host.key(StackKey::BackTab);
+    assert!(out.keys_moved && host.keys() == StackKeys::Rail);
+    // Down shows the next category at once; Up comes back.
+    host.key(StackKey::Down);
+    assert_eq!(host.tab(), StackTab::Category(AppCategory::Internet));
+    assert_eq!(host.take_scope_event(), Some(ScopeVia::Keys));
+    host.key(StackKey::Up);
+    assert_eq!(host.tab(), StackTab::All);
+    // Enter returns to the grid and launches nothing.
+    let out = host.key(StackKey::Enter);
+    assert!(out.keys_moved && out.launch.is_none() && host.keys() == StackKeys::Grid);
+    // Shift+Tab, then Tab, returns too; Escape in the rail closes.
+    host.key(StackKey::BackTab);
+    assert!(host.key(StackKey::Tab).keys_moved && host.keys() == StackKeys::Grid);
+    host.key(StackKey::BackTab);
+    assert!(host.key(StackKey::Escape).closed);
+}
+
+#[test]
+fn one_ring_at_a_time() {
+    let mut host = rail_host(four_categories(), true);
+    let f = host.frame().unwrap();
+    assert_eq!(f.tiles.iter().filter(|t| t.focused).count(), 1);
+    assert!(f.rail.unwrap().entries.iter().all(|e| !e.focused));
+    host.key(StackKey::BackTab);
+    let f = host.frame().unwrap();
+    assert!(f.tiles.iter().all(|t| !t.focused));
+    assert_eq!(
+        f.rail.unwrap().entries.iter().filter(|e| e.focused).count(),
+        1
+    );
+}
+
+#[test]
+fn no_application_means_no_rail_and_says_so() {
+    use crate::deck::stack_content::StackEmpty;
+    let mut host = rail_host(Vec::new(), true);
+    let f = host.frame().unwrap();
+    assert!(f.rail.is_none());
+    assert_eq!(f.rail_hidden, Some(RailHidden::NoCategories));
+    assert_eq!(f.empty, Some(StackEmpty::NoApplications));
+    assert!(host.key(StackKey::Enter).launch.is_none());
+    host.key(StackKey::BackTab);
+    assert_eq!(host.keys(), StackKeys::Grid);
+}
+
+#[test]
+fn one_category_still_has_its_rail() {
+    let host = rail_host(vec![categorised("web", "Browser", &["Network"])], true);
+    let slugs: Vec<_> = host
+        .frame()
+        .unwrap()
+        .rail
+        .unwrap()
+        .entries
+        .iter()
+        .map(|e| e.scope.slug())
+        .collect();
+    assert_eq!(slugs, ["all", "internet"]);
+}
+
+#[test]
+fn an_unmeasured_host_lays_out_no_rail() {
+    let host = open_host(3, true);
+    let f = host.frame().unwrap();
+    assert!(f.rail.is_none());
+    assert_eq!(f.rail_hidden, Some(RailHidden::Unmeasured));
+}
+
+#[test]
+fn a_narrow_span_gives_up_columns_before_the_rail() {
+    let rows: Vec<AppRow> = (0..12)
+        .map(|i| categorised(&format!("a{i}"), &format!("A{i}"), &["Network"]))
+        .collect();
+    let mut wide = geometry(true);
+    wide.span = (100.0, 620.0);
+    let mut host = StackHost::new();
+    host.set_geometry(wide);
+    host.set_label_widths([80.0; 10]);
+    host.set_catalogue([crate::deck::stack_content::AppCategory::Internet]);
+    host.set_rows(rows.clone(), "");
+    host.open();
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    assert!(f.rail.is_some());
+    assert_eq!(f.columns, 3);
+    let mut narrow = wide;
+    narrow.span = (100.0, 370.0);
+    host.set_geometry(narrow);
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    assert!(f.rail.is_none());
+    assert_eq!(f.rail_hidden, Some(RailHidden::Narrow));
+    assert!(f.columns >= 1);
+}
+
+#[test]
+fn the_rail_and_tiles_stand_still_while_a_search_reshapes_the_panel() {
+    let rows: Vec<AppRow> = (0..12)
+        .map(|i| {
+            let cat = ["Network", "Graphics", "System"][i % 3];
+            categorised(&format!("a{i:02}"), &format!("A{i:02}"), &[cat])
+        })
+        .collect();
+    let mut host = rail_host(rows.clone(), true);
+    host.set_rows(rows[..2].to_vec(), "a0");
+    let mut t = Instant::now();
+    let mut seen: Option<(Vec<Rect>, Vec<Rect>)> = None;
+    let mut widths = Vec::new();
+    while host.tick(t, false) {
+        t += Duration::from_millis(16);
+        let f = host.frame().unwrap();
+        let rail: Vec<Rect> = f
+            .rail
+            .as_ref()
+            .unwrap()
+            .entries
+            .iter()
+            .map(|e| e.rect)
+            .collect();
+        let tiles: Vec<Rect> = f.tiles.iter().map(|t| t.rect).collect();
+        widths.push(f.envelope.width);
+        match &seen {
+            None => seen = Some((rail, tiles)),
+            Some((r, tl)) => {
+                assert_eq!(&rail, r, "the rail slid");
+                assert_eq!(&tiles, tl, "the tiles slid");
+            }
+        }
+        assert!(widths.len() < 400);
+    }
+    assert!(widths.len() > 3, "the envelope resized over several frames");
+}
+
+#[test]
+fn a_room_shorter_than_the_rail_scrolls_the_rail_alone() {
+    use crate::deck::stack_content::AppCategory;
+    let rows: Vec<AppRow> = [
+        "Network",
+        "Office",
+        "Graphics",
+        "Audio",
+        "Development",
+        "Game",
+        "System",
+        "Utility",
+        "Unknown",
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, c)| categorised(&format!("a{i}"), &format!("A{i}"), &[c]))
+    .collect();
+    let mut short = geometry(true);
+    short.limit = short.rest.y - 320.0;
+    let mut host = StackHost::new();
+    host.set_geometry(short);
+    host.set_label_widths([80.0; 10]);
+    host.set_catalogue(AppCategory::ALL);
+    host.set_rows(rows, "");
+    host.open();
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    let rail = f.rail.expect("the rail stands");
+    assert_eq!(rail.entries.len(), 10);
+    assert!(
+        rail.view.height < 378.0,
+        "the room is short: {}",
+        rail.view.height
+    );
+    let before: Vec<Rect> = rail.entries.iter().map(|e| e.rect).collect();
+    let tiles_before: Vec<Rect> = f.tiles.iter().map(|t| t.rect).collect();
+    let at = (rail.view.x + 10.0, rail.view.y + 10.0);
+    assert!(host.wheel(at.0, at.1, 48.0).changed);
+    let f = host.frame().unwrap();
+    let after: Vec<Rect> = f.rail.unwrap().entries.iter().map(|e| e.rect).collect();
+    assert_eq!(after[0].y, before[0].y - 48.0);
+    let tiles_after: Vec<Rect> = f.tiles.iter().map(|t| t.rect).collect();
+    assert_eq!(tiles_after, tiles_before, "the grid did not scroll");
+    // From the keyboard the last entry comes into view.
+    host.key(StackKey::BackTab);
+    host.key(StackKey::PageDown);
+    let f = host.frame().unwrap();
+    assert!(f.rail.unwrap().entries.last().unwrap().in_view);
+}
+
+#[test]
+fn hover_changes_on_the_rail_are_quiet() {
+    let mut host = rail_host(four_categories(), true);
+    let rail = host.frame().unwrap().rail.unwrap();
+    let r = rail.entries[2].rect;
+    let out = host.pointer_moved(r.x + 4.0, r.y + 4.0);
+    assert!(out.changed && out.quiet);
 }
 
 // DECK-MOD-01: the Deck row folded into the open AppStack.
@@ -680,8 +1018,8 @@ fn a_hosted_content_gets_its_box_and_the_row_keeps_its_cards() {
     assert!(hosted.y >= f.clip.y + GRID_PAD - 1e-3);
     assert!(hosted.y + hosted.height <= f.clip.y + f.clip.height + 1e-3);
     // Nothing of the AppStack is laid out.
-    assert!(f.tiles.is_empty() && f.tabs.is_empty() && f.chips.is_empty());
-    assert!(f.headings.is_empty() && f.feedback.is_none() && !f.empty);
+    assert!(f.tiles.is_empty() && f.rail.is_none() && f.chips.is_empty());
+    assert!(f.headings.is_empty() && f.feedback.is_none() && f.empty.is_none());
     // No search field: the control keeps a card's width, and the row's
     // cards stay where the Deck stood (the envelope is centred on it).
     assert_eq!(f.control.width, g.rest_control.width);
