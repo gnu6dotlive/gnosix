@@ -71,6 +71,9 @@ pub struct BubbleInput {
     pub card: Option<(f32, f32, f32, f32)>,
     /// Whether the Deck stands at the top of this screen.
     pub deck_on_top: bool,
+    /// DECK-FORM-01D: the Deck stands on a side edge of this screen,
+    /// `Some(true)` on the left, `Some(false)` on the right.
+    pub deck_beside: Option<bool>,
     /// The bubble's size at its current content.
     pub size: (f32, f32),
     /// Distance from the pointer's tip (companion).
@@ -103,6 +106,20 @@ pub fn place(input: BubbleInput) -> Option<BubbleAnchor> {
     let clamp_x = |x: f32| x.min(right - BUBBLE_GAP - w).max(left + BUBBLE_GAP);
     let clamp_y = |y: f32| y.min(bottom - BUBBLE_GAP - h).max(top + BUBBLE_GAP);
     let corner = || {
+        if let Some(deck_left) = input.deck_beside {
+            // Beside a Deck on a side edge: the top corner away from it.
+            let x = if deck_left {
+                right - BUBBLE_GAP - w
+            } else {
+                left + BUBBLE_GAP
+            };
+            return BubbleAnchor {
+                x: clamp_x(x),
+                y: clamp_y(top + BUBBLE_GAP),
+                grows_down: true,
+                right_of_pointer: true,
+            };
+        }
         let x = right - BUBBLE_GAP - w;
         if input.deck_on_top {
             BubbleAnchor {
@@ -156,6 +173,21 @@ pub fn place(input: BubbleInput) -> Option<BubbleAnchor> {
             let Some((cx, cy, cw, ch)) = input.card else {
                 return Some(corner());
             };
+            if let Some(deck_left) = input.deck_beside {
+                // Beside a Deck on a side edge: next to the card, toward
+                // the screen, level with its top and growing downwards.
+                let x = if deck_left {
+                    cx + cw + BUBBLE_GAP
+                } else {
+                    cx - BUBBLE_GAP - w
+                };
+                return Some(BubbleAnchor {
+                    x: clamp_x(x),
+                    y: clamp_y(cy),
+                    grows_down: true,
+                    right_of_pointer: true,
+                });
+            }
             let x = clamp_x(cx + cw / 2.0 - w / 2.0);
             Some(if input.deck_on_top {
                 BubbleAnchor {
@@ -253,6 +285,7 @@ mod tests {
             started_here: true,
             card: Some((604.0, 1852.0, 48.0, 48.0)),
             deck_on_top: false,
+            deck_beside: None,
             size: (320.0, 90.0),
             pointer_gap: 20.0,
             sides: None,
@@ -460,5 +493,53 @@ mod tests {
             assert!(h >= m && m >= x, "at {o}: {h} {m} {x}");
         }
         assert!(at(0.3).0 > 0.0 && at(0.3).2 == 0.0);
+    }
+
+    #[test]
+    fn beside_a_deck_on_a_side_edge_it_stands_toward_the_screen() {
+        // A Deck on the left edge, the microphone's card at its top.
+        let left = BubbleInput {
+            free: (0.0, 0.0, 1920.0, 1080.0),
+            card: Some((16.0, 300.0, 48.0, 48.0)),
+            deck_beside: Some(true),
+            ..input(BubbleForm::OnCard)
+        };
+        let a = place(left).unwrap();
+        assert_eq!((a.x, a.y, a.grows_down), (16.0 + 48.0 + 12.0, 300.0, true));
+        assert!(inside(a, left));
+        // On the right edge it stands left of the card.
+        let right = BubbleInput {
+            card: Some((1856.0, 300.0, 48.0, 48.0)),
+            deck_beside: Some(false),
+            ..left
+        };
+        let a = place(right).unwrap();
+        assert_eq!(a.x, 1856.0 - 12.0 - 320.0);
+        // The corner is the top one away from the Deck.
+        let corner = |deck_left| {
+            place(BubbleInput {
+                card: None,
+                deck_beside: Some(deck_left),
+                ..left
+            })
+            .unwrap()
+        };
+        assert_eq!(
+            (corner(true).x, corner(true).y),
+            (1920.0 - 12.0 - 320.0, 12.0)
+        );
+        assert_eq!((corner(false).x, corner(false).y), (12.0, 12.0));
+        // The companion does not care where the Deck is.
+        let companion = BubbleInput {
+            form: BubbleForm::Companion,
+            ..left
+        };
+        assert_eq!(
+            place(companion),
+            place(BubbleInput {
+                deck_beside: None,
+                ..companion
+            })
+        );
     }
 }

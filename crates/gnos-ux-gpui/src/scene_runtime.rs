@@ -5819,6 +5819,7 @@ impl Render for SceneHost {
                             && pointer.started_on.as_deref() == here,
                         card: deck_slot.map(|r| (r.x, r.y, r.width, r.height)),
                         deck_on_top: self.deck_edge() == crate::rail_topology::RailSide::Top,
+                        deck_beside: self.deck_side,
                         size: (crate::desktop_layer::DICTATION_SURFACE_WIDTH, target_height),
                         pointer_gap: crate::surface_prefs::advanced("dictation_companion_gap_px")
                             as f32,
