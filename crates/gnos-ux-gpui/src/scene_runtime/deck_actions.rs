@@ -515,9 +515,74 @@ impl SceneHost {
             DeckModuleId::Settings => {
                 self.attention_toggle(crate::attention::Attendant::Settings, cx);
             }
-            // HANDY-03 gives the microphone its action (the dictation
-            // toggle); until then its card only shows the published state.
-            DeckModuleId::Dictation => {}
+            DeckModuleId::Dictation => self.dictation_toggle_from_deck(),
+        }
+    }
+
+    /// HANDY-03: what the dictation card shows, read from the observed
+    /// publishers (INDICATOR1). Without the indicator client there is no
+    /// publisher to read, and the card says so.
+    pub(super) fn dictation_face(&self) -> crate::deck::modules::DictationFace {
+        use crate::deck::modules::DictationFace;
+        #[cfg(feature = "indicator-production-client")]
+        {
+            use gnos_ux_indicator_client::IndicatorState;
+            let registry = crate::product_indicator::registry();
+            let active = registry
+                .active_publisher()
+                .map(|snapshot| match snapshot.state {
+                    IndicatorState::Recording => DictationFace::Recording,
+                    IndicatorState::Transcribing => DictationFace::Transcribing,
+                    IndicatorState::Idle => DictationFace::Idle,
+                });
+            DictationFace::from_published(registry.publishers().len(), active)
+        }
+        #[cfg(not(feature = "indicator-production-client"))]
+        DictationFace::Unavailable
+    }
+
+    /// HANDY-03: a click on the dictation card asks the publisher to toggle
+    /// (`gnos.ux.Indicator1Control.Toggle`, the advanced compatibility
+    /// support Gnosix offers Handy). The call leaves the UI thread: a
+    /// publisher that does not answer must not freeze the scene. Its
+    /// outcome is a receipt; the card changes only when the publisher
+    /// publishes a new state.
+    fn dictation_toggle_from_deck(&self) {
+        use crate::deck::modules::DictationActivation;
+        let face = self.dictation_face();
+        match face.activation() {
+            DictationActivation::Refused(detail) => println!(
+                "GNOS_UX_DECK_DICTATION op=toggle face={} outcome=REFUSED detail={detail}",
+                face.as_str()
+            ),
+            DictationActivation::Toggle => {
+                #[cfg(feature = "indicator-production-client")]
+                {
+                    let Some(target) = crate::product_indicator::registry().control_target() else {
+                        println!(
+                            "GNOS_UX_DECK_DICTATION op=toggle face={} outcome=REFUSED detail=no_target",
+                            face.as_str()
+                        );
+                        return;
+                    };
+                    let face = face.as_str();
+                    std::thread::spawn(move || {
+                        match crate::product_indicator::toggle_publisher(&target) {
+                            Ok(()) => println!(
+                                "GNOS_UX_DECK_DICTATION op=toggle face={face} target={target} outcome=SENT"
+                            ),
+                            Err(error) => println!(
+                                "GNOS_UX_DECK_DICTATION op=toggle face={face} target={target} outcome=FAILED detail={error}"
+                            ),
+                        }
+                    });
+                }
+                #[cfg(not(feature = "indicator-production-client"))]
+                println!(
+                    "GNOS_UX_DECK_DICTATION op=toggle face={} outcome=REFUSED detail=no_indicator_client",
+                    face.as_str()
+                );
+            }
         }
     }
 

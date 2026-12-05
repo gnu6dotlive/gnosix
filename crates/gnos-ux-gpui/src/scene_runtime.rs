@@ -5665,6 +5665,12 @@ impl Render for SceneHost {
                     .deck_shape
                     .as_ref()
                     .and_then(|shape| shape.module(crate::deck::modules::DeckModuleId::Dictation));
+                // HANDY-03: on its Deck card the microphone is the card's: the
+                // card paints the glyph from the published state and its click
+                // is the Deck's (deck_module_activate). The element keeps only
+                // the live surface that extrudes from the card, with no patch
+                // and no pointer handlers, so a click is never toggled twice.
+                let on_deck = deck_slot.is_some() && anchor.is_none() && !carried;
                 let element = if carried || anchor.is_none() {
                     if let (Some(deck_slot), true) = (deck_slot, anchor.is_none() && !carried) {
                         // The Deck's slot: the surface that already has the
@@ -5742,15 +5748,20 @@ impl Render for SceneHost {
                         view.tentative.len()
                     );
                 }
-                Some(
-                    crate::desktop_layer::dictation(
-                        &view,
-                        rect,
-                        radius,
-                        viewport.height,
-                        self.dictation_motion,
-                        visible_text,
-                    )
+                let painted = crate::desktop_layer::dictation(
+                    &view,
+                    rect,
+                    radius,
+                    viewport.height,
+                    self.dictation_motion,
+                    visible_text,
+                    !on_deck,
+                );
+                if on_deck {
+                    Some(painted.into_any_element())
+                } else {
+                    Some(
+                    painted
                     .id("product-dictation")
                     .role(gpui::Role::Button)
                     .aria_label("Dictée")
@@ -5787,8 +5798,10 @@ impl Render for SceneHost {
                                 "GNOS_UX_DICTATION_CONTROL_FAILED target={target} reason={error}"
                             );
                         }
-                    })),
-                )
+                    }))
+                    .into_any_element(),
+                    )
+                }
             };
             #[cfg(not(all(feature = "component-lab", feature = "indicator-production-client")))]
             let dictation_el: Option<gpui::AnyElement> = None;

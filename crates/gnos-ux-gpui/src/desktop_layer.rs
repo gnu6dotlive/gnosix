@@ -253,6 +253,9 @@ pub fn dictation(
     viewport_height: f32,
     motion: crate::product_indicator::DictationMotion,
     visible_text: String,
+    // HANDY-03: false on the Deck, whose card paints the microphone; the
+    // element is then only the surface extruding from the card.
+    with_patch: bool,
 ) -> gpui::Div {
     let (x, y, w, h) = rect;
     let patch = div()
@@ -400,7 +403,7 @@ pub fn dictation(
         .top_0()
         .left_0()
         .size_full()
-        .child(patch)
+        .when(with_patch, |wrapper| wrapper.child(patch))
         .child(surface)
 }
 

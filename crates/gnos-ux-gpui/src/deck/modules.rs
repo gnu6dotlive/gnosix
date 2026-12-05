@@ -181,10 +181,105 @@ impl DeckModules {
     }
 }
 
+/// HANDY-03: what the dictation card shows, from what the publishers
+/// published (INDICATOR1). The card never invents a state: with no
+/// publisher on the bus it says so, and its click is refused instead of
+/// being sent nowhere.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DictationFace {
+    /// No publisher on the session bus (Handy not running, or not built
+    /// with the Gnosix publisher).
+    #[default]
+    Unavailable,
+    /// A publisher is there and idle: a click starts a dictation.
+    Idle,
+    /// A publisher is listening: a click stops it.
+    Recording,
+    /// A publisher is writing out what it heard.
+    Transcribing,
+}
+
+/// What a click on the dictation card does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DictationActivation {
+    /// Ask the publisher to toggle (`gnos.ux.Indicator1Control.Toggle`).
+    Toggle,
+    /// Nothing to ask: the receipt says why.
+    Refused(&'static str),
+}
+
+impl DictationFace {
+    /// From the publishers' published facts: whether any publisher is
+    /// observed, and the active one's state (`None` when all are idle).
+    pub fn from_published(publishers: usize, active: Option<DictationFace>) -> Self {
+        match (publishers, active) {
+            (0, _) => Self::Unavailable,
+            (_, Some(face @ (Self::Recording | Self::Transcribing))) => face,
+            _ => Self::Idle,
+        }
+    }
+
+    /// The stable spelling receipts carry.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Unavailable => "unavailable",
+            Self::Idle => "idle",
+            Self::Recording => "recording",
+            Self::Transcribing => "transcribing",
+        }
+    }
+
+    /// Whether the card is emphasised (the dictation is live).
+    pub const fn live(self) -> bool {
+        matches!(self, Self::Recording | Self::Transcribing)
+    }
+
+    /// A click on the card. Transcribing is toggled too: the publisher
+    /// decides what a toggle means while it writes (Handy cancels or
+    /// ignores it); the host does not second-guess it.
+    pub const fn activation(self) -> DictationActivation {
+        match self {
+            Self::Unavailable => DictationActivation::Refused("no_publisher"),
+            Self::Idle | Self::Recording | Self::Transcribing => DictationActivation::Toggle,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use DeckModuleId::{AppStack, Dictation, Settings};
+
+    #[test]
+    fn the_dictation_card_shows_only_what_was_published() {
+        use DictationFace::*;
+        assert_eq!(DictationFace::from_published(0, None), Unavailable);
+        // A stale active state with no publisher left is not shown.
+        assert_eq!(
+            DictationFace::from_published(0, Some(Recording)),
+            Unavailable
+        );
+        assert_eq!(DictationFace::from_published(1, None), Idle);
+        assert_eq!(DictationFace::from_published(2, Some(Recording)), Recording);
+        assert_eq!(
+            DictationFace::from_published(1, Some(Transcribing)),
+            Transcribing
+        );
+        assert_eq!(DictationFace::from_published(1, Some(Unavailable)), Idle);
+        assert!(Recording.live() && Transcribing.live() && !Idle.live());
+    }
+
+    #[test]
+    fn a_click_with_no_publisher_is_refused_not_sent_nowhere() {
+        use DictationFace::*;
+        assert_eq!(
+            Unavailable.activation(),
+            DictationActivation::Refused("no_publisher")
+        );
+        for face in [Idle, Recording, Transcribing] {
+            assert_eq!(face.activation(), DictationActivation::Toggle);
+        }
+    }
 
     #[test]
     fn the_default_row_ends_with_the_appstack() {

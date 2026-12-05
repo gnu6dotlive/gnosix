@@ -97,8 +97,8 @@ impl SceneHost {
     ) -> gpui::Div {
         use crate::deck::{ICON, MAX_DOTS};
         use crate::reference_bar::{
-            COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY,
-            COLOR_SURFACE_CONTAINER_HIGHEST,
+            COLOR_ON_PRIMARY, COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT,
+            COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST,
         };
         let Some(shape) = self.deck_shape.clone() else {
             return dock;
@@ -218,15 +218,17 @@ impl SceneHost {
         }
         // DECK-MOD-01: the modules' cards, in the appcards' environment: the
         // same tile, sized by the same wave. The AppStack's card gives way
-        // to the search field while the AppStack is out; the microphone's
-        // glyph is painted by the dictation element standing on its card.
+        // to the search field while the AppStack is out. HANDY-03: the
+        // microphone is painted by its own card, from the published state;
+        // the dictation element on it only extrudes the live surface.
         // SETTINGS-DECK-01: only the AppStack's content turns its card
         // into the field; with Settings shown the magnifier stays a card.
         let stack_out = self.stack.is_visible()
             && self.stack.content() == crate::deck::stack::PanelContent::AppStack;
         let settings_open = self.settings.is_open();
+        let dictation = self.dictation_face();
         for (module, rect) in &shape.modules {
-            use crate::deck::modules::DeckModuleId;
+            use crate::deck::modules::{DeckModuleId, DictationFace};
             // Folded, the AppStack's card is the search field; beside a
             // turned Deck it stays the button (DECK-FORM-01D).
             if *module == DeckModuleId::AppStack && stack_out && self.deck_turn.is_none() {
@@ -234,21 +236,21 @@ impl SceneHost {
             }
             let scale = rect.width / crate::deck::CARD;
             let tile = ICON * scale;
-            let active = match module {
-                DeckModuleId::Settings => settings_open,
-                DeckModuleId::AppStack | DeckModuleId::Dictation => false,
+            let (glyph_color, tile_color) = match module {
+                DeckModuleId::Settings if settings_open => {
+                    (COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST)
+                }
+                DeckModuleId::Dictation => match dictation {
+                    DictationFace::Recording => (COLOR_ON_PRIMARY, COLOR_PRIMARY),
+                    DictationFace::Transcribing => (COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST),
+                    DictationFace::Idle => (COLOR_ON_SURFACE, COLOR_SURFACE_CONTAINER_HIGHEST),
+                    DictationFace::Unavailable => {
+                        (COLOR_ON_SURFACE_VARIANT, COLOR_SURFACE_CONTAINER_HIGHEST)
+                    }
+                },
+                _ => (COLOR_ON_SURFACE, COLOR_SURFACE_CONTAINER_HIGHEST),
             };
-            let glyph = (*module != DeckModuleId::Dictation).then(|| {
-                crate::icons::icon(
-                    module.icon(),
-                    20.0 * scale,
-                    if active {
-                        COLOR_PRIMARY
-                    } else {
-                        COLOR_ON_SURFACE
-                    },
-                )
-            });
+            let glyph = crate::icons::icon(module.icon(), 20.0 * scale, glyph_color);
             dock = dock.child(
                 div()
                     .absolute()
@@ -264,11 +266,16 @@ impl SceneHost {
                             .w(px(tile))
                             .h(px(tile))
                             .rounded(px(10.0 * scale))
-                            .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
+                            .bg(rgba(tile_color))
+                            .when(
+                                *module == DeckModuleId::Dictation
+                                    && dictation == DictationFace::Unavailable,
+                                |tile| tile.opacity(0.55),
+                            )
                             .flex()
                             .items_center()
                             .justify_center()
-                            .children(glyph),
+                            .child(glyph),
                     ),
             );
         }
