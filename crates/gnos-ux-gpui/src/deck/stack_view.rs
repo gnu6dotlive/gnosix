@@ -14,7 +14,9 @@
 //! matched in the primary colour, a dot when the application runs and a
 //! mark when it is pinned.
 
-use super::stack::{RailFrame, RailPaint, StackFrame, TILE_ICON, TILE_RADIUS, TilePaint, risen};
+use super::stack::{
+    ProposalFrame, RailFrame, RailPaint, StackFrame, TILE_ICON, TILE_RADIUS, TilePaint, risen,
+};
 use super::stack_content::StackEmpty;
 use crate::notification_view::{line, with_alpha};
 use crate::reference_bar::{
@@ -204,40 +206,71 @@ fn rail_entry(entry: RailPaint, origin: (f32, f32)) -> Div {
     element
 }
 
+/// APPSTACK-UX-02 (01C, § 2.4): the modes proposed on `@`: « @c  Label »,
+/// the current row filled, Name marked as the default; one inert row when
+/// no mode matches.
+fn proposal_element(proposal: ProposalFrame, origin: (f32, f32)) -> Div {
+    let at = (proposal.sheet.x, proposal.sheet.y);
+    let row = |rect: Rect| {
+        placed(rect, at)
+            .rounded(px(8.0))
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .px(px(8.0))
+    };
+    let mut sheet = placed(proposal.sheet, origin)
+        .rounded(px(12.0))
+        .bg(rgba(COLOR_SURFACE_CONTAINER))
+        .overflow_hidden();
+    for mode in proposal.rows {
+        let mut element = row(mode.rect)
+            .child(
+                div()
+                    .w(px(28.0))
+                    .flex_shrink_0()
+                    .text_size(px(LABEL_PX))
+                    .text_color(rgba(COLOR_PRIMARY))
+                    .child(format!("@{}", mode.mode.letter())),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(px(LABEL_PX))
+                    .text_color(rgba(COLOR_ON_SURFACE))
+                    .child(super::stack_modes::mode_label(mode.mode).to_owned()),
+            );
+        if mode.mode == crate::product_application_search::ApplicationSearchMode::Name {
+            element = element.child(
+                div()
+                    .text_size(px(NAME_PX))
+                    .text_color(rgba(COLOR_OUTLINE))
+                    .child(gnos_i18n::t("default").to_owned()),
+            );
+        }
+        if mode.current {
+            element = element.bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST));
+        }
+        sheet = sheet.child(element);
+    }
+    if let Some(rect) = proposal.unknown {
+        sheet = sheet.child(row(rect).child(line(
+            gnos_i18n::t("No mode matches"),
+            COLOR_OUTLINE,
+            LABEL_PX,
+            NAME_LINE,
+        )));
+    }
+    sheet
+}
+
 /// The rail, clipped to its view.
 fn rail_element(rail: RailFrame, origin: (f32, f32)) -> Div {
     let at = (rail.view.x, rail.view.y);
     placed(rail.view, origin)
         .overflow_hidden()
         .children(rail.entries.into_iter().map(|entry| rail_entry(entry, at)))
-}
-
-/// A chip: a pill, filled when it is the current one.
-fn pill(rect: Rect, origin: (f32, f32), label: &str, on: bool, outlined: bool) -> Div {
-    let mut pill = placed(rect, origin)
-        .rounded(px(rect.height / 2.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(line(
-            label,
-            if on {
-                COLOR_PRIMARY
-            } else {
-                COLOR_ON_SURFACE_VARIANT
-            },
-            LABEL_PX,
-            NAME_LINE,
-        ));
-    if on {
-        pill = pill.bg(with_alpha(COLOR_PRIMARY, TINT_ALPHA));
-    }
-    if outlined || on {
-        pill = pill
-            .border_1()
-            .border_color(rgba(if on { COLOR_PRIMARY } else { COLOR_OUTLINE }));
-    }
-    pill
 }
 
 fn heading(label: &str, rect: Rect, origin: (f32, f32)) -> Div {
@@ -311,16 +344,14 @@ pub fn stack_layer(frame: StackFrame) -> Div {
                 .child(line(&text, COLOR_ERROR, NAME_PX, NAME_LINE)),
         );
     }
-    layer = layer
-        .children(frame.rail.map(|rail| rail_element(rail, origin)))
-        .children(
-            frame
-                .chips
-                .iter()
-                .map(|(_, label, rect, active)| pill(*rect, origin, label, *active, true)),
-        );
-    match frame.empty {
+    layer = layer.children(frame.rail.map(|rail| rail_element(rail, origin)));
+    layer = match frame.empty {
         Some(kind) => layer.child(empty_state(kind, grid, origin)),
         None => layer.child(content),
-    }
+    };
+    layer.children(
+        frame
+            .proposal
+            .map(|proposal| proposal_element(proposal, origin)),
+    )
 }

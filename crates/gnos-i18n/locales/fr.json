@@ -462,5 +462,8 @@
   "No results in {category}": "Aucun résultat dans {category}",
   "Other categories hold results": "D'autres catégories en contiennent",
   "Unknown search mode": "Mode de recherche inconnu",
-  "Type @ to see the modes": "Tapez @ pour voir les modes"
+  "Type @ to see the modes": "Tapez @ pour voir les modes",
+  "No mode matches": "Aucun mode ne correspond",
+  "Search · @ for modes": "Rechercher · @ pour les modes",
+  "default": "par défaut"
 }

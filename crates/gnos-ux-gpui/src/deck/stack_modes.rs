@@ -131,6 +131,55 @@ pub fn apply(text: &str, edit: FieldEdit) -> String {
     }
 }
 
+/// How a mode was chosen, or the token dropped (receipts).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModeVia {
+    Enter,
+    Tab,
+    Pointer,
+    Escape,
+}
+
+impl ModeVia {
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Enter => "enter",
+            Self::Tab => "tab",
+            Self::Pointer => "pointer",
+            Self::Escape => "escape",
+        }
+    }
+}
+
+/// Why a choice was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModeRefusal {
+    /// The token names no mode: nothing to write, nothing searched.
+    UnknownMode,
+}
+
+impl ModeRefusal {
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::UnknownMode => "unknown_mode",
+        }
+    }
+}
+
+impl FieldIntent {
+    /// The receipt's spelling.
+    pub const fn slug(&self) -> &'static str {
+        match self {
+            Self::Browse => "browse",
+            Self::Proposing { .. } => "proposing",
+            Self::Search(_) => "search",
+            Self::UnknownMode => "unknown_mode",
+        }
+    }
+}
+
+pub use crate::product_application_search::{FieldRun, field_runs};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,5 +252,18 @@ mod tests {
         assert_eq!(apply("@c gimp", FieldEdit::Mode(Keywords)), "@k gimp");
         assert_eq!(apply("@zz", FieldEdit::DropToken), "");
         assert_eq!(apply("gimp", FieldEdit::DropToken), "gimp");
+    }
+
+    #[test]
+    fn the_field_colours_only_a_recognised_prefix() {
+        assert_eq!(
+            field_runs("@c gimp", "Search"),
+            vec![(0..3, FieldRun::Prefix), (3..7, FieldRun::Text)]
+        );
+        assert_eq!(field_runs("@zz", "Search"), vec![(0..3, FieldRun::Text)]);
+        assert_eq!(
+            field_runs("", "Search"),
+            vec![(0..6, FieldRun::Placeholder)]
+        );
     }
 }

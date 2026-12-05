@@ -621,7 +621,7 @@ fn four_categories() -> Vec<AppRow> {
 }
 
 #[test]
-fn the_rail_shows_a_category_and_chips_still_ask_for_a_mode() {
+fn the_rail_shows_a_category() {
     use crate::deck::stack_content::{AppCategory, StackTab};
     let mut host = rail_host(four_categories(), true);
     let f = host.frame().unwrap();
@@ -629,11 +629,9 @@ fn the_rail_shows_a_category_and_chips_still_ask_for_a_mode() {
     let slugs: Vec<_> = rail.entries.iter().map(|e| e.scope.slug()).collect();
     assert_eq!(slugs, ["all", "internet", "graphics", "system"]);
     assert!(rail.entries[0].current, "All is current");
-    assert_eq!(f.chips.len(), 9);
-    assert!(f.chips[0].3, "Name is the active mode");
-    // The rail stands left of the grid, the chips by the Deck row.
+    assert!(f.proposal.is_none(), "no mode is shown at rest");
+    // The rail stands left of the grid.
     assert!(rail.view.x + rail.view.width + RAIL_GAP <= f.grid.x + 0.5);
-    assert!(f.chips[0].2.y > f.grid.y + f.grid.height);
     // A press on System shows only the terminal, its state on the tile.
     let system = rail.entries[3].rect;
     let out = host.pointer_down(system.x + 4.0, system.y + 4.0);
@@ -650,16 +648,6 @@ fn the_rail_shows_a_category_and_chips_still_ask_for_a_mode() {
         StackKeys::Grid,
         "a press leaves the keyboard on the grid"
     );
-    // A press on the Terminal chip asks the scene for that mode.
-    let chip = f
-        .chips
-        .iter()
-        .find(|(_, l, _, _)| *l == "Terminal")
-        .unwrap()
-        .2;
-    let out = host.pointer_down(chip.x + 3.0, chip.y + 3.0);
-    assert_eq!(out.mode, Some(ApplicationSearchMode::TerminalOnly));
-    host.pointer_up(chip.x + 3.0, chip.y + 3.0);
 }
 
 #[test]
@@ -1018,7 +1006,7 @@ fn a_hosted_content_gets_its_box_and_the_row_keeps_its_cards() {
     assert!(hosted.y >= f.clip.y + GRID_PAD - 1e-3);
     assert!(hosted.y + hosted.height <= f.clip.y + f.clip.height + 1e-3);
     // Nothing of the AppStack is laid out.
-    assert!(f.tiles.is_empty() && f.rail.is_none() && f.chips.is_empty());
+    assert!(f.tiles.is_empty() && f.rail.is_none() && f.proposal.is_none());
     assert!(f.headings.is_empty() && f.feedback.is_none() && f.empty.is_none());
     // No search field: the control keeps a card's width, and the row's
     // cards stay where the Deck stood (the envelope is centred on it).
@@ -1157,6 +1145,244 @@ fn the_dp2_report_of_consigne_12_has_no_conflict() {
     let (overlaps, outside) = layout_conflicts(&parts, (1080.0, 1920.0));
     assert!(overlaps.is_empty(), "{overlaps:?}");
     assert!(outside.is_empty(), "{outside:?}");
+}
+
+// APPSTACK-UX-02 (01C): the modes proposed on `@`.
+
+fn browse_rows() -> Vec<AppRow> {
+    let cats = ["Network", "Graphics", "System"];
+    (0..30)
+        .map(|i| categorised(&format!("a{i:02}"), &format!("A{i:02}"), &[cats[i % 3]]))
+        .collect()
+}
+
+#[test]
+fn typing_at_proposes_the_modes_and_leaves_the_grid_as_it_was() {
+    use crate::deck::stack_modes::FieldIntent;
+    let mut host = rail_host(browse_rows(), true);
+    host.key(StackKey::Down);
+    host.key(StackKey::Down);
+    let current = host.current_index();
+    let before = host.frame().unwrap();
+    host.set_rows(browse_rows(), "@");
+    settle(&mut host);
+    let (modes, at) = host.proposal().expect("proposed");
+    assert_eq!(modes.len(), 9);
+    assert_eq!(at, 0);
+    assert_eq!(host.keys(), StackKeys::Modes);
+    assert_eq!(host.current_index(), current, "the current tile is kept");
+    assert!(matches!(host.intent(), FieldIntent::Proposing { .. }));
+    let after = host.frame().unwrap();
+    for tile in &after.tiles {
+        if let Some(was) = before.tiles.iter().find(|t| t.index == tile.index) {
+            assert_eq!(was.rect, tile.rect, "a tile moved");
+        }
+    }
+}
+
+#[test]
+fn a_letter_filters_and_enter_writes_the_prefix() {
+    use crate::deck::stack_modes::{FieldEdit, FieldIntent, ModeVia, apply};
+    let mut host = rail_host(browse_rows(), true);
+    host.set_rows(browse_rows(), "@c");
+    let (modes, _) = host.proposal().unwrap();
+    assert_eq!(
+        modes,
+        [
+            ApplicationSearchMode::Categories,
+            ApplicationSearchMode::Exec
+        ]
+    );
+    let out = host.key(StackKey::Enter);
+    let edit = out.edit.expect("a mode chosen");
+    assert_eq!(
+        edit,
+        (
+            FieldEdit::Mode(ApplicationSearchMode::Categories),
+            ModeVia::Enter
+        )
+    );
+    assert_eq!(apply("@c", edit.0), "@c ");
+    host.set_rows(browse_rows(), "@c ");
+    assert!(host.proposal().is_none());
+    assert_eq!(host.keys(), StackKeys::Grid);
+    assert!(
+        matches!(host.intent(), FieldIntent::Search(q) if q.mode == ApplicationSearchMode::Categories)
+    );
+}
+
+#[test]
+fn up_down_move_in_the_proposal_and_tab_chooses() {
+    use crate::deck::stack_modes::{FieldEdit, ModeVia};
+    let mut host = rail_host(browse_rows(), true);
+    host.set_rows(browse_rows(), "@");
+    host.key(StackKey::Down);
+    host.key(StackKey::Down);
+    assert_eq!(host.proposal().unwrap().1, 2);
+    assert_eq!(
+        host.key(StackKey::Tab).edit,
+        Some((
+            FieldEdit::Mode(ApplicationSearchMode::Keywords),
+            ModeVia::Tab
+        ))
+    );
+    host.key(StackKey::PageDown);
+    assert_eq!(host.proposal().unwrap().1, 8);
+    host.key(StackKey::PageUp);
+    assert_eq!(host.proposal().unwrap().1, 0);
+    let out = host.key(StackKey::BackTab);
+    assert!(out.consumed && !out.changed && out.edit.is_none());
+}
+
+#[test]
+fn escape_drops_the_token_then_closes() {
+    use crate::deck::stack_modes::{FieldEdit, FieldIntent, ModeVia};
+    let mut host = rail_host(browse_rows(), true);
+    host.set_rows(browse_rows(), "@c");
+    let out = host.key(StackKey::Escape);
+    assert_eq!(out.edit, Some((FieldEdit::DropToken, ModeVia::Escape)));
+    assert!(host.is_open());
+    host.set_rows(browse_rows(), "");
+    assert_eq!(host.intent(), &FieldIntent::Browse);
+    assert!(host.key(StackKey::Escape).closed);
+}
+
+#[test]
+fn an_unknown_token_proposes_nothing_and_refuses_enter() {
+    use crate::deck::stack_modes::ModeRefusal;
+    let mut host = rail_host(browse_rows(), true);
+    host.set_rows(browse_rows(), "@zz");
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    let sheet = f.proposal.expect("the sheet stands");
+    assert!(sheet.rows.is_empty() && sheet.unknown.is_some());
+    for key in [StackKey::Enter, StackKey::Tab] {
+        let out = host.key(key);
+        assert_eq!(out.refused, Some(ModeRefusal::UnknownMode));
+        assert!(out.edit.is_none() && out.launch.is_none());
+    }
+}
+
+#[test]
+fn an_unknown_mode_searches_nothing() {
+    use crate::deck::stack_content::StackEmpty;
+    use crate::deck::stack_modes::FieldIntent;
+    let mut host = rail_host(browse_rows(), true);
+    host.set_rows(Vec::new(), "@zz fire");
+    settle(&mut host);
+    assert_eq!(host.intent(), &FieldIntent::UnknownMode);
+    assert!(host.key(StackKey::Enter).launch.is_none());
+    let f = host.frame().unwrap();
+    assert_eq!(f.empty, Some(StackEmpty::UnknownMode));
+    let rail = f.rail.unwrap();
+    assert!(rail.entries.iter().all(|e| e.count.is_none()));
+    assert!(rail.entries.iter().skip(1).all(|e| !e.enabled));
+}
+
+#[test]
+fn the_proposal_stands_by_the_field_in_the_grid_column() {
+    for grows_up in [true, false] {
+        let mut host = rail_host(browse_rows(), grows_up);
+        let grid_before = host.frame().unwrap().grid;
+        host.set_rows(browse_rows(), "@");
+        settle(&mut host);
+        let f = host.frame().unwrap();
+        let sheet = f.proposal.as_ref().unwrap().sheet;
+        let rail = f.rail.as_ref().unwrap().view;
+        if grows_up {
+            assert!((sheet.y + sheet.height - (grid_before.y + grid_before.height)).abs() < 0.5);
+        } else {
+            assert!((sheet.y - grid_before.y).abs() < 0.5, "right under the row");
+        }
+        assert!(
+            sheet.x >= rail.x + rail.width + RAIL_GAP - 0.5,
+            "beside the rail"
+        );
+        let parts = vec![
+            ("search".to_owned(), f.control),
+            ("rail".to_owned(), rail),
+            ("grid".to_owned(), f.grid),
+            ("modes".to_owned(), sheet),
+        ];
+        let (overlaps, _) = layout_conflicts(&parts, VIEWPORT);
+        assert!(overlaps.is_empty(), "grows_up={grows_up}: {overlaps:?}");
+    }
+}
+
+#[test]
+fn the_proposal_masks_tiles_without_moving_them() {
+    let mut host = rail_host(browse_rows(), true);
+    host.set_rows(browse_rows(), "@");
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    let sheet = f.proposal.unwrap().sheet;
+    // A press under the sheet presses no tile.
+    let x = sheet.x + sheet.width / 2.0;
+    let y = sheet.y + sheet.height - 2.0;
+    host.pointer_down(x, y);
+    let out = host.pointer_up(x, y);
+    assert!(out.launch.is_none());
+    // The tiles still painted lie above the mask.
+    assert!(f.tiles.iter().all(|t| t.rect.y < f.grid.y + f.grid.height));
+}
+
+#[test]
+fn a_click_on_a_mode_writes_it_and_a_slip_does_not() {
+    use crate::deck::stack_modes::{FieldEdit, ModeVia};
+    let mut host = rail_host(browse_rows(), true);
+    host.set_rows(browse_rows(), "@");
+    settle(&mut host);
+    let rows = host.frame().unwrap().proposal.unwrap().rows;
+    let keywords = rows[2].rect;
+    let (x, y) = (keywords.x + 4.0, keywords.y + 4.0);
+    assert!(host.pointer_down(x, y).consumed);
+    assert_eq!(
+        host.pointer_up(x, y).edit,
+        Some((
+            FieldEdit::Mode(ApplicationSearchMode::Keywords),
+            ModeVia::Pointer
+        ))
+    );
+    host.pointer_down(x, y);
+    let other = rows[4].rect;
+    assert!(host.pointer_up(other.x + 4.0, other.y + 4.0).edit.is_none());
+    // Hovering a row makes it current; the cursor shows a press.
+    host.pointer_moved(other.x + 4.0, other.y + 4.0);
+    assert_eq!(host.proposal().unwrap().1, 4);
+    assert_eq!(
+        host.affordance_at(other.x + 4.0, other.y + 4.0),
+        Some(crate::cursor::Affordance::Press)
+    );
+}
+
+#[test]
+fn the_panel_grows_only_when_the_sheet_is_taller_than_its_content() {
+    let mut empty = rail_host(Vec::new(), true);
+    empty.set_rows(Vec::new(), "@");
+    settle(&mut empty);
+    let sheet = empty.frame().unwrap().proposal.unwrap().sheet;
+    assert!(sheet.height >= 9.0 * MODE_ROW);
+    assert!(empty.frame().unwrap().clip.height >= sheet.height);
+    let mut full = rail_host(browse_rows(), true);
+    let before = full.frame().unwrap().envelope.height;
+    full.set_rows(browse_rows(), "@");
+    settle(&mut full);
+    assert_eq!(full.frame().unwrap().envelope.height, before);
+}
+
+#[test]
+fn a_switch_to_settings_drops_the_proposal() {
+    use crate::deck::stack_modes::FieldIntent;
+    let mut host = rail_host(browse_rows(), true);
+    host.set_rows(browse_rows(), "@");
+    let out = host.show(PanelContent::Hosted {
+        width: 600.0,
+        height: 400.0,
+    });
+    assert!(out.closed && host.proposal().is_none());
+    host.show(PanelContent::AppStack);
+    assert_eq!(host.intent(), &FieldIntent::Browse);
+    assert!(host.proposal().is_none());
 }
 
 #[test]

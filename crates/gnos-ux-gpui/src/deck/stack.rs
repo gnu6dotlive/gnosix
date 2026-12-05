@@ -31,9 +31,10 @@
 
 use super::HEIGHT;
 use super::stack_content::{
-    AppCategory, ContentLayout, Laid, RailEntry, StackEmpty, StackTab, chip_rects, lay_out, marked,
+    AppCategory, ContentLayout, Laid, RailEntry, StackEmpty, StackTab, lay_out, marked,
     rail_entries,
 };
+use super::stack_modes::{FieldEdit, FieldIntent, ModeRefusal, ModeVia, propose};
 use crate::product_application_search::{ApplicationSearchMode, ApplicationSearchQuery};
 use blobin_ui_core::layout::Rect;
 use gnos_ux_surface::grammar::{
@@ -69,8 +70,12 @@ const MAX_COLUMNS: usize = 6;
 /// The grid's viewport holds at most four rows of tiles and two headings;
 /// more scrolls.
 const MAX_CONTENT: f32 = 4.0 * TILE + 3.0 * TILE_GAP + 2.0 * (super::stack_content::HEADING + 4.0);
-/// Between the grid and the chips.
-const BAND_GAP: f32 = 8.0;
+/// APPSTACK-UX-02 (01C): the proposal's rows, gap and padding; the band
+/// the grid's viewport keeps clear beside it.
+pub const MODE_ROW: f32 = 28.0;
+pub const MODE_GAP: f32 = 2.0;
+pub const MODE_PAD: f32 = 6.0;
+const MODE_CLEAR: f32 = 8.0;
 /// APPSTACK-UX-02: between the rail and the grid's column.
 pub const RAIL_GAP: f32 = 14.0;
 /// The search field is never narrower than this once open.
@@ -171,9 +176,11 @@ pub struct StackOutcome {
     /// A tile was pulled out of the grid (DECK-01D): the AppStack retracts
     /// and the scene carries this application to the Deck.
     pub drag: Option<AppRow>,
-    /// A chip was pressed (DECK-02, A03): the scene rewrites the field's
-    /// mode prefix.
-    pub mode: Option<ApplicationSearchMode>,
+    /// APPSTACK-UX-02 (01C): an edit of the field from the proposal (a mode
+    /// chosen, or the `@…` token dropped), and how.
+    pub edit: Option<(FieldEdit, ModeVia)>,
+    /// A choice refused (an unknown token): nothing written, nothing run.
+    pub refused: Option<ModeRefusal>,
     /// APPSTACK-UX-02: the keyboard moved between the grid and the rail.
     pub keys_moved: bool,
     /// A hover-only change: repaint, no receipt.
@@ -186,6 +193,8 @@ pub enum StackKeys {
     #[default]
     Grid,
     Rail,
+    /// The proposal is up (`@…`).
+    Modes,
 }
 
 impl StackKeys {
@@ -193,8 +202,34 @@ impl StackKeys {
         match self {
             Self::Grid => "grid",
             Self::Rail => "rail",
+            Self::Modes => "modes",
         }
     }
+}
+
+/// APPSTACK-UX-02 (01C): one row of the proposal as painted.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ModePaint {
+    pub mode: ApplicationSearchMode,
+    pub rect: Rect,
+    pub current: bool,
+}
+
+/// The proposal as painted: its sheet beside the field, its rows; with
+/// `unknown`, one inert row says no mode matches.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProposalFrame {
+    pub sheet: Rect,
+    pub rows: Vec<ModePaint>,
+    pub unknown: Option<Rect>,
+}
+
+/// The modes proposed for the token, and the current one.
+#[derive(Clone, Debug, PartialEq)]
+struct Proposal {
+    token: String,
+    modes: Vec<ApplicationSearchMode>,
+    current: usize,
 }
 
 /// APPSTACK-UX-02: what moved the scope (the category the grid shows).
@@ -381,13 +416,13 @@ pub struct StackFrame {
     pub tiles: Vec<TilePaint>,
     /// APPSTACK-UX-02: why no tile shows, if none does.
     pub empty: Option<StackEmpty>,
-    /// DECK-02: the letter headings painted and the chips (the active one
-    /// marked). APPSTACK-UX-02: the rail replaces the tabs.
+    /// DECK-02: the letter headings painted. APPSTACK-UX-02: the rail
+    /// replaces the tabs (01B), the proposal the chips (01C).
     pub headings: Vec<(String, Rect)>,
     pub rail: Option<RailFrame>,
     pub rail_hidden: Option<RailHidden>,
     pub keys: StackKeys,
-    pub chips: Vec<(ApplicationSearchMode, &'static str, Rect, bool)>,
+    pub proposal: Option<ProposalFrame>,
     /// DECK-PANEL-01: the content shown, and for a hosted content the box
     /// its host lays out in (inside the clip, padded like the grid).
     pub content: PanelContent,
@@ -423,6 +458,11 @@ pub struct StackHost {
     rail_scroll: f32,
     rail_hovered: Option<usize>,
     scope_event: Option<ScopeVia>,
+    /// APPSTACK-UX-02 (01C): the field read as one intent, the proposal
+    /// while `@…` is typed, and a press on one of its rows.
+    intent: FieldIntent,
+    proposal: Option<Proposal>,
+    mode_press: Option<usize>,
     mode: ApplicationSearchMode,
     text: String,
     layout: ContentLayout,
@@ -472,6 +512,9 @@ impl StackHost {
             rail_scroll: 0.0,
             rail_hovered: None,
             scope_event: None,
+            intent: FieldIntent::Browse,
+            proposal: None,
+            mode_press: None,
             mode: ApplicationSearchMode::Name,
             text: String::new(),
             layout: ContentLayout::default(),
@@ -528,6 +571,14 @@ impl StackHost {
         }
         if changed {
             self.press = None;
+            // APPSTACK-UX-02 (01C): leaving the AppStack drops the proposal.
+            if !to_appstack {
+                self.proposal = None;
+                self.mode_press = None;
+                if self.keys == StackKeys::Modes {
+                    self.keys = StackKeys::Grid;
+                }
+            }
             self.hovered = None;
             if to_appstack && !was_appstack {
                 self.feedback = None;
@@ -535,6 +586,9 @@ impl StackHost {
                 self.keys = StackKeys::Grid;
                 self.rail_scroll = 0.0;
                 self.rail_hovered = None;
+                self.intent = FieldIntent::Browse;
+                self.proposal = None;
+                self.mode_press = None;
                 self.relayout();
                 self.current = (!self.layout.tiles.is_empty()).then_some(0);
                 self.scroll = 0.0;
@@ -578,6 +632,11 @@ impl StackHost {
         &self.frequency
     }
 
+    /// The current tile's index (reading order).
+    pub fn current_index(&self) -> Option<usize> {
+        self.current
+    }
+
     pub fn current(&self) -> Option<&AppRow> {
         self.current
             .and_then(|n| self.layout.tile(n))
@@ -595,6 +654,28 @@ impl StackHost {
 
     pub fn tab(&self) -> StackTab {
         self.tab
+    }
+
+    /// APPSTACK-UX-02 (01C): what the field holds.
+    pub fn intent(&self) -> &FieldIntent {
+        &self.intent
+    }
+
+    /// The modes proposed and the current one's index, while `@…`.
+    pub fn proposal(&self) -> Option<(&[ApplicationSearchMode], usize)> {
+        self.proposal
+            .as_ref()
+            .map(|p| (p.modes.as_slice(), p.current))
+    }
+
+    pub fn mode(&self) -> ApplicationSearchMode {
+        self.mode
+    }
+
+    /// The bytes of a recognised mode prefix in the field (receipts give
+    /// its length, never the text).
+    pub fn prefix_len(&self) -> usize {
+        ApplicationSearchQuery::prefix_range(&self.query).map_or(0, |r| r.len())
     }
 
     /// APPSTACK-UX-02: the rail's entries.
@@ -640,6 +721,9 @@ impl StackHost {
     fn empty_kind(&self) -> Option<StackEmpty> {
         if !self.layout.tiles.is_empty() {
             return None;
+        }
+        if self.intent == FieldIntent::UnknownMode {
+            return Some(StackEmpty::UnknownMode);
         }
         Some(if !self.searching() {
             StackEmpty::NoApplications
@@ -762,8 +846,10 @@ impl StackHost {
         Some(self.rail[next].scope)
     }
 
+    /// The field holds a query (a search, a mode with no text such as
+    /// `@t `, or an unknown mode): the AppStack shows results.
     fn searching(&self) -> bool {
-        !self.text.is_empty()
+        self.intent.is_query()
     }
 
     /// Lay the content out again (rows, tab, search or width changed).
@@ -775,6 +861,14 @@ impl StackHost {
         // counts from the results (never an estimate).
         let searching = self.searching();
         self.rail = rail_entries(&self.catalogue, searching.then_some(self.rows.as_slice()));
+        // APPSTACK-UX-02 (01C): an unknown mode searches nothing: no count,
+        // nothing to narrow to.
+        if self.intent == FieldIntent::UnknownMode {
+            for entry in &mut self.rail {
+                entry.count = None;
+                entry.enabled = entry.scope == StackTab::All;
+            }
+        }
         if !self.rail.iter().any(|e| e.scope == self.tab) {
             self.tab = StackTab::All;
         }
@@ -825,13 +919,14 @@ impl StackHost {
         grid.max(search).max(g.rest.width).min(g.span.1 - g.span.0)
     }
 
-    fn inner_width(&self, g: StackGeometry) -> f32 {
-        self.open_width(g) - 2.0 * GRID_PAD
-    }
-
-    /// The chips' band (their lines and a gap): always there (A03).
-    fn chips_band(&self, g: StackGeometry) -> f32 {
-        chip_rects(0.0, 0.0, self.inner_width(g)).1 + BAND_GAP
+    /// APPSTACK-UX-02 (01C): the proposal's sheet height (none without a
+    /// proposal; one inert row when no mode matches).
+    fn sheet_height(&self) -> f32 {
+        let Some(proposal) = &self.proposal else {
+            return 0.0;
+        };
+        let n = proposal.modes.len().max(1) as f32;
+        2.0 * MODE_PAD + n * MODE_ROW + (n - 1.0) * MODE_GAP
     }
 
     fn feedback_height(&self) -> f32 {
@@ -858,8 +953,10 @@ impl StackHost {
         } else {
             0.0
         };
-        let natural = grid.max(rail);
-        let cap = g.room() - GRID_PAD - ROW_GAP - self.feedback_height() - self.chips_band(g);
+        // The panel grows for the proposal only when its content is
+        // shorter than the sheet.
+        let natural = grid.max(rail).max(self.sheet_height());
+        let cap = g.room() - GRID_PAD - ROW_GAP - self.feedback_height();
         natural.min(cap).max(0.0)
     }
 
@@ -868,7 +965,7 @@ impl StackHost {
             let cap = (g.room() - GRID_PAD - ROW_GAP).max(0.0);
             return GRID_PAD + height.min(cap) + ROW_GAP;
         }
-        GRID_PAD + self.feedback_height() + self.content_height(g) + self.chips_band(g) + ROW_GAP
+        GRID_PAD + self.feedback_height() + self.content_height(g) + ROW_GAP
     }
 
     fn rows_shown(&self, g: StackGeometry) -> usize {
@@ -908,26 +1005,57 @@ impl StackHost {
         if same_rows && !query_changed && rows == self.rows {
             return false;
         }
+        let mut proposing = false;
         if query_changed {
             let was_searching = self.searching();
             self.query = query.to_owned();
-            let parsed = ApplicationSearchQuery::parse(query);
+            // APPSTACK-UX-02 (01C): the field read once: browsing, `@…`
+            // being typed (the modes proposed, nothing new searched), a
+            // search, or an unknown mode (nothing searched).
+            self.intent = FieldIntent::of(query);
+            let parsed = self
+                .intent
+                .search()
+                .unwrap_or_else(|| ApplicationSearchQuery::parse(""));
             // APPSTACK-UX-02: a search starts in All; clearing the query
             // keeps the scope.
-            if !was_searching && !parsed.text.is_empty() && self.tab != StackTab::All {
+            if !was_searching && self.intent.is_query() && self.tab != StackTab::All {
                 self.tab = StackTab::All;
                 self.scope_event = Some(ScopeVia::Search);
             }
-            if !parsed.text.is_empty() {
-                self.keys = StackKeys::Grid;
+            match &self.intent {
+                FieldIntent::Proposing { token } => {
+                    proposing = true;
+                    let same_token = self.proposal.as_ref().is_some_and(|p| &p.token == token);
+                    if !same_token {
+                        self.proposal = Some(Proposal {
+                            token: token.clone(),
+                            modes: propose(token),
+                            current: 0,
+                        });
+                    }
+                    self.keys = StackKeys::Modes;
+                }
+                _ => {
+                    self.proposal = None;
+                    self.mode_press = None;
+                    if self.keys == StackKeys::Modes || self.intent.is_query() {
+                        self.keys = StackKeys::Grid;
+                    }
+                }
             }
             self.mode = parsed.mode;
-            self.text = parsed.text;
+            self.text = match self.intent {
+                FieldIntent::UnknownMode => query.to_owned(),
+                _ => parsed.text,
+            };
             self.feedback = None;
         }
         self.rows = rows;
         self.relayout();
-        if query_changed || !same_rows {
+        // While `@…` is typed the grid shows what it showed: its current
+        // tile and scroll are kept.
+        if (query_changed && !proposing) || !same_rows {
             self.current = (!self.layout.tiles.is_empty()).then_some(0);
             self.scroll = 0.0;
             self.hovered = None;
@@ -1058,6 +1186,38 @@ impl StackHost {
             consumed: true,
             ..Default::default()
         };
+        // APPSTACK-UX-02 (01C, § 3.6): the proposal holds the keyboard.
+        if let Some(proposal) = self.proposal.as_mut() {
+            let last = proposal.modes.len().saturating_sub(1);
+            let before = proposal.current;
+            match key {
+                StackKey::Up => proposal.current = proposal.current.saturating_sub(1),
+                StackKey::Down => proposal.current = (proposal.current + 1).min(last),
+                StackKey::PageUp => proposal.current = 0,
+                StackKey::PageDown => proposal.current = last,
+                StackKey::Enter | StackKey::Tab => {
+                    let via = if key == StackKey::Enter {
+                        ModeVia::Enter
+                    } else {
+                        ModeVia::Tab
+                    };
+                    match proposal.modes.get(proposal.current) {
+                        Some(mode) => outcome.edit = Some((FieldEdit::Mode(*mode), via)),
+                        None => outcome.refused = Some(ModeRefusal::UnknownMode),
+                    }
+                    return outcome;
+                }
+                StackKey::Escape => {
+                    outcome.edit = Some((FieldEdit::DropToken, ModeVia::Escape));
+                    return outcome;
+                }
+                StackKey::BackTab => return outcome,
+                // The caret's keys stay the field's.
+                StackKey::Left | StackKey::Right => return StackOutcome::default(),
+            }
+            outcome.changed = proposal.current != before;
+            return outcome;
+        }
         // APPSTACK-UX-02 (§ 3.6): the rail holds the keyboard.
         let rail_stands = self.geometry.is_some_and(|g| self.rail_shown(g));
         if self.keys == StackKeys::Rail {
@@ -1151,6 +1311,16 @@ impl StackHost {
         if !frame.clip.contains(x, y) {
             return None;
         }
+        if let Some(sheet) = &frame.proposal
+            && sheet.sheet.contains(x, y)
+        {
+            let on_row = sheet.rows.iter().any(|r| r.rect.contains(x, y));
+            return Some(if on_row {
+                crate::cursor::Affordance::Press
+            } else {
+                crate::cursor::Affordance::Inert
+            });
+        }
         if let Some(entry) = self.rail_entry_at(&frame, x, y) {
             return Some(if entry.enabled {
                 crate::cursor::Affordance::Press
@@ -1230,6 +1400,18 @@ impl StackHost {
             self.hovered = hovered;
             outcome.changed = true;
         }
+        // APPSTACK-UX-02 (01C): hovering a mode's row makes it current.
+        if let Some(i) = self
+            .frame()
+            .and_then(|f| f.proposal)
+            .and_then(|sheet| sheet.rows.iter().position(|r| r.rect.contains(x, y)))
+            && let Some(proposal) = self.proposal.as_mut()
+            && proposal.current != i
+        {
+            proposal.current = i;
+            outcome.quiet = !outcome.changed;
+            outcome.changed = true;
+        }
         // APPSTACK-UX-02: the rail's hover is quiet (a repaint, no receipt).
         let rail_hovered = self.frame().and_then(|frame| {
             let entry = self.rail_entry_at(&frame, x, y)?;
@@ -1267,6 +1449,20 @@ impl StackHost {
         if frame.clip.contains(x, y) {
             // DECK-02: a tab shows its applications; a chip sets the
             // search's mode (the scene rewrites the field).
+            // APPSTACK-UX-02 (01C): a press on a mode's row is held until
+            // its release; one on the sheet elsewhere is taken, and does
+            // nothing.
+            if let Some(sheet) = frame.proposal.as_ref() {
+                if let Some(i) = sheet.rows.iter().position(|r| r.rect.contains(x, y)) {
+                    self.mode_press = Some(i);
+                    outcome.consumed = true;
+                    return outcome;
+                }
+                if sheet.sheet.contains(x, y) {
+                    outcome.consumed = true;
+                    return outcome;
+                }
+            }
             // APPSTACK-UX-02: a press on an enabled entry shows its category
             // at once; the keyboard stays where it was.
             if let Some(entry) = self.rail_entry_at(&frame, x, y) {
@@ -1276,12 +1472,7 @@ impl StackHost {
                 }
                 return outcome;
             }
-            if let Some((mode, _, _, _)) = frame.chips.iter().find(|(_, _, r, _)| r.contains(x, y))
-            {
-                outcome.consumed = true;
-                outcome.mode = Some(*mode);
-                return outcome;
-            }
+
             self.press = Some(Press {
                 x,
                 y,
@@ -1302,6 +1493,21 @@ impl StackHost {
         let mut outcome = StackOutcome::default();
         if self.opener.take().is_some() {
             outcome.consumed = true;
+            return outcome;
+        }
+        // APPSTACK-UX-02 (01C): a release over the row pressed writes its
+        // mode; a slip onto another row writes nothing.
+        if let Some(pressed) = self.mode_press.take() {
+            outcome.consumed = true;
+            let released = self
+                .frame()
+                .and_then(|f| f.proposal)
+                .and_then(|sheet| sheet.rows.iter().position(|r| r.rect.contains(x, y)));
+            if released == Some(pressed)
+                && let Some(mode) = self.proposal.as_ref().and_then(|p| p.modes.get(pressed))
+            {
+                outcome.edit = Some((FieldEdit::Mode(*mode), ModeVia::Pointer));
+            }
             return outcome;
         }
         let Some(press) = self.press.take() else {
@@ -1594,7 +1800,7 @@ impl StackHost {
                 rail: None,
                 rail_hidden: None,
                 keys: self.keys,
-                chips: Vec::new(),
+                proposal: None,
                 content: self.content,
                 hosted: Some(hosted),
             };
@@ -1609,29 +1815,66 @@ impl StackHost {
         let column_x = left + GRID_PAD + rail_band;
         let column_width = (width - 2.0 * GRID_PAD - rail_band).max(0.0);
         let gx = column_x + ((column_width - grid_width) / 2.0).max(0.0);
-        let inner = self.inner_width(g);
         let bx = left + GRID_PAD;
         let content = self.content_height(g);
         let feedback_height = self.feedback_height();
-        let (grid_y, chips_y, feedback) = if !top_down {
+        let (grid_y, feedback) = if !top_down {
             let top = envelope.y + GRID_PAD;
             let grid_y = top + feedback_height;
-            (
-                grid_y,
-                grid_y + content + BAND_GAP,
-                Rect::new(gx, top, grid_width, FEEDBACK_HEIGHT),
-            )
+            (grid_y, Rect::new(gx, top, grid_width, FEEDBACK_HEIGHT))
         } else {
-            let chips_y = row.y + row.height + ROW_GAP;
-            let grid_y = chips_y + self.chips_band(g);
+            let grid_y = row.y + row.height + ROW_GAP;
             let bottom = envelope.y + envelope.height - GRID_PAD;
             (
                 grid_y,
-                chips_y,
                 Rect::new(gx, bottom - FEEDBACK_HEIGHT, grid_width, FEEDBACK_HEIGHT),
             )
         };
-        let grid = Rect::new(gx, grid_y, grid_width, content);
+        // APPSTACK-UX-02 (01C): the proposal stands in the grid's column,
+        // against the field's side; the grid's viewport keeps clear of it,
+        // its tiles do not move (those under the sheet are masked).
+        let placement = Rect::new(gx, grid_y, grid_width, content);
+        let sheet_h = self.sheet_height();
+        let proposal = self.proposal.as_ref().map(|p| {
+            let sheet_y = if top_down {
+                grid_y
+            } else {
+                grid_y + content - sheet_h
+            };
+            let sheet = Rect::new(column_x, sheet_y, column_width, sheet_h);
+            let row_at = |i: usize| {
+                Rect::new(
+                    sheet.x + MODE_PAD,
+                    sheet.y + MODE_PAD + i as f32 * (MODE_ROW + MODE_GAP),
+                    (sheet.width - 2.0 * MODE_PAD).max(0.0),
+                    MODE_ROW,
+                )
+            };
+            ProposalFrame {
+                sheet,
+                rows: p
+                    .modes
+                    .iter()
+                    .enumerate()
+                    .map(|(i, mode)| ModePaint {
+                        mode: *mode,
+                        rect: row_at(i),
+                        current: i == p.current,
+                    })
+                    .collect(),
+                unknown: p.modes.is_empty().then(|| row_at(0)),
+            }
+        });
+        let grid = if proposal.is_some() {
+            let clear = (sheet_h + MODE_CLEAR).min(content);
+            if top_down {
+                Rect::new(gx, grid_y + clear, grid_width, content - clear)
+            } else {
+                Rect::new(gx, grid_y, grid_width, content - clear)
+            }
+        } else {
+            placement
+        };
         let rail_hidden = self.rail_hidden(g);
         let rail = self.rail_shown(g).then(|| {
             let view = Rect::new(bx, grid_y, self.rail_width(), content);
@@ -1668,8 +1911,8 @@ impl StackHost {
                 Laid::Heading { rect, .. } => (*rect, None),
             };
             let placed = Rect::new(
-                grid.x + rect.x,
-                grid.y + rect.y - self.scroll,
+                placement.x + rect.x,
+                placement.y + rect.y - self.scroll,
                 rect.width,
                 rect.height,
             );
@@ -1699,11 +1942,6 @@ impl StackHost {
                 _ => {}
             }
         }
-        let chips = chip_rects(bx, chips_y, inner)
-            .0
-            .into_iter()
-            .map(|(mode, label, rect)| (mode, label, rect, mode == self.mode))
-            .collect();
         StackFrame {
             phase,
             envelope,
@@ -1721,7 +1959,7 @@ impl StackHost {
             rail,
             rail_hidden,
             keys: self.keys,
-            chips,
+            proposal,
             content: self.content,
             hosted: None,
         }

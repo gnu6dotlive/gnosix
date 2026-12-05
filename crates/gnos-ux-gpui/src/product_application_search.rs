@@ -149,6 +149,37 @@ impl ApplicationSearchQuery {
     }
 }
 
+/// APPSTACK-UX-02 (01C): the field's text as coloured runs: a recognised
+/// prefix, the text, or the placeholder when the field is empty.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldRun {
+    Prefix,
+    Text,
+    Placeholder,
+}
+
+/// The runs of `text` (byte ranges); an empty field is one placeholder run
+/// over `placeholder`.
+pub fn field_runs(text: &str, placeholder: &str) -> Vec<(std::ops::Range<usize>, FieldRun)> {
+    if text.is_empty() {
+        return vec![(0..placeholder.len(), FieldRun::Placeholder)];
+    }
+    match ApplicationSearchQuery::prefix_range(text) {
+        Some(range) => {
+            let mut runs = Vec::new();
+            if range.start > 0 {
+                runs.push((0..range.start, FieldRun::Text));
+            }
+            runs.push((range.clone(), FieldRun::Prefix));
+            if range.end < text.len() {
+                runs.push((range.end..text.len(), FieldRun::Text));
+            }
+            runs
+        }
+        None => vec![(0..text.len(), FieldRun::Text)],
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ApplicationSearchPreferences {
     pub favourites: BTreeSet<DesktopEntryId>,

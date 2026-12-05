@@ -26,6 +26,9 @@ pub struct AppStackSearchInput {
     design: ProductDesignContext,
     /// No border or fill: the host draws the field (the Deck's slot).
     bare: bool,
+    /// APPSTACK-UX-02 (01C, Q2): what the empty field says (the Deck's
+    /// field: « Search · @ for modes »).
+    placeholder: &'static str,
     /// Left and Right belong to the host's grid (DECK-01C).
     grid_arrows: bool,
 }
@@ -39,6 +42,7 @@ impl AppStackSearchInput {
             last_bounds: None,
             design: ProductDesignContext::default(),
             bare: false,
+            placeholder: "Search", // i18n
             grid_arrows: false,
         }
     }
@@ -53,6 +57,12 @@ impl AppStackSearchInput {
 
     pub fn set_design(&mut self, design: ProductDesignContext) {
         self.design = design;
+    }
+
+    /// APPSTACK-UX-02 (01C): the empty field's text (an English source,
+    /// translated when painted).
+    pub fn set_placeholder(&mut self, placeholder: &'static str) {
+        self.placeholder = placeholder;
     }
 
     pub fn set_bare(&mut self, bare: bool) {
@@ -308,29 +318,42 @@ impl Element for SearchTextElement {
         cx: &mut App,
     ) -> Self::PrepaintState {
         let input = self.input.read(cx);
+        let placeholder = gnos_i18n::t(input.placeholder);
         let display: SharedString = if input.text.text().is_empty() {
-            gnos_i18n::t("Search").into()
+            placeholder.into()
         } else {
             input.text.text().to_owned().into()
         };
-        let color = if input.text.text().is_empty() {
-            ProductPalette::text_muted()
-        } else {
-            ProductPalette::text_primary()
-        };
-
-        let run = TextRun {
-            len: display.len(),
-            font: window.text_style().font(),
-            color: color.into(),
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
+        // APPSTACK-UX-02 (01C): a recognised mode prefix (`@c `) in the
+        // primary colour, then the text; the placeholder muted.
+        let font = window.text_style().font();
+        let runs: Vec<TextRun> =
+            crate::product_application_search::field_runs(input.text.text(), placeholder)
+                .into_iter()
+                .map(|(range, kind)| TextRun {
+                    len: range.len(),
+                    font: font.clone(),
+                    color: match kind {
+                        crate::product_application_search::FieldRun::Prefix => {
+                            ProductPalette::accent()
+                        }
+                        crate::product_application_search::FieldRun::Text => {
+                            ProductPalette::text_primary()
+                        }
+                        crate::product_application_search::FieldRun::Placeholder => {
+                            ProductPalette::text_muted()
+                        }
+                    }
+                    .into(),
+                    background_color: None,
+                    underline: None,
+                    strikethrough: None,
+                })
+                .collect();
         let font_size = window.text_style().font_size.to_pixels(window.rem_size());
         let line = window
             .text_system()
-            .shape_line(display, font_size, &[run], None);
+            .shape_line(display, font_size, &runs, None);
         let cursor = if input.text.text().is_empty() {
             0
         } else {

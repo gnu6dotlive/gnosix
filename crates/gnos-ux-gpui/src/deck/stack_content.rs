@@ -19,7 +19,6 @@
 //! own origin.
 
 use super::stack::{AppRow, LaunchFrequency, TILE, TILE_GAP};
-use crate::product_application_search::ApplicationSearchMode;
 use blobin_ui_core::layout::Rect;
 
 /// A letter heading's height, and the gap under it.
@@ -27,27 +26,6 @@ pub const HEADING: f32 = 22.0;
 const HEADING_GAP: f32 = 4.0;
 /// Between two sections.
 const SECTION_GAP: f32 = 10.0;
-/// The tab strip and one chip line.
-pub const TABS_HEIGHT: f32 = 30.0;
-pub const CHIP_HEIGHT: f32 = 26.0;
-const CHIP_GAP: f32 = 6.0;
-const CHIP_PAD: f32 = 9.0;
-/// A label's advance at 12 px, estimated per character class: wide (m, w),
-/// narrow (i, l, t, f, r, j, I) and the rest.
-fn label_width(label: &str) -> f32 {
-    label
-        .chars()
-        .map(|c| match c {
-            'm' | 'w' | 'M' | 'W' => 10.0,
-            'i' | 'l' | 't' | 'f' | 'r' | 'j' | 'I' | ' ' => 4.0,
-            c if c.is_uppercase() => 8.0,
-            _ => 6.6,
-        })
-        .sum()
-}
-const TAB_PAD: f32 = 14.0;
-const TAB_GAP: f32 = 4.0;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AppCategory {
     Internet,
@@ -234,40 +212,6 @@ impl StackEmpty {
             Self::UnknownMode => "unknown_mode",
         }
     }
-}
-
-/// All, then every category that holds a row.
-pub fn tabs(rows: &[AppRow]) -> Vec<StackTab> {
-    let mut tabs = vec![StackTab::All];
-    for category in AppCategory::ALL {
-        if rows
-            .iter()
-            .any(|r| AppCategory::of(&r.categories) == category)
-        {
-            tabs.push(StackTab::Category(category));
-        }
-    }
-    tabs
-}
-
-/// The tab strip from `x`, each tab sized to its label, wrapping within
-/// `width`, line under line from `y`. Returns the rects and the height.
-pub fn tab_rects(tabs: &[StackTab], x: f32, y: f32, width: f32) -> (Vec<(StackTab, Rect)>, f32) {
-    let (mut at, mut line) = (x, 0.0_f32);
-    let rects = tabs
-        .iter()
-        .map(|tab| {
-            let w = label_width(tab.label()) + 2.0 * TAB_PAD;
-            if at > x && at + w > x + width {
-                at = x;
-                line += TABS_HEIGHT + TAB_GAP;
-            }
-            let rect = Rect::new(at, y + line, w, TABS_HEIGHT);
-            at += w + TAB_GAP;
-            (*tab, rect)
-        })
-        .collect();
-    (rects, line + TABS_HEIGHT)
 }
 
 /// One laid-out item of the content.
@@ -487,63 +431,6 @@ pub fn lay_out(
     layout
 }
 
-/// The chips (A03): each search mode by name, and the prefix that selects
-/// it (`None` for Name, the default).
-pub const CHIPS: [(ApplicationSearchMode, &str, Option<&str>); 9] = [
-    (ApplicationSearchMode::Name, "Name", None),
-    (ApplicationSearchMode::Categories, "Category", Some("@c ")),
-    (ApplicationSearchMode::Keywords, "Keywords", Some("@k ")),
-    (
-        ApplicationSearchMode::Description,
-        "Description",
-        Some("@d "),
-    ),
-    (ApplicationSearchMode::Exec, "Command", Some("@e ")),
-    (ApplicationSearchMode::TerminalOnly, "Terminal", Some("@t ")),
-    (ApplicationSearchMode::StartupClass, "Window", Some("@w ")),
-    (ApplicationSearchMode::GenericName, "Generic", Some("@g ")),
-    (ApplicationSearchMode::Id, "ID", Some("@i ")),
-];
-
-/// The chips laid out from `x`, wrapping within `width`, line under line
-/// from `y`. Returns each chip's mode, label and rect, and the height used.
-pub fn chip_rects(
-    x: f32,
-    y: f32,
-    width: f32,
-) -> (Vec<(ApplicationSearchMode, &'static str, Rect)>, f32) {
-    let mut out = Vec::new();
-    let (mut at, mut line) = (x, 0.0_f32);
-    for (mode, label, _) in CHIPS {
-        let w = label_width(label) + 2.0 * CHIP_PAD;
-        if at > x && at + w > x + width {
-            at = x;
-            line += CHIP_HEIGHT + CHIP_GAP;
-        }
-        out.push((mode, label, Rect::new(at, y + line, w, CHIP_HEIGHT)));
-        at += w + CHIP_GAP;
-    }
-    (out, line + CHIP_HEIGHT)
-}
-
-/// The text a chip makes of the field's `input`: its mode's prefix and the
-/// input without any former prefix.
-pub fn with_mode(input: &str, mode: ApplicationSearchMode) -> String {
-    let bare = CHIPS
-        .iter()
-        .filter_map(|(_, _, p)| *p)
-        .find_map(|p| input.strip_prefix(p))
-        .unwrap_or(input);
-    match CHIPS
-        .iter()
-        .find(|(m, _, _)| *m == mode)
-        .and_then(|(_, _, p)| *p)
-    {
-        Some(prefix) => format!("{prefix}{bare}"),
-        None => bare.to_owned(),
-    }
-}
-
 /// The characters of `name` the query matched (A02): each query character,
 /// in order, at its first case-insensitive occurrence after the previous
 /// one. Empty when the query does not match in order.
@@ -598,15 +485,22 @@ mod tests {
     }
 
     #[test]
-    fn categories_map_and_tabs_list_only_what_holds_an_application() {
+    fn categories_map_and_the_rail_lists_only_what_holds_an_application() {
         assert_eq!(AppCategory::of(&["Network".into()]), AppCategory::Internet);
         assert_eq!(
             AppCategory::of(&["GTK".into(), "Graphics".into()]),
             AppCategory::Graphics
         );
         assert_eq!(AppCategory::of(&[]), AppCategory::Other);
-        let tabs = tabs(&sample());
-        let labels: Vec<_> = tabs.iter().map(|t| t.label()).collect();
+        // APPSTACK-UX-02: the rail lists the catalogue's categories.
+        let catalogue: Vec<AppCategory> = sample()
+            .iter()
+            .map(|r| AppCategory::of(&r.categories))
+            .collect();
+        let labels: Vec<_> = rail_entries(&catalogue, None)
+            .iter()
+            .map(|e| e.scope.label())
+            .collect();
         assert_eq!(
             labels,
             [
@@ -619,12 +513,6 @@ mod tests {
                 "Other"
             ]
         );
-        let (rects, height) = tab_rects(&tabs, 10.0, 0.0, 2000.0);
-        assert!(rects.windows(2).all(|w| w[1].1.x > w[0].1.x + w[0].1.width));
-        assert_eq!(height, TABS_HEIGHT);
-        let (narrow, height) = tab_rects(&tabs, 10.0, 0.0, 300.0);
-        assert!(height > TABS_HEIGHT);
-        assert!(narrow.iter().all(|(_, r)| r.x + r.width <= 310.5));
     }
 
     #[test]
@@ -706,28 +594,6 @@ mod tests {
         assert_eq!(all.vertical(0, -1), 0);
         let last = all.tiles.len() - 1;
         assert_eq!(all.vertical(last, 1), last);
-    }
-
-    #[test]
-    fn chips_wrap_and_rewrite_the_mode_prefix() {
-        let (chips, height) = chip_rects(0.0, 0.0, 280.0);
-        assert_eq!(chips.len(), 9);
-        assert!(height > CHIP_HEIGHT, "nine chips wrap in 280 px");
-        let (_, height) = chip_rects(0.0, 0.0, 616.0);
-        assert_eq!(
-            height, CHIP_HEIGHT,
-            "nine chips on one line in a six-column AppStack"
-        );
-        assert!(chips.iter().all(|(_, _, r)| r.x + r.width <= 280.0 + 0.5));
-        assert_eq!(
-            with_mode("term", ApplicationSearchMode::TerminalOnly),
-            "@t term"
-        );
-        assert_eq!(
-            with_mode("@t term", ApplicationSearchMode::Keywords),
-            "@k term"
-        );
-        assert_eq!(with_mode("@k term", ApplicationSearchMode::Name), "term");
     }
 
     #[test]

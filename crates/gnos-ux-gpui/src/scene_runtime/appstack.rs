@@ -91,20 +91,32 @@ impl SceneHost {
             .map(|(label, r)| format!("{{{label} rect={}}}", rect(*r)))
             .collect::<Vec<_>>()
             .join(";");
-        let chips = frame
-            .chips
-            .iter()
-            .map(|(_, label, r, active)| {
-                format!(
-                    "{{{} rect={} active={active}}}",
-                    label.to_lowercase(),
-                    rect(*r)
-                )
+        // APPSTACK-UX-02 (01C): the proposal (letters only, never what
+        // was typed).
+        let modes = frame
+            .proposal
+            .as_ref()
+            .map(|p| {
+                p.rows
+                    .iter()
+                    .map(|m| {
+                        format!(
+                            "{{@{} rect={} current={}}}",
+                            m.mode.letter(),
+                            rect(m.rect),
+                            m.current
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(";")
             })
-            .collect::<Vec<_>>()
-            .join(";");
+            .unwrap_or_default();
+        let unknown = frame.proposal.as_ref().is_some_and(|p| p.unknown.is_some());
+        let intent = self.stack.intent().slug();
+        let mode = self.stack.mode().slug();
+        let prefix = self.stack.prefix_len();
         println!(
-            "GNOS_UX_APPSTACK state={state} open={} phase={:.3} envelope={} search={} rail_view={rail_view} rail_hidden={rail_hidden} grid={} columns={} empty={} empty_kind={empty_kind} feedback={} current={current} keys={} scope={} rail=[{rail}] chips=[{chips}] headings=[{headings}] tiles=[{tiles}]",
+            "GNOS_UX_APPSTACK state={state} open={} phase={:.3} envelope={} search={} rail_view={rail_view} rail_hidden={rail_hidden} grid={} columns={} empty={} empty_kind={empty_kind} feedback={} current={current} keys={} scope={} intent={intent} mode={mode} prefix={prefix} rail=[{rail}] modes=[{modes}] unknown={unknown} headings=[{headings}] tiles=[{tiles}]",
             self.stack.is_open(),
             frame.phase,
             rect(frame.envelope),
@@ -139,9 +151,12 @@ impl SceneHost {
             ("search".to_owned(), frame.control),
             ("grid".to_owned(), frame.grid),
         ];
-        // APPSTACK-UX-02: the rail is a part of its own.
+        // APPSTACK-UX-02: the rail and the proposal are parts of their own.
         if let Some(rail) = &frame.rail {
             parts.push(("rail".to_owned(), rail.view));
+        }
+        if let Some(proposal) = &frame.proposal {
+            parts.push(("modes".to_owned(), proposal.sheet));
         }
         parts.extend(
             folded
@@ -226,7 +241,18 @@ impl SceneHost {
     #[cfg(feature = "component-lab")]
     pub(super) fn refresh_stack_rows(&mut self, cx: &mut Context<Self>) -> bool {
         let text = self.appstack_search.read(cx).query().to_owned();
-        let query = crate::product_application_search::ApplicationSearchQuery::parse(&text);
+        // APPSTACK-UX-02 (01C): the field read once. `@…` being typed
+        // searches nothing new (the browse rows stay); an unknown mode
+        // searches nothing at all.
+        let intent = crate::deck::stack_modes::FieldIntent::of(&text);
+        let Some(query) = intent.search() else {
+            let proposal_before = self.stack.proposal().map(|(m, c)| (m.to_vec(), c));
+            let changed = self.stack.set_rows(Vec::new(), &text);
+            if self.stack.proposal().map(|(m, c)| (m.to_vec(), c)) != proposal_before {
+                self.report_stack("proposal");
+            }
+            return changed;
+        };
         let query_empty = query.text.is_empty();
         let content = self.product_runtime.installed_applications();
         let hits = crate::product_application_search::search_installed_applications(
@@ -269,7 +295,11 @@ impl SceneHost {
                 .iter()
                 .map(|c| crate::deck::stack_content::AppCategory::of(&c.categories)),
         );
+        let proposal_before = self.stack.proposal().map(|(m, c)| (m.to_vec(), c));
         let changed = self.stack.set_rows(ordered, &text) || catalogue;
+        if self.stack.proposal().map(|(m, c)| (m.to_vec(), c)) != proposal_before {
+            self.report_stack("proposal");
+        }
         self.report_stack_scope();
         changed
     }
@@ -311,20 +341,36 @@ impl SceneHost {
             closed,
             launch,
             drag,
-            mode,
+            edit,
+            refused,
             keys_moved,
             quiet,
         } = outcome;
-        // DECK-02 (A03): a chip sets the search's mode prefix.
-        if let Some(mode) = mode {
+        // APPSTACK-UX-02 (01C): a mode chosen in the proposal, or the `@…`
+        // token dropped, rewrites the field; a refusal writes nothing.
+        if let Some((field_edit, via)) = edit {
             let query = self.appstack_search.read(cx).query().to_owned();
-            let next = crate::deck::stack_content::with_mode(&query, mode);
+            let next = crate::deck::stack_modes::apply(&query, field_edit);
             self.appstack_search
                 .update(cx, |search, cx| search.set_query(next, cx));
             self.refresh_stack_rows(cx);
+            let (op, mode) = match field_edit {
+                crate::deck::stack_modes::FieldEdit::Mode(mode) => ("choose", mode.slug()),
+                crate::deck::stack_modes::FieldEdit::DropToken => ("drop", "-"),
+            };
+            println!(
+                "GNOS_UX_APPSTACK_MODE op={op} mode={mode} via={} reason=-",
+                via.slug()
+            );
             self.report_stack("mode");
             let handle = gpui::Focusable::focus_handle(self.appstack_search.read(cx), cx);
             window.focus(&handle, cx);
+        }
+        if let Some(refusal) = refused {
+            println!(
+                "GNOS_UX_APPSTACK_MODE op=refused mode=- via=enter reason={}",
+                refusal.slug()
+            );
         }
         if opened {
             self.refresh_product_runtime();

@@ -2870,11 +2870,7 @@ impl Render for SceneHost {
                         },
                     );
                     crate::deck::stack::fold_deck(&mut folded, &frame);
-                    self.report_stack_conflicts(
-                        &frame,
-                        &folded,
-                        (viewport.width, viewport.height),
-                    );
+                    self.report_stack_conflicts(&frame, &folded, (viewport.width, viewport.height));
                     shape = folded;
                 }
                 // BAR-01C: during a travel the solver lifts a bottom Dock clear
@@ -3266,6 +3262,9 @@ impl Render for SceneHost {
                 self.appstack_search.update(cx, |search, _| {
                     search.set_bare(true);
                     search.set_grid_arrows(true);
+                    // APPSTACK-UX-02 (01C, Q2): the modes are hidden; the field
+                    // says how to see them.
+                    search.set_placeholder("Search · @ for modes"); // i18n
                 });
                 // TOPO-01A: centred drawers sit between the frame's insets; a
                 // top Bar is where Settings extrudes from (T04). DECK-01C: the
