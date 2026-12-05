@@ -647,6 +647,10 @@ struct SceneHost {
     /// DICTATION-UX-02: the last `GNOS_UX_DICTATION_BUBBLE` receipt.
     #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
     dictation_bubble_reported: Option<String>,
+    /// DICTATION-LATENCY-01: whether this dictation's first painted
+    /// character was reported on this screen.
+    #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+    dictation_first_paint_reported: bool,
     product_epoch: u64,
     /// Stable focus handles for the interactive product controls, keyed by
     /// durable product identity so focus survives unrelated semantic
@@ -1826,6 +1830,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             dictation_bubble_last: None,
             #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
             dictation_bubble_reported: None,
+            #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+            dictation_first_paint_reported: false,
             product_epoch: 0,
             scene: None,
             frame: None,
@@ -5871,6 +5877,24 @@ impl Render for SceneHost {
                         view.text.len(),
                         view.tentative.len()
                     );
+                }
+                // DICTATION-LATENCY-01: when the first character is painted in
+                // this screen's bubble, from the moment the dictation went live.
+                {
+                    let pointer = crate::product_dictation_pointer::tracker().get();
+                    if !pointer.live {
+                        self.dictation_first_paint_reported = false;
+                    } else if !self.dictation_first_paint_reported
+                        && bubble_at.is_some()
+                        && !visible_text.is_empty()
+                    {
+                        self.dictation_first_paint_reported = true;
+                        println!(
+                            "GNOS_UX_DICTATION_PAINTED screen={} first_char_ms={}",
+                            self.runtime_output.as_ref().map_or("?", RuntimeId::as_str),
+                            pointer.started_at.map_or(0, |at| at.elapsed().as_millis())
+                        );
+                    }
                 }
                 let painted = crate::desktop_layer::dictation(
                     &view,

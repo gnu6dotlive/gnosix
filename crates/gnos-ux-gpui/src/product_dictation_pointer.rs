@@ -32,6 +32,8 @@ pub struct DictationPointer {
     pub at: Option<PointerOnOutput>,
     /// The screen the pointer was on when the dictation began.
     pub started_on: Option<String>,
+    /// DICTATION-LATENCY-01: when the shell saw the dictation become live.
+    pub started_at: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -108,9 +110,38 @@ fn run(tracker: PointerTracker) {
     let mut outputs = Vec::new();
     let mut outputs_read: Option<Instant> = None;
     let mut reported_failure = false;
+    // DICTATION-LATENCY-01: what was last published, as lengths only.
+    let mut published: Option<(&'static str, usize, usize)> = None;
     loop {
-        let live = registry.active_publisher().is_some();
+        let active = registry.active_publisher();
+        let live = active.is_some();
+        if let Some(snapshot) = &active {
+            let started = tracker.get().started_at.unwrap_or_else(Instant::now);
+            let seen = (
+                snapshot.state.as_str(),
+                snapshot.text.chars().count(),
+                snapshot.tentative.chars().count(),
+            );
+            if published != Some(seen) {
+                println!(
+                    "GNOS_UX_DICTATION_PUBLISHED t_ms={} state={} text_len={} tentative_len={} generation={}",
+                    started.elapsed().as_millis(),
+                    seen.0,
+                    seen.1,
+                    seen.2,
+                    snapshot.generation
+                );
+                published = Some(seen);
+            }
+        }
         if !live {
+            if published.take().is_some() {
+                let t = tracker
+                    .get()
+                    .started_at
+                    .map_or(0, |at| at.elapsed().as_millis());
+                println!("GNOS_UX_DICTATION_PUBLISHED t_ms={t} state=idle");
+            }
             tracker.set(DictationPointer::default());
             outputs_read = None;
             // At rest: wait for the next published change, read nothing.
@@ -123,6 +154,7 @@ fn run(tracker: PointerTracker) {
         if !next.live {
             next = DictationPointer {
                 live: true,
+                started_at: Some(Instant::now()),
                 ..DictationPointer::default()
             };
         }
