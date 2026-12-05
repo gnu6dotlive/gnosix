@@ -1,0 +1,283 @@
+//! DICTATION-UX-02: where the dictation bubble stands.
+//!
+//! Operator choices (2026-11-24, mock-ups `mockups/dictation-ux-02.html`):
+//! the default form is the **companion**, which follows the pointer with a
+//! slight delay; the **anchored** form offers two places, **on the
+//! microphone card** and **in a corner of the screen**; the bubble is shown
+//! on **the pointer's screen**.
+//!
+//! The rules every form keeps: one screen at a time; never outside the room
+//! the shell leaves free; it opens toward the inside of the screen (under a
+//! Deck at the top it grows downwards); it takes no click.
+//!
+//! Pure: from the choice, the pointer and the Deck, an anchor; the scene
+//! paints the bubble from it and moves it on its springs.
+
+/// The operator's choice (Settings › Dictée), stored as an index.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BubbleForm {
+    /// Beside the pointer, following it with a slight delay.
+    #[default]
+    Companion,
+    /// Out of the microphone's card in the Deck, toward the screen.
+    OnCard,
+    /// In the screen's corner away from the Deck, on the right.
+    Corner,
+}
+
+impl BubbleForm {
+    /// The labels of Settings, in index order.
+    pub const CHOICES: &'static [&'static str] = &[
+        "Companion, follows the pointer", // i18n
+        "On the microphone card",         // i18n
+        "Screen corner",                  // i18n
+    ];
+
+    pub fn from_index(index: u32) -> Self {
+        match index {
+            1 => Self::OnCard,
+            2 => Self::Corner,
+            _ => Self::Companion,
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Companion => "companion",
+            Self::OnCard => "card",
+            Self::Corner => "corner",
+        }
+    }
+}
+
+/// Space kept between the bubble and what it stands beside (the pointer's
+/// tip, the card, the screen's free edge).
+pub const BUBBLE_GAP: f32 = 12.0;
+
+/// What one screen's scene knows when it places the bubble.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BubbleInput {
+    pub form: BubbleForm,
+    /// The room the shell leaves free on this screen: left, top, right,
+    /// bottom edges, in this screen's coordinates.
+    pub free: (f32, f32, f32, f32),
+    /// The pointer on this screen, if it is on this screen now.
+    pub pointer: Option<(f32, f32)>,
+    /// Whether the dictation started with the pointer on this screen. An
+    /// anchored bubble stays where it opened; the companion goes with the
+    /// pointer.
+    pub started_here: bool,
+    /// The microphone's card in this screen's Deck, if it is pinned there.
+    pub card: Option<(f32, f32, f32, f32)>,
+    /// Whether the Deck stands at the top of this screen.
+    pub deck_on_top: bool,
+    /// The bubble's size at its current content.
+    pub size: (f32, f32),
+    /// Distance from the pointer's tip (companion).
+    pub pointer_gap: f32,
+}
+
+/// Where the bubble stands: its top-left corner, and the side it grows
+/// from (its content grows away from the edge it hangs from).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BubbleAnchor {
+    pub x: f32,
+    pub y: f32,
+    /// True when it hangs from its top edge and grows downwards.
+    pub grows_down: bool,
+}
+
+/// The anchor on this screen, or `None` when the bubble is not on this
+/// screen. An anchored bubble whose microphone card is not in this screen's
+/// Deck (unpinned, or the Deck hidden) stands in the corner instead.
+pub fn place(input: BubbleInput) -> Option<BubbleAnchor> {
+    let (left, top, right, bottom) = input.free;
+    let (w, h) = input.size;
+    let clamp_x = |x: f32| x.min(right - BUBBLE_GAP - w).max(left + BUBBLE_GAP);
+    let clamp_y = |y: f32| y.min(bottom - BUBBLE_GAP - h).max(top + BUBBLE_GAP);
+    let corner = || {
+        let x = right - BUBBLE_GAP - w;
+        if input.deck_on_top {
+            BubbleAnchor {
+                x: clamp_x(x),
+                y: clamp_y(bottom - BUBBLE_GAP - h),
+                grows_down: false,
+            }
+        } else {
+            BubbleAnchor {
+                x: clamp_x(x),
+                y: clamp_y(top + BUBBLE_GAP),
+                grows_down: true,
+            }
+        }
+    };
+    match input.form {
+        BubbleForm::Companion => {
+            let (px, py) = input.pointer?;
+            let gap = input.pointer_gap;
+            // Below and right of the tip; past an edge, the other side.
+            let x = if px + gap + w > right - BUBBLE_GAP {
+                px - gap - w
+            } else {
+                px + gap
+            };
+            let below = py + gap + h <= bottom - BUBBLE_GAP;
+            let y = if below { py + gap } else { py - gap - h };
+            Some(BubbleAnchor {
+                x: clamp_x(x),
+                y: clamp_y(y),
+                grows_down: below,
+            })
+        }
+        BubbleForm::OnCard | BubbleForm::Corner if !input.started_here => None,
+        BubbleForm::OnCard => {
+            let Some((cx, cy, cw, ch)) = input.card else {
+                return Some(corner());
+            };
+            let x = clamp_x(cx + cw / 2.0 - w / 2.0);
+            Some(if input.deck_on_top {
+                BubbleAnchor {
+                    x,
+                    y: (cy + ch + BUBBLE_GAP).max(top + BUBBLE_GAP),
+                    grows_down: true,
+                }
+            } else {
+                BubbleAnchor {
+                    x,
+                    y: (cy - BUBBLE_GAP - h).min(bottom - BUBBLE_GAP - h),
+                    grows_down: false,
+                }
+            })
+        }
+        BubbleForm::Corner => Some(corner()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// DP-2 as the operator has it: 1080×1920, Deck at the bottom.
+    fn input(form: BubbleForm) -> BubbleInput {
+        BubbleInput {
+            form,
+            free: (0.0, 0.0, 1080.0, 1830.0),
+            pointer: Some((400.0, 600.0)),
+            started_here: true,
+            card: Some((604.0, 1852.0, 48.0, 48.0)),
+            deck_on_top: false,
+            size: (320.0, 90.0),
+            pointer_gap: 20.0,
+        }
+    }
+
+    fn inside(a: BubbleAnchor, i: BubbleInput) -> bool {
+        let (l, t, r, b) = i.free;
+        a.x >= l && a.y >= t && a.x + i.size.0 <= r && a.y + i.size.1 <= b
+    }
+
+    #[test]
+    fn the_companion_stands_beside_the_tip_and_goes_round_the_edges() {
+        let i = input(BubbleForm::Companion);
+        let a = place(i).unwrap();
+        assert_eq!((a.x, a.y, a.grows_down), (420.0, 620.0, true));
+        // Near the right edge it passes to the left of the tip.
+        let i = BubbleInput {
+            pointer: Some((1000.0, 600.0)),
+            ..input(BubbleForm::Companion)
+        };
+        let a = place(i).unwrap();
+        assert_eq!(a.x, 1000.0 - 20.0 - 320.0);
+        // Near the bottom it goes above, and grows upwards.
+        let i = BubbleInput {
+            pointer: Some((400.0, 1800.0)),
+            ..input(BubbleForm::Companion)
+        };
+        let a = place(i).unwrap();
+        assert_eq!((a.y, a.grows_down), (1800.0 - 20.0 - 90.0, false));
+        assert!(inside(a, i));
+    }
+
+    #[test]
+    fn a_bubble_is_only_on_the_pointers_screen() {
+        // The companion goes with the pointer.
+        let away = BubbleInput {
+            pointer: None,
+            ..input(BubbleForm::Companion)
+        };
+        assert!(place(away).is_none());
+        // An anchored bubble stays on the screen where the dictation began,
+        // even when the pointer leaves it.
+        let anchored = BubbleInput {
+            pointer: None,
+            ..input(BubbleForm::OnCard)
+        };
+        assert!(place(anchored).is_some());
+        let elsewhere = BubbleInput {
+            started_here: false,
+            ..input(BubbleForm::Corner)
+        };
+        assert!(place(elsewhere).is_none());
+    }
+
+    #[test]
+    fn on_the_card_it_opens_toward_the_screen() {
+        // Deck at the bottom: centred on the card, above it and clear of
+        // the Deck's band (the free room ends at 1830), growing upwards.
+        let i = input(BubbleForm::OnCard);
+        let a = place(i).unwrap();
+        assert_eq!(
+            (a.x, a.y, a.grows_down),
+            (468.0, 1830.0 - 12.0 - 90.0, false)
+        );
+        // Deck at the top (the LG): below the card, growing downwards —
+        // never off the screen's top (consigne 11).
+        let i = BubbleInput {
+            free: (0.0, 90.0, 2560.0, 1440.0),
+            card: Some((1300.0, 20.0, 48.0, 48.0)),
+            deck_on_top: true,
+            ..input(BubbleForm::OnCard)
+        };
+        let a = place(i).unwrap();
+        assert!(a.grows_down);
+        assert!(a.y >= 90.0 + BUBBLE_GAP);
+        assert!(inside(a, i));
+    }
+
+    #[test]
+    fn without_its_card_an_anchored_bubble_takes_the_corner() {
+        let i = BubbleInput {
+            card: None,
+            ..input(BubbleForm::OnCard)
+        };
+        assert_eq!(place(i), place(input(BubbleForm::Corner)));
+        let a = place(input(BubbleForm::Corner)).unwrap();
+        assert_eq!(
+            (a.x, a.y, a.grows_down),
+            (1080.0 - 12.0 - 320.0, 12.0, true)
+        );
+        // Away from a Deck at the top: the bottom corner.
+        let i = BubbleInput {
+            deck_on_top: true,
+            ..input(BubbleForm::Corner)
+        };
+        let a = place(i).unwrap();
+        assert_eq!((a.y, a.grows_down), (1830.0 - 12.0 - 90.0, false));
+    }
+
+    #[test]
+    fn the_stored_choice_reads_back() {
+        for (i, form) in [
+            BubbleForm::Companion,
+            BubbleForm::OnCard,
+            BubbleForm::Corner,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(BubbleForm::from_index(i as u32), form);
+        }
+        assert_eq!(BubbleForm::from_index(99), BubbleForm::Companion);
+        assert_eq!(BubbleForm::CHOICES.len(), 3);
+    }
+}

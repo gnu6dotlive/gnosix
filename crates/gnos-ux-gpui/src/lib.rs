@@ -3,6 +3,8 @@
 #[cfg(feature = "component-lab")]
 pub mod attention;
 pub mod cursor;
+/// DICTATION-UX-02: where the dictation bubble stands.
+pub mod dictation_bubble;
 pub mod geometry_lab;
 #[cfg(feature = "qualification-surfaces")]
 pub mod hull_input_qualification;
@@ -34,6 +36,9 @@ pub mod product_controller;
 pub mod product_deck_reveal;
 pub mod product_design;
 pub mod product_diagnostics;
+/// DICTATION-UX-02: the pointer, on which screen, while a dictation runs.
+#[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+pub mod product_dictation_pointer;
 pub mod product_display_restore;
 pub mod product_focus;
 pub mod product_focus_coordinator;

@@ -9,6 +9,7 @@ pub mod activation_execution;
 pub mod caller_auth;
 pub mod keyboard_lock;
 mod observation_transport;
+pub mod pointer;
 #[cfg(feature = "r13-production-dbus")]
 pub mod production_dbus;
 #[cfg(feature = "r14-production-host")]
@@ -634,6 +635,20 @@ impl HyprctlLuaBackend {
                 })
             })
             .collect()
+    }
+}
+
+impl HyprctlLuaBackend {
+    /// DICTATION-UX-02: where the pointer is in the layout, read-only
+    /// (`j/cursorpos`). Read only while a consumer needs it (a dictation in
+    /// progress); nothing reads it at rest.
+    pub fn observe_pointer(&self) -> Result<pointer::LayoutPoint, BackendError> {
+        let reply = observation_transport::read_observation(
+            &self.instance_signature,
+            observation_transport::ReadQuery::CursorPosition,
+        )
+        .map_err(|_| BackendError::Transport)?;
+        pointer::LayoutPoint::parse(&reply)
     }
 }
 

@@ -634,6 +634,19 @@ struct SceneHost {
     /// DICTATION-01: when the motion was last stepped.
     #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
     dictation_previous: Option<Instant>,
+    /// DICTATION-UX-02: the bubble's place on this screen, followed on two
+    /// springs (the companion's slight delay); `None` while it is not here.
+    #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+    dictation_bubble_follow: Option<(
+        gnos_ux_surface::grammar::Follow,
+        gnos_ux_surface::grammar::Follow,
+    )>,
+    /// DICTATION-UX-02: the last place, kept while the bubble retracts.
+    #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+    dictation_bubble_last: Option<crate::desktop_layer::DictationBubbleAt>,
+    /// DICTATION-UX-02: the last `GNOS_UX_DICTATION_BUBBLE` receipt.
+    #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+    dictation_bubble_reported: Option<String>,
     product_epoch: u64,
     /// Stable focus handles for the interactive product controls, keyed by
     /// durable product identity so focus survives unrelated semantic
@@ -1388,6 +1401,21 @@ connectivity={} checked={} overlay={} scene_output={}",
             .detach();
         }
 
+        // DICTATION-UX-02: the pointer moves the companion; the tracker
+        // publishes only while a dictation is live.
+        #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+        {
+            let mut moves = crate::product_dictation_pointer::tracker().subscribe();
+            cx.spawn(async move |this, cx| {
+                while moves.next().await.is_some() {
+                    if this.update(cx, |_view, cx| cx.notify()).is_err() {
+                        break;
+                    }
+                }
+            })
+            .detach();
+        }
+
         // DICTATION-01: the element's motion is only visible if the scene
         // redraws while it moves. The scene redraws when the state changes,
         // which is once a second — the followers would jump instead of moving.
@@ -1792,6 +1820,12 @@ connectivity={} checked={} overlay={} scene_output={}",
             dictation_motion: Default::default(),
             #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
             dictation_previous: None,
+            #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+            dictation_bubble_follow: None,
+            #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+            dictation_bubble_last: None,
+            #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+            dictation_bubble_reported: None,
             product_epoch: 0,
             scene: None,
             frame: None,
@@ -5722,6 +5756,96 @@ impl Render for SceneHost {
                 };
                 let rect = element.patch;
                 self.dictation_surface = None;
+                // DICTATION-UX-02: the bubble's place on this screen, from the
+                // operator's choice, the pointer (only while a dictation is
+                // live) and this screen's Deck.
+                let bubble_at = {
+                    use crate::dictation_bubble::{BubbleForm, BubbleInput, place};
+                    let pointer = crate::product_dictation_pointer::tracker().get();
+                    let here_owned = self
+                        .runtime_output
+                        .as_ref()
+                        .map(|id| id.as_str().to_owned());
+                    let here = here_owned.as_deref();
+                    let form =
+                        BubbleForm::from_index(crate::surface_prefs::advanced("dictation_bubble"));
+                    let input = BubbleInput {
+                        form,
+                        free: (left, top, viewport.width - right, viewport.height - bottom),
+                        pointer: pointer
+                            .at
+                            .as_ref()
+                            .filter(|at| Some(at.output.as_str()) == here)
+                            .map(|at| (at.x, at.y)),
+                        started_here: pointer.started_on.is_some()
+                            && pointer.started_on.as_deref() == here,
+                        card: deck_slot.map(|r| (r.x, r.y, r.width, r.height)),
+                        deck_on_top: self.deck_edge() == crate::rail_topology::RailSide::Top,
+                        size: (crate::desktop_layer::DICTATION_SURFACE_WIDTH, target_height),
+                        pointer_gap: crate::surface_prefs::advanced("dictation_companion_gap_px")
+                            as f32,
+                    };
+                    let anchor = if pointer.live { place(input) } else { None };
+                    match anchor {
+                        Some(anchor) => {
+                            // The companion follows with a slight delay; an
+                            // anchored bubble, or one that has just come to this
+                            // screen, stands where it is placed.
+                            let (mut fx, mut fy) = match self.dictation_bubble_follow {
+                                Some(follow) if form == BubbleForm::Companion => follow,
+                                _ => (
+                                    gnos_ux_surface::grammar::Follow::at(anchor.x),
+                                    gnos_ux_surface::grammar::Follow::at(anchor.y),
+                                ),
+                            };
+                            let a = fx.step_at_tempo(anchor.x, 0.7, dt, mode, 0.5);
+                            let b = fy.step_at_tempo(anchor.y, 0.7, dt, mode, 0.5);
+                            if a || b {
+                                self.start_motion_driver(cx);
+                            }
+                            self.dictation_bubble_follow = Some((fx, fy));
+                            let at = crate::desktop_layer::DictationBubbleAt {
+                                x: fx.value,
+                                edge: if anchor.grows_down {
+                                    fy.value
+                                } else {
+                                    fy.value + target_height
+                                },
+                                grows_down: anchor.grows_down,
+                            };
+                            self.dictation_bubble_last = Some(at);
+                            let receipt = format!(
+                                "form={} screen={} grows={}",
+                                form.as_str(),
+                                here.unwrap_or("?"),
+                                if anchor.grows_down { "down" } else { "up" }
+                            );
+                            if self.dictation_bubble_reported.as_deref() != Some(receipt.as_str()) {
+                                println!("GNOS_UX_DICTATION_BUBBLE {receipt}");
+                                self.dictation_bubble_reported = Some(receipt);
+                            }
+                            Some(at)
+                        }
+                        None => {
+                            self.dictation_bubble_follow = None;
+                            if self.dictation_bubble_reported.take().is_some() {
+                                println!(
+                                    "GNOS_UX_DICTATION_BUBBLE form={} screen={} grows=none",
+                                    form.as_str(),
+                                    here.unwrap_or("?")
+                                );
+                            }
+                            // Retracting at the end of a dictation, where it was;
+                            // gone at once from a screen the pointer left.
+                            if !pointer.live && self.dictation_motion.extrusion.phase() > 0.0 {
+                                self.dictation_bubble_last
+                            } else {
+                                self.dictation_bubble_last = None;
+                                None
+                            }
+                        }
+                    }
+                };
                 let radius = gnos_ux_surface::grammar::ResponsiveRadiusToken::candidate_default()
                     .resolve(
                         gnos_ux_surface::grammar::SurfaceViewport::try_new(free.0, free.1)
@@ -5756,6 +5880,7 @@ impl Render for SceneHost {
                     self.dictation_motion,
                     visible_text,
                     !on_deck,
+                    bubble_at,
                 );
                 if on_deck {
                     Some(painted.into_any_element())
