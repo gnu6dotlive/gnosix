@@ -647,7 +647,9 @@ fn parse_outputs(session: &str, value: &Value) -> Result<OutputParse, SemanticOb
         if active_id != 0 {
             visible_workspace_ids.insert(active_id);
         }
-        let special_id = nested_i64(monitor, "specialWorkspace", "id")?;
+        // Hyprland 0.57 omits `id` when no special workspace is open
+        // (`{"address":"","type":"","name":""}`); absence means none, like id 0.
+        let special_id = optional_nested_i64(monitor, "specialWorkspace", "id")?.unwrap_or(0);
         if special_id != 0 {
             visible_workspace_ids.insert(special_id);
         }
@@ -1607,6 +1609,39 @@ mod tests {
             ),
             Err(SemanticObservationError::UnknownWorkspace)
         ));
+    }
+
+    #[test]
+    fn hyprland_057_monitor_without_special_workspace_id_is_admitted() {
+        // Shape emitted by Hyprland 0.57.0 for a monitor with no special workspace.
+        let mut values = fixture();
+        values[0][0]["activeWorkspace"] =
+            json!({"address": "1", "id": 1, "type": "normal", "name": "1"});
+        values[0][0]["specialWorkspace"] = json!({"address": "", "type": "", "name": ""});
+        let candidate = build_candidate(
+            "session-a",
+            &values[0],
+            &values[1],
+            &values[2],
+            &values[3],
+            &values[4],
+            &values[5],
+        )
+        .expect("0.57 monitor shape");
+
+        assert_eq!(candidate.outputs.len(), 1);
+        assert_eq!(
+            candidate.workspaces[0].visibility,
+            WorkspaceVisibility::Visible
+        );
+        assert_eq!(
+            candidate
+                .surfaces
+                .iter()
+                .filter(|surface| surface.role == DesktopSurfaceRole::Application)
+                .count(),
+            2
+        );
     }
 
     #[test]
