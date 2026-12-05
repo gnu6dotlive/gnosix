@@ -5654,11 +5654,22 @@ impl Render for SceneHost {
                     .chars()
                     .take(self.dictation_motion.reveal.value.max(0.0) as usize)
                     .collect();
+                // DICTATION-UX-03: measured at the width the text has between
+                // the bubble's insets.
+                let bubble_radius =
+                    gnos_ux_surface::grammar::ResponsiveRadiusToken::candidate_default()
+                        .resolve(
+                            gnos_ux_surface::grammar::SurfaceViewport::try_new(free.0, free.1)
+                                .unwrap_or(gnos_ux_surface::grammar::SurfaceViewport::unit()),
+                        )
+                        .unwrap_or(12.0);
+                let inset =
+                    crate::dictation_bubble::content_inset(bubble_radius, 2.0 * bubble_radius);
                 let written_lines = <crate::notification_view::WindowTextMeasure<'_> as crate::notification_toasts::TextMeasure>::lines(
                     &mut measure,
                     &written,
                     14.0,
-                    crate::desktop_layer::DICTATION_SURFACE_WIDTH - 24.0,
+                    crate::desktop_layer::DICTATION_SURFACE_WIDTH - 2.0 * inset,
                 );
                 let target_height = (crate::desktop_layer::DICTATION_HEADER_HEIGHT
                     + crate::desktop_layer::DICTATION_SURFACE_CHROME
@@ -5683,16 +5694,32 @@ impl Render for SceneHost {
                 motion
                     .height
                     .step_at_tempo(target_height, 0.55, dt, mode, 0.5);
-                motion
-                    .reveal
-                    .step_at_tempo(text.chars().count() as f32, 0.3, dt, mode, 0.5);
+                // DICTATION-UX-03: a steady typewriter that speeds up with the
+                // backlog (a spring toward each published length came in jerks).
+                let target_chars = text.chars().count() as f32;
+                motion.reveal =
+                    gnos_ux_surface::grammar::Follow::at(crate::dictation_bubble::typewriter_step(
+                        motion.reveal.value,
+                        target_chars,
+                        dt,
+                        mode == gnos_ux_surface::grammar::TemporalResponseMode::Instant,
+                    ));
+                let reduced = mode == gnos_ux_surface::grammar::TemporalResponseMode::Instant;
+                // The listening dot breathes while the bubble is out: the frames
+                // it needs are the focused feedback of a live dictation, not rest.
+                let breathing = view.recording && !reduced && motion.extrusion.phase() > 0.0;
                 let moving = motion.extrusion.needs_frame()
                     || !motion.height.is_settled(target_height, 0.5)
-                    || !motion.reveal.is_settled(text.chars().count() as f32, 0.5);
+                    || motion.reveal.value < target_chars
+                    || breathing;
                 self.dictation_motion = motion;
                 if moving {
                     self.start_motion_driver(cx);
                 }
+                let pulse = crate::dictation_bubble::pulse(
+                    dictation_epoch().elapsed().as_secs_f32(),
+                    reduced,
+                );
                 // The typewriter: the characters appear as the model writes
                 // them, and the surface grows with what has been written.
                 let visible_text: String = text
@@ -5914,6 +5941,7 @@ impl Render for SceneHost {
                     visible_text,
                     !on_deck,
                     bubble_at,
+                    pulse,
                 );
                 if on_deck {
                     Some(painted.into_any_element())
@@ -7193,6 +7221,13 @@ pub fn run_scene() -> i32 {
     }
 
     i32::from(exit_code.load(Ordering::Acquire))
+}
+
+/// DICTATION-UX-03: the clock the listening dot breathes on.
+#[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+fn dictation_epoch() -> Instant {
+    static EPOCH: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    *EPOCH.get_or_init(Instant::now)
 }
 
 #[cfg(test)]

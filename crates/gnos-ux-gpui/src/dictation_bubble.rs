@@ -177,6 +177,69 @@ pub fn place(input: BubbleInput) -> Option<BubbleAnchor> {
     }
 }
 
+// DICTATION-UX-03 (operator review, 2026-11-24): the bubble's execution.
+
+/// The horizontal inset of content in a rounded surface: the dot and the
+/// timer sat against the pill's rounded ends (12 px inside a 32 px radius).
+/// Concentric rule (an inner element's radius is the outer radius minus the
+/// inset): five eighths of the effective radius, at least 16 px — 20 px for
+/// the 64 px pill.
+pub fn content_inset(radius: f32, height: f32) -> f32 {
+    let effective = radius.min(height / 2.0).max(0.0);
+    (effective * 0.625).max(16.0)
+}
+
+/// The typewriter's slowest pace, and how soon it catches up on what is
+/// waiting: Handy publishes about once a second, and a spring toward each
+/// new length started fast and ended slow — the text came in jerks. A
+/// steady pace that speeds up with the backlog keeps it flowing.
+pub const TYPE_MIN_CPS: f32 = 45.0;
+pub const TYPE_CATCH_UP_S: f32 = 0.35;
+
+/// The characters shown after `dt` seconds, toward `target`. A shorter
+/// target (Handy replacing its text) is shown at once; so is everything
+/// under reduced motion.
+pub fn typewriter_step(shown: f32, target: f32, dt: f32, instant: bool) -> f32 {
+    if instant || !shown.is_finite() || target <= shown {
+        return target;
+    }
+    let backlog = target - shown;
+    let rate = TYPE_MIN_CPS.max(backlog / TYPE_CATCH_UP_S);
+    (shown + rate * dt.max(0.0)).min(target)
+}
+
+/// The listening dot's breath: one cycle every 1.4 s between full and 55 %
+/// opacity; steady under reduced motion.
+pub const PULSE_PERIOD_S: f32 = 1.4;
+
+pub fn pulse(seconds: f32, reduced: bool) -> f32 {
+    if reduced || !seconds.is_finite() {
+        return 1.0;
+    }
+    let phase = (seconds / PULSE_PERIOD_S).fract();
+    let wave = 0.5 + 0.5 * (std::f32::consts::TAU * phase).cos();
+    0.55 + 0.45 * wave
+}
+
+/// Sequenced entry and exit: each part of the bubble appears over its own
+/// span of the surface's opening, after the surface itself — the header,
+/// then the timer, then the text — and leaves in the reverse order as the
+/// surface closes. Returns the part's opacity.
+pub fn stagger(openness: f32, start: f32, span: f32) -> f32 {
+    if span <= 0.0 {
+        return if openness >= start { 1.0 } else { 0.0 };
+    }
+    ((openness - start) / span).clamp(0.0, 1.0)
+}
+
+/// The parts' spans of the opening: the header, the timer, the text.
+pub const HEADER_SPAN: (f32, f32) = (0.15, 0.5);
+pub const TIMER_SPAN: (f32, f32) = (0.3, 0.5);
+pub const TEXT_SPAN: (f32, f32) = (0.45, 0.55);
+
+/// How many of the last characters shown are still fading in.
+pub const FADING_TAIL: usize = 3;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -335,5 +398,67 @@ mod tests {
             ..input(BubbleForm::Companion)
         };
         assert!(place(high).unwrap().grows_down);
+    }
+
+    #[test]
+    fn content_stands_clear_of_the_rounded_ends() {
+        // The operator's bubble: 64 px tall, ends fully round.
+        assert_eq!(content_inset(32.0, 64.0), 20.0);
+        // A radius larger than half the height is half the height.
+        assert_eq!(content_inset(80.0, 64.0), 20.0);
+        // A small radius keeps a 16 px floor.
+        assert_eq!(content_inset(8.0, 64.0), 16.0);
+    }
+
+    #[test]
+    fn the_typewriter_flows_and_catches_up_without_stalling() {
+        // A small backlog runs at the steady pace.
+        let shown = typewriter_step(0.0, 10.0, 0.1, false);
+        assert!((shown - 4.5).abs() < 1e-4);
+        // A large backlog is caught up in about TYPE_CATCH_UP_S.
+        let mut shown = 0.0;
+        let mut t = 0.0;
+        while shown < 200.0 {
+            shown = typewriter_step(shown, 200.0, 1.0 / 144.0, false);
+            t += 1.0 / 144.0;
+            assert!(t < 2.0, "never stalls");
+        }
+        assert!(t < 1.5, "caught up in {t}s");
+        // Never past the target; a shorter target is taken at once.
+        assert_eq!(typewriter_step(9.9, 10.0, 1.0, false), 10.0);
+        assert_eq!(typewriter_step(50.0, 7.0, 0.01, false), 7.0);
+        assert_eq!(typewriter_step(0.0, 120.0, 0.0, true), 120.0);
+    }
+
+    #[test]
+    fn the_dot_breathes_and_holds_still_under_reduced_motion() {
+        assert!((pulse(0.0, false) - 1.0).abs() < 1e-5);
+        assert!((pulse(PULSE_PERIOD_S / 2.0, false) - 0.55).abs() < 1e-4);
+        for i in 0..100 {
+            let v = pulse(i as f32 * 0.037, false);
+            assert!((0.55 - 1e-4..=1.0 + 1e-4).contains(&v));
+        }
+        assert_eq!(pulse(0.7, true), 1.0);
+    }
+
+    #[test]
+    fn the_parts_enter_in_order_and_leave_in_reverse() {
+        let at = |o: f32| {
+            (
+                stagger(o, HEADER_SPAN.0, HEADER_SPAN.1),
+                stagger(o, TIMER_SPAN.0, TIMER_SPAN.1),
+                stagger(o, TEXT_SPAN.0, TEXT_SPAN.1),
+            )
+        };
+        // Closed: nothing; open: everything.
+        assert_eq!(at(0.0), (0.0, 0.0, 0.0));
+        assert_eq!(at(1.0), (1.0, 1.0, 1.0));
+        // Opening, each part is ahead of the next; closing retraces the
+        // same values, so the text leaves first and the header last.
+        for o in [0.2_f32, 0.4, 0.6, 0.8] {
+            let (h, m, x) = at(o);
+            assert!(h >= m && m >= x, "at {o}: {h} {m} {x}");
+        }
+        assert!(at(0.3).0 > 0.0 && at(0.3).2 == 0.0);
     }
 }

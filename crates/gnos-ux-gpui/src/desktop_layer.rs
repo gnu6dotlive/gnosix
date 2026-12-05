@@ -258,6 +258,8 @@ pub fn dictation(
     visible_text: String,
     with_patch: bool,
     bubble: Option<DictationBubbleAt>,
+    // DICTATION-UX-03: the listening dot's breath (1.0: steady).
+    pulse: f32,
 ) -> gpui::Div {
     let (x, y, w, h) = rect;
     let patch = div()
@@ -281,7 +283,14 @@ pub fn dictation(
             },
         )));
     let surface = bubble.map(|at| {
+        use crate::dictation_bubble::{HEADER_SPAN, TEXT_SPAN, TIMER_SPAN, stagger};
         let openness = motion.extrusion.phase().clamp(0.0, 1.0);
+        // DICTATION-UX-03: content clear of the rounded ends, and each part
+        // entering after the surface (and leaving before it) in turn.
+        let inset = crate::dictation_bubble::content_inset(radius, 2.0 * radius);
+        let header_in = stagger(openness, HEADER_SPAN.0, HEADER_SPAN.1);
+        let timer_in = stagger(openness, TIMER_SPAN.0, TIMER_SPAN.1);
+        let text_in = stagger(openness, TEXT_SPAN.0, TEXT_SPAN.1);
         let height = motion.height.value.max(0.0) * openness;
         let state_label = if view.recording {
             "En écoute"
@@ -303,19 +312,20 @@ pub fn dictation(
                     .w(px(8.0))
                     .h(px(8.0))
                     .rounded(px(4.0))
-                    .bg(rgba(COLOR_PRIMARY)),
+                    .bg(rgba(COLOR_PRIMARY))
+                    .opacity(header_in * if view.recording { pulse } else { 1.0 }),
             )
-            .child(crate::product_design::text(
+            .child(div().opacity(header_in).child(crate::product_design::text(
                 state_label,
                 crate::product_design::ProductTextStyle::Label,
                 crate::product_design::ProductDesignContext::default(),
-            ))
+            )))
             .child(div().flex_1())
-            .child(crate::product_design::text(
+            .child(div().opacity(timer_in).child(crate::product_design::text(
                 elapsed,
                 crate::product_design::ProductTextStyle::Caption,
                 crate::product_design::ProductDesignContext::default(),
-            ));
+            )));
         // The text keeps its last lines in view: it is laid out from the
         // bottom of its box, and what does not fit leaves by the top.
         let body = div()
@@ -331,15 +341,15 @@ pub fn dictation(
                         .flex()
                         .items_end()
                         .gap(px(6.0))
+                        .opacity(text_in)
                         .child(
                             div()
                                 .min_w_0()
-                                .max_w(px(DICTATION_SURFACE_WIDTH - DICTATION_SURFACE_PADDING))
-                                .child(crate::product_design::text(
-                                    visible_text.clone(),
-                                    crate::product_design::ProductTextStyle::Body,
-                                    crate::product_design::ProductDesignContext::default(),
-                                )),
+                                .max_w(px(DICTATION_SURFACE_WIDTH - 2.0 * inset))
+                                .text_size(px(14.0))
+                                .line_height(px(18.0))
+                                .text_color(rgba(COLOR_ON_SURFACE))
+                                .child(fading_tail(&visible_text)),
                         )
                         .child(
                             div()
@@ -366,7 +376,7 @@ pub fn dictation(
             .flex()
             .flex_col()
             .gap(px(4.0))
-            .px(px(12.0))
+            .px(px(inset))
             .py(px(8.0))
             .opacity(openness)
             .child(header)
@@ -382,6 +392,31 @@ pub fn dictation(
         .size_full()
         .when(with_patch, |wrapper| wrapper.child(patch))
         .children(surface)
+}
+
+/// DICTATION-UX-03: the live text, its last characters still fading in.
+fn fading_tail(text: &str) -> gpui::StyledText {
+    let tail = crate::dictation_bubble::FADING_TAIL;
+    let starts: Vec<usize> = text.char_indices().map(|(i, _)| i).collect();
+    let mut highlights = Vec::new();
+    // The newest character the most transparent, the oldest of the tail
+    // nearly opaque.
+    for (k, &start) in starts.iter().rev().take(tail).enumerate() {
+        let end = text[start..]
+            .chars()
+            .next()
+            .map_or(start, |c| start + c.len_utf8());
+        let fade = 0.6 * (tail - k) as f32 / tail as f32;
+        highlights.push((
+            start..end,
+            gpui::HighlightStyle {
+                fade_out: Some(fade),
+                ..Default::default()
+            },
+        ));
+    }
+    highlights.sort_by_key(|(range, _)| range.start);
+    gpui::StyledText::new(text.to_owned()).with_highlights(highlights)
 }
 
 /// DICTATION-UX-02: where the bubble hangs on this screen.
