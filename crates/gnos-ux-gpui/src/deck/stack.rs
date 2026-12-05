@@ -498,11 +498,14 @@ impl StackHost {
         if !self.tabs.contains(&self.tab) {
             self.tab = StackTab::All;
         }
+        // APPSTACK-UX-02 (01A): the scoped search lands with the rail
+        // (01B); until then a search is laid out in All, as before.
+        let searching = self.searching();
         self.layout = lay_out(
             &self.rows,
             &self.frequency,
-            self.tab,
-            self.searching(),
+            if searching { StackTab::All } else { self.tab },
+            searching,
             g.columns(),
         );
         let n = self.layout.tiles.len();

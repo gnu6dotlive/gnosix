@@ -88,6 +88,21 @@ impl AppCategory {
         }
     }
 
+    /// A fixed ASCII slug for receipts, whatever the language (F1).
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Internet => "internet",
+            Self::Office => "office",
+            Self::Graphics => "graphics",
+            Self::Media => "media",
+            Self::Development => "development",
+            Self::Games => "games",
+            Self::System => "system",
+            Self::Utilities => "utilities",
+            Self::Other => "other",
+        }
+    }
+
     /// The first of an entry's freedesktop categories that names one.
     pub fn of(categories: &[String]) -> Self {
         categories
@@ -131,8 +146,93 @@ impl StackTab {
         }
     }
 
-    pub fn slug(self) -> String {
-        self.label().to_lowercase()
+    /// A fixed ASCII slug for receipts, whatever the language (F1: the
+    /// translated label's lowercase used to stand here).
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Category(c) => c.slug(),
+        }
+    }
+
+    /// Every scope, All first, in the catalogue's order.
+    pub const SCOPES: [StackTab; 10] = [
+        StackTab::All,
+        StackTab::Category(AppCategory::Internet),
+        StackTab::Category(AppCategory::Office),
+        StackTab::Category(AppCategory::Graphics),
+        StackTab::Category(AppCategory::Media),
+        StackTab::Category(AppCategory::Development),
+        StackTab::Category(AppCategory::Games),
+        StackTab::Category(AppCategory::System),
+        StackTab::Category(AppCategory::Utilities),
+        StackTab::Category(AppCategory::Other),
+    ];
+
+    /// This scope's place in `SCOPES`.
+    pub fn index(self) -> usize {
+        Self::SCOPES.iter().position(|s| *s == self).unwrap_or(0)
+    }
+}
+
+/// APPSTACK-UX-02 (01A): one entry of the AppStack's rail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RailEntry {
+    pub scope: StackTab,
+    /// The results in this scope while searching; none while browsing.
+    pub count: Option<usize>,
+    /// An entry with no result while searching cannot be chosen.
+    pub enabled: bool,
+}
+
+/// All, then the catalogue's categories in their order; while searching
+/// (`results`), each with its count of results.
+pub fn rail_entries(catalogue: &[AppCategory], results: Option<&[AppRow]>) -> Vec<RailEntry> {
+    let scopes = std::iter::once(StackTab::All).chain(
+        AppCategory::ALL
+            .into_iter()
+            .filter(|c| catalogue.contains(c))
+            .map(StackTab::Category),
+    );
+    scopes
+        .map(|scope| {
+            let count = results.map(|rows| match scope {
+                StackTab::All => rows.len(),
+                StackTab::Category(c) => rows
+                    .iter()
+                    .filter(|r| AppCategory::of(&r.categories) == c)
+                    .count(),
+            });
+            RailEntry {
+                scope,
+                count,
+                enabled: scope == StackTab::All || count.is_none_or(|n| n > 0),
+            }
+        })
+        .collect()
+}
+
+/// APPSTACK-UX-02 (01A): why the AppStack shows no tile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StackEmpty {
+    /// The catalogue holds no application.
+    NoApplications,
+    /// The query matched nothing.
+    NoResults,
+    /// The query matched nothing in the chosen category.
+    NoResultsIn(AppCategory),
+    /// `@` and a token that names no mode: nothing is searched.
+    UnknownMode,
+}
+
+impl StackEmpty {
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::NoApplications => "no_applications",
+            Self::NoResults => "no_results",
+            Self::NoResultsIn(_) => "no_results_in",
+            Self::UnknownMode => "unknown_mode",
+        }
     }
 }
 
@@ -283,8 +383,16 @@ pub fn lay_out(
     };
     if searching {
         // A02: the search's own order, as many columns as results.
-        let indices: Vec<usize> = (0..rows.len()).collect();
-        let cols = columns.min(rows.len()).max(1);
+        // APPSTACK-UX-02 (01A): a scope other than All keeps its category's
+        // results, still in the search's order.
+        let indices: Vec<usize> = (0..rows.len())
+            .filter(|&i| match tab {
+                StackTab::All => true,
+                StackTab::Category(c) => AppCategory::of(&rows[i].categories) == c,
+            })
+            .collect();
+        let rows_len = indices.len();
+        let cols = columns.min(rows_len).max(1);
         layout.columns = cols;
         place_tiles(&mut layout, &indices, &mut y, cols);
         layout.height = y.max(0.0);
@@ -628,5 +736,104 @@ mod tests {
         assert_eq!(marked("Firefox", "ffx"), vec![0, 4, 6]);
         assert!(marked("Files", "xf").is_empty());
         assert!(marked("Files", "").is_empty());
+    }
+
+    #[test]
+    fn slugs_are_fixed_ascii_whatever_the_language() {
+        let slugs: Vec<&str> = StackTab::SCOPES.iter().map(|s| s.slug()).collect();
+        assert_eq!(
+            slugs.join(" "),
+            "all internet office graphics media development games system utilities other"
+        );
+        assert!(
+            slugs
+                .iter()
+                .all(|s| s.bytes().all(|b| b.is_ascii_lowercase()))
+        );
+        for (i, scope) in StackTab::SCOPES.iter().enumerate() {
+            assert_eq!(scope.index(), i);
+        }
+    }
+
+    #[test]
+    fn the_rail_lists_all_then_the_catalogue_s_categories_in_order() {
+        use AppCategory::*;
+        let entries = rail_entries(&[System, Internet, Graphics, Internet], None);
+        let scopes: Vec<&str> = entries.iter().map(|e| e.scope.slug()).collect();
+        assert_eq!(scopes, ["all", "internet", "graphics", "system"]);
+        assert!(entries.iter().all(|e| e.count.is_none() && e.enabled));
+        let alone = rail_entries(&[], None);
+        assert_eq!(alone.len(), 1);
+        assert_eq!(alone[0].scope, StackTab::All);
+    }
+
+    #[test]
+    fn during_a_query_the_rail_counts_results_and_dims_empty_entries() {
+        use AppCategory::*;
+        let results = [
+            row("a", "A", &["Network"]),
+            row("b", "B", &["Network"]),
+            row("c", "C", &["System"]),
+        ];
+        let entries = rail_entries(&[Internet, Graphics, System], Some(&results));
+        let seen: Vec<(&str, Option<usize>, bool)> = entries
+            .iter()
+            .map(|e| (e.scope.slug(), e.count, e.enabled))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("all", Some(3), true),
+                ("internet", Some(2), true),
+                ("graphics", Some(0), false),
+                ("system", Some(1), true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_search_narrowed_to_a_category_keeps_its_results_in_search_order() {
+        let rows = [
+            row("b", "B", &["Network"]),
+            row("a", "A", &["Graphics"]),
+            row("c", "C", &["Network"]),
+        ];
+        let frequency = LaunchFrequency::default();
+        let internet = lay_out(
+            &rows,
+            &frequency,
+            StackTab::Category(AppCategory::Internet),
+            true,
+            6,
+        );
+        let tiles: Vec<usize> = internet
+            .tiles
+            .iter()
+            .filter_map(|&i| match &internet.items[i] {
+                Laid::Tile { row, .. } => Some(*row),
+                Laid::Heading { .. } => None,
+            })
+            .collect();
+        assert_eq!(tiles, [0, 2]);
+        assert_eq!(internet.columns, 2);
+        assert!(
+            internet
+                .items
+                .iter()
+                .all(|item| matches!(item, Laid::Tile { .. }))
+        );
+        let all = lay_out(&rows, &frequency, StackTab::All, true, 6);
+        assert_eq!(all.tiles.len(), 3);
+    }
+
+    #[test]
+    fn the_empty_kinds_have_their_slugs() {
+        assert_eq!(StackEmpty::NoApplications.slug(), "no_applications");
+        assert_eq!(StackEmpty::NoResults.slug(), "no_results");
+        assert_eq!(
+            StackEmpty::NoResultsIn(AppCategory::Games).slug(),
+            "no_results_in"
+        );
+        assert_eq!(StackEmpty::UnknownMode.slug(), "unknown_mode");
     }
 }

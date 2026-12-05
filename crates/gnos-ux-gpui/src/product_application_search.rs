@@ -30,32 +30,121 @@ pub struct ApplicationSearchQuery {
     pub text: String,
 }
 
+/// APPSTACK-UX-02 (01A): the nine search modes as one table, in the order
+/// the operator's AppStack proposes them (U02): the letter that selects each
+/// after `@`, a fixed ASCII slug for receipts, and the prefix written in the
+/// field (Name, the default, has `@n ` as well but writes none).
+impl ApplicationSearchMode {
+    pub const ALL: [Self; 9] = [
+        Self::Name,
+        Self::Categories,
+        Self::Keywords,
+        Self::Description,
+        Self::Exec,
+        Self::TerminalOnly,
+        Self::StartupClass,
+        Self::GenericName,
+        Self::Id,
+    ];
+
+    pub const fn letter(self) -> char {
+        match self {
+            Self::Name => 'n',
+            Self::Categories => 'c',
+            Self::Keywords => 'k',
+            Self::Description => 'd',
+            Self::Exec => 'e',
+            Self::TerminalOnly => 't',
+            Self::StartupClass => 'w',
+            Self::GenericName => 'g',
+            Self::Id => 'i',
+        }
+    }
+
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Name => "name",
+            Self::Categories => "categories",
+            Self::Keywords => "keywords",
+            Self::Description => "description",
+            Self::Exec => "exec",
+            Self::TerminalOnly => "terminal",
+            Self::StartupClass => "window",
+            Self::GenericName => "generic",
+            Self::Id => "id",
+        }
+    }
+
+    /// The prefix a choice of this mode writes in the field; none for Name.
+    pub const fn prefix(self) -> Option<&'static str> {
+        match self {
+            Self::Name => None,
+            Self::Categories => Some("@c "),
+            Self::Keywords => Some("@k "),
+            Self::Description => Some("@d "),
+            Self::Exec => Some("@e "),
+            Self::TerminalOnly => Some("@t "),
+            Self::StartupClass => Some("@w "),
+            Self::GenericName => Some("@g "),
+            Self::Id => Some("@i "),
+        }
+    }
+
+    pub fn from_letter(letter: char) -> Option<Self> {
+        Self::ALL.into_iter().find(|mode| mode.letter() == letter)
+    }
+}
+
 impl ApplicationSearchQuery {
     pub fn parse(input: &str) -> Self {
         let normalized = input.split_whitespace().collect::<Vec<_>>().join(" ");
-        let (mode, text) = [
-            ("@i ", ApplicationSearchMode::Id),
-            ("@c ", ApplicationSearchMode::Categories),
-            ("@d ", ApplicationSearchMode::Description),
-            ("@e ", ApplicationSearchMode::Exec),
-            ("@w ", ApplicationSearchMode::StartupClass),
-            ("@g ", ApplicationSearchMode::GenericName),
-            ("@k ", ApplicationSearchMode::Keywords),
-            ("@t ", ApplicationSearchMode::TerminalOnly),
-        ]
-        .into_iter()
-        .find_map(|(prefix, mode)| {
-            // A mode prefix alone (a chip just pressed, DECK-02) is that
-            // mode with nothing typed yet.
-            if normalized == prefix.trim_end() {
-                return Some((mode, ""));
-            }
-            normalized.strip_prefix(prefix).map(|text| (mode, text))
-        })
-        .unwrap_or((ApplicationSearchMode::Name, normalized.as_str()));
-        Self {
-            mode,
-            text: text.to_owned(),
+        let (mode, text) = ApplicationSearchMode::ALL
+            .into_iter()
+            .find_map(|mode| {
+                let prefix = format!("@{} ", mode.letter());
+                // A mode prefix alone (a mode just chosen) is that mode with
+                // nothing typed yet.
+                if normalized == prefix.trim_end() {
+                    return Some((mode, String::new()));
+                }
+                normalized
+                    .strip_prefix(prefix.as_str())
+                    .map(|text| (mode, text.to_owned()))
+            })
+            .unwrap_or((ApplicationSearchMode::Name, normalized.clone()));
+        Self { mode, text }
+    }
+
+    /// The bytes of a recognised prefix (`@` and a mode's letter, then a
+    /// space) in the raw field, leading spaces skipped: what the field
+    /// colours.
+    pub fn prefix_range(raw: &str) -> Option<std::ops::Range<usize>> {
+        let start = raw.len() - raw.trim_start().len();
+        let rest = &raw[start..];
+        let mut chars = rest.chars();
+        if chars.next() != Some('@') {
+            return None;
+        }
+        let letter = chars.next()?;
+        ApplicationSearchMode::from_letter(letter)?;
+        if chars.next() != Some(' ') {
+            return None;
+        }
+        // `@`, the letter, the space.
+        Some(start..start + 1 + letter.len_utf8() + 1)
+    }
+
+    /// The field's text with this mode: any former prefix removed, the
+    /// mode's own written (none for Name), the rest kept.
+    pub fn with_mode(input: &str, mode: ApplicationSearchMode) -> String {
+        let trimmed = input.trim_start();
+        let bare = match Self::prefix_range(trimmed) {
+            Some(range) => &trimmed[range.end..],
+            None => trimmed,
+        };
+        match mode.prefix() {
+            Some(prefix) => format!("{prefix}{bare}"),
+            None => bare.to_owned(),
         }
     }
 }
@@ -243,5 +332,62 @@ mod prefix_tests {
         );
         let q = ApplicationSearchQuery::parse("@cx");
         assert_eq!(q.mode, ApplicationSearchMode::Name);
+    }
+
+    #[test]
+    fn the_name_prefix_is_the_default_mode() {
+        for (raw, text) in [("@n ", ""), ("@n fire", "fire"), ("fire", "fire")] {
+            let q = ApplicationSearchQuery::parse(raw);
+            assert_eq!(
+                (q.mode, q.text.as_str()),
+                (ApplicationSearchMode::Name, text)
+            );
+        }
+    }
+
+    #[test]
+    fn every_mode_has_one_letter_and_one_prefix() {
+        let letters: BTreeSet<char> = ApplicationSearchMode::ALL
+            .iter()
+            .map(|m| m.letter())
+            .collect();
+        assert_eq!(letters.len(), 9);
+        for mode in ApplicationSearchMode::ALL {
+            let q = ApplicationSearchQuery::parse(&format!("@{} x", mode.letter()));
+            assert_eq!((q.mode, q.text.as_str()), (mode, "x"));
+            assert_eq!(
+                ApplicationSearchMode::from_letter(mode.letter()),
+                Some(mode)
+            );
+        }
+        assert_eq!(ApplicationSearchMode::from_letter('z'), None);
+    }
+
+    #[test]
+    fn with_mode_swaps_any_prefix_and_keeps_the_text() {
+        use ApplicationSearchMode::*;
+        assert_eq!(
+            ApplicationSearchQuery::with_mode("term", TerminalOnly),
+            "@t term"
+        );
+        assert_eq!(
+            ApplicationSearchQuery::with_mode("@t term", Keywords),
+            "@k term"
+        );
+        assert_eq!(ApplicationSearchQuery::with_mode("@k term", Name), "term");
+        assert_eq!(
+            ApplicationSearchQuery::with_mode("@n term", Categories),
+            "@c term"
+        );
+    }
+
+    #[test]
+    fn a_recognised_prefix_has_a_range() {
+        assert_eq!(ApplicationSearchQuery::prefix_range("@c gimp"), Some(0..3));
+        assert_eq!(ApplicationSearchQuery::prefix_range("  @k x"), Some(2..5));
+        assert_eq!(ApplicationSearchQuery::prefix_range("@c "), Some(0..3));
+        for raw in ["@cx", "@z x", "gimp", "@"] {
+            assert_eq!(ApplicationSearchQuery::prefix_range(raw), None, "{raw}");
+        }
     }
 }

@@ -28,6 +28,7 @@ pub use crate::deck_modules as modules;
 pub mod sheet;
 pub mod stack;
 pub mod stack_content;
+pub mod stack_modes;
 pub mod stack_view;
 pub mod wave;
 

@@ -18,6 +18,8 @@ pub mod lab_topology_compare;
 pub mod lab_topology_view;
 pub mod lifecycle;
 mod motion_preference;
+/// APPSTACK-UX-02 / SETTINGS-UX-01: the Deck panel's rail geometry.
+pub mod panel_rail;
 pub mod product_anchor;
 pub mod product_application_search;
 pub mod product_appstack;
