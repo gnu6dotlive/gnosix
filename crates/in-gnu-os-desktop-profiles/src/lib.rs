@@ -203,6 +203,10 @@ pub struct BarPreferenceOverrides {
     /// DECK-FORM-01: the Deck's form; `None` is one material with the frame.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deck_form: Option<DeckForm>,
+    /// DECK-FORM-01D: the edge the Deck stands on; `None` is Auto (the
+    /// bottom). Never the Bar's edge: the scene takes the opposite one then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck_edge: Option<BarEdgePreference>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace_count: Option<WorkspaceDisplayCount>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -280,6 +284,10 @@ pub struct BarPreferences {
     /// DECK-FORM-01: the Deck's form; `None` is one material with the frame.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deck_form: Option<DeckForm>,
+    /// DECK-FORM-01D: the edge the Deck stands on; `None` is Auto (the
+    /// bottom). Never the Bar's edge: the scene takes the opposite one then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deck_edge: Option<BarEdgePreference>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace_count: Option<WorkspaceDisplayCount>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -326,6 +334,7 @@ impl BarPreferences {
             reveal_reserves: self.reveal_reserves,
             deck_hides: self.deck_hides,
             deck_form: self.deck_form,
+            deck_edge: self.deck_edge,
             workspace_count: self.workspace_count,
             workspace_display: self.workspace_display,
             tray_compact: self.tray_compact,
@@ -349,6 +358,7 @@ impl BarPreferences {
         self.reveal_reserves = overrides.reveal_reserves;
         self.deck_hides = overrides.deck_hides;
         self.deck_form = overrides.deck_form;
+        self.deck_edge = overrides.deck_edge;
         self.workspace_count = overrides.workspace_count;
         self.workspace_display = overrides.workspace_display;
         self.tray_compact = overrides.tray_compact;
@@ -920,5 +930,24 @@ mod donor_bar_preference_tests {
         assert!(json.contains("\"deck_form\":\"apart\""));
         assert_eq!(serde_json::from_str::<BarPreferences>(&json).unwrap(), bar);
         assert!(serde_json::from_str::<BarPreferences>(r#"{"deck_form":"floating"}"#).is_err());
+    }
+
+    #[test]
+    fn the_decks_edge_is_durable_and_absent_by_default() {
+        // DECK-FORM-01D: absence is Auto.
+        let mut bar = BarPreferences::default();
+        assert!(!serde_json::to_string(&bar).unwrap().contains("deck_edge"));
+        bar.set_overrides(BarPreferenceOverrides {
+            deck_edge: Some(BarEdgePreference::Left),
+            ..Default::default()
+        });
+        assert_eq!(bar.overrides().deck_edge, Some(BarEdgePreference::Left));
+        let json = serde_json::to_string(&bar).unwrap();
+        assert!(json.contains("\"deck_edge\":\"left\""));
+        assert_eq!(serde_json::from_str::<BarPreferences>(&json).unwrap(), bar);
+        assert!(serde_json::from_str::<BarPreferences>(r#"{"deck_edge":"middle"}"#).is_err());
+        // A profile written before DECK-FORM-01D still reads.
+        let old: BarPreferences = serde_json::from_str(r#"{"deck_form":"apart"}"#).unwrap();
+        assert_eq!(old.deck_edge, None);
     }
 }

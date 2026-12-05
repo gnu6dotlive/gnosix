@@ -171,6 +171,8 @@ pub enum SettingsAction {
     CycleDeckHides,
     /// DECK-FORM-01: the Deck's form.
     CycleDeckForm,
+    /// DECK-FORM-01D: the edge the Deck stands on.
+    CycleDeckEdge,
     CycleWorkspaceDisplay,
     WorkspaceCountDown,
     WorkspaceCountUp,
@@ -470,6 +472,7 @@ impl SettingsAction {
             Self::CycleTrayCompact => "tray_compact".into(),
             Self::CycleDeckHides => "deck_hides".into(),
             Self::CycleDeckForm => "deck_form".into(),
+            Self::CycleDeckEdge => "deck_edge".into(),
             Self::CycleWorkspaceDisplay => "workspace_display".into(),
             Self::WorkspaceCountDown => "workspace_count_down".into(),
             Self::WorkspaceCountUp => "workspace_count_up".into(),
@@ -547,6 +550,15 @@ pub fn bar_edit(
                 None => Some(DeckForm::Apart),
                 Some(DeckForm::Apart) => Some(DeckForm::Fused),
                 Some(DeckForm::Fused) => None,
+            }
+        }
+        SettingsAction::CycleDeckEdge => {
+            next.deck_edge = match current.deck_edge {
+                None => Some(BarEdgePreference::Bottom),
+                Some(BarEdgePreference::Bottom) => Some(BarEdgePreference::Top),
+                Some(BarEdgePreference::Top) => Some(BarEdgePreference::Left),
+                Some(BarEdgePreference::Left) => Some(BarEdgePreference::Right),
+                Some(BarEdgePreference::Right) => None,
             }
         }
         SettingsAction::CycleWorkspaceDisplay => {
@@ -2385,9 +2397,30 @@ fn deck_lines(o: &BarPreferenceOverrides, writable: bool) -> Vec<SettingsLine> {
             value: form_value,
         }
     };
+    // DECK-FORM-01D: never the Bar's edge (the scene takes the opposite).
+    let edge_value: String = match o.deck_edge {
+        None => t("Auto (opposite the Bar's edge, else the bottom)").into(),
+        Some(BarEdgePreference::Bottom) => t("Bottom").into(),
+        Some(BarEdgePreference::Top) => t("Top").into(),
+        Some(BarEdgePreference::Left) => t("Left").into(),
+        Some(BarEdgePreference::Right) => t("Right").into(),
+    };
+    let edge = if writable {
+        SettingsLine::Choice {
+            label: t("Deck edge").into(),
+            value: edge_value,
+            action: SettingsAction::CycleDeckEdge,
+        }
+    } else {
+        SettingsLine::Value {
+            label: t("Deck edge").into(),
+            value: edge_value,
+        }
+    };
     vec![
         hides,
         form,
+        edge,
         bounded_line(t("Peak"), tempo(m), ShellStep::DeckMagnify, writable),
         bounded_line(
             t("Reach"),
@@ -2900,6 +2933,35 @@ mod tests {
             None
         );
         assert_eq!(SettingsAction::CycleDeckForm.slug(), "deck_form");
+    }
+
+    #[test]
+    fn the_decks_edge_steps_through_every_edge_and_auto() {
+        let step = |from: &BarPreferenceOverrides| match bar_edit(
+            SettingsAction::CycleDeckEdge,
+            None,
+            from,
+        ) {
+            Some(BarEdit::Overrides(next)) => next,
+            _ => panic!("the Deck's edge is an override"),
+        };
+        let mut at = BarPreferenceOverrides::default();
+        let mut seen = Vec::new();
+        for _ in 0..5 {
+            at = step(&at);
+            seen.push(at.deck_edge);
+        }
+        assert_eq!(
+            seen,
+            [
+                Some(BarEdgePreference::Bottom),
+                Some(BarEdgePreference::Top),
+                Some(BarEdgePreference::Left),
+                Some(BarEdgePreference::Right),
+                None,
+            ]
+        );
+        assert_eq!(SettingsAction::CycleDeckEdge.slug(), "deck_edge");
     }
 
     #[test]

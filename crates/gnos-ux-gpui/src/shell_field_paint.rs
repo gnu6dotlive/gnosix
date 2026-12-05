@@ -107,34 +107,54 @@ pub fn deck_members(
         ));
         return out;
     }
-    let (top, bottom) = (shape.bounds.y, shape.bounds.y + shape.bounds.height);
-    let rise = if shape.grows_up {
-        base.y - top
-    } else {
-        bottom - (base.y + base.height)
-    };
+    // The hump rises on the side where the bounds pass the base: above or
+    // below it, or beside it on a turned Deck (DECK-FORM-01D).
+    let b = shape.bounds;
+    let rises = [
+        (base.y - b.y, HumpSide::Above),
+        ((b.y + b.height) - (base.y + base.height), HumpSide::Below),
+        (base.x - b.x, HumpSide::Left),
+        ((b.x + b.width) - (base.x + base.width), HumpSide::Right),
+    ];
+    let (rise, side) = rises
+        .into_iter()
+        .fold((0.0_f32, HumpSide::Above), |best, r| {
+            if r.0 > best.0 { r } else { best }
+        });
     if rise > 0.5 {
-        let (l, r) = shape
+        let along = |c: &blobin_ui_core::layout::Rect| match side {
+            HumpSide::Above | HumpSide::Below => (c.x, c.x + c.width),
+            HumpSide::Left | HumpSide::Right => (c.y, c.y + c.height),
+        };
+        let (lo, hi) = shape
             .cards
             .iter()
             .zip(&shape.scales)
             .filter(|(_, s)| **s > 1.01)
-            .fold((f32::MAX, f32::MIN), |(l, r), (c, _)| {
-                (l.min(c.x), r.max(c.x + c.width))
-            });
-        if l < r {
+            .map(|(c, _)| along(c))
+            .fold((f32::MAX, f32::MIN), |(l, h), (a, z)| (l.min(a), h.max(z)));
+        if lo < hi {
             let pad = crate::deck::PAD;
             let radius = (rise / 2.0 + pad).min(24.0);
-            let middle = base.y + base.height / 2.0;
-            let (t, b) = if shape.grows_up {
-                (top, middle)
-            } else {
-                (middle, bottom)
-            };
-            out.push(FieldBox::new(l - pad, t, r + pad, b, radius));
+            let (mx, my) = (base.x + base.width / 2.0, base.y + base.height / 2.0);
+            out.push(match side {
+                HumpSide::Above => FieldBox::new(lo - pad, b.y, hi + pad, my, radius),
+                HumpSide::Below => FieldBox::new(lo - pad, my, hi + pad, b.y + b.height, radius),
+                HumpSide::Left => FieldBox::new(b.x, lo - pad, mx, hi + pad, radius),
+                HumpSide::Right => FieldBox::new(mx, lo - pad, b.x + b.width, hi + pad, radius),
+            });
         }
     }
     out
+}
+
+/// Where the Deck's hump rises from its base.
+#[derive(Clone, Copy)]
+enum HumpSide {
+    Above,
+    Below,
+    Left,
+    Right,
 }
 
 /// The traced shell: its edge and the bands of its inner shadow.

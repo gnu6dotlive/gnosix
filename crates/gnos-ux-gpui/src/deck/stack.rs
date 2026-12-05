@@ -202,6 +202,11 @@ pub struct StackGeometry {
     pub span: (f32, f32),
     /// How far the envelope may extrude: the y it must not pass.
     pub limit: f32,
+    /// DECK-FORM-01D: beside a turned Deck (on a side edge) the panel opens
+    /// sideways (true: to the right), extruded from the Deck's side, its
+    /// content upright and laid from the top down, its search field on top.
+    /// `rest` and `rest_control` are then where the Deck is painted.
+    pub beside: Option<bool>,
 }
 
 impl StackGeometry {
@@ -213,6 +218,9 @@ impl StackGeometry {
 
     /// Room between the Deck row and the limit.
     fn room(&self) -> f32 {
+        if self.beside.is_some() {
+            return (self.viewport.1 - 2.0 * (self.border + 16.0) - HEIGHT).max(0.0);
+        }
         if self.grows_up {
             self.rest.y - self.limit
         } else {
@@ -224,6 +232,15 @@ impl StackGeometry {
     /// The border strip, under (or over) the Deck, that opens the AppStack.
     fn opener(&self) -> Rect {
         let strip = self.border.max(2.0);
+        // Beside a turned Deck: the strip along its side edge.
+        if let Some(right) = self.beside {
+            return Rect::new(
+                if right { 0.0 } else { self.viewport.0 - strip },
+                self.rest.y - OPENER_REACH,
+                strip,
+                self.rest.height + 2.0 * OPENER_REACH,
+            );
+        }
         Rect::new(
             self.rest.x - OPENER_REACH,
             if self.grows_up {
@@ -512,7 +529,11 @@ impl StackHost {
                 .min(g.span.1 - g.span.0);
         }
         let grid = self.grid_width() + 2.0 * GRID_PAD;
-        let search = g.rest.width + (SEARCH_MIN - g.rest_control.width).max(0.0);
+        let search = if g.beside.is_some() {
+            SEARCH_MIN + 2.0 * GRID_PAD
+        } else {
+            g.rest.width + (SEARCH_MIN - g.rest_control.width).max(0.0)
+        };
         grid.max(search).max(g.rest.width).min(g.span.1 - g.span.0)
     }
 
@@ -1037,7 +1058,13 @@ impl StackHost {
         }
         let phase = self.motion.phase().clamp(0.0, 1.0);
         let extra = self.extra.value.max(0.0) * phase;
-        let width = g.rest.width + (self.width.value - g.rest.width) * phase;
+        // DECK-FORM-01D: beside a turned Deck the panel grows out of its
+        // side from nothing; otherwise it widens from the Deck's row.
+        let width = if g.beside.is_some() {
+            self.width.value.max(0.0) * phase
+        } else {
+            g.rest.width + (self.width.value - g.rest.width) * phase
+        };
         let current = self.placed(g, extra, width);
         // DECK-PANEL-01 (consigne 21): during a switch the new content is
         // laid out where it will stand once the panel has its new size, and
@@ -1065,6 +1092,9 @@ impl StackHost {
     /// The envelope, its content area, the row and the control for an
     /// extra depth and a width.
     fn placed(&self, g: StackGeometry, extra: f32, width: f32) -> Placed {
+        if let Some(right) = g.beside {
+            return self.placed_beside(g, extra, width, right);
+        }
         let centre = g.rest.x + g.rest.width / 2.0;
         let left = (centre - width / 2.0).clamp(g.span.0, (g.span.1 - width).max(g.span.0));
         let row = Rect::new(left, g.rest.y, width, g.rest.height);
@@ -1114,6 +1144,35 @@ impl StackHost {
         }
     }
 
+    /// DECK-FORM-01D: a panel extruded sideways from a turned Deck's side
+    /// (`right`: to its right), centred on it along the output's height
+    /// within the frame: the AppStack's search row on top, its content
+    /// below; a hosted content alone.
+    fn placed_beside(&self, g: StackGeometry, extra: f32, width: f32, right: bool) -> Placed {
+        let head = if self.hosted().is_some() { 0.0 } else { HEIGHT };
+        let height = head + extra;
+        let lo = g.border + 16.0;
+        let hi = (g.viewport.1 - g.border - 16.0 - height).max(lo);
+        let top = (g.rest.y + g.rest.height / 2.0 - height / 2.0).clamp(lo, hi);
+        let left = if right {
+            g.rest.x + g.rest.width
+        } else {
+            g.rest.x - width
+        };
+        Placed {
+            envelope: Rect::new(left, top, width, height),
+            clip: Rect::new(left, top + head, width, extra),
+            row: Rect::new(left, top, width, head),
+            row_shift: 0.0,
+            control: Rect::new(
+                left + GRID_PAD,
+                top + (HEIGHT - super::CARD) / 2.0,
+                (width - 2.0 * GRID_PAD).max(0.0),
+                super::CARD,
+            ),
+        }
+    }
+
     /// The content inside an envelope: the hosted box, or the AppStack's
     /// feedback, tabs, grid and chips riding the far edge.
     fn lay_out(&self, g: StackGeometry, phase: f32, placed: Placed) -> StackFrame {
@@ -1125,6 +1184,12 @@ impl StackHost {
             control,
         } = placed;
         let (left, width) = (envelope.x, envelope.width);
+        // From the far edge when the Deck grows up; from the row down when
+        // it hangs, or beside a turned Deck (DECK-FORM-01D).
+        let top_down = !g.grows_up || g.beside.is_some();
+        let radius = (HEIGHT / 2.0)
+            .min(envelope.height / 2.0)
+            .min(envelope.width / 2.0);
         // DECK-PANEL-01: a hosted content gets its box, laid out as when
         // fully open and riding the far edge like the grid; nothing of the
         // AppStack is painted.
@@ -1132,7 +1197,7 @@ impl StackHost {
             let height = (self.target_extra(g) - GRID_PAD - ROW_GAP).max(0.0);
             let box_width = hosted_width.min((width - 2.0 * GRID_PAD).max(0.0));
             let x = left + (width - box_width) / 2.0;
-            let y = if g.grows_up {
+            let y = if !top_down {
                 envelope.y + GRID_PAD
             } else {
                 envelope.y + envelope.height - GRID_PAD - height
@@ -1141,7 +1206,7 @@ impl StackHost {
             return StackFrame {
                 phase,
                 envelope,
-                radius: (HEIGHT / 2.0).min(envelope.height / 2.0),
+                radius,
                 row,
                 row_shift,
                 control,
@@ -1168,7 +1233,7 @@ impl StackHost {
         let content = self.content_height(g);
         let feedback_height = self.feedback_height();
         let tabs_band = self.tabs_band(g);
-        let (grid_y, tabs_y, chips_y, feedback) = if g.grows_up {
+        let (grid_y, tabs_y, chips_y, feedback) = if !top_down {
             let top = envelope.y + GRID_PAD;
             let grid_y = top + feedback_height + tabs_band;
             (
@@ -1178,7 +1243,7 @@ impl StackHost {
                 Rect::new(gx, top, grid_width, FEEDBACK_HEIGHT),
             )
         } else {
-            let chips_y = g.rest.y + g.rest.height + ROW_GAP;
+            let chips_y = row.y + row.height + ROW_GAP;
             let grid_y = chips_y + self.chips_band(g);
             let bottom = envelope.y + envelope.height - GRID_PAD;
             (
@@ -1247,7 +1312,7 @@ impl StackHost {
         StackFrame {
             phase,
             envelope,
-            radius: (HEIGHT / 2.0).min(envelope.height / 2.0),
+            radius,
             row,
             row_shift,
             control,
