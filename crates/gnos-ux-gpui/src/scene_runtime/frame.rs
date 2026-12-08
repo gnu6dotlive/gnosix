@@ -4,6 +4,25 @@
 use super::*;
 
 impl SceneHost {
+    /// The reservation and all that follows it. One entry, because every
+    /// render path needs the three: without the edge surfaces' zones the
+    /// scene, which stops reserving for itself, leaves nothing reserved.
+    pub(super) fn apply_surface_reservation(
+        &mut self,
+        frame: &SceneFrame,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.project_surface_reservation(frame, window);
+        #[cfg(feature = "component-lab")]
+        {
+            self.sync_desktop_inset(cx);
+            self.sync_edge_reservation(cx);
+        }
+        #[cfg(not(feature = "component-lab"))]
+        let _ = cx;
+    }
+
     pub(super) fn notify_projection_revision(&mut self, cx: &mut Context<Self>) {
         if !self.semantic_consumer.is_enabled() {
             return;
@@ -291,7 +310,7 @@ impl SceneHost {
         });
     }
 
-    pub(super) fn project_surface_reservation(&mut self, frame: &SceneFrame, window: &mut Window) {
+    fn project_surface_reservation(&mut self, frame: &SceneFrame, window: &mut Window) {
         if frame.viewport.width <= 8.0 || frame.viewport.height <= 8.0 {
             return;
         }
@@ -369,8 +388,22 @@ impl SceneHost {
         }
 
         if self.applied_reservation != Some(current_reservation) {
-            window.set_exclusive_edge(surface_edge_anchor(plan.edge));
-            window.set_exclusive_zone(px(plan.exclusive_zone as f32));
+            #[cfg(feature = "component-lab")]
+            let edges_reserve = self.edge_reservation.is_some();
+            #[cfg(not(feature = "component-lab"))]
+            let edges_reserve = false;
+            if edges_reserve {
+                // FRAME-01: the edge surfaces reserve; the scene covers the
+                // whole output, over them.
+                #[cfg(feature = "component-lab")]
+                if !self.scene_extends_over_edges {
+                    window.set_exclusive_zone(px(-1.0));
+                    self.scene_extends_over_edges = true;
+                }
+            } else {
+                window.set_exclusive_edge(surface_edge_anchor(plan.edge));
+                window.set_exclusive_zone(px(plan.exclusive_zone as f32));
+            }
             self.applied_reservation = Some(current_reservation);
             #[cfg(feature = "component-lab")]
             {
@@ -469,6 +502,56 @@ pub(super) fn surface_edge_anchor(edge: SurfaceEdge) -> Anchor {
         SurfaceEdge::Right => Anchor::RIGHT,
         SurfaceEdge::Bottom => Anchor::BOTTOM,
         SurfaceEdge::Left => Anchor::LEFT,
+    }
+}
+
+#[cfg(feature = "component-lab")]
+impl SceneHost {
+    /// FRAME-01: open this output's edge surfaces (beside the scene).
+    pub(super) fn attach_edge_reservation(
+        &mut self,
+        reservation: crate::edge_reservation::EdgeReservation,
+    ) {
+        self.edge_reservation = Some(reservation);
+    }
+
+    /// FRAME-01: close the edge surfaces with their scene.
+    pub(super) fn close_edge_reservation(&mut self, cx: &mut Context<Self>) {
+        if let Some(reservation) = self.edge_reservation.take() {
+            reservation.close(cx);
+        }
+    }
+
+    /// FRAME-01: give the edge surfaces the zones the scene reserves now:
+    /// the frame on every edge (unless the operator turned it off), and the
+    /// Bar's extent on its edge.
+    pub(super) fn sync_edge_reservation(&mut self, cx: &mut Context<Self>) {
+        let Some((edge, zone)) = self.applied_reservation else {
+            return;
+        };
+        let Some(mut reservation) = self.edge_reservation.take() else {
+            return;
+        };
+        let index = match edge {
+            SurfaceEdge::Top => 0,
+            SurfaceEdge::Right => 1,
+            SurfaceEdge::Bottom => 2,
+            SurfaceEdge::Left => 3,
+        };
+        let frame = if crate::surface_prefs::advanced("frame_reserve") != 0 {
+            crate::reference_bar::BORDER_THICKNESS
+        } else {
+            0.0
+        };
+        let extra = crate::surface_prefs::advanced("frame_reserve_extra_px") as f32;
+        let zones = crate::edge_reservation::edge_zones(frame, extra, Some(index), zone as f32);
+        let output = self
+            .runtime_output
+            .as_ref()
+            .map_or("COMPOSITOR_SELECTED", RuntimeId::as_str)
+            .to_owned();
+        reservation.apply(zones, &output, cx);
+        self.edge_reservation = Some(reservation);
     }
 }
 

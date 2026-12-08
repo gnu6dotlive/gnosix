@@ -147,6 +147,16 @@ impl SharedDockEnvelope {
             material_owner: MaterialOwner::SharedDockEnvelope,
         })
     }
+    /// The safe region of a Dock hanging at `top`. The owner is anchored:
+    /// mirrored, the region must start exactly where the Dock does.
+    pub fn hanging_safe(
+        viewport: SurfaceViewport,
+        top: f32,
+        bottom: f32,
+    ) -> Result<GeometryRect, GeometryError> {
+        GeometryRect::try_new(16.0, top, viewport.width - 16.0, bottom, 0.0)
+    }
+
     /// TOPO-01C2b: the same owner hanging from the top of the output (a
     /// bottom Bar sends the Dock to the top). `structural` and `safe` are
     /// top-anchored; the bottom-anchored grammar resolves their mirror image

@@ -586,3 +586,30 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod late_frame_tests {
+    use super::*;
+
+    /// The Bar's thickness follows its target with this; every step of it is
+    /// a new exclusive zone, so an overshoot moves every window.
+    #[test]
+    fn a_follower_stays_between_where_it_was_and_its_target_when_frames_come_late() {
+        for dt in [1.0 / 240.0, 1.0 / 60.0, 0.05, 0.07, 0.1] {
+            let mut follow = Follow::at(60.0);
+            for _ in 0..200 {
+                follow.step_at_tempo(44.0, 1.0, dt, TemporalResponseMode::Full, 0.25);
+                assert!(
+                    (43.0..=61.0).contains(&follow.value),
+                    "dt={dt}: {}",
+                    follow.value
+                );
+            }
+            assert!(
+                (follow.value - 44.0).abs() <= 0.25,
+                "dt={dt}: {}",
+                follow.value
+            );
+        }
+    }
+}
