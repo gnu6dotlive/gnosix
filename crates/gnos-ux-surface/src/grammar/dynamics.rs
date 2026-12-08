@@ -127,9 +127,22 @@ impl SecondOrderChannel {
         }
         validate_dt(dt)?;
 
-        let acceleration = (target - self.position) * spec.response - self.velocity * spec.damping;
-        let velocity = self.velocity + acceleration * dt;
-        let position = self.position + velocity * dt;
+        // MOTION-STABLE-01: semi-implicit Euler is only stable while
+        // damping·h < 2 and response·h² < 4 − 2·damping·h. A frame that
+        // comes late (a busy output, a slow redraw: 50 ms and more) used to
+        // be integrated in one step, and the spring diverged — the AppStack
+        // swung between nothing and twice its height on DP-2. A long frame
+        // is now integrated in equal sub-steps short enough to stay well
+        // inside that region; at the usual frame intervals there is one
+        // sub-step and the result is exactly what it was.
+        let substeps = stable_substeps(spec, dt);
+        let h = dt / substeps as f32;
+        let (mut position, mut velocity, mut acceleration) = (self.position, self.velocity, 0.0);
+        for _ in 0..substeps {
+            acceleration = (target - position) * spec.response - velocity * spec.damping;
+            velocity += acceleration * h;
+            position += velocity * h;
+        }
 
         if !acceleration.is_finite() {
             return Err(GeometryError::NonFinite("second_order.acceleration"));
@@ -415,6 +428,31 @@ pub fn simulate_step_response(
     })
 }
 
+/// MOTION-STABLE-01: how many equal sub-steps keep one step of `dt`
+/// stable: each sub-step keeps `damping·h ≤ 0.8` and `response·h² ≤ 0.8`,
+/// far inside semi-implicit Euler's stability region (`damping·h < 2`,
+/// `response·h² < 4 − 2·damping·h`). Bounded, so a frame that comes very
+/// late costs a bounded amount of work.
+fn stable_substeps(spec: SecondOrderSpec, dt: f32) -> u32 {
+    const MARGIN: f32 = 0.8;
+    const MAX_SUBSTEPS: u32 = 256;
+    let by_damping = if spec.damping > 0.0 {
+        MARGIN / spec.damping
+    } else {
+        f32::INFINITY
+    };
+    let by_response = if spec.response > 0.0 {
+        (MARGIN / spec.response).sqrt()
+    } else {
+        f32::INFINITY
+    };
+    let h_max = by_damping.min(by_response);
+    if !h_max.is_finite() || dt <= h_max {
+        return 1;
+    }
+    ((dt / h_max).ceil() as u32).clamp(1, MAX_SUBSTEPS)
+}
+
 fn validate_dt(dt: f32) -> Result<(), GeometryError> {
     if !dt.is_finite() {
         return Err(GeometryError::NonFinite("dynamics.dt"));
@@ -431,6 +469,42 @@ fn validate_dt(dt: f32) -> Result<(), GeometryError> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_late_frame_never_makes_the_spring_diverge() {
+        // MOTION-STABLE-01: the follower of the AppStack's height (response
+        // 300, damping 34.6) diverged in one step from 50 ms on. At every
+        // frame interval up to the scene's 100 ms clamp it now goes to its
+        // target without overshoot worth a pixel, and never below its start.
+        let spec = SecondOrderSpec::new(300.0, 34.6);
+        for dt in [1.0 / 240.0, 1.0 / 60.0, 1.0 / 30.0, 0.05, 0.07, 0.1] {
+            let mut channel = SecondOrderChannel::new(0.0, 0.0);
+            let (mut lo, mut hi) = (0.0_f32, 0.0_f32);
+            for _ in 0..((3.0 / dt) as usize) {
+                channel.step(600.0, spec, dt).unwrap();
+                lo = lo.min(channel.position());
+                hi = hi.max(channel.position());
+            }
+            assert!(lo >= 0.0, "dt={dt} went below its start: {lo}");
+            assert!(hi <= 601.0, "dt={dt} overshot: {hi}");
+            assert!((channel.position() - 600.0).abs() < 1.0, "dt={dt}");
+        }
+    }
+
+    #[test]
+    fn the_usual_frame_is_one_step_as_before() {
+        let spec = SecondOrderSpec::new(300.0, 34.6);
+        assert_eq!(stable_substeps(spec, 1.0 / 60.0), 1);
+        assert_eq!(stable_substeps(spec, 0.1), 5);
+        // One step at 60 Hz is the plain semi-implicit Euler step.
+        let mut channel = SecondOrderChannel::new(10.0, 2.0);
+        let dt = 1.0 / 60.0;
+        channel.step(100.0, spec, dt).unwrap();
+        let a = (100.0 - 10.0) * 300.0 - 2.0 * 34.6;
+        let v = 2.0 + a * dt;
+        assert_eq!(channel.velocity(), v);
+        assert_eq!(channel.position(), 10.0 + v * dt);
+    }
     use super::*;
 
     fn qualified_spec() -> SecondOrderSpec {
