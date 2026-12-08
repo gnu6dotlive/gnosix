@@ -149,7 +149,8 @@ impl SceneHost {
         // SET-03: the operator's gap.
         let gap = crate::surface_prefs::advanced("toast_deck_gap_px") as f32;
         let border = crate::reference_bar::BORDER_THICKNESS;
-        if !side.is_horizontal() {
+        // DECK-FORM-01D: a Deck on a side edge shares no edge with them.
+        if !side.is_horizontal() || self.deck_side.is_some() {
             return 0.0;
         }
         let deck_left = self.deck_rest_left;

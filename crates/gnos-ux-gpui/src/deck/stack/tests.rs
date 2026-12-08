@@ -48,7 +48,87 @@ fn geometry(grows_up: bool) -> StackGeometry {
         grows_up,
         span: (76.0, 1254.0),
         limit: if grows_up { 26.0 } else { 774.0 },
+        beside: None,
     }
+}
+
+/// DECK-FORM-01D: a Deck turned upright against the left edge (`right`:
+/// the panel opens to its right) or the right one, as it is painted.
+fn beside(right: bool) -> StackGeometry {
+    let x = if right { 10.0 } else { 1270.0 - HEIGHT };
+    let rest = Rect::new(x, 250.0, HEIGHT, 300.0);
+    StackGeometry {
+        viewport: VIEWPORT,
+        border: 10.0,
+        rest,
+        rest_control: Rect::new(x + 10.0, 450.0, 48.0, 48.0),
+        grows_up: right,
+        span: if right {
+            (x + HEIGHT, 1254.0)
+        } else {
+            (26.0, x)
+        },
+        limit: 26.0,
+        beside: Some(right),
+    }
+}
+
+#[test]
+fn beside_a_turned_deck_the_panel_opens_sideways_with_its_search_on_top() {
+    for right in [true, false] {
+        let g = beside(right);
+        let mut host = StackHost::new();
+        host.set_geometry(g);
+        host.set_rows(rows(10), "");
+        assert!(host.open().opened);
+        settle(&mut host);
+        let f = host.frame().unwrap();
+        let e = f.envelope;
+        // Extruded from the Deck's side, toward the screen.
+        if right {
+            assert!((e.x - (g.rest.x + g.rest.width)).abs() < 1e-3, "{e:?}");
+        } else {
+            assert!((e.x + e.width - g.rest.x).abs() < 1e-3, "{e:?}");
+        }
+        assert!(e.width >= SEARCH_MIN);
+        // Within the frame, centred on the Deck where it fits.
+        assert!(e.y >= 26.0 - 1e-3 && e.y + e.height <= 774.0 + 1e-3);
+        // The search field on top, the grid below it, laid from the top down.
+        assert!((f.row.y - e.y).abs() < 1e-3 && (f.row.height - HEIGHT).abs() < 1e-3);
+        assert!(f.control.y > e.y && f.control.y + f.control.height < e.y + HEIGHT);
+        assert!(f.control.width > g.rest_control.width);
+        assert!(f.grid.y > f.row.y + f.row.height);
+        assert!(
+            f.tiles
+                .iter()
+                .all(|t| t.rect.x >= e.x && t.rect.x + t.rect.width <= e.x + e.width)
+        );
+        assert!(f.radius <= e.width / 2.0 && f.radius <= e.height / 2.0);
+        // It listens along the Deck's side edge while closed.
+        let opener = g.opener();
+        assert!(opener.width <= 10.0 && opener.height > g.rest.height);
+        assert_eq!(opener.x == 0.0, right);
+    }
+}
+
+#[test]
+fn beside_a_turned_deck_a_hosted_content_fills_the_panel_without_a_search_row() {
+    let g = beside(true);
+    let mut host = StackHost::new();
+    host.set_geometry(g);
+    host.show(SETTINGS);
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    let hosted = f.hosted.expect("a hosted box");
+    assert!(f.row.height.abs() < 1e-3, "no search row");
+    assert!(
+        hosted.y >= f.envelope.y
+            && hosted.y + hosted.height <= f.envelope.y + f.envelope.height + 1e-3
+    );
+    assert!(
+        hosted.x >= f.envelope.x
+            && hosted.x + hosted.width <= f.envelope.x + f.envelope.width + 1e-3
+    );
 }
 
 #[test]

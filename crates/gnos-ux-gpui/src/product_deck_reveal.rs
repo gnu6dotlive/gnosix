@@ -37,6 +37,17 @@ fn contains((l, t, w, h): Area, (x, y): (f32, f32)) -> bool {
     x >= l && x <= l + w && y >= t && y <= t + h
 }
 
+/// DECK-FORM-01D: the strip that brings back a Deck on a side edge: the
+/// output's left side, or its right.
+pub fn reveal_strip_side(viewport: (f32, f32), left: bool, strip_px: f32) -> Area {
+    let strip = strip_px.max(1.0);
+    if left {
+        (0.0, 0.0, strip, viewport.1)
+    } else {
+        (viewport.0 - strip, 0.0, strip, viewport.1)
+    }
+}
+
 /// The strip along the Deck's edge that brings it back: the top of the
 /// output when the Deck stands at the top, else its bottom.
 pub fn reveal_strip(viewport: (f32, f32), on_top: bool, strip_px: f32) -> Area {
@@ -207,6 +218,15 @@ mod tests {
         assert_eq!(reveal_strip(VIEW, false, 10.0), (0.0, 1070.0, 1920.0, 10.0));
         assert_eq!(reveal_strip(VIEW, true, 10.0), (0.0, 0.0, 1920.0, 10.0));
         assert_eq!(reveal_strip(VIEW, true, 0.0).3, 1.0);
+        // DECK-FORM-01D: a side Deck comes back from its side.
+        assert_eq!(
+            reveal_strip_side(VIEW, true, 10.0),
+            (0.0, 0.0, 10.0, 1080.0)
+        );
+        assert_eq!(
+            reveal_strip_side(VIEW, false, 10.0),
+            (1910.0, 0.0, 10.0, 1080.0)
+        );
     }
 
     #[test]
