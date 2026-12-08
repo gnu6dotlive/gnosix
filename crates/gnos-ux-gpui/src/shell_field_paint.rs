@@ -121,28 +121,69 @@ pub fn deck_members(
         .fold((0.0_f32, HumpSide::Above), |best, r| {
             if r.0 > best.0 { r } else { best }
         });
-    if rise > 0.5 {
-        let along = |c: &blobin_ui_core::layout::Rect| match side {
-            HumpSide::Above | HumpSide::Below => (c.x, c.x + c.width),
-            HumpSide::Left | HumpSide::Right => (c.y, c.y + c.height),
+    if rise <= 0.5 {
+        return out;
+    }
+    let along = |c: &blobin_ui_core::layout::Rect| match side {
+        HumpSide::Above | HumpSide::Below => (c.x, c.x + c.width),
+        HumpSide::Left | HumpSide::Right => (c.y, c.y + c.height),
+    };
+    // A box from the middle of the base out to `far`, over `lo..hi` of the row.
+    let (mx, my) = (base.x + base.width / 2.0, base.y + base.height / 2.0);
+    let member_to = |far: f32, lo: f32, hi: f32, radius: f32| match side {
+        HumpSide::Above => FieldBox::new(lo, far, hi, my, radius),
+        HumpSide::Below => FieldBox::new(lo, my, hi, far, radius),
+        HumpSide::Left => FieldBox::new(far, lo, mx, hi, radius),
+        HumpSide::Right => FieldBox::new(mx, lo, far, hi, radius),
+    };
+    let mut far = match side {
+        HumpSide::Above => b.y,
+        HumpSide::Below => b.y + b.height,
+        HumpSide::Left => b.x,
+        HumpSide::Right => b.x + b.width,
+    };
+    // The label's tab, or the action sheet, is a member of its own where its
+    // content is laid; the hump stops at the cards, under it.
+    if let Some(clip) = shape.tab.as_ref().map(|t| t.clip) {
+        let (near, end, depth) = match side {
+            HumpSide::Above => (clip.y + clip.height, clip.y, clip.height),
+            HumpSide::Below => (clip.y, clip.y + clip.height, clip.height),
+            HumpSide::Left => (clip.x + clip.width, clip.x, clip.width),
+            HumpSide::Right => (clip.x, clip.x + clip.width, clip.width),
         };
+        far = near;
+        if depth > 0.5 {
+            let (lo, hi) = along(&clip);
+            out.push(member_to(end, lo, hi, ((hi - lo) / 2.0).min(24.0)));
+        }
+    }
+    let rise = match side {
+        HumpSide::Above => base.y - far,
+        HumpSide::Below => far - (base.y + base.height),
+        HumpSide::Left => base.x - far,
+        HumpSide::Right => far - (base.x + base.width),
+    };
+    if rise > 0.5 {
+        // DECK-MOD-01: the modules' cards ride the wave too, so the hump
+        // covers whatever grew, appcard or module.
+        let grown_modules = shape
+            .modules
+            .iter()
+            .map(|(_, c)| c)
+            .filter(|c| c.width > crate::deck::CARD * 1.01);
         let (lo, hi) = shape
             .cards
             .iter()
             .zip(&shape.scales)
             .filter(|(_, s)| **s > 1.01)
-            .map(|(c, _)| along(c))
+            .map(|(c, _)| c)
+            .chain(grown_modules)
+            .map(along)
             .fold((f32::MAX, f32::MIN), |(l, h), (a, z)| (l.min(a), h.max(z)));
         if lo < hi {
             let pad = crate::deck::PAD;
             let radius = (rise / 2.0 + pad).min(24.0);
-            let (mx, my) = (base.x + base.width / 2.0, base.y + base.height / 2.0);
-            out.push(match side {
-                HumpSide::Above => FieldBox::new(lo - pad, b.y, hi + pad, my, radius),
-                HumpSide::Below => FieldBox::new(lo - pad, my, hi + pad, b.y + b.height, radius),
-                HumpSide::Left => FieldBox::new(b.x, lo - pad, mx, hi + pad, radius),
-                HumpSide::Right => FieldBox::new(mx, lo - pad, b.x + b.width, hi + pad, radius),
-            });
+            out.push(member_to(far, lo - pad, hi + pad, radius));
         }
     }
     out
@@ -337,5 +378,72 @@ mod tests {
             (m.left, m.top, m.right, m.bottom),
             (100.0, 35.0, 400.0, 300.0)
         );
+    }
+
+    #[test]
+    fn the_decks_hump_covers_a_magnified_module() {
+        use blobin_ui_core::layout::Rect;
+        let mut shape = crate::deck::wave::deck_shape(
+            &[],
+            500.0,
+            700.0,
+            true,
+            (16.0, 1264.0),
+            &crate::deck::wave::WaveInput::default(),
+        );
+        let module = Rect::new(520.0, 680.0, 70.0, 70.0);
+        shape.modules = vec![(crate::deck::modules::DeckModuleId::AppStack, module)];
+        shape.bounds = Rect::new(shape.base.x, 670.0, shape.base.width, 98.0);
+        let hole = crate::product_shell_material::Rect {
+            x0: 10.0,
+            y0: 10.0,
+            x1: 1270.0,
+            y1: 768.0,
+        };
+        let members = deck_members(&shape, false, hole);
+        assert_eq!(members.len(), 2, "a hump for the module alone");
+        assert!(members[1].left <= module.x && members[1].right >= module.x + module.width);
+    }
+
+    #[test]
+    fn a_sheet_is_painted_where_its_content_is_laid() {
+        use crate::deck::wave::{TabInput, WaveInput, deck_shape};
+        let input = WaveInput {
+            pointer: 20.0,
+            amount: 1.0,
+            tab: Some(TabInput {
+                center: 640.0,
+                width: 300.0,
+                extrusion: 180.0,
+                height: 180.0,
+                across: false,
+            }),
+            ..WaveInput::default()
+        };
+        let turn = crate::deck::wave::DeckTurn {
+            quarter: 1,
+            pivot: (640.0, 434.0),
+            at: (640.0, 434.0),
+        };
+        for (grows_up, turned) in [(true, false), (false, false), (true, true), (false, true)] {
+            let mut shape = deck_shape(&[], 500.0, 400.0, grows_up, (16.0, 1264.0), &input);
+            if turned {
+                shape = shape.turned(turn);
+            }
+            let clip = shape.tab.as_ref().unwrap().clip;
+            let hole = crate::product_shell_material::Rect {
+                x0: 10.0,
+                y0: 10.0,
+                x1: 1270.0,
+                y1: 790.0,
+            };
+            let covered = deck_members(&shape, false, hole).iter().any(|m| {
+                m.left <= clip.x + 0.01
+                    && m.right >= clip.x + clip.width - 0.01
+                    && m.top <= clip.y + 0.01
+                    && m.bottom >= clip.y + clip.height - 0.01
+            });
+            assert!(covered, "grows_up={grows_up} turned={turned}");
+        }
     }
 }

@@ -441,5 +441,7 @@
   "In the Deck · {n}": "Dans le Deck · {n}",
   "Always in the Deck · {n}": "Toujours dans le Deck · {n}",
   "Not in the Deck": "Hors du Deck",
+  "Windows keep clear of the frame": "Les fenêtres restent hors du cadre",
+  "Extra space between windows and the frame": "Espace supplémentaire entre les fenêtres et le cadre",
   "Auto (opposite the Bar's edge, else the bottom)": "Auto (en bas, ou à l'opposé de la Bar)"
 }

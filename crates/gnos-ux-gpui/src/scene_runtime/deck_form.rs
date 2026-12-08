@@ -45,15 +45,14 @@ pub(super) fn deck_edge(bar: RailSide, wanted: Option<BarEdgePreference>) -> Rai
     }
 }
 
-/// DECK-FORM-01D: where a Deck `width` wide on a side edge (`left` or the
+/// DECK-FORM-01D: where a Deck on a side edge (`left` or the
 /// right) is laid out unturned, and where its centre is painted: upright
 /// against the edge `gap` off it, centred along the free height between
 /// the frame's `insets` (left, top, right, bottom). The unturned row is laid
-/// within the free width, so the envelope it carries stays on the output.
+/// in the middle of the free width, so the envelope it carries resolves.
 pub(super) fn side_deck_place(
     viewport: (f32, f32),
     insets: (f32, f32, f32, f32),
-    width: f32,
     gap: f32,
     left: bool,
 ) -> DeckTurn {
@@ -67,13 +66,15 @@ pub(super) fn side_deck_place(
         },
         (inset_top + viewport.1 - inset_bottom) / 2.0,
     );
-    let lo = inset_left + width / 2.0;
-    let hi = (viewport.0 - inset_right - width / 2.0).max(lo);
+    // The unturned row is only a layout place: the middle of the free width
+    // keeps it, and its wave, inside the envelope's safe bounds. Against an
+    // edge the solver refuses it and the scene paints nothing.
+    let middle = (inset_left + viewport.0 - inset_right) / 2.0;
     // A quarter turn on both sides, so the row reads from the top down; on
     // the right the Deck hangs, so its hump still faces the screen.
     DeckTurn {
         quarter: 1,
-        pivot: (at.0.clamp(lo, hi), at.1),
+        pivot: (middle, at.1),
         at,
     }
 }
@@ -90,11 +91,7 @@ impl SceneHost {
     /// DECK-FORM-01D: on a side edge, the Deck's turn and where its
     /// unturned row is laid out (its centre); `None` on the top and bottom
     /// edges, laid as ever.
-    pub(super) fn side_deck_centre(
-        &mut self,
-        viewport: SurfaceViewport,
-        width: f32,
-    ) -> Option<(f32, f32)> {
+    pub(super) fn side_deck_centre(&mut self, viewport: SurfaceViewport) -> Option<(f32, f32)> {
         let left = match self.deck_edge() {
             RailSide::Left => Some(true),
             RailSide::Right => Some(false),
@@ -104,7 +101,6 @@ impl SceneHost {
             side_deck_place(
                 (viewport.width, viewport.height),
                 self.rail_side().insets4(),
-                width,
                 self.deck_edge_gap(),
                 left,
             )
@@ -175,16 +171,15 @@ mod tests {
     fn a_side_deck_stands_upright_against_its_edge_reading_from_the_top_down() {
         let view = (1280.0, 800.0);
         let insets = (10.0, 10.0, 60.0, 10.0);
-        let width = 300.0;
         let half = crate::deck::HEIGHT / 2.0;
-        let left = side_deck_place(view, insets, width, 10.0, true);
+        let left = side_deck_place(view, insets, 10.0, true);
         assert_eq!(left.quarter, 1);
         assert_eq!(left.at, (10.0 + half, 400.0));
-        // The unturned row is laid within the free width.
-        assert_eq!(left.pivot, (10.0 + width / 2.0, 400.0));
-        let right = side_deck_place(view, insets, width, 10.0, false);
+        // The unturned row is laid in the middle of the free width.
+        assert_eq!(left.pivot, (615.0, 400.0));
+        let right = side_deck_place(view, insets, 10.0, false);
         assert_eq!(right.at, (1270.0 - half, 400.0));
-        assert_eq!(right.pivot, (1220.0 - width / 2.0, 400.0));
+        assert_eq!(right.pivot, (615.0, 400.0));
         // The row's first slot is painted above its last, on both sides.
         for turn in [left, right] {
             let first = turn.map(turn.pivot.0 - 100.0, turn.pivot.1);
@@ -197,9 +192,6 @@ mod tests {
         assert!(up.0 > left.at.0);
         let down = right.map(right.pivot.0, right.pivot.1 + 1.0);
         assert!(down.0 < right.at.0);
-        // A Deck wider than the output is laid from its free left edge.
-        let wide = side_deck_place(view, insets, 2000.0, 10.0, true);
-        assert_eq!(wide.pivot.0, 10.0 + 1000.0);
     }
 
     #[test]
@@ -295,5 +287,39 @@ mod tests {
             crate::reference_bar::BORDER_THICKNESS
         );
         assert_eq!(edge_gap(Some(DeckForm::Apart)), 16.0);
+    }
+
+    #[test]
+    fn a_side_decks_unturned_row_resolves_its_envelope_on_either_edge() {
+        use crate::product_shared_envelope::{SharedDockEnvelope, SharedMotion};
+        use gnos_ux_surface::grammar::{GeometryRect, SurfaceViewport};
+
+        let (width, height) = (357.0, crate::deck::HEIGHT);
+        for (w, h) in [(1920.0_f32, 1080.0_f32), (1440.0, 2560.0)] {
+            for (bar, left) in [(RailSide::Right, true), (RailSide::Left, false)] {
+                let turn = side_deck_place((w, h), bar.insets4(), 10.0, left);
+                let (x, y) = (turn.pivot.0 - width / 2.0, turn.pivot.1 - height / 2.0);
+                let dock =
+                    GeometryRect::try_new(x, y, x + width, y + height, height / 2.0).unwrap();
+                let viewport = SurfaceViewport {
+                    width: w,
+                    height: h,
+                };
+                let motion = SharedMotion::endpoint(false);
+                // As the scene resolves it: a Deck on the right edge hangs.
+                let resolved = if left {
+                    SharedDockEnvelope::resolve(viewport, dock, dock, motion)
+                } else {
+                    let bottom = h - crate::rail_topology::rail_width() - 16.0;
+                    let safe = SharedDockEnvelope::hanging_safe(viewport, y, bottom).unwrap();
+                    SharedDockEnvelope::resolve_top_anchored(viewport, dock, motion, safe)
+                };
+                assert!(
+                    resolved.is_ok(),
+                    "{w}x{h} left={left}: {:?}",
+                    resolved.err()
+                );
+            }
+        }
     }
 }

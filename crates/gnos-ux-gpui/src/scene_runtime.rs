@@ -674,6 +674,12 @@ struct SceneHost {
     previous_viewport: Option<SurfaceViewport>,
     surface_fence: IntentFence,
     applied_reservation: Option<(SurfaceEdge, i32)>,
+    /// FRAME-01: this output's four edge surfaces, which hold the
+    /// reservation instead of the scene.
+    #[cfg(feature = "component-lab")]
+    edge_reservation: Option<crate::edge_reservation::EdgeReservation>,
+    #[cfg(feature = "component-lab")]
+    scene_extends_over_edges: bool,
     initial_reservation: Option<(SurfaceEdge, i32)>,
     reservation_changed_from_initial: bool,
     reservation_return_logged: bool,
@@ -1803,6 +1809,10 @@ connectivity={} checked={} overlay={} scene_output={}",
             previous_viewport: None,
             surface_fence: IntentFence::default(),
             applied_reservation: None,
+            #[cfg(feature = "component-lab")]
+            edge_reservation: None,
+            #[cfg(feature = "component-lab")]
+            scene_extends_over_edges: false,
             initial_reservation: None,
             reservation_changed_from_initial: false,
             reservation_return_logged: false,
@@ -2525,7 +2535,7 @@ impl Render for SceneHost {
                 // DECK-FORM-01D: a Deck on a side edge stands upright there:
                 // laid out unturned where that fits, painted turned.
                 let (left, bottom) = self
-                    .side_deck_centre(viewport, width)
+                    .side_deck_centre(viewport)
                     .map_or((left, bottom), |(cx, cy)| {
                         (cx - width / 2.0, cy + crate::deck::HEIGHT / 2.0)
                     });
@@ -2592,12 +2602,10 @@ impl Render for SceneHost {
                     top + dock.height(),
                     dock.radius(),
                 );
-                let safe = GeometryRect::try_new(
-                    16.0,
-                    top.min(16.0),
-                    viewport.width - 16.0,
+                let safe = crate::product_shared_envelope::SharedDockEnvelope::hanging_safe(
+                    viewport,
+                    top,
                     viewport.height - crate::rail_topology::rail_width() - 16.0,
-                    0.0,
                 );
                 moved.and_then(|moved| {
                     layout.dock = moved;
@@ -2705,8 +2713,8 @@ impl Render for SceneHost {
                 {
                     let label_width = deck_label_width(window, label);
                     // DECK-01D: an open sheet is as wide as its widest row,
-                    // within the Deck, and stays over it.
-                    let (center, width) = if self.deck_wave.sheet_open() {
+                    // within the Deck; it and the name stay over the Deck.
+                    let width = if self.deck_wave.sheet_open() {
                         let widest = self
                             .deck_sheet_items
                             .iter()
@@ -2714,18 +2722,9 @@ impl Render for SceneHost {
                                 deck_text_width(window, item.text(), crate::deck::sheet::ITEM_PX)
                             })
                             .fold(0.0, f32::max);
-                        let base = shape.base;
-                        let width =
-                            crate::deck::sheet::sheet_width(widest, label_width).min(base.width);
-                        // As wide as the Deck (a Deck of few cards), both
-                        // bounds are equal but for rounding: `clamp` panics
-                        // when they cross, so the upper never falls below.
-                        let lo = base.x + width / 2.0;
-                        let hi = (base.x + base.width - width / 2.0).max(lo);
-                        let center = center.clamp(lo, hi);
-                        (center, width)
+                        crate::deck::sheet::sheet_width(widest, label_width)
                     } else {
-                        (center, label_width)
+                        label_width
                     };
                     let snap = self.effective_reduced_motion();
                     let before = self.deck_wave.input();
@@ -2738,6 +2737,14 @@ impl Render for SceneHost {
                         self.deck_wave.set_across(None);
                         width
                     };
+                    let base = shape.base;
+                    let width = width.min(base.width);
+                    // As wide as the Deck (a Deck of few cards), both bounds
+                    // are equal but for rounding: `clamp` panics when they
+                    // cross, so the upper never falls below.
+                    let lo = base.x + width / 2.0;
+                    let hi = (base.x + base.width - width / 2.0).max(lo);
+                    let center = center.clamp(lo, hi);
                     self.deck_wave.aim_tab(center, width, snap);
                     if self.deck_wave.input() != before {
                         shape = build(&self.deck_wave);
@@ -3031,9 +3038,7 @@ impl Render for SceneHost {
                     appstack,
                 );
             }
-            self.project_surface_reservation(&frame, window);
-            #[cfg(feature = "component-lab")]
-            self.sync_desktop_inset(cx);
+            self.apply_surface_reservation(&frame, window, cx);
             if self.reactive_qualification_diagnostics
                 && self.product_bar_edge == SurfaceEdge::Top
                 && self
@@ -6662,9 +6667,7 @@ impl Render for SceneHost {
         self.ensure_scene(viewport);
         let frame = self.frame.clone().expect("scene frame");
         self.maybe_start_projection_qualification(&frame);
-        self.project_surface_reservation(&frame, window);
-        #[cfg(feature = "component-lab")]
-        self.sync_desktop_inset(cx);
+        self.apply_surface_reservation(&frame, window, cx);
 
         #[cfg_attr(not(feature = "component-lab"), allow(unused_mut))]
         let mut input_regions = frame

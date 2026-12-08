@@ -844,6 +844,17 @@ pub const TUNABLES: &[Tunable] = &[
         "Bar reflow", // i18n
         Unit::Ms, 300, 0, 1500, 50
     ),
+    // FRAME-01: windows keep clear of the frame on every edge.
+    tune(
+        "frame_reserve",
+        "Windows keep clear of the frame", // i18n
+        Unit::Toggle, 1, 0, 1, 1
+    ),
+    tune(
+        "frame_reserve_extra_px",
+        "Extra space between windows and the frame", // i18n
+        Unit::Px, 0, 0, 48, 2
+    ),
     tune(
         "retract_split_pct",
         "Share of a travel surfaces spend retracting", // i18n
