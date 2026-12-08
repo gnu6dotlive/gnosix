@@ -668,6 +668,12 @@ struct SceneHost {
     previous_viewport: Option<SurfaceViewport>,
     surface_fence: IntentFence,
     applied_reservation: Option<(SurfaceEdge, i32)>,
+    /// FRAME-01: this output's four edge surfaces, which hold the
+    /// reservation instead of the scene.
+    #[cfg(feature = "component-lab")]
+    edge_reservation: Option<crate::edge_reservation::EdgeReservation>,
+    #[cfg(feature = "component-lab")]
+    scene_extends_over_edges: bool,
     initial_reservation: Option<(SurfaceEdge, i32)>,
     reservation_changed_from_initial: bool,
     reservation_return_logged: bool,
@@ -1793,6 +1799,10 @@ connectivity={} checked={} overlay={} scene_output={}",
             previous_viewport: None,
             surface_fence: IntentFence::default(),
             applied_reservation: None,
+            #[cfg(feature = "component-lab")]
+            edge_reservation: None,
+            #[cfg(feature = "component-lab")]
+            scene_extends_over_edges: false,
             initial_reservation: None,
             reservation_changed_from_initial: false,
             reservation_return_logged: false,
@@ -2953,9 +2963,7 @@ impl Render for SceneHost {
                     appstack,
                 );
             }
-            self.project_surface_reservation(&frame, window);
-            #[cfg(feature = "component-lab")]
-            self.sync_desktop_inset(cx);
+            self.apply_surface_reservation(&frame, window, cx);
             if self.reactive_qualification_diagnostics
                 && self.product_bar_edge == SurfaceEdge::Top
                 && self
@@ -6557,9 +6565,7 @@ impl Render for SceneHost {
         self.ensure_scene(viewport);
         let frame = self.frame.clone().expect("scene frame");
         self.maybe_start_projection_qualification(&frame);
-        self.project_surface_reservation(&frame, window);
-        #[cfg(feature = "component-lab")]
-        self.sync_desktop_inset(cx);
+        self.apply_surface_reservation(&frame, window, cx);
 
         #[cfg_attr(not(feature = "component-lab"), allow(unused_mut))]
         let mut input_regions = frame

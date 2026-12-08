@@ -439,5 +439,7 @@
   "The Deck's own cards, after your applications. A click on its place pins or unpins a module; the arrows move it.": "Les cartes propres au Deck, après vos applications. Un clic sur sa place épingle ou désépingle un module ; les flèches le déplacent.",
   "In the Deck · {n}": "Dans le Deck · {n}",
   "Always in the Deck · {n}": "Toujours dans le Deck · {n}",
-  "Not in the Deck": "Hors du Deck"
+  "Not in the Deck": "Hors du Deck",
+  "Windows keep clear of the frame": "Les fenêtres restent hors du cadre",
+  "Extra space between windows and the frame": "Espace supplémentaire entre les fenêtres et le cadre"
 }
