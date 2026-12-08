@@ -165,6 +165,15 @@ pub fn deck_members(
     out
 }
 
+/// Where the Deck's hump rises from its base.
+#[derive(Clone, Copy)]
+enum HumpSide {
+    Above,
+    Below,
+    Left,
+    Right,
+}
+
 /// The traced shell: its edge and the bands of its inner shadow.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ShellShape {
