@@ -2678,8 +2678,8 @@ impl Render for SceneHost {
                 {
                     let label_width = deck_label_width(window, label);
                     // DECK-01D: an open sheet is as wide as its widest row,
-                    // within the Deck, and stays over it.
-                    let (center, width) = if self.deck_wave.sheet_open() {
+                    // within the Deck; it and the name stay over the Deck.
+                    let width = if self.deck_wave.sheet_open() {
                         let widest = self
                             .deck_sheet_items
                             .iter()
@@ -2687,19 +2687,18 @@ impl Render for SceneHost {
                                 deck_text_width(window, item.text(), crate::deck::sheet::ITEM_PX)
                             })
                             .fold(0.0, f32::max);
-                        let base = shape.base;
-                        let width =
-                            crate::deck::sheet::sheet_width(widest, label_width).min(base.width);
-                        // As wide as the Deck (a Deck of few cards), both
-                        // bounds are equal but for rounding: `clamp` panics
-                        // when they cross, so the upper never falls below.
-                        let lo = base.x + width / 2.0;
-                        let hi = (base.x + base.width - width / 2.0).max(lo);
-                        let center = center.clamp(lo, hi);
-                        (center, width)
+                        crate::deck::sheet::sheet_width(widest, label_width)
                     } else {
-                        (center, label_width)
+                        label_width
                     };
+                    let base = shape.base;
+                    let width = width.min(base.width);
+                    // As wide as the Deck (a Deck of few cards), both bounds
+                    // are equal but for rounding: `clamp` panics when they
+                    // cross, so the upper never falls below.
+                    let lo = base.x + width / 2.0;
+                    let hi = (base.x + base.width - width / 2.0).max(lo);
+                    let center = center.clamp(lo, hi);
                     let snap = self.effective_reduced_motion();
                     let before = self.deck_wave.input();
                     self.deck_wave.aim_tab(center, width, snap);

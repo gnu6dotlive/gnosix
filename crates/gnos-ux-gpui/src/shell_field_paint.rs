@@ -107,25 +107,53 @@ pub fn deck_members(
         ));
         return out;
     }
-    let (top, bottom) = (shape.bounds.y, shape.bounds.y + shape.bounds.height);
+    let (mut top, mut bottom) = (shape.bounds.y, shape.bounds.y + shape.bounds.height);
+    // The label's tab, or the action sheet, is a member of its own where its
+    // content is laid; the hump stops at the cards, under it.
+    let tab = shape.tab.as_ref().map(|t| t.clip);
+    if let Some(clip) = tab {
+        if shape.grows_up {
+            top = clip.y + clip.height;
+        } else {
+            bottom = clip.y;
+        }
+    }
+    let middle = base.y + base.height / 2.0;
+    if let Some(clip) = tab.filter(|c| c.height > 0.5) {
+        let (t, b) = if shape.grows_up {
+            (clip.y, middle)
+        } else {
+            (middle, clip.y + clip.height)
+        };
+        let radius = (clip.width / 2.0).min(24.0);
+        out.push(FieldBox::new(clip.x, t, clip.x + clip.width, b, radius));
+    }
     let rise = if shape.grows_up {
         base.y - top
     } else {
         bottom - (base.y + base.height)
     };
     if rise > 0.5 {
+        // DECK-MOD-01: the modules' cards ride the wave too, so the hump
+        // covers whatever grew, appcard or module.
+        let grown_modules = shape
+            .modules
+            .iter()
+            .map(|(_, c)| c)
+            .filter(|c| c.width > crate::deck::CARD * 1.01);
         let (l, r) = shape
             .cards
             .iter()
             .zip(&shape.scales)
             .filter(|(_, s)| **s > 1.01)
-            .fold((f32::MAX, f32::MIN), |(l, r), (c, _)| {
+            .map(|(c, _)| c)
+            .chain(grown_modules)
+            .fold((f32::MAX, f32::MIN), |(l, r), c| {
                 (l.min(c.x), r.max(c.x + c.width))
             });
         if l < r {
             let pad = crate::deck::PAD;
             let radius = (rise / 2.0 + pad).min(24.0);
-            let middle = base.y + base.height / 2.0;
             let (t, b) = if shape.grows_up {
                 (top, middle)
             } else {
@@ -317,5 +345,63 @@ mod tests {
             (m.left, m.top, m.right, m.bottom),
             (100.0, 35.0, 400.0, 300.0)
         );
+    }
+
+    #[test]
+    fn the_decks_hump_covers_a_magnified_module() {
+        use blobin_ui_core::layout::Rect;
+        let mut shape = crate::deck::wave::deck_shape(
+            &[],
+            500.0,
+            700.0,
+            true,
+            (16.0, 1264.0),
+            &crate::deck::wave::WaveInput::default(),
+        );
+        let module = Rect::new(520.0, 680.0, 70.0, 70.0);
+        shape.modules = vec![(crate::deck::modules::DeckModuleId::AppStack, module)];
+        shape.bounds = Rect::new(shape.base.x, 670.0, shape.base.width, 98.0);
+        let hole = crate::product_shell_material::Rect {
+            x0: 10.0,
+            y0: 10.0,
+            x1: 1270.0,
+            y1: 768.0,
+        };
+        let members = deck_members(&shape, false, hole);
+        assert_eq!(members.len(), 2, "a hump for the module alone");
+        assert!(members[1].left <= module.x && members[1].right >= module.x + module.width);
+    }
+
+    #[test]
+    fn a_sheet_is_painted_where_its_content_is_laid() {
+        use crate::deck::wave::{TabInput, WaveInput, deck_shape};
+        let input = WaveInput {
+            pointer: 20.0,
+            amount: 1.0,
+            tab: Some(TabInput {
+                center: 640.0,
+                width: 300.0,
+                extrusion: 180.0,
+                height: 180.0,
+            }),
+            ..WaveInput::default()
+        };
+        for grows_up in [true, false] {
+            let shape = deck_shape(&[], 500.0, 400.0, grows_up, (16.0, 1264.0), &input);
+            let clip = shape.tab.as_ref().unwrap().clip;
+            let hole = crate::product_shell_material::Rect {
+                x0: 10.0,
+                y0: 10.0,
+                x1: 1270.0,
+                y1: 790.0,
+            };
+            let covered = deck_members(&shape, false, hole).iter().any(|m| {
+                m.left <= clip.x
+                    && m.right >= clip.x + clip.width
+                    && m.top <= clip.y
+                    && m.bottom >= clip.y + clip.height
+            });
+            assert!(covered, "grows_up={grows_up}");
+        }
     }
 }
