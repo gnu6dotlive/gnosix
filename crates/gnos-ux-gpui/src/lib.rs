@@ -272,6 +272,8 @@ pub mod deck_modules;
 #[cfg(feature = "component-lab")]
 pub mod desktop_layer;
 pub mod desktop_modules;
+#[cfg(feature = "component-lab")]
+pub mod edge_reservation;
 pub mod icons;
 pub mod identity;
 pub mod modules;

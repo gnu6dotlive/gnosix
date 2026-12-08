@@ -107,6 +107,12 @@ pub(super) fn open_scene_window(
             {
                 let _ = handle.update(cx, |host, _window, cx| host.attach_desktop(model, cx));
             }
+            if args.iter().any(|a| a == "--product-scene")
+                && args.iter().any(|a| a == "--review-native-rail")
+                && let Some(edges) = crate::edge_reservation::EdgeReservation::open(cx, display_id)
+            {
+                let _ = handle.update(cx, |host, _window, _cx| host.attach_edge_reservation(edges));
+            }
         }
         let handle: AnyWindowHandle = handle.into();
         if let Some(scope) = &product_focus_registrar {
@@ -240,6 +246,10 @@ pub(super) fn scene_host_token(scene_id: MonitorSceneId) -> u64 {
 pub(super) fn close_scene_window(cx: &mut App, handle: AnyWindowHandle) -> Result<(), String> {
     if !cx.windows().contains(&handle) {
         return Ok(());
+    }
+    #[cfg(feature = "component-lab")]
+    if let Some(scene) = handle.downcast::<SceneHost>() {
+        let _ = scene.update(cx, |host, _, cx| host.close_edge_reservation(cx));
     }
     handle
         .update(cx, |_, window, _| window.remove_window())
