@@ -2535,7 +2535,7 @@ impl Render for SceneHost {
                 // DECK-FORM-01D: a Deck on a side edge stands upright there:
                 // laid out unturned where that fits, painted turned.
                 let (left, bottom) = self
-                    .side_deck_centre(viewport, width)
+                    .side_deck_centre(viewport)
                     .map_or((left, bottom), |(cx, cy)| {
                         (cx - width / 2.0, cy + crate::deck::HEIGHT / 2.0)
                     });
@@ -2602,12 +2602,10 @@ impl Render for SceneHost {
                     top + dock.height(),
                     dock.radius(),
                 );
-                let safe = GeometryRect::try_new(
-                    16.0,
-                    top.min(16.0),
-                    viewport.width - 16.0,
+                let safe = crate::product_shared_envelope::SharedDockEnvelope::hanging_safe(
+                    viewport,
+                    top,
                     viewport.height - crate::rail_topology::rail_width() - 16.0,
-                    0.0,
                 );
                 moved.and_then(|moved| {
                     layout.dock = moved;
@@ -2728,14 +2726,6 @@ impl Render for SceneHost {
                     } else {
                         label_width
                     };
-                    let base = shape.base;
-                    let width = width.min(base.width);
-                    // As wide as the Deck (a Deck of few cards), both bounds
-                    // are equal but for rounding: `clamp` panics when they
-                    // cross, so the upper never falls below.
-                    let lo = base.x + width / 2.0;
-                    let hi = (base.x + base.width - width / 2.0).max(lo);
-                    let center = center.clamp(lo, hi);
                     let snap = self.effective_reduced_motion();
                     let before = self.deck_wave.input();
                     // DECK-FORM-01D: a turned Deck's label is a line high
@@ -2747,6 +2737,14 @@ impl Render for SceneHost {
                         self.deck_wave.set_across(None);
                         width
                     };
+                    let base = shape.base;
+                    let width = width.min(base.width);
+                    // As wide as the Deck (a Deck of few cards), both bounds
+                    // are equal but for rounding: `clamp` panics when they
+                    // cross, so the upper never falls below.
+                    let lo = base.x + width / 2.0;
+                    let hi = (base.x + base.width - width / 2.0).max(lo);
+                    let center = center.clamp(lo, hi);
                     self.deck_wave.aim_tab(center, width, snap);
                     if self.deck_wave.input() != before {
                         shape = build(&self.deck_wave);

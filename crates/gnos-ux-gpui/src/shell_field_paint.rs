@@ -107,31 +107,61 @@ pub fn deck_members(
         ));
         return out;
     }
-    let (mut top, mut bottom) = (shape.bounds.y, shape.bounds.y + shape.bounds.height);
+    // The hump rises on the side where the bounds pass the base: above or
+    // below it, or beside it on a turned Deck (DECK-FORM-01D).
+    let b = shape.bounds;
+    let rises = [
+        (base.y - b.y, HumpSide::Above),
+        ((b.y + b.height) - (base.y + base.height), HumpSide::Below),
+        (base.x - b.x, HumpSide::Left),
+        ((b.x + b.width) - (base.x + base.width), HumpSide::Right),
+    ];
+    let (rise, side) = rises
+        .into_iter()
+        .fold((0.0_f32, HumpSide::Above), |best, r| {
+            if r.0 > best.0 { r } else { best }
+        });
+    if rise <= 0.5 {
+        return out;
+    }
+    let along = |c: &blobin_ui_core::layout::Rect| match side {
+        HumpSide::Above | HumpSide::Below => (c.x, c.x + c.width),
+        HumpSide::Left | HumpSide::Right => (c.y, c.y + c.height),
+    };
+    // A box from the middle of the base out to `far`, over `lo..hi` of the row.
+    let (mx, my) = (base.x + base.width / 2.0, base.y + base.height / 2.0);
+    let member_to = |far: f32, lo: f32, hi: f32, radius: f32| match side {
+        HumpSide::Above => FieldBox::new(lo, far, hi, my, radius),
+        HumpSide::Below => FieldBox::new(lo, my, hi, far, radius),
+        HumpSide::Left => FieldBox::new(far, lo, mx, hi, radius),
+        HumpSide::Right => FieldBox::new(mx, lo, far, hi, radius),
+    };
+    let mut far = match side {
+        HumpSide::Above => b.y,
+        HumpSide::Below => b.y + b.height,
+        HumpSide::Left => b.x,
+        HumpSide::Right => b.x + b.width,
+    };
     // The label's tab, or the action sheet, is a member of its own where its
     // content is laid; the hump stops at the cards, under it.
-    let tab = shape.tab.as_ref().map(|t| t.clip);
-    if let Some(clip) = tab {
-        if shape.grows_up {
-            top = clip.y + clip.height;
-        } else {
-            bottom = clip.y;
+    if let Some(clip) = shape.tab.as_ref().map(|t| t.clip) {
+        let (near, end, depth) = match side {
+            HumpSide::Above => (clip.y + clip.height, clip.y, clip.height),
+            HumpSide::Below => (clip.y, clip.y + clip.height, clip.height),
+            HumpSide::Left => (clip.x + clip.width, clip.x, clip.width),
+            HumpSide::Right => (clip.x, clip.x + clip.width, clip.width),
+        };
+        far = near;
+        if depth > 0.5 {
+            let (lo, hi) = along(&clip);
+            out.push(member_to(end, lo, hi, ((hi - lo) / 2.0).min(24.0)));
         }
     }
-    let middle = base.y + base.height / 2.0;
-    if let Some(clip) = tab.filter(|c| c.height > 0.5) {
-        let (t, b) = if shape.grows_up {
-            (clip.y, middle)
-        } else {
-            (middle, clip.y + clip.height)
-        };
-        let radius = (clip.width / 2.0).min(24.0);
-        out.push(FieldBox::new(clip.x, t, clip.x + clip.width, b, radius));
-    }
-    let rise = if shape.grows_up {
-        base.y - top
-    } else {
-        bottom - (base.y + base.height)
+    let rise = match side {
+        HumpSide::Above => base.y - far,
+        HumpSide::Below => far - (base.y + base.height),
+        HumpSide::Left => base.x - far,
+        HumpSide::Right => far - (base.x + base.width),
     };
     if rise > 0.5 {
         // DECK-MOD-01: the modules' cards ride the wave too, so the hump
@@ -141,25 +171,19 @@ pub fn deck_members(
             .iter()
             .map(|(_, c)| c)
             .filter(|c| c.width > crate::deck::CARD * 1.01);
-        let (l, r) = shape
+        let (lo, hi) = shape
             .cards
             .iter()
             .zip(&shape.scales)
             .filter(|(_, s)| **s > 1.01)
             .map(|(c, _)| c)
             .chain(grown_modules)
-            .fold((f32::MAX, f32::MIN), |(l, r), c| {
-                (l.min(c.x), r.max(c.x + c.width))
-            });
-        if l < r {
+            .map(along)
+            .fold((f32::MAX, f32::MIN), |(l, h), (a, z)| (l.min(a), h.max(z)));
+        if lo < hi {
             let pad = crate::deck::PAD;
             let radius = (rise / 2.0 + pad).min(24.0);
-            let (t, b) = if shape.grows_up {
-                (top, middle)
-            } else {
-                (middle, bottom)
-            };
-            out.push(FieldBox::new(l - pad, t, r + pad, b, radius));
+            out.push(member_to(far, lo - pad, hi + pad, radius));
         }
     }
     out
@@ -392,11 +416,20 @@ mod tests {
                 width: 300.0,
                 extrusion: 180.0,
                 height: 180.0,
+                across: false,
             }),
             ..WaveInput::default()
         };
-        for grows_up in [true, false] {
-            let shape = deck_shape(&[], 500.0, 400.0, grows_up, (16.0, 1264.0), &input);
+        let turn = crate::deck::wave::DeckTurn {
+            quarter: 1,
+            pivot: (640.0, 434.0),
+            at: (640.0, 434.0),
+        };
+        for (grows_up, turned) in [(true, false), (false, false), (true, true), (false, true)] {
+            let mut shape = deck_shape(&[], 500.0, 400.0, grows_up, (16.0, 1264.0), &input);
+            if turned {
+                shape = shape.turned(turn);
+            }
             let clip = shape.tab.as_ref().unwrap().clip;
             let hole = crate::product_shell_material::Rect {
                 x0: 10.0,
@@ -405,12 +438,12 @@ mod tests {
                 y1: 790.0,
             };
             let covered = deck_members(&shape, false, hole).iter().any(|m| {
-                m.left <= clip.x
-                    && m.right >= clip.x + clip.width
-                    && m.top <= clip.y
-                    && m.bottom >= clip.y + clip.height
+                m.left <= clip.x + 0.01
+                    && m.right >= clip.x + clip.width - 0.01
+                    && m.top <= clip.y + 0.01
+                    && m.bottom >= clip.y + clip.height - 0.01
             });
-            assert!(covered, "grows_up={grows_up}");
+            assert!(covered, "grows_up={grows_up} turned={turned}");
         }
     }
 }
