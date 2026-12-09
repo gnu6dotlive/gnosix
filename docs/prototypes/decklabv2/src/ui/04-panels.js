@@ -307,7 +307,7 @@ function recordKey(ev) {
 }
 
 /* ---------- Settings ---------- */
-const SET_TABS = ['deck', 'windows', 'surfaces', 'controls', 'lang'];
+const SET_TABS = ['deck', 'windows', 'surfaces', 'motion', 'controls', 'lang'];
 function settingsHTML() {
   const tab = S.settingsTab, de = deckEdge();
   const tabs = SET_TABS.map(k => `<button data-stab="${k}" data-fk="set:tab:${k}" class="${k === tab ? 'on' : ''}">${esc(t('set.' + k))}</button>`).join('');
@@ -319,6 +319,10 @@ function settingsHTML() {
       + srow(t('p.cardForm'), seg('cardForm', [['tile', t('v.tile')], ['playing', t('v.playing')], ['tarot', t('v.tarot')]]))
       + srow(t('p.composition'), seg('composition', [['row', t('v.row')], ['fan', t('v.fan')]]))
       + srow(t('p.moduleForm'), seg('moduleForm', ['tokens', 'cards', 'menu', 'context'].map(v => [v, t('o.moduleForm.' + v)])), t('p.moduleForm.hint'))
+      + srow(t('p.stashForm'), seg('stashForm', STASH_FORMS.map(v => [v, t('o.stashForm.' + v)])), t('p.stashForm.hint.' + P.stashForm))
+      + (P.stashForm === 'perApp' ? srow(t('p.stashCap'), rng('stashCap', 2, 8, 1)) : '')
+      + srow(t('p.stashBadge'), sw('stashBadge', P.stashBadge))
+      + srow(t('p.stashSpreadHover'), sw('stashSpreadHover', P.stashSpreadHover !== false), t('p.stashSpreadHover.hint'))
       + srow(t('p.cardFace'), seg('cardFace', [['ivory', t('v.ivory')], ['dark', t('v.dark')]]))
       + srow(t('p.margin'), rng('margin', 0, 20, 1, ' px'), t('p.margin.hint'))
       + srow(t('p.magnify'), rng('magnify', 1, 2.2, .05));
@@ -341,6 +345,7 @@ function settingsHTML() {
       ${['appstack.toggle', 'controls.open', 'wm.killactive', 'wm.special'].map(id => srow(actionLabel(id), `<span>${kbdOr(id)}</span>`)).join('')}
       <button class="btn" id="openCtl">${ico('adjustments-horizontal', 14)} ${esc(t('set.openControls'))}</button>`;
   }
+  if (tab === 'motion') body = motionSettingsHTML();
   if (tab === 'lang') body = srow(t('p.lang'), seg('lang', [['fr', 'Français'], ['en', 'English']]));
   return `<div class="panel set"><div class="ph"><h3>${ico('settings', 18)} ${esc(t('set.title'))}</h3><div class="tabs">${tabs}</div></div><div class="cbody" data-scroll="set">${body}</div></div>`;
 }
@@ -360,6 +365,7 @@ function windowsSettingsHTML() {
   if (g === 'decoration') rows += srow(t('p.activeBorder'), `<span class="colors"><input type="color" data-p="activeA" value="${P.activeA}"><input type="color" data-p="activeB" value="${P.activeB}"><input type="color" data-p="inactiveBorder" value="${P.inactiveBorder}"></span>`, t('p.activeBorder.hint'));
   if (g === 'focus') rows += srow(t('p.cursorScope'), seg('cursorScope', [['all', t('o.cursorScope.all')], ['windows', t('o.cursorScope.windows')]]), t('p.cursorScope.hint'))
     + srow(t('p.retakePx'), rng('retakePx', 0, 80, 1, ' px'), t('p.retakePx.hint')) + srow(t('p.fieldHold'), sw('fieldHold', P.fieldHold), t('p.fieldHold.hint'));
+  if (g === 'general') rows += srow(t('layout.reset'), `<button class="btn" id="resetLayout" data-fk="set:resetLayout">${ico('layout-board', 14)} ${esc(t('layout.resetBtn'))}</button>`, t('layout.resetHint'));
   if (g === 'master' && P.layout !== 'master') rows = `<p class="note">${esc(t('wg.masterInactive'))}</p>` + rows;
   if (g === 'dwindle' && P.layout !== 'dwindle') rows = `<p class="note">${esc(t('wg.dwindleInactive'))}</p>` + rows;
   return sub + rows;
@@ -396,8 +402,30 @@ function wireRules(root) {
   const nr = root.querySelector('#newRule');
   if (nr) nr.onclick = () => { P.rules.push({ app: 'notes', float: true, w: 520, h: 420 }); save(); };
 }
+// Every motion contract, by its two ends, with what the operator may tune.
+function motionSettingsHTML() {
+  const ends = p => p === '*' ? t('mot.any') : p.split('.').map(x => x === '*' ? t('mot.any') : x).join('.');
+  return `<p class="note">${esc(t('mot.note'))}</p>` + MOTION.contracts.map(c => {
+    const key = contractKey(c.from, c.to), cur = { ...c, ...(P.motion[key] || {}) }, changed = !!P.motion[key];
+    const opt = (field, list) => `<div class="seg">${list.map(v => `<button data-mot="${esc(key)}" data-mf="${field}" data-v="${v}" class="${String(cur[field]) === String(v) ? 'on' : ''}">${esc(t('o.' + field + '.' + v))}</button>`).join('')}</div>`;
+    return `<div class="motrow"><div class="mh"><b>${esc(ends(c.from))}</b> → <b>${esc(ends(c.to))}</b>${changed ? `<button class="ib" data-motreset="${esc(key)}" title="${esc(t('mot.reset'))}">${ico('restore', 14)}</button>` : ''}</div>
+      ${srow(t('mot.dur'), `<span class="rng"><input type="range" data-motdur="${esc(key)}" min="60" max="1200" step="10" value="${cur.dur}"><output>${cur.dur} ms</output></span>`)}
+      ${srow(t('mot.path'), opt('path', PATHS))}
+      ${srow(t('mot.turn'), opt('turn', TURNS))}</div>`;
+  }).join('');
+}
+function setMotion(key, field, v) {
+  P.motion = { ...P.motion, [key]: { ...(P.motion[key] || {}), [field]: v } };
+  if (field === 'path' && v === 'arc' && !P.motion[key].arc) P.motion[key] = { ...P.motion[key], arc: 36 };
+  saveP();
+}
 function wireSettings(root) {
+  root.querySelectorAll('[data-motdur]').forEach(i => i.oninput = () => { setMotion(i.dataset.motdur, 'dur', +i.value); i.parentElement.querySelector('output').textContent = i.value + ' ms'; });
+  root.querySelectorAll('[data-mot]').forEach(b => b.onclick = () => { setMotion(b.dataset.mot, b.dataset.mf, b.dataset.v); renderSurface('deck'); });
+  root.querySelectorAll('[data-motreset]').forEach(b => b.onclick = () => { const m = { ...P.motion }; delete m[b.dataset.motreset]; P.motion = m; saveP(); renderSurface('deck'); });
   root.querySelectorAll('[data-wtab]').forEach(b => b.onclick = () => { S.winTab = b.dataset.wtab; renderSurface('deck'); });
+  const rl = root.querySelector('#resetLayout');
+  if (rl) rl.onclick = () => resetLayout();
   wireRules(root);
   root.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { S.settingsTab = b.dataset.stab; renderSurface('deck'); });
   root.querySelectorAll('[data-edge]').forEach(b => b.onclick = () => { if (b.dataset.edge !== P.barEdge) setP('deckEdge', b.dataset.edge); });

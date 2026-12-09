@@ -1,6 +1,15 @@
 /* ---------- start ---------- */
 
 function seedDesktop() {
+  seedWindows();
+  S.reg.config = wmConfigLines();
+  S.conf = writeBlock(S.reg, USER_CONF);
+  S.receipts.unshift({ at: new Date().toTimeString().slice(0, 8), text: t('hy.receipt', { rev: S.reg.rev, n: S.reg.binds.length, bad: classify(S.reg, liveBinds()).filter(r => r.state === 'conflict').length, why: t('why.start') }) });
+  S.notifications.push({ id: ++toastSeq, app: 'discord', title: '#gnosix', body: t('seed.notif1'), icon: 'brand-discord', at: new Date() });
+}
+
+// The starting arrangement of the windows: three on 1, two on 2, one on 3.
+function seedWindows() {
   resetIds();
   S.wm = createWM({ layout: P.layout });
   syncWmCfg();
@@ -10,13 +19,8 @@ function seedDesktop() {
   open('spotify', 2); open('discord', 2);
   open('files', 3);
   switchWorkspace(S.wm, 1);
-  const t1 = S.wm.history.find(id => S.wm.windows[id].app === 'terminal');
-  focusWin(t1);
+  focusWin(S.wm.history.find(id => S.wm.windows[id].app === 'terminal'));
   for (const A of winAnim.values()) { A.a.snapTo(1); A.s.snapTo(1); }
-  S.reg.config = wmConfigLines();
-  S.conf = writeBlock(S.reg, USER_CONF);
-  S.receipts.unshift({ at: new Date().toTimeString().slice(0, 8), text: t('hy.receipt', { rev: S.reg.rev, n: S.reg.binds.length, bad: classify(S.reg, liveBinds()).filter(r => r.state === 'conflict').length, why: t('why.start') }) });
-  S.notifications.push({ id: ++toastSeq, app: 'discord', title: '#gnosix', body: t('seed.notif1'), icon: 'brand-discord', at: new Date() });
 }
 
 /* ---------- layout memory: each workspace keeps its arrangement ---------- */
@@ -30,6 +34,19 @@ function restoreLayoutMemory() {
     if (!raw) return false;
     return importLayout(S.wm, JSON.parse(raw));
   } catch (e) { return false; }
+}
+// Back to the starting arrangement: the remembered layout is forgotten, the
+// windows of this session close and the seed opens again.
+function resetLayout() {
+  try { localStorage.removeItem(LAYOUT_KEY); } catch (e) {}
+  for (const A of winAnim.values()) A.el.remove();
+  winAnim.clear();
+  S.termText = {};
+  seedWindows();
+  layoutSig = '';
+  setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null);
+  notify(null, t('layout.reset'), t('layout.resetBody'), 'layout-board');
+  renderBarSoon();
 }
 function layoutMemoryTick() {
   const s = JSON.stringify(exportLayout(S.wm));
@@ -63,6 +80,6 @@ function init() {
   fit();
   setInterval(renderBarSoon, 15000);
   requestAnimationFrame(frame);
-  window.decklab = { S, P, EXT, APP, appName, get rects() { return drawnRects; }, get gesture() { return gesture; }, runAction, setP, dispatch, launchApp, openSurface, closeSurface, checks: () => runChecks(), misses: () => [...I18N_MISS], get focus() { return S.focus; }, get drag() { return drag; }, stashWin, drawFolded, stashList: () => stashList(S.wm), STASH, arm, disarm, armLocal, isArmed, handView, setArmMode, foldFlying };
+  window.decklab = { S, P, EXT, APP, appName, get rects() { return drawnRects; }, get gesture() { return gesture; }, runAction, setP, dispatch, launchApp, openSurface, closeSurface, checks: () => runChecks(), misses: () => [...I18N_MISS], get focus() { return S.focus; }, get drag() { return drag; }, stashWin, drawFolded, stashList: () => stashList(S.wm), STASH, arm, disarm, armLocal, isArmed, handView, setArmMode, foldFlying, get flights() { return [...motionFlights.values()].map(f => ({ key: f.key, rect: f.rect, c: f.from + '->' + f.to, op: f.el.style.opacity })); }, resetLayout };
 }
 init();

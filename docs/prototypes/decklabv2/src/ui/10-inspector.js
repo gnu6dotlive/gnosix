@@ -8,7 +8,7 @@ const SCHEMA = [
   ['deck', [
     ['deckEdge', 'select', ['auto', 'bottom', 'top', 'left', 'right']], ['hides', 'toggle'], ['reserveDeck', 'toggle'],
     ['cardForm', 'select', ['tile', 'playing', 'tarot']], ['cardFace', 'select', ['ivory', 'dark']], ['cardSize', 'range', 36, 72, 1],
-    ['composition', 'select', ['row', 'fan']], ['moduleForm', 'select', ['tokens', 'cards', 'menu', 'context']], ['arc', 'range', 0, 1.2, .05], ['maxRot', 'range', 0, 24, 1], ['centerLift', 'range', 0, 40, 1],
+    ['composition', 'select', ['row', 'fan']], ['moduleForm', 'select', ['tokens', 'cards', 'menu', 'context']], ['stashForm', 'select', ['pile', 'perApp', 'sleeve', 'spines', 'row']], ['stashCap', 'range', 2, 8, 1], ['arc', 'range', 0, 1.2, .05], ['maxRot', 'range', 0, 24, 1], ['centerLift', 'range', 0, 40, 1],
     ['magnify', 'range', 1, 2.2, .05], ['reach', 'range', 1, 5, .1], ['tempo', 'range', .4, 2, .05], ['tab', 'range', 18, 40, 1],
   ]],
   ['cards', [

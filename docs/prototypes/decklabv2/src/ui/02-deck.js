@@ -22,7 +22,7 @@ function deckItems(g) {
   const st = stashList(S.wm);
   if (st.length || (drag && drag.kind === 'win-move')) {
     if (items.length) items.push({ key: 'sep:stash', kind: 'sep' });
-    for (const id of st) { const w = S.wm.windows[id]; items.push({ key: 'stash:' + id, kind: 'folded', win: id, app: w.app, group: 'stash' }); }
+    for (const it of stashItems(st)) items.push(it);
     if (!st.length) items.push({ key: 'stash:empty', kind: 'pocket', group: 'stash' });
   }
   items.push({ key: 'sep:mod', kind: 'sep' });
@@ -34,6 +34,34 @@ function deckItems(g) {
   }
   return items;
 }
+// The stash's form (the operator's choice, P.stashForm): which folded cards
+// share a pile, and how many each pile's top card counts.
+//   pile    one pack, always one card wide            (A)
+//   perApp  one pile per app, capped, the rest in +n  (B)
+//   sleeve  an envelope the cards peek out of          (C)
+//   spines  cards stood on edge, thin coloured spines  (D)
+//   row     every card side by side                     (reference)
+const STASH_FORMS = ['pile', 'perApp', 'sleeve', 'spines', 'row'];
+function stashItems(st) {
+  const form = P.stashForm, wins = st.map(id => S.wm.windows[id]);
+  let order = st.map((id, i) => ({ id, app: wins[i].app }));
+  if (form === 'perApp') {
+    // instances of one app side by side, apps in order of their first stash
+    const apps = [...new Set(order.map(o => o.app))];
+    order = apps.flatMap(a => order.filter(o => o.app === a));
+    const keep = apps.slice(0, Math.max(1, P.stashCap - 1));
+    order.forEach(o => { o.pile = apps.length > P.stashCap && !keep.includes(o.app) ? '+' : o.app; });
+  } else order.forEach(o => { o.pile = form === 'pile' || form === 'sleeve' ? 'all' : form === 'row' ? o.app : o.id; });
+  const items = order.map(o => ({ key: 'stash:' + o.id, kind: 'folded', win: o.id, app: o.app, group: 'stash', pile: o.pile }));
+  // the top card of each pile says how many it holds
+  items.forEach((it, i) => {
+    const n = items.filter(x => x.pile === it.pile).length;
+    if (n > 1 && items[i + 1]?.pile !== it.pile && P.stashBadge) it.count = n;
+    it.depth = items.slice(0, i).filter(x => x.pile === it.pile).length;
+  });
+  return items;
+}
+
 const itemLabel = it => it.kind === 'app' ? appName(APP[it.app]) : it.kind === 'joker' ? macroName(it.id)
   : it.kind === 'module' ? t('mod.' + it.mod) : it.kind === 'folded' ? (S.wm.windows[it.win]?.title || appName(APP[it.app])) : '';
 
@@ -82,13 +110,25 @@ function itemSize(it, g) {
   const k = it.kind === 'gap' || it.kind === 'token' ? (it.of?.kind || 'app') : it.kind;
   if (k === 'sep') return [SEP, 30];
   if (k === 'module') return (it.form || it.of?.form) === 'cards' ? [ts, ns] : [tok, tok];
-  if (k === 'folded' || k === 'pocket') return [ts, Math.round(ns * .58)]; // a folded card is half a card, sitting in the pocket (J3/J8)
+  // a folded card is half a card, sitting in the pocket (J3/J8); stood on its
+  // edge (spines) it is a spine that widens back into the card when the pocket opens
+  if (k === 'folded' && P.stashForm === 'spines') return [lerp(SPINE, ts, stashOpen()), Math.round(ns * .58)];
+  if (k === 'folded' || k === 'pocket') return [ts, Math.round(ns * .58)];
   return [ts, ns];
 }
 // The room between two neighbours: folded instances of one app stack, module
 // tokens pile up until the pointer comes near.
+const SPINE = 9;
+// how open the pocket is: 0 at rest, 1 when the pointer, the keyboard or a grab is in it
+const stashOpen = () => (P.stashSpreadHover === false ? 0 : dk.stashSpread.v);
 function spacing(a, b, sizes, i) {
-  if (a.kind === 'folded' && b.kind === 'folded' && a.app === b.app) return lerp(-sizes[i][0] * .55, GAP, dk.stashSpread.v);
+  if (a.kind === 'folded' && b.kind === 'folded') {
+    const v = stashOpen(), w = sizes[i][0];
+    if (a.pile !== b.pile) return lerp(P.stashForm === 'spines' ? 3 : GAP * .75, GAP, v);
+    // the same pile: only a sliver of each card under the next shows
+    const sliver = P.stashForm === 'sleeve' ? -w * .55 : P.stashForm === 'row' ? -w * .55 : -w + 4;
+    return lerp(sliver, GAP, v);
+  }
   if (a.kind === 'module' && b.kind === 'module' && a.form !== 'cards') return lerp(-sizes[i][0] * .42, GAP * .75, dk.modSpread.v);
   return GAP;
 }
@@ -146,6 +186,10 @@ function deckLayout(g, dt = 0) {
       if (!ls) { ls = new Spring(0); dk.lift.set(it.key, ls); }
       ls.t = dk.hoverKey === it.key ? 1 : 0; ls.step(dt, kk, .75, P.reduced || !dt);
       lift = ls.v * na * .5;
+      // a pack at rest: its cards lie a little askew, the top one straight
+      if (P.stashForm === 'pile' && !it.count) rot = ((it.depth % 3) - 1) * 5 * (1 - stashOpen());
+      // the envelope: the cards stand in it, their tops out
+      if (P.stashForm === 'sleeve') lift += na * .22 * (1 - stashOpen());
     }
     if (it.kind === 'module' && it.mod !== 'menu' && surfaceOpen(it.mod) || it.mod === 'menu' && EXT.deck.kind === 'sheet' && EXT.deck.item?.kind === 'modmenu') {
       s *= .84; lift -= 3; // its panel rose from it: the token sinks into the material
@@ -240,8 +284,11 @@ function cardHTML(it, dims, extra = '') {
   if (it.kind === 'folded') {
     // a folded window is a card: its back, creased at the middle, the app's
     // icon above the crease; the pocket lip hides the lower part (J3/J8)
-    const a = APP[it.app];
-    return `<div class="card folded ${dark ? 'dark' : ''}" ${box}><span class="fb">${ico(a.icon, Math.round(Math.min(cw, ch) * .4), a.color, 1.8)}</span></div>`;
+    // its spine is the app's colour band on the left edge: stood on edge, only
+    // the band shows; as the pocket opens the card widens out of it
+    const a = APP[it.app], [fw, fh] = cardDims();
+    const badge = it.count ? `<b class="fcount">${it.count}</b>` : '';
+    return `<div class="card folded f-${P.stashForm} ${dark ? 'dark' : ''}" ${box}><i class="fspine" style="background:${a.color}"></i><span class="fb">${ico(a.icon, Math.round(Math.min(fw, fh) * .4), a.color, 1.8)}</span>${badge}</div>`;
   }
   if (it.kind === 'module' && it.form !== 'cards') {
     return `<div class="card mtoken ${dark ? 'dark' : ''}" ${box}><span class="mt-ring"></span>${ico(it.icon, Math.round(cw * .44), 'currentColor', 2)}</div>`;
@@ -261,7 +308,7 @@ function cardHTML(it, dims, extra = '') {
 
 /* ---------- the DOM: keyed, so cards come and go with motion ---------- */
 let deckSig = '';
-function cardSig(it) { return JSON.stringify([it.kind, it.app, it.id, it.mod, it.form, it.of?.key, it.kind === 'folded' ? S.wm.windows[it.win]?.title : '', it.kind === 'app' ? S.armMode[it.key] : '']); }
+function cardSig(it) { return JSON.stringify([it.kind, it.app, it.id, it.mod, it.form, it.of?.key, it.kind === 'folded' ? S.wm.windows[it.win]?.title : '', it.kind === 'app' ? S.armMode[it.key] : '', it.count || 0, it.kind === 'folded' ? P.stashForm : '']); }
 function syncDeckDOM(L, g) {
   const el = $('#deck');
   const style = JSON.stringify([P.cardForm, P.cardFace, P.cardSize, P.lang, deckEdge(), S.reg.rev]);
@@ -314,11 +361,12 @@ function placeDeck(g, L, dt = 0) {
       return;
     }
     const [w, h] = itemDims(c.it, g);
-    if (c.it.kind === 'pocket') { e.style.width = w + 'px'; e.style.height = h + 'px'; }
+    if (c.it.kind === 'pocket' || c.it.kind === 'folded') { e.style.width = w + 'px'; e.style.height = h + 'px'; }
     const rot = screenRotation(g.F, c.th);
     rec.base = `translate(${x - w / 2}px,${y - h / 2}px) rotate(${rot}deg)`; rec.s = c.s;
     e.style.transform = `${rec.base} scale(${c.s})`;
-    e.style.zIndex = c.it.kind === 'folded' ? 2 : 5;
+    // in a pile, the later card lies on the earlier one
+    e.style.zIndex = c.it.kind === 'folded' ? 6 + i : 5;
     // a window still folding into its card: the card shows when the flight lands
     e.style.visibility = foldFlying.has(c.it.key) ? 'hidden' : '';
     e.classList.toggle('kfocus', P.shellRing && S.focus.by !== 'ptr' && focusKey === c.it.key);
@@ -347,7 +395,10 @@ function placePocket(g, L) {
   };
   Object.assign(pk.style, box(p.a, p.b, P.pad * .35 - L.hideOff, p.top));
   // the lip is the pocket's mouth, not a block: a thin rim the card sinks under
-  Object.assign(lip.style, box(p.a - 3, p.b + 3, p.lip - 2.5, p.lip + 2.5));
+  // the sleeve (C): the lip grows into the envelope's front, the cards stand in it
+  if (P.stashForm === 'sleeve') Object.assign(lip.style, box(p.a - 3, p.b + 3, P.pad * .35 - L.hideOff, p.lip + 2.5 - (p.lip - P.pad) * .35 * stashOpen()));
+  else Object.assign(lip.style, box(p.a - 3, p.b + 3, p.lip - 2.5, p.lip + 2.5));
+  lip.classList.toggle('sleeve', P.stashForm === 'sleeve');
   // the hollow's shadow falls from its far wall, whatever side the Deck is on
   const n = g.F.n;
   pk.style.setProperty('--sx', (-n[0] * 7) + 'px'); pk.style.setProperty('--sy', (-n[1] * 7) + 'px');

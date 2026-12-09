@@ -123,7 +123,7 @@ function frame() {
   placeSurface('discard', g.F, prof.blocks.find(b => b.slot === 'discard'), g.de);
   placeSurface('bar', g.BF, barProf ? barProf.blocks[0] : null, P.barEdge);
   heldFrame(dt);
-  flightsFrame();
+  motionFrame();
   renderToasts();
   guidesFrame(g, L, prof);
   if (Math.floor(t0 / 250) !== Math.floor((t0 - dt * 1000) / 250)) readout(g, L);

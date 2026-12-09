@@ -43,31 +43,45 @@ const armLabel = key => key.startsWith('joker:') ? macroName(key.slice(6)) : app
 function setArmMode(key, mode) { S.armMode[key] = mode; }
 
 const foldFlying = new Set();   // stash keys whose card is still in the air
-// Fold a window into the stash (Super+Tab, Super+right click, a drop in the pocket).
+const foldedItem = (id, w) => ({ key: 'stash:' + id, kind: 'folded', win: id, app: w.app, group: 'stash' });
+// Fold a window into the stash (Super+Tab, Super+right click, a drop in the
+// pocket): contract desktop.window -> deck.stash.card.
 function stashWin(id) {
   const w = S.wm.windows[id];
   if (!w || w.ws === STASH) return false;
-  const from = drawnRects[id] ? { ...drawnRects[id] } : null;
+  const live = motionFlights.get('win:' + id);
+  const from = live ? live.rect : drawnRects[id] ? { ...drawnRects[id] } : null;
   stashWindow(S.wm, id);
   setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null);
-  if (from && !P.reduced) foldFlight(id, from, () => foldedCardRect(id), true);
+  const key = 'stash:' + id, it = foldedItem(id, w);
+  if (from) play('desktop.window', 'deck.stash.card', {
+    key: 'win:' + id, source: from, target: () => foldedCardRect(id),
+    faces: { from: windowFace(w, from), to: cardFace(it, itemDims(it)) },
+    hold: on => (on ? foldFlying.add(key) : foldFlying.delete(key)),
+  });
   renderBarSoon();
   return true;
 }
-// Draw a folded window back: here (J2), at a drop hint if any; its card unfolds
-// into the window, which shows only once the flight lands.
+// Draw a folded window back: here (J2), at a drop hint if any. Contract
+// deck.stash.card -> desktop.window; the window shows once the flight lands,
+// and its rect is resolved every frame (the mosaic may reflow under it).
 function drawFolded(id, ws, hint, opts = {}) {
-  const from = foldedCardRect(id);
+  const live = motionFlights.get('win:' + id);
+  const from = live ? live.rect : foldedCardRect(id);
   if (!drawWindow(S.wm, id, ws, hint, !opts.silent)) return null;
   if (!opts.silent) setKeyboard('win:' + id);
-  const to = layoutWorkspace(S.wm, ws, winArea())[id];
-  const A = ensureWinEl(S.wm.windows[id]);
-  if (from && to && !P.reduced && !opts.silent) {
+  const w = S.wm.windows[id], A = ensureWinEl(w), it = foldedItem(id, w);
+  const target = () => { const v = S.wm.windows[id]; return v ? layoutWorkspace(S.wm, v.ws, winArea())[id] : null; };
+  if (from && target() && !opts.silent) {
     // the card is the flight now: it leaves the pocket at once, not by sinking
     const rec = dk.dom.get('stash:' + id);
     if (rec) { rec.el.remove(); dk.dom.delete('stash:' + id); dk.em.delete('stash:' + id); }
-    A.hidden = true;
-    foldFlight(id, from, () => to, false, () => { A.hidden = false; A.x.snapTo(to.x); A.y.snapTo(to.y); A.w.snapTo(to.w); A.h.snapTo(to.h); A.a.snapTo(1); A.s.snapTo(1); });
+    play('deck.stash.card', 'desktop.window', {
+      key: 'win:' + id, source: from, target,
+      faces: { from: cardFace(it, itemDims(it)), to: windowFace(w, target()) },
+      hold: on => { A.hidden = on; },
+      land: () => { const r = target(); if (r) { A.x.snapTo(r.x); A.y.snapTo(r.y); A.w.snapTo(r.w); A.h.snapTo(r.h); } A.a.snapTo(1); A.s.snapTo(1); },
+    });
   }
   renderBarSoon();
   return id;
@@ -80,32 +94,3 @@ function foldedCardRect(id) {
   return null;
 }
 
-// One flight, two faces: the window (its real content, scaled) and the folded card.
-// fold: window → card, the card face shows past the middle; unfold: the reverse.
-function foldFlight(id, from, toFn, folding, onEnd) {
-  const w = S.wm.windows[id];
-  if (!w) return;
-  const key = 'stash:' + id;
-  const el = document.createElement('div');
-  el.className = 'flight fold';
-  const ww = folding ? from.w : toFn().w, wh = folding ? from.h : toFn().h;
-  el.innerHTML = `<div class="ff-win" style="width:${ww}px;height:${wh}px">${windowContent(w)}</div><div class="ff-card">${cardHTML({ key: 'fly:' + id, kind: 'folded', win: id, app: w.app }, [100, 52])}</div>`;
-  $('#flights').appendChild(el);
-  if (folding) foldFlying.add(key);
-  flights.push({ el, fold: true, folding, from, toFn, t0: now(), dur: P.flightMs * .9, ww, wh, onEnd: () => { foldFlying.delete(key); onEnd && onEnd(); } });
-}
-function foldFrame(F, p) {
-  const to = F.toFn() || F.from, e = ease(p);
-  const x = lerp(F.from.x, to.x, e), y = lerp(F.from.y, to.y, e), w = lerp(F.from.w, to.w, e), h = lerp(F.from.h, to.h, e);
-  // the fold: it turns about its long axis; past the middle the other face shows
-  const turn = folding => (folding ? e : 1 - e);
-  const tq = turn(F.folding), cardSide = tq > .5;
-  const rx = (cardSide ? 180 - 180 * tq : 180 * tq) * .5;
-  F.el.style.transform = `translate(${x}px,${y}px) perspective(900px) rotateX(${rx}deg)`;
-  F.el.style.width = w + 'px'; F.el.style.height = h + 'px';
-  const win = F.el.firstElementChild, card = F.el.lastElementChild;
-  win.style.display = cardSide ? 'none' : 'block';
-  card.style.display = cardSide ? 'block' : 'none';
-  win.style.transform = `scale(${w / F.ww},${h / F.wh})`;
-  card.firstElementChild.style.transform = `scale(${w / 100},${h / 52})`;
-}

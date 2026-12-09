@@ -620,6 +620,39 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   const afterReload = await ev(() => ({ order: JSON.stringify(decklab.S.wm.ws[3].order || []), n: Object.keys(decklab.S.wm.windows).length, active: decklab.S.wm.active }));
   check('every workspace keeps its layout across a reload', afterReload.order === beforeReload.order && afterReload.n === beforeReload.n && afterReload.active === beforeReload.active, JSON.stringify({ beforeReload, afterReload }));
 
+  /* ---------- motion contracts and stash forms ---------- */
+  await ev(() => decklab.resetLayout());
+  await wait(600);
+  const rs = await ev(() => ({ n: Object.keys(decklab.S.wm.windows).length, active: decklab.S.wm.active }));
+  check('« Revenir au départ » brings the starting windows back', rs.n === 6 && rs.active === 1, JSON.stringify(rs));
+  await ev(() => { for (const a of ['files', 'code', 'firefox', 'discord']) decklab.launchApp(a); });
+  await wait(600);
+  // one object, one flight: drawing a window while it still folds takes over from where it is
+  const wid = await ev(() => decklab.S.wm.focus);
+  await ev(id => decklab.stashWin(id), wid);
+  await wait(120);
+  const mid = await ev(() => decklab.flights[0]);
+  await ev(id => decklab.drawFolded(id, decklab.S.wm.active, null), wid);
+  await wait(16);
+  const took = await ev(() => decklab.flights);
+  const jump = mid && took[0] ? Math.hypot(took[0].rect.x - mid.rect.x, took[0].rect.y - mid.rect.y) : -1;
+  check('an interrupted fold turns back from where it is, one flight', took.length === 1 && took[0].c === 'deck.stash.card->desktop.window' && jump >= 0 && jump < 60, `${mid?.c} → ${took[0]?.c}, ${jump.toFixed(1)} px`);
+  check('a flight never animates opacity', [mid, ...took].every(f => !f || !f.op), JSON.stringify([mid?.op, took[0]?.op]));
+  await wait(700);
+  await ev(() => { for (const id of Object.keys(decklab.S.wm.windows).filter(i => decklab.S.wm.windows[i].ws !== 'stash').slice(0, 6)) decklab.stashWin(id); });
+  await wait(1000);
+  await move(100, 300);
+  const widths = {};
+  for (const f of ['pile', 'perApp', 'sleeve', 'spines', 'row']) {
+    await ev(f => decklab.setP('stashForm', f), f);
+    await wait(600);
+    widths[f] = await ev(() => Math.round(document.querySelector('#pocket').getBoundingClientRect().width / (document.querySelector('#screen').getBoundingClientRect().width / 1920)));
+    await shot('90-stash-' + f);
+  }
+  check('the pack and the spines keep the stash about one card wide', widths.pile < 110 && widths.spines < 110 && widths.row > 2.5 * widths.pile, JSON.stringify(widths));
+  await ev(() => decklab.setP('stashForm', 'pile'));
+  await liveChecks('stash forms');
+
   const misses = await ev(() => decklab.misses());
   check('no text without a translation (fr)', !misses.length, misses.join(', '));
   await ev(() => decklab.setP('lang', 'en'));

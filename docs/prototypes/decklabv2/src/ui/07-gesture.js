@@ -1,7 +1,6 @@
 /* ---------- the card gesture: hold, grab, drop & execute ---------- */
 
 let gesture = null;
-let flights = [];
 const held = { x: new Spring(0), y: new Spring(0), rot: new Spring(0), sc: new Spring(1), shown: false };
 const prev = { x: new Spring(0), y: new Spring(0), w: new Spring(0), h: new Spring(0), a: new Spring(0) };
 
@@ -194,14 +193,14 @@ function applyDeckMove(src, tgt) {
   S[name] = list;
 }
 
-/* ---------- flights ---------- */
+/* ---------- flights: through the motion contracts (07c-motion) ---------- */
+// from: the held card (its centre and size); to: the rect it lands on.
 function fly(src, from, to, onEnd, morph = true, shrink = false) {
-  const el = document.createElement('div');
-  el.className = 'flight';
   const [cw, ch] = cardDims();
-  el.innerHTML = `<div class="fc">${cardHTML(src.item, [cw, ch])}</div><div class="fw">${src.item.app ? ico(APP[src.item.app].icon, 40, APP[src.item.app].color) : ico('joker', 40, '#f5b2e0')}</div>`;
-  $('#flights').appendChild(el);
-  flights.push({ el, from, to, t0: now(), dur: P.flightMs, onEnd, morph: morph && P.flip, shrink, cw, ch });
+  const r0 = { x: from.x - from.w / 2, y: from.y - from.h / 2, w: from.w, h: from.h, rot: from.rot || 0 };
+  const dest = shrink ? { x: to.x + to.w / 2 - cw * .15, y: to.y + to.h / 2 - ch * .15, w: cw * .3, h: ch * .3 } : to;
+  const place = shrink ? 'bar.ws' : morph && P.flip ? 'desktop.window' : src.pile === 'deck' ? 'deck.' + (src.group || 'hand') + '.card' : 'appstack.card';
+  playLoose('held.card', place, { source: r0, target: dest, faces: { from: cardFace(src.item, [cw, ch]), to: tileFace(src.item.app, dest) }, land: onEnd });
 }
 function flyBack(src, from) {
   const f = lastFrame;
@@ -213,34 +212,6 @@ function flyBack(src, from) {
   } else if (src.el && document.body.contains(src.el)) to = elRect(src.el);
   from = from || { x: held.x.v, y: held.y.v, w: f.L.cw, h: f.L.ch, rot: held.rot.v };
   if (to) fly(src, from, to, () => { }, false);
-}
-function flightsFrame() {
-  const t0 = now();
-  flights = flights.filter(F => {
-    const p = clamp((t0 - F.t0) / F.dur, 0, 1), e = ease(p);
-    if (F.fold) {
-      foldFrame(F, p);
-      if (p >= 1) { F.el.remove(); F.onEnd && F.onEnd(); return false; }
-      return true;
-    }
-    const cx = lerp(F.from.x, F.to.x + F.to.w / 2, e), cy = lerp(F.from.y, F.to.y + F.to.h / 2, e);
-    let w, h, rotY = 0, card = 1;
-    if (F.morph) {
-      // the card turns over, and its back opens into the window it becomes
-      const m = clamp((p - .45) / .55, 0, 1), me = ease(m);
-      w = lerp(F.cw, F.to.w, me); h = lerp(F.ch, F.to.h, me);
-      rotY = p < .45 ? 180 * ease(p / .45) * .5 : 90 - 90 * ease(m);
-      card = p < .45 ? 1 : 0;
-    } else if (F.shrink) { w = lerp(F.cw, F.cw * .3, e); h = lerp(F.ch, F.ch * .3, e); }
-    else { w = lerp(F.from.w, F.to.w, e); h = lerp(F.from.h, F.to.h, e); }
-    const rot = lerp(F.from.rot || 0, 0, e);
-    F.el.style.width = w + 'px'; F.el.style.height = h + 'px';
-    F.el.style.transform = `translate(${cx - w / 2}px,${cy - h / 2}px) rotate(${rot}deg) rotateY(${rotY}deg)`;
-    F.el.classList.toggle('win-side', card === 0);
-    if (card === 0) F.el.style.background = `linear-gradient(${P.gradAngle}deg, ${P.activeA}, ${P.activeB})`;
-    if (p >= 1) { F.el.remove(); F.onEnd && F.onEnd(); return false; }
-    return true;
-  });
 }
 
 /* ---------- the held card, the hold ring, the drop preview ---------- */

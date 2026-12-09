@@ -18,7 +18,7 @@ const DEFAULTS = {
   margin: 6, smooth: 8, pad: 10, shoulder: 24, tint: 'graphite', opacity: .82, blur: 22, edgeLight: .5, heat: false,
   // Deck
   deckEdge: 'auto', hides: false, reserveDeck: false, cardForm: 'playing', cardFace: 'ivory', cardSize: 48,
-  composition: 'row', moduleForm: 'tokens', arc: .6, maxRot: 9, centerLift: 12, magnify: 1.5, reach: 2.5, tempo: 1, tab: 26,
+  composition: 'row', moduleForm: 'tokens', stashForm: 'pile', stashCap: 4, stashBadge: true, stashSpreadHover: true, motion: {}, arc: .6, maxRot: 9, centerLift: 12, magnify: 1.5, reach: 2.5, tempo: 1, tab: 26,
   // card gesture
   holdMs: 180, slop: 6, breakout: 60, discardDwellMs: 700, tilt: .6, flightMs: 460, flip: true,
   // windows (Hyprland)

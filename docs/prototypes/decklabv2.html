@@ -132,10 +132,18 @@ button{cursor:pointer}
 /* the stash: a hollow pressed into the material (J8); folded cards lie half sunk behind its lip */
 #pocket{position:absolute;display:none;border-radius:10px;background:color-mix(in srgb,#000 30%,transparent);box-shadow:inset var(--sx,0) var(--sy,-6px) 10px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.04);z-index:1;transition:box-shadow .18s,background .18s}
 #pocket.hot{background:color-mix(in srgb,var(--primary) 16%,rgba(0,0,0,.3));box-shadow:inset var(--sx,0) var(--sy,-6px) 12px rgba(0,0,0,.6),inset 0 0 0 1.5px color-mix(in srgb,var(--primary) 55%,transparent)}
-#pocketLip{position:absolute;display:none;z-index:3;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03));box-shadow:0 1px 0 rgba(0,0,0,.45),0 -1px 0 rgba(0,0,0,.3)}
+#pocketLip{position:absolute;display:none;z-index:90;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03));box-shadow:0 1px 0 rgba(0,0,0,.45),0 -1px 0 rgba(0,0,0,.3)}
 .pocket-empty{position:absolute;left:0;top:0;border-radius:8px;border:1.5px dashed color-mix(in srgb,var(--primary) 45%,transparent)}
 .card.folded{border-radius:8px;background:linear-gradient(180deg,#30303a,#24242b);border:1px solid rgba(255,255,255,.12);box-shadow:0 2px 5px rgba(0,0,0,.4);display:grid;place-items:center;overflow:hidden;color:var(--sink)}
 .card.folded::after{content:"";position:absolute;left:5px;right:5px;top:52%;border-top:1px solid rgba(255,255,255,.16)}
+.motrow{border-top:1px solid var(--line);padding:6px 0 2px}.motrow .mh{display:flex;gap:6px;align-items:center;font:500 12px/1.4 var(--mono);color:var(--muted)}.motrow .mh b{color:var(--sink);font-weight:600}.motrow .mh .ib{margin-left:auto}
+.card.folded .fspine{position:absolute;left:0;top:0;bottom:0;width:9px;border-radius:4px 0 0 4px}
+.card.folded.f-spines .fspine{border-radius:3px}
+.card.folded:not(.f-spines):not(.f-sleeve) .fspine{width:3px;border-radius:2px 0 0 2px}
+.card.folded .fcount{position:absolute;right:-5px;top:-7px;min-width:16px;height:16px;border-radius:8px;background:var(--primary);color:#1b1a20;font:700 10px/16px var(--sans);text-align:center;padding:0 4px;box-sizing:border-box;z-index:3}
+.card.folded.f-spines .fb{transform:translateX(5px) translateY(-16%)}
+#pocketLip.sleeve{border-radius:3px 3px 9px 9px;background:linear-gradient(180deg,#3a3844,#2a2932);border:1px solid rgba(255,255,255,.14);box-shadow:0 -1px 0 rgba(255,255,255,.08),0 3px 8px rgba(0,0,0,.45)}
+#pocketLip.sleeve::before{content:"";position:absolute;left:0;right:0;top:0;height:60%;background:linear-gradient(165deg,transparent 49%,rgba(255,255,255,.10) 50%,transparent 51%),linear-gradient(195deg,transparent 49%,rgba(255,255,255,.10) 50%,transparent 51%)}
 .card.folded.dark{background:linear-gradient(180deg,#2a2a31,#1f1f25)}
 .card.folded .fb{opacity:.92;display:block;transform:translateY(-16%)}
 /* module tokens: a coin in the material, with a ring that tells open / recording */
@@ -147,11 +155,6 @@ button{cursor:pointer}
 .card .mode{position:absolute;right:-3px;top:-3px;width:14px;height:14px;border-radius:50%;background:var(--primary);color:#1b1a20;display:grid;place-items:center;z-index:2}
 .row .chk{margin-left:auto;width:14px;display:grid;place-items:center;font-style:normal}
 .acard .marks .armed{color:var(--primary);display:inline-grid}
-.flight.fold{border-radius:10px;transform-origin:50% 50%}
-.flight.fold .ff-win{position:absolute;left:0;top:0;transform-origin:0 0;border-radius:10px;overflow:hidden;background:#1b1d22}
-.flight.fold .ff-win .wc{width:100%;height:100%}
-.flight.fold .ff-card{position:absolute;inset:0}
-.flight.fold .ff-card .card{position:absolute;left:0;top:0;transform-origin:0 0}
 .dot.on{background:var(--primary)}
 .sep{position:absolute;left:0;top:0;background:rgba(255,255,255,.18)}
 #surfaces{position:absolute;inset:0;pointer-events:none;z-index:35}
@@ -320,11 +323,12 @@ select,.mname,.mono{background:#1c1c22;border:1px solid var(--line);border-radiu
 #holdRing{position:absolute;left:0;top:0;width:44px;height:44px;z-index:61;pointer-events:none;display:none}
 #holdRing circle{fill:none;stroke-width:3}#holdRing .b{stroke:rgba(255,255,255,.2)}#holdRing .p{stroke:var(--primary);stroke-dasharray:119.4;stroke-linecap:round}
 #flights{position:absolute;inset:0;pointer-events:none;z-index:59;perspective:1400px}
-.flight{position:absolute;left:0;top:0;transform-style:preserve-3d;border-radius:6px}
-.flight .fc{position:absolute;inset:0;backface-visibility:hidden}
-.flight .fc .card{position:absolute;left:0;top:0;transform:none}
-.flight .fw{position:absolute;inset:2px;border-radius:8px;background:#1b1d22;display:none;place-items:center}
-.flight.win-side{padding:2px;border-radius:10px}.flight.win-side .fc{display:none}.flight.win-side .fw{display:grid}
+.flight{position:absolute;left:0;top:0;transform-style:preserve-3d;transform-origin:50% 50%}
+/* a flight's faces keep their natural size and are scaled to the flight's rect: the content never reflows mid-air */
+.flight .mf{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
+.flight .mf .card{position:absolute;left:0;top:0;transform:none}
+.mf-win{width:100%;height:100%;border-radius:10px;overflow:hidden;background:#1b1d22}.mf-win .wc{width:100%;height:100%}
+.mf-tile{width:100%;height:100%;padding:2px;border-radius:10px;box-sizing:border-box}.mf-tile>div{width:100%;height:100%;border-radius:8px;background:#1b1d22;display:grid;place-items:center}
 #toasts{position:absolute;right:28px;top:24px;display:flex;flex-direction:column;gap:8px;z-index:50;pointer-events:none}
 .toast{display:flex;gap:10px;align-items:center;min-width:280px;max-width:380px;padding:10px 14px;border-radius:14px;background:rgba(19,19,23,.92);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;animation:tin .25s ease-out}
 .toast div{display:flex;flex-direction:column}.toast span{color:var(--muted);font-size:12px}
@@ -403,7 +407,7 @@ pre#json{font:11.5px/1.45 var(--mono);color:var(--muted);background:#0e0e12;bord
 <script>
 {
 'use strict';
-const ICONS = {"activity":"M3 12h4l3 8l4 -16l3 8h4","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","arrow-back-up":"M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1","arrow-bar-up":"M12 4l0 10 M12 4l4 4 M12 4l-4 4 M4 20l16 0","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","at":"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M16 12v1.5a2.5 2.5 0 0 0 5 0v-1.5a9 9 0 1 0 -5.5 8.28","badge":"M17 17v-13l-5 3l-5 -3v13l5 3l5 -3","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","blender":"M9 10h-3a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h10.802a1 1 0 0 1 .984 1.179l-1.786 9.821 M8 4l2 11 M11 15h4a3 3 0 0 1 3 3v2a1 1 0 0 1 -1 1h-8a1 1 0 0 1 -1 -1v-2a3 3 0 0 1 3 -3 M12 4v-1h2v1 M13 18v.01","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","bluetooth-off":"M3 3l18 18 M16.438 16.45l-4.438 3.55v-8m0 -4v-4l5 4l-2.776 2.22m-2.222 1.779l-5 4","blur":"M12 21a9.01 9.01 0 0 0 2.32 -.302a9 9 0 0 0 1.74 -16.733a9 9 0 1 0 -4.06 17.035 M12 3v17 M12 12h9 M12 9h8 M12 6h6 M12 18h6 M12 15h8","brand-blender":"M9 14a6 5 0 1 0 12 0a6 5 0 1 0 -12 0 M14 14a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M3 16l9 -6.5 M6 9h9 M13 5l5.65 5","brand-chrome":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M12 9h8.4 M14.598 13.5l-4.2 7.275 M9.402 13.5l-4.2 -7.275","brand-discord":"M8 12a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M14 12a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M15.5 17c0 1 1.5 3 2 3c1.5 0 2.833 -1.667 3.5 -3c.667 -1.667 .5 -5.833 -1.5 -11.5c-1.457 -1.015 -3 -1.34 -4.5 -1.5l-.972 1.923a11.913 11.913 0 0 0 -4.053 0l-.975 -1.923c-1.5 .16 -3.043 .485 -4.5 1.5c-2 5.667 -2.167 9.833 -1.5 11.5c.667 1.333 2 3 3.5 3c.5 0 2 -2 2 -3 M7 16.5c3.5 1 6.5 1 10 0","brand-firefox":"M4.028 7.82a9 9 0 1 0 12.823 -3.4c-1.636 -1.02 -3.064 -1.02 -4.851 -1.02h-1.647 M4.914 9.485c-1.756 -1.569 -.805 -5.38 .109 -6.17c.086 .896 .585 1.208 1.111 1.685c.88 -.275 1.313 -.282 1.867 0c.82 -.91 1.694 -2.354 2.628 -2.093c-1.082 1.741 -.07 3.733 1.371 4.173c-.17 .975 -1.484 1.913 -2.76 2.686c-1.296 .938 -.722 1.85 0 2.234c.949 .506 3.611 -1 4.545 .354c-1.698 .102 -1.536 3.107 -3.983 2.727c2.523 .957 4.345 .462 5.458 -.34c1.965 -1.52 2.879 -3.542 2.879 -5.557c-.014 -1.398 .194 -2.695 -1.26 -4.75","brand-github":"M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5","brand-spotify":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 11.973c2.5 -1.473 5.5 -.973 7.5 .527 M9 15c1.5 -1 4 -1 5 .5 M7 9c2 -1 6 -2 10 .5","brand-vscode":"M16 3v18l4 -2.5v-13l-4 -2.5 M9.165 13.903l-4.165 3.597l-2 -1l4.333 -4.5m1.735 -1.802l6.932 -7.198v5l-4.795 4.141 M16 16.5l-11 -10l-2 1l13 13.5","brightness":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 3l0 18 M12 9l4.65 -4.65 M12 14.3l7.37 -7.37 M12 19.6l8.85 -8.85","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","camera":"M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2 M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","cancel":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M18.364 5.636l-12.728 12.728","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","category":"M4 4h6v6h-6l0 -6 M14 4h6v6h-6l0 -6 M4 14h6v6h-6l0 -6 M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0","check":"M5 12l5 5l10 -10","checkbox":"M9 11l3 3l8 -8 M20 12v6a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h9","click":"M3 12l3 0 M12 3l0 3 M7.8 7.8l-2.2 -2.2 M16.2 7.8l2.2 -2.2 M7.8 16.2l-2.2 2.2 M12 12l9 3l-4 2l-2 4l-3 -9","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","cloud-rain":"M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7 M11 13v2m0 3v2m4 -5v2m0 3v2","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","coin":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M14.8 9a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1 M12 7v10","command":"M7 9a2 2 0 1 1 2 -2v10a2 2 0 1 1 -2 -2h10a2 2 0 1 1 -2 2v-10a2 2 0 1 1 2 2h-10","copy-plus":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1 M11 14h6 M14 11v6","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","desk":"M3 6h18 M4 6v13 M20 19v-13 M4 10h16 M15 6v8a2 2 0 0 0 2 2h3","device-gamepad-2":"M12 5h3.5a5 5 0 0 1 0 10h-5.5l-4.015 4.227a2.3 2.3 0 0 1 -3.923 -2.035l1.634 -8.173a5 5 0 0 1 4.904 -4.019h3.4 M14 15l4.07 4.284a2.3 2.3 0 0 0 3.925 -2.023l-1.6 -8.232 M8 9v2 M7 10h2 M14 10h2","disabled":"M9 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M11 7l0 8l4 0l4 5 M11 11l5 0 M7 11.5a5 5 0 1 0 6 7.5","edit":"M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1 M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415 M16 5l3 3","equal":"M5 10h14 M5 14h14","file":"M14 3v4a1 1 0 0 0 1 1h4 M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2","file-import":"M14 3v4a1 1 0 0 0 1 1h4 M5 13v-8a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-5.5m-9.5 -2h7m-3 -3l3 3l-3 3","files":"M15 3v4a1 1 0 0 0 1 1h4 M18 17h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h4l5 5v7a2 2 0 0 1 -2 2 M16 17v2a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2","focus":"M11.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","frame":"M4 7l16 0 M4 17l16 0 M7 4l0 16 M17 4l0 16","function":"M4 6.667a2.667 2.667 0 0 1 2.667 -2.667h10.666a2.667 2.667 0 0 1 2.667 2.667v10.666a2.667 2.667 0 0 1 -2.667 2.667h-10.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -10.666 M9 15.5v.25c0 .69 .56 1.25 1.25 1.25c.71 0 1.304 -.538 1.374 -1.244l.752 -7.512a1.381 1.381 0 0 1 1.374 -1.244c.69 0 1.25 .56 1.25 1.25v.25 M9 12h6","graph":"M4 18v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2 M7 14l3 -3l2 2l3 -3l2 2","grave":"M5 21v-2a3 3 0 0 1 3 -3h8a3 3 0 0 1 3 3v2h-14 M10 16v-5h-4v-4h4v-4h4v4h4v4h-4v5","joker":"M5 17.5a1.5 1.5 0 0 1 1.5 -1.5h11a1.5 1.5 0 0 1 1.5 1.5a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5 M12 16q -2.5 -8 -6 -8q -2.5 0 -3 2c2.953 .31 3.308 3.33 4 6 M12 16q 2.5 -8 6 -8q 2.5 0 3 2c-2.953 .31 -3.308 3.33 -4 6 M9 9.5q 2 -3.5 3 -3.5t 3 3.5","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","layout":"M4 6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v1a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -1 M4 15a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -3 M14 6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -12","layout-columns":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M12 4l0 16","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","leaf":"M5 21c.5 -4.5 2.5 -8 7 -10 M9 18c6.218 0 10.5 -3.288 11 -12v-2h-4.014c-9 0 -11.986 4 -12 9c0 1 0 3 2 5h3l.014 0","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","macro":"M6 15a6 6 0 1 0 12 0 M18 15a6 6 0 0 0 -6 6 M12 21a6 6 0 0 0 -6 -6 M12 21v-10 M12 11a5 5 0 0 1 -5 -5v-3l3 2l2 -2l2 2l3 -2v3a5 5 0 0 1 -5 5","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","menu":"M4 8l16 0 M4 16l16 0","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","notes":"M5 5a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -14 M9 7l6 0 M9 11l6 0 M9 15l4 0","number":"M4 17v-10l7 10v-10 M15 17h5 M15 10a2.5 3 0 1 0 5 0a2.5 3 0 1 0 -5 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","pinned":"M9 4v6l-2 4v2h10v-2l-2 -4v-6 M12 16l0 5 M8 4l8 0","player-pause":"M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12 M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12","player-play":"M7 4v16l13 -8l-13 -8","player-skip-back":"M20 5v14l-12 -7l12 -7 M4 5l0 14","player-skip-forward":"M4 5v14l12 -7l-12 -7 M20 5l0 14","plus":"M12 5l0 14 M5 12l14 0","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","reorder":"M3 16a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -2 M10 16a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -2 M17 16a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -2 M5 11v-3a3 3 0 0 1 3 -3h8a3 3 0 0 1 3 3v3 M16.5 8.5l2.5 2.5l2.5 -2.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","select":"M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14 M9 11l3 3l3 -3","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","shadow":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M13 12h5 M13 15h4 M13 18h1 M13 9h4 M13 6h1","shape":"M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M5 7l0 10 M7 5l10 0 M7 19l10 0 M19 7l0 10","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","slash":"M17 5l-10 14","sparkles":"M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6","stack":"M12 6l-8 4l8 4l8 -4l-8 -4 M4 14l8 4l8 -4","stack-2":"M12 4l-8 4l8 4l8 -4l-8 -4 M4 12l8 4l8 -4 M4 16l8 4l8 -4","sun":"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7","switch":"M15 4l4 0l0 4 M14.75 9.25l4.25 -5.25 M5 19l4 -4 M15 19l4 0l0 -4 M5 5l14 14","tabs":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6.36 5a2 2 0 0 1 1.962 1.608l.356 1.784a2 2 0 0 0 1.962 1.608h8.36a2 2 0 0 1 2 2 M12.36 5a2 2 0 0 1 1.962 1.608l.356 1.784a2 2 0 0 0 1.962 1.608","target":"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","terminal":"M5 7l5 5l-5 5 M12 19l7 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","transform":"M3 6a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M21 11v-3a2 2 0 0 0 -2 -2h-6l3 3m0 -6l-3 3 M3 13v3a2 2 0 0 0 2 2h6l-3 -3m0 6l3 -3 M15 18a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","upload":"M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2 M7 9l5 -5l5 5 M12 4l0 12","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","volume-2":"M15 8a5 5 0 0 1 0 8 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","volume-3":"M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5 M16 10l4 4m0 -4l-4 4","wheel":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M3 12h6 M15 12h6 M13.6 9.4l3.4 -4.8 M10.4 14.6l-3.4 4.8 M7 4.6l3.4 4.8 M13.6 14.6l3.4 4.8","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","wifi-off":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a7.963 7.963 0 0 1 3.864 -2.14m4.163 .155a7.965 7.965 0 0 1 3.287 2 M3.515 9.515a12 12 0 0 1 3.544 -2.455m3.101 -.92a12 12 0 0 1 10.325 3.374 M3 3l18 18","window":"M12 3c-3.866 0 -7 3.272 -7 7v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1 -1v-10c0 -3.728 -3.134 -7 -7 -7 M5 13l14 0 M12 3l0 18","x":"M18 6l-12 12 M6 6l12 12","zzz":"M4 12h6l-6 8h6 M14 4h6l-6 8h6"};
+const ICONS = {"activity":"M3 12h4l3 8l4 -16l3 8h4","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","arrow-back-up":"M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1","arrow-bar-up":"M12 4l0 10 M12 4l4 4 M12 4l-4 4 M4 20l16 0","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","at":"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M16 12v1.5a2.5 2.5 0 0 0 5 0v-1.5a9 9 0 1 0 -5.5 8.28","badge":"M17 17v-13l-5 3l-5 -3v13l5 3l5 -3","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","blender":"M9 10h-3a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h10.802a1 1 0 0 1 .984 1.179l-1.786 9.821 M8 4l2 11 M11 15h4a3 3 0 0 1 3 3v2a1 1 0 0 1 -1 1h-8a1 1 0 0 1 -1 -1v-2a3 3 0 0 1 3 -3 M12 4v-1h2v1 M13 18v.01","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","bluetooth-off":"M3 3l18 18 M16.438 16.45l-4.438 3.55v-8m0 -4v-4l5 4l-2.776 2.22m-2.222 1.779l-5 4","blur":"M12 21a9.01 9.01 0 0 0 2.32 -.302a9 9 0 0 0 1.74 -16.733a9 9 0 1 0 -4.06 17.035 M12 3v17 M12 12h9 M12 9h8 M12 6h6 M12 18h6 M12 15h8","brand-blender":"M9 14a6 5 0 1 0 12 0a6 5 0 1 0 -12 0 M14 14a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M3 16l9 -6.5 M6 9h9 M13 5l5.65 5","brand-chrome":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M12 9h8.4 M14.598 13.5l-4.2 7.275 M9.402 13.5l-4.2 -7.275","brand-discord":"M8 12a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M14 12a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M15.5 17c0 1 1.5 3 2 3c1.5 0 2.833 -1.667 3.5 -3c.667 -1.667 .5 -5.833 -1.5 -11.5c-1.457 -1.015 -3 -1.34 -4.5 -1.5l-.972 1.923a11.913 11.913 0 0 0 -4.053 0l-.975 -1.923c-1.5 .16 -3.043 .485 -4.5 1.5c-2 5.667 -2.167 9.833 -1.5 11.5c.667 1.333 2 3 3.5 3c.5 0 2 -2 2 -3 M7 16.5c3.5 1 6.5 1 10 0","brand-firefox":"M4.028 7.82a9 9 0 1 0 12.823 -3.4c-1.636 -1.02 -3.064 -1.02 -4.851 -1.02h-1.647 M4.914 9.485c-1.756 -1.569 -.805 -5.38 .109 -6.17c.086 .896 .585 1.208 1.111 1.685c.88 -.275 1.313 -.282 1.867 0c.82 -.91 1.694 -2.354 2.628 -2.093c-1.082 1.741 -.07 3.733 1.371 4.173c-.17 .975 -1.484 1.913 -2.76 2.686c-1.296 .938 -.722 1.85 0 2.234c.949 .506 3.611 -1 4.545 .354c-1.698 .102 -1.536 3.107 -3.983 2.727c2.523 .957 4.345 .462 5.458 -.34c1.965 -1.52 2.879 -3.542 2.879 -5.557c-.014 -1.398 .194 -2.695 -1.26 -4.75","brand-github":"M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5","brand-spotify":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 11.973c2.5 -1.473 5.5 -.973 7.5 .527 M9 15c1.5 -1 4 -1 5 .5 M7 9c2 -1 6 -2 10 .5","brand-vscode":"M16 3v18l4 -2.5v-13l-4 -2.5 M9.165 13.903l-4.165 3.597l-2 -1l4.333 -4.5m1.735 -1.802l6.932 -7.198v5l-4.795 4.141 M16 16.5l-11 -10l-2 1l13 13.5","brightness":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 3l0 18 M12 9l4.65 -4.65 M12 14.3l7.37 -7.37 M12 19.6l8.85 -8.85","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","camera":"M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2 M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","cancel":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M18.364 5.636l-12.728 12.728","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","category":"M4 4h6v6h-6l0 -6 M14 4h6v6h-6l0 -6 M4 14h6v6h-6l0 -6 M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0","check":"M5 12l5 5l10 -10","checkbox":"M9 11l3 3l8 -8 M20 12v6a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h9","click":"M3 12l3 0 M12 3l0 3 M7.8 7.8l-2.2 -2.2 M16.2 7.8l2.2 -2.2 M7.8 16.2l-2.2 2.2 M12 12l9 3l-4 2l-2 4l-3 -9","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","cloud-rain":"M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7 M11 13v2m0 3v2m4 -5v2m0 3v2","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","coin":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M14.8 9a2 2 0 0 0 -1.8 -1h-2a2 2 0 1 0 0 4h2a2 2 0 1 1 0 4h-2a2 2 0 0 1 -1.8 -1 M12 7v10","command":"M7 9a2 2 0 1 1 2 -2v10a2 2 0 1 1 -2 -2h10a2 2 0 1 1 -2 2v-10a2 2 0 1 1 2 2h-10","copy-plus":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1 M11 14h6 M14 11v6","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","desk":"M3 6h18 M4 6v13 M20 19v-13 M4 10h16 M15 6v8a2 2 0 0 0 2 2h3","device-gamepad-2":"M12 5h3.5a5 5 0 0 1 0 10h-5.5l-4.015 4.227a2.3 2.3 0 0 1 -3.923 -2.035l1.634 -8.173a5 5 0 0 1 4.904 -4.019h3.4 M14 15l4.07 4.284a2.3 2.3 0 0 0 3.925 -2.023l-1.6 -8.232 M8 9v2 M7 10h2 M14 10h2","disabled":"M9 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M11 7l0 8l4 0l4 5 M11 11l5 0 M7 11.5a5 5 0 1 0 6 7.5","edit":"M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1 M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415 M16 5l3 3","equal":"M5 10h14 M5 14h14","file":"M14 3v4a1 1 0 0 0 1 1h4 M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2","file-import":"M14 3v4a1 1 0 0 0 1 1h4 M5 13v-8a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-5.5m-9.5 -2h7m-3 -3l3 3l-3 3","files":"M15 3v4a1 1 0 0 0 1 1h4 M18 17h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h4l5 5v7a2 2 0 0 1 -2 2 M16 17v2a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2","focus":"M11.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","fold":"M12 3v6l3 -3m-6 0l3 3 M12 21v-6l3 3m-6 0l3 -3 M4 12l1 0 M9 12l1 0 M14 12l1 0 M19 12l1 0","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","frame":"M4 7l16 0 M4 17l16 0 M7 4l0 16 M17 4l0 16","function":"M4 6.667a2.667 2.667 0 0 1 2.667 -2.667h10.666a2.667 2.667 0 0 1 2.667 2.667v10.666a2.667 2.667 0 0 1 -2.667 2.667h-10.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -10.666 M9 15.5v.25c0 .69 .56 1.25 1.25 1.25c.71 0 1.304 -.538 1.374 -1.244l.752 -7.512a1.381 1.381 0 0 1 1.374 -1.244c.69 0 1.25 .56 1.25 1.25v.25 M9 12h6","graph":"M4 18v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2 M7 14l3 -3l2 2l3 -3l2 2","grave":"M5 21v-2a3 3 0 0 1 3 -3h8a3 3 0 0 1 3 3v2h-14 M10 16v-5h-4v-4h4v-4h4v4h4v4h-4v5","joker":"M5 17.5a1.5 1.5 0 0 1 1.5 -1.5h11a1.5 1.5 0 0 1 1.5 1.5a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5 M12 16q -2.5 -8 -6 -8q -2.5 0 -3 2c2.953 .31 3.308 3.33 4 6 M12 16q 2.5 -8 6 -8q 2.5 0 3 2c-2.953 .31 -3.308 3.33 -4 6 M9 9.5q 2 -3.5 3 -3.5t 3 3.5","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","layout":"M4 6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v1a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -1 M4 15a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -3 M14 6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -12","layout-board":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M4 9h8 M12 15h8 M12 4v16","layout-columns":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M12 4l0 16","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","leaf":"M5 21c.5 -4.5 2.5 -8 7 -10 M9 18c6.218 0 10.5 -3.288 11 -12v-2h-4.014c-9 0 -11.986 4 -12 9c0 1 0 3 2 5h3l.014 0","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","macro":"M6 15a6 6 0 1 0 12 0 M18 15a6 6 0 0 0 -6 6 M12 21a6 6 0 0 0 -6 -6 M12 21v-10 M12 11a5 5 0 0 1 -5 -5v-3l3 2l2 -2l2 2l3 -2v3a5 5 0 0 1 -5 5","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","menu":"M4 8l16 0 M4 16l16 0","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","notes":"M5 5a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -14 M9 7l6 0 M9 11l6 0 M9 15l4 0","number":"M4 17v-10l7 10v-10 M15 17h5 M15 10a2.5 3 0 1 0 5 0a2.5 3 0 1 0 -5 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","pinned":"M9 4v6l-2 4v2h10v-2l-2 -4v-6 M12 16l0 5 M8 4l8 0","player-pause":"M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12 M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12","player-play":"M7 4v16l13 -8l-13 -8","player-skip-back":"M20 5v14l-12 -7l12 -7 M4 5l0 14","player-skip-forward":"M4 5v14l12 -7l-12 -7 M20 5l0 14","plus":"M12 5l0 14 M5 12l14 0","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","reorder":"M3 16a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -2 M10 16a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -2 M17 16a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -2 M5 11v-3a3 3 0 0 1 3 -3h8a3 3 0 0 1 3 3v3 M16.5 8.5l2.5 2.5l2.5 -2.5","restore":"M3.06 13a9 9 0 1 0 .49 -4.087 M3 4.001v5h5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","scale":"M7 20l10 0 M6 6l6 -1l6 1 M12 3l0 17 M9 12l-3 -6l-3 6a3 3 0 0 0 6 0 M21 12l-3 -6l-3 6a3 3 0 0 0 6 0","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","select":"M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14 M9 11l3 3l3 -3","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","shadow":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M13 12h5 M13 15h4 M13 18h1 M13 9h4 M13 6h1","shape":"M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M5 7l0 10 M7 5l10 0 M7 19l10 0 M19 7l0 10","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","slash":"M17 5l-10 14","sparkles":"M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6","stack":"M12 6l-8 4l8 4l8 -4l-8 -4 M4 14l8 4l8 -4","stack-2":"M12 4l-8 4l8 4l8 -4l-8 -4 M4 12l8 4l8 -4 M4 16l8 4l8 -4","sun":"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7","switch":"M15 4l4 0l0 4 M14.75 9.25l4.25 -5.25 M5 19l4 -4 M15 19l4 0l0 -4 M5 5l14 14","tabs":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6.36 5a2 2 0 0 1 1.962 1.608l.356 1.784a2 2 0 0 0 1.962 1.608h8.36a2 2 0 0 1 2 2 M12.36 5a2 2 0 0 1 1.962 1.608l.356 1.784a2 2 0 0 0 1.962 1.608","target":"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","terminal":"M5 7l5 5l-5 5 M12 19l7 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","transform":"M3 6a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M21 11v-3a2 2 0 0 0 -2 -2h-6l3 3m0 -6l-3 3 M3 13v3a2 2 0 0 0 2 2h6l-3 -3m0 6l3 -3 M15 18a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","upload":"M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2 M7 9l5 -5l5 5 M12 4l0 12","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","volume-2":"M15 8a5 5 0 0 1 0 8 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","volume-3":"M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5 M16 10l4 4m0 -4l-4 4","wheel":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M3 12h6 M15 12h6 M13.6 9.4l3.4 -4.8 M10.4 14.6l-3.4 4.8 M7 4.6l3.4 4.8 M13.6 14.6l3.4 4.8","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","wifi-off":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a7.963 7.963 0 0 1 3.864 -2.14m4.163 .155a7.965 7.965 0 0 1 3.287 2 M3.515 9.515a12 12 0 0 1 3.544 -2.455m3.101 -.92a12 12 0 0 1 10.325 3.374 M3 3l18 18","window":"M12 3c-3.866 0 -7 3.272 -7 7v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1 -1v-10c0 -3.728 -3.134 -7 -7 -7 M5 13l14 0 M12 3l0 18","x":"M18 6l-12 12 M6 6l12 12","zzz":"M4 12h6l-6 8h6 M14 4h6l-6 8h6"};
 /* ===== springs.js ===== */
 // Springs, sub-stepped so that a late frame never overshoots (the scene's MOTION-STABLE-01).
 
@@ -431,6 +435,157 @@ class Spring {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = t => t * t * (3 - 2 * t);
+
+/* ===== motion.js ===== */
+// Motion contracts: every movement of an object between two places of the
+// shell is declared once, by its two ends, and played by one runtime.
+//
+//   desktop.window -> deck.stash.card     a window folds into its card
+//   deck.stash.card -> desktop.window     the card unfolds into the window
+//
+// A contract says how the object travels (path), how it changes face (turn),
+// how long (dur, or a spring), what is hidden while it flies, what reduced
+// motion does, and that it can be interrupted. It never says "fade": a
+// state transforms into the next (position, size, rotation, clip), so a
+// contract that animates opacity is refused.
+//
+// Pure: no DOM. The page resolves the rects and draws the faces.
+
+const PLACES = [
+  'desktop.window', 'deck.hand.card', 'deck.stash.card', 'deck.module.token',
+  'appstack.card', 'bar.ws', 'discard', 'surface.panel', 'held.card',
+];
+
+const TURNS = ['none', 'flipX', 'flipY', 'fold'];
+const PATHS = ['straight', 'arc'];
+const EASES = {
+  linear: p => p,
+  standard: p => (p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
+  out: p => 1 - Math.pow(1 - p, 3),
+  in: p => p * p * p,
+};
+
+const BASE = {
+  path: 'straight', arc: 0, turn: 'none', turnAt: .5, dur: 300, ease: 'standard',
+  hideFrom: true,     // the source is hidden from the first frame (one object, never two)
+  hideTo: true,       // the target is hidden until the flight lands
+  reduced: 'snap',    // 'snap' (no flight) or 'short' (a third of the time, no turn)
+  interruptible: true,
+  props: ['x', 'y', 'w', 'h', 'rot', 'turn'],
+};
+
+// What a contract may animate. Opacity is not a transition here.
+const ALLOWED_PROPS = new Set(['x', 'y', 'w', 'h', 'rot', 'turn', 'clip', 'scale']);
+
+function contractKey(from, to) { return `${from}->${to}`; }
+
+// A place pattern: exact ('deck.stash.card'), or with a trailing star ('deck.*', '*').
+function matches(pattern, place) {
+  if (pattern === '*' || pattern === place) return true;
+  return pattern.endsWith('.*') && place.startsWith(pattern.slice(0, -1));
+}
+const specificity = p => (p === '*' ? 0 : p.endsWith('.*') ? p.split('.').length : 100);
+
+// Returns the list of problems; empty means the contract holds.
+function checkContract(c) {
+  const bad = [];
+  if (!c || typeof c !== 'object') return ['not an object'];
+  if (!c.from || !c.to) bad.push('needs from and to');
+  if (!(c.dur > 0)) bad.push('dur must be > 0');
+  if (!TURNS.includes(c.turn)) bad.push(`turn "${c.turn}" unknown`);
+  if (!PATHS.includes(c.path)) bad.push(`path "${c.path}" unknown`);
+  if (!(c.turnAt > 0 && c.turnAt < 1)) bad.push('turnAt must be in (0, 1)');
+  if (!EASES[c.ease]) bad.push(`ease "${c.ease}" unknown`);
+  if (!['snap', 'short'].includes(c.reduced)) bad.push(`reduced "${c.reduced}" unknown`);
+  for (const p of c.props || []) if (!ALLOWED_PROPS.has(p)) bad.push(`prop "${p}" is not a transition (no fades)`);
+  return bad;
+}
+
+function createRegistry() { return { contracts: [] }; }
+
+// Declare (or replace) a contract. Throws if it does not hold: a broken
+// contract is caught when it is written, not when it plays.
+function defineContract(reg, spec) {
+  const c = { ...BASE, ...spec };
+  const bad = checkContract(c);
+  if (bad.length) throw new Error(`motion contract ${contractKey(c.from, c.to)}: ${bad.join('; ')}`);
+  reg.contracts = reg.contracts.filter(x => !(x.from === c.from && x.to === c.to));
+  reg.contracts.push(c);
+  return c;
+}
+
+// The contract for a move: the most specific match wins (exact beats a star),
+// then any per-contract override (the operator's settings) is laid on top.
+function resolveContract(reg, from, to, overrides = {}) {
+  let best = null, score = -1;
+  for (const c of reg.contracts) {
+    if (!matches(c.from, from) || !matches(c.to, to)) continue;
+    const s = specificity(c.from) + specificity(c.to);
+    if (s > score) { best = c; score = s; }
+  }
+  if (!best) return null;
+  const o = overrides[contractKey(best.from, best.to)] || {};
+  const c = { ...best, ...o, from: best.from, to: best.to };
+  return checkContract(c).length ? best : c;
+}
+
+// What reduced motion leaves of a contract: null (snap) or a short, flat one.
+function reducedContract(c) {
+  if (c.reduced === 'snap') return null;
+  return { ...c, dur: Math.max(60, c.dur / 3), turn: 'none', path: 'straight', arc: 0 };
+}
+
+const mix = (a, b, t) => a + (b - a) * t;
+const centre = r => [r.x + r.w / 2, r.y + r.h / 2];
+
+// The flight at progress p in [0, 1]: the rect, the rotation, the turn angle
+// and which face shows. Pure, so continuity is testable: the rect starts on
+// `from` and ends on `to`, and the face changes only edge-on (turn = 90°),
+// where neither face is visible — the swap is never seen.
+function flightAt(c, p, from, to) {
+  p = Math.min(1, Math.max(0, p));
+  const e = EASES[c.ease](p);
+  const [fx, fy] = centre(from), [tx, ty] = centre(to);
+  let cx = mix(fx, tx, e), cy = mix(fy, ty, e);
+  if (c.path === 'arc' && c.arc) {
+    // a bow perpendicular to the chord, highest at the middle
+    const dx = tx - fx, dy = ty - fy, len = Math.hypot(dx, dy) || 1, bow = Math.sin(Math.PI * e) * c.arc;
+    cx += (-dy / len) * bow; cy += (dx / len) * bow;
+  }
+  const w = mix(from.w, to.w, e), h = mix(from.h, to.h, e);
+  const rot = mix(from.rot || 0, to.rot || 0, e);
+  // without a turn the object keeps one face: a swap would be seen
+  let turn = 0, face = 'from';
+  if (c.turn !== 'none') {
+    // 0° → 90° over [0, turnAt], then -90° → 0° over [turnAt, 1]: edge-on at the swap
+    face = e < c.turnAt ? 'from' : 'to';
+    turn = e < c.turnAt ? 90 * (e / c.turnAt) : -90 * (1 - (e - c.turnAt) / (1 - c.turnAt));
+  }
+  return { x: cx - w / 2, y: cy - h / 2, w, h, rot, turn: turn || 0, face, e };
+}
+
+// Interrupting a flight sends it back from where it is: the reverse flight
+// starts at the current rect, so there is no jump, and takes the time that
+// was already spent.
+function reverseFlight(c, p, from, to) {
+  const at = flightAt(c, p, from, to);
+  const back = { ...c, from: c.to, to: c.from, turnAt: 1 - c.turnAt, dur: Math.max(60, c.dur * p) };
+  return { contract: back, from: { x: at.x, y: at.y, w: at.w, h: at.h, rot: at.rot }, to: { ...from } };
+}
+
+// The shell's default contracts. Every one can be overridden per key from the
+// settings (duration, path, turn), and replaced or extended by a module.
+function defaultContracts(reg = createRegistry()) {
+  defineContract(reg, { from: 'desktop.window', to: 'deck.stash.card', turn: 'fold', turnAt: .55, dur: 340, path: 'arc', arc: 40, ease: 'standard' });
+  defineContract(reg, { from: 'deck.stash.card', to: 'desktop.window', turn: 'fold', turnAt: .45, dur: 340, path: 'arc', arc: -40, ease: 'standard' });
+  defineContract(reg, { from: 'deck.*', to: 'desktop.window', turn: 'flipY', turnAt: .45, dur: 320, ease: 'standard' });
+  defineContract(reg, { from: 'appstack.card', to: 'desktop.window', turn: 'flipY', turnAt: .45, dur: 320 });
+  defineContract(reg, { from: 'held.card', to: 'desktop.window', turn: 'flipY', turnAt: .45, dur: 300 });
+  defineContract(reg, { from: 'held.card', to: 'bar.ws', dur: 260, path: 'arc', arc: 30, ease: 'in', props: ['x', 'y', 'w', 'h', 'rot'] });
+  defineContract(reg, { from: 'held.card', to: 'deck.*', dur: 240, ease: 'out', props: ['x', 'y', 'w', 'h', 'rot'] });
+  defineContract(reg, { from: '*', to: '*', dur: 260, ease: 'standard', props: ['x', 'y', 'w', 'h', 'rot'] });
+  return reg;
+}
 
 /* ===== material.js ===== */
 // The shell's material: one shape cut out of the screen.
@@ -2065,7 +2220,19 @@ const D = {
   'arm.arm': ['Armer dans le jeu', 'Arm in the Deck'], 'arm.disarm': ['Désarmer', 'Disarm'], 'arm.armed': ['Armée dans le jeu', 'Armed in the Deck'], 'arm.disarmed': ['Désarmée', 'Disarmed'], 'arm.isArmed': ['Armée dans la main', 'Armed in the hand'], 'arm.armHere': ['Armer sur cet écran', 'Arm on this screen'], 'arm.armedHere': ['Armée sur cet écran', 'Armed on this screen'], 'arm.onThisScreen': ['sur cet écran', 'on this screen'],
   'arm.mode.join': ['Un clic rejoint l’instance', 'A click joins the instance'], 'arm.mode.launch': ['Un clic lance une instance', 'A click launches an instance'], 'arm.mode.join.short': ['rejoindre', 'join'], 'arm.mode.launch.short': ['lancer', 'launch'],
   'stash.drawHere': ['Sortir ici', 'Draw here'], 'stash.drawHome': ['Sortir sur l’espace {ws}', 'Draw on workspace {ws}'], 'stash.close': ['Fermer l’instance', 'Close the instance'],
-  'mod.menu': ['Modules', 'Modules'], 'grp.deck': ['Jeu', 'Deck'], 'act.wm.stash': ['Ranger la fenêtre dans la cache', 'Stash the window'], 'act.deck.drawLast': ['Sortir la dernière fenêtre rangée', 'Draw the last stashed window'],
+  'mod.menu': ['Modules', 'Modules'],
+  'set.motion': ['Mouvements', 'Motion'], 'mot.note': ['Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme (jamais de fondu) ; vous réglez sa durée, son chemin et sa bascule.', 'Every move of an object between two places of the shell is a contract declared by its two ends. Its form holds (never a fade); you tune its duration, path and turn.'],
+  'mot.any': ['tout', 'any'], 'mot.dur': ['Durée', 'Duration'], 'mot.path': ['Chemin', 'Path'], 'mot.turn': ['Bascule', 'Turn'], 'mot.reset': ['Revenir au contrat', 'Back to the contract'],
+  'o.path.straight': ['droit', 'straight'], 'o.path.arc': ['en arc', 'arc'],
+  'o.turn.none': ['aucune', 'none'], 'o.turn.flipX': ['retourne (haut)', 'flip (top)'], 'o.turn.flipY': ['retourne (côté)', 'flip (side)'], 'o.turn.fold': ['se plie', 'fold'],
+  'p.stashForm': ['Forme de la cache', 'Stash form'], 'o.stashForm.pile': ['paquet', 'pack'], 'o.stashForm.perApp': ['pile par app', 'pile per app'], 'o.stashForm.sleeve': ['pochette', 'sleeve'], 'o.stashForm.spines': ['tranches', 'spines'], 'o.stashForm.row': ['rangée', 'row'],
+  'p.stashForm.hint.pile': ['Un seul paquet, large d’une carte ; il s’étale au survol', 'One pack, one card wide; it spreads on hover'],
+  'p.stashForm.hint.perApp': ['Une pile par app, plafonnée ; le reste dans la dernière', 'One pile per app, capped; the rest in the last one'],
+  'p.stashForm.hint.sleeve': ['Une pochette d’où les cartes dépassent', 'A sleeve the cards peek out of'],
+  'p.stashForm.hint.spines': ['Des tranches de couleur qui s’élargissent en cartes au survol', 'Coloured spines that widen into cards on hover'],
+  'p.stashForm.hint.row': ['Toutes les cartes côte à côte', 'Every card side by side'],
+  'p.stashCap': ['Piles au plus', 'Piles at most'], 'p.stashBadge': ['Pastille du nombre', 'Count badge'], 'p.stashSpreadHover': ['S’étale au survol', 'Spreads on hover'], 'p.stashSpreadHover.hint': ['Sinon la cache garde sa forme ; le clavier la parcourt quand même', 'Otherwise the stash keeps its form; the keyboard still walks it'],
+  'layout.reset': ['Disposition de départ', 'Starting layout'], 'layout.resetBtn': ['Revenir au départ', 'Start over'], 'layout.resetHint': ['Oublie la disposition mémorisée et rouvre les fenêtres du départ', 'Forgets the remembered layout and reopens the starting windows'], 'layout.resetBody': ['Les fenêtres du départ sont rouvertes', 'The starting windows are open again'], 'grp.deck': ['Jeu', 'Deck'], 'act.wm.stash': ['Ranger la fenêtre dans la cache', 'Stash the window'], 'act.deck.drawLast': ['Sortir la dernière fenêtre rangée', 'Draw the last stashed window'],
   'p.moduleForm': ['Forme des modules', 'Module form'], 'p.moduleForm.hint': ['« selon la place » choisit jetons ou menu', '“by room” picks tokens or a menu'],
   'o.moduleForm.tokens': ['jetons', 'tokens'], 'o.moduleForm.cards': ['cartes', 'cards'], 'o.moduleForm.menu': ['bouton + menu', 'button + menu'], 'o.moduleForm.context': ['selon la place', 'by room'],
   'sheet.runMacro': ['Jouer le joker', 'Play the joker'], 'sheet.editMacro': ['Modifier la macro…', 'Edit the macro…'], 'sheet.open': ['Ouvrir', 'Open'], 'sheet.bindings': ['Raccourcis…', 'Shortcuts…'],
@@ -2262,7 +2429,7 @@ const DEFAULTS = {
   margin: 6, smooth: 8, pad: 10, shoulder: 24, tint: 'graphite', opacity: .82, blur: 22, edgeLight: .5, heat: false,
   // Deck
   deckEdge: 'auto', hides: false, reserveDeck: false, cardForm: 'playing', cardFace: 'ivory', cardSize: 48,
-  composition: 'row', moduleForm: 'tokens', arc: .6, maxRot: 9, centerLift: 12, magnify: 1.5, reach: 2.5, tempo: 1, tab: 26,
+  composition: 'row', moduleForm: 'tokens', stashForm: 'pile', stashCap: 4, stashBadge: true, stashSpreadHover: true, motion: {}, arc: .6, maxRot: 9, centerLift: 12, magnify: 1.5, reach: 2.5, tempo: 1, tab: 26,
   // card gesture
   holdMs: 180, slop: 6, breakout: 60, discardDwellMs: 700, tilt: .6, flightMs: 460, flip: true,
   // windows (Hyprland)
@@ -2701,7 +2868,7 @@ function deckItems(g) {
   const st = stashList(S.wm);
   if (st.length || (drag && drag.kind === 'win-move')) {
     if (items.length) items.push({ key: 'sep:stash', kind: 'sep' });
-    for (const id of st) { const w = S.wm.windows[id]; items.push({ key: 'stash:' + id, kind: 'folded', win: id, app: w.app, group: 'stash' }); }
+    for (const it of stashItems(st)) items.push(it);
     if (!st.length) items.push({ key: 'stash:empty', kind: 'pocket', group: 'stash' });
   }
   items.push({ key: 'sep:mod', kind: 'sep' });
@@ -2713,6 +2880,34 @@ function deckItems(g) {
   }
   return items;
 }
+// The stash's form (the operator's choice, P.stashForm): which folded cards
+// share a pile, and how many each pile's top card counts.
+//   pile    one pack, always one card wide            (A)
+//   perApp  one pile per app, capped, the rest in +n  (B)
+//   sleeve  an envelope the cards peek out of          (C)
+//   spines  cards stood on edge, thin coloured spines  (D)
+//   row     every card side by side                     (reference)
+const STASH_FORMS = ['pile', 'perApp', 'sleeve', 'spines', 'row'];
+function stashItems(st) {
+  const form = P.stashForm, wins = st.map(id => S.wm.windows[id]);
+  let order = st.map((id, i) => ({ id, app: wins[i].app }));
+  if (form === 'perApp') {
+    // instances of one app side by side, apps in order of their first stash
+    const apps = [...new Set(order.map(o => o.app))];
+    order = apps.flatMap(a => order.filter(o => o.app === a));
+    const keep = apps.slice(0, Math.max(1, P.stashCap - 1));
+    order.forEach(o => { o.pile = apps.length > P.stashCap && !keep.includes(o.app) ? '+' : o.app; });
+  } else order.forEach(o => { o.pile = form === 'pile' || form === 'sleeve' ? 'all' : form === 'row' ? o.app : o.id; });
+  const items = order.map(o => ({ key: 'stash:' + o.id, kind: 'folded', win: o.id, app: o.app, group: 'stash', pile: o.pile }));
+  // the top card of each pile says how many it holds
+  items.forEach((it, i) => {
+    const n = items.filter(x => x.pile === it.pile).length;
+    if (n > 1 && items[i + 1]?.pile !== it.pile && P.stashBadge) it.count = n;
+    it.depth = items.slice(0, i).filter(x => x.pile === it.pile).length;
+  });
+  return items;
+}
+
 const itemLabel = it => it.kind === 'app' ? appName(APP[it.app]) : it.kind === 'joker' ? macroName(it.id)
   : it.kind === 'module' ? t('mod.' + it.mod) : it.kind === 'folded' ? (S.wm.windows[it.win]?.title || appName(APP[it.app])) : '';
 
@@ -2761,13 +2956,25 @@ function itemSize(it, g) {
   const k = it.kind === 'gap' || it.kind === 'token' ? (it.of?.kind || 'app') : it.kind;
   if (k === 'sep') return [SEP, 30];
   if (k === 'module') return (it.form || it.of?.form) === 'cards' ? [ts, ns] : [tok, tok];
-  if (k === 'folded' || k === 'pocket') return [ts, Math.round(ns * .58)]; // a folded card is half a card, sitting in the pocket (J3/J8)
+  // a folded card is half a card, sitting in the pocket (J3/J8); stood on its
+  // edge (spines) it is a spine that widens back into the card when the pocket opens
+  if (k === 'folded' && P.stashForm === 'spines') return [lerp(SPINE, ts, stashOpen()), Math.round(ns * .58)];
+  if (k === 'folded' || k === 'pocket') return [ts, Math.round(ns * .58)];
   return [ts, ns];
 }
 // The room between two neighbours: folded instances of one app stack, module
 // tokens pile up until the pointer comes near.
+const SPINE = 9;
+// how open the pocket is: 0 at rest, 1 when the pointer, the keyboard or a grab is in it
+const stashOpen = () => (P.stashSpreadHover === false ? 0 : dk.stashSpread.v);
 function spacing(a, b, sizes, i) {
-  if (a.kind === 'folded' && b.kind === 'folded' && a.app === b.app) return lerp(-sizes[i][0] * .55, GAP, dk.stashSpread.v);
+  if (a.kind === 'folded' && b.kind === 'folded') {
+    const v = stashOpen(), w = sizes[i][0];
+    if (a.pile !== b.pile) return lerp(P.stashForm === 'spines' ? 3 : GAP * .75, GAP, v);
+    // the same pile: only a sliver of each card under the next shows
+    const sliver = P.stashForm === 'sleeve' ? -w * .55 : P.stashForm === 'row' ? -w * .55 : -w + 4;
+    return lerp(sliver, GAP, v);
+  }
   if (a.kind === 'module' && b.kind === 'module' && a.form !== 'cards') return lerp(-sizes[i][0] * .42, GAP * .75, dk.modSpread.v);
   return GAP;
 }
@@ -2825,6 +3032,10 @@ function deckLayout(g, dt = 0) {
       if (!ls) { ls = new Spring(0); dk.lift.set(it.key, ls); }
       ls.t = dk.hoverKey === it.key ? 1 : 0; ls.step(dt, kk, .75, P.reduced || !dt);
       lift = ls.v * na * .5;
+      // a pack at rest: its cards lie a little askew, the top one straight
+      if (P.stashForm === 'pile' && !it.count) rot = ((it.depth % 3) - 1) * 5 * (1 - stashOpen());
+      // the envelope: the cards stand in it, their tops out
+      if (P.stashForm === 'sleeve') lift += na * .22 * (1 - stashOpen());
     }
     if (it.kind === 'module' && it.mod !== 'menu' && surfaceOpen(it.mod) || it.mod === 'menu' && EXT.deck.kind === 'sheet' && EXT.deck.item?.kind === 'modmenu') {
       s *= .84; lift -= 3; // its panel rose from it: the token sinks into the material
@@ -2919,8 +3130,11 @@ function cardHTML(it, dims, extra = '') {
   if (it.kind === 'folded') {
     // a folded window is a card: its back, creased at the middle, the app's
     // icon above the crease; the pocket lip hides the lower part (J3/J8)
-    const a = APP[it.app];
-    return `<div class="card folded ${dark ? 'dark' : ''}" ${box}><span class="fb">${ico(a.icon, Math.round(Math.min(cw, ch) * .4), a.color, 1.8)}</span></div>`;
+    // its spine is the app's colour band on the left edge: stood on edge, only
+    // the band shows; as the pocket opens the card widens out of it
+    const a = APP[it.app], [fw, fh] = cardDims();
+    const badge = it.count ? `<b class="fcount">${it.count}</b>` : '';
+    return `<div class="card folded f-${P.stashForm} ${dark ? 'dark' : ''}" ${box}><i class="fspine" style="background:${a.color}"></i><span class="fb">${ico(a.icon, Math.round(Math.min(fw, fh) * .4), a.color, 1.8)}</span>${badge}</div>`;
   }
   if (it.kind === 'module' && it.form !== 'cards') {
     return `<div class="card mtoken ${dark ? 'dark' : ''}" ${box}><span class="mt-ring"></span>${ico(it.icon, Math.round(cw * .44), 'currentColor', 2)}</div>`;
@@ -2940,7 +3154,7 @@ function cardHTML(it, dims, extra = '') {
 
 /* ---------- the DOM: keyed, so cards come and go with motion ---------- */
 let deckSig = '';
-function cardSig(it) { return JSON.stringify([it.kind, it.app, it.id, it.mod, it.form, it.of?.key, it.kind === 'folded' ? S.wm.windows[it.win]?.title : '', it.kind === 'app' ? S.armMode[it.key] : '']); }
+function cardSig(it) { return JSON.stringify([it.kind, it.app, it.id, it.mod, it.form, it.of?.key, it.kind === 'folded' ? S.wm.windows[it.win]?.title : '', it.kind === 'app' ? S.armMode[it.key] : '', it.count || 0, it.kind === 'folded' ? P.stashForm : '']); }
 function syncDeckDOM(L, g) {
   const el = $('#deck');
   const style = JSON.stringify([P.cardForm, P.cardFace, P.cardSize, P.lang, deckEdge(), S.reg.rev]);
@@ -2993,11 +3207,12 @@ function placeDeck(g, L, dt = 0) {
       return;
     }
     const [w, h] = itemDims(c.it, g);
-    if (c.it.kind === 'pocket') { e.style.width = w + 'px'; e.style.height = h + 'px'; }
+    if (c.it.kind === 'pocket' || c.it.kind === 'folded') { e.style.width = w + 'px'; e.style.height = h + 'px'; }
     const rot = screenRotation(g.F, c.th);
     rec.base = `translate(${x - w / 2}px,${y - h / 2}px) rotate(${rot}deg)`; rec.s = c.s;
     e.style.transform = `${rec.base} scale(${c.s})`;
-    e.style.zIndex = c.it.kind === 'folded' ? 2 : 5;
+    // in a pile, the later card lies on the earlier one
+    e.style.zIndex = c.it.kind === 'folded' ? 6 + i : 5;
     // a window still folding into its card: the card shows when the flight lands
     e.style.visibility = foldFlying.has(c.it.key) ? 'hidden' : '';
     e.classList.toggle('kfocus', P.shellRing && S.focus.by !== 'ptr' && focusKey === c.it.key);
@@ -3026,7 +3241,10 @@ function placePocket(g, L) {
   };
   Object.assign(pk.style, box(p.a, p.b, P.pad * .35 - L.hideOff, p.top));
   // the lip is the pocket's mouth, not a block: a thin rim the card sinks under
-  Object.assign(lip.style, box(p.a - 3, p.b + 3, p.lip - 2.5, p.lip + 2.5));
+  // the sleeve (C): the lip grows into the envelope's front, the cards stand in it
+  if (P.stashForm === 'sleeve') Object.assign(lip.style, box(p.a - 3, p.b + 3, P.pad * .35 - L.hideOff, p.lip + 2.5 - (p.lip - P.pad) * .35 * stashOpen()));
+  else Object.assign(lip.style, box(p.a - 3, p.b + 3, p.lip - 2.5, p.lip + 2.5));
+  lip.classList.toggle('sleeve', P.stashForm === 'sleeve');
   // the hollow's shadow falls from its far wall, whatever side the Deck is on
   const n = g.F.n;
   pk.style.setProperty('--sx', (-n[0] * 7) + 'px'); pk.style.setProperty('--sy', (-n[1] * 7) + 'px');
@@ -3701,7 +3919,7 @@ function recordKey(ev) {
 }
 
 /* ---------- Settings ---------- */
-const SET_TABS = ['deck', 'windows', 'surfaces', 'controls', 'lang'];
+const SET_TABS = ['deck', 'windows', 'surfaces', 'motion', 'controls', 'lang'];
 function settingsHTML() {
   const tab = S.settingsTab, de = deckEdge();
   const tabs = SET_TABS.map(k => `<button data-stab="${k}" data-fk="set:tab:${k}" class="${k === tab ? 'on' : ''}">${esc(t('set.' + k))}</button>`).join('');
@@ -3713,6 +3931,10 @@ function settingsHTML() {
       + srow(t('p.cardForm'), seg('cardForm', [['tile', t('v.tile')], ['playing', t('v.playing')], ['tarot', t('v.tarot')]]))
       + srow(t('p.composition'), seg('composition', [['row', t('v.row')], ['fan', t('v.fan')]]))
       + srow(t('p.moduleForm'), seg('moduleForm', ['tokens', 'cards', 'menu', 'context'].map(v => [v, t('o.moduleForm.' + v)])), t('p.moduleForm.hint'))
+      + srow(t('p.stashForm'), seg('stashForm', STASH_FORMS.map(v => [v, t('o.stashForm.' + v)])), t('p.stashForm.hint.' + P.stashForm))
+      + (P.stashForm === 'perApp' ? srow(t('p.stashCap'), rng('stashCap', 2, 8, 1)) : '')
+      + srow(t('p.stashBadge'), sw('stashBadge', P.stashBadge))
+      + srow(t('p.stashSpreadHover'), sw('stashSpreadHover', P.stashSpreadHover !== false), t('p.stashSpreadHover.hint'))
       + srow(t('p.cardFace'), seg('cardFace', [['ivory', t('v.ivory')], ['dark', t('v.dark')]]))
       + srow(t('p.margin'), rng('margin', 0, 20, 1, ' px'), t('p.margin.hint'))
       + srow(t('p.magnify'), rng('magnify', 1, 2.2, .05));
@@ -3735,6 +3957,7 @@ function settingsHTML() {
       ${['appstack.toggle', 'controls.open', 'wm.killactive', 'wm.special'].map(id => srow(actionLabel(id), `<span>${kbdOr(id)}</span>`)).join('')}
       <button class="btn" id="openCtl">${ico('adjustments-horizontal', 14)} ${esc(t('set.openControls'))}</button>`;
   }
+  if (tab === 'motion') body = motionSettingsHTML();
   if (tab === 'lang') body = srow(t('p.lang'), seg('lang', [['fr', 'Français'], ['en', 'English']]));
   return `<div class="panel set"><div class="ph"><h3>${ico('settings', 18)} ${esc(t('set.title'))}</h3><div class="tabs">${tabs}</div></div><div class="cbody" data-scroll="set">${body}</div></div>`;
 }
@@ -3754,6 +3977,7 @@ function windowsSettingsHTML() {
   if (g === 'decoration') rows += srow(t('p.activeBorder'), `<span class="colors"><input type="color" data-p="activeA" value="${P.activeA}"><input type="color" data-p="activeB" value="${P.activeB}"><input type="color" data-p="inactiveBorder" value="${P.inactiveBorder}"></span>`, t('p.activeBorder.hint'));
   if (g === 'focus') rows += srow(t('p.cursorScope'), seg('cursorScope', [['all', t('o.cursorScope.all')], ['windows', t('o.cursorScope.windows')]]), t('p.cursorScope.hint'))
     + srow(t('p.retakePx'), rng('retakePx', 0, 80, 1, ' px'), t('p.retakePx.hint')) + srow(t('p.fieldHold'), sw('fieldHold', P.fieldHold), t('p.fieldHold.hint'));
+  if (g === 'general') rows += srow(t('layout.reset'), `<button class="btn" id="resetLayout" data-fk="set:resetLayout">${ico('layout-board', 14)} ${esc(t('layout.resetBtn'))}</button>`, t('layout.resetHint'));
   if (g === 'master' && P.layout !== 'master') rows = `<p class="note">${esc(t('wg.masterInactive'))}</p>` + rows;
   if (g === 'dwindle' && P.layout !== 'dwindle') rows = `<p class="note">${esc(t('wg.dwindleInactive'))}</p>` + rows;
   return sub + rows;
@@ -3790,8 +4014,30 @@ function wireRules(root) {
   const nr = root.querySelector('#newRule');
   if (nr) nr.onclick = () => { P.rules.push({ app: 'notes', float: true, w: 520, h: 420 }); save(); };
 }
+// Every motion contract, by its two ends, with what the operator may tune.
+function motionSettingsHTML() {
+  const ends = p => p === '*' ? t('mot.any') : p.split('.').map(x => x === '*' ? t('mot.any') : x).join('.');
+  return `<p class="note">${esc(t('mot.note'))}</p>` + MOTION.contracts.map(c => {
+    const key = contractKey(c.from, c.to), cur = { ...c, ...(P.motion[key] || {}) }, changed = !!P.motion[key];
+    const opt = (field, list) => `<div class="seg">${list.map(v => `<button data-mot="${esc(key)}" data-mf="${field}" data-v="${v}" class="${String(cur[field]) === String(v) ? 'on' : ''}">${esc(t('o.' + field + '.' + v))}</button>`).join('')}</div>`;
+    return `<div class="motrow"><div class="mh"><b>${esc(ends(c.from))}</b> → <b>${esc(ends(c.to))}</b>${changed ? `<button class="ib" data-motreset="${esc(key)}" title="${esc(t('mot.reset'))}">${ico('restore', 14)}</button>` : ''}</div>
+      ${srow(t('mot.dur'), `<span class="rng"><input type="range" data-motdur="${esc(key)}" min="60" max="1200" step="10" value="${cur.dur}"><output>${cur.dur} ms</output></span>`)}
+      ${srow(t('mot.path'), opt('path', PATHS))}
+      ${srow(t('mot.turn'), opt('turn', TURNS))}</div>`;
+  }).join('');
+}
+function setMotion(key, field, v) {
+  P.motion = { ...P.motion, [key]: { ...(P.motion[key] || {}), [field]: v } };
+  if (field === 'path' && v === 'arc' && !P.motion[key].arc) P.motion[key] = { ...P.motion[key], arc: 36 };
+  saveP();
+}
 function wireSettings(root) {
+  root.querySelectorAll('[data-motdur]').forEach(i => i.oninput = () => { setMotion(i.dataset.motdur, 'dur', +i.value); i.parentElement.querySelector('output').textContent = i.value + ' ms'; });
+  root.querySelectorAll('[data-mot]').forEach(b => b.onclick = () => { setMotion(b.dataset.mot, b.dataset.mf, b.dataset.v); renderSurface('deck'); });
+  root.querySelectorAll('[data-motreset]').forEach(b => b.onclick = () => { const m = { ...P.motion }; delete m[b.dataset.motreset]; P.motion = m; saveP(); renderSurface('deck'); });
   root.querySelectorAll('[data-wtab]').forEach(b => b.onclick = () => { S.winTab = b.dataset.wtab; renderSurface('deck'); });
+  const rl = root.querySelector('#resetLayout');
+  if (rl) rl.onclick = () => resetLayout();
   wireRules(root);
   root.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { S.settingsTab = b.dataset.stab; renderSurface('deck'); });
   root.querySelectorAll('[data-edge]').forEach(b => b.onclick = () => { if (b.dataset.edge !== P.barEdge) setP('deckEdge', b.dataset.edge); });
@@ -4281,7 +4527,6 @@ function joinOrLaunch(app, shift = false) {
 /* ---------- the card gesture: hold, grab, drop & execute ---------- */
 
 let gesture = null;
-let flights = [];
 const held = { x: new Spring(0), y: new Spring(0), rot: new Spring(0), sc: new Spring(1), shown: false };
 const prev = { x: new Spring(0), y: new Spring(0), w: new Spring(0), h: new Spring(0), a: new Spring(0) };
 
@@ -4474,14 +4719,14 @@ function applyDeckMove(src, tgt) {
   S[name] = list;
 }
 
-/* ---------- flights ---------- */
+/* ---------- flights: through the motion contracts (07c-motion) ---------- */
+// from: the held card (its centre and size); to: the rect it lands on.
 function fly(src, from, to, onEnd, morph = true, shrink = false) {
-  const el = document.createElement('div');
-  el.className = 'flight';
   const [cw, ch] = cardDims();
-  el.innerHTML = `<div class="fc">${cardHTML(src.item, [cw, ch])}</div><div class="fw">${src.item.app ? ico(APP[src.item.app].icon, 40, APP[src.item.app].color) : ico('joker', 40, '#f5b2e0')}</div>`;
-  $('#flights').appendChild(el);
-  flights.push({ el, from, to, t0: now(), dur: P.flightMs, onEnd, morph: morph && P.flip, shrink, cw, ch });
+  const r0 = { x: from.x - from.w / 2, y: from.y - from.h / 2, w: from.w, h: from.h, rot: from.rot || 0 };
+  const dest = shrink ? { x: to.x + to.w / 2 - cw * .15, y: to.y + to.h / 2 - ch * .15, w: cw * .3, h: ch * .3 } : to;
+  const place = shrink ? 'bar.ws' : morph && P.flip ? 'desktop.window' : src.pile === 'deck' ? 'deck.' + (src.group || 'hand') + '.card' : 'appstack.card';
+  playLoose('held.card', place, { source: r0, target: dest, faces: { from: cardFace(src.item, [cw, ch]), to: tileFace(src.item.app, dest) }, land: onEnd });
 }
 function flyBack(src, from) {
   const f = lastFrame;
@@ -4493,34 +4738,6 @@ function flyBack(src, from) {
   } else if (src.el && document.body.contains(src.el)) to = elRect(src.el);
   from = from || { x: held.x.v, y: held.y.v, w: f.L.cw, h: f.L.ch, rot: held.rot.v };
   if (to) fly(src, from, to, () => { }, false);
-}
-function flightsFrame() {
-  const t0 = now();
-  flights = flights.filter(F => {
-    const p = clamp((t0 - F.t0) / F.dur, 0, 1), e = ease(p);
-    if (F.fold) {
-      foldFrame(F, p);
-      if (p >= 1) { F.el.remove(); F.onEnd && F.onEnd(); return false; }
-      return true;
-    }
-    const cx = lerp(F.from.x, F.to.x + F.to.w / 2, e), cy = lerp(F.from.y, F.to.y + F.to.h / 2, e);
-    let w, h, rotY = 0, card = 1;
-    if (F.morph) {
-      // the card turns over, and its back opens into the window it becomes
-      const m = clamp((p - .45) / .55, 0, 1), me = ease(m);
-      w = lerp(F.cw, F.to.w, me); h = lerp(F.ch, F.to.h, me);
-      rotY = p < .45 ? 180 * ease(p / .45) * .5 : 90 - 90 * ease(m);
-      card = p < .45 ? 1 : 0;
-    } else if (F.shrink) { w = lerp(F.cw, F.cw * .3, e); h = lerp(F.ch, F.ch * .3, e); }
-    else { w = lerp(F.from.w, F.to.w, e); h = lerp(F.from.h, F.to.h, e); }
-    const rot = lerp(F.from.rot || 0, 0, e);
-    F.el.style.width = w + 'px'; F.el.style.height = h + 'px';
-    F.el.style.transform = `translate(${cx - w / 2}px,${cy - h / 2}px) rotate(${rot}deg) rotateY(${rotY}deg)`;
-    F.el.classList.toggle('win-side', card === 0);
-    if (card === 0) F.el.style.background = `linear-gradient(${P.gradAngle}deg, ${P.activeA}, ${P.activeB})`;
-    if (p >= 1) { F.el.remove(); F.onEnd && F.onEnd(); return false; }
-    return true;
-  });
 }
 
 /* ---------- the held card, the hold ring, the drop preview ---------- */
@@ -4689,31 +4906,45 @@ const armLabel = key => key.startsWith('joker:') ? macroName(key.slice(6)) : app
 function setArmMode(key, mode) { S.armMode[key] = mode; }
 
 const foldFlying = new Set();   // stash keys whose card is still in the air
-// Fold a window into the stash (Super+Tab, Super+right click, a drop in the pocket).
+const foldedItem = (id, w) => ({ key: 'stash:' + id, kind: 'folded', win: id, app: w.app, group: 'stash' });
+// Fold a window into the stash (Super+Tab, Super+right click, a drop in the
+// pocket): contract desktop.window -> deck.stash.card.
 function stashWin(id) {
   const w = S.wm.windows[id];
   if (!w || w.ws === STASH) return false;
-  const from = drawnRects[id] ? { ...drawnRects[id] } : null;
+  const live = motionFlights.get('win:' + id);
+  const from = live ? live.rect : drawnRects[id] ? { ...drawnRects[id] } : null;
   stashWindow(S.wm, id);
   setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null);
-  if (from && !P.reduced) foldFlight(id, from, () => foldedCardRect(id), true);
+  const key = 'stash:' + id, it = foldedItem(id, w);
+  if (from) play('desktop.window', 'deck.stash.card', {
+    key: 'win:' + id, source: from, target: () => foldedCardRect(id),
+    faces: { from: windowFace(w, from), to: cardFace(it, itemDims(it)) },
+    hold: on => (on ? foldFlying.add(key) : foldFlying.delete(key)),
+  });
   renderBarSoon();
   return true;
 }
-// Draw a folded window back: here (J2), at a drop hint if any; its card unfolds
-// into the window, which shows only once the flight lands.
+// Draw a folded window back: here (J2), at a drop hint if any. Contract
+// deck.stash.card -> desktop.window; the window shows once the flight lands,
+// and its rect is resolved every frame (the mosaic may reflow under it).
 function drawFolded(id, ws, hint, opts = {}) {
-  const from = foldedCardRect(id);
+  const live = motionFlights.get('win:' + id);
+  const from = live ? live.rect : foldedCardRect(id);
   if (!drawWindow(S.wm, id, ws, hint, !opts.silent)) return null;
   if (!opts.silent) setKeyboard('win:' + id);
-  const to = layoutWorkspace(S.wm, ws, winArea())[id];
-  const A = ensureWinEl(S.wm.windows[id]);
-  if (from && to && !P.reduced && !opts.silent) {
+  const w = S.wm.windows[id], A = ensureWinEl(w), it = foldedItem(id, w);
+  const target = () => { const v = S.wm.windows[id]; return v ? layoutWorkspace(S.wm, v.ws, winArea())[id] : null; };
+  if (from && target() && !opts.silent) {
     // the card is the flight now: it leaves the pocket at once, not by sinking
     const rec = dk.dom.get('stash:' + id);
     if (rec) { rec.el.remove(); dk.dom.delete('stash:' + id); dk.em.delete('stash:' + id); }
-    A.hidden = true;
-    foldFlight(id, from, () => to, false, () => { A.hidden = false; A.x.snapTo(to.x); A.y.snapTo(to.y); A.w.snapTo(to.w); A.h.snapTo(to.h); A.a.snapTo(1); A.s.snapTo(1); });
+    play('deck.stash.card', 'desktop.window', {
+      key: 'win:' + id, source: from, target,
+      faces: { from: cardFace(it, itemDims(it)), to: windowFace(w, target()) },
+      hold: on => { A.hidden = on; },
+      land: () => { const r = target(); if (r) { A.x.snapTo(r.x); A.y.snapTo(r.y); A.w.snapTo(r.w); A.h.snapTo(r.h); } A.a.snapTo(1); A.s.snapTo(1); },
+    });
   }
   renderBarSoon();
   return id;
@@ -4726,34 +4957,101 @@ function foldedCardRect(id) {
   return null;
 }
 
-// One flight, two faces: the window (its real content, scaled) and the folded card.
-// fold: window → card, the card face shows past the middle; unfold: the reverse.
-function foldFlight(id, from, toFn, folding, onEnd) {
-  const w = S.wm.windows[id];
-  if (!w) return;
-  const key = 'stash:' + id;
-  const el = document.createElement('div');
-  el.className = 'flight fold';
-  const ww = folding ? from.w : toFn().w, wh = folding ? from.h : toFn().h;
-  el.innerHTML = `<div class="ff-win" style="width:${ww}px;height:${wh}px">${windowContent(w)}</div><div class="ff-card">${cardHTML({ key: 'fly:' + id, kind: 'folded', win: id, app: w.app }, [100, 52])}</div>`;
-  $('#flights').appendChild(el);
-  if (folding) foldFlying.add(key);
-  flights.push({ el, fold: true, folding, from, toFn, t0: now(), dur: P.flightMs * .9, ww, wh, onEnd: () => { foldFlying.delete(key); onEnd && onEnd(); } });
+
+
+/* ===== ui/07c-motion.js ===== */
+/* ---------- motion runtime: plays the contracts of src/motion.js ----------
+   One flight engine for every object that travels between two places of the
+   shell. A flight is an object with two faces (what it is at its source, what
+   it becomes at its target), drawn at their own natural size and scaled to the
+   current rect, so the content never reflows mid-air. Its ends are resolved
+   live (a function of time), so a target that moves (a card that slides in
+   the Deck, a tile that reflows) is still where the flight lands. */
+
+const MOTION = defaultContracts();
+let motionFlights = new Map();   // key → flight (one object, one flight)
+
+// The operator's per-contract settings (duration, path, arc, turn), then the
+// lab's global tempo.
+function contractFor(from, to) {
+  const c = resolveContract(MOTION, from, to, P.motion || {});
+  if (!c) return null;
+  const scaled = { ...c, dur: c.dur * (P.flightMs / 320) };
+  return P.reduced ? reducedContract(scaled) : scaled;
 }
-function foldFrame(F, p) {
-  const to = F.toFn() || F.from, e = ease(p);
-  const x = lerp(F.from.x, to.x, e), y = lerp(F.from.y, to.y, e), w = lerp(F.from.w, to.w, e), h = lerp(F.from.h, to.h, e);
-  // the fold: it turns about its long axis; past the middle the other face shows
-  const turn = folding => (folding ? e : 1 - e);
-  const tq = turn(F.folding), cardSide = tq > .5;
-  const rx = (cardSide ? 180 - 180 * tq : 180 * tq) * .5;
-  F.el.style.transform = `translate(${x}px,${y}px) perspective(900px) rotateX(${rx}deg)`;
-  F.el.style.width = w + 'px'; F.el.style.height = h + 'px';
-  const win = F.el.firstElementChild, card = F.el.lastElementChild;
-  win.style.display = cardSide ? 'none' : 'block';
-  card.style.display = cardSide ? 'block' : 'none';
-  win.style.transform = `scale(${w / F.ww},${h / F.wh})`;
-  card.firstElementChild.style.transform = `scale(${w / 100},${h / 52})`;
+
+// play(from, to, opts)
+//   key      one object, one flight: a new flight with the same key takes over
+//            from where the previous one is (no jump), whatever its direction
+//   source   rect, or () => rect        where it starts (default: the live flight)
+//   target   rect, or () => rect        where it lands, resolved every frame
+//   faces    { from: [html, w, h], to: [html, w, h] }   natural sizes
+//   hold     (on) => void   hides / shows the target while the flight is in the air
+//   land     () => void     once it has landed (the target shows)
+function play(from, to, opts) {
+  const c = contractFor(from, to);
+  const old = opts.key && motionFlights.get(opts.key);
+  let src = typeof opts.source === 'function' ? opts.source() : opts.source;
+  if (old) { src = old.rect || src; endFlight(old, false); }
+  const tgt = () => (typeof opts.target === 'function' ? opts.target() : opts.target);
+  // the target may not exist yet (the first card of an empty stash appears on
+  // the next frame): the flight starts anyway and finds it as it travels
+  if (!c || !src) { opts.land && opts.land(); return null; }
+  const el = document.createElement('div');
+  el.className = 'flight';
+  const face = (cls, [html, w, h]) => `<div class="mf ${cls}" style="width:${w}px;height:${h}px">${html}</div>`;
+  const toFace = opts.faces.to || opts.faces.from;
+  el.innerHTML = face('mf-from', opts.faces.from) + (c.turn !== 'none' ? face('mf-to', toFace) : '');
+  $('#flights').appendChild(el);
+  const F = { key: opts.key, c, el, src, tgt, faces: { from: opts.faces.from, to: toFace }, t0: now(), hold: opts.hold, land: opts.land, rect: src, from, to };
+  F.hold && F.hold(true);
+  if (opts.key) motionFlights.set(opts.key, F);
+  stepFlight(F, 0);
+  return F;
+}
+function endFlight(F, landed) {
+  F.el.remove();
+  if (F.key && motionFlights.get(F.key) === F) motionFlights.delete(F.key);
+  F.hold && F.hold(false);
+  if (landed && F.land) F.land();
+}
+function stepFlight(F, p) {
+  const to = F.tgt() || F.lastTo || F.src;
+  F.lastTo = to;
+  const f = flightAt(F.c, p, F.src, to);
+  F.rect = { x: f.x, y: f.y, w: f.w, h: f.h, rot: f.rot };
+  const axis = F.c.turn === 'flipY' ? 'rotateY' : 'rotateX';
+  F.el.style.width = f.w + 'px'; F.el.style.height = f.h + 'px';
+  F.el.style.transform = `translate(${f.x}px,${f.y}px) rotate(${f.rot}deg) ${F.c.turn !== 'none' ? `${axis}(${f.turn}deg)` : ''}`;
+  const [a, b] = [F.el.children[0], F.el.children[1]];
+  const fit = (node, [, w, h]) => { node.style.transform = `scale(${f.w / w},${f.h / h})`; };
+  fit(a, F.faces.from);
+  if (b) { fit(b, F.faces.to); a.style.display = f.face === 'from' ? 'block' : 'none'; b.style.display = f.face === 'to' ? 'block' : 'none'; }
+}
+function motionFrame() {
+  const t = now();
+  for (const F of [...motionFlights.values(), ...motionLoose]) {
+    const p = clamp((t - F.t0) / F.c.dur, 0, 1);
+    stepFlight(F, p);
+    if (p >= 1) endFlight(F, true);
+  }
+  motionLoose = motionLoose.filter(F => F.el.isConnected);
+}
+// flights without a key (a card thrown on a workspace dot) are kept here
+let motionLoose = [];
+function playLoose(from, to, opts) {
+  const F = play(from, to, { ...opts, key: null });
+  if (F) motionLoose.push(F);
+  return F;
+}
+
+/* ---------- faces ---------- */
+function windowFace(w, r) { return [`<div class="mf-win">${windowContent(w)}</div>`, Math.max(1, r.w), Math.max(1, r.h)]; }
+function cardFace(item, dims) { return [cardHTML({ ...item, key: 'fly:' + item.key }, dims), dims[0], dims[1]]; }
+// the back of a card opening into a window: the active border, the app's mark
+function tileFace(app, r) {
+  const a = APP[app];
+  return [`<div class="mf-tile" style="background:linear-gradient(${P.gradAngle}deg, ${P.activeA}, ${P.activeB})"><div>${a ? ico(a.icon, 40, a.color) : ico('joker', 40, '#f5b2e0')}</div></div>`, Math.max(1, r.w), Math.max(1, r.h)];
 }
 
 
@@ -5127,7 +5425,7 @@ function frame() {
   placeSurface('discard', g.F, prof.blocks.find(b => b.slot === 'discard'), g.de);
   placeSurface('bar', g.BF, barProf ? barProf.blocks[0] : null, P.barEdge);
   heldFrame(dt);
-  flightsFrame();
+  motionFrame();
   renderToasts();
   guidesFrame(g, L, prof);
   if (Math.floor(t0 / 250) !== Math.floor((t0 - dt * 1000) / 250)) readout(g, L);
@@ -5285,7 +5583,7 @@ const SCHEMA = [
   ['deck', [
     ['deckEdge', 'select', ['auto', 'bottom', 'top', 'left', 'right']], ['hides', 'toggle'], ['reserveDeck', 'toggle'],
     ['cardForm', 'select', ['tile', 'playing', 'tarot']], ['cardFace', 'select', ['ivory', 'dark']], ['cardSize', 'range', 36, 72, 1],
-    ['composition', 'select', ['row', 'fan']], ['moduleForm', 'select', ['tokens', 'cards', 'menu', 'context']], ['arc', 'range', 0, 1.2, .05], ['maxRot', 'range', 0, 24, 1], ['centerLift', 'range', 0, 40, 1],
+    ['composition', 'select', ['row', 'fan']], ['moduleForm', 'select', ['tokens', 'cards', 'menu', 'context']], ['stashForm', 'select', ['pile', 'perApp', 'sleeve', 'spines', 'row']], ['stashCap', 'range', 2, 8, 1], ['arc', 'range', 0, 1.2, .05], ['maxRot', 'range', 0, 24, 1], ['centerLift', 'range', 0, 40, 1],
     ['magnify', 'range', 1, 2.2, .05], ['reach', 'range', 1, 5, .1], ['tempo', 'range', .4, 2, .05], ['tab', 'range', 18, 40, 1],
   ]],
   ['cards', [
@@ -5402,6 +5700,15 @@ function fit() {
 /* ---------- start ---------- */
 
 function seedDesktop() {
+  seedWindows();
+  S.reg.config = wmConfigLines();
+  S.conf = writeBlock(S.reg, USER_CONF);
+  S.receipts.unshift({ at: new Date().toTimeString().slice(0, 8), text: t('hy.receipt', { rev: S.reg.rev, n: S.reg.binds.length, bad: classify(S.reg, liveBinds()).filter(r => r.state === 'conflict').length, why: t('why.start') }) });
+  S.notifications.push({ id: ++toastSeq, app: 'discord', title: '#gnosix', body: t('seed.notif1'), icon: 'brand-discord', at: new Date() });
+}
+
+// The starting arrangement of the windows: three on 1, two on 2, one on 3.
+function seedWindows() {
   resetIds();
   S.wm = createWM({ layout: P.layout });
   syncWmCfg();
@@ -5411,13 +5718,8 @@ function seedDesktop() {
   open('spotify', 2); open('discord', 2);
   open('files', 3);
   switchWorkspace(S.wm, 1);
-  const t1 = S.wm.history.find(id => S.wm.windows[id].app === 'terminal');
-  focusWin(t1);
+  focusWin(S.wm.history.find(id => S.wm.windows[id].app === 'terminal'));
   for (const A of winAnim.values()) { A.a.snapTo(1); A.s.snapTo(1); }
-  S.reg.config = wmConfigLines();
-  S.conf = writeBlock(S.reg, USER_CONF);
-  S.receipts.unshift({ at: new Date().toTimeString().slice(0, 8), text: t('hy.receipt', { rev: S.reg.rev, n: S.reg.binds.length, bad: classify(S.reg, liveBinds()).filter(r => r.state === 'conflict').length, why: t('why.start') }) });
-  S.notifications.push({ id: ++toastSeq, app: 'discord', title: '#gnosix', body: t('seed.notif1'), icon: 'brand-discord', at: new Date() });
 }
 
 /* ---------- layout memory: each workspace keeps its arrangement ---------- */
@@ -5431,6 +5733,19 @@ function restoreLayoutMemory() {
     if (!raw) return false;
     return importLayout(S.wm, JSON.parse(raw));
   } catch (e) { return false; }
+}
+// Back to the starting arrangement: the remembered layout is forgotten, the
+// windows of this session close and the seed opens again.
+function resetLayout() {
+  try { localStorage.removeItem(LAYOUT_KEY); } catch (e) {}
+  for (const A of winAnim.values()) A.el.remove();
+  winAnim.clear();
+  S.termText = {};
+  seedWindows();
+  layoutSig = '';
+  setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null);
+  notify(null, t('layout.reset'), t('layout.resetBody'), 'layout-board');
+  renderBarSoon();
 }
 function layoutMemoryTick() {
   const s = JSON.stringify(exportLayout(S.wm));
@@ -5464,7 +5779,7 @@ function init() {
   fit();
   setInterval(renderBarSoon, 15000);
   requestAnimationFrame(frame);
-  window.decklab = { S, P, EXT, APP, appName, get rects() { return drawnRects; }, get gesture() { return gesture; }, runAction, setP, dispatch, launchApp, openSurface, closeSurface, checks: () => runChecks(), misses: () => [...I18N_MISS], get focus() { return S.focus; }, get drag() { return drag; }, stashWin, drawFolded, stashList: () => stashList(S.wm), STASH, arm, disarm, armLocal, isArmed, handView, setArmMode, foldFlying };
+  window.decklab = { S, P, EXT, APP, appName, get rects() { return drawnRects; }, get gesture() { return gesture; }, runAction, setP, dispatch, launchApp, openSurface, closeSurface, checks: () => runChecks(), misses: () => [...I18N_MISS], get focus() { return S.focus; }, get drag() { return drag; }, stashWin, drawFolded, stashList: () => stashList(S.wm), STASH, arm, disarm, armLocal, isArmed, handView, setArmMode, foldFlying, get flights() { return [...motionFlights.values()].map(f => ({ key: f.key, rect: f.rect, c: f.from + '->' + f.to, op: f.el.style.opacity })); }, resetLayout };
 }
 init();
 

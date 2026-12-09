@@ -17,7 +17,7 @@ REPO = HERE.parents[2]
 ICON_TSV = REPO / "crates/gnos-icons/data/outline.tsv"
 OUT = HERE.parent / "decklabv2.html"
 
-PURE = ["springs.js", "material.js", "wm.js", "focus.js", "cards.js", "sha256.js", "controls.js", "catalog.js", "i18n.js"]
+PURE = ["springs.js", "motion.js", "material.js", "wm.js", "focus.js", "cards.js", "sha256.js", "controls.js", "catalog.js", "i18n.js"]
 
 
 def strip_module(text: str) -> str:

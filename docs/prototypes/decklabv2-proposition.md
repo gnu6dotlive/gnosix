@@ -543,3 +543,51 @@ Vérifié de nouveau : `node --test` 82/82 et `qa/run.cjs` 86/86, comme annoncé
 - **Le toast entrait et sortait en fondu d'opacité**, ce que l'opérateur refuse. Il sort maintenant de son bord et y rentre par un `clip-path`, sans fondu.
 
 Après correction : `node --test` 83/83 et `qa/run.cjs` 86/86.
+
+## Tour 5 — contrats de mouvement, cache multi-forme (2026-12-09)
+
+Retour opérateur : « cache laide » (avec 7 fenêtres rangées, elle devenait une deuxième rangée de tuiles plus longue que la main, une barre des tâches déguisée) ; « propose une approche multi-configuration personnalisable » ; « refaire plus robuste et flexible les contrats d'animation, exemple : desktop.window → appcard.in.cache ».
+
+### Contrats de mouvement (`src/motion.js`, pur, testé)
+
+Chaque mouvement d'un objet entre deux lieux du shell est **un contrat déclaré par ses deux bouts**, par exemple `desktop.window → deck.stash.card` (ranger) ou `deck.stash.card → desktop.window` (sortir).
+
+- **Lieux** : `desktop.window`, `deck.hand.card`, `deck.stash.card`, `deck.module.token`, `appstack.card`, `bar.ws`, `discard`, `surface.panel`, `held.card`. Les jokers (`deck.*`, `*`) servent de replis, et la correspondance la plus précise gagne.
+- **Ce que déclare un contrat** :
+  - le chemin (droit ou en arc) ;
+  - la bascule (aucune, retournement par le haut ou par le côté, pliage) et son point de bascule ;
+  - la durée et la courbe ;
+  - ce qui est caché pendant le vol : la source dès le départ, la cible jusqu'à l'atterrissage (un objet, jamais deux) ;
+  - le mouvement réduit : coupé net, ou bref et à plat ;
+  - s'il est interruptible.
+- **Garanties, vérifiées par 7 tests** :
+  - un contrat qui anime l'opacité est **refusé dès sa déclaration** (pas de fondu) ;
+  - le vol part exactement de la source et se pose exactement sur la cible ;
+  - la face change **seulement de profil** (à 90°, aucune face n'est visible), donc on ne voit jamais l'échange ;
+  - rien ne saute d'une frame à l'autre ;
+  - un vol interrompu repart de là où il est.
+- **Moteur (`src/ui/07c-motion.js`)** :
+  - Les deux faces gardent leur taille naturelle et sont mises à l'échelle : le contenu ne se recompose jamais en vol.
+  - Les bouts sont résolus à chaque frame : une cible qui bouge, comme une tuile qui se réarrange, reste là où le vol se pose.
+  - « Une clé, un vol » : ranger puis sortir aussitôt reprend le vol en cours, sans saut (mesuré : 0,0 px).
+  - Si la cible n'existe pas encore (la première carte d'une cache vide), le vol part quand même et la trouve en chemin. Ce défaut a été trouvé par la QA du portage, puis corrigé.
+- **Réglages › Mouvements** : chaque contrat est listé par ses deux bouts, avec sa durée, son chemin et sa bascule, et un retour au contrat.
+- **Portages** : le pli et le dépli de la cache, la carte qui devient fenêtre, la carte vers un espace de la Bar et le retour d'une carte passent tous par les contrats. L'ancien `flightsFrame` et `foldFrame` sont supprimés ; l'ancien pli changeait de face à 45°, donc de façon visible.
+
+### Cache multi-forme (`P.stashForm`)
+
+Les cinq formes sont réglables dans Réglages › Jeu :
+
+| Forme | Repos (7 fenêtres, largeur mesurée) | Au survol |
+|---|---|---|
+| **paquet** (défaut) | un seul paquet, large d'une carte, avec les tranches colorées et une pastille du nombre (80 px) | s'étale en rangée |
+| pile par app | une pile par app, plafonnée (« Piles au plus »), le reste dans la dernière (230 px) | s'étale |
+| pochette | une enveloppe d'où dépassent les cartes (168 px) | les cartes sortent |
+| tranches | des dos colorés de 9 px (81 px) | chaque tranche s'élargit en carte, sans coupure |
+| rangée | toutes côte à côte, la référence (330 px) | — |
+
+Réglages fins : la pastille du nombre, et l'étalement au survol (désactivable ; le clavier parcourt toujours la cache).
+
+Autre ajout : **« Revenir au départ »** dans Réglages › Fenêtres › Général oublie la disposition mémorisée et rouvre les fenêtres de départ.
+
+Vérification : `node --test` 90/90, `qa/run.cjs` 91/91 (5 nouvelles assertions : retour au départ, vol interrompu repris sur place, aucune opacité, largeur par forme, contrôles en direct).

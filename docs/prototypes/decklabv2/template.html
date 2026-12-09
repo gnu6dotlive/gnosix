@@ -132,10 +132,18 @@ button{cursor:pointer}
 /* the stash: a hollow pressed into the material (J8); folded cards lie half sunk behind its lip */
 #pocket{position:absolute;display:none;border-radius:10px;background:color-mix(in srgb,#000 30%,transparent);box-shadow:inset var(--sx,0) var(--sy,-6px) 10px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.04);z-index:1;transition:box-shadow .18s,background .18s}
 #pocket.hot{background:color-mix(in srgb,var(--primary) 16%,rgba(0,0,0,.3));box-shadow:inset var(--sx,0) var(--sy,-6px) 12px rgba(0,0,0,.6),inset 0 0 0 1.5px color-mix(in srgb,var(--primary) 55%,transparent)}
-#pocketLip{position:absolute;display:none;z-index:3;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03));box-shadow:0 1px 0 rgba(0,0,0,.45),0 -1px 0 rgba(0,0,0,.3)}
+#pocketLip{position:absolute;display:none;z-index:90;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03));box-shadow:0 1px 0 rgba(0,0,0,.45),0 -1px 0 rgba(0,0,0,.3)}
 .pocket-empty{position:absolute;left:0;top:0;border-radius:8px;border:1.5px dashed color-mix(in srgb,var(--primary) 45%,transparent)}
 .card.folded{border-radius:8px;background:linear-gradient(180deg,#30303a,#24242b);border:1px solid rgba(255,255,255,.12);box-shadow:0 2px 5px rgba(0,0,0,.4);display:grid;place-items:center;overflow:hidden;color:var(--sink)}
 .card.folded::after{content:"";position:absolute;left:5px;right:5px;top:52%;border-top:1px solid rgba(255,255,255,.16)}
+.motrow{border-top:1px solid var(--line);padding:6px 0 2px}.motrow .mh{display:flex;gap:6px;align-items:center;font:500 12px/1.4 var(--mono);color:var(--muted)}.motrow .mh b{color:var(--sink);font-weight:600}.motrow .mh .ib{margin-left:auto}
+.card.folded .fspine{position:absolute;left:0;top:0;bottom:0;width:9px;border-radius:4px 0 0 4px}
+.card.folded.f-spines .fspine{border-radius:3px}
+.card.folded:not(.f-spines):not(.f-sleeve) .fspine{width:3px;border-radius:2px 0 0 2px}
+.card.folded .fcount{position:absolute;right:-5px;top:-7px;min-width:16px;height:16px;border-radius:8px;background:var(--primary);color:#1b1a20;font:700 10px/16px var(--sans);text-align:center;padding:0 4px;box-sizing:border-box;z-index:3}
+.card.folded.f-spines .fb{transform:translateX(5px) translateY(-16%)}
+#pocketLip.sleeve{border-radius:3px 3px 9px 9px;background:linear-gradient(180deg,#3a3844,#2a2932);border:1px solid rgba(255,255,255,.14);box-shadow:0 -1px 0 rgba(255,255,255,.08),0 3px 8px rgba(0,0,0,.45)}
+#pocketLip.sleeve::before{content:"";position:absolute;left:0;right:0;top:0;height:60%;background:linear-gradient(165deg,transparent 49%,rgba(255,255,255,.10) 50%,transparent 51%),linear-gradient(195deg,transparent 49%,rgba(255,255,255,.10) 50%,transparent 51%)}
 .card.folded.dark{background:linear-gradient(180deg,#2a2a31,#1f1f25)}
 .card.folded .fb{opacity:.92;display:block;transform:translateY(-16%)}
 /* module tokens: a coin in the material, with a ring that tells open / recording */
@@ -147,11 +155,6 @@ button{cursor:pointer}
 .card .mode{position:absolute;right:-3px;top:-3px;width:14px;height:14px;border-radius:50%;background:var(--primary);color:#1b1a20;display:grid;place-items:center;z-index:2}
 .row .chk{margin-left:auto;width:14px;display:grid;place-items:center;font-style:normal}
 .acard .marks .armed{color:var(--primary);display:inline-grid}
-.flight.fold{border-radius:10px;transform-origin:50% 50%}
-.flight.fold .ff-win{position:absolute;left:0;top:0;transform-origin:0 0;border-radius:10px;overflow:hidden;background:#1b1d22}
-.flight.fold .ff-win .wc{width:100%;height:100%}
-.flight.fold .ff-card{position:absolute;inset:0}
-.flight.fold .ff-card .card{position:absolute;left:0;top:0;transform-origin:0 0}
 .dot.on{background:var(--primary)}
 .sep{position:absolute;left:0;top:0;background:rgba(255,255,255,.18)}
 #surfaces{position:absolute;inset:0;pointer-events:none;z-index:35}
@@ -320,11 +323,12 @@ select,.mname,.mono{background:#1c1c22;border:1px solid var(--line);border-radiu
 #holdRing{position:absolute;left:0;top:0;width:44px;height:44px;z-index:61;pointer-events:none;display:none}
 #holdRing circle{fill:none;stroke-width:3}#holdRing .b{stroke:rgba(255,255,255,.2)}#holdRing .p{stroke:var(--primary);stroke-dasharray:119.4;stroke-linecap:round}
 #flights{position:absolute;inset:0;pointer-events:none;z-index:59;perspective:1400px}
-.flight{position:absolute;left:0;top:0;transform-style:preserve-3d;border-radius:6px}
-.flight .fc{position:absolute;inset:0;backface-visibility:hidden}
-.flight .fc .card{position:absolute;left:0;top:0;transform:none}
-.flight .fw{position:absolute;inset:2px;border-radius:8px;background:#1b1d22;display:none;place-items:center}
-.flight.win-side{padding:2px;border-radius:10px}.flight.win-side .fc{display:none}.flight.win-side .fw{display:grid}
+.flight{position:absolute;left:0;top:0;transform-style:preserve-3d;transform-origin:50% 50%}
+/* a flight's faces keep their natural size and are scaled to the flight's rect: the content never reflows mid-air */
+.flight .mf{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
+.flight .mf .card{position:absolute;left:0;top:0;transform:none}
+.mf-win{width:100%;height:100%;border-radius:10px;overflow:hidden;background:#1b1d22}.mf-win .wc{width:100%;height:100%}
+.mf-tile{width:100%;height:100%;padding:2px;border-radius:10px;box-sizing:border-box}.mf-tile>div{width:100%;height:100%;border-radius:8px;background:#1b1d22;display:grid;place-items:center}
 #toasts{position:absolute;right:28px;top:24px;display:flex;flex-direction:column;gap:8px;z-index:50;pointer-events:none}
 .toast{display:flex;gap:10px;align-items:center;min-width:280px;max-width:380px;padding:10px 14px;border-radius:14px;background:rgba(19,19,23,.92);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;animation:tin .25s ease-out}
 .toast div{display:flex;flex-direction:column}.toast span{color:var(--muted);font-size:12px}
