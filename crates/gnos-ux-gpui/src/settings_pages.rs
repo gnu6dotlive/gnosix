@@ -42,6 +42,8 @@ pub enum PageId {
     Behaviour,
     /// SET-03: the values the review asked to be advanced settings.
     Advanced,
+    /// DICTATION-UX-02: the dictation bubble's form.
+    Dictation,
     About,
 }
 
@@ -67,7 +69,7 @@ impl Category {
 }
 
 /// Catalogue order, grouped like the reference's navigation pane (R01).
-pub const PAGES: [(PageId, Category); 19] = [
+pub const PAGES: [(PageId, Category); 20] = [
     (PageId::Appearance, Category::Appearance),
     (PageId::WallpaperAndStyle, Category::Appearance),
     (PageId::Display, Category::Connectivity),
@@ -84,6 +86,7 @@ pub const PAGES: [(PageId, Category); 19] = [
     (PageId::Behaviour, Category::Shell),
     (PageId::Apps, Category::Shell),
     (PageId::Notifications, Category::Shell),
+    (PageId::Dictation, Category::Shell),
     (PageId::LanguageAndRegion, Category::Shell),
     (PageId::Advanced, Category::Shell),
     (PageId::About, Category::About),
@@ -110,6 +113,7 @@ impl PageId {
             Self::Surfaces => t("Surfaces"),
             Self::Behaviour => t("Behaviour"),
             Self::Advanced => t("Advanced"),
+            Self::Dictation => t("Dictation"),
             Self::About => t("About"),
         }
     }
@@ -134,6 +138,7 @@ impl PageId {
             Self::Surfaces => "surfaces",
             Self::Behaviour => "behaviour",
             Self::Advanced => "advanced",
+            Self::Dictation => "dictation",
             Self::About => "about",
         }
     }
@@ -151,6 +156,8 @@ impl PageId {
             Self::Behaviour => Some(t("This build has no surface settings yet.")),
             #[cfg(not(feature = "component-lab"))]
             Self::Advanced => Some(t("This build has no advanced settings yet.")),
+            #[cfg(not(feature = "component-lab"))]
+            Self::Dictation => Some(t("This build has no surface settings yet.")),
             _ => None,
         }
     }
@@ -953,32 +960,70 @@ fn power_lines(facts: &SettingsFacts<'_>) -> Vec<SettingsLine> {
 /// SET-03: every advanced value, each with its unit; a toggle is a choice,
 /// the others step within their bounds.
 fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
-    use crate::surface_prefs::{TUNABLES, Unit};
+    use crate::surface_prefs::TUNABLES;
     let mut lines = vec![
         SettingsLine::Header(t("Advanced").into()),
         SettingsLine::Caption(t("Values the shell used to fix; each one returns to its default when stepped back onto it.").into()),
     ];
     for (i, tune) in TUNABLES.iter().enumerate() {
-        let v = p.advanced(tune.slug);
-        let s = SurfaceSetting::Advanced(i as u8);
-        let label = t(tune.label);
-        let value = match tune.unit {
-            Unit::Ms => format!("{v} ms"),
-            Unit::Px => format!("{v} px"),
-            Unit::Pct => format!("{v} %"),
-            Unit::Count => v.to_string(),
-            Unit::Toggle => if v == 1 { t("On") } else { t("Off") }.to_owned(),
-        };
-        lines.push(if tune.unit == Unit::Toggle {
-            live_choice(label, value, LiveControl::Surface(s, 1))
-        } else {
-            SettingsLine::Stepper {
-                label: label.to_owned(),
-                value,
-                down: SettingsAction::Live(LiveControl::Surface(s, -1)),
-                up: SettingsAction::Live(LiveControl::Surface(s, 1)),
-            }
-        });
+        lines.push(tunable_line(p, tune, SurfaceSetting::Advanced(i as u8)));
+    }
+    lines
+}
+
+/// One tunable as a control: a toggle is a choice line (a click flips it),
+/// a choice steps both ways through its labels, the others step within
+/// their bounds.
+#[cfg(feature = "component-lab")]
+fn tunable_line(
+    p: &crate::surface_prefs::SurfacePrefs,
+    tune: &crate::surface_prefs::Tunable,
+    s: SurfaceSetting,
+) -> SettingsLine {
+    use crate::surface_prefs::Unit;
+    let v = p.advanced(tune.slug);
+    let label = t(tune.label);
+    let value = match tune.unit {
+        Unit::Ms => format!("{v} ms"),
+        Unit::Px => format!("{v} px"),
+        Unit::Pct => format!("{v} %"),
+        Unit::Count => v.to_string(),
+        Unit::Toggle => if v == 1 { t("On") } else { t("Off") }.to_owned(),
+        Unit::Choice(options) => options
+            .get(v as usize)
+            .map_or_else(|| v.to_string(), |o| t(o).to_owned()),
+    };
+    if tune.unit == Unit::Toggle {
+        live_choice(label, value, LiveControl::Surface(s, 1))
+    } else {
+        SettingsLine::Stepper {
+            label: label.to_owned(),
+            value,
+            down: SettingsAction::Live(LiveControl::Surface(s, -1)),
+            up: SettingsAction::Live(LiveControl::Surface(s, 1)),
+        }
+    }
+}
+
+/// DICTATION-UX-02: the bubble's form and the companion's distance from
+/// the pointer (operator choices of 2026-11-24).
+#[cfg(feature = "component-lab")]
+fn dictation_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
+    use crate::surface_prefs::TUNABLES;
+    let mut lines = vec![
+        SettingsLine::Header(t("Dictation").into()),
+        SettingsLine::Caption(
+            t("The bubble shows what you dictate, on the screen where the pointer is. It never takes a click.").into(),
+        ),
+    ];
+    for slug in crate::surface_prefs::DICTATION_TUNABLES {
+        if let Some(i) = TUNABLES.iter().position(|tune| tune.slug == *slug) {
+            lines.push(tunable_line(
+                p,
+                &TUNABLES[i],
+                SurfaceSetting::Advanced(i as u8),
+            ));
+        }
     }
     lines
 }
@@ -1980,6 +2025,10 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         PageId::Advanced => advanced_lines(&facts.live.surfaces),
         #[cfg(not(feature = "component-lab"))]
         PageId::Advanced => unreachable!("answered by missing_power"),
+        #[cfg(feature = "component-lab")]
+        PageId::Dictation => dictation_lines(&facts.live.surfaces),
+        #[cfg(not(feature = "component-lab"))]
+        PageId::Dictation => unreachable!("answered by missing_power"),
         PageId::Plugins => plugin_lines(crate::modules::registry()),
         PageId::About => vec![
             SettingsLine::Header(t("Gnosix").into()),
@@ -2707,12 +2756,12 @@ mod tests {
             }
         }
         // Updates only: Plugins lists the booted modules (MODS-01); a build
-        // without the shell's surfaces has no Surfaces, Behaviour or
-        // Advanced page.
+        // without the shell's surfaces has no Surfaces, Behaviour,
+        // Advanced or Dictation page.
         let expected = if cfg!(feature = "component-lab") {
             1
         } else {
-            4
+            5
         };
         assert_eq!(construction, expected);
         let plugins = page_lines(PageId::Plugins, &f);

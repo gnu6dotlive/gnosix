@@ -756,6 +756,14 @@ impl SurfacePrefs {
         let now = self.advanced(slug);
         let next = if t.unit == Unit::Toggle {
             u32::from(now == 0)
+        } else if let Unit::Choice(options) = t.unit {
+            // A choice cycles through its options.
+            let n = options.len() as u32;
+            if dir < 0 {
+                (now + n - 1) % n
+            } else {
+                (now + 1) % n
+            }
         } else if dir < 0 {
             now.saturating_sub(t.step).max(t.min)
         } else {
@@ -791,6 +799,8 @@ pub enum Unit {
     Toggle,
     /// A plain number of things.
     Count,
+    /// The value is an index into these labels (each one translated).
+    Choice(&'static [&'static str]),
 }
 
 /// SET-03: a value the operator's review asked to be an advanced setting,
@@ -917,6 +927,17 @@ pub const TUNABLES: &[Tunable] = &[
         "Icons draw on as their surface opens", // i18n
         Unit::Toggle, 1, 0, 1, 1
     ),
+    // DICTATION-UX-02: the dictation bubble (operator choices 2026-11-24).
+    tune(
+        "dictation_bubble",
+        "Dictation bubble", // i18n
+        Unit::Choice(crate::dictation_bubble::BubbleForm::CHOICES), 0, 0, 2, 1
+    ),
+    tune(
+        "dictation_companion_gap_px",
+        "Companion's distance from the pointer", // i18n
+        Unit::Px, 20, 8, 48, 4
+    ),
     tune(
         "shell_field",
         "The shell as one shape", // i18n
@@ -933,6 +954,9 @@ pub const TUNABLES: &[Tunable] = &[
         Unit::Count, 4096, 256, 65536, 256
     ),
 ];
+
+/// DICTATION-UX-02: the settings of Settings › Dictation, in order.
+pub const DICTATION_TUNABLES: &[&str] = &["dictation_bubble", "dictation_companion_gap_px"];
 
 pub fn tunable(slug: &str) -> Option<&'static Tunable> {
     TUNABLES.iter().find(|t| t.slug == slug)
@@ -1126,7 +1150,23 @@ mod tests {
         for t in TUNABLES {
             assert!((t.min..=t.max).contains(&t.default), "{}", t.slug);
             assert_eq!(p.advanced(t.slug), t.default);
+            if let Unit::Choice(options) = t.unit {
+                assert_eq!(
+                    (t.min, t.max, t.step),
+                    (0, options.len() as u32 - 1, 1),
+                    "{}",
+                    t.slug
+                );
+            }
         }
+        for slug in DICTATION_TUNABLES {
+            assert!(tunable(slug).is_some(), "{slug}");
+        }
+        // A choice cycles both ways through its options.
+        p.step_advanced("dictation_bubble", -1);
+        assert_eq!(p.advanced("dictation_bubble"), 2);
+        p.step_advanced("dictation_bubble", 1);
+        assert!(!p.advanced.contains_key("dictation_bubble"));
         p.step_advanced("lift_press_ms", 1);
         assert_eq!(p.advanced("lift_press_ms"), 400);
         assert!(p.is_valid());

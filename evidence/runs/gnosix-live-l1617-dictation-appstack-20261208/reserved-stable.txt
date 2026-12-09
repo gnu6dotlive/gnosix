@@ -1,0 +1,6 @@
+{"name":"HDMI-A-1","reserved":[44,10,10,10]}
+{"name":"DP-2","reserved":[44,10,10,10]}
+{"name":"HDMI-A-1","reserved":[44,10,10,10]}
+{"name":"DP-2","reserved":[44,10,10,10]}
+{"name":"HDMI-A-1","reserved":[44,10,10,10]}
+{"name":"DP-2","reserved":[44,10,10,10]}

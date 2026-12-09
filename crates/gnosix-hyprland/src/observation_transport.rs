@@ -19,6 +19,8 @@ pub(crate) enum ReadQuery {
     SemanticSnapshot,
     /// WS-04: the client windows alone (address and stable id).
     Clients,
+    /// DICTATION-UX-02: the pointer's position in the layout.
+    CursorPosition,
 }
 
 impl ReadQuery {
@@ -27,6 +29,7 @@ impl ReadQuery {
             Self::Outputs => "j/monitors",
             Self::Devices => "j/devices",
             Self::Clients => "j/clients",
+            Self::CursorPosition => "j/cursorpos",
             Self::SemanticSnapshot => {
                 "[[BATCH]]j/monitors ; j/workspaces ; j/clients ; j/activeworkspace ; j/activewindow ; j/layers ; j/monitors ; j/workspaces ; j/clients ; j/activeworkspace ; j/activewindow ; j/layers"
             }

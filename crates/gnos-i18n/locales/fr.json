@@ -443,5 +443,11 @@
   "Not in the Deck": "Hors du Deck",
   "Windows keep clear of the frame": "Les fenêtres restent hors du cadre",
   "Extra space between windows and the frame": "Espace supplémentaire entre les fenêtres et le cadre",
-  "Auto (opposite the Bar's edge, else the bottom)": "Auto (en bas, ou à l'opposé de la Bar)"
+  "Auto (opposite the Bar's edge, else the bottom)": "Auto (en bas, ou à l'opposé de la Bar)",
+  "Dictation bubble": "Bulle de dictée",
+  "Companion's distance from the pointer": "Distance du compagnon au pointeur",
+  "Companion, follows the pointer": "Compagnon, suit le pointeur",
+  "On the microphone card": "Sur la carte micro",
+  "Screen corner": "Coin de l'écran",
+  "The bubble shows what you dictate, on the screen where the pointer is. It never takes a click.": "La bulle montre ce que vous dictez, sur l'écran où se trouve le pointeur. Elle ne prend jamais de clic."
 }

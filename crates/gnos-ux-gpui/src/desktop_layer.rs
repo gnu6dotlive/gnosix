@@ -241,11 +241,14 @@ fn visualiser(bands: &[f32], rect: (f32, f32, f32, f32)) -> gpui::Div {
         }))
 }
 
-/// The mic patch, and the surface it grows into.
+/// DICTATION-01 / DICTATION-UX-02: the microphone's patch (off the Deck),
+/// and the bubble at the anchor `dictation_bubble::place` gave this screen.
 ///
-/// The patch is the element's resting shape: the icon alone, with no
-/// material. The material is the deck's, and it comes when the element has
-/// something to say.
+/// The bubble has one header (the state and the time in it) and the text
+/// under it, the model's hypothesis greyed, the live edge where it writes.
+/// It hangs from the edge `bubble` names and grows away from it, so it opens
+/// toward the inside of the screen. `None`: not on this screen.
+#[allow(clippy::too_many_arguments)]
 pub fn dictation(
     view: &DictationView,
     rect: (f32, f32, f32, f32),
@@ -253,6 +256,10 @@ pub fn dictation(
     viewport_height: f32,
     motion: crate::product_indicator::DictationMotion,
     visible_text: String,
+    with_patch: bool,
+    bubble: Option<DictationBubbleAt>,
+    // DICTATION-UX-03: the listening dot's breath (1.0: steady).
+    pulse: f32,
 ) -> gpui::Div {
     let (x, y, w, h) = rect;
     let patch = div()
@@ -275,16 +282,16 @@ pub fn dictation(
                 COLOR_ON_SURFACE_VARIANT
             },
         )));
-    // The surface is the patch's extrusion: it comes out of the mic patch,
-    // and it goes back in. Its height follows its content, so a new line
-    // appears by the surface growing — never by a cut.
-    let surface = {
-        let openness = motion.extrusion.phase();
-        // DICTATION-DOCK: the surface emerges from the Deck. The extrusion's
-        // phase opens it; the follower follows the text; the rectangle, the
-        // height and the opacity all come from that one place, so the box and
-        // its movement cannot disagree.
-        let height = motion.height.value.max(0.0) * openness.clamp(0.0, 1.0);
+    let surface = bubble.map(|at| {
+        use crate::dictation_bubble::{HEADER_SPAN, TEXT_SPAN, TIMER_SPAN, stagger};
+        let openness = motion.extrusion.phase().clamp(0.0, 1.0);
+        // DICTATION-UX-03: content clear of the rounded ends, and each part
+        // entering after the surface (and leaving before it) in turn.
+        let inset = crate::dictation_bubble::content_inset(radius, 2.0 * radius);
+        let header_in = stagger(openness, HEADER_SPAN.0, HEADER_SPAN.1);
+        let timer_in = stagger(openness, TIMER_SPAN.0, TIMER_SPAN.1);
+        let text_in = stagger(openness, TEXT_SPAN.0, TEXT_SPAN.1);
+        let height = motion.height.value.max(0.0) * openness;
         let state_label = if view.recording {
             "En écoute"
         } else {
@@ -295,68 +302,55 @@ pub fn dictation(
             view.elapsed_seconds / 60,
             view.elapsed_seconds % 60
         );
-        div()
-            .absolute()
-            .left(px(x))
-            // Anchored by its lower edge: the surface is as tall as the text
-            // it holds, and it grows upwards from the patch.
-            .bottom(px((viewport_height - y + DICTATION_SURFACE_GAP).max(0.0)))
-            .w(px(DICTATION_SURFACE_WIDTH))
-            .h(px(height))
-            .rounded(px(radius))
-            .bg(rgba(DICTATION_FILL))
+        let header = div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .flex_shrink_0()
+            .child(
+                div()
+                    .w(px(8.0))
+                    .h(px(8.0))
+                    .rounded(px(4.0))
+                    .bg(rgba(COLOR_PRIMARY))
+                    .opacity(header_in * if view.recording { pulse } else { 1.0 }),
+            )
+            .child(div().opacity(header_in).child(crate::product_design::text(
+                state_label,
+                crate::product_design::ProductTextStyle::Label,
+                crate::product_design::ProductDesignContext::default(),
+            )))
+            .child(div().flex_1())
+            .child(div().opacity(timer_in).child(crate::product_design::text(
+                elapsed,
+                crate::product_design::ProductTextStyle::Caption,
+                crate::product_design::ProductDesignContext::default(),
+            )));
+        // The text keeps its last lines in view: it is laid out from the
+        // bottom of its box, and what does not fit leaves by the top.
+        let body = div()
+            .flex_1()
+            .min_h_0()
             .overflow_hidden()
             .flex()
             .flex_col()
             .justify_end()
-            .gap(px(4.0))
-            .px(px(12.0))
-            .py(px(8.0))
-            .opacity(openness.clamp(0.0, 1.0))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .flex_shrink_0()
-                    .child(
-                        div()
-                            .w(px(8.0))
-                            .h(px(8.0))
-                            .rounded(px(4.0))
-                            .bg(rgba(COLOR_PRIMARY)),
-                    )
-                    .child(crate::product_design::text(
-                        state_label,
-                        crate::product_design::ProductTextStyle::Label,
-                        crate::product_design::ProductDesignContext::default(),
-                    ))
-                    .child(crate::product_design::text(
-                        elapsed.clone(),
-                        crate::product_design::ProductTextStyle::Caption,
-                        crate::product_design::ProductDesignContext::default(),
-                    )),
-            )
-            .when(!visible_text.is_empty(), |surface| {
-                surface.child(
+            .when(!visible_text.is_empty(), |body| {
+                body.child(
                     div()
                         .flex()
                         .items_end()
                         .gap(px(6.0))
+                        .opacity(text_in)
                         .child(
                             div()
                                 .min_w_0()
-                                // The text wraps inside the panel: a wider
-                                // maximum would lay the line out past the
-                                // panel's edge instead of folding it.
-                                .max_w(px(DICTATION_SURFACE_WIDTH - DICTATION_SURFACE_PADDING))
-                                .child(crate::product_design::text(
-                                    visible_text.clone(),
-                                    crate::product_design::ProductTextStyle::Body,
-                                    crate::product_design::ProductDesignContext::default(),
-                                )),
+                                .max_w(px(DICTATION_SURFACE_WIDTH - 2.0 * inset))
+                                .text_size(px(14.0))
+                                .line_height(px(18.0))
+                                .text_color(rgba(COLOR_ON_SURFACE))
+                                .child(fading_tail(&visible_text)),
                         )
-                        // The live edge: the model is writing here.
                         .child(
                             div()
                                 .w(px(2.0))
@@ -366,32 +360,28 @@ pub fn dictation(
                                 .bg(rgba(COLOR_PRIMARY)),
                         ),
                 )
-            })
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .flex_shrink_0()
-                    .child(
-                        div()
-                            .w(px(8.0))
-                            .h(px(8.0))
-                            .rounded(px(4.0))
-                            .bg(rgba(COLOR_PRIMARY)),
-                    )
-                    .child(crate::product_design::text(
-                        state_label,
-                        crate::product_design::ProductTextStyle::Label,
-                        crate::product_design::ProductDesignContext::default(),
-                    ))
-                    .child(crate::product_design::text(
-                        elapsed.clone(),
-                        crate::product_design::ProductTextStyle::Caption,
-                        crate::product_design::ProductDesignContext::default(),
-                    )),
-            )
-    };
+            });
+        let placed = div().absolute().left(px(at.x));
+        let placed = if at.grows_down {
+            placed.top(px(at.edge))
+        } else {
+            placed.bottom(px((viewport_height - at.edge).max(0.0)))
+        };
+        placed
+            .w(px(DICTATION_SURFACE_WIDTH))
+            .h(px(height))
+            .rounded(px(radius))
+            .bg(rgba(DICTATION_FILL))
+            .overflow_hidden()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .px(px(inset))
+            .py(px(8.0))
+            .opacity(openness)
+            .child(header)
+            .child(body)
+    });
     // The wrapper fills the surface: a static wrapper would have no height
     // (its only child is absolute), and what a zero-height box holds is
     // clipped away.
@@ -400,8 +390,43 @@ pub fn dictation(
         .top_0()
         .left_0()
         .size_full()
-        .child(patch)
-        .child(surface)
+        .when(with_patch, |wrapper| wrapper.child(patch))
+        .children(surface)
+}
+
+/// DICTATION-UX-03: the live text, its last characters still fading in.
+fn fading_tail(text: &str) -> gpui::StyledText {
+    let tail = crate::dictation_bubble::FADING_TAIL;
+    let starts: Vec<usize> = text.char_indices().map(|(i, _)| i).collect();
+    let mut highlights = Vec::new();
+    // The newest character the most transparent, the oldest of the tail
+    // nearly opaque.
+    for (k, &start) in starts.iter().rev().take(tail).enumerate() {
+        let end = text[start..]
+            .chars()
+            .next()
+            .map_or(start, |c| start + c.len_utf8());
+        let fade = 0.6 * (tail - k) as f32 / tail as f32;
+        highlights.push((
+            start..end,
+            gpui::HighlightStyle {
+                fade_out: Some(fade),
+                ..Default::default()
+            },
+        ));
+    }
+    highlights.sort_by_key(|(range, _)| range.start);
+    gpui::StyledText::new(text.to_owned()).with_highlights(highlights)
+}
+
+/// DICTATION-UX-02: where the bubble hangs on this screen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DictationBubbleAt {
+    pub x: f32,
+    /// The edge it hangs from: its top when it grows down, its bottom
+    /// otherwise.
+    pub edge: f32,
+    pub grows_down: bool,
 }
 
 impl Render for DesktopLayer {
