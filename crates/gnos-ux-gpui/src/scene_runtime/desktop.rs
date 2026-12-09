@@ -534,7 +534,12 @@ impl SceneHost {
     /// place is written to the profile. But the scene is what paints it, so
     /// the scene is what carries the pointer to it.
     pub(super) fn dictation_pointer(&mut self, x: f32, y: f32, phase: u8, cx: &mut Context<Self>) {
-        println!("GNOS_UX_DICTATION_POINTER phase={phase} at=({x:.1},{y:.1})");
+        // Every move over the scene reaches here: only the press and the
+        // release are receipts, under a name of their own (the pointer the
+        // bubble follows is `GNOS_UX_DICTATION_POINTER`).
+        if phase != 1 {
+            println!("GNOS_UX_DICTATION_DRAG phase={phase} at=({x:.1},{y:.1})");
+        }
         let Some(model) = self.desktop_state.model.clone() else {
             return;
         };
