@@ -2844,10 +2844,15 @@ function deckMaterial(g, L, blocks) {
   });
   // a gap still holds the column (its neighbours' envelope bridges it)
   const base = deckProfile(solid, { m: P.margin, k: P.smooth, fillet: P.shoulder });
+  const cardTop = Math.max(0, ...solid.map(c => c.v + c.b));
   // a panel that rose from a token keeps the base it opened on, so its content
   // holds still while the token sinks and the magnification relaxes (J6)
   const resolved = blocks.map(b => {
     let h = Math.max(0, base.H(b.c));
+    // a Deck surface must clear the cards that stand out of the material,
+    // and the material must follow it up or the surface's top floats on the
+    // bare desktop (the sheet's header then looks detached from its box)
+    if (b.slot === 'deck') h = Math.max(h, cardTop + P.margin);
     const e = EXT[b.slot];
     if (e && e.kind && e.finalHold != null) { e.baseHold = Math.max(e.baseHold ?? 0, h); h = e.baseHold; }
     return { ...b, top: h + b.ext };
