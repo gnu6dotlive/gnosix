@@ -393,6 +393,10 @@ struct SceneHost {
     /// over the same card).
     #[cfg(feature = "component-lab")]
     deck_module_press: Option<crate::deck::modules::DeckModuleId>,
+    /// APPSTACK-SPACE-01: the last conflicts reported for the open
+    /// AppStack, so a receipt is printed only when they change.
+    #[cfg(feature = "component-lab")]
+    stack_conflicts_reported: Option<String>,
     #[cfg(feature = "component-lab")]
     deck_drag: Option<crate::deck::drag::DeckDrag>,
     #[cfg(feature = "component-lab")]
@@ -1636,6 +1640,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             #[cfg(feature = "component-lab")]
             deck_module_press: None,
             #[cfg(feature = "component-lab")]
+            stack_conflicts_reported: None,
+            #[cfg(feature = "component-lab")]
             deck_drag: None,
             #[cfg(feature = "component-lab")]
             deck_last_pointer: None,
@@ -2824,6 +2830,19 @@ impl Render for SceneHost {
                     }
                     None => (rest_layout.deck, rest_layout.control, span),
                 };
+                // APPSTACK-UX-02: the rail's labels, measured with the window's
+                // text system (no rail until they are: it fails closed).
+                let mut label_widths = [0.0_f32; 10];
+                for (i, scope) in crate::deck::stack_content::StackTab::SCOPES
+                    .iter()
+                    .enumerate()
+                {
+                    label_widths[i] =
+                        deck_text_width(window, scope.label(), crate::panel_rail::LABEL_PX);
+                }
+                if self.stack.set_label_widths(label_widths) {
+                    self.report_stack("synced");
+                }
                 let geometry = crate::deck::stack::StackGeometry {
                     viewport: (viewport.width, viewport.height),
                     border,
@@ -2858,6 +2877,7 @@ impl Render for SceneHost {
                         },
                     );
                     crate::deck::stack::fold_deck(&mut folded, &frame);
+                    self.report_stack_conflicts(&frame, &folded, (viewport.width, viewport.height));
                     shape = folded;
                 }
                 // BAR-01C: during a travel the solver lifts a bottom Dock clear
@@ -3247,6 +3267,9 @@ impl Render for SceneHost {
                 self.appstack_search.update(cx, |search, _| {
                     search.set_bare(true);
                     search.set_grid_arrows(true);
+                    // APPSTACK-UX-02 (01C, Q2): the modes are hidden; the field
+                    // says how to see them.
+                    search.set_placeholder("Search · @ for modes"); // i18n
                 });
                 // TOPO-01A: centred drawers sit between the frame's insets; a
                 // top Bar is where Settings extrudes from (T04). DECK-01C: the

@@ -19,7 +19,6 @@
 //! own origin.
 
 use super::stack::{AppRow, LaunchFrequency, TILE, TILE_GAP};
-use crate::product_application_search::ApplicationSearchMode;
 use blobin_ui_core::layout::Rect;
 
 /// A letter heading's height, and the gap under it.
@@ -27,27 +26,6 @@ pub const HEADING: f32 = 22.0;
 const HEADING_GAP: f32 = 4.0;
 /// Between two sections.
 const SECTION_GAP: f32 = 10.0;
-/// The tab strip and one chip line.
-pub const TABS_HEIGHT: f32 = 30.0;
-pub const CHIP_HEIGHT: f32 = 26.0;
-const CHIP_GAP: f32 = 6.0;
-const CHIP_PAD: f32 = 9.0;
-/// A label's advance at 12 px, estimated per character class: wide (m, w),
-/// narrow (i, l, t, f, r, j, I) and the rest.
-fn label_width(label: &str) -> f32 {
-    label
-        .chars()
-        .map(|c| match c {
-            'm' | 'w' | 'M' | 'W' => 10.0,
-            'i' | 'l' | 't' | 'f' | 'r' | 'j' | 'I' | ' ' => 4.0,
-            c if c.is_uppercase() => 8.0,
-            _ => 6.6,
-        })
-        .sum()
-}
-const TAB_PAD: f32 = 14.0;
-const TAB_GAP: f32 = 4.0;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AppCategory {
     Internet,
@@ -85,6 +63,21 @@ impl AppCategory {
             Self::System => gnos_i18n::t("System"),
             Self::Utilities => gnos_i18n::t("Utilities"),
             Self::Other => gnos_i18n::t("Other"),
+        }
+    }
+
+    /// A fixed ASCII slug for receipts, whatever the language (F1).
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::Internet => "internet",
+            Self::Office => "office",
+            Self::Graphics => "graphics",
+            Self::Media => "media",
+            Self::Development => "development",
+            Self::Games => "games",
+            Self::System => "system",
+            Self::Utilities => "utilities",
+            Self::Other => "other",
         }
     }
 
@@ -131,43 +124,94 @@ impl StackTab {
         }
     }
 
-    pub fn slug(self) -> String {
-        self.label().to_lowercase()
-    }
-}
-
-/// All, then every category that holds a row.
-pub fn tabs(rows: &[AppRow]) -> Vec<StackTab> {
-    let mut tabs = vec![StackTab::All];
-    for category in AppCategory::ALL {
-        if rows
-            .iter()
-            .any(|r| AppCategory::of(&r.categories) == category)
-        {
-            tabs.push(StackTab::Category(category));
+    /// A fixed ASCII slug for receipts, whatever the language (F1: the
+    /// translated label's lowercase used to stand here).
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Category(c) => c.slug(),
         }
     }
-    tabs
+
+    /// Every scope, All first, in the catalogue's order.
+    pub const SCOPES: [StackTab; 10] = [
+        StackTab::All,
+        StackTab::Category(AppCategory::Internet),
+        StackTab::Category(AppCategory::Office),
+        StackTab::Category(AppCategory::Graphics),
+        StackTab::Category(AppCategory::Media),
+        StackTab::Category(AppCategory::Development),
+        StackTab::Category(AppCategory::Games),
+        StackTab::Category(AppCategory::System),
+        StackTab::Category(AppCategory::Utilities),
+        StackTab::Category(AppCategory::Other),
+    ];
+
+    /// This scope's place in `SCOPES`.
+    pub fn index(self) -> usize {
+        Self::SCOPES.iter().position(|s| *s == self).unwrap_or(0)
+    }
 }
 
-/// The tab strip from `x`, each tab sized to its label, wrapping within
-/// `width`, line under line from `y`. Returns the rects and the height.
-pub fn tab_rects(tabs: &[StackTab], x: f32, y: f32, width: f32) -> (Vec<(StackTab, Rect)>, f32) {
-    let (mut at, mut line) = (x, 0.0_f32);
-    let rects = tabs
-        .iter()
-        .map(|tab| {
-            let w = label_width(tab.label()) + 2.0 * TAB_PAD;
-            if at > x && at + w > x + width {
-                at = x;
-                line += TABS_HEIGHT + TAB_GAP;
+/// APPSTACK-UX-02 (01A): one entry of the AppStack's rail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RailEntry {
+    pub scope: StackTab,
+    /// The results in this scope while searching; none while browsing.
+    pub count: Option<usize>,
+    /// An entry with no result while searching cannot be chosen.
+    pub enabled: bool,
+}
+
+/// All, then the catalogue's categories in their order; while searching
+/// (`results`), each with its count of results.
+pub fn rail_entries(catalogue: &[AppCategory], results: Option<&[AppRow]>) -> Vec<RailEntry> {
+    let scopes = std::iter::once(StackTab::All).chain(
+        AppCategory::ALL
+            .into_iter()
+            .filter(|c| catalogue.contains(c))
+            .map(StackTab::Category),
+    );
+    scopes
+        .map(|scope| {
+            let count = results.map(|rows| match scope {
+                StackTab::All => rows.len(),
+                StackTab::Category(c) => rows
+                    .iter()
+                    .filter(|r| AppCategory::of(&r.categories) == c)
+                    .count(),
+            });
+            RailEntry {
+                scope,
+                count,
+                enabled: scope == StackTab::All || count.is_none_or(|n| n > 0),
             }
-            let rect = Rect::new(at, y + line, w, TABS_HEIGHT);
-            at += w + TAB_GAP;
-            (*tab, rect)
         })
-        .collect();
-    (rects, line + TABS_HEIGHT)
+        .collect()
+}
+
+/// APPSTACK-UX-02 (01A): why the AppStack shows no tile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StackEmpty {
+    /// The catalogue holds no application.
+    NoApplications,
+    /// The query matched nothing.
+    NoResults,
+    /// The query matched nothing in the chosen category.
+    NoResultsIn(AppCategory),
+    /// `@` and a token that names no mode: nothing is searched.
+    UnknownMode,
+}
+
+impl StackEmpty {
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::NoApplications => "no_applications",
+            Self::NoResults => "no_results",
+            Self::NoResultsIn(_) => "no_results_in",
+            Self::UnknownMode => "unknown_mode",
+        }
+    }
 }
 
 /// One laid-out item of the content.
@@ -283,8 +327,16 @@ pub fn lay_out(
     };
     if searching {
         // A02: the search's own order, as many columns as results.
-        let indices: Vec<usize> = (0..rows.len()).collect();
-        let cols = columns.min(rows.len()).max(1);
+        // APPSTACK-UX-02 (01A): a scope other than All keeps its category's
+        // results, still in the search's order.
+        let indices: Vec<usize> = (0..rows.len())
+            .filter(|&i| match tab {
+                StackTab::All => true,
+                StackTab::Category(c) => AppCategory::of(&rows[i].categories) == c,
+            })
+            .collect();
+        let rows_len = indices.len();
+        let cols = columns.min(rows_len).max(1);
         layout.columns = cols;
         place_tiles(&mut layout, &indices, &mut y, cols);
         layout.height = y.max(0.0);
@@ -379,63 +431,6 @@ pub fn lay_out(
     layout
 }
 
-/// The chips (A03): each search mode by name, and the prefix that selects
-/// it (`None` for Name, the default).
-pub const CHIPS: [(ApplicationSearchMode, &str, Option<&str>); 9] = [
-    (ApplicationSearchMode::Name, "Name", None),
-    (ApplicationSearchMode::Categories, "Category", Some("@c ")),
-    (ApplicationSearchMode::Keywords, "Keywords", Some("@k ")),
-    (
-        ApplicationSearchMode::Description,
-        "Description",
-        Some("@d "),
-    ),
-    (ApplicationSearchMode::Exec, "Command", Some("@e ")),
-    (ApplicationSearchMode::TerminalOnly, "Terminal", Some("@t ")),
-    (ApplicationSearchMode::StartupClass, "Window", Some("@w ")),
-    (ApplicationSearchMode::GenericName, "Generic", Some("@g ")),
-    (ApplicationSearchMode::Id, "ID", Some("@i ")),
-];
-
-/// The chips laid out from `x`, wrapping within `width`, line under line
-/// from `y`. Returns each chip's mode, label and rect, and the height used.
-pub fn chip_rects(
-    x: f32,
-    y: f32,
-    width: f32,
-) -> (Vec<(ApplicationSearchMode, &'static str, Rect)>, f32) {
-    let mut out = Vec::new();
-    let (mut at, mut line) = (x, 0.0_f32);
-    for (mode, label, _) in CHIPS {
-        let w = label_width(label) + 2.0 * CHIP_PAD;
-        if at > x && at + w > x + width {
-            at = x;
-            line += CHIP_HEIGHT + CHIP_GAP;
-        }
-        out.push((mode, label, Rect::new(at, y + line, w, CHIP_HEIGHT)));
-        at += w + CHIP_GAP;
-    }
-    (out, line + CHIP_HEIGHT)
-}
-
-/// The text a chip makes of the field's `input`: its mode's prefix and the
-/// input without any former prefix.
-pub fn with_mode(input: &str, mode: ApplicationSearchMode) -> String {
-    let bare = CHIPS
-        .iter()
-        .filter_map(|(_, _, p)| *p)
-        .find_map(|p| input.strip_prefix(p))
-        .unwrap_or(input);
-    match CHIPS
-        .iter()
-        .find(|(m, _, _)| *m == mode)
-        .and_then(|(_, _, p)| *p)
-    {
-        Some(prefix) => format!("{prefix}{bare}"),
-        None => bare.to_owned(),
-    }
-}
-
 /// The characters of `name` the query matched (A02): each query character,
 /// in order, at its first case-insensitive occurrence after the previous
 /// one. Empty when the query does not match in order.
@@ -490,15 +485,22 @@ mod tests {
     }
 
     #[test]
-    fn categories_map_and_tabs_list_only_what_holds_an_application() {
+    fn categories_map_and_the_rail_lists_only_what_holds_an_application() {
         assert_eq!(AppCategory::of(&["Network".into()]), AppCategory::Internet);
         assert_eq!(
             AppCategory::of(&["GTK".into(), "Graphics".into()]),
             AppCategory::Graphics
         );
         assert_eq!(AppCategory::of(&[]), AppCategory::Other);
-        let tabs = tabs(&sample());
-        let labels: Vec<_> = tabs.iter().map(|t| t.label()).collect();
+        // APPSTACK-UX-02: the rail lists the catalogue's categories.
+        let catalogue: Vec<AppCategory> = sample()
+            .iter()
+            .map(|r| AppCategory::of(&r.categories))
+            .collect();
+        let labels: Vec<_> = rail_entries(&catalogue, None)
+            .iter()
+            .map(|e| e.scope.label())
+            .collect();
         assert_eq!(
             labels,
             [
@@ -511,12 +513,6 @@ mod tests {
                 "Other"
             ]
         );
-        let (rects, height) = tab_rects(&tabs, 10.0, 0.0, 2000.0);
-        assert!(rects.windows(2).all(|w| w[1].1.x > w[0].1.x + w[0].1.width));
-        assert_eq!(height, TABS_HEIGHT);
-        let (narrow, height) = tab_rects(&tabs, 10.0, 0.0, 300.0);
-        assert!(height > TABS_HEIGHT);
-        assert!(narrow.iter().all(|(_, r)| r.x + r.width <= 310.5));
     }
 
     #[test]
@@ -601,32 +597,109 @@ mod tests {
     }
 
     #[test]
-    fn chips_wrap_and_rewrite_the_mode_prefix() {
-        let (chips, height) = chip_rects(0.0, 0.0, 280.0);
-        assert_eq!(chips.len(), 9);
-        assert!(height > CHIP_HEIGHT, "nine chips wrap in 280 px");
-        let (_, height) = chip_rects(0.0, 0.0, 616.0);
-        assert_eq!(
-            height, CHIP_HEIGHT,
-            "nine chips on one line in a six-column AppStack"
-        );
-        assert!(chips.iter().all(|(_, _, r)| r.x + r.width <= 280.0 + 0.5));
-        assert_eq!(
-            with_mode("term", ApplicationSearchMode::TerminalOnly),
-            "@t term"
-        );
-        assert_eq!(
-            with_mode("@t term", ApplicationSearchMode::Keywords),
-            "@k term"
-        );
-        assert_eq!(with_mode("@k term", ApplicationSearchMode::Name), "term");
-    }
-
-    #[test]
     fn marked_letters_follow_the_query_in_order() {
         assert_eq!(marked("Gamma Terminal", "term"), vec![6, 7, 8, 9]);
         assert_eq!(marked("Firefox", "ffx"), vec![0, 4, 6]);
         assert!(marked("Files", "xf").is_empty());
         assert!(marked("Files", "").is_empty());
+    }
+
+    #[test]
+    fn slugs_are_fixed_ascii_whatever_the_language() {
+        let slugs: Vec<&str> = StackTab::SCOPES.iter().map(|s| s.slug()).collect();
+        assert_eq!(
+            slugs.join(" "),
+            "all internet office graphics media development games system utilities other"
+        );
+        assert!(
+            slugs
+                .iter()
+                .all(|s| s.bytes().all(|b| b.is_ascii_lowercase()))
+        );
+        for (i, scope) in StackTab::SCOPES.iter().enumerate() {
+            assert_eq!(scope.index(), i);
+        }
+    }
+
+    #[test]
+    fn the_rail_lists_all_then_the_catalogue_s_categories_in_order() {
+        use AppCategory::*;
+        let entries = rail_entries(&[System, Internet, Graphics, Internet], None);
+        let scopes: Vec<&str> = entries.iter().map(|e| e.scope.slug()).collect();
+        assert_eq!(scopes, ["all", "internet", "graphics", "system"]);
+        assert!(entries.iter().all(|e| e.count.is_none() && e.enabled));
+        let alone = rail_entries(&[], None);
+        assert_eq!(alone.len(), 1);
+        assert_eq!(alone[0].scope, StackTab::All);
+    }
+
+    #[test]
+    fn during_a_query_the_rail_counts_results_and_dims_empty_entries() {
+        use AppCategory::*;
+        let results = [
+            row("a", "A", &["Network"]),
+            row("b", "B", &["Network"]),
+            row("c", "C", &["System"]),
+        ];
+        let entries = rail_entries(&[Internet, Graphics, System], Some(&results));
+        let seen: Vec<(&str, Option<usize>, bool)> = entries
+            .iter()
+            .map(|e| (e.scope.slug(), e.count, e.enabled))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("all", Some(3), true),
+                ("internet", Some(2), true),
+                ("graphics", Some(0), false),
+                ("system", Some(1), true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_search_narrowed_to_a_category_keeps_its_results_in_search_order() {
+        let rows = [
+            row("b", "B", &["Network"]),
+            row("a", "A", &["Graphics"]),
+            row("c", "C", &["Network"]),
+        ];
+        let frequency = LaunchFrequency::default();
+        let internet = lay_out(
+            &rows,
+            &frequency,
+            StackTab::Category(AppCategory::Internet),
+            true,
+            6,
+        );
+        let tiles: Vec<usize> = internet
+            .tiles
+            .iter()
+            .filter_map(|&i| match &internet.items[i] {
+                Laid::Tile { row, .. } => Some(*row),
+                Laid::Heading { .. } => None,
+            })
+            .collect();
+        assert_eq!(tiles, [0, 2]);
+        assert_eq!(internet.columns, 2);
+        assert!(
+            internet
+                .items
+                .iter()
+                .all(|item| matches!(item, Laid::Tile { .. }))
+        );
+        let all = lay_out(&rows, &frequency, StackTab::All, true, 6);
+        assert_eq!(all.tiles.len(), 3);
+    }
+
+    #[test]
+    fn the_empty_kinds_have_their_slugs() {
+        assert_eq!(StackEmpty::NoApplications.slug(), "no_applications");
+        assert_eq!(StackEmpty::NoResults.slug(), "no_results");
+        assert_eq!(
+            StackEmpty::NoResultsIn(AppCategory::Games).slug(),
+            "no_results_in"
+        );
+        assert_eq!(StackEmpty::UnknownMode.slug(), "unknown_mode");
     }
 }
