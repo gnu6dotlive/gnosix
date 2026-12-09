@@ -37,14 +37,24 @@ function optLabel(k, v) {
   const key = 'o.' + k + '.' + v;
   return hasT(key) ? t(key) : hasT('v.' + v) ? t('v.' + v) : String(v);
 }
-function setP(k, v) {
+function setP(k, v, quiet = false) {
   P[k] = v;
   saveP();
   syncConfigSoon();
   if (['barEdge', 'deckEdge', 'cardForm', 'composition', 'cardSize'].includes(k)) { closeSurface('deck'); closeSurface('bar'); }
   renderBarSoon();
-  if (k === 'lang') { document.documentElement.lang = v; renderStatic(); renderInspector(); for (const s of Object.keys(EXT)) renderSurface(s); }
-  else if (EXT.deck.kind === 'settings' || EXT.deck.kind === 'controls') renderSurface('deck');
+  // the language switch re-renders everything, even from a quiet control
+  if (k === 'lang') {
+    document.documentElement.lang = v; renderStatic(); renderInspector();
+    for (const s of Object.keys(EXT)) renderSurface(s);
+    syncControls();
+    return;
+  }
+  // A control inside a panel edits in place: re-rendering the panel on every
+  // input destroys the very element the operator is dragging (the slider
+  // loses its grab, the select closes). The control updates its own display.
+  if (quiet) { syncControls(); return; }
+  if (EXT.deck.kind === 'settings' || EXT.deck.kind === 'controls') renderSurface('deck');
   syncControls();
 }
 function renderInspector() {

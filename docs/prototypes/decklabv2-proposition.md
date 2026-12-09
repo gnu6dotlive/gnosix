@@ -519,6 +519,15 @@ Décisions opérateur : reflet réel + reflow live ; mémoire **persistante par 
 - **Mémoire de layout** : `exportLayout` / `importLayout` (version 1) sérialisent espaces, groupes et fenêtres ; la page l'écrit au plus deux fois par seconde et le relit au chargement. Un layout d'une autre version, ou vide, est refusé (le seed reprend). Les onglets de groupe sont préservés : un slot est une fenêtre **ou** un groupe (bug attrapé par la QA au rechargement).
 - **Vérification** : `node --test tests/` 82/82 (dont snapshot/restore, aller-retour export/import, groupe, snapshot corrompu) ; QA 83/83, dont reflow live mesuré, fenêtre sous le curseur, clic droit qui restaure, et layout identique après rechargement.
 
+## Tour 6 — audits : le contrôle vit sous le doigt, le toast sort (2026-12-09)
+
+Ouverture du chantier audits par les deux défauts **mesurables** d'`audits/03-continuite-visuelle.md`, mesurés avant correction plutôt que supposés.
+
+- **Curseur détruit à chaque `input`** : `setP` re-rendait le panneau Réglages entier à chaque changement, donc l'élément qu'on glisse était remplacé (nœud différent, focus perdu, valeur retombée). Mesuré : 6/6 échantillons « nouveau nœud ». Les contrôles de panneau éditent maintenant **en place** (`setP(k, v, quiet)`), leur `<output>` se met à jour seul ; le re-rendu reste pour les boutons, les bascules et la langue. Après correction : même nœud sur toute la glissée, valeur 3 → 20, focus conservé.
+- **Sortie des toasts** : le conteneur était réécrit en `innerHTML` à l'expiration, la sortie était une coupure. Les toasts sont maintenant des nœuds stables par id : celui qui part reçoit `.out` (fondu + montée, 220 ms) puis disparaît. Mesuré sur 5,2 s d'échantillonnage : `in` × 104 → `out` × 6 (240 ms) → absent.
+- **Effet de bord évité** : la langue passe aussi par un contrôle silencieux ; son re-rendu global est traité **avant** le retour silencieux, sinon le changement de langue aurait été avalé.
+- **Vérification** : QA 86/86 (deux assertions neuves : le curseur survit à la glissée, le toast a une sortie), unitaires 82/82.
+
 ### Reste ouvert
 
 - J10 réel multi-écrans : le modèle est en place (lab mono-écran) ; un jeu par écran affichant la main commune reste à construire quand le lab simulera plusieurs écrans.

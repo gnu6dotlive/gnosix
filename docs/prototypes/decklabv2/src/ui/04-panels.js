@@ -414,6 +414,6 @@ function wireParams(root, after) {
       else { const v = el.dataset.v; setP(k, typeof DEFAULTS[k] === 'number' ? +v : v); }
       after();
     };
-    else el.oninput = () => { setP(k, el.type === 'range' ? +el.value : el.value); const o = el.parentElement.querySelector('output'); if (o) o.textContent = el.value; };
+    else el.oninput = () => { setP(k, el.type === 'range' ? +el.value : el.value, true); const o = el.parentElement.querySelector('output'); if (o) o.textContent = el.value; };
   });
 }

@@ -330,9 +330,23 @@ function notify(app, title, body, icon) {
 }
 function renderToasts() {
   const el = $('#toasts'), t0 = now();
-  S.toasts = S.toasts.filter(x => x.until > t0);
-  const sig = S.toasts.map(x => x.id).join(',');
-  if (el.dataset.sig === sig) return;
-  el.dataset.sig = sig;
-  el.innerHTML = S.toasts.map(n => `<div class="toast">${ico(n.icon, 20, APP[n.app]?.color || '#c2c1ff')}<div><b>${esc(n.title)}</b><span>${esc(n.body)}</span></div></div>`).join('');
+  const live = S.toasts.filter(x => x.until > t0);
+  const gone = S.toasts.filter(x => !live.includes(x));
+  S.toasts = live;
+  // a toast leaves with a movement, not a cut: its node stays for the exit
+  for (const n of gone) {
+    const node = el.querySelector(`[data-toast="${n.id}"]`);
+    if (!node) continue;
+    if (P.reduced) { node.remove(); continue; }
+    node.classList.add('out');
+    setTimeout(() => node.remove(), 240);
+  }
+  for (const n of live) {
+    if (el.querySelector(`[data-toast="${n.id}"]`)) continue;
+    const d = document.createElement('div');
+    d.className = 'toast';
+    d.dataset.toast = n.id;
+    d.innerHTML = `${ico(n.icon, 20, APP[n.app]?.color || '#c2c1ff')}<div><b>${esc(n.title)}</b><span>${esc(n.body)}</span></div>`;
+    el.appendChild(d);
+  }
 }

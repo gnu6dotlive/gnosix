@@ -540,6 +540,46 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
     await liveChecks('drag-cancel');
   }
 
+  /* ---------- audit round: a control lives under the drag, a toast leaves ---------- */
+  await ev(() => { decklab.S.settingsTab = 'deck'; decklab.openSurface('settings'); });
+  await wait(700);
+  const sl = await ev(() => {
+    const i = document.querySelector('.surf[data-slot="deck"] input[type=range]');
+    if (!i) return null;
+    i.dataset.audit = 'one';
+    const r = i.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, h: r.height };
+  });
+  check('the settings panel exposes a slider', !!sl, JSON.stringify(sl));
+  if (sl) {
+    const y = sl.y + sl.h / 2;
+    await page.mouse.move(sl.x + 4, y);
+    await page.mouse.down();
+    const ids = [];
+    for (let k = 1; k <= 4; k++) {
+      await page.mouse.move(sl.x + 4 + (sl.w - 8) * k / 4, y, { steps: 3 });
+      await wait(60);
+      ids.push(await ev(() => { const i = document.querySelector('.surf[data-slot="deck"] input[type=range]'); return i ? (i.dataset.audit === 'one' ? 'same' : 'new') : 'gone'; }));
+    }
+    await page.mouse.up();
+    check('a slider survives the drag that edits it', ids.every(x => x === 'same'), JSON.stringify(ids));
+    await ev(() => decklab.closeSurface('deck'));
+    await wait(300);
+  }
+  const toastTrace = await ev(async () => {
+    const free = ['notes', 'mail', 'photos'].find(id => !decklab.isArmed(id));
+    if (free) decklab.arm(free);
+    let sawOut = false;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 5200) {
+      const n = document.querySelector('#toasts .toast');
+      if (n && n.classList.contains('out')) sawOut = true;
+      await new Promise(r => setTimeout(r, 60));
+    }
+    return { sawOut, left: document.querySelectorAll('#toasts .toast').length };
+  });
+  check('a toast leaves with an exit, not a cut', toastTrace.sawOut && toastTrace.left === 0, JSON.stringify(toastTrace));
+
   /* ---------- the dispatchers, at random, keep every promise ---------- */
   const fuzz = await ev(() => {
     let seed = 99; const r = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;

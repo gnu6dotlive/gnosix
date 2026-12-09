@@ -329,6 +329,8 @@ select,.mname,.mono{background:#1c1c22;border:1px solid var(--line);border-radiu
 .toast{display:flex;gap:10px;align-items:center;min-width:280px;max-width:380px;padding:10px 14px;border-radius:14px;background:rgba(19,19,23,.92);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;animation:tin .25s ease-out}
 .toast div{display:flex;flex-direction:column}.toast span{color:var(--muted);font-size:12px}
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
+.toast.out{animation:tout .22s ease-in forwards}
+@keyframes tout{to{transform:translateY(-6px);opacity:0;filter:blur(1px)}}
 @media (prefers-reduced-motion: reduce){.dimmer,.wsd i,.sw::after{transition:none}.toast{animation:none}}
 #lock{position:absolute;inset:0;z-index:80;display:none;place-items:center;text-align:center;background:rgba(10,10,14,.55);backdrop-filter:blur(30px)}
 #lock .big{font:600 96px/1 var(--sans);color:var(--tertiary)}

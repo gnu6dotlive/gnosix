@@ -329,6 +329,8 @@ select,.mname,.mono{background:#1c1c22;border:1px solid var(--line);border-radiu
 .toast{display:flex;gap:10px;align-items:center;min-width:280px;max-width:380px;padding:10px 14px;border-radius:14px;background:rgba(19,19,23,.92);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;animation:tin .25s ease-out}
 .toast div{display:flex;flex-direction:column}.toast span{color:var(--muted);font-size:12px}
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
+.toast.out{animation:tout .22s ease-in forwards}
+@keyframes tout{to{transform:translateY(-6px);opacity:0;filter:blur(1px)}}
 @media (prefers-reduced-motion: reduce){.dimmer,.wsd i,.sw::after{transition:none}.toast{animation:none}}
 #lock{position:absolute;inset:0;z-index:80;display:none;place-items:center;text-align:center;background:rgba(10,10,14,.55);backdrop-filter:blur(30px)}
 #lock .big{font:600 96px/1 var(--sans);color:var(--tertiary)}
@@ -3359,11 +3361,25 @@ function notify(app, title, body, icon) {
 }
 function renderToasts() {
   const el = $('#toasts'), t0 = now();
-  S.toasts = S.toasts.filter(x => x.until > t0);
-  const sig = S.toasts.map(x => x.id).join(',');
-  if (el.dataset.sig === sig) return;
-  el.dataset.sig = sig;
-  el.innerHTML = S.toasts.map(n => `<div class="toast">${ico(n.icon, 20, APP[n.app]?.color || '#c2c1ff')}<div><b>${esc(n.title)}</b><span>${esc(n.body)}</span></div></div>`).join('');
+  const live = S.toasts.filter(x => x.until > t0);
+  const gone = S.toasts.filter(x => !live.includes(x));
+  S.toasts = live;
+  // a toast leaves with a movement, not a cut: its node stays for the exit
+  for (const n of gone) {
+    const node = el.querySelector(`[data-toast="${n.id}"]`);
+    if (!node) continue;
+    if (P.reduced) { node.remove(); continue; }
+    node.classList.add('out');
+    setTimeout(() => node.remove(), 240);
+  }
+  for (const n of live) {
+    if (el.querySelector(`[data-toast="${n.id}"]`)) continue;
+    const d = document.createElement('div');
+    d.className = 'toast';
+    d.dataset.toast = n.id;
+    d.innerHTML = `${ico(n.icon, 20, APP[n.app]?.color || '#c2c1ff')}<div><b>${esc(n.title)}</b><span>${esc(n.body)}</span></div>`;
+    el.appendChild(d);
+  }
 }
 
 
@@ -3784,7 +3800,7 @@ function wireParams(root, after) {
       else { const v = el.dataset.v; setP(k, typeof DEFAULTS[k] === 'number' ? +v : v); }
       after();
     };
-    else el.oninput = () => { setP(k, el.type === 'range' ? +el.value : el.value); const o = el.parentElement.querySelector('output'); if (o) o.textContent = el.value; };
+    else el.oninput = () => { setP(k, el.type === 'range' ? +el.value : el.value, true); const o = el.parentElement.querySelector('output'); if (o) o.textContent = el.value; };
   });
 }
 
@@ -5290,14 +5306,24 @@ function optLabel(k, v) {
   const key = 'o.' + k + '.' + v;
   return hasT(key) ? t(key) : hasT('v.' + v) ? t('v.' + v) : String(v);
 }
-function setP(k, v) {
+function setP(k, v, quiet = false) {
   P[k] = v;
   saveP();
   syncConfigSoon();
   if (['barEdge', 'deckEdge', 'cardForm', 'composition', 'cardSize'].includes(k)) { closeSurface('deck'); closeSurface('bar'); }
   renderBarSoon();
-  if (k === 'lang') { document.documentElement.lang = v; renderStatic(); renderInspector(); for (const s of Object.keys(EXT)) renderSurface(s); }
-  else if (EXT.deck.kind === 'settings' || EXT.deck.kind === 'controls') renderSurface('deck');
+  // the language switch re-renders everything, even from a quiet control
+  if (k === 'lang') {
+    document.documentElement.lang = v; renderStatic(); renderInspector();
+    for (const s of Object.keys(EXT)) renderSurface(s);
+    syncControls();
+    return;
+  }
+  // A control inside a panel edits in place: re-rendering the panel on every
+  // input destroys the very element the operator is dragging (the slider
+  // loses its grab, the select closes). The control updates its own display.
+  if (quiet) { syncControls(); return; }
+  if (EXT.deck.kind === 'settings' || EXT.deck.kind === 'controls') renderSurface('deck');
   syncControls();
 }
 function renderInspector() {
