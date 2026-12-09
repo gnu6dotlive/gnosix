@@ -11,6 +11,10 @@ This repository is developed with human and agent assistance. Current source, cu
 - Do not infer authority from names, dependencies, services, processes, file locations, or old documents.
 - Keep product claims within the boundary documented in [docs/status/STATUS.md](docs/status/STATUS.md).
 - Preserve byte-exact upstream/vendor/provenance artifacts when their bytes are evidence.
+- Never attribute written work to an agent, a model or a harness. No agent or model product name in
+  commits, docs, comments, copy, metadata, test names or log messages. Work and decisions belong to
+  the operator (dated when decided) and to the repository. A marker inserted by a tool by default is
+  removed, its content kept.
 
 ## Host boundary
 
