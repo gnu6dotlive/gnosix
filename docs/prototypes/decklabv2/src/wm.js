@@ -399,7 +399,6 @@ export function moveToWorkspace(wm, id, wsId, follow = false, hint = null) {
   else if (wm.focus === id) { wm.focus = null; fallbackFocus(wm, null); }
 }
 
-// Re-tile a window at a drop point (Super+drag, or a running card dropped).
 // ---- layout memory ---------------------------------------------------------
 // The lab remembers each workspace's layout: the tiling structure, the
 // floating rects, which window sits where. Saved debounced by the page, read
@@ -471,6 +470,7 @@ export function importLayout(wm, data) {
   return true;
 }
 
+// Re-tile a window at a drop point (Super+drag, or a running card dropped).
 export function moveWindowTo(wm, id, wsId, hint) {
   const w = wm.windows[id];
   if (!w) return;
@@ -485,9 +485,12 @@ export function moveWindowTo(wm, id, wsId, hint) {
 // reflow around the target). The snapshot taken when the grab starts is the
 // cancel path: restoring it puts every window back, exactly.
 export function snapshotLayout(wm, wsId) {
+  // a live pass over a tab bar joins a group: the groups and each window's
+  // membership are part of the layout, or a cancel leaves a window twice
   return JSON.stringify({
     ws: wm.ws[wsId],
-    floats: Object.fromEntries(Object.entries(wm.windows).map(([id, w]) => [id, w.float || null])),
+    groups: wm.groups,
+    wins: Object.fromEntries(Object.entries(wm.windows).map(([id, w]) => [id, { float: w.float || null, group: w.group || null, floating: !!w.floating, pinned: !!w.pinned }])),
   });
 }
 
@@ -496,9 +499,13 @@ export function restoreLayout(wm, wsId, snap) {
   try { data = JSON.parse(snap); } catch (e) { return false; }
   if (!data || !data.ws) return false;
   wm.ws[wsId] = JSON.parse(JSON.stringify(data.ws));
-  for (const [id, f] of Object.entries(data.floats || {})) {
+  if (data.groups) wm.groups = JSON.parse(JSON.stringify(data.groups));
+  for (const [id, f] of Object.entries(data.wins || {})) {
     const w = wm.windows[id];
-    if (w) w.float = f ? { ...f } : null;
+    if (!w) continue;
+    w.float = f.float ? { ...f.float } : null;
+    w.floating = f.floating; w.pinned = f.pinned;
+    w.group = f.group;
   }
   if (wm.focus && !wm.windows[wm.focus]) wm.focus = data.ws.lastFocus || null;
   return true;

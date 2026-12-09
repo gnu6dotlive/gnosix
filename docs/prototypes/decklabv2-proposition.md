@@ -534,3 +534,12 @@ Ouverture du chantier audits par les deux défauts **mesurables** d'`audits/03-c
 - Continuité des re-rendus (audit 03 §5) : contenu qui change pendant que la découpe glisse, switches/curseurs recréés par les re-rendus, toasts hors matière — findings documentés, correctifs à arbitrer lot par lot.
 - Consolidation des jetons : les tables des audits 01/02 existent ; les appliquer au CSS/code reste à arbitrer.
 - `reach` après le fuzz (constaté en ajoutant J10) : dans l’état riche de fin de QA (44+ fenêtres accumulées par les tours précédents), le BFS de navigation clavier perd quelques fenêtres. Pré-existant au tour J10 (le fuzz seul, seed 99, donne un `reach` vert) ; le check du fuzz n’assertait volontairement que `wm/focusVisible/keyboardNode`. À investiguer : graphe `neighbour` dans les dispositions denses, ou géométrie transitoire.
+
+### Revue des commits c81640ee…bda8f857 (2026-12-09)
+
+Vérifié de nouveau : `node --test` 82/82 et `qa/run.cjs` 86/86, comme annoncé. Deux défauts sont corrigés (non commités) :
+
+- **Annuler un déplacement cassait les groupes.** Pendant un déplacement en direct, passer sur la barre d'onglets d'un groupe fait rejoindre ce groupe. Le clic droit ou Échap restaurait l'arbre de l'espace, mais ni les groupes ni l'appartenance des fenêtres : la fenêtre se retrouvait à la fois tuile et membre (`checkInvariants` : « w1 twice »). Désormais, `snapshotLayout` enregistre aussi les groupes et, pour chaque fenêtre, `group`, `floating` et `pinned`. Un test reproduit le cas.
+- **Le toast entrait et sortait en fondu d'opacité**, ce que l'opérateur refuse. Il sort maintenant de son bord et y rentre par un `clip-path`, sans fondu.
+
+Après correction : `node --test` 83/83 et `qa/run.cjs` 86/86.

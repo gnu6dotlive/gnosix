@@ -127,6 +127,22 @@ test('snapshotLayout / restoreLayout put the tiling back', () => {
   assert.equal(JSON.stringify(wm.ws[1].order), before, 'restore is exact');
 });
 
+// A live move that passed over a tab bar joined the group: the cancel undoes the join too.
+test('restoreLayout undoes a group joined during the move', () => {
+  W.resetIds();
+  const wm = W.createWM({ layout: 'dwindle' });
+  const [a, b] = ['files', 'terminal', 'code'].map(app => W.openWindow(wm, app));
+  W.focusWindow(wm, b); W.toggleGroup(wm, b);
+  const gid = wm.windows[b].group;
+  const snap = W.snapshotLayout(wm, 1);
+  W.moveWindowTo(wm, a, 1, { group: gid });
+  assert.equal(wm.windows[a].group, gid, 'the live pass joined the group');
+  assert.ok(W.restoreLayout(wm, 1, snap));
+  assert.equal(wm.windows[a].group, null);
+  assert.deepEqual(wm.groups[gid].members, [b]);
+  assert.deepEqual(W.checkInvariants(wm, AREA), []);
+});
+
 test('a corrupt snapshot is refused, not applied', () => {
   W.resetIds();
   const wm = W.createWM();
