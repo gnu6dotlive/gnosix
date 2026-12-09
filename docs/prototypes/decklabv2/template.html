@@ -132,7 +132,7 @@ button{cursor:pointer}
 /* the stash: a hollow pressed into the material (J8); folded cards lie half sunk behind its lip */
 #pocket{position:absolute;display:none;border-radius:10px;background:color-mix(in srgb,#000 30%,transparent);box-shadow:inset var(--sx,0) var(--sy,-6px) 10px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.04);z-index:1;transition:box-shadow .18s,background .18s}
 #pocket.hot{background:color-mix(in srgb,var(--primary) 16%,rgba(0,0,0,.3));box-shadow:inset var(--sx,0) var(--sy,-6px) 12px rgba(0,0,0,.6),inset 0 0 0 1.5px color-mix(in srgb,var(--primary) 55%,transparent)}
-#pocketLip{position:absolute;display:none;z-index:3;border-radius:6px;background:var(--mat,rgba(30,30,36,.82));backdrop-filter:blur(var(--matBlur,14px));box-shadow:var(--lx,0) var(--ly,-1px) 0 rgba(255,255,255,.10)}
+#pocketLip{position:absolute;display:none;z-index:3;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03));box-shadow:0 1px 0 rgba(0,0,0,.45),0 -1px 0 rgba(0,0,0,.3)}
 .pocket-empty{position:absolute;left:0;top:0;border-radius:8px;border:1.5px dashed color-mix(in srgb,var(--primary) 45%,transparent)}
 .card.folded{border-radius:8px;background:linear-gradient(180deg,#30303a,#24242b);border:1px solid rgba(255,255,255,.12);box-shadow:0 2px 5px rgba(0,0,0,.4);display:grid;place-items:center;overflow:hidden;color:var(--sink)}
 .card.folded::after{content:"";position:absolute;left:5px;right:5px;top:52%;border-top:1px solid rgba(255,255,255,.16)}

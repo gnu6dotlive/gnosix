@@ -82,7 +82,7 @@ function itemSize(it, g) {
   const k = it.kind === 'gap' || it.kind === 'token' ? (it.of?.kind || 'app') : it.kind;
   if (k === 'sep') return [SEP, 30];
   if (k === 'module') return (it.form || it.of?.form) === 'cards' ? [ts, ns] : [tok, tok];
-  if (k === 'folded' || k === 'pocket') return [ts, ns]; // a folded card reads as a card, sunk in the pocket (J3/J8)
+  if (k === 'folded' || k === 'pocket') return [ts, Math.round(ns * .58)]; // a folded card is half a card, sitting in the pocket (J3/J8)
   return [ts, ns];
 }
 // The room between two neighbours: folded instances of one app stack, module
@@ -160,7 +160,7 @@ function deckLayout(g, dt = 0) {
   for (const key of dk.lift.keys()) if (!items.some(x => x.key === key)) dk.lift.delete(key);
   // the stash pocket: where the folded cards rest, in the side's frame
   const st = cards.filter(c => c.it.group === 'stash');
-  const pocket = st.length ? { a: Math.min(...st.map(c => c.u - c.ts / 2)) - 7, b: Math.max(...st.map(c => c.u + c.ts / 2)) + 7, top: P.pad + st[0].na + 4 - hideOff, lip: P.pad + st[0].na * .42 - hideOff } : null;
+  const pocket = st.length ? { a: Math.min(...st.map(c => c.u - c.ts / 2)) - 6, b: Math.max(...st.map(c => c.u + c.ts / 2)) + 6, top: P.pad + st[0].na + 3 - hideOff, lip: P.pad + st[0].na * .82 - hideOff } : null;
   return { items, cards, start, total, ts, ns, cw, ch, hideOff, pocket };
 }
 
@@ -316,7 +316,7 @@ function placeDeck(g, L, dt = 0) {
     e.style.zIndex = c.it.kind === 'folded' ? 2 : 5;
     // a window still folding into its card: the card shows when the flight lands
     e.style.visibility = foldFlying.has(c.it.key) ? 'hidden' : '';
-    e.classList.toggle('kfocus', P.shellRing && focusKey === c.it.key);
+    e.classList.toggle('kfocus', P.shellRing && S.focus.by !== 'ptr' && focusKey === c.it.key);
     e.classList.toggle('rec', c.it.mod === 'mic' && S.mic);
     e.classList.toggle('open', c.it.kind === 'module' && (surfaceOpen(c.it.mod) || c.it.mod === 'menu' && EXT.deck.item?.kind === 'modmenu'));
     e.classList.toggle('lifting', !!(gesture && gesture.phase === 'pressed' && gesture.source.key === c.it.key));
@@ -341,7 +341,8 @@ function placePocket(g, L) {
     return { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', display: 'block' };
   };
   Object.assign(pk.style, box(p.a, p.b, P.pad * .35 - L.hideOff, p.top));
-  Object.assign(lip.style, box(p.a - 2, p.b + 2, -g.ins[g.de], p.lip));
+  // the lip is the pocket's mouth, not a block: a thin rim the card sinks under
+  Object.assign(lip.style, box(p.a - 3, p.b + 3, p.lip - 2.5, p.lip + 2.5));
   // the hollow's shadow falls from its far wall, whatever side the Deck is on
   const n = g.F.n;
   pk.style.setProperty('--sx', (-n[0] * 7) + 'px'); pk.style.setProperty('--sy', (-n[1] * 7) + 'px');
