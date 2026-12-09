@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>decklabv1</title>
+<meta name="claude:search" content="A faithful browser mock-up of the Gnosix desktop: the shell frame, the Bar and the Deck drawn as one blurred material, with tiled windows behind. The Deck's appcards can be tiles, playing cards or tarot cards; the pointer raises a magnification wave and a name tab out of the Deck's hump. An inspector on the right tunes every behaviour and parameter, with presets and a JSON export.">
+<style>
+/* VOICE work: a lab for the operator to iterate the Deck before porting values to the GPUI scene
+   IDEA the real Gnosix desktop at 1920×1080, its shell material cut as one shape (frame + Bar + Deck hump + extrusions)
+   PICTURE the live desktop itself, scaled to fit, with the Deck under the pointer
+   COLOUR the shell's own tokens: surface #131317, ink #e5e1e7, primary #c2c1ff, tertiary #f5b2e0; ivory card faces
+   TYPE Space Grotesk (decided default) with Noto Sans as today's fallback; IBM Plex Mono for readouts
+   LAYOUT laptop: desktop left, inspector right (340px); below 900px the inspector stacks under the desktop */
+:root{color-scheme:dark;--bg:#0b0b0e;--panel:#121216;--line:rgba(255,255,255,.08);--ink:#e5e1e7;--muted:#9c98a6;--primary:#c2c1ff;--tertiary:#f5b2e0;--mono:"IBM Plex Mono",ui-monospace,monospace;--sans:"Space Grotesk","Noto Sans",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans)}
+button,input,select{font:inherit;color:inherit}
+.app{height:100%;display:grid;grid-template-rows:48px minmax(0,1fr)}
+.top{display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line)}
+.top h1{font-size:16px;margin:0;font-weight:650;letter-spacing:-.01em}
+.top .sub{color:var(--muted);font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .ro{font:12px var(--mono);color:var(--muted);white-space:nowrap}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+.stage{position:relative;overflow:hidden;display:grid;place-items:center;padding:16px}
+.inspector{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:12px 14px 40px}
+@media(max-width:900px){.app{height:auto;grid-template-rows:48px auto}.main{grid-template-columns:1fr}.stage{height:62vw;min-height:260px}.inspector{border-left:0;border-top:1px solid var(--line)}}
+/* the monitor */
+#holder{position:relative}
+#screen{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;border-radius:6px;box-shadow:0 30px 80px rgba(0,0,0,.5);cursor:default;user-select:none}
+#wall,.wp{position:absolute;inset:0;background:radial-gradient(60% 70% at 18% 30%,#8a6a3e 0,transparent 60%),radial-gradient(50% 60% at 80% 70%,#5b4426 0,transparent 65%),radial-gradient(40% 40% at 55% 20%,#b08a55 0,transparent 70%),linear-gradient(160deg,#3d2e1c,#2a2016 60%,#1b150e)}
+#wall::after,.wp::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(0,0,0,.18) 1.4px,transparent 1.6px);background-size:22px 26px;opacity:.55}
+#wins{position:absolute;inset:0}
+.win{position:absolute;border-radius:10px;overflow:hidden;background:#1d1f24;border:2px solid rgba(255,255,255,.06);box-shadow:0 8px 24px rgba(0,0,0,.35);transition:left .25s,top .25s,width .25s,height .25s}
+.win.active{border-color:color-mix(in srgb,var(--primary) 60%,transparent)}
+.win .bar{height:38px;display:flex;align-items:center;gap:10px;padding:0 14px;background:#24262c;font-size:14px;color:#cfcbd6}
+.win .body{position:absolute;inset:38px 0 0 0;padding:18px}
+.win .ln{height:12px;border-radius:6px;background:rgba(255,255,255,.07);margin:0 0 12px}
+.win .blk{display:inline-block;border-radius:8px;background:rgba(255,255,255,.05);margin:0 10px 10px 0}
+.win .term{font:14px/1.6 var(--mono);color:#a7e3b0;white-space:pre}
+#shell{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#shell .wp{inset:-60px}
+#shell .tint{position:absolute;inset:0}
+#edge{position:absolute;inset:0;pointer-events:none}
+#bar{position:absolute;display:flex;align-items:center;gap:14px;color:#e5e1e7;pointer-events:auto}
+#bar.v{flex-direction:column;padding:16px 0}
+#bar.h{flex-direction:row;padding:0 16px}
+#bar .grow{flex:1}
+.ws{display:flex;gap:6px;align-items:center}
+#bar.v .ws{flex-direction:column}
+.ws i{display:block;width:8px;height:8px;border-radius:4px;background:#47464f}
+.ws i.on{background:var(--primary)}
+#bar.v .ws i.on{height:22px}
+#bar.h .ws i.on{width:22px}
+.clock{color:var(--tertiary);font-weight:600;text-align:center;line-height:1.05;font-size:15px}
+.ico{display:grid;place-items:center;width:28px;height:28px;border-radius:8px}
+.ico:hover{background:rgba(255,255,255,.07)}
+.cube{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#2a2a30}
+#deck{position:absolute;inset:0;pointer-events:none}
+.card{position:absolute;left:0;top:0;transform-origin:50% 50%;will-change:transform}
+.tile{border-radius:12px;background:#2a2a31;display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.tile.mod{background:#232329}
+.play{border-radius:5px}
+.play .face,.play .back,.play .stack{position:absolute;inset:0;border-radius:inherit}
+.face{background:#f4efe4;border:1px solid rgba(0,0,0,.28);box-shadow:0 2px 6px rgba(0,0,0,.35);overflow:hidden;color:#1b1a20}
+.dark .face{background:#26262d;border-color:rgba(255,255,255,.14);color:#e5e1e7}
+.face .fr{position:absolute;inset:5px;border:1px solid currentColor;opacity:.18;border-radius:3px}
+.face .idx{position:absolute;font:700 10px/1 var(--sans);display:flex;flex-direction:column;align-items:center;gap:1px}
+.face .idx i{font-style:normal;font-size:9px}
+.face .tl{left:3px;top:3px}
+.face .br{right:3px;bottom:3px;transform:rotate(180deg)}
+.face .art{position:absolute;inset:0;display:grid;place-items:center}
+.red{color:#c0392b}
+.dark .red{color:#ffb4ab}
+.back{background:#232a4d;border:1px solid rgba(255,255,255,.35);box-shadow:0 2px 6px rgba(0,0,0,.35);overflow:hidden}
+.back::before{content:"";position:absolute;inset:4px;border:1px solid rgba(255,255,255,.35);border-radius:3px;background:repeating-linear-gradient(45deg,rgba(255,255,255,.09) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(255,255,255,.09) 0 2px,transparent 2px 7px)}
+.back .art{position:absolute;inset:0;display:grid;place-items:center}
+.back .coin{width:26px;height:26px;border-radius:50%;background:#f4efe4;display:grid;place-items:center}
+.stack{background:#e9e2d3;border:1px solid rgba(0,0,0,.3)}
+.dark .stack{background:#1e1e24;border-color:rgba(255,255,255,.12)}
+.tarot .face .name{position:absolute;left:4px;right:4px;bottom:5px;text-align:center;font:600 7px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;border-top:1px solid currentColor;padding-top:3px;opacity:.75}
+.tarot .face{border-color:rgba(160,120,50,.6)}
+.focus .face{box-shadow:0 0 0 2px var(--primary),0 4px 10px rgba(0,0,0,.4)}
+.focus.tile{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--primary) 55%,transparent)}
+.rec .coin,.rec.tile{background:#e47d7d}
+.dot{position:absolute;left:0;top:0;width:5px;height:5px;border-radius:3px;background:#c8c5d1}
+.sep{position:absolute;left:0;top:0;background:rgba(255,255,255,.18)}
+#ext{position:absolute;overflow:hidden;pointer-events:auto}
+#ext .in{position:absolute}
+.tab{display:grid;place-items:center;font-size:13px;color:inherit;white-space:nowrap;width:100%;height:100%}
+.tab.v{writing-mode:horizontal-tb}
+.sheet{padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.sheet h3{margin:0 0 6px;padding:0 8px;font-size:14px}
+.row{display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;border-radius:8px;font-size:13px;cursor:pointer;border:0;background:none;text-align:left;width:100%}
+.row:hover{background:rgba(255,255,255,.08)}
+.hr{height:1px;background:rgba(255,255,255,.08);margin:4px 6px}
+.panel{display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;padding:16px;gap:12px}
+.panel input[type=search]{width:100%;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);padding:0 14px;font-size:15px;outline:0}
+.panel input[type=search]:focus{border-color:var(--primary)}
+.as{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;min-height:0}
+.rail{display:flex;flex-direction:column;gap:2px}
+.rail button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:9px;font-size:13px;display:flex;justify-content:space-between;cursor:pointer}
+.rail button.on{background:rgba(194,193,255,.16);color:#fff}
+.rail button.empty{opacity:.4}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;align-content:start;overflow:auto}
+.app-t{border:0;background:rgba(255,255,255,.04);border-radius:12px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;cursor:pointer}
+.app-t:hover{background:rgba(255,255,255,.09)}
+.set{display:flex;flex-direction:column;gap:14px;overflow:auto}
+.set h3{margin:0;font-size:16px}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:13px}
+.seg{display:flex;border:1px solid rgba(255,255,255,.12);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:7px 12px;font-size:12px;cursor:pointer}
+.seg button.on{background:rgba(194,193,255,.2);color:#fff}
+.picker{position:relative;width:132px;height:80px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)}
+.picker b{position:absolute;background:rgba(255,255,255,.14);border-radius:3px;cursor:pointer}
+.picker b:hover{background:rgba(255,255,255,.3)}
+.picker b.on{background:var(--primary)}
+.picker b.bar{background:repeating-linear-gradient(45deg,#f5b2e0 0 3px,transparent 3px 6px);cursor:not-allowed}
+.sw{width:40px;height:22px;border-radius:11px;border:0;background:#47464f;position:relative;cursor:pointer}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:8px;background:#fff;transition:left .15s}
+.sw.on{background:var(--primary)}
+.sw.on::after{left:21px}
+#bubble{position:absolute;padding:10px 14px;border-radius:14px;background:rgba(19,19,23,.92);font-size:14px;pointer-events:none;display:none;max-width:320px}
+#bubble i{display:inline-block;width:8px;height:8px;border-radius:4px;background:#e47d7d;margin-right:8px}
+#guides{position:absolute;inset:0;pointer-events:none}
+/* inspector */
+.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.presets button{border:1px solid var(--line);background:#18181d;border-radius:10px;padding:8px 10px;text-align:left;cursor:pointer;font-size:13px}
+.presets button:hover{border-color:rgba(255,255,255,.2)}
+.presets button small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+details.sec{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#141419}
+details.sec summary{padding:10px 12px;font-weight:600;font-size:13px;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+details.sec summary::after{content:"+";color:var(--muted)}
+details.sec[open] summary::after{content:"−"}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:8px;align-items:center;padding:6px 12px;font-size:13px}
+.ctl output{font:12px var(--mono);color:var(--muted);text-align:right}
+.ctl select{grid-column:2/4;background:#1c1c22;border:1px solid var(--line);border-radius:8px;padding:5px 6px;font-size:13px}
+.ctl input[type=range]{width:100%;accent-color:var(--primary)}
+.ctl input[type=checkbox]{justify-self:end;grid-column:3;accent-color:var(--primary);width:18px;height:18px}
+.ctl .hint{grid-column:1/4;color:var(--muted);font-size:12px;margin-top:-4px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.acts button{border:1px solid var(--line);background:#1c1c22;border-radius:9px;padding:7px 10px;font-size:13px;cursor:pointer}
+pre{font:11.5px/1.45 var(--mono);color:var(--muted);background:#0e0e12;border:1px solid var(--line);border-radius:10px;padding:10px;overflow:auto;max-height:260px}
+.note{color:var(--muted);font-size:12.5px;margin:12px 2px 0}
+@media(prefers-reduced-motion:reduce){.win{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>decklabv1</h1>
+    <span class="sub">Bureau Gnosix fidèle · le Deck dans la matière du shell · cartes à jouer</span>
+    <span class="ro" id="readout"></span>
+  </header>
+  <main class="main">
+    <section class="stage" id="stage">
+      <div id="holder">
+        <div id="screen">
+          <div id="wall"></div>
+          <div id="wins"></div>
+          <div id="shell"><div class="wp"></div><div class="tint"></div></div>
+          <svg id="edge" width="1920" height="1080"><path id="edgePath" fill="none"/></svg>
+          <div id="bar"></div>
+          <div id="deck"></div>
+          <div id="ext"><div class="in" id="extIn"></div></div>
+          <div id="bubble"><i></i><span>En écoute… dites quelque chose</span></div>
+          <svg id="guides" width="1920" height="1080"></svg>
+        </div>
+      </div>
+    </section>
+    <aside class="inspector" id="inspector">
+      <div class="presets" id="presets"></div>
+      <div id="controls"></div>
+      <div class="acts">
+        <button id="reset">Réinitialiser</button>
+        <button id="copy">Copier les paramètres (JSON)</button>
+      </div>
+      <details class="sec"><summary>Paramètres en JSON</summary><pre id="json"></pre></details>
+      <p class="note">Survolez le Deck pour la vague, clic sur une carte pour l'activer, clic droit pour sa fiche ; la loupe ouvre l'AppStack, l'engrenage les Réglages, le micro la bulle de dictée. Applications et fenêtres sont des exemples. Les valeurs par défaut sont celles de la scène (main 3d7923d2) : carte 48, écart 8, marge 10, onglet 26, vague 150 %, portée 2,5, épaule 24, cadre 10 arrondi 25, Bar 44.</p>
+    </aside>
+  </main>
+</div>
+<script>
+{
+const ICONS={"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","brand-blender":"M9 14a6 5 0 1 0 12 0a6 5 0 1 0 -12 0 M14 14a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M3 16l9 -6.5 M6 9h9 M13 5l5.65 5","brand-chrome":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M12 9h8.4 M14.598 13.5l-4.2 7.275 M9.402 13.5l-4.2 -7.275","brand-discord":"M8 12a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M14 12a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M15.5 17c0 1 1.5 3 2 3c1.5 0 2.833 -1.667 3.5 -3c.667 -1.667 .5 -5.833 -1.5 -11.5c-1.457 -1.015 -3 -1.34 -4.5 -1.5l-.972 1.923a11.913 11.913 0 0 0 -4.053 0l-.975 -1.923c-1.5 .16 -3.043 .485 -4.5 1.5c-2 5.667 -2.167 9.833 -1.5 11.5c.667 1.333 2 3 3.5 3c.5 0 2 -2 2 -3 M7 16.5c3.5 1 6.5 1 10 0","brand-firefox":"M4.028 7.82a9 9 0 1 0 12.823 -3.4c-1.636 -1.02 -3.064 -1.02 -4.851 -1.02h-1.647 M4.914 9.485c-1.756 -1.569 -.805 -5.38 .109 -6.17c.086 .896 .585 1.208 1.111 1.685c.88 -.275 1.313 -.282 1.867 0c.82 -.91 1.694 -2.354 2.628 -2.093c-1.082 1.741 -.07 3.733 1.371 4.173c-.17 .975 -1.484 1.913 -2.76 2.686c-1.296 .938 -.722 1.85 0 2.234c.949 .506 3.611 -1 4.545 .354c-1.698 .102 -1.536 3.107 -3.983 2.727c2.523 .957 4.345 .462 5.458 -.34c1.965 -1.52 2.879 -3.542 2.879 -5.557c-.014 -1.398 .194 -2.695 -1.26 -4.75","brand-github":"M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5","brand-spotify":"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M8 11.973c2.5 -1.473 5.5 -.973 7.5 .527 M9 15c1.5 -1 4 -1 5 .5 M7 9c2 -1 6 -2 10 .5","brand-vscode":"M16 3v18l4 -2.5v-13l-4 -2.5 M9.165 13.903l-4.165 3.597l-2 -1l4.333 -4.5m1.735 -1.802l6.932 -7.198v5l-4.795 4.141 M16 16.5l-11 -10l-2 1l13 13.5","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","camera":"M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2 M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-gamepad-2":"M12 5h3.5a5 5 0 0 1 0 10h-5.5l-4.015 4.227a2.3 2.3 0 0 1 -3.923 -2.035l1.634 -8.173a5 5 0 0 1 4.904 -4.019h3.4 M14 15l4.07 4.284a2.3 2.3 0 0 0 3.925 -2.023l-1.6 -8.232 M8 9v2 M7 10h2 M14 10h2","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","home":"M5 12l-2 0l9 -9l9 9l-2 0 M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7 M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6","layout-cards":"M4 6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -12 M14 6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -6","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","player-play":"M7 4v16l13 -8l-13 -8","plus":"M12 5l0 14 M5 12l14 0","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+const W=1920,H=1080,PAD=10,GAP=8,LABEL_PAD=12,SEP=1;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ico=(n,sz,col,sw=2)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[n]||ICONS.apps}"/></svg>`;
+
+/* ---------- parameters ---------- */
+const DEFAULTS={barEdge:'left',barThick:44,frame:10,rounding:25,winGap:8,deckEdge:'auto',hides:false,
+  cardForm:'tile',cardFace:'ivory',cardSize:48,composition:'row',arc:.6,maxRot:9,centerLift:12,
+  magnify:1.5,reach:2.5,tempo:1,shoulder:24,cornerR:14,tab:26,
+  sheetLeave:true,tint:'graphite',opacity:.8,blur:22,edgeLight:.5,font:'grotesk',reduced:false,guides:false};
+const PRESETS=[
+  {name:'Gnosix actuel',hint:'tuiles 48, rangée, bas',p:{}},
+  {name:'Cartes à jouer',hint:'faces ivoire, rangée',p:{cardForm:'playing',cardSize:46,magnify:1.45}},
+  {name:'Éventail',hint:'cartes en arc, rotation',p:{cardForm:'playing',cardSize:46,composition:'fan',arc:.7,maxRot:10,centerLift:14}},
+  {name:'Tarot',hint:'cartes hautes, éventail doux',p:{cardForm:'tarot',cardSize:44,composition:'fan',arc:.5,maxRot:6,magnify:1.35}},
+  {name:'Deck latéral',hint:'à droite, masqué au bord',p:{cardForm:'playing',cardSize:44,deckEdge:'right',hides:true}},
+  {name:'Faces sombres',hint:'cartes nuit, Bar en haut',p:{cardForm:'playing',cardFace:'dark',barEdge:'top'}},
+];
+const SCHEMA=[
+  ['Deck',[
+    ['deckEdge','Bord du Deck','select',[['auto','Auto (en bas, ou à l’opposé de la Bar)'],['bottom','Bas'],['top','Haut'],['left','Gauche'],['right','Droite']]],
+    ['hides','Masqué jusqu’à ce que le pointeur atteigne son bord','toggle'],
+    ['composition','Composition','select',[['row','Rangée'],['fan','Éventail']]],
+    ['arc','Arc de l’éventail','range',0,1.2,.05],
+    ['maxRot','Rotation maximale (°)','range',0,24,1],
+    ['centerLift','Élévation au centre (px)','range',0,40,1],
+    ['sheetLeave','La fiche se ferme quand le pointeur s’éloigne','toggle'],
+  ]],
+  ['Cartes',[
+    ['cardForm','Forme des appcards','select',[['tile','Tuile (actuel)'],['playing','Carte à jouer'],['tarot','Tarot']]],
+    ['cardFace','Face','select',[['ivory','Ivoire'],['dark','Sombre']]],
+    ['cardSize','Taille de carte (px)','range',36,72,1],
+  ]],
+  ['Vague',[
+    ['magnify','Grossissement','range',1,2.2,.05],
+    ['reach','Portée (cartes)','range',1,5,.1],
+    ['tempo','Tempo','range',.4,2,.05],
+    ['shoulder','Épaule (px)','range',0,40,1],
+    ['cornerR','Arrondi de la bosse (px)','range',0,30,1],
+    ['tab','Hauteur de l’onglet (px)','range',18,40,1],
+  ]],
+  ['Cadre et Bar',[
+    ['barEdge','Bord de la Bar','select',[['left','Gauche'],['top','Haut'],['right','Droite'],['bottom','Bas']]],
+    ['barThick','Épaisseur de la Bar (px)','range',32,64,1],
+    ['frame','Épaisseur du cadre (px)','range',0,24,1],
+    ['rounding','Arrondi du cadre (px)','range',0,48,1],
+    ['winGap','Écart des fenêtres (px)','range',0,24,1],
+  ]],
+  ['Matière',[
+    ['tint','Teinte','select',[['graphite','Graphite (Caelestia)'],['teal','Ardoise produit'],['ivory','Ivoire']]],
+    ['opacity','Opacité','range',.3,1,.02],
+    ['blur','Flou (px)','range',0,48,1],
+    ['edgeLight','Liseré','range',0,1,.05],
+    ['font','Police','select',[['grotesk','Space Grotesk (décidé)'],['noto','Noto Sans (actuel)']]],
+  ]],
+  ['Labo',[
+    ['reduced','Mouvement réduit','toggle'],
+    ['guides','Guides de géométrie','toggle'],
+  ]],
+];
+let P;
+try{P={...DEFAULTS,...JSON.parse(localStorage.getItem('decklabv1')||'{}')}}catch(e){P={...DEFAULTS}}
+const save=()=>{try{localStorage.setItem('decklabv1',JSON.stringify(P))}catch(e){}$('#json').textContent=JSON.stringify(P,null,2)};
+
+/* ---------- sample desktop ---------- */
+const CATALOG=[
+ ['files','Fichiers','folder','Système','#e7bf72'],['term','Terminal','terminal-2','Développement','#8bdde7'],
+ ['code','VS Code','brand-vscode','Développement','#7fb3ff'],['firefox','Firefox','brand-firefox','Internet','#ff9a57'],
+ ['chrome','Chrome','brand-chrome','Internet','#e0b93c'],['discord','Discord','brand-discord','Internet','#8f9bff'],
+ ['spotify','Spotify','brand-spotify','Multimédia','#3fbf6f'],['blender','Blender','brand-blender','Multimédia','#ff9a3c'],
+ ['mail','Courrier','mail','Internet','#a5a3f5'],['photos','Photos','photo','Multimédia','#e58fc8'],
+ ['calc','Calculatrice','calculator','Système','#8d8a97'],['camera','Caméra','camera','Multimédia','#e57373'],
+ ['github','GitHub Desktop','brand-github','Développement','#5d5a66'],['games','Jeux','device-gamepad-2','Multimédia','#56b87a'],
+ ['notes','Notes','note','Système','#d9b44a'],
+].map(([id,name,icon,cat,color])=>({id,name,icon,cat,color}));
+const APP=Object.fromEntries(CATALOG.map(a=>[a.id,a]));
+const SUIT={Internet:['♦',1],Développement:['♠',0],Multimédia:['♥',1],Système:['♣',0]};
+const MODULES=[{id:'m-settings',mod:'settings',name:'Réglages',icon:'settings'},{id:'m-appstack',mod:'appstack',name:'AppStack',icon:'search'},{id:'m-mic',mod:'mic',name:'Dictée',icon:'microphone'}];
+const S={pinned:['files','term','code','firefox'],running:{chrome:2,discord:1,spotify:1,term:1},focus:['chrome','term','discord','spotify'],mic:false,cat:'Tout',query:''};
+
+function items(){
+  const out=[];const pins=S.pinned.map(id=>({...APP[id],kind:'app'}));
+  const run=Object.keys(S.running).filter(id=>!S.pinned.includes(id)).map(id=>({...APP[id],kind:'app'}));
+  out.push(...pins);if(pins.length&&run.length)out.push({id:'sep1',kind:'sep'});out.push(...run);
+  out.push({id:'sep2',kind:'sep'});out.push(...MODULES.map(m=>({...m,kind:'mod'})));
+  return out;
+}
+
+/* ---------- geometry ---------- */
+const OPP={left:'right',right:'left',top:'bottom',bottom:'top'};
+function deckEdge(){let e=P.deckEdge==='auto'?'bottom':P.deckEdge;if(e===P.barEdge)e=P.deckEdge==='auto'?OPP[P.barEdge]:OPP[e];return e}
+function frameGeo(){
+  const ins={left:P.frame,top:P.frame,right:P.frame,bottom:P.frame};ins[P.barEdge]=P.barThick;
+  const R={x0:ins.left,y0:ins.top,x1:W-ins.right,y1:H-ins.bottom};const e=deckEdge(),vert=e==='left'||e==='right';
+  const Rw=R.x1-R.x0,Rh=R.y1-R.y0,Lw=vert?Rh:Rw,Lh=vert?Rw:Rh;
+  const toG=(lx,ly)=>e==='bottom'?[R.x0+lx,R.y0+ly]:e==='top'?[R.x0+lx,R.y1-ly]:e==='left'?[R.x1-ly,R.y0+lx]:[R.x0+ly,R.y0+lx];
+  const toL=(gx,gy)=>e==='bottom'?[gx-R.x0,gy-R.y0]:e==='top'?[gx-R.x0,R.y1-gy]:e==='left'?[gy-R.y0,R.x1-gx]:[gy-R.y0,gx-R.x0];
+  return{R,ins,e,vert,Lw,Lh,toG,toL,r:Math.min(P.rounding,Rw/2,Rh/2)};
+}
+function cardDims(){const c=P.cardSize,f=P.cardForm;return f==='tile'?[c,c]:f==='playing'?[c,Math.round(c*1.4)]:[c,Math.round(c*1.75)]}
+
+/* ---------- springs, sub-stepped so a late frame never overshoots (MOTION-STABLE-01) ---------- */
+class Spring{constructor(v=0){this.v=v;this.vel=0;this.t=v}
+  step(dt,k,z=.92){if(P.reduced){this.v=this.t;this.vel=0;return}
+    const c=2*Math.sqrt(k)*z;let left=Math.min(dt,.1);while(left>0){const h=Math.min(left,1/240);const a=(this.t-this.v)*k-this.vel*c;this.vel+=a*h;this.v+=this.vel*h;left-=h}}
+  snap(v){this.v=this.t=v;this.vel=0}}
+const sp={amt:new Spring(0),hide:new Spring(0),span:new Spring(0),ext:new Spring(0),c:new Spring(0)};
+const scales=new Map();
+let sheetAway=0,pointer=null,pU=0,ext={kind:null,name:'',item:null},extTarget=null,leaveAt=0,lastG=null;
+
+const ctx=document.createElement('canvas').getContext('2d');
+const textW=t=>{ctx.font=`13px ${P.font==='noto'?'"Noto Sans"':'"Space Grotesk"'},sans-serif`;return ctx.measureText(t).width};
+const bell=x=>x>=1?0:.5*(1+Math.cos(Math.PI*x));
+
+function layout(g){
+  const its=items(),[cw,ch]=cardDims(),ts=g.vert?ch:cw,ns=g.vert?cw:ch,slot=ts+GAP;
+  // rest positions along the edge
+  let u=PAD;const rest=its.map((it,i)=>{const sz=it.kind==='sep'?SEP:ts;const a=u;u+=sz;const r={a,b:u,c:(a+u)/2};if(i<its.length-1)u+=GAP;return r});
+  const restTotal=u+PAD,restStart=(g.Lw-restTotal)/2;
+  const M=1+(P.magnify-1)*sp.amt.v,reachPx=P.reach*slot,rel=pU-restStart;
+  const sc=its.map((it,i)=>it.kind==='sep'?1:1+(M-1)*bell(Math.abs(rest[i].c-rel)/reachPx));
+  u=PAD;const grown=its.map((it,i)=>{const sz=(it.kind==='sep'?SEP:ts)*sc[i];const a=u;u+=sz;const r={a,b:u,c:(a+u)/2};if(i<its.length-1)u+=GAP;return r});
+  const total=u+PAD;
+  // keep the rest point under the pointer under it
+  let k=0;while(k<its.length-1&&rel>rest[k].b+GAP/2)k++;
+  const ra=rest[k].a-GAP/2,rb=rest[k].b+GAP/2,ga=grown[k].a-GAP/2,gb=grown[k].b+GAP/2;
+  const f=Math.max(0,Math.min(1,(rel-ra)/(rb-ra)));
+  const shift=(ra+f*(rb-ra))-(ga+f*(gb-ga));
+  const lim=g.r+P.shoulder+4;let start=restStart+shift;
+  start=Math.max(lim,Math.min(g.Lw-lim-total,start));
+  const apps=its.map((it,i)=>i).filter(i=>its[i].kind==='app'),fan=P.composition==='fan';
+  const off=sp.hide.v*(PAD*2+ns*P.magnify+P.centerLift+P.frame+8);
+  const cards=its.map((it,i)=>{
+    const s=sc[i],c=start+grown[i].c;let lift=0,rot=0;
+    if(fan&&it.kind==='app'){const n=apps.length,t=n<2?0:apps.indexOf(i)/(n-1)*2-1;lift=P.arc*P.centerLift*(1-t*t);rot=P.arc*P.maxRot*t;if(ext.item&&ext.item.id===it.id)rot*=.2}
+    const half=ns*s/2,v=PAD+lift+half-off;
+    const top=PAD+lift+ns*s+PAD+Math.abs(Math.sin(rot*Math.PI/180))*ts*s/2;
+    return{it,s,u:c,v,rot,top,ts:ts*s};
+  });
+  return{its,cards,start,total,ts,ns,cw,ch,off};
+}
+function bodyTop(L,u){const cs=L.cards.filter(c=>c.it.kind!=='sep');if(!cs.length)return 0;
+  if(u<=cs[0].u)return cs[0].top;if(u>=cs.at(-1).u)return cs.at(-1).top;
+  for(let i=1;i<cs.length;i++)if(u<=cs[i].u){const a=cs[i-1],b=cs[i],t=(u-a.u)/(b.u-a.u);return a.top+(b.top-a.top)*t}return cs.at(-1).top}
+function feature(f,u,base){
+  const din=Math.min(u-f.a,f.b-u),hEdge=f.edgeH;
+  if(din>=0){let h=f.h(u);const rc=Math.max(0,Math.min(f.rc,(h-base(u))*.5,(f.b-f.a)/2));if(din<rc)h=h-rc+Math.sqrt(rc*rc-(rc-din)**2);return h}
+  const d=-din,b0=base(u),rr=Math.max(0,Math.min(f.rf,(hEdge-b0)*.5));if(d<rr)return b0+rr-Math.sqrt(rr*rr-(rr-d)**2);return -1e9}
+function profile(g,L){
+  const a=L.start,b=L.start+L.total,off=L.off;
+  const body={a,b,rc:P.cornerR,rf:P.shoulder,h:u=>bodyTop(L,u)-off,edgeH:Math.max(bodyTop(L,a),bodyTop(L,b))-off};
+  const zero=()=>0;const bodyH=u=>Math.max(0,feature(body,u,zero));
+  const feats=[body];let ex=null;
+  const kind=ext.kind||ext.closing;
+  if(sp.ext.v>.5&&kind){
+    const span=Math.max(2,sp.span.v),c=sp.c.v,b0=Math.max(0,bodyTop(L,c)-off),top=b0+sp.ext.v;
+    ex={a:c-span/2,b:c+span/2,rc:kind==='tab'?9:18,rf:Math.min(P.shoulder,18),h:()=>top,edgeH:top,b0,top,c,span};feats.push(ex);
+  }
+  const Hf=u=>{let h=Math.max(0,feature(body,u,zero));if(ex)h=Math.max(h,feature(ex,u,bodyH));return h};
+  let lo=Math.min(a,ex?ex.a:a)-P.shoulder-4,hi=Math.max(b,ex?ex.b:b)+P.shoulder+4;
+  lo=Math.max(g.r,lo);hi=Math.min(g.Lw-g.r,hi);
+  return{Hf,ex,lo,hi};
+}
+function holePath(g,Pr){
+  const pts=[],{Lw,Lh,r}=g,add=(x,y)=>{const[p,q]=g.toG(x,y);pts.push(p.toFixed(1)+' '+q.toFixed(1))};
+  const arc=(cx,cy,a0,a1)=>{for(let i=0;i<=8;i++){const t=(a0+(a1-a0)*i/8)*Math.PI/180;add(cx+r*Math.cos(t),cy+r*Math.sin(t))}};
+  add(Lw-r,Lh);add(Pr.hi,Lh);for(let u=Pr.hi;u>=Pr.lo;u-=1.5)add(u,Lh-Pr.Hf(u));add(Pr.lo,Lh);add(r,Lh);
+  arc(r,Lh-r,90,180);arc(r,r,180,270);arc(Lw-r,r,270,360);arc(Lw-r,Lh-r,0,90);
+  // counter-clockwise against the screen's clockwise rectangle: a hole under either fill rule
+  return 'M'+pts.reverse().join(' L')+' Z';
+}
+
+/* ---------- rendering ---------- */
+const screen=$('#screen'),shell=$('#shell'),deckEl=$('#deck'),extEl=$('#ext'),extIn=$('#extIn');
+const TINTS={graphite:[19,19,23],teal:[13,18,24],ivory:[236,229,214]};
+function cardHTML(it,[cw,ch]){
+  const f=P.cardForm,dark=P.cardFace==='dark';
+  if(it.kind==='sep')return'';
+  if(f==='tile'){const col=it.kind==='mod'?'#e5e1e7':it.color;return`<div class="card tile ${it.kind==='mod'?'mod':''}" data-id="${it.id}" style="width:${cw}px;height:${ch}px">${ico(it.icon,Math.round(cw*.6),col)}</div>`}
+  if(it.kind==='mod')return`<div class="card play ${dark?'dark':''}" data-id="${it.id}" style="width:${cw}px;height:${ch}px"><div class="back"><div class="art"><span class="coin">${ico(it.icon,16,'#232a4d',2.2)}</span></div></div></div>`;
+  const[suit,red]=SUIT[it.cat]||['♣',0],L=esc(it.name[0].toUpperCase()),n=S.running[it.id]||0;
+  let stack='';for(let k=Math.min(n,4)-1;k>0;k--)stack+=`<div class="stack" style="transform:translate(${-2.5*k}px,${-2.5*k}px)"></div>`;
+  const art=f==='tarot'?`${ico(it.icon,Math.round(cw*.5),it.color,2)}`:ico(it.icon,Math.round(cw*.46),it.color,2);
+  return`<div class="card play ${f==='tarot'?'tarot':''} ${dark?'dark':''}" data-id="${it.id}" style="width:${cw}px;height:${ch}px">${stack}<div class="face"><div class="fr"></div><span class="idx tl ${red?'red':''}">${L}<i>${suit}</i></span><span class="idx br ${red?'red':''}">${L}<i>${suit}</i></span><div class="art" ${f==='tarot'?'style="bottom:14px"':''}>${art}</div>${f==='tarot'?`<div class="name">${esc(it.name)}</div>`:''}</div></div>`;
+}
+let deckSig='';
+function syncDeckDOM(L){
+  const sig=JSON.stringify([P.cardForm,P.cardFace,P.cardSize,L.its.map(i=>i.id),S.running,S.mic,S.focus[0],deckEdge()]);
+  if(sig===deckSig)return;deckSig=sig;
+  const dims=[L.cw,L.ch];
+  deckEl.innerHTML=L.its.map(it=>it.kind==='sep'?`<div class="sep" data-id="${it.id}"></div>`:cardHTML(it,dims)).join('')+
+    L.its.map(it=>it.kind==='app'&&S.running[it.id]?Array.from({length:Math.min(3,S.running[it.id])},(_,k)=>`<div class="dot" data-dot="${it.id}" data-k="${k}"></div>`).join(''):'').join('');
+  for(const it of L.its){const el=deckEl.querySelector(`[data-id="${it.id}"]`);if(!el)continue;
+    el.classList.toggle('focus',it.id===S.focus[0]&&!!S.running[it.id]);el.classList.toggle('rec',it.mod==='mic'&&S.mic)}
+}
+function placeDeck(g,L){
+  syncDeckDOM(L);
+  for(const c of L.cards){const el=deckEl.querySelector(`[data-id="${c.it.id}"]`);if(!el)continue;
+    const[x,y]=g.toG(c.u,g.Lh-c.v);
+    if(c.it.kind==='sep'){const len=30;const vert=g.vert;el.style.width=(vert?len:1)+'px';el.style.height=(vert?1:len)+'px';el.style.transform=`translate(${x-(vert?len/2:.5)}px,${y-(vert?.5:len/2)}px)`;continue}
+    const w=L.cw,h=L.ch;el.style.transform=`translate(${x-w/2}px,${y-h/2}px) rotate(${c.rot}deg) scale(${c.s})`;
+    if(c.it.kind==='app'&&S.running[c.it.id]){const n=Math.min(3,S.running[c.it.id]);for(let k=0;k<n;k++){const d=deckEl.querySelector(`[data-dot="${c.it.id}"][data-k="${k}"]`);const du=c.u+(k-(n-1)/2)*8;const[dx,dy]=g.toG(du,g.Lh-(PAD/2-L.off));d.style.transform=`translate(${dx-2.5}px,${dy-2.5}px)`}}
+  }
+}
+function placeExt(g,Pr){
+  const ex=Pr.ex;if(!ex){extEl.style.display='none';return}
+  const[x1,y1]=g.toG(ex.a,g.Lh-ex.b0),[x2,y2]=g.toG(ex.b,g.Lh-ex.top);
+  const left=Math.min(x1,x2),top=Math.min(y1,y2),w=Math.abs(x2-x1),h=Math.abs(y2-y1);
+  Object.assign(extEl.style,{display:'block',left:left+'px',top:top+'px',width:w+'px',height:h+'px'});
+  const T=extTarget;if(!T)return;const tw=g.vert?T.ext:T.span,th=g.vert?T.span:T.ext;
+  const st=extIn.style;st.width=tw+'px';st.height=th+'px';st.left=st.right=st.top=st.bottom='';
+  if(g.e==='bottom'){st.bottom='0';st.left=(w-tw)/2+'px'}else if(g.e==='top'){st.top='0';st.left=(w-tw)/2+'px'}
+  else if(g.e==='left'){st.left='0';st.top=(h-th)/2+'px'}else{st.right='0';st.top=(h-th)/2+'px'}
+}
+let barSig='';
+function renderBar(g){
+  const b=$('#bar'),e=P.barEdge,v=e==='left'||e==='right',t=P.barThick;
+  Object.assign(b.style,v?{left:(e==='left'?0:W-t)+'px',top:'0',width:t+'px',height:H+'px'}:{top:(e==='top'?0:H-t)+'px',left:'0',height:t+'px',width:W+'px'});
+  b.className=v?'v':'h';
+  const d=new Date(),hh=String(d.getHours()%12||12).padStart(2,'0'),mm=String(d.getMinutes()).padStart(2,'0'),ap=d.getHours()<12?'am':'pm';
+  const sig=e+t+hh+mm;if(sig===barSig)return;barSig=sig;
+  const c='#c8c5d1';
+  b.innerHTML=`<span class="cube">${ico('cube',18,'#ff9a57')}</span><div class="ws"><i></i><i class="on"></i><i></i><i></i></div>
+  <span class="grow"></span><div class="clock">${v?`${ico('calendar',18,'#f5b2e0')}<br>${hh}<br>${mm}<br>${ap}`:`${hh}:${mm} ${ap}`}</div><span class="grow"></span>
+  ${['brand-chrome','brand-discord','brand-spotify'].map(n=>`<span class="ico">${ico(n,18,c)}</span>`).join('')}
+  ${['wifi','bluetooth','volume','battery-3'].map(n=>`<span class="ico">${ico(n,18,c)}</span>`).join('')}<span class="ico">${ico('power',18,'#ffb4ab')}</span>`;
+}
+let winSig='';
+function renderWindows(g){
+  const sig=JSON.stringify([g.R,P.winGap,S.focus,S.running]);if(sig===winSig)return;winSig=sig;
+  const gp=P.winGap,x0=g.R.x0+gp,y0=g.R.y0+gp,x1=g.R.x1-gp,y1=g.R.y1-gp;
+  const list=S.focus.filter(id=>S.running[id]).slice(0,4);
+  const rects=[];if(list.length===1)rects.push([x0,y0,x1-x0,y1-y0]);
+  else if(list.length){const mw=(x1-x0-gp)*.55;rects.push([x0,y0,mw,y1-y0]);const n=list.length-1,hh=(y1-y0-gp*(n-1))/n;
+    for(let i=0;i<n;i++)rects.push([x0+mw+gp,y0+i*(hh+gp),x1-x0-mw-gp,hh])}
+  $('#wins').innerHTML=list.map((id,i)=>{const a=APP[id],[x,y,w,h]=rects[i];
+    let body='';if(id==='term')body=`<div class="term">~ cargo xtask ci\nci: 41 of 41 checks passed\noverall: PASS\n~ hyprctl -j monitors | jq '.[].reserved'\n[44,10,10,10]\n~ █</div>`;
+    else body=`<div class="ln" style="width:55%"></div><div class="ln" style="width:80%"></div>`+Array.from({length:6},(_,k)=>`<span class="blk" style="width:${140+(k*53%90)}px;height:${80+(k*37%60)}px"></span>`).join('')+`<div class="ln" style="width:70%"></div><div class="ln" style="width:40%"></div>`;
+    return`<div class="win ${i===0?'active':''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="bar">${ico(a.icon,16,a.color)}<span>${esc(a.name)} — ${i===0?'fenêtre active':'fenêtre '+(i+1)}</span></div><div class="body">${body}</div></div>`}).join('');
+}
+
+/* ---------- extrusions: tab, sheet, panel ---------- */
+function setExt(kind,item){
+  const closing=ext.kind||ext.closing;ext={kind,item:item||ext.item,name:item?item.name:ext.name,closing:null};
+  if(!kind){ext.closing=closing;sp.ext.t=0;return}
+  const g=frameGeo();let span,e;
+  if(kind==='tab'){const tw=textW(item.name)+2*LABEL_PAD;if(g.vert){span=P.tab+8;e=tw}else{span=tw;e=P.tab}extIn.innerHTML=`<div class="tab">${esc(item.name)}</div>`}
+  else if(kind==='sheet'){const rows=sheetRows(item);span=g.vert?rows.length*32+52:240;e=g.vert?240:rows.length*32+52;extIn.innerHTML=`<div class="sheet"><h3>${esc(item.name)}</h3>${rows.map((r,i)=>r==='-'?'<div class="hr"></div>':`<button class="row" data-row="${i}">${ico(r[1],16,'#c8c5d1')}<span>${esc(r[0])}</span></button>`).join('')}</div>`;
+    extIn.querySelectorAll('[data-row]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();rows[+b.dataset.row][2]();})}
+  else{span=g.vert?560:780;e=g.vert?640:470;renderPanel(kind)}
+  extTarget={span,ext:e};ext.snapC=sp.ext.v<1;
+  if(sp.ext.v<1){sp.span.snap(g.vert?P.tab+8:Math.min(span,60));}
+  sp.span.t=span;sp.ext.t=e;
+}
+function sheetRows(it){
+  const n=S.running[it.id]||0,rows=[];
+  for(let k=0;k<n;k++)rows.push([`${it.name} — fenêtre ${k+1}`,'app-window',()=>{focusApp(it.id);setExt(null)}]);
+  if(n)rows.push('-');
+  rows.push(['Nouvelle fenêtre','plus',()=>{S.running[it.id]=(S.running[it.id]||0)+1;focusApp(it.id);setExt(null)}]);
+  const pinned=S.pinned.includes(it.id);
+  rows.push([pinned?'Retirer du Deck':'Épingler au Deck','pin',()=>{S.pinned=pinned?S.pinned.filter(x=>x!==it.id):[...S.pinned,it.id];setExt(null)}]);
+  if(n)rows.push(['Fermer les fenêtres','x',()=>{delete S.running[it.id];setExt(null)}]);
+  return rows;
+}
+function focusApp(id){S.focus=[id,...S.focus.filter(x=>x!==id)]}
+function launch(id){S.running[id]=(S.running[id]||0)+1;focusApp(id)}
+function renderPanel(kind){
+  if(kind==='appstack'){
+    const cats=['Tout','Internet','Développement','Multimédia','Système'],q=S.query.toLowerCase();
+    const match=a=>!q||a.name.toLowerCase().includes(q);
+    const count=c=>CATALOG.filter(a=>(c==='Tout'||a.cat===c)&&match(a)).length;
+    const list=CATALOG.filter(a=>(S.cat==='Tout'||a.cat===S.cat)&&match(a));
+    extIn.innerHTML=`<div class="panel"><input type="search" id="asq" placeholder="Rechercher une application" value="${esc(S.query)}"><div class="as"><div class="rail">${cats.map(c=>`<button data-cat="${c}" class="${c===S.cat?'on':''} ${count(c)?'':'empty'}"><span>${c}</span><span>${q?count(c):''}</span></button>`).join('')}</div><div class="grid">${list.map(a=>`<button class="app-t" data-app="${a.id}">${ico(a.icon,30,a.color)}<span>${esc(a.name)}</span></button>`).join('')||'<p style="color:#9c98a6">Aucune application ne correspond.</p>'}</div></div></div>`;
+    const inp=extIn.querySelector('#asq');inp.oninput=()=>{S.query=inp.value;renderPanel('appstack');const n=extIn.querySelector('#asq');n.focus();n.setSelectionRange(n.value.length,n.value.length)};
+    setTimeout(()=>{if(document.activeElement!==inp)inp.focus({preventScroll:true})},30);
+    extIn.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{S.cat=b.dataset.cat;renderPanel('appstack')});
+    extIn.querySelectorAll('[data-app]').forEach(b=>b.onclick=()=>{launch(b.dataset.app);setExt(null)});
+  }else{
+    const g=frameGeo(),de=deckEdge();
+    const box={top:'left:8px;right:8px;top:4px;height:7px',bottom:'left:8px;right:8px;bottom:4px;height:7px',left:'top:8px;bottom:8px;left:4px;width:7px',right:'top:8px;bottom:8px;right:4px;width:7px'};
+    const seg=(k,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button data-k="${k}" data-v="${v}" class="${P[k]===v?'on':''}">${l}</button>`).join('')}</div>`;
+    extIn.innerHTML=`<div class="panel"><h3 style="margin:0;font-size:18px">Réglages › Deck</h3><div class="set">
+      <div class="srow"><span>Bord du Deck<br><small style="color:#9c98a6">Cliquez sur un bord de l’écran. La Bar (hachurée) garde le sien.</small></span><div class="picker">${['top','bottom','left','right'].map(s=>`<b data-edge="${s}" class="${s===P.barEdge?'bar':s===de?'on':''}" style="${box[s]}" title="${s}"></b>`).join('')}</div></div>
+      <div class="srow"><span>Masqué jusqu’à ce que le pointeur atteigne son bord</span><button class="sw ${P.hides?'on':''}" data-toggle="hides"></button></div>
+      <div class="srow"><span>Forme des appcards</span>${seg('cardForm',[['tile','Tuile'],['playing','Carte'],['tarot','Tarot']])}</div>
+      <div class="srow"><span>Composition</span>${seg('composition',[['row','Rangée'],['fan','Éventail']])}</div>
+      <div class="srow"><span>Face des cartes</span>${seg('cardFace',[['ivory','Ivoire'],['dark','Sombre']])}</div>
+    </div></div>`;
+    extIn.querySelectorAll('[data-edge]').forEach(b=>b.onclick=()=>{if(b.dataset.edge===P.barEdge)return;setP('deckEdge',b.dataset.edge)});
+    extIn.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>setP(b.dataset.toggle,!P[b.dataset.toggle]));
+    extIn.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>setP(b.dataset.k,b.dataset.v));
+  }
+}
+
+/* ---------- input ---------- */
+let scale=1;
+function toScreen(ev){const r=screen.getBoundingClientRect();return[(ev.clientX-r.left)/scale,(ev.clientY-r.top)/scale]}
+function hitDeck(g,L,Pr,gx,gy){
+  const[lx,ly]=g.toL(gx,gy),pv=g.Lh-ly;
+  const over=lx>=L.start-6&&lx<=L.start+L.total+6&&pv<=Pr.Hf(lx)+2&&pv>=-g.ins[g.e]-2;
+  let item=null;if(over){let best=1e9;for(const c of L.cards){if(c.it.kind==='sep')continue;const d=Math.abs(c.u-lx);if(d<best&&d<=c.ts/2+GAP/2){best=d;item=c.it}}}
+  const inExt=Pr.ex&&lx>=Pr.ex.a&&lx<=Pr.ex.b&&pv<=Pr.ex.top&&pv>=Pr.ex.b0;
+  return{lx,pv,over,item,inExt};
+}
+screen.addEventListener('pointermove',ev=>{pointer=toScreen(ev)});
+screen.addEventListener('pointerleave',()=>{pointer=null});
+screen.addEventListener('contextmenu',ev=>ev.preventDefault());
+screen.addEventListener('pointerdown',ev=>{
+  const[gx,gy]=toScreen(ev);const h=lastG?hitDeck(lastG.g,lastG.L,lastG.Pr,gx,gy):null;
+  if(h&&h.inExt&&ext.kind!=='tab')return;
+  const open=ext.kind==='sheet'||ext.kind==='appstack'||ext.kind==='settings';
+  // a press outside an open sheet or panel closes it and does nothing else,
+  // except the gear and the magnifier, which switch the panel's content
+  if(open&&!(h&&h.over&&h.item&&h.item.kind==='mod'&&h.item.mod!=='mic')){setExt(null);return}
+  if(h&&h.over&&h.item){const it=h.item;
+    if(ev.button===2){if(it.kind==='app')setExt('sheet',it);return}
+    if(ev.button!==0)return;
+    if(it.kind==='mod'){if(it.mod==='mic'){S.mic=!S.mic;return}setExt(ext.kind===it.mod?null:it.mod,it);return}
+    if(S.running[it.id]){if(S.focus[0]===it.id&&S.running[it.id]>1)S.focus=[it.id,...S.focus.slice(1)];focusApp(it.id)}else launch(it.id);
+    return}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&ext.kind)setExt(null)});
+
+/* ---------- frame loop ---------- */
+let last=performance.now(),clipStr='';
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  const g=frameGeo(),k=260*P.tempo*P.tempo;
+  renderWindows(g);renderBar(g);
+  let L=layout(g),Pr=profile(g,L);
+  // pointer → wave, hover, tab, hide
+  let h=null;if(pointer)h=hitDeck(g,L,Pr,pointer[0],pointer[1]);
+  const panelOpen=ext.kind==='sheet'||ext.kind==='appstack'||ext.kind==='settings';
+  if(h&&h.over&&!panelOpen){sp.amt.t=1;pU=h.lx}else sp.amt.t=0;
+  if(!panelOpen){if(h&&h.over&&h.item&&sp.hide.v<.2){if(ext.kind!=='tab'||ext.item.id!==h.item.id){const first=ext.kind!=='tab';setExt('tab',h.item);if(first){const c=L.cards.find(c=>c.it.id===h.item.id);sp.c.snap(c?c.u:pU)}}}else if(ext.kind==='tab')setExt(null)}
+  if(P.hides){const atEdge=h&&h.pv<=-g.ins[g.e]+3&&h.lx>=L.start-40&&h.lx<=L.start+L.total+40;
+    const hold=panelOpen||(h&&(h.over||h.inExt));
+    if(atEdge||hold){sp.hide.t=0;leaveAt=now+500}else if(now>leaveAt)sp.hide.t=1}else sp.hide.t=0;
+  if(ext.kind==='sheet'&&P.sheetLeave){if(h&&(h.over||h.inExt))sheetAway=now+700;else if(now>sheetAway)setExt(null)}
+  // targets for the extrusion centre
+  if(ext.kind){const c=ext.item&&L.cards.find(c=>c.it.id===ext.item.id);let cu=c?c.u:sp.c.t;const half=(extTarget?extTarget.span:0)/2;
+    if(ext.kind==='tab'||ext.kind==='sheet'){const a=L.start+half,b=L.start+L.total-half;cu=a<=b?Math.max(a,Math.min(b,cu)):L.start+L.total/2}
+    else{const lim=g.r+P.shoulder+half;cu=Math.max(lim,Math.min(g.Lw-lim,L.start+L.total/2))}if(ext.snapC){sp.c.snap(cu);ext.snapC=false}sp.c.t=cu}
+  for(const key in sp)sp[key].step(dt,key==='hide'?k*.5:k);
+  L=layout(g);Pr=profile(g,L);lastG={g,L,Pr};
+  // material: one shape, cut with even-odd from the screen
+  const d=`M0 0 H${W} V${H} H0 Z `+holePath(g,Pr);
+  if(d!==clipStr){clipStr=d;shell.style.clipPath=`path(evenodd,"${d}")`;$('#edgePath').setAttribute('d',holePath(g,Pr))}
+  const[tr,tg,tb]=TINTS[P.tint];
+  // the material blurs the wallpaper it lies on (a blurred copy, clipped with the shape: backdrop-filter is not clipped reliably)
+  shell.firstElementChild.style.filter=`blur(${P.blur}px) saturate(1.35)`;shell.lastElementChild.style.background=`rgba(${tr},${tg},${tb},${P.opacity})`;
+  $('#edgePath').setAttribute('stroke',`rgba(255,255,255,${(P.edgeLight*.22).toFixed(3)})`);
+  screen.style.fontFamily=P.font==='noto'?'"Noto Sans",system-ui,sans-serif':'"Space Grotesk","Noto Sans",system-ui,sans-serif';
+  const ink=P.tint==='ivory'?'#1b1a20':'#e5e1e7';$('#bar').style.color=ink;extEl.style.color=ink;
+  placeDeck(g,L);placeExt(g,Pr);
+  // dictation bubble: the companion follows the pointer
+  const bub=$('#bubble');if(S.mic&&pointer){bub.style.display='block';bub.style.left=Math.min(W-340,pointer[0]+24)+'px';bub.style.top=Math.max(20,pointer[1]-60)+'px'}else bub.style.display='none';
+  // guides and readout
+  const gd=$('#guides');
+  if(P.guides){const R=g.R;let s=`<rect x="${R.x0}" y="${R.y0}" width="${R.x1-R.x0}" height="${R.y1-R.y0}" fill="none" stroke="#63bfff" stroke-dasharray="6 6"/>`;
+    const[a1,a2]=g.toG(L.start,g.Lh),[b1,b2]=g.toG(L.start+L.total,g.Lh);s+=`<line x1="${a1}" y1="${a2}" x2="${b1}" y2="${b2}" stroke="#ff9a57" stroke-width="3"/>`;
+    if(Pr.ex){const[x1,y1]=g.toG(Pr.ex.a,g.Lh-Pr.ex.b0),[x2,y2]=g.toG(Pr.ex.b,g.Lh-Pr.ex.top);s+=`<rect x="${Math.min(x1,x2)}" y="${Math.min(y1,y2)}" width="${Math.abs(x2-x1)}" height="${Math.abs(y2-y1)}" fill="none" stroke="#f5b2e0" stroke-dasharray="4 4"/>`}
+    gd.innerHTML=s}else gd.innerHTML='';
+  const ins=g.ins;$('#readout').textContent=`reserved [${ins.left},${ins.top},${ins.right},${ins.bottom}] · Deck ${g.e} ${Math.round(L.total)} px · vague ${Math.round(sp.amt.v*100)} %`;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- inspector ---------- */
+function setP(k,v){P[k]=v;save();syncControls();deckSig='';barSig='';winSig='';if(ext.kind==='settings')setExt('settings',ext.item)}
+function renderInspector(){
+  $('#presets').innerHTML=PRESETS.map((p,i)=>`<button data-preset="${i}">${esc(p.name)}<small>${esc(p.hint)}</small></button>`).join('');
+  $('#presets').querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{P={...DEFAULTS,...PRESETS[+b.dataset.preset].p};setExt(null);save();syncControls();deckSig=barSig=winSig=''});
+  $('#controls').innerHTML=SCHEMA.map(([sec,ctls],si)=>`<details class="sec" ${si<3?'open':''}><summary>${esc(sec)}</summary>${ctls.map(([k,l,t,a,b,c])=>{
+    const id='c-'+k;
+    if(t==='select')return`<label class="ctl" for="${id}"><span>${esc(l)}</span><select id="${id}" data-k="${k}">${a.map(([v,n])=>`<option value="${v}">${esc(n)}</option>`).join('')}</select></label>`;
+    if(t==='toggle')return`<label class="ctl" for="${id}"><span style="grid-column:1/3">${esc(l)}</span><input type="checkbox" id="${id}" data-k="${k}"></label>`;
+    return`<label class="ctl" for="${id}"><span>${esc(l)}</span><input type="range" id="${id}" data-k="${k}" min="${a}" max="${b}" step="${c}"><output id="o-${k}"></output></label>`}).join('')}</details>`).join('');
+  $('#controls').querySelectorAll('[data-k]').forEach(el=>{el.oninput=()=>{const k=el.dataset.k;const v=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;
+    if(k==='barEdge'||k==='deckEdge'||k==='cardForm'||k==='composition')setExt(null);setP(k,v)}});
+  $('#reset').onclick=()=>{P={...DEFAULTS};setExt(null);save();syncControls();deckSig=barSig=winSig=''};
+  $('#copy').onclick=()=>{navigator.clipboard?.writeText(JSON.stringify(P,null,2));$('#copy').textContent='Copié';setTimeout(()=>$('#copy').textContent='Copier les paramètres (JSON)',1200)};
+  syncControls();save();
+}
+function syncControls(){
+  $('#controls').querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;if(el.type==='checkbox')el.checked=!!P[k];else el.value=P[k];const o=$('#o-'+k);if(o)o.textContent=k==='magnify'?Math.round(P[k]*100)+' %':(+P[k]).toFixed(P[k]%1?2:0)});
+  const fanOff=P.composition!=='fan';['arc','maxRot','centerLift'].forEach(k=>{const el=$('#c-'+k);if(el){el.disabled=fanOff;el.closest('.ctl').style.opacity=fanOff?.45:1}});
+  const face=$('#c-cardFace');if(face){face.disabled=P.cardForm==='tile';face.closest('.ctl').style.opacity=P.cardForm==='tile'?.45:1}
+}
+
+/* ---------- fit the monitor ---------- */
+function fit(){const st=$('#stage'),r=st.getBoundingClientRect();scale=Math.min((r.width-32)/W,(r.height-32)/H);
+  $('#holder').style.width=W*scale+'px';$('#holder').style.height=H*scale+'px';screen.style.transform=`scale(${scale})`}
+const ro=new ResizeObserver(fit);ro.observe($('#stage'));
+renderInspector();fit();requestAnimationFrame(frame);
+setInterval(()=>{barSig=''},30000);
+}
+</script>
+</body>
+</html>

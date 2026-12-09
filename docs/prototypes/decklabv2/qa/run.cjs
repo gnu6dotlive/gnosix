@@ -1,0 +1,535 @@
+// decklabv2 — asserting QA in a headless browser.
+// Every step checks the running state through window.decklab (and the page's own
+// live checks), then saves a screenshot for a person to look at. Exit code 1 on any
+// failure.
+//
+//   node qa/run.cjs <out-dir> [playwright-core path] [chromium path]
+//
+// The defaults are this workstation's paths; pass others elsewhere.
+const path = require('path');
+const fs = require('fs');
+const PW = process.argv[3] || '/usr/lib/node_modules/@playwright/cli/node_modules/playwright-core';
+const CHROME = process.argv[4] || process.env.HOME + '/.cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-linux64/chrome-headless-shell';
+const OUT = process.argv[2] || 'qa-out';
+const PAGE = 'file://' + path.resolve(__dirname, '../../decklabv2.html');
+const { chromium } = require(PW);
+
+const results = [];
+const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch({ executablePath: CHROME });
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto(PAGE);
+  await page.waitForTimeout(900);
+  const box = await page.locator('#screen').boundingBox();
+  const sc = box.width / 1920;
+  const at = (x, y) => [box.x + x * sc, box.y + y * sc];
+  const move = async (x, y, steps = 4) => page.mouse.move(...at(x, y), { steps });
+  const shot = n => page.screenshot({ path: `${OUT}/${n}.png` });
+  const ev = (fn, arg) => page.evaluate(fn, arg);
+  const wait = ms => page.waitForTimeout(ms);
+  const liveChecks = async label => {
+    const rows = await ev(() => decklab.checks());
+    const bad = rows.filter(r => !r.ok && !r.warn);
+    check(`live checks · ${label}`, !bad.length, bad.map(r => `${r.id}: ${r.detail}`).join(' | '));
+  };
+  const rects = () => ev(() => Object.fromEntries([...document.querySelectorAll('#wins .win')].filter(e => e.style.display !== 'none' && +e.style.opacity > .5).map(e => {
+    const r = e.getBoundingClientRect(), s = document.querySelector('#screen').getBoundingClientRect(), k = s.width / 1920;
+    return [e.dataset.win, { x: (r.left - s.left) / k, y: (r.top - s.top) / k, w: r.width / k, h: r.height / k }];
+  })));
+  const centre = r => [r.x + r.w / 2, r.y + r.h / 2];
+  // the Deck and the Bar re-render: ask again until the node holds still
+  const boxOf = async sel => { for (let i = 0; i < 20; i++) { const b = await page.locator(sel).first().boundingBox().catch(() => null); if (b) return b; await wait(50); } throw new Error('no box for ' + sel); };
+
+  await shot('01-start');
+  await liveChecks('start');
+
+  /* ---------- session: Gnosix cube, popover fused with the top corner ---------- */
+  const sess = await boxOf('#bar [data-bar="session"]:not([data-power])');
+  await page.mouse.click(sess.x + sess.width / 2, sess.y + sess.height / 2);
+  await wait(120);
+  await shot('10-session-opening');
+  await wait(500);
+  const s1 = await ev(() => {
+    const R = { y0: decklab.P.frame };
+    const lid = document.querySelector('#bar [data-logo] [data-lid]').getAttribute('transform') || '';
+    return { kind: decklab.EXT.bar.kind, flush: decklab.EXT.bar.flush, y: decklab.EXT.bar.rect?.y, y0: R.y0, lid, open: document.querySelector('#bar [data-logo] svg').classList.contains('open') };
+  });
+  check('session opens', s1.kind === 'session');
+  check('session popover fused with the top corner', s1.flush === -1 && Math.abs(s1.y - s1.y0) < 1, `flush=${s1.flush} y=${s1.y?.toFixed(1)} frame=${s1.y0}`);
+  check('cube lid lifted while open', s1.open && /translate\(-1\.\d+ -3\.\d+\)/.test(s1.lid), s1.lid);
+  await liveChecks('session open');
+  await shot('11-session-open');
+  await page.mouse.click(sess.x + sess.width / 2, sess.y + sess.height / 2);
+  await wait(450);
+  const lid2 = await ev(() => document.querySelector('#bar [data-logo] [data-lid]').getAttribute('transform'));
+  check('cube closes again', /translate\(-?0\.0\d -?0\.0\d\)/.test(lid2), lid2);
+  await ev(() => decklab.setP('logoAnim', 'spin'));
+  await page.mouse.click(sess.x + sess.width / 2, sess.y + sess.height / 2);
+  await wait(500);
+  const spin = await ev(() => document.querySelector('#bar [data-logo] [data-cube]').getAttribute('transform'));
+  check('cube spins a sixth of a turn', /rotate\(59\.\d+|rotate\(60/.test(spin || ''), spin);
+  await shot('12-session-spin');
+  await page.keyboard.press('Escape');
+  await ev(() => decklab.closeSurface('bar'));
+  await ev(() => decklab.setP('logoAnim', 'lid'));
+  await wait(400);
+  // the power button fuses with the bottom corner
+  const pw = await boxOf('#bar [data-power]');
+  await page.mouse.click(pw.x + pw.width / 2, pw.y + pw.height / 2);
+  await wait(550);
+  const s2 = await ev(() => ({ flush: decklab.EXT.bar.flush, b: decklab.EXT.bar.rect.y + decklab.EXT.bar.rect.h, y1: 1080 - decklab.P.frame }));
+  check('power popover fused with the bottom corner', s2.flush === 1 && Math.abs(s2.b - s2.y1) < 1, JSON.stringify(s2));
+  await shot('13-power-bottom');
+  await ev(() => decklab.closeSurface('bar'));
+  await move(900, 500);
+  await wait(400);
+
+  /* ---------- focus: the cursor first, the keyboard when the mouse rests ---------- */
+  let R = await rects();
+  const ids = Object.keys(R);
+  check('three windows on workspace 1', ids.length === 3, ids.join(','));
+  const byX = ids.slice().sort((a, b) => R[a].x - R[b].x);
+  const left = byX[0], right = byX[byX.length - 1];
+  await move(...centre(R[left]));
+  await wait(80);
+  let F = await ev(() => ({ k: decklab.focus.keyboard, by: decklab.focus.by }));
+  check('hovering a window gives it the keyboard', F.k === 'win:' + left && F.by === 'ptr', JSON.stringify(F));
+  await page.keyboard.press('Alt+ArrowRight');
+  await wait(80);
+  F = await ev(() => ({ k: decklab.focus.keyboard, by: decklab.focus.by, at: decklab.focus.kbAt }));
+  check('a key moves the focus and pins it under the resting cursor', F.k !== 'win:' + left && F.by === 'kb' && F.at, JSON.stringify(F));
+  const kbTarget = F.k;
+  const [lx, ly] = centre(R[left]);
+  await move(lx + 3, ly + 2, 2);
+  await wait(60);
+  F = await ev(() => decklab.focus.keyboard);
+  check('a nudge under the threshold keeps the keyboard focus', F === kbTarget, F);
+  await move(lx + 40, ly + 20, 4);
+  await wait(60);
+  F = await ev(() => decklab.focus.keyboard);
+  check('moving again gives the focus back to the cursor (mouse_refocus on)', F === 'win:' + left, F);
+  await shot('20-cursor-first');
+  await ev(() => decklab.setP('mouseRefocus', false));
+  await page.keyboard.press('Alt+ArrowRight');
+  await move(lx - 40, ly - 30, 4);
+  await wait(60);
+  F = await ev(() => decklab.focus.keyboard);
+  check('mouse_refocus off: moving inside the same window keeps the keyboard', F !== 'win:' + left, F);
+  const other = byX[1];
+  await move(...centre(R[other]));
+  await wait(60);
+  F = await ev(() => decklab.focus.keyboard);
+  check('mouse_refocus off: entering another window takes it', F === 'win:' + other, F);
+  await ev(() => decklab.setP('mouseRefocus', true));
+  // shell nodes: Deck cards and Bar modules follow the cursor too
+  const card = await boxOf('#deck [data-key="files"]');
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2, { steps: 4 });
+  await wait(120);
+  F = await ev(() => decklab.focus.keyboard);
+  check('hovering a Deck card gives it the keyboard', F === 'deck:files', F);
+  await shot('21-hover-card');
+  const clock = await boxOf('#bar [data-bar="clock"]');
+  await page.mouse.move(clock.x + clock.width / 2, clock.y + clock.height / 2, { steps: 4 });
+  await wait(80);
+  F = await ev(() => decklab.focus.keyboard);
+  check('hovering a Bar module gives it the keyboard', F === 'bar:clock', F);
+  await ev(() => decklab.setP('cursorScope', 'windows'));
+  // jump straight there: a path across a window would rightly give it the keyboard
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2, { steps: 1 });
+  await wait(80);
+  F = await ev(() => decklab.focus.keyboard);
+  check('scope "windows": a card does not take the keyboard', F === 'bar:clock', F);
+  await ev(() => decklab.setP('cursorScope', 'all'));
+  await move(900, 500);
+  await wait(300);
+  await liveChecks('focus');
+
+  /* ---------- groups: tabs, drop on the tab bar ---------- */
+  R = await rects();
+  await move(...centre(R[left]));
+  await page.keyboard.press('Alt+G');
+  await wait(400);
+  const gid = await ev(id => decklab.S.wm.windows[id].group, left);
+  check('Super+G makes a group', !!gid, String(gid));
+  R = await rects();
+  const gr = R[left];
+  const mover = byX[1];
+  // Super+drag the middle window onto the group's tab bar
+  await move(...centre(R[mover]));
+  await page.keyboard.down('Alt');
+  await page.mouse.down();
+  await move(gr.x + gr.w / 2, gr.y + 12, 10);
+  await wait(120);
+  await shot('30-drop-on-tabs');
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await wait(500);
+  const g = await ev(gid => decklab.S.wm.groups[gid], gid);
+  check('a window dropped on the tab bar joins the group', g && g.members.length === 2 && g.members.includes(mover), JSON.stringify(g));
+  await shot('31-group-tabs');
+  const tabs = await page.locator(`#wins .gtab:visible`).count();
+  check('the group shows two tabs', tabs === 2, String(tabs));
+  const firstTab = page.locator(`.gtab[data-gtab="${left}"]:visible`).first();
+  if (await firstTab.count()) { const tb = await boxOf(`.gtab[data-gtab="${left}"]:visible`); await page.mouse.click(tb.x + tb.width / 2, tb.y + tb.height / 2); }
+  await wait(300);
+  const act = await ev(gid => { const g = decklab.S.wm.groups[gid]; return g.members[g.active]; }, gid);
+  check('clicking a tab shows that member', act === left, act);
+  await page.keyboard.press('Alt+Backquote');
+  await wait(200);
+  const act2 = await ev(gid => { const g = decklab.S.wm.groups[gid]; return g.members[g.active]; }, gid);
+  check('Super+` moves to the next tab', act2 !== act, act2);
+  await liveChecks('groups');
+  await page.keyboard.press('Alt+Shift+G');
+  await wait(400);
+  await liveChecks('leave group');
+
+  /* ---------- resize on border ---------- */
+  R = await rects();
+  const w2 = Object.keys(R).sort((a, b) => R[a].x - R[b].x);
+  const a0 = R[w2[0]];
+  const bx = a0.x + a0.w + 2, by = a0.y + a0.h / 2;
+  await move(bx, by);
+  await wait(60);
+  const cur = await ev(() => document.querySelector('#screen').style.cursor);
+  check('the border shows a resize cursor', /resize/.test(cur), cur);
+  await page.mouse.down();
+  await move(bx + 160, by, 8);
+  await page.mouse.up();
+  await wait(500);
+  const R2 = await rects();
+  // the divider follows the pointer: the column on its right starts 160 px later
+  const rightOf = w2.filter(id => R[id] && R[id].x > a0.x + a0.w).sort((p, q) => R[p].x - R[q].x).pop();
+  check('dragging the border moves that divider with the pointer', rightOf && Math.abs(R2[rightOf].x - R[rightOf].x - 160) < 3, `${rightOf}: ${R[rightOf]?.x.toFixed(0)} → ${R2[rightOf]?.x.toFixed(0)}`);
+  await shot('40-border-resized');
+  await liveChecks('resize');
+
+  /* ---------- Super+drag: the preview is the landing ---------- */
+  const R3 = await rects();
+  const k3 = Object.keys(R3);
+  await move(...centre(R3[k3[0]]));
+  await page.keyboard.down('Alt');
+  await page.mouse.down();
+  const tgt = R3[k3[k3.length - 1]];
+  await move(tgt.x + tgt.w * .5, tgt.y + tgt.h * .85, 10);
+  await wait(100);
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await wait(500);
+  const land = await ev(() => decklab.checks().find(r => r.id === 'landing'));
+  check('Super+drag lands where the preview showed', land.ok && /super-drag/.test(land.detail), land.detail);
+
+  /* ---------- options: master orientations, workspace animations, config block ---------- */
+  for (const o of ['left', 'right', 'top', 'bottom', 'center']) {
+    await ev(o => { decklab.setP('layout', 'master'); decklab.setP('orientation', o); }, o);
+    await ev(() => { for (const a of ['notes', 'mail']) decklab.launchApp(a); });
+    await wait(450);
+    await shot(`50-master-${o}`);
+    await liveChecks(`master ${o}`);
+    await ev(() => decklab.dispatch('killactive', ''));
+    await ev(() => decklab.dispatch('killactive', ''));
+  }
+  await ev(() => { decklab.setP('layout', 'dwindle'); decklab.setP('preserveSplit', true); decklab.setP('smartSplit', true); });
+  await wait(700);
+  const conf = await ev(() => decklab.S.conf);
+  check('options are written into the signed block', /dwindle:preserve_split = true/.test(conf) && /dwindle:smart_split = true/.test(conf) && /windowrulev2 = float, class:\^\(calc\)\$/.test(conf));
+  await liveChecks('config written');
+  for (const a of ['slidevert', 'slidefade', 'fade', 'none', 'slide']) {
+    await ev(a => decklab.setP('wsAnim', a), a);
+    await page.keyboard.press('Alt+2');
+    await wait(a === 'none' ? 100 : 140);
+    await shot(`55-ws-${a}`);
+    await wait(500);
+    await page.keyboard.press('Alt+1');
+    await wait(600);
+  }
+  await liveChecks('workspace animations');
+
+  /* ---------- rules ---------- */
+  await ev(() => decklab.launchApp('calc'));
+  await wait(400);
+  const calc = await ev(() => Object.values(decklab.S.wm.windows).find(w => w.app === 'calc'));
+  check('rule: calc floats at its size', calc && calc.floating && calc.float.w === 360 && calc.float.h === 520, JSON.stringify(calc?.float));
+  await shot('60-rule-calc');
+  await ev(() => decklab.dispatch('pin', ''));
+  await page.keyboard.press('Alt+4');
+  await wait(500);
+  const pinned = await ev(() => Object.values(decklab.S.wm.windows).find(w => w.app === 'calc'));
+  check('a pinned floating window follows the workspace', pinned.ws === 4, String(pinned.ws));
+  await shot('61-pinned-ws4');
+  await page.keyboard.press('Alt+1');
+  await wait(300);
+
+  /* ---------- Settings › Fenêtres: every group renders ---------- */
+  await ev(() => decklab.openSurface('settings'));
+  await wait(400);
+  await page.locator('[data-stab="windows"]').click();
+  for (const g of ['general', 'focus', 'dwindle', 'master', 'groups', 'workspaces', 'decoration', 'animations', 'rules']) {
+    await page.locator(`[data-wtab="${g}"]`).click();
+    await wait(250);
+    await shot(`70-set-${g}`);
+  }
+  await page.locator('#newRule').click();
+  await wait(200);
+  const nr = await ev(() => decklab.P.rules.length);
+  check('a rule can be added', nr === 3, String(nr));
+  await ev(() => decklab.openSurface('controls'));
+  await wait(300);
+  for (const tab of ['binds', 'macros', 'commands', 'cards', 'hyprland']) {
+    const b = page.locator(`[data-ctab="${tab}"]`);
+    if (await b.count()) { await b.click(); await wait(200); }
+  }
+  await shot('75-controls-hyprland');
+  await ev(() => decklab.closeSurface('deck'));
+  await wait(300);
+
+  /* ---------- the Deck: the hand, the stash, tokens (round 3) ---------- */
+  await ev(() => decklab.dispatch('workspace', '1'));
+  await wait(500);
+  const noRun = await ev(() => document.querySelectorAll('#deck .run, #deck .dot.on, #deck .running').length);
+  check('the Deck shows nothing about what runs', noRun === 0, String(noRun));
+  const tok = await ev(() => [...document.querySelectorAll('#deck .card.mtoken')].length);
+  check('modules are tokens by default', tok >= 3, String(tok));
+  await shot('80-deck-tokens');
+  // Super+Tab folds the focused window into the stash
+  const before = await ev(() => ({ f: decklab.S.wm.focus, n: decklab.stashList().length }));
+  await move(960, 500); await wait(150);
+  const focused = await ev(() => decklab.S.wm.focus);
+  await page.keyboard.press('Alt+Tab');
+  await wait(140);
+  await shot('81-folding');
+  await wait(700);
+  const st1 = await ev(id => ({ ws: decklab.S.wm.windows[id]?.ws, list: decklab.stashList(), card: !!document.querySelector(`#deck [data-key="stash:${id}"]`), vis: document.querySelector(`#deck [data-key="stash:${id}"]`)?.style.visibility, pocket: getComputedStyle(document.querySelector('#pocket')).display }), focused);
+  check('Super+Tab stashes the focused window', st1.ws === 'stash' && st1.list.includes(focused), JSON.stringify(st1));
+  check('its folded card lies in the pocket', st1.card && st1.vis !== 'hidden' && st1.pocket === 'block', JSON.stringify(st1));
+  await shot('82-stashed');
+  await liveChecks('stashed');
+  // a workspace switch keeps the stash
+  await ev(() => decklab.dispatch('workspace', '3'));
+  await wait(400);
+  const st2 = await ev(id => !!document.querySelector(`#deck [data-key="stash:${id}"]`), focused);
+  check('the stash persists across workspaces', st2);
+  // Super+Shift+Tab draws it here
+  await page.keyboard.press('Alt+Shift+Tab');
+  await wait(140);
+  await shot('83-unfolding');
+  await wait(700);
+  const st3 = await ev(id => ({ ws: decklab.S.wm.windows[id]?.ws, active: decklab.S.wm.active, focus: decklab.S.wm.focus }), focused);
+  check('Super+Shift+Tab draws it on the current workspace', st3.ws === st3.active && st3.focus === focused, JSON.stringify(st3));
+  await liveChecks('drawn');
+  // a brief Super+right click stashes the window under the cursor; a drag resizes
+  R = await rects();
+  let under = Object.keys(R)[0];
+  if (under) {
+    await move(...centre(R[under]));
+    await page.keyboard.down('Alt');
+    await page.mouse.down({ button: 'right' });
+    const dg = await ev(() => JSON.stringify(decklab.drag));
+    await page.mouse.up({ button: 'right' });
+    await page.keyboard.up('Alt');
+    await wait(700);
+    // the window that took the press is the top one under the cursor (a floating calc may sit over the tile)
+    const took = JSON.parse(dg || 'null')?.id;
+    const st4 = await ev(id => decklab.S.wm.windows[id]?.ws, took);
+    check('a brief Super+right click stashes the window under the cursor', took && st4 === 'stash', `${took}: ${st4} · ${dg}`);
+    under = took;
+    // clicking its folded card draws it back here
+    const fb = await boxOf(`#deck [data-key="stash:${under}"]`);
+    await page.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2);
+    await wait(700);
+    const st5 = await ev(id => ({ ws: decklab.S.wm.windows[id]?.ws, active: decklab.S.wm.active }), under);
+    check('clicking a folded card draws it here', st5.ws === st5.active, JSON.stringify(st5));
+  } else check('a window under the cursor', false);
+  // armed cards: join by default, launch when the card says so
+  const nApp = () => ev(() => Object.values(decklab.S.wm.windows).filter(w => w.app === 'files').length);
+  await ev(() => { decklab.dispatch('workspace', '5'); });
+  await wait(400);
+  const fc = await boxOf('#deck [data-key="files"]');
+  const n0 = await nApp();
+  await page.mouse.click(fc.x + fc.width / 2, fc.y + fc.height / 2); await wait(500);
+  const n1 = await nApp();
+  await page.mouse.click(fc.x + fc.width / 2, fc.y + fc.height / 2); await wait(500);
+  const n2 = await nApp();
+  check('an armed card in "join" launches once, then joins', n1 === Math.max(n0, 1) && n2 === n1, `${n0} → ${n1} → ${n2}`);
+  await ev(() => decklab.setArmMode('files', 'launch'));
+  await wait(200);
+  const fc2 = await boxOf('#deck [data-key="files"]');
+  await page.mouse.click(fc2.x + fc2.width / 2, fc2.y + fc2.height / 2); await wait(500);
+  const n3 = await nApp();
+  check('an armed card in "launch" opens a new instance', n3 === n2 + 1, `${n2} → ${n3}`);
+  await ev(() => decklab.setArmMode('files', 'join'));
+
+  /* ---------- context menu click-away: the hybrid sequence (J5) ---------- */
+  const cardA = await boxOf('#deck [data-key="files"]'), cardB = await boxOf('#deck [data-key="terminal"]');
+  const ctr = b => [b.x + b.width / 2, b.y + b.height / 2];
+  await page.mouse.click(...ctr(cardA), { button: 'right' }); await wait(350);
+  const sh1 = await ev(() => decklab.EXT.deck.kind === 'sheet' && decklab.EXT.deck.item?.key);
+  check('right click on a card opens its sheet', sh1 === 'files', String(sh1));
+  await shot('85-sheet');
+  await page.mouse.click(...ctr(cardB), { button: 'right' }); await wait(350);
+  const sh2 = await ev(() => decklab.EXT.deck.kind === 'sheet' && decklab.EXT.deck.item?.key);
+  check('right click on another card opens that card’s sheet at once', sh2 === 'terminal', String(sh2));
+  const w0 = await ev(() => Object.keys(decklab.S.wm.windows).length);
+  await page.mouse.click(...ctr(cardA)); await wait(400);
+  const sh3 = await ev(() => ({ k: decklab.EXT.deck.kind, n: Object.keys(decklab.S.wm.windows).length }));
+  check('a click on a card only closes the menu', sh3.k !== 'sheet' && sh3.n === w0, JSON.stringify(sh3));
+  await page.mouse.click(...ctr(cardA), { button: 'right' }); await wait(350);
+  const sess2 = await boxOf('#bar [data-bar="session"]:not([data-power])');
+  await page.mouse.click(sess2.x + sess2.width / 2, sess2.y + sess2.height / 2); await wait(400);
+  const sh4 = await ev(() => ({ deck: decklab.EXT.deck.kind, bar: decklab.EXT.bar.kind }));
+  check('a click on a Bar module only closes the menu', sh4.deck !== 'sheet' && !sh4.bar, JSON.stringify(sh4));
+  await page.mouse.click(...ctr(cardA), { button: 'right' }); await wait(350);
+  await page.keyboard.press('Escape'); await wait(300);
+  const sh5 = await ev(() => decklab.EXT.deck.kind);
+  check('Escape closes the menu from wherever the keyboard is', sh5 !== 'sheet', String(sh5));
+
+  /* ---------- a panel rises from its token, content held still (J6) ---------- */
+  const setTok = await boxOf('#deck [data-key="mod:settings"]');
+  await page.mouse.click(...ctr(setTok));
+  const pos = [];
+  for (let i = 0; i < 6; i++) { await wait(70); pos.push(await ev(() => { const e = decklab.EXT.deck, r = e.inner.getBoundingClientRect(), s = e.el.getBoundingClientRect(); return { x: r.left, y: r.top, sw: s.width, sh: s.height }; })); if (i === 1) await shot('86-panel-rising'); }
+  await wait(400);
+  pos.push(await ev(() => { const e = decklab.EXT.deck, r = e.inner.getBoundingClientRect(), s = e.el.getBoundingClientRect(); return { x: r.left, y: r.top, sw: s.width, sh: s.height }; }));
+  const last = pos[pos.length - 1];
+  const still = pos.every(p => Math.abs(p.x - last.x) < 1.5 && Math.abs(p.y - last.y) < 1.5);
+  const grew = pos[0].sw < last.sw * .6;
+  check('a panel rises narrow from its token, then widens', grew, pos.map(p => `${p.sw.toFixed(0)}×${p.sh.toFixed(0)}`).join(' '));
+  check('its content stays still while the edges reveal it', still, pos.map(p => `${p.x.toFixed(0)},${p.y.toFixed(0)}`).join(' '));
+  await shot('87-panel-open');
+  await liveChecks('panel open');
+  await ev(() => decklab.closeSurface('deck'));
+  await wait(500);
+
+  /* ---------- J10: cards armed on this screen only ---------- */
+  const probe = await ev(() => {
+    const cand = ['notes', 'mail', 'photos', 'calc'].find(id => id in decklab.APP && !decklab.isArmed(id));
+    return cand ? { id: cand, label: decklab.appName(decklab.APP[cand]) } : null;
+  });
+  check('an unarmed app exists to arm locally', !!probe, JSON.stringify(probe));
+  if (probe) {
+    await ev(it => decklab.openSurface('sheet', it), { kind: 'app', app: probe.id, label: probe.label });
+    await wait(500);
+    const clicked = await ev(() => {
+      const b = [...document.querySelectorAll('.sheet .row')].find(x => /cet écran|this screen/.test(x.textContent));
+      if (b) { b.click(); return true; }
+      return false;
+    });
+    await wait(500);
+    const st = await ev(id => ({
+      common: decklab.S.hand.includes(id),
+      local: (decklab.S.handLocal[decklab.S.screen] || []).includes(id),
+      viewIdx: decklab.handView().indexOf(id),
+      commonLen: decklab.S.hand.length,
+      card: !!document.querySelector(`#deck [data-key="${id}"]`),
+    }), probe.id);
+    check('the sheet arms the card on this screen only', clicked && !st.common && st.local && st.card, JSON.stringify(st));
+    check('the local card renders after the common hand', st.viewIdx >= st.commonLen, JSON.stringify(st));
+    await shot('86-hand-local');
+    await ev(it => decklab.openSurface('sheet', it), { kind: 'app', app: probe.id, label: probe.label });
+    await wait(500);
+    await ev(() => {
+      const b = [...document.querySelectorAll('.sheet .row')].find(x => /Désarmer|Disarm/.test(x.textContent));
+      if (b) b.click();
+    });
+    await wait(400);
+    const gone = await ev(id => !decklab.isArmed(id) && !(decklab.S.handLocal[decklab.S.screen] || []).includes(id), probe.id);
+    check('disarm removes the local card', gone, probe.id);
+    await liveChecks('hand-local');
+  }
+
+  /* ---------- close on grab: surfaces around a grabbed appcard ---------- */
+  // grabbed from the Deck strip: the open panel closes at the grab
+  await ev(() => decklab.openSurface('settings'));
+  await wait(600);
+  const cgStrip1 = await boxOf('#deck [data-key="files"]');
+  await page.mouse.move(...ctr(cgStrip1), { steps: 4 });
+  await page.mouse.down();
+  await page.mouse.move(cgStrip1.x + cgStrip1.width / 2, cgStrip1.y - 90, { steps: 8 }); // breakout: grabbed & held
+  await wait(500);
+  const cgK1 = await ev(() => decklab.EXT.deck.kind);
+  check('grabbing a Deck card closes the open panel', cgK1 !== 'settings', String(cgK1));
+  await page.keyboard.press('Escape'); await wait(300); await page.mouse.up();
+  // grabbed inside the AppStack: it stays open inside, closes on exit
+  await ev(() => decklab.openSurface('appstack'));
+  await wait(800);
+  const cgAcard = await boxOf('.acard');
+  await page.mouse.move(...ctr(cgAcard), { steps: 4 });
+  await page.mouse.down();
+  await wait(800); // hold grab: no movement, the pointer stays inside the panel
+  const cgK2 = await ev(() => decklab.EXT.deck.kind);
+  check('the AppStack stays open while its card is held inside', cgK2 === 'appstack', String(cgK2));
+  await move(960, 300, 10);
+  await wait(600);
+  const cgK3 = await ev(() => decklab.EXT.deck.kind);
+  check('leaving the AppStack bounds closes it', cgK3 !== 'appstack', String(cgK3));
+  await page.keyboard.press('Escape'); await wait(300); await page.mouse.up();
+  // option off: the panel stays open, as before
+  await ev(() => decklab.setP('closeOnGrab', false));
+  await ev(() => decklab.openSurface('settings'));
+  await wait(600);
+  const cgStrip2 = await boxOf('#deck [data-key="files"]');
+  await page.mouse.move(...ctr(cgStrip2), { steps: 4 });
+  await page.mouse.down();
+  await page.mouse.move(cgStrip2.x + cgStrip2.width / 2, cgStrip2.y - 90, { steps: 8 });
+  await wait(500);
+  const cgK4 = await ev(() => decklab.EXT.deck.kind);
+  check('with the option off, the panel stays open on grab', cgK4 === 'settings', String(cgK4));
+  await page.keyboard.press('Escape'); await wait(300); await page.mouse.up();
+  await ev(() => decklab.setP('closeOnGrab', true));
+  await ev(() => decklab.closeSurface('deck'));
+  await wait(500);
+  await liveChecks('close-on-grab');
+
+  /* ---------- the dispatchers, at random, keep every promise ---------- */
+  const fuzz = await ev(() => {
+    let seed = 99; const r = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    const D = [['killactive', ''], ['togglefloating', ''], ['pseudo', ''], ['pin', ''], ['centerwindow', ''], ['togglesplit', ''], ['swapsplit', ''],
+      ['resizeactive', '60 -30'], ['togglegroup', ''], ['changegroupactive', 'f'], ['moveoutofgroup', ''], ['moveintogroup', 'l'], ['moveintogroup', 'r'],
+      ['cyclenext', ''], ['focuscurrentorlast', ''], ['workspace', 'e+1'], ['workspace', 'previous'], ['workspace', '2'], ['movetoworkspace', '3'],
+      ['movetoworkspacesilent', '1'], ['togglespecialworkspace', ''], ['fullscreen', '1'], ['movefocus', 'l'], ['movefocus', 'd'], ['movewindow', 'r'],
+      ['layoutmsg', 'swapwithmaster'], ['layoutmsg', 'orientationnext']];
+    const apps = ['notes', 'mail', 'files', 'terminal', 'photos'];
+    const fails = [];
+    for (let i = 0; i < 400; i++) {
+      // at most 10 tiles a workspace: deeper, a dwindle tile is under a pixel (as in Hyprland)
+      const here = Object.values(decklab.S.wm.windows).filter(w => w.ws === decklab.S.wm.active && !w.floating).length;
+      if (r() < .25 && here < 10) decklab.launchApp(apps[Math.floor(r() * apps.length)]);
+      else if (here >= 10) decklab.dispatch('killactive', '');
+      else { const [d, a] = D[Math.floor(r() * D.length)]; decklab.dispatch(d, a); }
+      if (i % 50 === 25) decklab.setP('layout', decklab.P.layout === 'dwindle' ? 'master' : 'dwindle');
+      const bad = decklab.checks().filter(x => ['wm', 'focusVisible', 'keyboardNode'].includes(x.id) && !x.ok);
+      if (bad.length) {
+        const wm = decklab.S.wm, id = (bad[0].detail.match(/w\d+/) || [])[0], w = id && wm.windows[id];
+        const ws = w ? wm.ws[w.ws] : null;
+        fails.push(`${i}: ${bad.map(b => b.id + ' ' + b.detail).join(' | ')} · layout ${decklab.P.layout} · n ${Object.keys(wm.windows).length} · ${JSON.stringify({ w, order: ws?.order, nmaster: ws?.nmaster, orientation: ws?.orientation, fs: ws?.fullscreen })}`);
+        break;
+      }
+    }
+    decklab.setP('layout', 'dwindle');
+    return fails;
+  });
+  check('400 random dispatches keep the tiles, the focus and the keyboard valid', !fuzz.length, fuzz.join(' / '));
+  await wait(600);
+  await shot('80-after-fuzz');
+
+  const misses = await ev(() => decklab.misses());
+  check('no text without a translation (fr)', !misses.length, misses.join(', '));
+  await ev(() => decklab.setP('lang', 'en'));
+  await ev(() => decklab.openSurface('settings'));
+  await wait(400);
+  await shot('85-settings-en');
+  const misses2 = await ev(() => decklab.misses());
+  check('no text without a translation (en)', !misses2.length, misses2.join(', '));
+
+  check('no page errors', !errors.length, errors.slice(0, 5).join(' | '));
+  const failed = results.filter(r => !r.ok).length;
+  console.log(`\n${results.length - failed} / ${results.length} passed`);
+  await browser.close();
+  process.exit(failed ? 1 : 0);
+})();
