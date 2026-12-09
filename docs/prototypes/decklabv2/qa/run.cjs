@@ -24,7 +24,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript(() => localStorage.clear());
+  // clear once per run: a reload inside the run must find the saved layout
+  await page.addInitScript(() => { if (!sessionStorage.getItem('__qa')) { localStorage.clear(); sessionStorage.setItem('__qa', '1'); } });
   await page.goto(PAGE);
   await page.waitForTimeout(900);
   const box = await page.locator('#screen').boundingBox();
@@ -80,13 +81,24 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   await ev(() => decklab.closeSurface('bar'));
   await ev(() => decklab.setP('logoAnim', 'lid'));
   await wait(400);
-  // the power button fuses with the bottom corner
-  const pw = await boxOf('#bar [data-power]');
-  await page.mouse.click(pw.x + pw.width / 2, pw.y + pw.height / 2);
-  await wait(550);
-  const s2 = await ev(() => ({ flush: decklab.EXT.bar.flush, b: decklab.EXT.bar.rect.y + decklab.EXT.bar.rect.h, y1: 1080 - decklab.P.frame }));
-  check('power popover fused with the bottom corner', s2.flush === 1 && Math.abs(s2.b - s2.y1) < 1, JSON.stringify(s2));
-  await shot('13-power-bottom');
+  // exactly one session entry point; its menu still reaches poweroff
+  const sessButtons = await ev(() => [...document.querySelectorAll('#bar [data-bar="session"]')].map(b => !!b.dataset.power));
+  check('the Bar has one session button', sessButtons.length === 1, JSON.stringify(sessButtons));
+  const cube = await boxOf('#bar [data-bar="session"]');
+  await page.mouse.click(cube.x + cube.width / 2, cube.y + cube.height / 2);
+  await wait(650);
+  const s2 = await ev(() => ({
+    flush: decklab.EXT.bar.flush,
+    t: decklab.EXT.bar.rect ? decklab.EXT.bar.rect.y : null,
+    b: decklab.EXT.bar.rect ? decklab.EXT.bar.rect.y + decklab.EXT.bar.rect.h : null,
+    y0: decklab.P.frame,
+    y1: 1080 - decklab.P.frame,
+    rows: [...document.querySelectorAll('.surf[data-slot="bar"] .sheet .row')].map(r => r.dataset.sess),
+  }));
+  const fused = s2.flush !== 0 && s2.t != null && (Math.abs(s2.b - s2.y1) < 1 || Math.abs(s2.t - s2.y0) < 1);
+  check('the session menu fuses with a corner', fused, JSON.stringify(s2));
+  check('and still offers lock, logout, suspend, reboot, poweroff', ['lock', 'logout', 'suspend', 'reboot', 'poweroff'].every(k => s2.rows.includes(k)), JSON.stringify(s2.rows));
+  await shot('13-session-bottom');
   await ev(() => decklab.closeSurface('bar'));
   await move(900, 500);
   await wait(400);
@@ -486,6 +498,48 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   await wait(500);
   await liveChecks('close-on-grab');
 
+  /* ---------- super+drag a window: live reflow, right-click cancels ---------- */
+  await ev(() => decklab.dispatch('workspace', '3'));
+  await wait(400);
+  await ev(() => decklab.launchApp('files'));
+  await ev(() => decklab.launchApp('terminal'));
+  await ev(() => decklab.launchApp('code'));
+  await wait(900);
+  const dragState = await ev(() => {
+    const ids = Object.values(decklab.S.wm.windows).filter(w => w.ws === 3 && !w.floating).map(w => w.id);
+    const r = decklab.rects;
+    return { ids, order: JSON.stringify(decklab.S.wm.ws[3].order), rects: ids.map(id => r[id]).filter(Boolean) };
+  });
+  check('tiles on workspace 3 to drag', dragState.ids.length >= 2, JSON.stringify(dragState.ids));
+  if (dragState.ids.length >= 2) {
+    const a = dragState.rects[0], b = dragState.rects[2];
+    await page.keyboard.down('Alt');
+    await move(a.x + a.w / 2, a.y + a.h / 2, 4);
+    await page.mouse.down();
+    await move(b.x + b.w / 2, b.y + b.h / 2, 12);
+    await wait(350);
+    const during = await ev(([id, px, py]) => {
+      const r = decklab.rects[id];
+      return {
+        order: JSON.stringify(decklab.S.wm.ws[3].order),
+        drag: !!decklab.drag,
+        follows: r ? Math.abs(r.x + r.w / 2 - px) < 60 && Math.abs(r.y + r.h / 2 - py) < 60 : false,
+        hint: !!(decklab.drag && decklab.drag.hint),
+      };
+    }, [dragState.ids[0], b.x + b.w / 2, b.y + b.h / 2]);
+    check('the mosaic reflows live under the cursor', during.order !== dragState.order, `${dragState.order} -> ${during.order}`);
+    check('the dragged window follows the pointer', during.follows && during.drag, JSON.stringify(during));
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.up({ button: 'right' });
+    await wait(400);
+    const after = await ev(() => ({ order: JSON.stringify(decklab.S.wm.ws[3].order), drag: !!decklab.drag }));
+    check('a right click cancels the move and restores the layout', !after.drag && after.order === dragState.order, JSON.stringify({ after, before: dragState.order }));
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await wait(400);
+    await liveChecks('drag-cancel');
+  }
+
   /* ---------- the dispatchers, at random, keep every promise ---------- */
   const fuzz = await ev(() => {
     let seed = 99; const r = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
@@ -517,6 +571,14 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   check('400 random dispatches keep the tiles, the focus and the keyboard valid', !fuzz.length, fuzz.join(' / '));
   await wait(600);
   await shot('80-after-fuzz');
+
+  /* ---------- the layout memory survives a reload ---------- */
+  await wait(900); // the debounced save
+  const beforeReload = await ev(() => ({ order: JSON.stringify(decklab.S.wm.ws[3].order || []), n: Object.keys(decklab.S.wm.windows).length, active: decklab.S.wm.active }));
+  await page.reload();
+  await page.waitForTimeout(1400);
+  const afterReload = await ev(() => ({ order: JSON.stringify(decklab.S.wm.ws[3].order || []), n: Object.keys(decklab.S.wm.windows).length, active: decklab.S.wm.active }));
+  check('every workspace keeps its layout across a reload', afterReload.order === beforeReload.order && afterReload.n === beforeReload.n && afterReload.active === beforeReload.active, JSON.stringify({ beforeReload, afterReload }));
 
   const misses = await ev(() => decklab.misses());
   check('no text without a translation (fr)', !misses.length, misses.join(', '));

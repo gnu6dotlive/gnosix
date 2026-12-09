@@ -400,6 +400,77 @@ export function moveToWorkspace(wm, id, wsId, follow = false, hint = null) {
 }
 
 // Re-tile a window at a drop point (Super+drag, or a running card dropped).
+// ---- layout memory ---------------------------------------------------------
+// The lab remembers each workspace's layout: the tiling structure, the
+// floating rects, which window sits where. Saved debounced by the page, read
+// back on load. A stored layout is data, never authority: an unknown version
+// or an empty window set is refused, and the seed takes over.
+
+const LAYOUT_VERSION = 1;
+
+export function exportLayout(wm) {
+  const ws = {};
+  for (const [k, s] of Object.entries(wm.ws)) {
+    ws[k] = {
+      tree: s.tree, order: s.order, floating: s.floating, fullscreen: s.fullscreen,
+      fsMode: s.fsMode, mfact: s.mfact, nmaster: s.nmaster, orientation: s.orientation,
+      lastFocus: s.lastFocus,
+    };
+  }
+  const windows = {};
+  for (const [id, w] of Object.entries(wm.windows)) {
+    windows[id] = {
+      id: w.id, app: w.app, title: w.title, ws: w.ws, floating: !!w.floating,
+      pinned: !!w.pinned, float: w.float || null, pseudo: w.pseudo || null, group: w.group || null,
+    };
+  }
+  return { v: LAYOUT_VERSION, active: wm.active, previous: wm.previous, special: wm.special, focus: wm.focus, ws, groups: wm.groups, windows };
+}
+
+export function importLayout(wm, data) {
+  if (!data || data.v !== LAYOUT_VERSION) return false;
+  const windows = data.windows || {};
+  const ids = Object.keys(windows);
+  if (!ids.length) return false;
+  wm.windows = {};
+  for (const id of ids) wm.windows[id] = { ...windows[id] };
+  wm.groups = JSON.parse(JSON.stringify(data.groups || {}));
+  wm.ws = {};
+  for (const [k, s] of Object.entries(data.ws || {})) {
+    wm.ws[k] = { tree: null, order: [], floating: [], fullscreen: null, fsMode: 0, mfact: null, nmaster: 1, orientation: null, lastFocus: null, ...JSON.parse(JSON.stringify(s)) };
+  }
+  // every window needs its workspace, and every slot its window
+  for (const id of ids) {
+    const w = wm.windows[id];
+    if (!wm.ws[w.ws]) wm.ws[w.ws] = { tree: null, order: [], floating: [], fullscreen: null, fsMode: 0, mfact: null, nmaster: 1, orientation: null, lastFocus: null };
+    const s = wm.ws[w.ws];
+    if (w.group) continue;
+    if (w.floating) { if (!s.floating.includes(id)) s.floating.push(id); }
+    else if (!s.order.includes(id)) s.order.push(id);
+  }
+  for (const [gid, g] of Object.entries(wm.groups)) {
+    g.members = g.members.filter(id => wm.windows[id]);
+    if (!g.members.length) delete wm.groups[gid];
+    else if (g.active >= g.members.length) g.active = g.members.length - 1;
+  }
+  // a slot is a window or a group: keeping only window ids would drop the
+  // tabs of a grouped window and silently ungroup it on reload
+  for (const [k, s] of Object.entries(wm.ws)) {
+    s.order = s.order.filter(id => wm.windows[id] || wm.groups[id]);
+    s.floating = s.floating.filter(id => wm.windows[id] || wm.groups[id]);
+    if (s.fullscreen && !wm.windows[s.fullscreen] && !wm.groups[s.fullscreen]) s.fullscreen = null;
+  }
+  wm.active = data.active || 1;
+  wm.previous = data.previous || wm.active;
+  wm.special = !!data.special;
+  wm.focus = wm.windows[data.focus] ? data.focus : ids[0];
+  // keep the id counter ahead of the restored ids
+  let max = 0;
+  for (const id of ids) { const n = parseInt(String(id).slice(1), 10); if (n > max) max = n; }
+  resetIds(max + 1);
+  return true;
+}
+
 export function moveWindowTo(wm, id, wsId, hint) {
   const w = wm.windows[id];
   if (!w) return;
@@ -408,6 +479,29 @@ export function moveWindowTo(wm, id, wsId, hint) {
   w.ws = wsId; w.floating = false; w.pinned = false;
   attach(wm, id, hint);
   focusWindow(wm, id);
+}
+
+// A live move edits the workspace as the pointer travels (the neighbours
+// reflow around the target). The snapshot taken when the grab starts is the
+// cancel path: restoring it puts every window back, exactly.
+export function snapshotLayout(wm, wsId) {
+  return JSON.stringify({
+    ws: wm.ws[wsId],
+    floats: Object.fromEntries(Object.entries(wm.windows).map(([id, w]) => [id, w.float || null])),
+  });
+}
+
+export function restoreLayout(wm, wsId, snap) {
+  let data;
+  try { data = JSON.parse(snap); } catch (e) { return false; }
+  if (!data || !data.ws) return false;
+  wm.ws[wsId] = JSON.parse(JSON.stringify(data.ws));
+  for (const [id, f] of Object.entries(data.floats || {})) {
+    const w = wm.windows[id];
+    if (w) w.float = f ? { ...f } : null;
+  }
+  if (wm.focus && !wm.windows[wm.focus]) wm.focus = data.ws.lastFocus || null;
+  return true;
 }
 
 export function toggleFloating(wm, id, area) {

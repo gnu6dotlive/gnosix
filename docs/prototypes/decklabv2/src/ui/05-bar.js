@@ -62,7 +62,6 @@ function renderBar() {
     ${tray.map(a => `<button data-bar="tray" data-app="${a}" ${f('tray:' + a)} title="${esc(appName(APP[a]))}">${ico(APP[a].icon, 18)}</button>`).join('')}
     <button data-bar="status" ${f('status')}><span class="stat">${ico(S.wifi ? 'wifi' : 'wifi-off', 17)}${ico(S.bt ? 'bluetooth' : 'bluetooth-off', 17)}${ico(vol, 17)}${ico('battery-3', 17)}</span></button>
     <button data-bar="notifs" ${f('notifs')} title="${esc(t('bar.notifs'))}">${ico(S.dnd ? 'bell-off' : 'bell', 18)}${S.notifications.length ? `<b class="nb">${S.notifications.length}</b>` : ''}</button>
-    <button data-bar="session" data-power="1" ${f('power')} title="${esc(t('bar.power'))}">${ico('power', 18, 'var(--error)')}</button>
     ${S.mic ? `<span class="micdot" title="${esc(t('mod.mic'))}"></span>` : ''}`;
   b.querySelectorAll('[data-bar]').forEach(el => {
     el.addEventListener('click', ev => barModuleClick(el, ev));

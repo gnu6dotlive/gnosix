@@ -505,6 +505,20 @@ Décisions opérateur : cartes locales **à la suite** de la main commune ; arme
 - **États** : `:active` sur `.row`/`.btn`/`.ib` ; `:focus-visible` générique, supprimé sur `[data-fk]` (l’anneau `.kfocus` du système de focus clavier y garde la main, pas de double anneau).
 - **Vérification** : `node --test tests/` 77/77 (dont `hand.test.js`) ; QA 75/75 (dont J10 et les trois cas closeOnGrab). Faux départs QA corrigés en route : section J10 déplacée avant le fuzz (voir `reach` ci-dessous), unités `boxOf` (`width`/`height`), collision de noms dans le harnais.
 
+## Tour 5 — trois défauts des captures, le déplacement live, la mémoire de layout (2026-12-09)
+
+Retour opérateur (captures) : fiche coupée, cache étrange, deux boutons de session dans la Bar ; et demande de fond : *le gestionnaire de fenêtre doit réagir en direct entre Hyprland et l'aperçu, avec mémoire de layout ; clic droit annule le déplacement, l'overlay suit le curseur comme une vraie fenêtre*.
+
+Décisions opérateur : reflet réel + reflow live ; mémoire **persistante par espace** ; clic droit annule sur **toutes** les fenêtres.
+
+- **Bar** : le second bouton de session (l'icône power séparée) est retiré. Il reste un seul point d'entrée, le cube ; son menu offre toujours verrouiller / déconnexion / veille / redémarrer / éteindre.
+- **Fiche coupée** : les surfaces n'ont pas de fond propre (le matériau est derrière) et les cartes du jeu dépassent de ~19 px au-dessus de la bande. La fiche les laissait donc voir à travers sa dernière ligne. `placeSurface` reçoit maintenant le sommet réel des cartes (`deckClear`) et décale la surface au-dessus : écart mesuré 4 px, toutes les lignes dans la boîte.
+- **Cache** : les fenêtres rangées étaient rendues en **chips de 38×20 px** (`itemSize` leur donnait la taille d'un jeton). Elles sont désormais des cartes de la taille d'une carte, dos avec l'icône de l'app et le pli, à demi enfoncées sous la lèvre. Piège CSS corrigé au passage : `padding-top:16%` se résout contre la largeur du conteneur (1208 px) et donnait une carte de 195 px de haut.
+- **Déplacement live** : `dropHint` calculait déjà la cible avec la fonction qui commite ; le déplacement l'applique maintenant **en direct** dès que la cible change (`moveWindowTo`), donc la mosaïque se réorganise pendant le survol, la fenêtre suivant le curseur. Un seul modèle : l'aperçu est la cible calculée, pas un décor.
+- **Clic droit / Échap annulent** le déplacement, tuilées comme flottantes : `snapshotLayout` fige l'espace au grab (tiling, flottantes, rectangles), `restoreLayout` le remet à l'identique. Le clic droit est capté sur `contextmenu` (un second `pointerdown` n'est pas fiable sous Chromium pendant qu'un bouton est tenu).
+- **Mémoire de layout** : `exportLayout` / `importLayout` (version 1) sérialisent espaces, groupes et fenêtres ; la page l'écrit au plus deux fois par seconde et le relit au chargement. Un layout d'une autre version, ou vide, est refusé (le seed reprend). Les onglets de groupe sont préservés : un slot est une fenêtre **ou** un groupe (bug attrapé par la QA au rechargement).
+- **Vérification** : `node --test tests/` 82/82 (dont snapshot/restore, aller-retour export/import, groupe, snapshot corrompu) ; QA 83/83, dont reflow live mesuré, fenêtre sous le curseur, clic droit qui restaure, et layout identique après rechargement.
+
 ### Reste ouvert
 
 - J10 réel multi-écrans : le modèle est en place (lab mono-écran) ; un jeu par écran affichant la main commune reste à construire quand le lab simulera plusieurs écrans.

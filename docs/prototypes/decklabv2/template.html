@@ -134,10 +134,10 @@ button{cursor:pointer}
 #pocket.hot{background:color-mix(in srgb,var(--primary) 16%,rgba(0,0,0,.3));box-shadow:inset var(--sx,0) var(--sy,-6px) 12px rgba(0,0,0,.6),inset 0 0 0 1.5px color-mix(in srgb,var(--primary) 55%,transparent)}
 #pocketLip{position:absolute;display:none;z-index:3;border-radius:6px;background:var(--mat,rgba(30,30,36,.82));backdrop-filter:blur(var(--matBlur,14px));box-shadow:var(--lx,0) var(--ly,-1px) 0 rgba(255,255,255,.10)}
 .pocket-empty{position:absolute;left:0;top:0;border-radius:8px;border:1.5px dashed color-mix(in srgb,var(--primary) 45%,transparent)}
-.card.folded{border-radius:6px;background:linear-gradient(180deg,#30303a,#24242b);border:1px solid rgba(255,255,255,.12);box-shadow:0 2px 5px rgba(0,0,0,.4);display:flex;align-items:flex-start;gap:5px;padding:5px 6px;overflow:hidden;color:var(--sink)}
-.card.folded::after{content:"";position:absolute;left:6px;right:6px;top:50%;border-top:1px solid rgba(255,255,255,.08)}
+.card.folded{border-radius:8px;background:linear-gradient(180deg,#30303a,#24242b);border:1px solid rgba(255,255,255,.12);box-shadow:0 2px 5px rgba(0,0,0,.4);display:grid;place-items:center;overflow:hidden;color:var(--sink)}
+.card.folded::after{content:"";position:absolute;left:5px;right:5px;top:52%;border-top:1px solid rgba(255,255,255,.16)}
 .card.folded.dark{background:linear-gradient(180deg,#2a2a31,#1f1f25)}
-.card.folded .ft{font:500 10px/14px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
+.card.folded .fb{opacity:.92;display:block;transform:translateY(-16%)}
 /* module tokens: a coin in the material, with a ring that tells open / recording */
 .card.mtoken{border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#34343d,#25252c);border:1px solid rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 2px 5px rgba(0,0,0,.35);color:var(--sink)}
 .card.mtoken.dark{background:radial-gradient(circle at 50% 35%,#2c2c33,#1d1d22)}

@@ -5,6 +5,8 @@ let drag = null;   // Super+drag on a window: { kind: 'win-move' | 'win-resize',
 function onPointerDown(ev) {
   const [x, y] = evPoint(ev);
   pointer = [x, y];
+  // right-click during a move cancels it, whatever is under the pointer
+  if (drag && drag.kind === 'win-move' && ev.button === 2) { ev.preventDefault(); cancelWinDrag(); return; }
   if (policyPress(ev.target, ev)) return;
   if (S.locked) return;
   // inside a surface or the Bar: their own buttons handle it
@@ -38,7 +40,7 @@ function onPointerDown(ev) {
     ev.preventDefault();
     const w = S.wm.windows[wid], r = drawnRects[wid];
     focusWin(wid);
-    if (ev.button === 0) drag = { kind: 'win-move', id: wid, gx: (x - r.x) / r.w, gy: (y - r.y) / r.h, rw: r.w, rh: r.h, floating: w.floating, ox: w.float?.x, oy: w.float?.y, x0: x, y0: y };
+    if (ev.button === 0) drag = { kind: 'win-move', id: wid, gx: (x - r.x) / r.w, gy: (y - r.y) / r.h, rw: r.w, rh: r.h, floating: w.floating, ox: w.float?.x, oy: w.float?.y, x0: x, y0: y, snap: snapshotLayout(S.wm, w.ws), hintKey: null };
     // Super+right: a brief click (under the drag threshold) folds the window into
     // the stash (bindc); a drag past the threshold resizes (bindm). Decision J9.
     else if (ev.button === 2) drag = { kind: 'win-resize', id: wid, lx: x, ly: y, x0: x, y0: y, super: true, moved: false };
@@ -133,9 +135,15 @@ function dragMove(x, y) {
   if (drag.kind === 'win-move') {
     const f = lastFrame;
     drag.overPocket = !!(f && hitDeck(f.g, f.L, f.prof, x, y).inPocket);
-    if (drag.overPocket) { drag.hint = null; return; }
-    if (w.floating) { w.float.x = drag.ox + (x - drag.x0); w.float.y = drag.oy + (y - drag.y0); drag.hint = null; }
-    else drag.hint = dropHint(S.wm, w.ws, winArea(), x, y, drag.id, P.groupBar + P.borderSize);
+    if (drag.overPocket) { drag.hint = null; drag.hintKey = null; return; }
+    if (w.floating) { w.float.x = drag.ox + (x - drag.x0); w.float.y = drag.oy + (y - drag.y0); drag.hint = null; drag.hintKey = null; }
+    else {
+      drag.hint = dropHint(S.wm, w.ws, winArea(), x, y, drag.id, P.groupBar + P.borderSize);
+      // live reflow: commit the move as the target changes, so the neighbours
+      // reflow around the slot while the window itself follows the cursor
+      const key = drag.hint ? JSON.stringify(drag.hint.hint) : null;
+      if (key && key !== drag.hintKey) { drag.hintKey = key; moveWindowTo(S.wm, drag.id, w.ws, drag.hint.hint); }
+    }
   } else {
     if (drag.super && !drag.moved) {
       if (Math.hypot(x - drag.x0, y - drag.y0) < P.slop) return;
@@ -157,10 +165,21 @@ function dragEnd() {
   const w = S.wm.windows[drag.id];
   if (w && (drag.overPocket || (drag.kind === 'win-resize' && drag.super && !drag.moved))) { const id = drag.id; drag = null; stashWin(id); return; }
   if (w && drag.kind === 'win-move' && !w.floating && drag.hint) {
-    moveWindowTo(S.wm, drag.id, w.ws, drag.hint.hint);
+    // the live reflow already applies the target; commit only if it did not
+    if (!drag.hintKey) moveWindowTo(S.wm, drag.id, w.ws, drag.hint.hint);
     recordLanding('super-drag', drag.hint.rect, drag.id, w.ws);
   }
   drag = null;
+}
+
+// Right-click (or Escape) during a move: every window goes back where it was,
+// from the snapshot taken at the grab.
+function cancelWinDrag() {
+  if (!drag || drag.kind !== 'win-move') return false;
+  const w = S.wm.windows[drag.id];
+  if (w && drag.snap) restoreLayout(S.wm, w.ws, drag.snap);
+  drag = null;
+  return true;
 }
 
 function setLatch(on) { S.superLatch = on; $('#superBtn').classList.toggle('on', on); }
@@ -170,6 +189,8 @@ function onKeyDown(ev) {
   if (S.locked) { if (ev.key === 'Enter') { S.locked = false; renderLock(); } return; }
   if (keyboardGestureKey(ev)) return;
   if (ev.key === 'Escape' && gesture) { cancelGesture(); return; }
+  // Escape also cancels a window move, from the same snapshot as the right click
+  if (ev.key === 'Escape' && drag) { if (cancelWinDrag()) { ev.preventDefault(); return; } }
   // Escape closes a context menu from wherever the keyboard is, and gives it back (J5)
   if (ev.key === 'Escape' && EXT.deck.kind === 'sheet') { ev.preventDefault(); closeSheet(true); return; }
   const key = keyName(ev), mods = modsFromEvent(ev);

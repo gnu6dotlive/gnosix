@@ -109,3 +109,70 @@ test('resize moves the nearest divider; directions find neighbours', () => {
   const r2 = W.layoutWorkspace(wm, 1, AREA);
   assert.equal(W.windowInDirection(r2, a, 'd'), b);
 });
+
+// A live move edits the workspace; the grab snapshot restores it exactly.
+test('snapshotLayout / restoreLayout put the tiling back', () => {
+  W.resetIds();
+  const wm = W.createWM({ layout: 'dwindle' });
+  for (const app of ['files', 'terminal', 'code']) W.openWindow(wm, app);
+  W.layoutWorkspace(wm, 1, AREA);
+  const ids = W.tiledIds(wm, 1);
+  const before = JSON.stringify(wm.ws[1].order);
+  const snap = W.snapshotLayout(wm, 1);
+  W.moveWindowTo(wm, ids[0], 1, { kind: 'swap', a: ids[2] });
+  W.layoutWorkspace(wm, 1, AREA);
+  const moved = JSON.stringify(wm.ws[1].order);
+  assert.notEqual(moved, before, 'the live move changed the order');
+  assert.ok(W.restoreLayout(wm, 1, snap));
+  assert.equal(JSON.stringify(wm.ws[1].order), before, 'restore is exact');
+});
+
+test('a corrupt snapshot is refused, not applied', () => {
+  W.resetIds();
+  const wm = W.createWM();
+  W.openWindow(wm, 'files');
+  const before = JSON.stringify(wm.ws[1].order);
+  assert.equal(W.restoreLayout(wm, 1, '{not json'), false);
+  assert.equal(JSON.stringify(wm.ws[1].order), before);
+});
+
+// Layout memory: what a reload must bring back.
+test('exportLayout / importLayout round-trip keeps every workspace', () => {
+  W.resetIds();
+  const wm = W.createWM({ layout: 'dwindle' });
+  for (const app of ['files', 'terminal', 'code']) W.openWindow(wm, app);
+  W.openWindow(wm, 'spotify', { ws: 2 });
+  W.openWindow(wm, 'discord', { ws: 2, floating: true });
+  W.layoutWorkspace(wm, 1, AREA);
+  const snap = W.exportLayout(wm);
+  const text = JSON.stringify(snap);
+
+  W.resetIds();
+  const back = W.createWM({ layout: 'dwindle' });
+  assert.equal(W.importLayout(back, JSON.parse(text)), true);
+  assert.equal(JSON.stringify(W.exportLayout(back)), text);
+});
+
+test('a stored layout of another version, or empty, is refused', () => {
+  W.resetIds();
+  const wm = W.createWM();
+  W.openWindow(wm, 'files');
+  assert.equal(W.importLayout(wm, { v: 999, windows: { w1: { id: 'w1', app: 'files', ws: 1 } } }), false);
+  assert.equal(W.importLayout(wm, { v: 1, windows: {} }), false);
+  assert.equal(wm.windows.w1.app, 'files');
+});
+
+test('a grouped window keeps its tab across the round-trip', () => {
+  W.resetIds();
+  const wm = W.createWM({ layout: 'dwindle' });
+  const a = W.openWindow(wm, 'files');
+  const b = W.openWindow(wm, 'terminal');
+  W.toggleGroup(wm, b);
+  W.layoutWorkspace(wm, 1, AREA);
+  const text = JSON.stringify(W.exportLayout(wm));
+  W.resetIds();
+  const back = W.createWM({ layout: 'dwindle' });
+  assert.equal(W.importLayout(back, JSON.parse(text)), true);
+  assert.equal(JSON.stringify(W.exportLayout(back)), text);
+  assert.ok(Object.keys(back.groups).length >= 1, 'the group survived');
+});

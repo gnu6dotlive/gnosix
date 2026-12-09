@@ -1,6 +1,6 @@
 /* ---------- the frame loop ---------- */
 
-let lastFrame = null, lastT = now(), clipStr = '';
+let lastFrame = null, lastT = now(), clipStr = '', lastLayoutSave = 0;
 
 function deckCentreFor(e, g, L) {
   const kind = e.kind || e.closing, half = (e.target?.span || 0) / 2;
@@ -37,6 +37,8 @@ function frame() {
   renderBar();
   logoFrame(dt);
   gestureTick();
+  // layout memory: persist a changed arrangement at most twice a second
+  if (t0 - lastLayoutSave > 500) { lastLayoutSave = t0; layoutMemoryTick(); }
 
   // hover over the Deck: wave, name tab, hiding
   let h = null;
@@ -115,7 +117,9 @@ function frame() {
     $('#edgePath').setAttribute('d', holeOutline(pts));
   }
   placeDeck(g, L, dt);
-  placeSurface('deck', g.F, prof.blocks.find(b => b.slot === 'deck'), g.de);
+  // the cards' exposed tops: a Deck surface must sit above them
+  const deckClear = Math.max(0, ...L.cards.filter(c => c.it.kind !== 'sep' && c.it.kind !== 'gap').map(c => c.v + c.b)) + P.margin;
+  placeSurface('deck', g.F, prof.blocks.find(b => b.slot === 'deck'), g.de, deckClear);
   placeSurface('discard', g.F, prof.blocks.find(b => b.slot === 'discard'), g.de);
   placeSurface('bar', g.BF, barProf ? barProf.blocks[0] : null, P.barEdge);
   heldFrame(dt);

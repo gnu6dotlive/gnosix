@@ -19,10 +19,30 @@ function seedDesktop() {
   S.notifications.push({ id: ++toastSeq, app: 'discord', title: '#gnosix', body: t('seed.notif1'), icon: 'brand-discord', at: new Date() });
 }
 
+/* ---------- layout memory: each workspace keeps its arrangement ---------- */
+
+const LAYOUT_KEY = 'decklabv2.layout';
+let layoutSig = '';
+
+function restoreLayoutMemory() {
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    if (!raw) return false;
+    return importLayout(S.wm, JSON.parse(raw));
+  } catch (e) { return false; }
+}
+function layoutMemoryTick() {
+  const s = JSON.stringify(exportLayout(S.wm));
+  if (s === layoutSig) return;
+  layoutSig = s;
+  try { localStorage.setItem(LAYOUT_KEY, s); } catch (e) {}
+}
+
 function init() {
   document.documentElement.lang = P.lang;
   for (const slot of ['deck', 'discard', 'bar']) { EXT[slot] = new Ext(slot); $('#surfaces').appendChild(EXT[slot].el); }
   seedDesktop();
+  restoreLayoutMemory();
   renderStatic();
   renderInspector();
   const screen = $('#screen');
@@ -32,7 +52,7 @@ function init() {
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
   screen.addEventListener('pointerleave', () => { if (!gesture && !drag) pointer = null; });
-  screen.addEventListener('contextmenu', ev => ev.preventDefault());
+  screen.addEventListener('contextmenu', ev => { ev.preventDefault(); if (drag && drag.kind === 'win-move') cancelWinDrag(); });
   document.addEventListener('keydown', ev => {
     const before = S.focus.keyboard;
     onKeyDown(ev);
@@ -43,6 +63,6 @@ function init() {
   fit();
   setInterval(renderBarSoon, 15000);
   requestAnimationFrame(frame);
-  window.decklab = { S, P, EXT, APP, appName, get gesture() { return gesture; }, runAction, setP, dispatch, launchApp, openSurface, closeSurface, checks: () => runChecks(), misses: () => [...I18N_MISS], get focus() { return S.focus; }, get drag() { return drag; }, stashWin, drawFolded, stashList: () => stashList(S.wm), STASH, arm, disarm, armLocal, isArmed, handView, setArmMode, foldFlying };
+  window.decklab = { S, P, EXT, APP, appName, get rects() { return drawnRects; }, get gesture() { return gesture; }, runAction, setP, dispatch, launchApp, openSurface, closeSurface, checks: () => runChecks(), misses: () => [...I18N_MISS], get focus() { return S.focus; }, get drag() { return drag; }, stashWin, drawFolded, stashList: () => stashList(S.wm), STASH, arm, disarm, armLocal, isArmed, handView, setArmMode, foldFlying };
 }
 init();

@@ -82,7 +82,7 @@ function itemSize(it, g) {
   const k = it.kind === 'gap' || it.kind === 'token' ? (it.of?.kind || 'app') : it.kind;
   if (k === 'sep') return [SEP, 30];
   if (k === 'module') return (it.form || it.of?.form) === 'cards' ? [ts, ns] : [tok, tok];
-  if (k === 'folded' || k === 'pocket') return [Math.round(ns * .9), Math.round(ts * .64)];
+  if (k === 'folded' || k === 'pocket') return [ts, ns]; // a folded card reads as a card, sunk in the pocket (J3/J8)
   return [ts, ns];
 }
 // The room between two neighbours: folded instances of one app stack, module
@@ -233,9 +233,10 @@ function cardHTML(it, dims, extra = '') {
     return `<div class="card token" ${box}><span class="coin-t">${ico(icon, Math.round(Math.min(cw, ch) * .42), 'currentColor', 1.8)}</span></div>`;
   }
   if (it.kind === 'folded') {
-    // a folded window: the card's back, lying in the pocket, with its app and title
-    const a = APP[it.app], w = S.wm.windows[it.win];
-    return `<div class="card folded ${dark ? 'dark' : ''}" ${box}><span class="fic">${ico(a.icon, 14, a.color, 2)}</span><span class="ft">${esc((w?.title || appName(a)).split(' — ')[0])}</span></div>`;
+    // a folded window is a card: its back, creased at the middle, the app's
+    // icon above the crease; the pocket lip hides the lower part (J3/J8)
+    const a = APP[it.app];
+    return `<div class="card folded ${dark ? 'dark' : ''}" ${box}><span class="fb">${ico(a.icon, Math.round(Math.min(cw, ch) * .4), a.color, 1.8)}</span></div>`;
   }
   if (it.kind === 'module' && it.form !== 'cards') {
     return `<div class="card mtoken ${dark ? 'dark' : ''}" ${box}><span class="mt-ring"></span>${ico(it.icon, Math.round(cw * .44), 'currentColor', 2)}</div>`;

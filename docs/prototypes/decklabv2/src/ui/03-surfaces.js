@@ -292,11 +292,17 @@ function surfaceBlock(slot, centre) {
   const isTab = kind === 'tab';
   return { slot, c: e.c.v, a: e.c.v - span / 2, b: e.c.v + span / 2, ext: e.ext.v, rc: isTab ? 9 : kind === 'osd' ? 18 : 18, rf: Math.min(P.shoulder, isTab ? 14 : 18) };
 }
-function placeSurface(slot, F, blk, edge) {
+function placeSurface(slot, F, blk, edge, minTop = 0) {
   const e = EXT[slot];
   if (!blk) { e.el.style.display = 'none'; if (!e.kind && e.ext.v < .5) e.closing = null; return; }
-  const b0 = blk.top - blk.ext;
-  const [x1, y1] = toScreen(F, blk.a, b0), [x2, y2] = toScreen(F, blk.b, blk.top);
+  // The Deck's cards stand half out of its material: a surface that grew
+  // from the Deck must clear them (minTop), or the transparent sheet shows
+  // the cards through its last row.
+  const inner = blk.top - blk.ext;
+  const shift = Math.max(0, minTop - inner);
+  const b0 = inner + shift;
+  const outer = blk.top + shift;
+  const [x1, y1] = toScreen(F, blk.a, b0), [x2, y2] = toScreen(F, blk.b, outer);
   const left = Math.min(x1, x2), top = Math.min(y1, y2), w = Math.abs(x2 - x1), h = Math.abs(y2 - y1);
   Object.assign(e.el.style, { display: 'block', left: left + 'px', top: top + 'px', width: w + 'px', height: h + 'px' });
   const T = e.target, vertical = edge === 'left' || edge === 'right';
