@@ -5,6 +5,7 @@
 // would be a topology transaction every frame).
 import { icon } from '../icons.js';
 import { blockContributor } from '../topology/profile.js';
+import { getLang } from './i18n.js';
 
 export const ENVELOPE_TABS = [
   ['session', 'Session', () => icon('cube')],
@@ -34,15 +35,16 @@ export function envelopeHTML(env, { wm, scene, output, prefs }) {
       return btn(id('ws' + n), label, icon('layout-grid'), `data-action="ws.${n}" aria-pressed="${out.ws.active === n}"`);
     }).join('');
   } else if (env.tab === 'clock') {
-    const d = new Date(), y = d.getFullYear(), m = d.getMonth();
+    const d = new Date(), y = d.getFullYear(), m = d.getMonth(), loc = getLang() === 'en' ? 'en-GB' : 'fr-FR';
+    const dow = getLang() === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
     const first = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
     const cells = [];
     for (let i = 0; i < first; i++) cells.push('<span role="gridcell"></span>');
     for (let k = 1; k <= days; k++) cells.push(`<span role="gridcell"${k === d.getDate() ? ' aria-current="date" class="today"' : ''}>${k}</span>`);
     const rows = [];
     for (let i = 0; i < cells.length; i += 7) rows.push(`<div role="row">${cells.slice(i, i + 7).join('')}</div>`);
-    body = `<p class="date">${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-      <div class="cal" role="grid" aria-label="${d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}"><div role="row" class="dow">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span role="columnheader">${x}</span>`).join('')}</div>${rows.join('')}</div>`;
+    body = `<p class="date">${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      <div class="cal" role="grid" aria-label="${d.toLocaleDateString(loc, { month: 'long', year: 'numeric' })}"><div role="row" class="dow">${dow.map(x => `<span role="columnheader">${x}</span>`).join('')}</div>${rows.join('')}</div>`;
   } else if (env.tab === 'status') {
     const st = scene.entities[`mod.${output}.status`]?.state || {};
     const sw = (k, label, on, ic) => `<button type="button" class="eb sw" role="switch" aria-checked="${!!on}" data-entity="${id(k)}" data-action="status.${k}" tabindex="-1">${ic}<span>${label}</span><i aria-hidden="true"></i></button>`;

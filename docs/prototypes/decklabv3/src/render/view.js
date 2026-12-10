@@ -17,6 +17,7 @@ import { createFlights } from './flights.js';
 import { drawnRect } from '../motion/motion.js';
 import { stashList } from '../wm/wm.js';
 import { settingsHTML, pageHTML, PAGES } from './settings.js';
+import { getLang, tr } from './i18n.js';
 
 export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10, panelPad: 14, panelGap: 16 };
 // A card's sheet: its actions (the labels are the menu items' names).
@@ -25,7 +26,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
 export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null } = {}) {
-  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
+  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'material');
@@ -64,13 +65,23 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
 
   // ---- topology: recomputed only after a topology revision ----
   function topology() {
+    // a language change re-renders the surfaces from scratch (their text and
+    // their measured size change with it)
+    if (v.langAt !== getLang()) {
+      v.langAt = getLang();
+      v.topoAt = -1;   // the names and the surfaces are rebuilt, not cached
+      for (const [id, n] of nodes) {
+        const k = store.scene.entities[id]?.kind;
+        if (k === 'sheet' || k === 'envelope' || k === 'panel' || k === 'appstack') { n.remove(); nodes.delete(id); }
+      }
+    }
     if (v.topoAt === store.topologyRevision && v.topo) return v.topo;
     const out = store.scene.outputs[outputId], fr = store.frame(outputId), { w, h } = out.rect;
     const ins = fr.insets;
     const R = { x0: ins.left, y0: ins.top, x1: w - ins.right, y1: h - ins.bottom };
     const barE = entitiesOf('bar')[0], deckE = entitiesOf('deck')[0];
     root.style.width = w + 'px'; root.style.height = h + 'px';
-    root.setAttribute('aria-label', out.desc);
+    root.setAttribute('aria-label', tr(out.desc));
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('width', w); svg.setAttribute('height', h);
     // the Bar: its rail rectangle and its modules along it
     const rail = out.rail, t = out.metrics.thickness, horiz = isHorizontal(rail);
@@ -108,10 +119,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       let n = nodes.get(sh.id);
       if (!n) {
         n = el('div', 'sheet'); surfaces.append(n); nodes.set(sh.id, n);
-        n.innerHTML = sheetItems(sh).map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`).join('');
+        n.innerHTML = tr(sheetItems(sh).map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`).join(''));
       }
       project(n, sh);
-      n.setAttribute('aria-label', `Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`);
+      n.setAttribute('aria-label', tr(`Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`));
     }
     // the Bar's envelope: its tabs and the current tab's panel
     const envelopes = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'envelope');
@@ -119,7 +130,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       let n = nodes.get(env.id);
       if (!n) { n = el('div', 'envelope'); surfaces.append(n); nodes.set(env.id, n); }
       project(n, env);
-      n.setAttribute('aria-label', 'Panneaux de la Bar');
+      n.setAttribute('aria-label', tr('Panneaux de la Bar'));
       if (n.dataset.tab !== env.tab || n.dataset.panels !== prefs.barPanels) renderEnvelope(env, n);
     }
     // a panel out of the Deck (DECK-PANEL-01): the Réglages, a dialog
@@ -320,21 +331,21 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   const openEnvelope = tab => ({ type: 'entity.add', entity: { id: `env.${outputId}`, kind: 'envelope', output: outputId, attachedTo: `bar.${outputId}`, returnTo: `mod.${outputId}.${tab}`, tab, openedAt: store.revision } });
   function renderEnvelope(env, n = nodes.get(env.id)) {
     if (!n) return;
-    n.innerHTML = envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs });
+    n.innerHTML = tr(envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs }));
     n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
   }
   // the Réglages: a nav and a page; the page changes, the size does not
   const panelCtx = p => ({ prefs, scene: store.scene, wm, output: outputId, motion, shape: SHAPE, pid: p.id });
   function renderPanel(p, n = nodes.get(p.id)) {
     if (!n) return;
-    n.innerHTML = settingsHTML(p.id, p.page, panelCtx(p));
+    n.innerHTML = tr(settingsHTML(p.id, p.page, panelCtx(p)));
     n.dataset.page = p.page;
     layoutPanel(p, n);
   }
   function renderPage(p, n = nodes.get(p.id)) {
     if (!n) return;
     const pg = n.querySelector('.setpage');
-    pg.innerHTML = pageHTML(p.page, panelCtx(p));
+    pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
     pg.scrollTop = 0;
     for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
     n.dataset.page = p.page;
@@ -406,10 +417,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     Object.assign(pg.style, { overflowY: 'visible', height: 'auto', width: 'max-content', alignSelf: 'start' });
     const navW = Math.ceil(nav.offsetWidth);
     let pageW = 0, pageH = 0;
-    for (const page of PAGES) { pg.innerHTML = pageHTML(page, panelCtx(p)); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
+    for (const page of PAGES) { pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
     pg.style.width = pageW + 'px';
-    for (const page of PAGES) { pg.innerHTML = pageHTML(page, panelCtx(p)); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
-    pg.innerHTML = pageHTML(p.page, panelCtx(p));
+    for (const page of PAGES) { pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
+    pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
     const gap = SHAPE.panelGap, hole = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad, h: (T.R.y1 - T.R.y0) * 0.72 };
     // the nav: one column, or as many as it takes to fit the height
     let nav0 = null;
@@ -430,10 +441,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   function renderAppStack(a, n) {
     const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
     const rows = APPS.filter(([app]) => app !== 'appstack' && app !== 'settings' && !armed.has(app));
-    n.innerHTML = `<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`
+    n.innerHTML = tr(`<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`
       + (rows.length
         ? `<div class="aslist">${rows.map(([app, label, color, ic]) => `<div class="asrow"><span class="asi" style="--app:${color}">${ic()}</span><span class="asn">${label}</span><span class="asb"><button type="button" tabindex="-1" data-entity="${a.id}.arm.${app}" data-arm="${app}">Armer partout</button><button type="button" tabindex="-1" data-entity="${a.id}.armlocal.${app}" data-armlocal="${app}">Armer ici</button></span></div>`).join('')}</div>`
-        : `<p class="note">Toutes les applications sont dans la main.</p>`);
+        : `<p class="note">Toutes les applications sont dans la main.</p>`));
   }
   // a card's sheet holds its actions; the stash's sheet, its folded windows
   function sheetItems(sh) {

@@ -33,24 +33,22 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | **Fenêtre tenue en carte** : anneau, repli, cache, annulation (88–93) | ✅ 7f | QA · fenêtre en carte |
 | **Fuzz** : 400 intentions au hasard (86) | ✖ pas de fuzz dans la v3 | — |
 | **Rechargement** : disposition conservée (87) | ✅ 7h : `localStorage`, `importLayout` vérifié entier, cache recalculée | QA · mémoire |
-| **Langue** fr/en (98–99) | ✖ la v3 n'est qu'en français ; la page Langue est « en construction » | `settings.js` page `lang` |
+| **Langue** fr/en (98–99) | ✅ 8b : français et anglais, la page Langue bascule et retient le choix ; la QA balaie les 23 pages et les noms accessibles, seul « Français » et × restent | QA · langue |
 | **Toasts** : armer, désarmer, quitter (v2) | ✖ la v3 arme et désarme sans notification | — |
 
 ## Ce qui est déjà couvert
 
 La matière et la forme unique, les vols par contrat, la cache, l'enveloppe de la Bar, les 23 pages des
 Réglages, deux sorties et leurs traversées (cartes et fenêtres), J10 et l'AppStack, la fenêtre tenue en
-carte, le clic droit des fiches, la mémoire de disposition, l'accessibilité par régions, le focus au pointeur, les cartes-modules du Deck, la session et le budget de
+carte, le clic droit des fiches, la mémoire de disposition, l'accessibilité par régions, le focus au pointeur, les cartes-modules du Deck, la session, les deux langues et le budget de
 forme. La suite v3 les exécute à chaque passage.
 
 ## Trous, par ordre de gêne
 
-1. **La langue** : la v3 n'est qu'en français. C'est le plus gros écart avec le shell, et il traverse
-   toutes les surfaces.
-2. **Groupes, redimensionnement, règles** : le wm sait les faire, aucune interface ne les expose.
-3. **Le fuzz** : 400 intentions au hasard gardent les tuiles, le focus et le clavier valides ; la v3 n'a
+1. **Groupes, redimensionnement, règles** : le wm sait les faire, aucune interface ne les expose.
+2. **Le fuzz** : 400 intentions au hasard gardent les tuiles, le focus et le clavier valides ; la v3 n'a
    pas cet harnais.
-4. **Formes de cache, recherche de l'AppStack, toasts d'application** : du confort, pas des blocages. Le
+3. **Formes de cache, recherche de l'AppStack, toasts d'application** : du confort, pas des blocages. Le
    bandeau de session (`#notice`) n'est pas encore le système de notifications de la v2.
 
 ## Décisions prises (2026-12-09)

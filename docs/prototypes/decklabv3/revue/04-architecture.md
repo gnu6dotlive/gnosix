@@ -346,3 +346,22 @@ Le premier trou de la feuille de parité : les cinq actions de session ne faisai
 - **Mesuré :** la tab Session offre ses cinq actions ; Verrouiller montre l'écran et rend le bureau inerte ;
   Entrée le déverrouille ; une action simulée écrit son bandeau, qui disparaît seul.
 - **Vérification :** 105 tests node, QA 352/352.
+
+## Tranche 8b : le français et l'anglais, entiers
+
+- **Une seule table de traduction.** Le texte français est la clé : `tr()` remplace les phrases connues au
+  moment où elles sont rendues. Pas de clé sémantique à inventer ni à dériver ; une phrase absente reste
+  telle quelle, et la QA la trouve.
+- **La page Langue est réelle** : Français / English, appliqué tout de suite, retenu dans `localStorage`.
+  La région et la disposition du clavier restent annoncées pour le shell.
+- **Un changement de langue re-rend et re-mesure toutes les surfaces** (les tailles mesurées changent avec
+  le texte), reconstruit les noms des cartes et des modules, et suit la locale pour le calendrier et
+  l'écran de verrouillage. Les noms accessibles passent par la même table.
+- **Mesuré :** après le passage à l'anglais, `lang="en"`, le panneau dit « Settings », le Deck « Files /
+  Browser / Music / Chat », le relevé « rev. … topology … shape … » ; la fiche dit « Open, New window, Pin
+  to the Deck, Put in the stash, Disarm everywhere » ; l'AppStack « Arm everywhere / Arm here » ; la
+  session « Lock / Sleep / Log out / Reboot / Power off » ; le calendrier « Wednesday, 9 December 2026 ».
+- **Le contrôle de la QA** parcourt les 23 pages des Réglages en anglais et balaie le texte visible et les
+  noms accessibles : aucun français ne reste, sauf « Français » (le nom de la langue) et le signe × des
+  dimensions.
+- **Vérification :** 105 tests node, QA 360/360.

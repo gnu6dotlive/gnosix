@@ -5,6 +5,7 @@
 
 import { KINDS } from '../scene/kinds.js';
 import { isHorizontal } from '../topology/rail.js';
+import { tr } from '../render/i18n.js';
 
 // Regions in Tab order: the open surface first (it is where the action is),
 // then the Bar, the Deck, the windows. Within a region the arrows move.
@@ -96,10 +97,10 @@ export function accessibleName(e) {
     if (s.bt !== undefined) parts.push(s.bt ? 'Bluetooth activé' : 'Bluetooth coupé');
     if (s.volume !== undefined) parts.push(s.muted ? 'son coupé' : `volume ${s.volume} %`);
     if (s.power) parts.push(s.power);
-    return parts.join(', ');
+    return tr(parts.join(', '));
   }
-  if (e.kind === 'module' && e.module === 'clock' && e.title) return `${e.label}, ${e.title}`;
-  return e.label || e.title || e.id;
+  if (e.kind === 'module' && e.module === 'clock' && e.title) return tr(`${e.label}, ${e.title}`);
+  return tr(e.label || e.title || e.id);
 }
 export function accessibleDescription(e) {
   const s = e.state || {}, parts = [];
@@ -109,7 +110,7 @@ export function accessibleDescription(e) {
   if (s.count > 1) parts.push(`${s.count} dans la pile`);
   if (s.running) parts.push('en cours');
   if (s.pinned) parts.push('épinglée');
-  return parts.join(', ');
+  return tr(parts.join(', '));
 }
 
 // ---- contrast (WCAG 2.1) ---------------------------------------------------

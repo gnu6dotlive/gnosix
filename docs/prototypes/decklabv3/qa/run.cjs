@@ -601,6 +601,67 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('the notice leaves on its own', await ev(() => document.getElementById('notice').hidden));
   }
 
+  // ---- the language: French and English, whole ----
+  {
+    await ev(() => decklab.openSettings('card.main.module.settings'));
+    await page.waitForTimeout(400);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.lang"]').click());
+    await page.waitForTimeout(150);
+    check('Language offers French and English', await ev(() => !!document.querySelector('[data-entity="panel.main.settings.lang.fr"]') && !!document.querySelector('[data-entity="panel.main.settings.lang.en"]')));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.lang.en"]').click());
+    await page.waitForTimeout(600);
+    check('English switches the document, the panel and the Deck names', await ev(() =>
+      document.documentElement.lang === 'en' && document.querySelector('.panel h2')?.textContent === 'Settings'
+      && [...document.querySelectorAll('.deck .nm')].some(n => n.textContent === 'Files') && document.getElementById('ro').textContent.startsWith('rev. ')));
+    const french = await ev(() => {
+      const words = ['Ouvrir','Fermer','Nouvelle','Épingler','Ranger','Désarmer','Armer','partout','Toujours','Fenêtres','Réglages','Langue','Affichage','Alimentation','Mises','Dictée','Comportement','Apparence','Connectivité','Système','Avancé','Propos','Gauche','Droite','vide','fenêtre','fenêtres','coupé','activé','armée','rangée','propre','épinglée','secteur','Espace','Aucune','Déverrouiller','Veille','Redémarrer','Éteindre','Verrouiller','Réseau','Muet','Coupé','Connecté','Tout','Non','labo','attend'];
+      const hit = s => /[À-ÿ]/.test(s.replace(/[ç×]/g, '')) || words.some(w => new RegExp('(^|[^A-Za-zÀ-ÿ])' + w + '([^A-Za-zÀ-ÿ]|$)').test(s));
+      const txt = document.body.innerText;
+      const accents = [...new Set((txt.match(/[À-ÿ]/g) || []).filter(c => c !== 'ç' && c !== '×'))];
+      const found = words.filter(w => new RegExp('(^|[^A-Za-zÀ-ÿ])' + w + '([^A-Za-zÀ-ÿ]|$)').test(txt));
+      const aria = [...new Set([...document.querySelectorAll('[aria-label],[aria-description]')].filter(n => n.offsetParent !== null)
+        .map(n => n.getAttribute('aria-label') || n.getAttribute('aria-description')).filter(hit))];
+      return { accents, found, aria };
+    });
+    check('no French text or name is left in English', french.accents.length === 0 && french.found.length === 0 && french.aria.length === 0, JSON.stringify(french));
+    // every Réglages page, not just the one on screen
+    const bad = [];
+    for (const pg of await ev(() => [...document.querySelectorAll('.panel .setnav [data-page]')].map(n => n.dataset.page))) {
+      await ev(p => document.querySelector(`[data-entity="panel.main.settings.nav.${p}"]`).click(), pg);
+      await page.waitForTimeout(40);
+      const r = await ev(() => {
+        const words = ['Ouvrir','Fermer','Nouvelle','Épingler','Ranger','Désarmer','Armer','partout','Toujours','Fenêtres','Réglages','Langue','Affichage','Alimentation','Mises','Dictée','Comportement','Apparence','Connectivité','Système','Avancé','Propos','Gauche','Droite','vide','fenêtre','fenêtres','coupé','activé','armée','rangée','propre','épinglée','secteur','Espace','Aucune','Déverrouiller','Veille','Redémarrer','Éteindre','Verrouiller','Réseau','Muet','Coupé','Connecté','Tout','Non','labo','attend'];
+        const hit = s => /[À-ÿ]/.test(s.replace(/[ç×]/g, '')) || words.some(w => new RegExp('(^|[^A-Za-zÀ-ÿ])' + w + '([^A-Za-zÀ-ÿ]|$)').test(s));
+        const txt = document.body.innerText;
+        return { accents: [...new Set((txt.match(/[À-ÿ]/g) || []).filter(c => c !== 'ç' && c !== '×'))], found: words.filter(w => new RegExp('(^|[^A-Za-zÀ-ÿ])' + w + '([^A-Za-zÀ-ÿ]|$)').test(txt)),
+          aria: [...new Set([...document.querySelectorAll('[aria-label],[aria-description]')].filter(n => n.offsetParent !== null).map(n => n.getAttribute('aria-label') || n.getAttribute('aria-description')).filter(hit))] };
+      });
+      if (r.accents.length || r.found.length || r.aria.length) bad.push([pg, r]);
+    }
+    check('every Réglages page is English', !bad.length, JSON.stringify(bad.slice(0, 3)));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.lang"]').click());
+    await page.waitForTimeout(80);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const b = await page.locator('[data-entity="card.main.2"]').boundingBox();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await page.waitForTimeout(300);
+    check('the sheet is English', await ev(() => [...document.querySelectorAll('.sheet .mi')].map(n => n.textContent).join() === 'Open,New window,Pin to the Deck,Put in the stash,Disarm everywhere'));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    const ma = await page.locator('[data-entity="card.main.module.apps"]').boundingBox();
+    await page.mouse.click(ma.x + ma.width / 2, ma.y + ma.height / 2); await page.waitForTimeout(350);
+    check('the AppStack is English', await ev(() => document.querySelector('.appstack h2')?.textContent === 'Applications' && [...document.querySelectorAll('.appstack .asrow button')].every(n => /^(Arm everywhere|Arm here)$/.test(n.textContent))));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    await ev(() => document.querySelector('[data-entity="mod.main.session"]').click()); await page.waitForTimeout(300);
+    check('the session panel and the calendar are English', await ev(() => [...document.querySelectorAll('.envelope .eb')].slice(0, 5).map(n => n.textContent).join() === 'Lock,Sleep,Log out,Reboot,Power off'
+      && document.querySelector('[data-entity="env.main.tab.clock"]') !== null));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    // back to French
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.lang"]').click()); await page.waitForTimeout(120);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.lang.fr"]').click()); await page.waitForTimeout(500);
+    check('French comes back whole', await ev(() => document.documentElement.lang === 'fr' && document.querySelector('.panel h2')?.textContent === 'Réglages' && [...document.querySelectorAll('.deck .nm')].some(n => n.textContent === 'Fichiers')));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  }
+
   // ---- the pointer gives the keyboard (decision: cursor first) ----
   {
     await ev(() => { decklab.setPref('cursorScope', 'all'); decklab.setPref('mouseRefocus', true); });

@@ -89,6 +89,9 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = row('Bluetooth', sw('status.bt', st.bt, 'state')) + building(page);
   } else if (page === 'notifications') {
     body = row('Ne pas déranger', sw('status.dnd', st.dnd, 'state')) + building(page);
+  } else if (page === 'lang') {
+    body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
+      + `<p class="note">La région et la disposition du clavier viendront avec le shell.</p>`;
   } else if (page === 'behaviour') {
     body = `<h3 class="grp">Le curseur</h3>`
       + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')

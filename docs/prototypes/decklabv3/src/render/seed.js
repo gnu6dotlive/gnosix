@@ -2,6 +2,7 @@
 // on the right"), a Bar on each, a Deck on each, windows on their workspaces.
 import { openWindow, focusWindow } from '../wm/wm.js';
 import { icon } from '../icons.js';
+import { tr } from './i18n.js';
 
 export const APPS = [
   ['files', 'Fichiers', '#7aa2f7', () => icon('folder')], ['terminal', 'Terminal', '#9ece6a', () => icon('terminal-2')],
@@ -15,7 +16,7 @@ export const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon(
 // the Bar's modules: the Gnosix cube on the Session button
 export const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi') };
 export const appColor = app => (APPS.find(a => a[0] === app) || [, , '#a9a9b3'])[2];
-export const appName = app => (APPS.find(a => a[0] === app) || [, app])[1];
+export const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
 const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système']];
 

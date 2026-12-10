@@ -12,12 +12,19 @@ import { applyTokens } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
 import { toSide } from '../topology/material.js';
 import { DECK } from './deck-layout.js';
+import { setLang, getLang, tr } from './i18n.js';
+
+// the lab remembers its language, as it remembers its layout
+const SAVED_LANG = (() => { try { return localStorage.getItem('decklabv3.lang') === 'en' ? 'en' : 'fr'; } catch (e) { return 'fr'; } })();
+setLang(SAVED_LANG);
+document.documentElement.lang = SAVED_LANG;
 
 applyTokens(document.documentElement);
 
 const store = createStore();
 const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
 seed(store, wm);
+store.dispatch({ type: 'lang.set', lang: SAVED_LANG });
 // the lab remembers its layout, as the shell does: a stored snapshot is data,
 // checked whole before it is applied; a bad one is dropped and the seed stays
 const LAYOUT_KEY = 'decklabv3.layout';
@@ -39,6 +46,7 @@ const prefs = {
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,
+  lang: SAVED_LANG,
 };
 const emit = intents => apply(intents);
 // the window being carried, if any: read by every view (the one it is in draws it)
@@ -66,6 +74,21 @@ function repaintPanels() {
   }
 }
 function setPref(k, val) { prefs[k] = val; applyPrefs(); }
+// the language is semantics: every surface is re-rendered and re-measured
+function applyLang(value) {
+  const l = value === 'en' ? 'en' : 'fr';
+  setLang(l); prefs.lang = l;
+  document.documentElement.lang = l;
+  try { localStorage.setItem('decklabv3.lang', l); } catch (e) {}
+  store.dispatch({ type: 'lang.set', lang: l });
+  for (const e of Object.values(store.scene.entities)) {
+    if ((e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel' || e.kind === 'appstack') && e.size)
+      store.dispatch({ type: 'entity.set', id: e.id, patch: { size: null } });
+  }
+  for (const v of views) v.langAt = null;
+  afterTopology();
+  readout();
+}
 const viewOf = out => views.find(v => v.id === out);
 
 // place the outputs as they are arranged, scaled to the stage
@@ -115,8 +138,9 @@ function setLocked(on) {
   holder.toggleAttribute('inert', on);
   lockEl.hidden = !on;
   if (!on) { lockEl.innerHTML = ''; focusEntity(`mod.${kbOut}.session`); return; }
-  const d = new Date();
-  lockEl.innerHTML = `<div class="lk"><div class="big">${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</div><div>${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div><button type="button" id="unlock">Déverrouiller</button></div>`;
+  const d = new Date(), loc = getLang() === 'en' ? 'en-GB' : 'fr-FR';
+  lockEl.setAttribute('aria-label', tr('Session verrouillée'));
+  lockEl.innerHTML = tr(`<div class="lk"><div class="big">${d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</div><div>${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })}</div><button type="button" id="unlock">Déverrouiller</button></div>`);
   lockEl.querySelector('#unlock').onclick = () => setLocked(false);
   lockEl.querySelector('#unlock').focus();
 }
@@ -131,7 +155,7 @@ function sessionAct(k) {
   if (env) apply([{ type: 'entity.remove', id: env.id }]);
   if (k === 'lock') { setLocked(true); return; }
   const label = { sleep: 'Veille', logout: 'Fermer la session', reboot: 'Redémarrer', off: 'Éteindre' }[k] || k;
-  sessionNotice(`${label} · simulé dans le labo`);
+  sessionNotice(tr(`${label} · simulé dans le labo`));
 }
 
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
@@ -721,6 +745,7 @@ function panelAct(n) {
 // one control, one change: a lab pref, an output's field, a module's state
 // (paint), the wm's layout, or the shape's own radii
 function setting(p, ds, val, repaint = true) {
+  if (ds.pref === 'lang') { applyLang(val); return; }
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
   else if (ds.state) {
@@ -815,7 +840,7 @@ function loop(now) {
 function readout() {
   const ro = document.getElementById('ro');
   const avg = v => v.profileMs.length ? v.profileMs.reduce((a, b) => a + b, 0) / v.profileMs.length : 0;
-  ro.textContent = `rév. ${store.revision} · topologie ${store.topologyRevision} · violations ${store.violations.length} · forme ${views.map(v => `${v.id} ${avg(v).toFixed(2)} ms`).join(' / ')}`;
+  ro.textContent = tr(`rév. ${store.revision} · topologie ${store.topologyRevision} · violations ${store.violations.length} · forme ${views.map(v => `${v.id} ${avg(v).toFixed(2)} ms`).join(' / ')}`);
 }
 
 window.decklab = {
@@ -839,7 +864,7 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  openSheet, act, prefs, setPref, openSettings, toggleAppStack, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
+  openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };
