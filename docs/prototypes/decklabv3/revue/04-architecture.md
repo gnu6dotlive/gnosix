@@ -365,3 +365,14 @@ Le premier trou de la feuille de parité : les cinq actions de session ne faisai
   noms accessibles : aucun français ne reste, sauf « Français » (le nom de la langue) et le signe × des
   dimensions.
 - **Vérification :** 105 tests node, QA 360/360.
+
+## Tranche 8c : les groupes de fenêtres
+
+Premier trou de la feuille de parité après la session et les langues.
+
+- **Raccourcis** (Alt est le Super du labo, comme en 7e) : Alt+G groupe la fenêtre focalisée ou défait son groupe ; Alt+Maj+G la sort du groupe, en tuile à côté ; Alt+` et Alt+Maj+` passent à l'onglet suivant ou précédent.
+- **La barre de titre d'un groupe est un `tablist`** : un onglet par membre, celui qui est montré est `aria-selected`. Un clic sur un onglet montre ce membre et lui donne le focus, sans démarrer de maintien ni de glisser. La barre n'est redessinée que si ce qu'elle montre change.
+- **Rejoindre un groupe en glissant** : `dropHint` savait déjà reconnaître la barre d'onglets. Il calcule sur la disposition sans la fenêtre portée, donc la cible ne fuit pas sous le pointeur. Le rendu lui passe maintenant la hauteur de la barre de titre (30 px). Passer sur la barre fait entrer la fenêtre dans le groupe en direct, et Échap ou le clic droit la rendent, comme pour tout portage.
+- **Défaut trouvé en cours de route.** Une première version cherchait la barre sous le pointeur dans le DOM. Le reflow en direct déplaçait le groupe avant que le pointeur ne l'atteigne. La cible vient maintenant du modèle, pas de l'écran.
+- **Mesuré :** Alt+G sur w7 crée g1 ; Alt+glisser une autre fenêtre sur sa barre la fait entrer (deux onglets, une seule fenêtre à l'écran) ; un clic sur un onglet le montre ; Alt+` change d'onglet ; la disposition exportée garde g1 ; Alt+Maj+G sort le membre ; Alt+G défait le reste.
+- **Vérification :** 105 tests node, QA 390/390.

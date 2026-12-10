@@ -713,6 +713,58 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('the cache keeps its count and top card across a reload', JSON.stringify(stashBefore) === JSON.stringify(stashAfter), JSON.stringify({ stashBefore, stashAfter }));
   }
 
+  // ---- tranche 8c: groups — Alt+G, a tab bar, a drop on the tabs, the next tab ----
+  {
+    const winsMain = () => ev(() => [...document.querySelectorAll('[data-out=main] .win')].filter(n => n.style.visibility !== 'hidden').map(n => n.dataset.win));
+    if ((await winsMain()).length < 2) { await ev(() => document.querySelector('[data-entity="card.main.2"]').click()); await page.waitForTimeout(500); }
+    const ids = await winsMain();
+    const [A, B] = ids;
+    const centre = async id => { const b = await page.locator(`[data-out=main] .win[data-win="${id}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    await page.mouse.move(...(await centre(A)), { steps: 4 });
+    await page.waitForTimeout(120);
+    await page.keyboard.press('Alt+g');
+    await page.waitForTimeout(150);
+    const gid = await ev(id => decklab.wm.windows[id].group, A);
+    check('Alt+G makes the focused window a group', !!gid && (await ev(id => decklab.wm.focus === id, A)), `${A} ${gid}`);
+    check('a group’s title bar is a tablist', await ev(id => document.querySelectorAll(`.win[data-win="${id}"] [role=tablist] [role=tab]`).length === 1, A));
+    // Alt+drag B onto A's tab bar
+    const tb = await page.locator(`[data-out=main] .win[data-win="${A}"] .tb`).boundingBox();
+    await page.mouse.move(...(await centre(B)), { steps: 3 });
+    await page.keyboard.down('Alt'); await page.mouse.down();
+    await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2, { steps: 14 });
+    await page.waitForTimeout(120);
+    check('over the tab bar, the window joins the group live (its own bar shows the tabs)', await ev(([gid, b]) => decklab.wm.windows[b].group === gid && document.querySelectorAll(`.win[data-win="${b}"] [role=tab]`).length === 2, [gid, B]));
+    await shot('80-drop-on-tabs');
+    await page.mouse.up(); await page.keyboard.up('Alt');
+    await page.waitForTimeout(250);
+    const g = await ev(gid => decklab.wm.groups[gid], gid);
+    check('a window dropped on the tab bar joins the group', g && g.members.length === 2 && g.members.includes(B), JSON.stringify(g));
+    const host = await ev(gid => { const g = decklab.wm.groups[gid]; return g.members[g.active]; }, gid);
+    check('the group shows two tabs, one window', await ev(([gid]) => { const ws = [...document.querySelectorAll('[data-out=main] .win.grouped')]; return ws.length === 1 && ws[0].querySelectorAll('[role=tab]').length === 2; }, [gid]));
+    await shot('81-group-tabs');
+    // a click on a tab shows that member
+    const other = (await ev(gid => decklab.wm.groups[gid].members, gid)).find(m => m !== host);
+    await page.locator(`.gtab[data-gtab="${other}"]`).click();
+    await page.waitForTimeout(150);
+    check('clicking a tab shows that member', await ev(([gid, m]) => { const g = decklab.wm.groups[gid]; return g.members[g.active] === m && decklab.wm.focus === m && document.querySelector(`.gtab[data-gtab="${m}"]`).getAttribute('aria-selected') === 'true'; }, [gid, other]));
+    await page.keyboard.press('Alt+Backquote');
+    await page.waitForTimeout(120);
+    check('Alt+` moves to the next tab', await ev(([gid, m]) => { const g = decklab.wm.groups[gid]; return g.members[g.active] !== m; }, [gid, other]));
+    await live('groupe de deux');
+    check('the layout memory keeps the group', await ev(gid => JSON.stringify(decklab.layout()).includes(gid), gid));
+    // Alt+Shift+G: the focused member leaves; Alt+G again dissolves the rest
+    const cur = await ev(() => decklab.wm.focus);
+    await page.keyboard.press('Alt+Shift+G');
+    await page.waitForTimeout(150);
+    check('Alt+Shift+G takes the member out of its group, as its own tile', await ev(([gid, m]) => !decklab.wm.windows[m].group && decklab.wm.groups[gid]?.members.length === 1 && !!document.querySelector(`[data-out=main] .win[data-win="${m}"]:not(.grouped)`), [gid, cur]));
+    const left = await ev(gid => decklab.wm.groups[gid].members[0], gid);
+    await ev(id => { decklab.wm.focus = id; }, left);
+    await page.keyboard.press('Alt+g');
+    await page.waitForTimeout(150);
+    check('Alt+G on a group dissolves it', await ev(() => !Object.keys(decklab.wm.groups).length));
+    await live('groupe défait');
+  }
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   const failed = results.filter(r => !r.ok).length;

@@ -31,6 +31,11 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .win.active{border-color:var(--primary)}
 .win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);font-size:var(--t-s);color:var(--ink-2)}
 .win .dot{width:10px;height:10px;border-radius:50%;background:var(--app)}
+.win .gtabs{display:flex;gap:4px;align-self:stretch;margin:0 -8px;min-width:0;flex:1}
+.win .gtab{display:flex;align-items:center;gap:8px;min-width:0;max-width:220px;flex:1 1 0;min-height:24px;margin:3px 0;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink-2);font:var(--t-s) var(--sans);cursor:pointer}
+.win .gtab .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.win .gtab[aria-selected=true]{background:var(--surface-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--primary)}
+.win .gtab:hover{background:var(--surface-2)}
 .bar{position:absolute;display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:10px 0}
 .bar .module{min-width:40px;min-height:40px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:500 var(--t-s) var(--sans);padding:0 6px;cursor:pointer}
 .bar .module:hover,.bar .module:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
@@ -1825,6 +1830,7 @@ const EN = {
   'son coupé': 'muted', 'secteur': 'AC power', 'Bluetooth activé': 'Bluetooth on',
   'Bluetooth coupé': 'Bluetooth off', 'Wi-Fi coupé': 'Wi-Fi off', 'Aucune notification': 'No notifications',
   // sheets, cards, surfaces
+  'Groupe de fenêtres': 'Window group',
   'Ouvrir': 'Open', 'Nouvelle fenêtre': 'New window', 'Épingler au Deck': 'Pin to the Deck',
   'Ranger dans la cache': 'Put in the stash', 'Désarmer partout': 'Disarm everywhere', 'Désarmer': 'Disarm',
   'Actions de ': 'Actions for ', 'La cache est vide': 'The stash is empty', 'Ressortir ': 'Take out ',
@@ -3108,9 +3114,21 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       seen.add(id);
       v.rects[id] = r;
       let n = wins.querySelector(`[data-win="${id}"]`);
-      if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"><span class="dot"></span><span class="tt"></span></div>'; wins.append(n); }
+      if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"></div>'; wins.append(n); }
       const w = wm.windows[id];
-      n.querySelector('.tt').textContent = !w.title || w.title === w.app ? appName(w.app) : w.title;
+      // the title bar: the window's title, or its group's tabs (Hyprland's
+      // groupbar); drawn again only when what it shows changes
+      const g = w.group && wm.groups[w.group], title = x => !x.title || x.title === x.app ? appName(x.app) : x.title;
+      const sig = g ? `g|${g.members.map(m => `${m}:${title(wm.windows[m])}`).join(',')}|${g.active}` : `t|${title(w)}`;
+      const tb = n.firstElementChild;
+      if (tb.dataset.sig !== sig) {
+        tb.dataset.sig = sig;
+        tb.innerHTML = g
+          ? `<div class="gtabs" role="tablist" aria-label="${tr('Groupe de fenêtres')}">${g.members.map((m, i) => { const mw = wm.windows[m];
+            return `<button type="button" class="gtab" role="tab" tabindex="-1" data-gtab="${m}" aria-selected="${i === g.active}" style="--app:${appColor(mw.app)}"><span class="dot"></span><span class="tt">${title(mw)}</span></button>`; }).join('')}</div>`
+          : `<span class="dot"></span><span class="tt">${title(w)}</span>`;
+      }
+      n.classList.toggle('grouped', !!g);
       n.style.setProperty('--app', appColor(w.app));
       n.classList.toggle('active', wm.focus === id);
       n.style.zIndex = wd && wd.id === id ? 40 : '';
@@ -3467,7 +3485,7 @@ __m['render/main.js'] = (() => {
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 const { createStore, sceneErrors } = __m['tx/tx.js'];
-const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint } = __m['wm/wm.js'];
+const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, toggleGroup, changeGroupActive, moveOutOfGroup } = __m['wm/wm.js'];
 const { defaultContracts } = __m['motion/motion.js'];
 const { APPS, appName, appIcon, appColor } = __m['render/seed.js'];
 const { seed } = __m['render/seed.js'];
@@ -3650,6 +3668,13 @@ document.addEventListener('keydown', ev => {
       return;
     }
   }
+  // groups (Hyprland's togglegroup, moveoutofgroup, changegroupactive), on
+  // the focused window; Alt is the lab's Super
+  if (ev.altKey && !ev.ctrlKey && (ev.code === 'KeyG' || ev.code === 'Backquote')) {
+    ev.preventDefault();
+    groupKey(ev.code === 'KeyG' ? (ev.shiftKey ? 'out' : 'toggle') : (ev.shiftKey ? 'prev' : 'next'));
+    return;
+  }
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
@@ -3813,6 +3838,9 @@ function targetAt(cx, cy) {
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   focusBy = 'ptr'; pin = null;
   if (ev.button !== 0 || drag || winDrag || winHold || winCard) return;
+  // a group's tab shows its member (no hold, no drag starts on a tab)
+  const tab = !ev.altKey && ev.target.closest('.gtab');
+  if (tab) { focusWindow(wm, tab.dataset.gtab); ev.preventDefault(); return; }
   // Alt is the lab's Super: a window moves, and crosses outputs, under it
   if (ev.altKey) {
     const win = ev.target.closest('.win');
@@ -3949,6 +3977,19 @@ function launchAt(d, t, r) {
   });
 }
 
+// ---- groups: one slot, its members as tabs ----
+// The title bar's height: over it, a carried window joins the group (dropHint)
+const TITLE_BAR = 30;
+function groupKey(what) {
+  const id = wm.focus, w = id && wm.windows[id];
+  if (!w) return false;
+  if (what === 'toggle') toggleGroup(wm, id);
+  else if (what === 'out') moveOutOfGroup(wm, id);
+  else changeGroupActive(wm, id, what === 'next' ? 1 : -1);
+  saveLayout();
+  return true;
+}
+
 // ---- a window carried between outputs (Alt+drag, the lab's Super) ----
 // The window joins the workspace the target output shows; the layout follows
 // the pointer (live reflow), and Escape or a right click puts every layout it
@@ -3990,11 +4031,12 @@ function moveWindowDrag(ev) {
   }
   const v = viewOf(d.out), T = v.topology(), o = store.scene.outputs[d.out], area = T.fr.workArea;
   const local = { x: area.x - o.rect.x, y: area.y - o.rect.y, w: area.w, h: area.h };
-  const h = dropHint(wm, d.ws, local, p.x, p.y, d.id, 0), key = JSON.stringify(h.hint);
+  const h = dropHint(wm, d.ws, local, p.x, p.y, d.id, TITLE_BAR), key = JSON.stringify(h.hint);
   if (key !== d.hintKey) { d.hintKey = key; d.hint = h; moveWindowTo(wm, d.id, d.ws, h.hint); }
 }
 function endWindowDrag() {
-  // the live reflow applied the last target; there is nothing left to commit
+  // the live reflow applied the last target (a pass over a group's tab bar
+  // already joined that group); there is nothing left to commit
   winDrag = null;
 }
 function cancelWindowDrag() {

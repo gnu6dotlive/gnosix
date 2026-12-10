@@ -23,6 +23,7 @@ const EN = {
   'son coupé': 'muted', 'secteur': 'AC power', 'Bluetooth activé': 'Bluetooth on',
   'Bluetooth coupé': 'Bluetooth off', 'Wi-Fi coupé': 'Wi-Fi off', 'Aucune notification': 'No notifications',
   // sheets, cards, surfaces
+  'Groupe de fenêtres': 'Window group',
   'Ouvrir': 'Open', 'Nouvelle fenêtre': 'New window', 'Épingler au Deck': 'Pin to the Deck',
   'Ranger dans la cache': 'Put in the stash', 'Désarmer partout': 'Disarm everywhere', 'Désarmer': 'Disarm',
   'Actions de ': 'Actions for ', 'La cache est vide': 'The stash is empty', 'Ressortir ': 'Take out ',

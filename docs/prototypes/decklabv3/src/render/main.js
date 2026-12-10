@@ -2,7 +2,7 @@
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 import { createStore, sceneErrors } from '../tx/tx.js';
-import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint } from '../wm/wm.js';
+import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, toggleGroup, changeGroupActive, moveOutOfGroup } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { APPS, appName, appIcon, appColor } from './seed.js';
 import { seed } from './seed.js';
@@ -185,6 +185,13 @@ document.addEventListener('keydown', ev => {
       return;
     }
   }
+  // groups (Hyprland's togglegroup, moveoutofgroup, changegroupactive), on
+  // the focused window; Alt is the lab's Super
+  if (ev.altKey && !ev.ctrlKey && (ev.code === 'KeyG' || ev.code === 'Backquote')) {
+    ev.preventDefault();
+    groupKey(ev.code === 'KeyG' ? (ev.shiftKey ? 'out' : 'toggle') : (ev.shiftKey ? 'prev' : 'next'));
+    return;
+  }
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
@@ -348,6 +355,9 @@ function targetAt(cx, cy) {
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   focusBy = 'ptr'; pin = null;
   if (ev.button !== 0 || drag || winDrag || winHold || winCard) return;
+  // a group's tab shows its member (no hold, no drag starts on a tab)
+  const tab = !ev.altKey && ev.target.closest('.gtab');
+  if (tab) { focusWindow(wm, tab.dataset.gtab); ev.preventDefault(); return; }
   // Alt is the lab's Super: a window moves, and crosses outputs, under it
   if (ev.altKey) {
     const win = ev.target.closest('.win');
@@ -484,6 +494,19 @@ function launchAt(d, t, r) {
   });
 }
 
+// ---- groups: one slot, its members as tabs ----
+// The title bar's height: over it, a carried window joins the group (dropHint)
+const TITLE_BAR = 30;
+function groupKey(what) {
+  const id = wm.focus, w = id && wm.windows[id];
+  if (!w) return false;
+  if (what === 'toggle') toggleGroup(wm, id);
+  else if (what === 'out') moveOutOfGroup(wm, id);
+  else changeGroupActive(wm, id, what === 'next' ? 1 : -1);
+  saveLayout();
+  return true;
+}
+
 // ---- a window carried between outputs (Alt+drag, the lab's Super) ----
 // The window joins the workspace the target output shows; the layout follows
 // the pointer (live reflow), and Escape or a right click puts every layout it
@@ -525,11 +548,12 @@ function moveWindowDrag(ev) {
   }
   const v = viewOf(d.out), T = v.topology(), o = store.scene.outputs[d.out], area = T.fr.workArea;
   const local = { x: area.x - o.rect.x, y: area.y - o.rect.y, w: area.w, h: area.h };
-  const h = dropHint(wm, d.ws, local, p.x, p.y, d.id, 0), key = JSON.stringify(h.hint);
+  const h = dropHint(wm, d.ws, local, p.x, p.y, d.id, TITLE_BAR), key = JSON.stringify(h.hint);
   if (key !== d.hintKey) { d.hintKey = key; d.hint = h; moveWindowTo(wm, d.id, d.ws, h.hint); }
 }
 function endWindowDrag() {
-  // the live reflow applied the last target; there is nothing left to commit
+  // the live reflow applied the last target (a pass over a group's tab bar
+  // already joined that group); there is nothing left to commit
   winDrag = null;
 }
 function cancelWindowDrag() {

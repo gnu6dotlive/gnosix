@@ -275,9 +275,21 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       seen.add(id);
       v.rects[id] = r;
       let n = wins.querySelector(`[data-win="${id}"]`);
-      if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"><span class="dot"></span><span class="tt"></span></div>'; wins.append(n); }
+      if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"></div>'; wins.append(n); }
       const w = wm.windows[id];
-      n.querySelector('.tt').textContent = !w.title || w.title === w.app ? appName(w.app) : w.title;
+      // the title bar: the window's title, or its group's tabs (Hyprland's
+      // groupbar); drawn again only when what it shows changes
+      const g = w.group && wm.groups[w.group], title = x => !x.title || x.title === x.app ? appName(x.app) : x.title;
+      const sig = g ? `g|${g.members.map(m => `${m}:${title(wm.windows[m])}`).join(',')}|${g.active}` : `t|${title(w)}`;
+      const tb = n.firstElementChild;
+      if (tb.dataset.sig !== sig) {
+        tb.dataset.sig = sig;
+        tb.innerHTML = g
+          ? `<div class="gtabs" role="tablist" aria-label="${tr('Groupe de fenêtres')}">${g.members.map((m, i) => { const mw = wm.windows[m];
+            return `<button type="button" class="gtab" role="tab" tabindex="-1" data-gtab="${m}" aria-selected="${i === g.active}" style="--app:${appColor(mw.app)}"><span class="dot"></span><span class="tt">${title(mw)}</span></button>`; }).join('')}</div>`
+          : `<span class="dot"></span><span class="tt">${title(w)}</span>`;
+      }
+      n.classList.toggle('grouped', !!g);
       n.style.setProperty('--app', appColor(w.app));
       n.classList.toggle('active', wm.focus === id);
       n.style.zIndex = wd && wd.id === id ? 40 : '';
