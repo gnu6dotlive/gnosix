@@ -179,17 +179,26 @@
     "id": "CAP-10",
     "name": "Modules entre Deck et Bar (déplacement, réordonnancement)",
     "v2": "partial",
-    "v3": "no",
+    "v3": "yes",
     "shell": "qualified",
     "proof": {
-      "tests": [],
-      "qa": [],
+      "tests": [
+        "tests/modules.test.js"
+      ],
+      "qa": [
+        "tranche 8j",
+        "place gardée",
+        "nouvelle page",
+        "rétablir la place"
+      ],
       "refs": [
-        "v2:src/ui/07-gesture.js:54",
-        "v3:src/render/main.js:479"
+        "v3:src/tx/tx.js:44",
+        "v3:src/render/main.js:39",
+        "v3:src/render/main.js:739",
+        "v3:src/render/main.js:1132"
       ]
     },
-    "note": "La v2 déplace les jetons avec l'anneau de défausse ; la v3 ne saisit que les cartes d'application."
+    "note": "La v3 (8j) : deux types, `module.convert`, sans anneau ; la place est gardée par sortie et se rétablit dans Réglages › Deck. Avant : la v2 déplace les jetons avec l'anneau de défausse ; la v3 ne saisissait que les cartes d'application."
   },
   {
     "id": "CAP-11",

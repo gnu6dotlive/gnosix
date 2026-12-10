@@ -178,6 +178,8 @@ const EN = {
   'Durée d’un toast': 'Toast duration',
   'Retuilage au lancement': 'Retile on launch',
   'Une seule sortie au démarrage ; la portrait s’allume ici, avec sa Bar et son Deck.': 'One output at start; the portrait one is switched on here, with its Bar and its Deck.',
+  'Place des modules': 'The modules’ place', 'Rétablir la place d’origine': 'Restore the original place',
+  'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.': 'A module is carried between the Bar and the Deck; its place is kept. Here, all go back where the seed puts them.',
   'Entre les groupes': 'Between the groups', 'Un espace': 'A space', 'Un sillon': 'A groove',
   'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.': 'Between the hand, the module cards and the cache: a space, or a groove in the matter. Never a line.',
   'la région et la disposition du clavier.': 'the region and the keyboard layout.',

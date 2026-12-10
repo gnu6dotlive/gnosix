@@ -39,6 +39,33 @@ export const DECKMODULE_ORDER = 90;
 export const moduleId = (out, m, kind) => kind === 'module' ? `mod.${out}.${m}` : `card.${out}.module.${m === 'appstack' ? 'apps' : m}`;
 // a module of an output, wherever it is (the Bar or the Deck)
 export const moduleEntity = (scene, out, m) => Object.values(scene.entities).find(e => MODULE_KINDS.includes(e.kind) && e.output === out && e.module === m) || null;
+// the place of an output's modules, as kept between sessions: the Bar's
+// modules and the Deck's module cards, each list in its order
+export function moduleLayout(scene, out) {
+  const of = kind => Object.values(scene.entities).filter(e => e.kind === kind && e.output === out)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id)).map(e => e.module);
+  return { bar: of('module'), deck: of('deckmodule') };
+}
+// the intents that put an output's modules back where a kept layout says: a
+// module it names is placed (or converted) at its rank, one it does not name
+// stays where it is, after them; an unknown or repeated name is ignored
+export function restoreModules(scene, out, layout) {
+  if (!layout || !Array.isArray(layout.bar) || !Array.isArray(layout.deck)) return [];
+  const kind = {};
+  for (const e of Object.values(scene.entities)) if (MODULE_KINDS.includes(e.kind) && e.output === out) kind[e.module] = e.kind;
+  const seen = new Set(), intents = [];
+  for (const [to, k, names] of [['bar', 'module', layout.bar], ['deck', 'deckmodule', layout.deck]]) {
+    let at = 0;
+    for (const m of names) {
+      if (typeof m !== 'string' || !kind[m] || seen.has(m)) continue;
+      seen.add(m);
+      const id = moduleId(out, m, kind[m]);
+      intents.push(kind[m] === k ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at });
+      kind[m] = k; at++;
+    }
+  }
+  return intents;
+}
 const modulesIn = (entities, within, kind) => Object.values(entities).filter(x => x.kind === kind && x.within === within)
   .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
 const renumber = (entities, list, kind) => list.forEach((x, k) => { entities[x.id] = { ...entities[x.id], order: (kind === 'deckmodule' ? DECKMODULE_ORDER : 0) + k }; });

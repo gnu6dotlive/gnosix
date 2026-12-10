@@ -1,7 +1,7 @@
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
-import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity } from '../tx/tx.js';
+import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules } from '../tx/tx.js';
 import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { APPS, appName, appIcon, appColor } from './seed.js';
@@ -31,6 +31,17 @@ const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
 const OUT_KEY = 'decklabv3.outputs';
 const SAVED_SIDE = (() => { try { return localStorage.getItem(OUT_KEY) === 'main,side'; } catch (e) { return false; } })();
 seed(store, wm, { outputs: SAVED_SIDE ? ['main', 'side'] : ['main'] });
+// the modules' place, per output (8j): kept when a module is moved, put back
+// on the seed at start and when an output comes back; a bad record is ignored
+const MOD_KEY = 'decklabv3.modules';
+const keptModules = () => { try { const v = JSON.parse(localStorage.getItem(MOD_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
+const placeModules = out => { for (const i of restoreModules(store.scene, out, keptModules()[out])) store.dispatch(i); };
+function saveModules() {
+  const all = keptModules();
+  for (const o of Object.keys(store.scene.outputs)) all[o] = moduleLayout(store.scene, o);
+  try { localStorage.setItem(MOD_KEY, JSON.stringify(all)); } catch (e) {}
+}
+for (const o of Object.keys(store.scene.outputs)) placeModules(o);
 store.dispatch({ type: 'lang.set', lang: SAVED_LANG });
 // the lab remembers its layout, as the shell does: a stored snapshot is data,
 // checked whole before it is applied; a bad one is dropped and the seed stays
@@ -154,6 +165,7 @@ function setOutput(id, on) {
   if (id === 'main' || !!store.scene.outputs[id] === !!on || gesture()) return false;
   if (on) {
     if (!addOutput(store, id)) return false;
+    placeModules(id);
     const v = makeView(id); views.push(v); wireView(v);
   } else {
     dropToast(id);
@@ -738,6 +750,7 @@ function finishModuleDrag(ev, cancelled) {
   const same = (t.kind === 'bar') === (e.kind === 'module');
   if (same) { if (t.index !== modIndex(e)) apply([{ type: 'module.place', id: e.id, at: t.index }]); }
   else apply([{ type: 'module.convert', id: e.id, to: t.kind, at: t.index }]);
+  saveModules(); clock();
 }
 const modIndex = e => Object.values(store.scene.entities).filter(x => x.kind === e.kind && x.within === e.within).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).findIndex(x => x.id === e.id);
 
@@ -1115,6 +1128,16 @@ function panelAct(n) {
   }
   if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined) return;
   if (n.dataset.ctl) { ctlAct(pid, n); return; }
+  // the modules back where the seed puts them, on every output
+  if (n.dataset.modreset !== undefined) {
+    try { localStorage.removeItem(MOD_KEY); } catch (e) {}
+    const fresh = createStore();
+    seed(fresh, createWM(), { outputs: Object.keys(store.scene.outputs) });
+    const back = Object.keys(store.scene.outputs).flatMap(o => restoreModules(store.scene, o, moduleLayout(fresh.scene, o)));
+    if (back.length) { apply(back); clock(); }
+    focusEntity(n.dataset.entity);
+    return;
+  }
   if (n.dataset.notifytest !== undefined) { notify({ app: 'mail', title: 'Courrier', body: 'Une notification d’essai.' }); focusEntity(n.dataset.entity); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
@@ -1407,7 +1430,8 @@ function readout() {
 }
 
 window.decklab = {
-  moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); return true; },
+  moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); saveModules(); clock(); return true; },
+  modulesKept: () => keptModules(),
   store, wm, views,
   scene: () => store.scene,
   layout: () => exportLayout(wm),

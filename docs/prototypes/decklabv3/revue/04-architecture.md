@@ -517,13 +517,14 @@ Décision de l'opérateur : `Q-07` B (deux types et une transaction de conversio
   - Réglages et Applications dans la Bar ouvrent leur panneau et leur AppStack.
   - Un module de Bar dans le Deck (l'horloge, l'état…) prend une face Tabler (`MODULE_FACES`). Son clic ouvre l'enveloppe sur son module, tenue, et y revient (`returnTo` = la carte).
   - Le survol de la Bar n'ouvre l'enveloppe que pour les modules qui en ont une.
-- **Non persistant.** Comme l'ordre de la main, la place des modules n'est pas gardée d'une session à l'autre ; elle le sera avec la configuration du shell (DECK-MOD-01).
+- **Une place durable** (complément décidé par l'opérateur le 2026-12-10). Chaque déplacement enregistre la place des modules de chaque sortie dans `decklabv3.modules` (`moduleLayout` : la Bar et le Deck, chacun dans son ordre). Au démarrage, et quand la sortie portrait revient, `restoreModules` traduit cet enregistrement en transactions `module.place` / `module.convert` posées sur la graine. Un nom inconnu ou répété est ignoré ; un module non nommé reste où la graine le pose, après les autres. Un enregistrement illisible est ignoré. Réglages › Deck › « Rétablir la place d'origine » remet chaque module où la graine le pose et efface l'enregistrement. L'ordre de la main, lui, n'est toujours pas gardé.
 - **QA.** La section « tranche 8j » couvre :
   - réordonner dans le Deck, sans ouvrir les Réglages ;
   - Réglages vers la Bar et retour ;
   - l'horloge vers le Deck, puis son enveloppe ;
   - Échap pendant le port ;
   - un lâcher sur le bureau ;
-  - la remise en ordre.
+  - la place gardée, relue par une nouvelle page du labo ;
+  - « Rétablir la place d'origine ».
 
-  Les contrôles vivants restent verts à chaque étape. `tests/modules.test.js` couvre la graine, `place`, `convert` dans les deux sens (état et ancre suivent) et les refus.
+  Les contrôles vivants restent verts à chaque étape. `tests/modules.test.js` couvre la graine, `place`, `convert` dans les deux sens (état et ancre suivent), les refus, et l'aller-retour `moduleLayout` → `restoreModules` avec ses noms inconnus, répétés ou absents.

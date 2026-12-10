@@ -482,6 +482,33 @@ const DECKMODULE_ORDER = 90;
 const moduleId = (out, m, kind) => kind === 'module' ? `mod.${out}.${m}` : `card.${out}.module.${m === 'appstack' ? 'apps' : m}`;
 // a module of an output, wherever it is (the Bar or the Deck)
 const moduleEntity = (scene, out, m) => Object.values(scene.entities).find(e => MODULE_KINDS.includes(e.kind) && e.output === out && e.module === m) || null;
+// the place of an output's modules, as kept between sessions: the Bar's
+// modules and the Deck's module cards, each list in its order
+function moduleLayout(scene, out) {
+  const of = kind => Object.values(scene.entities).filter(e => e.kind === kind && e.output === out)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id)).map(e => e.module);
+  return { bar: of('module'), deck: of('deckmodule') };
+}
+// the intents that put an output's modules back where a kept layout says: a
+// module it names is placed (or converted) at its rank, one it does not name
+// stays where it is, after them; an unknown or repeated name is ignored
+function restoreModules(scene, out, layout) {
+  if (!layout || !Array.isArray(layout.bar) || !Array.isArray(layout.deck)) return [];
+  const kind = {};
+  for (const e of Object.values(scene.entities)) if (MODULE_KINDS.includes(e.kind) && e.output === out) kind[e.module] = e.kind;
+  const seen = new Set(), intents = [];
+  for (const [to, k, names] of [['bar', 'module', layout.bar], ['deck', 'deckmodule', layout.deck]]) {
+    let at = 0;
+    for (const m of names) {
+      if (typeof m !== 'string' || !kind[m] || seen.has(m)) continue;
+      seen.add(m);
+      const id = moduleId(out, m, kind[m]);
+      intents.push(kind[m] === k ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at });
+      kind[m] = k; at++;
+    }
+  }
+  return intents;
+}
 const modulesIn = (entities, within, kind) => Object.values(entities).filter(x => x.kind === kind && x.within === within)
   .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
 const renumber = (entities, list, kind) => list.forEach((x, k) => { entities[x.id] = { ...entities[x.id], order: (kind === 'deckmodule' ? DECKMODULE_ORDER : 0) + k }; });
@@ -753,7 +780,7 @@ function moduleErrors(s) {
   return errors;
 }
 
-return { CLASSES, emptyScene, topologyKey, DECKMODULE_ORDER, moduleId, moduleEntity, INTENTS, sceneErrors, handErrors, createStore, moduleErrors };
+return { CLASSES, emptyScene, topologyKey, DECKMODULE_ORDER, moduleId, moduleEntity, moduleLayout, restoreModules, INTENTS, sceneErrors, handErrors, createStore, moduleErrors };
 })();
 
 /* ===== scene/ids.js ===== */
@@ -2177,6 +2204,8 @@ const EN = {
   'Durée d’un toast': 'Toast duration',
   'Retuilage au lancement': 'Retile on launch',
   'Une seule sortie au démarrage ; la portrait s’allume ici, avec sa Bar et son Deck.': 'One output at start; the portrait one is switched on here, with its Bar and its Deck.',
+  'Place des modules': 'The modules’ place', 'Rétablir la place d’origine': 'Restore the original place',
+  'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.': 'A module is carried between the Bar and the Deck; its place is kept. Here, all go back where the seed puts them.',
   'Entre les groupes': 'Between the groups', 'Un espace': 'A space', 'Un sillon': 'A groove',
   'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.': 'Between the hand, the module cards and the cache: a space, or a groove in the matter. Never a line.',
   'la région et la disposition du clavier.': 'the region and the keyboard layout.',
@@ -3676,6 +3705,7 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
   } else if (page === 'deck') {
     body = row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
+      + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.')
       + building(page);
   } else if (page === 'display') {
     const outs = Object.values(scene.outputs);
@@ -4644,7 +4674,7 @@ __m['render/main.js'] = (() => {
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
-const { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity } = __m['tx/tx.js'];
+const { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules } = __m['tx/tx.js'];
 const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } = __m['wm/wm.js'];
 const { defaultContracts } = __m['motion/motion.js'];
 const { APPS, appName, appIcon, appColor } = __m['render/seed.js'];
@@ -4674,6 +4704,17 @@ const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
 const OUT_KEY = 'decklabv3.outputs';
 const SAVED_SIDE = (() => { try { return localStorage.getItem(OUT_KEY) === 'main,side'; } catch (e) { return false; } })();
 seed(store, wm, { outputs: SAVED_SIDE ? ['main', 'side'] : ['main'] });
+// the modules' place, per output (8j): kept when a module is moved, put back
+// on the seed at start and when an output comes back; a bad record is ignored
+const MOD_KEY = 'decklabv3.modules';
+const keptModules = () => { try { const v = JSON.parse(localStorage.getItem(MOD_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
+const placeModules = out => { for (const i of restoreModules(store.scene, out, keptModules()[out])) store.dispatch(i); };
+function saveModules() {
+  const all = keptModules();
+  for (const o of Object.keys(store.scene.outputs)) all[o] = moduleLayout(store.scene, o);
+  try { localStorage.setItem(MOD_KEY, JSON.stringify(all)); } catch (e) {}
+}
+for (const o of Object.keys(store.scene.outputs)) placeModules(o);
 store.dispatch({ type: 'lang.set', lang: SAVED_LANG });
 // the lab remembers its layout, as the shell does: a stored snapshot is data,
 // checked whole before it is applied; a bad one is dropped and the seed stays
@@ -4797,6 +4838,7 @@ function setOutput(id, on) {
   if (id === 'main' || !!store.scene.outputs[id] === !!on || gesture()) return false;
   if (on) {
     if (!addOutput(store, id)) return false;
+    placeModules(id);
     const v = makeView(id); views.push(v); wireView(v);
   } else {
     dropToast(id);
@@ -5381,6 +5423,7 @@ function finishModuleDrag(ev, cancelled) {
   const same = (t.kind === 'bar') === (e.kind === 'module');
   if (same) { if (t.index !== modIndex(e)) apply([{ type: 'module.place', id: e.id, at: t.index }]); }
   else apply([{ type: 'module.convert', id: e.id, to: t.kind, at: t.index }]);
+  saveModules(); clock();
 }
 const modIndex = e => Object.values(store.scene.entities).filter(x => x.kind === e.kind && x.within === e.within).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).findIndex(x => x.id === e.id);
 
@@ -5758,6 +5801,16 @@ function panelAct(n) {
   }
   if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined) return;
   if (n.dataset.ctl) { ctlAct(pid, n); return; }
+  // the modules back where the seed puts them, on every output
+  if (n.dataset.modreset !== undefined) {
+    try { localStorage.removeItem(MOD_KEY); } catch (e) {}
+    const fresh = createStore();
+    seed(fresh, createWM(), { outputs: Object.keys(store.scene.outputs) });
+    const back = Object.keys(store.scene.outputs).flatMap(o => restoreModules(store.scene, o, moduleLayout(fresh.scene, o)));
+    if (back.length) { apply(back); clock(); }
+    focusEntity(n.dataset.entity);
+    return;
+  }
   if (n.dataset.notifytest !== undefined) { notify({ app: 'mail', title: 'Courrier', body: 'Une notification d’essai.' }); focusEntity(n.dataset.entity); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
@@ -6050,7 +6103,8 @@ function readout() {
 }
 
 window.decklab = {
-  moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); return true; },
+  moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); saveModules(); clock(); return true; },
+  modulesKept: () => keptModules(),
   store, wm, views,
   scene: () => store.scene,
   layout: () => exportLayout(wm),

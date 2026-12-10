@@ -1,7 +1,6 @@
 # decklabv3 — STATUS
 
-**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** `216dee03`
-(`decklabv3 tranche 8h: notifications`). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** checkpoint local de la tranche 8j+ (non poussé). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
 **Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
 **Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
 
@@ -9,15 +8,15 @@
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
-| Construction | page de **328 KiB**, **29 modules**, **51 icônes** | `python3 build.py` |
-| Tests node | **136 / 136** | `node --test tests/` |
-| QA navigateur, graine 2026 | **737 / 737** | `QA_FUZZ_SEED=2026 node qa/run.cjs <hors-dépôt>` |
-| QA navigateur, graines 7 et 99 | **736 / 736** | idem |
+| Construction | page de **354 KiB**, **29 modules**, **52 icônes** | `python3 build.py` |
+| Tests node | **18 / 18 fichiers** | `node --test tests/` |
+| QA navigateur, graine 2026 | **919 / 919** | `QA_FUZZ_SEED=2026 node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graines 7 et 99 | **918 / 918** (7) · **919 / 919** (99) | idem |
 
 Le total de la QA varie d'une unité selon la graine : `live()` ajoute un contrôle par ligne de
 `decklab.checks()`, et une ligne de profil de rail peut manquer quand une Bar est entièrement cachée
 à la fin du fuzz. Aucun contrôle n'échoue. C'est consigné comme `DL-016` (HYPOTHÈSE sur la cause
-exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à chaque tranche.
+exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après la persistance des modules ; ils sont à refaire à chaque tranche.
 
 ## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
 
@@ -25,6 +24,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à
   de survol est une motion, sans révision de topologie (`CAP-01`, `CAP-02`).
 - **Le Deck** : main commune et cartes locales, traversées de cartes et de fenêtres, cache, fiche,
   J10 (`CAP-03`, `CAP-05`, `CAP-06`, `CAP-07`).
+- **Les modules (8j)** : déplacement et réordonnancement Deck↔Bar ; place gardée par sortie et restaurable depuis Réglages › Deck (`CAP-10`).
 - **La Bar** : révélation au survol, enveloppe, panneaux par module, notifications, toast
   (`CAP-11`, `CAP-12`, `CAP-20`).
 - **Les Réglages** : 5 catégories, 23 pages, contrôles sémantiques, pages qui agissent ou qui disent
@@ -95,7 +95,7 @@ l'activation d'espace et le cycle de session (`shell:docs/status/STATUS.md:26` �
 3. **Les notifications.** Le shell est le service `org.freedesktop.Notifications`, avec des règles par
    application ; la v3 simule une liste et un toast (`DL-012`).
 4. **Les modules du Deck.** Le shell a trois cartes-modules (AppStack, Réglages, micro) et un ordre
-   durable ; la v3 a deux cartes-modules, sans micro ; depuis 8j, les modules passent du Deck à la Bar et se réordonnent (`DL-007`), sans ordre durable.
+   durable ; la v3 a deux cartes-modules, sans micro ; depuis 8j, les modules passent du Deck à la Bar et se réordonnent (`DL-007`), et leur place est gardée.
 5. **La dictée, le fond d'écran, les modules de bureau** ne sont pas dans la v3.
 
 ## Frontière des affirmations

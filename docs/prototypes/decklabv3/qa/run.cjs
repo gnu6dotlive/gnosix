@@ -1042,14 +1042,33 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     const ob = await page.locator('[data-out=main]').boundingBox();
     await carry(ck, { x: ob.x + ob.width * 0.5, y: ob.y + ob.height * 0.4 });
     check('dropped on the desktop: the module goes back to its place', JSON.stringify(await mods()) === JSON.stringify(m4));
-    // the clock back to the Bar, at its end (the seed's place)
-    await ev(() => decklab.moduleDrop('card.main.module.clock', 'bar', 99));
+    // the place is kept (8j+): another page of the lab opens on it
+    const kept = await ev(() => decklab.modulesKept().main);
+    check('the modules\' place is kept on every move', kept && kept.bar.join() === m4.bar && kept.deck.join() === m4.deck, JSON.stringify(kept));
+    const storage = await ev(() => JSON.stringify({ ...localStorage }));
+    const ctx2 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    await ctx2.addInitScript(s => { const o = JSON.parse(s); for (const k in o) localStorage.setItem(k, o[k]); }, storage);
+    const other = await ctx2.newPage();
+    await other.goto(page.url());
+    await other.waitForTimeout(600);
+    const seen = await other.evaluate(() => { const s = decklab.scene(), of = k => Object.values(s.entities).filter(e => e.kind === k && e.output === 'main').sort((a, b) => a.order - b.order).map(e => e.module).join(); return { bar: of('module'), deck: of('deckmodule'), ok: decklab.modelChecks().every(c => !c.errors.length) }; });
+    await ctx2.close();
+    check('a new page of the lab opens with the modules where they were left', seen.bar === m4.bar && seen.deck === m4.deck && seen.ok, JSON.stringify(seen));
+    // Réglages › Deck › Rétablir: every module back where the seed puts it
+    await ev(() => decklab.openSettings('card.main.module.settings'));
+    await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.deck"]').click());
+    await page.waitForTimeout(150);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.modreset"]').click());
     await page.waitForTimeout(300);
     const m5 = await mods();
-    check('the clock back in the Bar, and the Bar and the Deck as seeded', m5.bar.split(',').sort().join() === m0.bar.split(',').sort().join() && m5.deck === m0.deck && await ok(), JSON.stringify(m5));
-    await ev(at => decklab.moduleDrop('mod.main.clock', 'bar', at), m0.bar.split(',').indexOf('clock'));
-    await page.waitForTimeout(300);
-    check('the Bar\'s order restored', (await mods()).bar === m0.bar);
+    check('Réglages › Deck › « Rétablir la place d’origine »: the Bar and the Deck as seeded, the record cleared', m5.bar === m0.bar && m5.deck === m0.deck && await ok() && await ev(() => !localStorage.getItem('decklabv3.modules')), JSON.stringify(m5));
+    check('the focus stays on the button', (await focused()) === 'panel.main.settings.modreset', String(await focused()));
+    check('the clock back in the Bar shows the time at once', /\d/.test(await ev(() => document.querySelector('[data-entity="mod.main.clock"]')?.textContent || '')));
+    await live('modules rétablis');
+    await shot('96-deck-modreset');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
+    await page.waitForTimeout(250);
     await ev(r => decklab.setPref('barReveal', r), reveal);
     await page.waitForTimeout(300);
   }

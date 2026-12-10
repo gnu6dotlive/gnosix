@@ -133,7 +133,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Décider le modèle (un type `module` à contenant Deck|Bar, ou deux types avec une transaction de déplacement). Les modules se déplacent et se réordonnent sans anneau ; seul l'anneau des cartes/fenêtres reste ; Deck→Bar et retour sont une transaction ; la scène, `KINDS`, `tx`, la QA et le shell (DECK-MOD-01) suivent.
 
-**Fait (2026-12-10, 8j).** `Q-07` B : deux types et `module.convert` ; `module.place` réordonne ; le geste porte le module dès le jeu de clic, sans anneau ; QA « tranche 8j » et `tests/modules.test.js`.
+**Fait (2026-12-10, 8j).** `Q-07` B : deux types et `module.convert` ; `module.place` réordonne ; le geste porte le module dès le jeu de clic, sans anneau ; QA « tranche 8j » et `tests/modules.test.js`. La place est gardée par sortie (`decklabv3.modules`) ; Réglages › Deck la rétablit. Vérification : 919/919 (2026), 918/918 (7), 919/919 (99).
 
 ### DL-008 — Le retuilage doit se voir avant que la carte touche le sol
 
