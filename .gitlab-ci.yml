@@ -1,0 +1,63 @@
+# The qualification pipeline on the private forge (git.lab.local).
+#
+# The forge is where gnosix is developed; GitHub receives `main` and the tags
+# as a publication mirror. A merge request reaches `main` only with this
+# pipeline green: that is the gate the mirror publishes behind.
+#
+# One job, whose meaningful body is `cargo xtask ci`, the same body as the
+# GitHub workflow: the check catalogue and its environment classes live in
+# the repository, in Rust; this file only provides an environment and gets
+# out of the way. The `ci` profile is repository-hermetic and never claims
+# native workstation qualification (`cargo xtask native` on the qualified
+# host does).
+
+workflow:
+  rules:
+    # one pipeline per change: the merge request's, else the branch's
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+stages: [qualify]
+
+qualify:
+  stage: qualify
+  # built on the forge host from .gitlab/ci.Dockerfile (pinned Rust, Python, git)
+  image: forge/gnosix-ci:1
+  timeout: 2h
+  variables:
+    GIT_STRATEGY: clone
+    GIT_DEPTH: "0"
+    # Storage and time only, as on GitHub: neither changes a check's meaning.
+    CARGO_INCREMENTAL: "0"
+    CARGO_PROFILE_DEV_DEBUG: "0"
+    # The runner's /cache volume persists between jobs (Docker's root is on
+    # the build SSD): the registry and the build directory stay warm. The
+    # qualification record still lands in the clone's own target/xtask.
+    CARGO_HOME: /cache/gnosix/cargo-home
+    CARGO_TARGET_DIR: /cache/gnosix/target
+  before_script:
+    - 'export PATH="/usr/local/cargo/bin:$PATH"'
+    # Assert the pin rather than trust it (the GitHub workflow learned this:
+    # a setup step that cannot fail is not a setup step).
+    - |
+      pinned=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' rust-toolchain.toml)
+      running=$(rustc -V | cut -d' ' -f2)
+      echo "pinned:  $pinned"; echo "running: $running"
+      test "$pinned" = "$running"
+    - rustc -Vv && cargo -V && python3 -V && git rev-parse HEAD
+    - git status --porcelain && echo "(clean tree above)"
+    - df -h / /cache | sed 's/^/  /'
+  script:
+    - cargo xtask ci
+  # Artifacts are CI artifacts, never commits: CI does not write evidence back
+  # into the repository it verifies.
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - target/xtask/summary.json
+      - target/xtask/provenance.json
+      - target/xtask/*.log

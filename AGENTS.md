@@ -24,7 +24,9 @@ Privilege escalation inside an authorized operation follows the repository polic
 
 ## Qualification
 
-Run repository checks locally before relying on GitHub Actions. `cargo xtask ci` is the repository-hermetic publication contract. GitHub Actions is canonical remote publication CI, not a test bench.
+Run repository checks locally before relying on any remote pipeline. `cargo xtask ci` is the repository-hermetic publication contract.
+
+Since 2026-12-10 (operator decision), the canonical repository is the private forge `gnu6/gnosix` on `git.lab.local` (remote `origin`). Work happens on branches there; `main` is protected (no direct push) and a merge request reaches it only with the forge pipeline green (`.gitlab-ci.yml`: `cargo xtask ci` in the `forge/gnosix-ci` image, built from `.gitlab/ci.Dockerfile`). GitHub `gnu6dotlive/gnosix` is the publication mirror: the forge pushes `main` and the protected `v*` tags to it; work branches never go there. The local `github` remote is fetch-only. Public issues stay on GitHub. The GitHub workflow is a check of the mirror, not a gate and not a test bench.
 
 `cargo xtask verify` includes host/live checks. Use it only when its environmental assumptions and required host interactions are satisfied and authorized.
 
