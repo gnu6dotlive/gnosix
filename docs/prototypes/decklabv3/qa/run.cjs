@@ -145,7 +145,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   check('an item acts, closes the sheet and returns the focus', await ev(() => !document.querySelector('.sheet')) && (await focused()) === 'card.main.5');
 
   // tokens drawn are the tokens checked, and nothing moves by CSS transition
-  check('the CSS variables are the tokens', await ev(() => getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() === '#131317'));
+  check('the CSS variables are the tokens', await ev(() => getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() === decklab.tokens.surface));
+  check('Space Grotesk and IBM Plex Mono resolve in the browser', await ev(() => document.fonts.check('14px "Space Grotesk"') && document.fonts.check('12px "IBM Plex Mono"')));
   check('no CSS transition anywhere', await ev(() => [...document.querySelectorAll('*')].every(n => getComputedStyle(n).transitionDuration.split(',').every(d => parseFloat(d) === 0))));
 
   // reduced motion: the wave lands at once
@@ -287,8 +288,15 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
       const rows = (await ev(() => decklab.checks())).filter(r => r.errors.length);
       if (rows.length) bad.push(`${pg}: ${rows.map(r => r.errors[0]).join('; ')}`);
       if (!(await ev(([id, pg]) => document.querySelector(`[data-entity="${id}.nav.${pg}"]`).getAttribute('aria-current') === 'page' && document.querySelector(`[data-entity="${id}"] .ptitle`)?.textContent.length > 0, [P, pg]))) bad.push(`${pg}: not current or no title`);
+      const design = await ev(([id, pg]) => {
+        const root = document.querySelector(`[data-entity="${id}"] .setpage`);
+        const targets = [...root.querySelectorAll('[role=radio], [role=switch], input[type=range], .btn, .chord, select')];
+        return { voice: root.dataset.voice, short: targets.filter(n => n.offsetHeight < 32).map(n => `${n.dataset.entity || n.tagName}:${n.offsetHeight}`) };
+      }, [P, pg]);
+      const voice = ['windows', 'motion', 'controls'].includes(pg) ? 'instrument' : 'matter';
+      if (design.voice !== voice || design.short.length) bad.push(`${pg}: component language or 32 px target ${JSON.stringify(design)}`);
     }
-    check('all 23 pages: contained, regular, titled', !bad.length, bad.slice(0, 2).join(' | '));
+    check('all 23 pages: contained, regular, titled, correct component language, 32 px controls', !bad.length, bad.slice(0, 2).join(' | '));
     // the clock's own size may change on the minute (a topology input by design): not the page's doing
     const topo = await ev(n => decklab.store.log.slice(n).filter(x => x.topology && !/^mod\.\w+\.clock$/.test(x.id || '')), log0);
     check('changing page is paint: no topology revision, same size', !topo.length && JSON.stringify((await panel()).size) === size0, JSON.stringify(topo.slice(0, 3)));

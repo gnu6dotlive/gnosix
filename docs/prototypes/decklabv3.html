@@ -8,56 +8,54 @@
 /* decklabv3 — the scene engine projected. Tokens are the single grammar (decision D4):
    radii r-card / r-control / r-surface, text 11 / 12.5 / 14 / 16, one selection style.
    No CSS transitions (decision D5): every movement goes through the motion code. */
-:root{color-scheme:dark;--line:rgba(255,255,255,.08);
-  /* colours, radii and the text scale are set from src/render/tokens.js */
-  --sans:"Space Grotesk","Noto Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+:root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--t-m)/1.45 var(--sans)}
 .app{height:100%;display:grid;grid-template-rows:44px minmax(0,1fr)}
-.top{display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line-soft)}
 .top h1{font-size:var(--t-l);margin:0;font-weight:600}
 #ro{font:var(--t-xs) var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stage{position:relative;overflow:hidden;display:grid;place-items:center;padding:16px}
 #holder{position:relative}
-.out{position:absolute;transform-origin:0 0;overflow:hidden;border-radius:6px;--wallpaper:linear-gradient(160deg,#2a2440,#16202c 60%,#101418);background:var(--wallpaper);user-select:none}
+.out{position:absolute;transform-origin:0 0;overflow:hidden;border-radius:var(--r-surface);background:var(--wallpaper);user-select:none}
 .material{position:absolute;inset:0;pointer-events:none}
 .matter{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .matter .wp{position:absolute;inset:-60px;background:var(--wallpaper);filter:blur(22px) saturate(1.2)}
 .matter .tint{position:absolute;inset:0;background:color-mix(in srgb,var(--surface) 84%,transparent)}
 .material .mat{fill:none}
-.material .edge{fill:none;stroke:rgba(255,255,255,.10);stroke-width:1}
+.material .edge{fill:none;stroke:var(--line-soft);stroke-width:1}
 .wins{position:absolute;inset:0}
-.win{position:absolute;border-radius:10px;background:var(--win);border:2px solid #3a3942;overflow:hidden}
+.win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--well-edge);overflow:hidden}
 .win.active{border-color:var(--primary)}
 .win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);font-size:var(--t-s);color:var(--ink-2)}
-.win .dot{width:10px;height:10px;border-radius:50%;background:var(--app)}
+.win .dot{width:10px;height:10px;border-radius:var(--r-dot);background:var(--app)}
 .win .gtabs{display:flex;gap:4px;align-self:stretch;margin:0 -8px;min-width:0;flex:1}
 .win .gtab{display:flex;align-items:center;gap:8px;min-width:0;max-width:220px;flex:1 1 0;min-height:24px;margin:3px 0;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink-2);font:var(--t-s) var(--sans);cursor:pointer}
 .win .gtab .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .win .gtab[aria-selected=true]{background:var(--surface-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--primary)}
-.win .gtab:hover{background:var(--surface-2)}
+.win .gtab:hover{background:transparent;box-shadow:inset 0 -1px 0 var(--edge-light)}
 .bar{position:absolute;display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:10px 0}
 .bar .module{min-width:40px;min-height:40px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:500 var(--t-s) var(--sans);padding:0 6px;cursor:pointer}
-.bar .module:hover,.bar .module:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
+
 .bar .module .ti{width:22px;height:22px;display:block;margin:auto}
 .bar .module[data-module=clock]{font:600 var(--t-s)/1.1 var(--sans);white-space:normal;max-width:54px}
 .deck{position:absolute;inset:0;pointer-events:none}
-.deck .card{position:absolute;left:0;top:0;transform-origin:50% 50%;pointer-events:auto;border:1px solid #8a8578;background:var(--ivory);padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.35)}
-.deck .card:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
-.deck .card .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
+.deck .card{position:absolute;left:0;top:0;transform-origin:50% 50%;pointer-events:auto;border:1px solid var(--edge-warm);background:var(--ivory);padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:var(--shadow-card)}
+
+.deck .card .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
 .deck .card .pip .ti{width:70%;height:70%}
 .deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
 .draglayer{position:fixed;inset:0;pointer-events:none;z-index:40}
-.held{position:fixed;left:0;top:0;transform-origin:50% 50%;pointer-events:none;border:1px solid #8a8578;background:var(--ivory);display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.45);cursor:grabbing}
-.held .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
+.held{position:fixed;left:0;top:0;transform-origin:50% 50%;pointer-events:none;border:1px solid var(--edge-warm);background:var(--ivory);display:grid;place-items:center;box-shadow:var(--shadow-held);cursor:grabbing}
+.held .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
 .held .pip .ti{width:70%;height:70%}
 .held .nm{display:none}
 .held.mheld{background:var(--surface-2);color:var(--ink);border-color:var(--outline)}
 #holdRing{position:fixed;left:0;top:0;width:44px;height:44px;z-index:60;pointer-events:none;display:none;transform:translate(-50%,-50%)}
 #holdRing circle{fill:none;stroke-width:3}
-#holdRing .b{stroke:rgba(255,255,255,.2)}
+#holdRing .b{stroke:var(--line-light)}
 #holdRing .p{stroke:var(--primary);stroke-dasharray:119.4;stroke-linecap:round}
-#lock{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(10,10,14,.82);color:var(--ink);font:var(--t-m) var(--sans)}
+#lock{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:var(--overlay-lock);color:var(--ink);font:var(--t-m) var(--sans)}
 #lock[hidden]{display:none}
 #lock .lk{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 #lock .big{font:600 3rem/1.05 var(--sans)}
@@ -71,9 +69,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .envelope .epanel{display:flex;flex-direction:column;gap:2px;min-height:0}
 .envelope .eb{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer}
 .envelope .eb[aria-pressed=true]{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary)}
-.envelope .eb:hover,.envelope .eb:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
-.envelope .sw i{margin-left:auto;width:34px;height:20px;border-radius:10px;background:#3a3942;position:relative;flex:none}
-.envelope .sw i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--ink-2)}
+
+.envelope .sw i{margin-left:auto;width:34px;height:20px;border-radius:var(--r-control);background:var(--well-edge);position:relative;flex:none}
+.envelope .sw i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:var(--r-dot);background:var(--ink-2)}
 .envelope .sw[aria-checked=true] i{background:var(--primary)}
 .envelope .sw[aria-checked=true] i::after{left:17px;background:var(--on-primary)}
 .envelope .vol{display:flex;align-items:center;gap:6px}
@@ -93,22 +91,22 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .flight{position:absolute;left:0;top:0;transform-origin:50% 50%;transform-style:preserve-3d}
 .flight .mf{position:absolute;left:0;top:0;transform-origin:0 0;backface-visibility:hidden}
 .flight .mf>*{position:relative;width:100%;height:100%}
-.card.fc{display:grid;place-items:center;border:1px solid #8a8578;background:var(--ivory);border-radius:var(--r-card)}
-.card.fc .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
+.card.fc{display:grid;place-items:center;border:1px solid var(--edge-warm);background:var(--ivory);border-radius:var(--r-card)}
+.card.fc .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
 .card.fc .pip .ti{width:70%;height:70%}
 .card.fc .nm{display:none}
 .win.fw{position:relative;border-color:var(--primary)}
-.deck .stash{position:absolute;left:0;top:0;transform-origin:50% 50%;pointer-events:auto;border:1px dashed #8a8578;background:color-mix(in srgb,var(--ivory) 85%,var(--surface));padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:0 3px 0 -1px #d9d3c4,0 6px 0 -2px #bfb8a6}
+.deck .stash{position:absolute;left:0;top:0;transform-origin:50% 50%;pointer-events:auto;border:1px dashed var(--edge-warm);background:color-mix(in srgb,var(--ivory) 85%,var(--surface));padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:0 3px 0 -1px var(--edge-warm-light),0 6px 0 -2px var(--edge-warm)}
 .deck .stash.empty{box-shadow:none}
-.deck .stash .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
+.deck .stash .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
 .deck .stash.empty .pip{color:var(--card-ink)}
 .deck .stash .pip .ti{width:70%;height:70%}
 .deck .stash .count{position:absolute;bottom:4px;right:6px;font:600 var(--t-xs) var(--sans);color:var(--card-ink)}
-.deck .stash:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
 .sheet{position:absolute;pointer-events:auto;column-gap:12px}
 .sheet .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
 .sheet .mi .ti{width:18px;height:18px;flex:none}
-.sheet .mi:hover,.sheet .mi:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
+
 .panel{position:absolute;pointer-events:auto;display:grid;column-gap:16px;color:var(--ink);font:var(--t-m) var(--sans)}
 .panel .setnav{min-height:0}
 .panel .setnav .cat{break-inside:avoid}
@@ -131,8 +129,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .seg [role=radio]{min-height:32px;padding:0 12px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:500 var(--t-s) var(--sans);white-space:nowrap;cursor:pointer}
 .panel .seg [role=radio][aria-checked=true]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--primary)}
 .panel .ssw{width:48px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-control);background:transparent;cursor:pointer;flex:none}
-.panel .ssw i{width:34px;height:20px;border-radius:10px;background:#3a3942;position:relative}
-.panel .ssw i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--ink-2)}
+.panel .ssw i{width:34px;height:20px;border-radius:var(--r-control);background:var(--well-edge);position:relative}
+.panel .ssw i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:var(--r-dot);background:var(--ink-2)}
 .panel .ssw[aria-checked=true] i{background:var(--primary)}
 .panel .ssw[aria-checked=true] i::after{left:17px;background:var(--on-primary)}
 .panel [aria-disabled=true],.panel input:disabled{cursor:default}
@@ -154,12 +152,12 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .appstack .sx .ti{width:18px;height:18px}
 .appstack .aslist{display:flex;flex-direction:column;gap:2px;min-height:0}
 .appstack .asrow{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px}
-.appstack .asi{width:28px;height:28px;border-radius:8px;background:var(--app);color:#14141a;display:grid;place-items:center;flex:none}
+.appstack .asi{width:28px;height:28px;border-radius:var(--r-app-icon);background:var(--app);color:var(--card-ink);display:grid;place-items:center;flex:none}
 .appstack .asi .ti{width:18px;height:18px}
 .appstack .asn{flex:1;white-space:nowrap}
 .appstack .asb{display:flex;gap:4px;flex:none}
-.appstack .asb button{min-height:28px;padding:0 8px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:500 var(--t-s) var(--sans);cursor:pointer;white-space:nowrap}
-.appstack .asb button:hover,.appstack .asb button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.appstack .asb button{min-height:32px;padding:0 8px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:500 var(--t-s) var(--sans);cursor:pointer;white-space:nowrap}
+
 .appstack .note{margin:0;padding:0 10px 8px;font:var(--t-s) var(--sans);color:var(--ink-2)}
 .panel .contracts code,.panel .mono{font:var(--t-s) ui-monospace,monospace}
 .panel .contracts span{color:var(--ink-2);white-space:nowrap}
@@ -167,43 +165,43 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .mon{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;border-radius:var(--r-control);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--ink-2);font:var(--t-s) var(--sans);text-align:center}
 .panel .mon.on{box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .mon small{color:var(--ink-2)}
-.panel .rule{margin:6px 0;padding:6px 10px;border-radius:var(--r-control);box-shadow:inset 0 0 0 1px #3a3942}
+.panel .rule{margin:6px 0;padding:6px 10px;border-radius:var(--r-control);box-shadow:inset 0 0 0 1px var(--well-edge)}
 .panel .rhead{display:flex;align-items:center;gap:10px;min-height:32px}
 .panel .rhead b{flex:1;font:600 var(--t-m) var(--sans)}
-.panel .rhead .asi{width:24px;height:24px;display:grid;place-items:center;border-radius:6px;background:var(--app);color:#16162a}
+.panel .rhead .asi{width:24px;height:24px;display:grid;place-items:center;border-radius:var(--r-card);background:var(--app);color:var(--card-ink)}
 .panel .rhead .asi .ti{width:16px;height:16px}
 .panel .addrule{display:flex;gap:8px;align-items:center}
 .panel .addrule select{min-height:32px;padding:0 8px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:var(--t-s) var(--sans)}
 .panel .btn{min-height:32px;padding:0 12px;border:0;border-radius:var(--r-control);background:var(--primary);color:var(--on-primary);font:600 var(--t-s) var(--sans);cursor:pointer}
 .panel .conf{margin:4px 0 0;padding:10px;border-radius:var(--r-control);background:var(--surface-2);font:var(--t-xs) ui-monospace,monospace;line-height:1.5;white-space:pre-wrap;word-break:break-all;color:var(--ink)}
-.panel .addrule select:focus-visible,.panel .btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
 .panel .btn.alt{background:var(--surface-2);color:var(--ink)}
 .panel .acts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
-.panel kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border-radius:5px;background:var(--surface-2);box-shadow:inset 0 -2px 0 #0000004d;font:600 var(--t-xs) var(--sans);color:var(--ink)}
+.panel kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border-radius:var(--r-badge);background:var(--surface-2);box-shadow:inset 0 -2px 0 var(--shadow-key);font:600 var(--t-xs) var(--sans);color:var(--ink)}
 .panel .kbs{display:flex;gap:2px;align-items:center;flex:none}
 .panel .chord{display:flex;gap:3px;align-items:center;min-height:32px;padding:0 6px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:600 var(--t-s) var(--sans);cursor:pointer;white-space:nowrap}
 .panel .chord.rec{box-shadow:inset 0 0 0 2px var(--primary)}
-.panel .chord:hover,.panel .chord:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+
 .panel .sl .lab{padding:0 5px;border-radius:var(--r-control);font:600 var(--t-xs) var(--sans);font-style:normal;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--ink-2)}
 .panel .srow.kb .sl{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px}
-.panel .st{display:inline-block;padding:1px 7px;border-radius:999px;font:600 var(--t-xs) var(--sans);background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
-.panel .st-conflict,.panel .st-missing{background:#5a2a33;color:#ffd7dc}
-.panel .st-external{background:#383356;color:#e3dcff}
-.panel .st-adopted{background:#22443a;color:#cff5e3}
+.panel .st{display:inline-block;padding:1px 7px;border-radius:var(--r-badge);font:600 var(--t-xs) var(--sans);background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.panel .st-conflict,.panel .st-missing{background:var(--alert-well);color:var(--alert)}
+.panel .st-external{background:var(--info-well);color:var(--info)}
+.panel .st-adopted{background:var(--success-well);color:var(--tertiary)}
 .panel .counts{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
-.panel .drift{display:grid;gap:4px;justify-items:start;margin:6px 0;padding:8px 10px;max-width:56ch;border-radius:var(--r-control);box-shadow:inset 0 0 0 1px #3a3942}
+.panel .drift{display:grid;gap:4px;justify-items:start;margin:6px 0;padding:8px 10px;max-width:56ch;border-radius:var(--r-control);box-shadow:inset 0 0 0 1px var(--well-edge)}
 .panel .drift code,.panel .edits code{font:var(--t-xs) ui-monospace,monospace;word-break:break-all}
 .panel .drift small{font:var(--t-s) var(--sans);color:var(--ink-2)}
 .panel .drift .acts{margin:2px 0 0}
 .panel .blkst{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:var(--r-control);background:var(--surface-2)}
 .panel .blkst .ti{width:20px;height:20px;flex:none;color:var(--tertiary)}
-.panel .blkst.bad .ti{color:#ff8a9a}
+.panel .blkst.bad .ti{color:var(--alert)}
 .panel .blkst span{display:flex;flex-direction:column;gap:2px}
 .panel .blkst small{color:var(--ink-2)}
 .panel .edits{margin:6px 0;padding:0;max-width:56ch;list-style:none}
 .panel .edits li{display:flex;gap:6px;align-items:baseline}
-.panel .edits .added b{color:#9ece6a}
-.panel .edits .removed b{color:#f7768e}
+.panel .edits .added b{color:var(--tertiary)}
+.panel .edits .removed b{color:var(--alert)}
 .panel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .panel .recnote{margin:0 0 6px;font:var(--t-s) var(--sans);color:var(--primary)}
 .panel .conf.blk{max-width:56ch}
@@ -211,20 +209,60 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .toast .tx,.envelope .nn .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
 .toast .tx b,.envelope .nn .tx b{font:600 var(--t-s) var(--sans)}
 .toast .tx small,.envelope .nn .tx small{font:var(--t-s) var(--sans);color:var(--ink-2)}
-.ti-app{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:8px;background:var(--app);color:#16162a}
+.ti-app{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:var(--r-app-icon);background:var(--app);color:var(--card-ink)}
 .ti-app .ti{width:18px;height:18px}
 .envelope .nlist{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
 .envelope .nn{display:flex;gap:10px;align-items:center;min-width:300px;padding:6px 4px 6px 8px;border-radius:var(--r-control);background:var(--surface-2)}
 .envelope .nn .tx{flex:1}
 .envelope .nn time{font:var(--t-xs) ui-monospace,monospace;color:var(--ink-2)}
 .bar .module{position:relative}
-.bar .badge{position:absolute;right:2px;top:2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--primary);color:var(--on-primary);font:700 10px/16px var(--sans);text-align:center}
+.bar .badge{position:absolute;right:2px;top:2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:var(--r-badge);background:var(--primary);color:var(--on-primary);font:700 10px/16px var(--sans);text-align:center}
 .panel .about{display:flex;gap:12px;align-items:center;margin-bottom:8px}
 .panel .about .ti{width:32px;height:32px}
 .panel .about span{display:flex;flex-direction:column}
 .panel .about small{color:var(--ink-2)}
-.panel .nv:hover,.panel .nv:focus-visible,.panel .sx:hover,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .rng input:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+
 .panel .nv:hover,.panel .sx:hover{background:var(--surface-2)}
+
+/* Q-08: controls are cuts, ridges and grains in one material. */
+.bar .module:hover,.envelope .eb:hover,.panel .nv:hover,.panel .sx:hover,.sheet .mi:hover,.appstack .asb button:hover,.panel .chord:hover{background:transparent;box-shadow:inset 0 -1px 0 var(--edge-light)}
+.bar .module[aria-pressed=true],.envelope .eb[aria-pressed=true],.panel .nv[aria-current=page],.win .gtab[aria-selected=true]{background:var(--well);color:var(--ink);box-shadow:inset 2px 0 0 var(--primary),inset 0 1px 0 var(--line-light)}
+.win .gtab[aria-selected=true]{box-shadow:inset 0 -2px 0 var(--primary),inset 0 1px 0 var(--line-light)}
+.panel .seg{gap:0;padding:3px;background:var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
+.panel .seg [role=radio]{border-radius:var(--r-card);background:transparent}
+.panel .seg [role=radio][aria-checked=true]{background:transparent;color:var(--primary);box-shadow:inset 0 -2px 0 var(--primary)}
+.panel .ssw i,.envelope .sw i{box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge),inset 0 -1px 0 var(--line-light)}
+.panel .ssw i::after,.envelope .sw i::after{width:14px;height:14px;top:3px;left:3px;border-radius:var(--r-card);background:var(--edge-light);box-shadow:inset 0 1px 0 var(--line-light)}
+.panel .ssw[aria-checked=true] i,.envelope .sw[aria-checked=true] i{background:var(--well)}
+.panel .ssw[aria-checked=true] i::after,.envelope .sw[aria-checked=true] i::after{background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -1px 0 var(--primary-deep)}
+.panel .btn{min-height:32px;border-radius:var(--r-control);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep);font-weight:600}
+.panel .btn.alt,.panel .addrule select,.appstack .asb button{background:var(--well);color:var(--ink);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
+.panel .btn:hover,.panel .addrule select:hover,.appstack .asb button:hover{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
+.panel .btn.alt:hover,.panel .addrule select:hover,.appstack .asb button:hover{background:var(--well)}
+.panel .btn:active,.panel .addrule select:active,.appstack .asb button:active{box-shadow:inset 0 2px 3px var(--bg)}
+.panel .lab,.panel .st,.bar .badge{border-radius:var(--r-badge);box-shadow:inset 0 0 0 1px var(--well-edge)}
+.panel .lab{background:var(--well);color:var(--ink-2)}
+.panel .st-conflict,.panel .st-missing{background:var(--alert-well);color:var(--alert)}
+.panel .st-external{background:var(--info-well);color:var(--info)}
+.panel .st-adopted{background:var(--success-well);color:var(--tertiary)}
+.panel .chord.rec{background:var(--well);color:var(--primary);box-shadow:inset 0 0 0 2px var(--primary)}
+.panel .setpage[data-voice=instrument] .srow>.sl,.panel .setpage[data-voice=instrument] .grp{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.panel .setpage[data-voice=instrument] .rng output,.panel .setpage[data-voice=instrument] .seg [role=radio]{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.panel .setpage[data-voice=instrument] .ssw i{width:42px;height:22px;border-radius:var(--r-card)}
+.panel .setpage[data-voice=instrument] .ssw i::after{width:12px;height:16px;top:3px;left:3px;border-radius:var(--r-badge)}
+.panel .setpage[data-voice=instrument] .ssw[aria-checked=true] i::after{left:27px}
+.panel .rng input{appearance:none;-webkit-appearance:none;height:32px;margin:0;background:transparent;accent-color:var(--primary);cursor:pointer}
+.panel .rng input::-webkit-slider-runnable-track{height:8px;border-radius:var(--r-badge);background:repeating-linear-gradient(90deg,var(--well-edge) 0 1px,transparent 1px 10px),var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
+.panel .rng input::-moz-range-track{height:8px;border-radius:var(--r-badge);background:repeating-linear-gradient(90deg,var(--well-edge) 0 1px,transparent 1px 10px),var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
+.panel .rng input::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:16px;margin-top:-4px;border:0;border-radius:var(--r-badge);background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
+.panel .rng input::-moz-range-thumb{width:12px;height:16px;border:0;border-radius:var(--r-badge);background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
+.panel .setpage[data-voice=instrument] .rng input::-webkit-slider-runnable-track,.panel .setpage[data-voice=instrument] .rng input::-moz-range-track{background:repeating-linear-gradient(90deg,var(--edge-light) 0 1px,transparent 1px 10px),var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
+.panel [aria-disabled=true],.panel input:disabled{opacity:.48;filter:saturate(.45)}
+#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asb button:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
+.panel .rng input:focus-visible{outline:none}
+.panel .seg [role=radio]:focus-visible{box-shadow:inset 0 0 0 2px var(--primary)}
+.panel .rng input:focus-visible::-webkit-slider-thumb,.panel .rng input:focus-visible::-moz-range-thumb{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep),0 0 0 2px var(--primary)}
+.panel .nv:hover,.panel .sx:hover{background:transparent}
 </style>
 </head>
 <body>
@@ -2022,6 +2060,59 @@ function icon(name) {
 return { ICONS, icon };
 })();
 
+/* ===== render/tokens.js ===== */
+__m['render/tokens.js'] = (() => {
+// One material vocabulary, translated from gnosix.ds for this dark lab.
+// Controls are cuts and ridges in this surface; their states never add CSS motion.
+const TOKENS = Object.freeze({
+  bg: '#111418', surface: '#191d22', 'surface-2': '#252b31', 'win-bar': '#20262d', win: '#171b20',
+  ink: '#f7f3ed', 'ink-2': '#a1a6ad', primary: '#ff6a00', 'primary-hi': '#ff8e40', 'primary-deep': '#c95400',
+  tertiary: '#8da982', info: '#87a0f4', alert: '#f26367', warn: '#f5a524',
+  'on-primary': '#111418', ivory: '#f7f3ed', 'card-ink': '#111418',
+  well: '#0d1013', 'well-edge': '#30373e', edge: '#454c54', 'edge-soft': '#30373e', 'edge-light': '#717a83',
+  'edge-warm': '#a1a6ad', 'edge-warm-light': '#d7dadf',
+  'line-soft': 'rgba(247,243,237,.08)', 'line-light': 'rgba(247,243,237,.14)',
+  'overlay-lock': 'rgba(17,20,24,.88)', 'shadow-card': '0 3px 10px rgba(0,0,0,.35)',
+  'shadow-held': '0 8px 20px rgba(0,0,0,.45)', 'shadow-key': 'inset 0 -2px 0 rgba(0,0,0,.3)',
+  'alert-well': '#3b2224', 'info-well': '#202a3e', 'success-well': '#202e27',
+  'app-files': '#7aa2f7', 'app-terminal': '#9ece6a', 'app-code': '#bb9af7', 'app-browser': '#ff9e64',
+  'app-music': '#f7768e', 'app-chat': '#2ac3de', 'app-settings': '#e0af68', 'app-photos': '#f5c2e7',
+  'app-notes': '#a6e3a1', 'app-mail': '#89b4fa', 'app-calc': '#fab387', 'app-appstack': '#ff8e40',
+  wallpaper: '#20262d',
+  'r-card': '6px', 'r-control': '6px', 'r-surface': '20px', 'r-window': '10px',
+  'r-app-icon': '8px', 'r-badge': '4px', 'r-pip': '30%', 'r-dot': '50%',
+  't-xs': '11px', 't-s': '12.5px', 't-m': '14px', 't-l': '16px',
+  sans: '"Space Grotesk", ui-sans-serif, system-ui, sans-serif',
+  mono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+});
+
+// Text uses 4.5:1; state and focus marks use 3:1 against their local material.
+const CONTRAST_PAIRS = [
+  ['ink', 'surface', 4.5, 'texte de surface'],
+  ['ink-2', 'surface', 4.5, 'texte secondaire'],
+  ['ink-2', 'surface-2', 4.5, 'texte secondaire dans un creux'],
+  ['ink-2', 'win-bar', 4.5, 'titre de fenêtre'],
+  ['ink', 'surface-2', 4.5, 'texte d’un contrôle creusé'],
+  ['card-ink', 'ivory', 4.5, 'nom sur une carte'],
+  ['on-primary', 'primary', 4.5, 'texte sur la bosse active'],
+  ['primary', 'surface', 4.5, 'texte sélectionné sur la matière'],
+  ['primary', 'well', 4.5, 'texte sélectionné dans un creux'],
+  ['primary', 'win', 3, 'bord actif'],
+  ['tertiary', 'success-well', 4.5, 'état adopté'],
+  ['info', 'info-well', 4.5, 'état externe'],
+  ['alert', 'alert-well', 4.5, 'état en conflit'],
+  ['alert', 'surface-2', 3, 'icône en conflit'],
+  ['warn', 'surface', 4.5, 'état d’avertissement'],
+  ...['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings', 'photos', 'notes', 'mail', 'calc', 'appstack']
+    .map(app => ['card-ink', `app-${app}`, 3, `icône ${app}`]),
+];
+
+function applyTokens(root) {
+  for (const [k, v] of Object.entries(TOKENS)) root.style.setProperty('--' + k, v);
+}
+return { TOKENS, CONTRAST_PAIRS, applyTokens };
+})();
+
 /* ===== render/i18n.js ===== */
 __m['render/i18n.js'] = (() => {
 // The lab speaks French and English. The French text is the key: a string
@@ -2255,22 +2346,23 @@ __m['render/seed.js'] = (() => {
 // switched on from the Réglages.
 const { openWindow, focusWindow } = __m['wm/wm.js'];
 const { icon } = __m['icons.js'];
+const { TOKENS } = __m['render/tokens.js'];
 const { tr } = __m['render/i18n.js'];
 
 const APPS = [
-  ['files', 'Fichiers', '#7aa2f7', () => icon('folder')], ['terminal', 'Terminal', '#9ece6a', () => icon('terminal-2')],
-  ['code', 'Code', '#bb9af7', () => icon('code')], ['browser', 'Navigateur', '#ff9e64', () => icon('world')],
-  ['music', 'Musique', '#f7768e', () => icon('music')], ['chat', 'Discussion', '#2ac3de', () => icon('message-circle')],
-  ['settings', 'Réglages', '#e0af68', () => icon('settings')], ['photos', 'Photos', '#f5c2e7', () => icon('photo')],
-  ['notes', 'Notes', '#a6e3a1', () => icon('note')], ['mail', 'Courrier', '#89b4fa', () => icon('mail')],
-  ['calc', 'Calculatrice', '#fab387', () => icon('calculator')], ['appstack', 'Applications', '#c2c1ff', () => icon('apps')],
+  ['files', 'Fichiers', TOKENS['app-files'], () => icon('folder')], ['terminal', 'Terminal', TOKENS['app-terminal'], () => icon('terminal-2')],
+  ['code', 'Code', TOKENS['app-code'], () => icon('code')], ['browser', 'Navigateur', TOKENS['app-browser'], () => icon('world')],
+  ['music', 'Musique', TOKENS['app-music'], () => icon('music')], ['chat', 'Discussion', TOKENS['app-chat'], () => icon('message-circle')],
+  ['settings', 'Réglages', TOKENS['app-settings'], () => icon('settings')], ['photos', 'Photos', TOKENS['app-photos'], () => icon('photo')],
+  ['notes', 'Notes', TOKENS['app-notes'], () => icon('note')], ['mail', 'Courrier', TOKENS['app-mail'], () => icon('mail')],
+  ['calc', 'Calculatrice', TOKENS['app-calc'], () => icon('calculator')], ['appstack', 'Applications', TOKENS['app-appstack'], () => icon('apps')],
 ];
 const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
 const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
 // a module's face as a Deck card (8j: any module may sit in the Deck)
 const MODULE_FACES = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
-const appColor = app => (APPS.find(a => a[0] === app) || [, , '#a9a9b3'])[2];
+const appColor = app => (APPS.find(a => a[0] === app) || [, , TOKENS['ink-2']])[2];
 const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
 const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système'], ['notifs', 'Notifications']];
@@ -3634,6 +3726,7 @@ const { moduleEntity } = __m['tx/tx.js'];
 const { icon } = __m['icons.js'];
 const { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } = __m['wm/hyprconf.js'];
 const { APPS, appName } = __m['render/seed.js'];
+const { TOKENS } = __m['render/tokens.js'];
 const { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } = __m['controls/controls.js'];
 
 const SET_CATS = [
@@ -3644,6 +3737,7 @@ const SET_CATS = [
   ['about', 'À propos', ['about']],
 ];
 const LAB_PAGES = ['windows', 'motion', 'controls'];
+const pageVoice = page => LAB_PAGES.includes(page) ? 'instrument' : 'matter';
 const PAGES = SET_CATS.flatMap(([, , p]) => p);
 const PAGE = {
   appearance: ['Apparence', () => icon('palette')], wallpaper: ['Fond d’écran et style', () => icon('photo')],
@@ -3775,7 +3869,7 @@ function windowsPage(wm, prefs) {
   h += `<h3 class="grp">Règles d’application</h3>`;
   wm.rules.forEach((r, i) => {
     const app = APPS.find(x => x[0] === r.app), noWs = r.ws == null || r.ws === '';
-    h += `<div class="rule"><div class="rhead"><span class="asi" style="--app:${app?.[2] || '#a9a9b3'}">${app ? app[3]() : ''}</span><b id="${P}.r${i}.name">${app?.[1] || r.app}</b>`
+    h += `<div class="rule"><div class="rhead"><span class="asi" style="--app:${app?.[2] || TOKENS['ink-2']}">${app ? app[3]() : ''}</span><b id="${P}.r${i}.name">${app?.[1] || r.app}</b>`
       + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.r${i}.remove" data-ruleremove="${i}" aria-label="Retirer la règle" aria-describedby="${P}.r${i}.name">${icon('trash')}</button></div>`
       + row('Flottante', sw(`r${i}.float`, r.float, 'rule'))
       + row('Largeur', rng(`r${i}.w`, r.w || wm.cfg.floatW, RULE_SIZE.min, RULE_SIZE.max, 20, ' px', 'rule', !r.float))
@@ -3858,9 +3952,9 @@ function settingsHTML(panelId, page, ctx) {
   // a category never splits across two columns of the nav
   const nav = SET_CATS.map(([, label, pages]) => `<div class="cat"><h3>${label}</h3>${pages.map(p =>
     `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
-  return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
+  return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" data-page="${page}" data-voice="${pageVoice(page)}" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
 }
-return { SET_CATS, LAB_PAGES, PAGES, pageHTML, settingsHTML };
+return { SET_CATS, LAB_PAGES, pageVoice, PAGES, pageHTML, settingsHTML };
 })();
 
 /* ===== render/view.js ===== */
@@ -3885,7 +3979,7 @@ const { resolveContract, retileDuration, retileRect } = __m['motion/motion.js'];
 const { moduleEntity } = __m['tx/tx.js'];
 const { drawnRect } = __m['motion/motion.js'];
 const { stashList } = __m['wm/wm.js'];
-const { settingsHTML, pageHTML, PAGES } = __m['render/settings.js'];
+const { settingsHTML, pageHTML, pageVoice, PAGES } = __m['render/settings.js'];
 const { getLang, tr } = __m['render/i18n.js'];
 
 const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10, panelPad: 14, panelGap: 16 };
@@ -4274,6 +4368,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   function renderPage(p, n = nodes.get(p.id)) {
     if (!n) return;
     const pg = n.querySelector('.setpage');
+    pg.dataset.page = p.page; pg.dataset.voice = pageVoice(p.page);
     pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
     pg.scrollTop = 0;
     for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
@@ -4362,9 +4457,10 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     Object.assign(pg.style, { overflowY: 'visible', height: 'auto', width: 'max-content', alignSelf: 'start' });
     const navW = Math.ceil(nav.offsetWidth);
     let pageW = 0, pageH = 0;
-    for (const page of PAGES) { pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
+    for (const page of PAGES) { pg.dataset.page = page; pg.dataset.voice = pageVoice(page); pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
     pg.style.width = pageW + 'px';
-    for (const page of PAGES) { pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
+    for (const page of PAGES) { pg.dataset.page = page; pg.dataset.voice = pageVoice(page); pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
+    pg.dataset.page = p.page; pg.dataset.voice = pageVoice(p.page);
     pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
     const gap = SHAPE.panelGap, hole = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad, h: (T.R.y1 - T.R.y0) * 0.72 };
     // the nav: one column, or as many as it takes to fit the height
@@ -4494,34 +4590,6 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage });
 }
 return { SHAPE, SHEET_ITEMS, createView };
-})();
-
-/* ===== render/tokens.js ===== */
-__m['render/tokens.js'] = (() => {
-// The design tokens: the single grammar of decision D4. The page sets them as
-// CSS variables at start, so the contrast checks run on the very values drawn.
-const TOKENS = Object.freeze({
-  bg: '#0b0b0e', surface: '#131317', 'surface-2': '#1c1c22', 'win-bar': '#202027', win: '#1a1a20',
-  ink: '#e5e1e7', 'ink-2': '#bdb9c6', primary: '#c2c1ff', tertiary: '#f5b2e0', ivory: '#f3efe4', 'card-ink': '#3b3830', 'on-primary': '#16162a',
-  'r-card': '5px', 'r-control': '8px', 'r-surface': '18px',
-  't-xs': '11px', 't-s': '12.5px', 't-m': '14px', 't-l': '16px',
-});
-// What text sits on what, and the ratio it needs (4.5 text, 3 non-text UI).
-const CONTRAST_PAIRS = [
-  ['ink', 'surface', 4.5, 'texte des surfaces'],
-  ['ink-2', 'surface', 4.5, 'texte secondaire des surfaces'],
-  ['ink-2', 'surface-2', 4.5, 'texte secondaire sur une sélection'],
-  ['ink-2', 'win-bar', 4.5, 'titre de fenêtre'],
-  ['ink', 'surface-2', 4.5, 'entrée de menu survolée'],
-  ['card-ink', 'ivory', 4.5, 'nom sur une carte'],
-  ['on-primary', 'primary', 4.5, 'texte sur la couleur primaire (jour courant, commutateur)'],
-  ['primary', 'surface', 3, 'anneau de focus sur la matière'],
-  ['primary', 'win', 3, 'bordure active'],
-];
-function applyTokens(root) {
-  for (const [k, v] of Object.entries(TOKENS)) root.style.setProperty('--' + k, v);
-}
-return { TOKENS, CONTRAST_PAIRS, applyTokens };
 })();
 
 /* ===== gesture/drag.js ===== */
@@ -4683,7 +4751,7 @@ const { createView, SHAPE } = __m['render/view.js'];
 const { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } = __m['wm/hyprconf.js'];
 const { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF } = __m['controls/controls.js'];
 const { key: a11yKey, surfaceStack, regions, lightDismiss } = __m['a11y/a11y.js'];
-const { applyTokens } = __m['render/tokens.js'];
+const { applyTokens, TOKENS } = __m['render/tokens.js'];
 const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
 const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
@@ -6103,6 +6171,7 @@ function readout() {
 }
 
 window.decklab = {
+  tokens: TOKENS,
   moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); saveModules(); clock(); return true; },
   modulesKept: () => keptModules(),
   store, wm, views,

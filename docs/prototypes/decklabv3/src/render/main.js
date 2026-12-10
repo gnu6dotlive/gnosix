@@ -10,7 +10,7 @@ import { createView, SHAPE } from './view.js';
 import { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
 import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF } from '../controls/controls.js';
 import { key as a11yKey, surfaceStack, regions, lightDismiss } from '../a11y/a11y.js';
-import { applyTokens } from './tokens.js';
+import { applyTokens, TOKENS } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
@@ -1430,6 +1430,7 @@ function readout() {
 }
 
 window.decklab = {
+  tokens: TOKENS,
   moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); saveModules(); clock(); return true; },
   modulesKept: () => keptModules(),
   store, wm, views,

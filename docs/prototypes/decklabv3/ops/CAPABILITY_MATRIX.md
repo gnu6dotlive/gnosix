@@ -57,8 +57,8 @@ production : c'est un contrat borné, exercé ici.
    désagréable au quotidien, et il contredit le shell sur le clic extérieur.
 2. **Les modules Deck↔Bar** (`DL-007`) : le modèle de la scène ne permet pas encore ce que l'opérateur
    décrit ; c'est une tranche de conception, pas un correctif.
-3. **Les composants** (`DL-006`) : la grammaire visuelle est encore proche de Material 3 / caelestia ;
-   c'est la plus grosse dette de perception.
+3. **Les composants** (`DL-006`) : 8r remplace la grammaire Material 3 / caelestia dans le labo ;
+   le code est qualifié, la revue de perception reste à ratifier.
 4. **Le défaut « une sortie »** (`DL-005`) : il touche la graine, la QA et la page Affichage ; il est
    petit mais traverse tout.
 5. **La confusion v2/v3** (`DL-015`, `DL-019`) : elle a déjà coûté des captures et des remarques sur le

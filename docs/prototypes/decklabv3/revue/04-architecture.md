@@ -528,3 +528,12 @@ Décision de l'opérateur : `Q-07` B (deux types et une transaction de conversio
   - « Rétablir la place d'origine ».
 
   Les contrôles vivants restent verts à chaque étape. `tests/modules.test.js` couvre la graine, `place`, `convert` dans les deux sens (état et ancre suivent), les refus, et l'aller-retour `moduleLayout` → `restoreModules` avec ses noms inconnus, répétés ou absents.
+
+## Tranche 8r : les contrôles sont une forme de la matière
+
+Décision Q-08 A + C local : « Matière et congé » pour les Réglages ; « Instrument » pour Fenêtres, Mouvements et Contrôles ; palette Anthracite + Orange Signal. Les rayons retenus sont 6/6/20 px pour carte, contrôle et surface.
+
+- **Une seule source visuelle.** `tokens.js` fournit les couleurs (y compris les états sémantiques et les couleurs d'icône), les rayons, les polices et les arêtes de matière. L'UI ne garde plus de couleur ou de rayon CSS fixe hors de ce fichier. La palette gnosix.ds est traduite dans le contraste sombre du labo : Space Grotesk pour le texte, IBM Plex Mono dans les trois pages Instrument.
+- **Les contrôles en creux et en relief.** Le segmenté est une découpe marquée par une gorge ; l'interrupteur porte une encoche rectangulaire ; le bouton primaire forme une bosse éclairée ; les puces ont un rayon de grain. Le focus épaissit la lumière intérieure, sans contour ajouté. Le survol relève le bord, la pression creuse, la sélection garde sa marque, et le désactivé baisse son intensité. Les tailles mesurées restent au moins 32 px pour les contrôles principaux.
+- **La mesure.** 25 paires de contraste passent ; les 23 pages gardent la taille négociée et les contrôles principaux gardent leur cible 32 px ; aucune transition CSS n'est introduite. Space Grotesk et IBM Plex Mono se résolvent dans Chromium. 149 tests Node, QA 920/920 (2026), 919/919 (7), 920/920 (99), `check_ops` vert.
+- **Captures à revoir.** Les captures QA incluent le paysage et la sortie portrait. `85-controls.png` montre les raccourcis en voix Instrument ; `84-rule-calc.png` montre la surface Fenêtres, ses interruptions et ses faders. Le code et les contrôles sont qualifiés ; la perception finale attend la revue de l'opérateur, donc `DL-006` reste ouvert.

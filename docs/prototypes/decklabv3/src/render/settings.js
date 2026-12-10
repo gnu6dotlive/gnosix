@@ -6,6 +6,7 @@ import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
 import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
 import { APPS, appName } from './seed.js';
+import { TOKENS } from './tokens.js';
 import { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } from '../controls/controls.js';
 
 export const SET_CATS = [
@@ -16,6 +17,7 @@ export const SET_CATS = [
   ['about', 'À propos', ['about']],
 ];
 export const LAB_PAGES = ['windows', 'motion', 'controls'];
+export const pageVoice = page => LAB_PAGES.includes(page) ? 'instrument' : 'matter';
 export const PAGES = SET_CATS.flatMap(([, , p]) => p);
 const PAGE = {
   appearance: ['Apparence', () => icon('palette')], wallpaper: ['Fond d’écran et style', () => icon('photo')],
@@ -147,7 +149,7 @@ function windowsPage(wm, prefs) {
   h += `<h3 class="grp">Règles d’application</h3>`;
   wm.rules.forEach((r, i) => {
     const app = APPS.find(x => x[0] === r.app), noWs = r.ws == null || r.ws === '';
-    h += `<div class="rule"><div class="rhead"><span class="asi" style="--app:${app?.[2] || '#a9a9b3'}">${app ? app[3]() : ''}</span><b id="${P}.r${i}.name">${app?.[1] || r.app}</b>`
+    h += `<div class="rule"><div class="rhead"><span class="asi" style="--app:${app?.[2] || TOKENS['ink-2']}">${app ? app[3]() : ''}</span><b id="${P}.r${i}.name">${app?.[1] || r.app}</b>`
       + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.r${i}.remove" data-ruleremove="${i}" aria-label="Retirer la règle" aria-describedby="${P}.r${i}.name">${icon('trash')}</button></div>`
       + row('Flottante', sw(`r${i}.float`, r.float, 'rule'))
       + row('Largeur', rng(`r${i}.w`, r.w || wm.cfg.floatW, RULE_SIZE.min, RULE_SIZE.max, 20, ' px', 'rule', !r.float))
@@ -230,5 +232,5 @@ export function settingsHTML(panelId, page, ctx) {
   // a category never splits across two columns of the nav
   const nav = SET_CATS.map(([, label, pages]) => `<div class="cat"><h3>${label}</h3>${pages.map(p =>
     `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
-  return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
+  return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" data-page="${page}" data-voice="${pageVoice(page)}" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
 }

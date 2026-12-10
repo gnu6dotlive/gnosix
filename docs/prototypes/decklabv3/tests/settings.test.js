@@ -53,3 +53,10 @@ test('the nav marks one current page, and every entity id is the panel’s', () 
   assert.equal((h.match(/aria-current="page"/g) || []).length, 1);
   for (const m of h.matchAll(/data-entity="([^"]+)"/g)) assert.ok(m[1].startsWith('panel.main.settings.'), m[1]);
 });
+
+test('only Fenêtres, Mouvements and Contrôles use the Instrument voice', () => {
+  for (const page of PAGES) {
+    const h = settingsHTML('panel.main.settings', page, ctx());
+    assert.match(h, new RegExp(`data-page="${page}" data-voice="${LAB_PAGES.includes(page) ? 'instrument' : 'matter'}"`), page);
+  }
+});

@@ -1,23 +1,48 @@
-// The design tokens: the single grammar of decision D4. The page sets them as
-// CSS variables at start, so the contrast checks run on the very values drawn.
+// One material vocabulary, translated from gnosix.ds for this dark lab.
+// Controls are cuts and ridges in this surface; their states never add CSS motion.
 export const TOKENS = Object.freeze({
-  bg: '#0b0b0e', surface: '#131317', 'surface-2': '#1c1c22', 'win-bar': '#202027', win: '#1a1a20',
-  ink: '#e5e1e7', 'ink-2': '#bdb9c6', primary: '#c2c1ff', tertiary: '#f5b2e0', ivory: '#f3efe4', 'card-ink': '#3b3830', 'on-primary': '#16162a',
-  'r-card': '5px', 'r-control': '8px', 'r-surface': '18px',
+  bg: '#111418', surface: '#191d22', 'surface-2': '#252b31', 'win-bar': '#20262d', win: '#171b20',
+  ink: '#f7f3ed', 'ink-2': '#a1a6ad', primary: '#ff6a00', 'primary-hi': '#ff8e40', 'primary-deep': '#c95400',
+  tertiary: '#8da982', info: '#87a0f4', alert: '#f26367', warn: '#f5a524',
+  'on-primary': '#111418', ivory: '#f7f3ed', 'card-ink': '#111418',
+  well: '#0d1013', 'well-edge': '#30373e', edge: '#454c54', 'edge-soft': '#30373e', 'edge-light': '#717a83',
+  'edge-warm': '#a1a6ad', 'edge-warm-light': '#d7dadf',
+  'line-soft': 'rgba(247,243,237,.08)', 'line-light': 'rgba(247,243,237,.14)',
+  'overlay-lock': 'rgba(17,20,24,.88)', 'shadow-card': '0 3px 10px rgba(0,0,0,.35)',
+  'shadow-held': '0 8px 20px rgba(0,0,0,.45)', 'shadow-key': 'inset 0 -2px 0 rgba(0,0,0,.3)',
+  'alert-well': '#3b2224', 'info-well': '#202a3e', 'success-well': '#202e27',
+  'app-files': '#7aa2f7', 'app-terminal': '#9ece6a', 'app-code': '#bb9af7', 'app-browser': '#ff9e64',
+  'app-music': '#f7768e', 'app-chat': '#2ac3de', 'app-settings': '#e0af68', 'app-photos': '#f5c2e7',
+  'app-notes': '#a6e3a1', 'app-mail': '#89b4fa', 'app-calc': '#fab387', 'app-appstack': '#ff8e40',
+  wallpaper: '#20262d',
+  'r-card': '6px', 'r-control': '6px', 'r-surface': '20px', 'r-window': '10px',
+  'r-app-icon': '8px', 'r-badge': '4px', 'r-pip': '30%', 'r-dot': '50%',
   't-xs': '11px', 't-s': '12.5px', 't-m': '14px', 't-l': '16px',
+  sans: '"Space Grotesk", ui-sans-serif, system-ui, sans-serif',
+  mono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
 });
-// What text sits on what, and the ratio it needs (4.5 text, 3 non-text UI).
+
+// Text uses 4.5:1; state and focus marks use 3:1 against their local material.
 export const CONTRAST_PAIRS = [
-  ['ink', 'surface', 4.5, 'texte des surfaces'],
-  ['ink-2', 'surface', 4.5, 'texte secondaire des surfaces'],
-  ['ink-2', 'surface-2', 4.5, 'texte secondaire sur une sélection'],
+  ['ink', 'surface', 4.5, 'texte de surface'],
+  ['ink-2', 'surface', 4.5, 'texte secondaire'],
+  ['ink-2', 'surface-2', 4.5, 'texte secondaire dans un creux'],
   ['ink-2', 'win-bar', 4.5, 'titre de fenêtre'],
-  ['ink', 'surface-2', 4.5, 'entrée de menu survolée'],
+  ['ink', 'surface-2', 4.5, 'texte d’un contrôle creusé'],
   ['card-ink', 'ivory', 4.5, 'nom sur une carte'],
-  ['on-primary', 'primary', 4.5, 'texte sur la couleur primaire (jour courant, commutateur)'],
-  ['primary', 'surface', 3, 'anneau de focus sur la matière'],
-  ['primary', 'win', 3, 'bordure active'],
+  ['on-primary', 'primary', 4.5, 'texte sur la bosse active'],
+  ['primary', 'surface', 4.5, 'texte sélectionné sur la matière'],
+  ['primary', 'well', 4.5, 'texte sélectionné dans un creux'],
+  ['primary', 'win', 3, 'bord actif'],
+  ['tertiary', 'success-well', 4.5, 'état adopté'],
+  ['info', 'info-well', 4.5, 'état externe'],
+  ['alert', 'alert-well', 4.5, 'état en conflit'],
+  ['alert', 'surface-2', 3, 'icône en conflit'],
+  ['warn', 'surface', 4.5, 'état d’avertissement'],
+  ...['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings', 'photos', 'notes', 'mail', 'calc', 'appstack']
+    .map(app => ['card-ink', `app-${app}`, 3, `icône ${app}`]),
 ];
+
 export function applyTokens(root) {
   for (const [k, v] of Object.entries(TOKENS)) root.style.setProperty('--' + k, v);
 }

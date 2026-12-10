@@ -160,6 +160,8 @@ ne les déplace pas du tout (`DL-007`).
 
 **Décidé le 2026-12-10 :** **A + C local** — « Matière et congé » comme langue principale ; « Instrument » en variante locale pour `Fenêtres`, `Mouvements`, `Contrôles` ; B comme garde-fou de lisibilité.
 
+**Complément ratifié le 2026-12-10 pour 8r :** base Anthracite (`#111418`), accent Orange Signal (`#FF6A00`), rayons carte/contrôle/surface de 6/6/20 px. Space Grotesk reste la voix générale ; IBM Plex Mono porte les valeurs et libellés des pages Instrument.
+
 **Contexte.** `REDESIGN-BRIEF.md` propose trois directions. La v3 est encore proche de Material 3
 (interrupteur à pastille, segmenté pilule, bouton plein) et de caelestia (state layer, formes rondes).
 

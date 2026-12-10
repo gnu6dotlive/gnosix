@@ -18,7 +18,7 @@ import { resolveContract, retileDuration, retileRect } from '../motion/motion.js
 import { moduleEntity } from '../tx/tx.js';
 import { drawnRect } from '../motion/motion.js';
 import { stashList } from '../wm/wm.js';
-import { settingsHTML, pageHTML, PAGES } from './settings.js';
+import { settingsHTML, pageHTML, pageVoice, PAGES } from './settings.js';
 import { getLang, tr } from './i18n.js';
 
 export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10, panelPad: 14, panelGap: 16 };
@@ -407,6 +407,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   function renderPage(p, n = nodes.get(p.id)) {
     if (!n) return;
     const pg = n.querySelector('.setpage');
+    pg.dataset.page = p.page; pg.dataset.voice = pageVoice(p.page);
     pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
     pg.scrollTop = 0;
     for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
@@ -495,9 +496,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     Object.assign(pg.style, { overflowY: 'visible', height: 'auto', width: 'max-content', alignSelf: 'start' });
     const navW = Math.ceil(nav.offsetWidth);
     let pageW = 0, pageH = 0;
-    for (const page of PAGES) { pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
+    for (const page of PAGES) { pg.dataset.page = page; pg.dataset.voice = pageVoice(page); pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
     pg.style.width = pageW + 'px';
-    for (const page of PAGES) { pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
+    for (const page of PAGES) { pg.dataset.page = page; pg.dataset.voice = pageVoice(page); pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
+    pg.dataset.page = p.page; pg.dataset.voice = pageVoice(p.page);
     pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
     const gap = SHAPE.panelGap, hole = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad, h: (T.R.y1 - T.R.y0) * 0.72 };
     // the nav: one column, or as many as it takes to fit the height

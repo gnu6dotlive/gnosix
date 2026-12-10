@@ -119,6 +119,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Une direction visuelle choisie ; les composants ne tirent que des jetons ; les paires de contraste, les cibles 24/32 px et la cohérence des rayons sont mesurées ; aucune transition CSS.
 
+**Implémentation 8r (2026-12-10, QUALIFIÉE par les tests locaux).** La langue générale « Matière et congé » creuse le segmenté et l'interrupteur, relève le bouton primaire, façonne les puces en grains et remplace le contour de focus par un congé lumineux. Fenêtres, Mouvements et Contrôles prennent la voix Instrument. Anthracite + Orange Signal ; rayons 6/6/20 px ; toutes les couleurs et courbures fixes passent par `tokens.js`. Mesures : 149 tests Node, 920/920, 919/919, 920/920 ; polices résolues dans Chromium ; `check_ops` vert. **Revue humaine de perception** sur les captures `85-controls.png` et `84-rule-calc.png` encore attendue avant fermeture.
+
 ### DL-007 — Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar
 
 **Signalement :** I7. **Type :** manque. **Statut :** done (8j). **Tranche :** 8j. **Issue :** #51.

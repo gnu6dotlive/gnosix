@@ -3,22 +3,23 @@
 // switched on from the Réglages.
 import { openWindow, focusWindow } from '../wm/wm.js';
 import { icon } from '../icons.js';
+import { TOKENS } from './tokens.js';
 import { tr } from './i18n.js';
 
 export const APPS = [
-  ['files', 'Fichiers', '#7aa2f7', () => icon('folder')], ['terminal', 'Terminal', '#9ece6a', () => icon('terminal-2')],
-  ['code', 'Code', '#bb9af7', () => icon('code')], ['browser', 'Navigateur', '#ff9e64', () => icon('world')],
-  ['music', 'Musique', '#f7768e', () => icon('music')], ['chat', 'Discussion', '#2ac3de', () => icon('message-circle')],
-  ['settings', 'Réglages', '#e0af68', () => icon('settings')], ['photos', 'Photos', '#f5c2e7', () => icon('photo')],
-  ['notes', 'Notes', '#a6e3a1', () => icon('note')], ['mail', 'Courrier', '#89b4fa', () => icon('mail')],
-  ['calc', 'Calculatrice', '#fab387', () => icon('calculator')], ['appstack', 'Applications', '#c2c1ff', () => icon('apps')],
+  ['files', 'Fichiers', TOKENS['app-files'], () => icon('folder')], ['terminal', 'Terminal', TOKENS['app-terminal'], () => icon('terminal-2')],
+  ['code', 'Code', TOKENS['app-code'], () => icon('code')], ['browser', 'Navigateur', TOKENS['app-browser'], () => icon('world')],
+  ['music', 'Musique', TOKENS['app-music'], () => icon('music')], ['chat', 'Discussion', TOKENS['app-chat'], () => icon('message-circle')],
+  ['settings', 'Réglages', TOKENS['app-settings'], () => icon('settings')], ['photos', 'Photos', TOKENS['app-photos'], () => icon('photo')],
+  ['notes', 'Notes', TOKENS['app-notes'], () => icon('note')], ['mail', 'Courrier', TOKENS['app-mail'], () => icon('mail')],
+  ['calc', 'Calculatrice', TOKENS['app-calc'], () => icon('calculator')], ['appstack', 'Applications', TOKENS['app-appstack'], () => icon('apps')],
 ];
 export const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
 export const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
 // a module's face as a Deck card (8j: any module may sit in the Deck)
 export const MODULE_FACES = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
-export const appColor = app => (APPS.find(a => a[0] === app) || [, , '#a9a9b3'])[2];
+export const appColor = app => (APPS.find(a => a[0] === app) || [, , TOKENS['ink-2']])[2];
 export const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
 const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système'], ['notifs', 'Notifications']];

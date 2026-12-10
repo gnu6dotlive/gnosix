@@ -38,7 +38,7 @@ a pure scene engine, with a renderer that only projects it.
 | `src/render/main.js` (focus) | the pointer gives the keyboard: a hovered window takes the wm focus, a hovered card, module or surface item takes the keyboard; a key pins it under the cursor and the pointer retakes after `retakePx` when `mouseRefocus` is on (scope: all, windows, none) | tranche 7k |
 | `src/render/main.js` (memory) | the layout is saved to localStorage when it changes and restored at load through `importLayout`; a snapshot that fails its checks is dropped whole and the seed stays (tranche 7h) | tranche 7h |
 | `src/render/view.js` (AppStack) | the AppStack of a Deck: the apps it does not hold, each with « Armer partout » and « Armer ici »; a dialog out of the Deck, measured at open; arming is one transaction and a card's sheet disarms it in its scope (J10) | tranche 7g |
-| `src/render/tokens.js` | the design tokens (colours, radii, text scale) set as CSS variables at start, and the contrast pairs checked on them | tranche 6 |
+| `src/render/tokens.js` | the design tokens (Anthracite + Signal Orange, semantic/app colors, radii, type and material edges) set as CSS variables at start; measured contrast pairs; « Matière et congé » controls and the Instrument page voice | tranches 6, 8r |
 
 ```
 node --test tests/          # the engine, in node
