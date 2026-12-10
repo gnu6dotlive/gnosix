@@ -50,7 +50,7 @@ d'automatisation** (`DL-017`).
 
 - La graine du fuzz navigateur est `QA_FUZZ_SEED` (`v3:qa/run.cjs:1093`). Trois graines sont la
   convention : **2026**, **7**, **99**.
-- **OBSERVÉ après 8q, 2026-12-10 :** 1229/1229 sur les trois graines (2026, 7, 99). Le total peut varier d'une unité,
+- **OBSERVÉ après 8o, 2026-12-10 :** 1317/1317 (2026), 1316/1316 (7), 1317/1317 (99). Le total peut varier d'une unité,
   sans échec ; la cause probable est une ligne de profil de rail absente quand une Bar est cachée
   (`DL-016`, HYPOTHÈSE). **Ne pas « corriger » en ajoutant un contrôle** : comprendre la ligne
   manquante d'abord.

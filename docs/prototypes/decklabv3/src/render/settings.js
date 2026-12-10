@@ -5,7 +5,7 @@
 import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
 import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
-import { APPS, appName, catalogApps } from './seed.js';
+import { APPS, appName, catalogApps, macroIcon } from './seed.js';
 import { TOKENS } from './tokens.js';
 import { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } from '../controls/controls.js';
 
@@ -222,25 +222,83 @@ function controlsPage(c) {
       + (r.state === 'conflict' ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.d${j}.release" data-ctl="release" data-row="${j}" aria-describedby="${P}.d${j}.line">Libérer</button>` : '')
       + `</div></div>`;
   });
-  // the table, by group
+  // the table, by group, and its search (the v2's, 8o): a name, an action id or keys
+  h += `<h3 class="grp">La table</h3><input type="search" class="tf find" tabindex="-1" spellcheck="false" data-entity="${P}.ctlfilter" data-ctlfilter value="${esc(c.filter || '')}" aria-label="Chercher un raccourci" placeholder="Chercher : un nom, une action, des touches">`
+    + `<p class="note" role="status" data-ctlnone hidden>Aucun raccourci ne correspond.</p>`;
   for (const [g, gl] of GROUPS) {
     const list = reg.binds.map((b, i) => [b, i]).filter(([b]) => reg.actions[b.action]?.group === g);
     if (!list.length) continue;
-    h += `<h3 class="grp">${gl}</h3>`;
+    h += `<section class="kgroup"><h3 class="grp">${gl}</h3>`;
     for (const [b, i] of list) {
       const st = stateOf.get(b), recording = rec && rec.index === i;
-      h += `<div class="srow kb"><span class="sl" id="${P}.k${i}.name">${esc(actionLabel(reg, b.action, appName))}${lab.has(b.action) ? ' <i class="lab">labo</i>' : ''}${st && st !== 'owned' ? ` <span class="st st-${st}">${STATE_LABEL[st]}</span>` : ''}</span>`
+      h += `<div class="srow kb" data-q="${esc(`${b.action} ${chordLabel(b.mods, b.key)}`)}"><span class="sl" id="${P}.k${i}.name">${esc(actionLabel(reg, b.action, appName))}${lab.has(b.action) ? ' <i class="lab">labo</i>' : ''}${st && st !== 'owned' ? ` <span class="st st-${st}">${STATE_LABEL[st]}</span>` : ''}</span>`
         + `<span class="kbs"><button type="button" class="chord${recording ? ' rec' : ''}" tabindex="-1" data-entity="${P}.k${i}" data-ctl="record" data-bind="${i}" aria-pressed="${!!recording}" aria-label="Changer le raccourci : ${chordLabel(b.mods, b.key)}" aria-describedby="${P}.k${i}.name">${recording ? 'Appuyez…' : kbd(b)}</button>`
         + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.k${i}.remove" data-ctl="unbind" data-bind="${i}" aria-label="Retirer le raccourci" aria-describedby="${P}.k${i}.name">${icon('x')}</button></span></div>`
         + (recording ? recNote : '');
     }
+    h += `</section>`;
   }
   const free = Object.keys(reg.actions).filter(id => reg.actions[id].kind !== 'adopted' && !reg.binds.some(b => b.action === id));
   if (free.length) h += `<h3 class="grp">Nouveau raccourci</h3>` + row('Pour l’action', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.bindact" data-ctlact>${free.map(id => `<option value="${id}"${rec?.action === id ? ' selected' : ''}>${esc(actionLabel(reg, id, appName))}</option>`).join('')}</select>`
     + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.bindadd" data-ctl="add"${rec && rec.index === -1 ? ' aria-pressed="true"' : ''}>${rec && rec.index === -1 ? 'Appuyez…' : 'Enregistrer'}</button></span>`) + (rec && rec.index === -1 ? recNote : '');
+  h += macrosSection(c) + commandsSection(c);
   h += `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.ctlreset" data-ctl="reset">Rétablir la table d’origine</button></div>`;
   h += `<h3 class="grp">gnosix.conf</h3><pre class="conf blk" aria-label="Le bloc écrit dans hyprland.conf">${esc((conf.match(/^# gnosix:begin[\s\S]*?^# gnosix:end$/m) || [''])[0])}</pre>`;
   return h;
+}
+
+// The v2's macros and commands (8o, Q-16): edited here, in the one table. A
+// change goes through the table: a new revision, the block written again.
+const chordOf = (reg, id) => { const b = reg.binds.find(x => x.action === id); return b ? `<span class="mono">${esc(chordLabel(b.mods, b.key))}</span>` : '<em>Aucun raccourci</em>'; };
+const fieldOf = (id, value, label, kind) => `<input type="text" class="tf${kind === 'ctlcmd' ? ' mono' : ''}" tabindex="-1" spellcheck="false" value="${esc(value)}" aria-label="${label}" data-entity="${P}.${id}.${kind}" data-${kind}="${id.replace(/^(mac|cmd)\./, '')}">`;
+function macrosSection({ reg, hand = new Set() }) {
+  const macros = Object.entries(reg.actions).filter(([, a]) => a.kind === 'macro');
+  const steps = Object.keys(reg.actions).filter(id => !['macro', 'adopted'].includes(reg.actions[id].kind));
+  let h = `<h3 class="grp">Macros</h3><p class="note">Une macro joue ses étapes l’une après l’autre. Son joker est une carte de la main ; déposé sur le bureau, sa première fenêtre s’ouvre là.</p>`;
+  for (const [id, m] of macros) {
+    const k = `mac.${id}`;
+    h += `<div class="macro" role="group" aria-labelledby="${P}.${k}.title"><div class="mh"><span class="jicon" aria-hidden="true">${macroIcon(m.icon)}</span><span class="sr" id="${P}.${k}.title">Macro ${esc(m.name)}</span>`
+      + fieldOf(k, m.name, 'Nom de la macro', 'ctlname')
+      + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.${k}.run" data-ctl="mrun" data-act="${id}">${icon('player-play')}<span>Jouer</span></button>`
+      + `<span class="jk" id="${P}.${k}.jl">Joker dans le Deck</span><button type="button" class="ssw" role="switch" tabindex="-1" aria-checked="${hand.has('joker:' + id)}" aria-labelledby="${P}.${k}.jl" aria-describedby="${P}.${k}.title" data-entity="${P}.${k}.joker" data-ctl="mjoker" data-act="${id}"><i aria-hidden="true"></i></button>`
+      + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.${k}.del" data-ctl="mdel" data-act="${id}" aria-label="Supprimer la macro" aria-describedby="${P}.${k}.title">${icon('trash')}</button></div>`
+      + `<ol class="steps" aria-label="Étapes">${m.steps.map((st, i) => `<li class="chip"><span>${esc(actionLabel(reg, st, appName))}</span><button type="button" class="sx" tabindex="-1" data-entity="${P}.${k}.s${i}" data-ctl="mstepdel" data-act="${id}" data-step="${i}" aria-label="Retirer l’étape ${i + 1}">${icon('x')}</button></li>`).join('')}</ol>`
+      + `<span class="addrule"><select tabindex="-1" aria-label="Ajouter une étape" data-entity="${P}.${k}.add" data-ctlstep="${id}"><option value="">+ étape…</option>${steps.map(a => `<option value="${a}">${esc(actionLabel(reg, a, appName))}</option>`).join('')}</select></span>`
+      + `<small class="note">Raccourci : ${chordOf(reg, id)}</small></div>`;
+  }
+  return h + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.mac.new" data-ctl="mnew">${icon('plus')}<span>Nouvelle macro</span></button></div>`;
+}
+function commandsSection({ reg }) {
+  let h = `<h3 class="grp">Commandes</h3><p class="note">Une commande est une ligne de shell ; son raccourci porte un repli (« || commande ») qui marche même si le shell est arrêté. Le labo ne lance rien : il ouvre l’app d’un programme connu, sinon il montre la commande.</p>`;
+  for (const [id, a] of Object.entries(reg.actions).filter(([, x]) => x.kind === 'command')) {
+    const k = `cmd.${id}`;
+    h += `<div class="cmd" role="group" aria-labelledby="${P}.${k}.title"><span class="sr" id="${P}.${k}.title">Commande ${esc(a.name || id)}</span>` + fieldOf(k, a.name || id, 'Nom de la commande', 'ctlname') + fieldOf(k, a.cmd, 'Ligne de commande', 'ctlcmd')
+      + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.${k}.run" data-ctl="crun" data-act="${id}">${icon('terminal')}<span>Exécuter</span></button>`
+      + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.${k}.del" data-ctl="cdel" data-act="${id}" aria-label="Supprimer la commande" aria-describedby="${P}.${k}.title">${icon('trash')}</button>`
+      + `<small class="note">Raccourci : ${chordOf(reg, id)}</small></div>`;
+  }
+  h += `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.cmd.new" data-ctl="cnew">${icon('plus')}<span>Nouvelle commande</span></button></div>`;
+  h += `<h3 class="grp">Lanceurs</h3>`;
+  for (const [id, a] of Object.entries(reg.actions).filter(([, x]) => x.kind === 'launch'))
+    h += row(actionLabel(reg, id, appName), () => fieldOf(`cmd.${id}`, a.cmd, `Commande de repli : ${actionLabel(reg, id, appName)}`, 'ctlcmd'));
+  return h;
+}
+
+// The table's search, on the page as drawn (its own language): a row shows
+// when its name, its action id or its keys hold the text; a group with no
+// row left hides. A paint: the page keeps its size (it scrolls).
+export function filterTable(root) {
+  const f = root?.querySelector('[data-ctlfilter]');
+  if (!f) return;
+  const q = f.value.trim().toLowerCase();
+  let shown = 0;
+  for (const g of root.querySelectorAll('.kgroup')) {
+    let any = false;
+    for (const r of g.querySelectorAll('.srow.kb')) { const ok = !q || `${r.textContent} ${r.dataset.q}`.toLowerCase().includes(q); r.hidden = !ok; any ||= ok; shown += ok; }
+    g.hidden = !any;
+  }
+  const none = root.querySelector('[data-ctlnone]');
+  if (none) none.hidden = shown > 0;
 }
 
 export function settingsHTML(panelId, page, ctx) {

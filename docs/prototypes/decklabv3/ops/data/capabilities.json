@@ -364,22 +364,25 @@
   },
   {
     "id": "CAP-19",
-    "name": "Table des raccourcis et bloc signé",
+    "name": "Table des raccourcis et bloc signé ; macros, jokers, commandes",
     "v2": "yes",
-    "v3": "partial",
+    "v3": "yes",
     "shell": "not-claimed",
     "proof": {
       "tests": [
-        "tests/controls.test.js"
+        "tests/controls.test.js",
+        "tests/macros.test.js"
       ],
       "qa": [
-        "raccourcis"
+        "raccourcis",
+        "tranche 8o"
       ],
       "refs": [
-        "v3:src/controls/controls.js:1"
+        "v3:src/controls/controls.js:1",
+        "v3:src/render/main.js:1726"
       ]
     },
-    "note": "55 actions sur 76 agissent dans le labo ; macros et commandes de la v2 absentes (DL-011)."
+    "note": "La v3 (8o, `Q-16`) : la table de la v2 avec ses macros (pas à pas, jokers dans la main) et ses commandes, éditées dans Réglages › Contrôles, et sa recherche ; les lanceurs, commandes et macros agissent dans le labo, les autres actions sont écrites pour Hyprland. Les reçus de la v2 ne sont pas portés."
   },
   {
     "id": "CAP-20",

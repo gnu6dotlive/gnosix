@@ -119,4 +119,4 @@ export function toastHTML(n, tid = 'toast') {
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const noticeMark = n => `<span class="ti-app" aria-hidden="true" style="--app:${n.app ? appColor(n.app) : 'var(--primary)'}">${(n.icon && NOTICE_ICONS[n.icon]?.()) || (n.app ? appIcon(n.app) : icon('bell'))}</span>`;
 // the icons a notice may name (literal, for the build's icon check)
-export const NOTICE_ICONS = { power: () => icon('power'), keyboard: () => icon('keyboard'), cards: () => icon('cards'), 'arrow-down-to-arc': () => icon('arrow-down-to-arc'), bell: () => icon('bell') };
+export const NOTICE_ICONS = { power: () => icon('power'), keyboard: () => icon('keyboard'), cards: () => icon('cards'), 'arrow-down-to-arc': () => icon('arrow-down-to-arc'), bell: () => icon('bell'), joker: () => icon('joker'), terminal: () => icon('terminal') };

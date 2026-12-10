@@ -13,7 +13,7 @@ export const TOKENS = Object.freeze({
   'alert-well': '#3b2224', 'info-well': '#202a3e', 'success-well': '#202e27',
   'app-files': '#7aa2f7', 'app-terminal': '#9ece6a', 'app-code': '#bb9af7', 'app-browser': '#ff9e64',
   'app-music': '#f7768e', 'app-chat': '#2ac3de', 'app-settings': '#e0af68', 'app-photos': '#f5c2e7',
-  'app-notes': '#a6e3a1', 'app-mail': '#89b4fa', 'app-calc': '#fab387', 'app-appstack': '#ff8e40',
+  'app-notes': '#a6e3a1', 'app-mail': '#89b4fa', 'app-calc': '#fab387', 'app-appstack': '#ff8e40', 'app-joker': '#f5b2e0',
   wallpaper: '#20262d',
   'r-card': '6px', 'r-control': '6px', 'r-surface': '20px', 'r-window': '10px',
   'r-app-icon': '8px', 'r-badge': '4px', 'r-pip': '30%', 'r-dot': '50%',
@@ -39,7 +39,7 @@ export const CONTRAST_PAIRS = [
   ['alert', 'alert-well', 4.5, 'état en conflit'],
   ['alert', 'surface-2', 3, 'icône en conflit'],
   ['warn', 'surface', 4.5, 'état d’avertissement'],
-  ...['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings', 'photos', 'notes', 'mail', 'calc', 'appstack']
+  ...['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings', 'photos', 'notes', 'mail', 'calc', 'appstack', 'joker']
     .map(app => ['card-ink', `app-${app}`, 3, `icône ${app}`]),
 ];
 

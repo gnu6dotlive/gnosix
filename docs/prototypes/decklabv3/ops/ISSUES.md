@@ -20,7 +20,7 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-008** | I8 | Le retuilage doit se voir avant que la carte touche le sol | bogue | OBSERVÉ | OBSERVÉ | 8m | done (8m) |
 | **DL-009** | — | Textes « Attend : » périmés dans les Réglages | dette | ABSENT | OBSERVÉ | 8t | open |
 | **DL-010** | — | AppStack : recherche, catégories, modes de la v2 | manque | OBSERVÉ | QUALIFIÉ | 8n | done (8n) |
-| **DL-011** | — | Contrôles : macros, commandes et recherche de la v2 | manque | OBSERVÉ | ABSENT | 8o | open |
+| **DL-011** | — | Contrôles : macros, commandes et recherche de la v2 | manque | OBSERVÉ | ABSENT | 8o | done |
 | **DL-012** | — | Notifications : règles par application, actions, groupement | manque | ABSENT | QUALIFIÉ | 8p | done (8p) |
 | **DL-013** | — | Formes de cache de la v2 | manque | OBSERVÉ | ABSENT | 8q | done |
 | **DL-014** | — | Modes de carte : rejoindre ou lancer | manque | OBSERVÉ | PARTIEL | 8q | done |
@@ -183,7 +183,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-011 — Contrôles : macros, commandes et recherche de la v2
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8o. **Issue :** #55.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** done (8o). **Tranche :** 8o. **Issue :** #55.
 
 **Versions :** v2 OBSERVÉ · v3 ABSENT.
 
@@ -194,6 +194,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 **Références.** `v2:src/ui/06-actions.js:40` · `v3:src/controls/controls.js:1`.
 
 **Critère d'acceptation.** Décider si les macros entrent dans la table (action composée, pas à pas) ou restent hors du labo ; si elles entrent, la signature et les écarts les couvrent.
+
+**Implémentation 8o (2026-12-10, QUALIFIÉE).** `Q-16` : comme la v2, joker compris. Les macros sont des actions de la table (`kind: 'macro'`), refusées si une étape est inconnue ou est une macro (`v3:src/controls/controls.js:179`) ; leur ligne est un seul `exec` sans repli. Jouées pas à pas (`runMacro`, `v3:src/render/main.js:1755`), éditées dans Réglages › Contrôles avec les commandes et les lanceurs (`v3:src/render/settings.js:254`), cherchées dans la table (`filterTable`). Le joker est une carte de la main, clé `joker:<macro>` : clic, fiche, dépôt sur le bureau. Les raccourcis des lanceurs, commandes et macros agissent dans le labo (`runAction`). `tests/macros.test.js` et la QA « tranche 8o » (O1–O10). Les reçus de la v2 restent absents de la v3.
 
 ### DL-012 — Notifications : règles par application, actions, groupement
 

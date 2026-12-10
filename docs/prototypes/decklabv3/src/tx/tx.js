@@ -163,9 +163,11 @@ export const INTENTS = {
     // the card's mode (join or launch, 8q) belongs to the app: a new card of
     // an app already in a hand takes it
     const mode = Object.values(s.entities).find(e => e.kind === 'card' && e.app === i.app && e.state?.mode)?.state.mode;
+    // a joker (8o) is keyed joker:<macro> and carries its macro
+    const macro = String(i.app).startsWith('joker:') ? i.app.slice(6) : null;
     for (const o of targets) {
-      const id = `card.${o}.app.${i.app}`;
-      if (!entities[id]) entities[id] = { id, kind: 'card', output: o, within: deckOf(o), app: i.app, label, scope: i.scope, order: 1e9, ...(mode ? { state: { mode } } : {}) };
+      const id = `card.${o}.app.${String(i.app).replace(':', '.')}`;
+      if (!entities[id]) entities[id] = { id, kind: 'card', output: o, within: deckOf(o), app: i.app, label, scope: i.scope, order: 1e9, ...(mode ? { state: { mode } } : {}), ...(macro ? { macro } : {}) };
     }
     // renumber every Deck: the common cards first, the local ones after
     for (const o of outs) {

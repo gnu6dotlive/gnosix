@@ -218,6 +218,35 @@ dans la table unique de la v3.
 **Critères d'acceptation.** Une action composée est déclarée dans la table ; le bloc signé et les
 écarts la couvrent ; le clavier et les reçus suivent ; sinon, la limite est écrite.
 
+**Décidé (2026-12-10).** `Q-16` : comme la v2, joker compris.
+
+**Fait (2026-12-10).** O1–O10 tenus et prouvés par la QA « tranche 8o » et `tests/macros.test.js` ; `DL-011` done.
+
+**Les faits (OBSERVÉ 2026-12-10).** La v2 : `kind: 'macro'` (`name`, `icon`, `steps`) dans la table
+(`v2:src/controls.js:85-88`), jouée pas à pas (`v2:src/ui/06-actions.js:31-48`), éditée dans
+Contrôles › Macros et Actions shell (`v2:src/ui/04-panels.js:123-145`, `218-240`), le joker dans la main
+(`v2:src/ui/00-core.js:112`, la fiche `v2:src/ui/03-surfaces.js:262-264`, le dépôt
+`v2:src/cards.js:91`). La v3 : deux commandes dans la table, sans éditeur ni exécution ; dans le labo,
+seuls trois lanceurs agissent, codés en dur.
+
+**Parité à tenir (O1–O9).**
+
+| | Invariant | Source |
+|---|---|---|
+| O1 | Une macro est une action de la table : `kind: 'macro'`, un nom, une icône, des étapes (des ids d'actions). Deux par défaut : « Mode focus » (espace 3, Terminal, Navigateur, Ne pas déranger ; Super+F1) et « Matin » (espace 1, Navigateur, Fichiers). | `v2:src/controls.js:85` |
+| O2 | Sa ligne Hyprland est valide : `exec, gnosix-ctl action macro.<id>`, sans repli. La table refuse une étape inconnue ou une macro dans une macro. | `bindLine`, risque de 8o |
+| O3 | Jouer une macro : ses étapes l'une après l'autre, 160 ms entre deux (0 avec le mouvement réduit), et un avis « ★ nom, n étapes ». Une étape que le labo ne simule pas est sautée, et l'avis le dit. | `runMacro` |
+| O4 | Contrôles › Macros : le nom, les étapes (retirer une étape, en ajouter une), Jouer, « Joker dans le Deck », Supprimer, Nouvelle macro. Toute modification passe par la table : révision, bloc réécrit. (Les reçus de la v2 n'existent pas dans la v3 depuis 8g ; ils restent hors de 8o.) | `macrosHTML` |
+| O5 | Contrôles › Commandes : le nom, la commande, Exécuter, Supprimer, Nouvelle commande ; la commande des lanceurs est éditable. Changer une commande change le repli `\|\|` du bloc. Exécuter : un programme connu ouvre son app ; sinon, un avis « $ commande » (simulé). | `commandsHTML`, `runCommand` |
+| O6 | Dans le labo, les raccourcis de la table agissent pour chaque lanceur, commande et macro, plus seulement trois lanceurs codés en dur. | DL-011 |
+| O7 | Le joker est une carte de la main : la clé `joker:<macro>`, commune par défaut pour « Mode focus », avec sa face (l'icône de la macro, le rose des jokers de la v2) et son nom. J10 vaut pour lui comme pour une app. | `00-core.js:112` |
+| O8 | Un clic sur le joker le joue. Sa fiche : « Jouer le joker », « Modifier la macro… » (Contrôles, sur la macro), « Désarmer ». Pas de mode rejoindre/lancer. Déposé sur le bureau, la première fenêtre de la macro s'ouvre là, et une étape d'espace est sautée. | `03-surfaces.js:262`, `cards.js:91` |
+| O9 | Supprimer une macro retire ses raccourcis et ses jokers. Tout est en français et en anglais ; les cibles et les noms accessibles suivent. | `04-panels.js:228` |
+| O10 | La recherche dans la table (v2) : un champ filtre les raccourcis par nom, id d'action ou touches ; un groupe vide se cache ; « Aucun raccourci ne correspond » le dit. Une peinture : la page ne change pas de taille. | `bindsHTML` |
+
+**Limite (écrite, non portée).** La rubrique « ★ Jokers » de l'AppStack de la v2 n'est pas portée :
+l'AppStack de la v3 suit le catalogue du shell (8n) ; un joker s'arme depuis Contrôles.
+
 **Risques.** La table est aussi la source du bloc `hyprland.conf` ; une action composée ne doit pas
 produire une ligne Hyprland invalide.
 

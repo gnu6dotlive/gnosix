@@ -12,7 +12,7 @@ import { isHorizontal, toRail } from '../topology/rail.js';
 import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } from './bar.js';
 import { deckTargets, deckGeometry, cardAt, groupGaps, DECK } from './deck-layout.js';
 import { approach } from './ease.js';
-import { appColor, appName, appIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } from './seed.js';
+import { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } from './seed.js';
 import { stackContent, MODES } from '../appstack/search.js';
 // the AppStack's columns (the shell's: at most six)
 const STACK_COLS = 6;
@@ -21,7 +21,7 @@ import { resolveContract, retileDuration, retileRect } from '../motion/motion.js
 import { moduleEntity } from '../tx/tx.js';
 import { drawnRect } from '../motion/motion.js';
 import { stashList } from '../wm/wm.js';
-import { settingsHTML, pageHTML, pageVoice, PAGES } from './settings.js';
+import { settingsHTML, pageHTML, pageVoice, PAGES, filterTable } from './settings.js';
 import { getLang, tr } from './i18n.js';
 
 export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10, panelPad: 14, panelGap: 16 };
@@ -120,7 +120,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     for (const c of cards.filter(x => x.kind === 'card' || x.kind === 'deckmodule')) {
       const n = nodeFor(c, deck);
       // a Bar module moved into the Deck has no app: its face is the module's
-      const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : appIcon(c.app);
+      // a joker's face is its macro's icon (8o)
+      const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : c.macro ? macroIcon(controls()?.reg.actions[c.macro]?.icon) : appIcon(c.app);
       if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>${c.kind === 'card' ? `<span class="mode" aria-hidden="true">${icon('plus')}</span>` : ''}`; }
       n.style.setProperty('--app', appColor(c.app));
       const nm = n.querySelector('.nm');
@@ -419,6 +420,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const pg = n.querySelector('.setpage');
     pg.dataset.page = p.page; pg.dataset.voice = pageVoice(p.page);
     pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
+    filterTable(pg);
     pg.scrollTop = 0;
     for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
     n.dataset.page = p.page;
@@ -459,12 +461,18 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       if (env.size) continue;
       const n = nodes.get(env.id);
       const prev = n.style.cssText;
-      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
-      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
-      n.style.cssText = prev;
       const horiz = isHorizontal(T.rail), hole = { w: T.R.x1 - T.R.x0, h: T.R.y1 - T.R.y0 };
       const safe = { w: (horiz ? hole.w - 16 : hole.w * 0.5) - 2 * ENVELOPE_PAD, h: (horiz ? hole.h * 0.6 : hole.h - 16) - 2 * ENVELOPE_PAD };
-      const g = negotiate(intrinsic, safe, { mode: 'scroll' });
+      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
+      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+      // the height is measured again at the width it will have: a text may
+      // wrap there that did not at max-content (8o: a command line in the
+      // centre lost its last line)
+      let g = negotiate(intrinsic, safe, { mode: 'scroll' });
+      Object.assign(n.style, { width: g.w + 'px' });
+      const h2 = Math.ceil(n.scrollHeight);
+      n.style.cssText = prev;
+      if (h2 > intrinsic.h) g = negotiate({ w: g.w, h: h2 }, safe, { mode: 'scroll' });
       out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
     }
     for (const ts of T.toasts) {
@@ -599,6 +607,9 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const list = stashList(wm).filter(id => !pile || (pile === '+' ? !others.has(wm.windows[id].app) : wm.windows[id].app === pile));
       return list.length ? list.map(id => [`draw.${id}`, `Ressortir ${appName(wm.windows[id].app)}`, appIcon(wm.windows[id].app)]) : [['none', 'La cache est vide', icon('archive')]];
     }
+    // a joker (8o, the v2's sheet): play it, edit its macro; no join or launch
+    if (host?.macro) return [['play', 'Jouer le joker', icon('player-play')], ['editmacro', 'Modifier la macro…', icon('edit')],
+      ['disarm', host.scope === 'common' ? 'Désarmer partout' : 'Désarmer', icon('archive')]];
     const items = SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
     // an armed card's mode (J1): two radio items, the sheet stays open
     if (host?.kind === 'card' && host.scope) {

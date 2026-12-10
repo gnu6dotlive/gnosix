@@ -224,6 +224,23 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .st-external{background:var(--info-well);color:var(--info)}
 .panel .st-adopted{background:var(--success-well);color:var(--tertiary)}
 .panel .counts{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+/* the macros and commands (8o): a rule-like box per macro, its steps as chips */
+.panel .macro,.panel .cmd{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:6px 0;padding:6px 10px;border-radius:var(--r-control);box-shadow:inset 0 0 0 1px var(--well-edge)}
+.panel .macro .mh{display:flex;align-items:center;gap:8px;width:100%}
+.panel .macro .mh .tf{flex:1}
+.panel .macro .jicon{width:24px;height:24px;display:grid;place-items:center;border-radius:var(--r-card);background:var(--app-joker);color:var(--card-ink);flex:none}
+.panel .macro .jicon .ti{width:16px;height:16px}
+.panel .macro .jk{font:var(--t-s) var(--sans);color:var(--ink-2)}
+.panel .macro .steps{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin:0;padding:0;list-style:none;counter-reset:step}
+.panel .macro .chip{display:flex;align-items:center;gap:2px;padding-left:8px;border-radius:var(--r-control);background:var(--surface-2);font:var(--t-s) var(--sans);counter-increment:step}
+.panel .macro .chip::before{content:counter(step) '.';color:var(--ink-2);margin-right:4px}
+.panel .macro .note,.panel .cmd .note{width:100%}
+.panel .cmd .tf{flex:1;min-width:12ch}
+.panel .tf{min-height:32px;padding:0 8px;border:0;border-radius:var(--r-control);background:var(--well);color:var(--ink);font:var(--t-s) var(--sans);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
+.panel .tf.find{width:100%;margin:4px 0 8px}
+.panel .kgroup[hidden],.panel .srow.kb[hidden]{display:none}
+.panel .tf.mono{font-family:ui-monospace,monospace}
+.panel .btn .ti{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 .panel .drift{display:grid;gap:4px;justify-items:start;margin:6px 0;padding:8px 10px;max-width:56ch;border-radius:var(--r-control);box-shadow:inset 0 0 0 1px var(--well-edge)}
 .panel .drift code,.panel .edits code{font:var(--t-xs) ui-monospace,monospace;word-break:break-all}
 .panel .drift small{font:var(--t-s) var(--sans);color:var(--ink-2)}
@@ -305,7 +322,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .rng input::-moz-range-thumb{width:12px;height:16px;border:0;border-radius:var(--r-badge);background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
 .panel .setpage[data-voice=instrument] .rng input::-webkit-slider-runnable-track,.panel .setpage[data-voice=instrument] .rng input::-moz-range-track{background:repeating-linear-gradient(90deg,var(--edge-light) 0 1px,transparent 1px 10px),var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
 .panel [aria-disabled=true],.panel input:disabled{opacity:.48;filter:saturate(.45)}
-#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asact button:focus-visible,.appstack .asprop button:focus-visible,.appstack .asrail button:focus-visible,.appstack .astile:focus-visible,.appstack .sx:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
+#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asact button:focus-visible,.appstack .asprop button:focus-visible,.appstack .asrail button:focus-visible,.appstack .astile:focus-visible,.appstack .sx:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible,.panel .tf:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible{outline:none}
 .panel .seg [role=radio]:focus-visible{box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible::-webkit-slider-thumb,.panel .rng input:focus-visible::-moz-range-thumb{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep),0 0 0 2px var(--primary)}

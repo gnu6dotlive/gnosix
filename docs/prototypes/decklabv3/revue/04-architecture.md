@@ -551,6 +551,17 @@ Ferme `DL-012` (#56). La référence est le shell, pas la v2 : la v2 dit elle-m�
 - **Les actions.** Sur le toast et dans le centre. Dans le labo, « Ouvrir » amène l'application (sa fenêtre, ou une nouvelle) ; les autres clés n'ont pas d'effet simulé. La page Notifications le dit : le shell reçoit `org.freedesktop.Notifications`, le labo simule.
 - **Réglages › Notifications.** « Les alertes critiques passent » (actif seulement sous « Ne pas déranger »), un essai d'alerte critique, et une règle par application en groupe radio.
 
+## Tranche 8o : les macros, les jokers et les commandes de la v2
+
+Ferme `DL-011` (#55). La référence est la v2 ; la décision est `Q-16` (comme la v2, joker compris). La parité est dans `ROADMAP.md` (O1–O10).
+
+- **La table.** Une macro est une action (`kind: 'macro'`, nom, icône, étapes). `registryErrors` refuse une étape inconnue et une macro dans une macro ; sa ligne Hyprland reste un seul `exec, gnosix-ctl action macro.<id>` sans repli. Une commande garde son repli `||`, ramené à une seule ligne (`oneLine`) : un retour à la ligne ne peut pas casser le bloc.
+- **Jouer.** `runAction` est la porte unique : un lanceur ouvre son app, une commande ouvre l'app d'un programme connu ou se montre (« $ … »), une macro joue ses étapes à 160 ms d'écart (aucun avec le mouvement réduit), et une étape que le labo ne simule pas est dite. Les raccourcis des lanceurs, commandes et macros agissent donc dans le labo ; les trois lanceurs codés en dur ont disparu.
+- **Le joker.** Une carte de la main dont la clé est `joker:<macro>` : J10 vaut pour lui sans règle de plus (une seule main commune, l'ordre, la portée). Un clic le joue ; sa fiche dit « Jouer le joker », « Modifier la macro… », « Désarmer » ; déposé sur le bureau, sa première fenêtre s'ouvre là et l'étape d'espace est sautée. Il n'a pas de mode rejoindre/lancer.
+- **Contrôles.** Les macros (nom, étapes, jouer, joker, supprimer, nouvelle), les commandes (nom, ligne, exécuter, supprimer, nouvelle), la commande de repli des lanceurs, et la recherche dans la table. Chaque modification fait une révision et réécrit le bloc quand ses lignes changent ; renommer une macro renomme ses jokers (une peinture).
+- **Un défaut trouvé en chemin.** L'enveloppe était mesurée à `max-content`, puis posée plus étroite : une ligne de commande longue perdait sa dernière ligne dans le centre des notifications. La hauteur est maintenant mesurée une seconde fois, à la largeur qui sera la sienne.
+- **Non porté.** Les reçus de la v2 (absents de la v3 depuis 8g) et la rubrique « ★ Jokers » de l'AppStack (la v3 suit le catalogue du shell ; un joker s'arme dans Contrôles).
+
 ## Tranche 8q : les formes de cache et les modes de carte
 
 Ferme `DL-013` (#57) et `DL-014` (#58). La référence est la v2 (le shell n'a pas de cache). La parité est dans `ROADMAP.md` (C1–C4, S1–S8) ; la forme de la cache est la décision `Q-15` de l'opérateur.

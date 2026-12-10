@@ -515,7 +515,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     const st = await ev(() => {
       const a = decklab.scene().entities['appstack.main'], n = document.querySelector('[data-entity="appstack.main"]');
       return { role: n?.getAttribute('role'), size: a?.size, tiles: [...(n?.querySelectorAll('.astile') || [])].map(b => b.dataset.app),
-        armed: [...new Set(Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === 'main').map(e => e.app))].sort() };
+        armed: [...new Set(Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === 'main' && !e.macro).map(e => e.app))].sort() };
     });
     const catalog = await ev(() => decklab.apps().map(a => a.id).filter(id => id !== 'appstack' && id !== 'settings'));
     check('the AppStack is a dialog of every app of the catalogue, as cards',
@@ -765,7 +765,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   {
     const mainWs = await ev(() => decklab.scene().outputs.main.ws.active);
     const id = await ev(ws => Object.keys(decklab.wm.windows).length && Object.values(decklab.scene().entities)
-      .find(e => e.kind === 'card' && e.output === 'main' && e.app !== 'settings' && !Object.values(decklab.wm.windows).some(w => w.app === e.app))?.id, mainWs);
+      .find(e => e.kind === 'card' && e.output === 'main' && e.app !== 'settings' && !e.macro && !Object.values(decklab.wm.windows).some(w => w.app === e.app))?.id, mainWs);
     const before = await ev(() => Object.keys(decklab.wm.windows).length);
     const box = await page.locator(`[data-entity="${id}"]`).boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -1442,6 +1442,129 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
     await page.waitForTimeout(200);
     await ev(() => decklab.setPref('toastMs', 4200));
+  }
+
+  // ---- tranche 8o: macros, jokers and commands in the one table (the v2's, Q-16, O1–O9) ----
+  {
+    const reg = () => ev(() => decklab.controls().reg);
+    const conf = () => ev(() => decklab.controls().conf);
+    const rev = () => ev(() => decklab.controls().reg.rev);
+    const titles = () => ev(() => decklab.notices().list.map(n => n.title));
+    const joker = 'card.main.macro.focus-mode', winsBefore = await ev(() => Object.keys(decklab.wm.windows));
+    const r0 = await reg();
+    check('8o O1: two macros in the table, « Mode focus » on Super+F1', r0.actions['macro.focus-mode']?.kind === 'macro' && r0.actions['macro.morning']?.kind === 'macro'
+      && r0.binds.some(b => b.action === 'macro.focus-mode' && b.key === 'F1' && b.mods.join() === 'SUPER'));
+    check('8o O2: its Hyprland line is one exec, without a fallback', (await conf()).includes('bind = SUPER, F1, exec, gnosix-ctl action macro.focus-mode\n'));
+    // O7: the joker in the hand, common, named
+    check('8o O7: the joker is a common card of every hand', await ev(() => { const e = decklab.scene().entities; return e['card.main.macro.focus-mode']?.scope === 'common' && !!e['card.side.macro.focus-mode']; }));
+    check('8o O7: it is named as a joker', await ev(j => document.querySelector(`[data-entity="${j}"]`).getAttribute('aria-label') === 'Mode focus, joker', joker));
+    // O8: its sheet
+    await page.locator(`[data-entity="${joker}"]`).click({ button: 'right' }); await page.waitForTimeout(350);
+    const items = await ev(j => [...document.querySelectorAll(`[data-entity="sheet.${j}"] .mi`)].map(n => n.textContent.trim() + ':' + n.getAttribute('role')), joker);
+    check('8o O8: the joker\'s sheet: play, edit, disarm; no join or launch', JSON.stringify(items) === '["Jouer le joker:menuitem","Modifier la macro…:menuitem","Désarmer partout:menuitem"]', JSON.stringify(items));
+    await shot('8o-joker-sheet');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+    // O3 + O8: a click plays it, step by step
+    const ws0 = await ev(() => decklab.scene().outputs.main.ws.active), n0 = await ev(() => Object.keys(decklab.wm.windows).length);
+    await ev(() => decklab.setPref('dnd', false));
+    await page.locator(`[data-entity="${joker}"]`).click(); await page.waitForTimeout(120);
+    check('8o O3: playing says so, « ★ Mode focus, 4 étapes »', await ev(() => decklab.notices().list[0]?.title === '★ Mode focus' && decklab.notices().list[0]?.body === '4 étapes'));
+    check('8o O3: step by step (not all at once)', await ev(n => Object.keys(decklab.wm.windows).length < n + 2, n0));
+    await page.waitForTimeout(900);
+    const after = await ev(n => ({ ws: decklab.scene().outputs.main.ws.active, apps: Object.values(decklab.wm.windows).slice(n).map(w => w.app + '@' + w.ws), dnd: decklab.prefs.dnd }), n0);
+    check('8o O3: the four steps ran: workspace 3, Terminal and Navigateur there, « Ne pas déranger »', after.ws === 3 && JSON.stringify(after.apps) === '["terminal@3","browser@3"]' && after.dnd === true, JSON.stringify(after));
+    await live('8o: a macro played');
+    await ev(() => decklab.setPref('dnd', false));
+    // O8: dropped on the desktop of workspace 1: the workspace step is skipped, the windows open here
+    await page.keyboard.press('Alt+1'); await page.waitForTimeout(200);
+    const out = await ev(() => { const r = document.querySelector('[data-out="main"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.42 }; });
+    const n1 = await ev(() => Object.keys(decklab.wm.windows).length);
+    await grab(`[data-entity="${joker}"]`);
+    await page.mouse.move(out.x, out.y, { steps: 15 }); await page.waitForTimeout(100);
+    await page.mouse.up(); await page.waitForTimeout(60);
+    check('8o O8: … the first window flies from the drop', await ev(() => decklab.flights().some(f => f.output === 'main' && !f.done)));
+    await page.waitForTimeout(850);
+    const dropped = await ev(n => ({ ws: decklab.scene().outputs.main.ws.active, apps: Object.values(decklab.wm.windows).slice(n).map(w => w.app + '@' + w.ws) }), n1);
+    check('8o O8: dropped on the desktop, the macro plays here: no workspace step, its windows on this workspace', dropped.ws === 1 && JSON.stringify(dropped.apps) === '["terminal@1","browser@1"]', JSON.stringify(dropped));
+    await ev(() => decklab.setPref('dnd', false));
+    // O6: the table's shortcuts act in the lab: a launcher, a command, a macro
+    const n2 = await ev(() => Object.keys(decklab.wm.windows).length);
+    await page.keyboard.press('Alt+e'); await page.waitForTimeout(200);
+    check('8o O6: Super+E (a launcher) opens Fichiers in the lab', await ev(n => Object.values(decklab.wm.windows).slice(n).some(w => w.app === 'files'), n2));
+    await page.keyboard.press('Alt+Shift+p'); await page.waitForTimeout(200);
+    check('8o O5/O6: Super+Shift+P (a command) is shown, not run: « $ grim … »', await ev(() => decklab.notices().list[0]?.title === 'Capture de zone' && decklab.notices().list[0]?.body.startsWith('$ grim')));
+    await page.keyboard.press('Alt+F1'); await page.waitForTimeout(900);
+    check('8o O6: Super+F1 plays « Mode focus »', (await titles()).includes('★ Mode focus') && await ev(() => decklab.scene().outputs.main.ws.active === 3));
+    await ev(() => decklab.setPref('dnd', false));
+    await page.keyboard.press('Alt+1'); await page.waitForTimeout(200);
+    // O8: « Modifier la macro… » opens Contrôles on its name
+    await ev(j => decklab.openSheet(j), joker); await page.waitForTimeout(300);
+    await page.locator(`[data-entity="sheet.${joker}.editmacro"]`).click(); await page.waitForTimeout(450);
+    check('8o O8: « Modifier la macro… » opens Réglages › Contrôles on the macro', await ev(() => decklab.scene().entities['panel.main.settings']?.page === 'controls'
+      && document.activeElement?.dataset.entity === 'panel.main.settings.mac.macro.focus-mode.ctlname'));
+    check('8o O8: … brought into view', await ev(() => { const f = document.activeElement, pg = f.closest('.setpage').getBoundingClientRect(), r = f.getBoundingClientRect(); return r.top >= pg.top && r.bottom <= pg.bottom; }));
+    await shot('8o-controls-macros');
+    // O4: rename: the table moves, the jokers follow (a paint)
+    const log0 = await ev(() => decklab.store.log.length), rv0 = await rev();
+    await page.keyboard.press('Control+a'); await page.keyboard.type('Concentration'); await page.keyboard.press('Tab'); await page.waitForTimeout(250);
+    check('8o O4: a renamed macro: the table takes it (a new revision)', (await reg()).actions['macro.focus-mode'].name === 'Concentration' && (await rev()) > rv0);
+    check('8o O4: … and its jokers are renamed, as a paint', await ev(() => decklab.scene().entities['card.main.macro.focus-mode'].label === 'Concentration' && decklab.scene().entities['card.side.macro.focus-mode'].label === 'Concentration')
+      && await ev(n => !decklab.store.log.slice(n).some(x => x.topology && String(x.id || '').startsWith('card.')), log0));
+    // O4: a step added, a step removed
+    await ev(() => { const s = document.querySelector('[data-entity="panel.main.settings.mac.macro.morning.add"]'); s.value = 'cmd.colorpick'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(250);
+    check('8o O4: a step added at the end', JSON.stringify((await reg()).actions['macro.morning'].steps) === '["wm.ws.1","launch.browser","launch.files","cmd.colorpick"]');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.macro.morning.s0"]').click()); await page.waitForTimeout(250);
+    check('8o O4: a step removed', JSON.stringify((await reg()).actions['macro.morning'].steps) === '["launch.browser","launch.files","cmd.colorpick"]');
+    check('8o O4: no macro is offered as a step (O2)', await ev(() => ![...document.querySelectorAll('[data-entity="panel.main.settings.mac.macro.morning.add"] option')].some(o => o.value.startsWith('macro.'))));
+    // O4 + O7: a new macro, its joker armed, then deleted
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.new"]').click()); await page.waitForTimeout(300);
+    check('8o O4: « Nouvelle macro » adds one, its name field focused', (await reg()).actions['macro.m1']?.name === 'Macro 1' && await ev(() => document.activeElement?.dataset.entity === 'panel.main.settings.mac.macro.m1.ctlname'));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.macro.m1.joker"]').click()); await page.waitForTimeout(300);
+    check('8o O7: « Joker dans le Deck » arms it in the common hand', await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.macro === 'macro.m1' && e.scope === 'common').length === Object.keys(decklab.scene().outputs).length)
+      && await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.macro.m1.joker"]').getAttribute('aria-checked') === 'true'));
+    await live('8o: a new joker');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.macro.m1.del"]').click()); await page.waitForTimeout(300);
+    check('8o O9: a deleted macro leaves the table and every hand', !(await reg()).actions['macro.m1'] && await ev(() => !Object.values(decklab.scene().entities).some(e => e.macro === 'macro.m1')));
+    // O5: a command's line changes its fallback in the block; run: a known program opens its app
+    await ev(() => { const i = document.querySelector('[data-entity="panel.main.settings.cmd.cmd.colorpick.ctlcmd"]'); i.value = 'kitty --hold'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(250);
+    check('8o O5: a changed command changes its fallback in the signed block', (await conf()).includes('gnosix-ctl action cmd.colorpick || kitty --hold') && await ev(() => decklab.checks().every(r => r.name !== 'table des raccourcis cohérente' || !r.errors.length)));
+    const n3 = await ev(() => Object.keys(decklab.wm.windows).length);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.cmd.cmd.colorpick.run"]').click()); await page.waitForTimeout(250);
+    check('8o O5: a known program opens its app', await ev(n => Object.values(decklab.wm.windows).slice(n).some(w => w.app === 'terminal'), n3));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.cmd.new"]').click()); await page.waitForTimeout(300);
+    check('8o O5: « Nouvelle commande » adds one', (await reg()).actions['cmd.c1']?.kind === 'command');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.cmd.cmd.c1.run"]').click()); await page.waitForTimeout(250);
+    check('8o O5: an unknown program is shown, not run', await ev(() => decklab.notices().list[0]?.body === '$ notify-send "Gnosix" "bonjour"'));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.cmd.cmd.c1.del"]').click()); await page.waitForTimeout(300);
+    check('8o O9: a deleted command leaves the table', !(await reg()).actions['cmd.c1']);
+    await ev(() => { const i = document.querySelector('[data-entity="panel.main.settings.cmd.launch.files.ctlcmd"]'); i.value = 'nautilus'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(250);
+    check('8o O5: a launcher\'s command is editable, its fallback follows', (await conf()).includes('gnosix-ctl action launch.files || nautilus'));
+    // the table's search (the v2's): a name, an action id or keys
+    const shownRows = () => ev(() => [...document.querySelectorAll('[data-entity="panel.main.settings"] .srow.kb')].filter(r => !r.hidden).length);
+    const all = await shownRows();
+    await page.locator('[data-entity="panel.main.settings.ctlfilter"]').fill('espace 3'); await page.waitForTimeout(150);
+    check('8o: the table\'s search keeps the rows that match (a name)', (await shownRows()) === 2 && await ev(() => [...document.querySelectorAll('.kgroup')].filter(g => !g.hidden).length === 1), String(await shownRows()));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.ctlfilter"]').scrollIntoView({ block: 'start' })); await shot('8o-controls-search');
+    await page.locator('[data-entity="panel.main.settings.ctlfilter"]').fill('F1'); await page.waitForTimeout(150);
+    check('8o: … keys', (await shownRows()) === 1);
+    await page.locator('[data-entity="panel.main.settings.ctlfilter"]').fill('zzz'); await page.waitForTimeout(150);
+    check('8o: … and says when nothing matches', (await shownRows()) === 0 && await ev(() => !document.querySelector('[data-ctlnone]').hidden));
+    await page.locator('[data-entity="panel.main.settings.ctlfilter"]').fill(''); await page.waitForTimeout(150);
+    check('8o: an empty search shows the whole table', (await shownRows()) === all && all > 60, String(all));
+    // O9: English
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    check('8o O9: the macros section is English', await ev(() => /New macro/.test(document.querySelector('[data-entity="panel.main.settings"]').textContent) && /Joker in the Deck/.test(document.querySelector('[data-entity="panel.main.settings"]').textContent)));
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    await live('8o: the controls edited');
+    await shot('8o-controls-commands');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    // the lab's table back to its origin for what follows
+    await ev(keep => { decklab.setPref('dnd', false); for (const id of Object.keys(decklab.wm.windows)) if (!keep.includes(id)) decklab.closeWindow(id); }, winsBefore);
+    await ev(() => decklab.ctlReset());
+    check('8o: the table is back to its origin', (await reg()).actions['macro.focus-mode'].name === 'Mode focus' && await ev(() => decklab.scene().entities['card.main.macro.focus-mode']?.label === 'Mode focus'));
   }
 
   // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----

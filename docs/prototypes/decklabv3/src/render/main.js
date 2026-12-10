@@ -4,11 +4,12 @@
 import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules } from '../tx/tx.js';
 import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
-import { APPS, appName, appIcon, appColor } from './seed.js';
+import { APPS, APP_META, appName, appIcon, appColor } from './seed.js';
 import { seed, addOutput } from './seed.js';
 import { createView, SHAPE } from './view.js';
+import { filterTable } from './settings.js';
 import { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
-import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF } from '../controls/controls.js';
+import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } from '../controls/controls.js';
 import { key as a11yKey, surfaceStack, regions, lightDismiss } from '../a11y/a11y.js';
 import { applyTokens, TOKENS } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
@@ -121,12 +122,14 @@ function saveCtl() { try { localStorage.setItem(CTL_KEY, JSON.stringify({ reg: c
 // the block follows the table and the wm, and is never written over a hand edit
 function syncCtl() { const r = syncBlock(ctl.reg, ctl.conf, wmConfig()); if (r.written) { ctl.conf = r.conf; saveCtl(); } }
 syncCtl();
+// a joker whose macro the stored table lacks leaves the hand (8o)
+for (const e of Object.values(store.scene.entities)) if (e.kind === 'card' && e.macro && !ctl.reg.actions[e.macro] && store.scene.entities[e.id]) store.dispatch({ type: 'hand.disarm', id: e.id });
 const emit = intents => apply(intents);
 const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
@@ -371,9 +374,9 @@ document.addEventListener('keydown', ev => {
   // the table's shortcuts (Alt is the lab's Super): a chord the table binds
   // runs its action when this lab has it; a held key repeats only a resize
   const ch = ev.altKey || ev.metaKey ? chordOfEvent(ev) : null, bound = ch && bindFor(ctl.reg, ch.mods, ch.key);
-  if (bound && LAB[bound.action] && (!ev.repeat || bound.action.startsWith('wm.resize.'))) {
+  if (bound && labActions().has(bound.action) && (!ev.repeat || bound.action.startsWith('wm.resize.'))) {
     ev.preventDefault();
-    LAB[bound.action]();
+    runAction(bound.action);
     return;
   }
   if (stackKey(ev)) return;
@@ -382,6 +385,8 @@ document.addEventListener('keydown', ev => {
   // a range keeps its own keys along its axis; a radio group moves its
   // selection with them (the ARIA radio pattern)
   if (ae?.type === 'range' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+  // a text field (a macro's or a command's) keeps its caret keys
+  if ((ae?.type === 'text' || ae?.type === 'search') && ae.closest('.panel') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
   // a list keeps its own up and down (the app of a new rule)
   if (ae?.tagName === 'SELECT' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) return;
   if (ae?.getAttribute('role') === 'radio' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
@@ -492,7 +497,8 @@ function onClick(n) {
     apply([{ type: 'entity.remove', id: sheet }]);
     const wasStash = store.scene.entities[back]?.kind === 'stash';
     act(back, action);
-    if (back && store.scene.entities[back]) focusEntity(back);
+    // the focus goes back to the card, unless the action opened a panel on purpose (« Modifier la macro… »)
+    if (back && store.scene.entities[back] && !document.activeElement?.closest?.('.panel')) focusEntity(back);
     // a pile that went with its last window: the focus stays in the cache (8q)
     else if (wasStash) { const pile = Object.values(store.scene.entities).find(e => e.kind === 'stash'); if (pile) focusEntity(pile.id); }
   }
@@ -823,7 +829,8 @@ const modIndex = e => Object.values(store.scene.entities).filter(x => x.kind ===
 // workspace, and flies there from where the hand let it go
 function launchAt(d, t, r) {
   const e = store.scene.entities[d.id];
-  if (e) launchApp(e.app, d.node, t, r, 'deck.hand.card');
+  if (e?.macro) runMacro(e.macro, { node: d.node, t, r });
+  else if (e) launchApp(e.app, d.node, t, r, 'deck.hand.card');
 }
 // an app launched from a card (the hand's or the AppStack's) at rect r
 function launchApp(app, node, t, r, from) {
@@ -1421,7 +1428,7 @@ function panelAct(n) {
     if (document.querySelector(`#holder [data-entity="${CSS.escape(back)}"]`)) focusEntity(back);
     return;
   }
-  if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined) return;
+  if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined || n.dataset.ctlname || n.dataset.ctlcmd || n.dataset.ctlstep || n.dataset.ctlfilter !== undefined) return;
   if (n.dataset.ctl) { ctlAct(pid, n); return; }
   // the modules back where the seed puts them, on every output
   if (n.dataset.modreset !== undefined) {
@@ -1553,7 +1560,9 @@ function act(hostId, action) {
   // a card armed in this same tick has no node yet: project the scene first
   v.topology();
   if (host.kind === 'card') {
-    if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); notify({ app: host.app, title: frName(host.app), body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' }); return; }
+    if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); notify(host.macro ? { icon: 'joker', title: host.label, body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' } : { app: host.app, title: frName(host.app), body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' }); return; }
+    // a joker plays its macro (a click, « Jouer ») or opens it in Contrôles (8o, O8)
+    if (host.macro) { if (action === 'editmacro') editMacro(host); else if (action === 'play' || action === 'open' || action === 'new') runMacro(host.macro); return; }
     const mine = Object.values(wm.windows).filter(w => w.app === host.app && w.ws === ws);
     if (action === 'pin') { store.dispatch({ type: 'entity.set', id: host.id, patch: { state: { ...(host.state || {}), pinned: !host.state?.pinned } } }); return; }
     if (action === 'stash') {
@@ -1705,13 +1714,65 @@ const LAB = {
     [`wm.ws.${n}`, () => showWs(n)],
     [`wm.movetows.${n}`, onWin(id => moveToWorkspace(wm, id, n, false))],
   ])),
-  ...Object.fromEntries(['terminal', 'files', 'browser'].map(app => [`launch.${app}`, () => {
-    const id = openWindow(wm, app, { ws: store.scene.outputs[kbOut].ws.active });
-    focusWindow(wm, id); saveLayout();
-    return true;
-  }])),
 };
-const LAB_ACTIONS = new Set(Object.keys(LAB));
+// what acts in the lab: the simulated wm and shell actions, and every launch,
+// command and macro of the table (8o, O6)
+const RUNNABLE = ['launch', 'command', 'macro'];
+const labActions = () => new Set([...Object.keys(LAB), ...Object.keys(ctl.reg.actions).filter(id => RUNNABLE.includes(ctl.reg.actions[id].kind))]);
+
+// ---- the table's actions, run (8o, the v2's runAction, runCommand, runMacro) ----
+// where: { node, t, r } a card dropped on the desktop (its first window opens
+// there), { t } its place for the later steps, or nothing (the keyboard's output)
+function runAction(id, where = {}) {
+  const a = ctl.reg.actions[id];
+  if (!a) return false;
+  if (a.kind === 'launch') return launchAction(a.app, where);
+  if (a.kind === 'command') return runCommand(id, where);
+  if (a.kind === 'macro') return runMacro(id, where);
+  return LAB[id] ? LAB[id]() !== false : false;
+}
+function launchAction(app, where = {}) {
+  if (!APPS.some(x => x[0] === app)) return false;
+  if (where.node && where.t && where.r) return !!launchApp(app, where.node, where.t, where.r, 'deck.hand.card');
+  const ws = where.t?.ws ?? store.scene.outputs[kbOut].ws.active;
+  const id = openWindow(wm, app, { ws });
+  focusWindow(wm, id); saveLayout();
+  return true;
+}
+// a command: a program the lab knows opens its app; any other is shown, not run
+function runCommand(id, where = {}) {
+  const a = ctl.reg.actions[id], line = oneLine(a.cmd), bin = line.split(/\s+/)[0];
+  const known = Object.fromEntries([...Object.entries(APP_META).map(([app, m]) => [m.exec, app]),
+    ...Object.values(ctl.reg.actions).filter(x => x.kind === 'launch').map(x => [oneLine(x.cmd).split(/\s+/)[0], x.app])]);
+  if (known[bin]) return launchAction(known[bin], where);
+  notify({ icon: 'terminal', title: a.name || id, body: '$ ' + line });
+  return true;
+}
+// a macro: its steps one after the other, 160 ms apart (none in reduced
+// motion); dropped at a place, its first window opens there and a workspace
+// step is skipped (the place decides); a step the lab does not simulate is
+// skipped and said
+function runMacro(id, where = {}) {
+  const m = ctl.reg.actions[id];
+  if (!m || m.kind !== 'macro') return false;
+  notify({ icon: 'joker', title: `★ ${m.name}`, body: `${m.steps.length} étapes` });
+  const skipped = [];
+  let i = 0, first = true;
+  const next = () => {
+    if (i >= m.steps.length) {
+      if (skipped.length) notify({ icon: 'joker', title: `★ ${m.name}`, body: `Pas dans le labo : ${skipped.join(', ')}` });
+      return;
+    }
+    const step = m.steps[i++], a = ctl.reg.actions[step];
+    if (a?.kind === 'dispatch' && a.dispatcher === 'workspace' && where.t) { next(); return; }
+    let w = {};
+    if (a && (a.kind === 'launch' || a.kind === 'command')) { w = first ? where : where.t ? { t: where.t } : {}; first = false; }
+    if (!runAction(step, w)) skipped.push(actionLabel(ctl.reg, step, appName));
+    if (reduced.matches) next(); else setTimeout(next, 160);
+  };
+  next();
+  return true;
+}
 
 // ---- Réglages › Contrôles: record, remove, adopt, release, import ----
 // A change that alters the page's length measures the panels again.
@@ -1758,12 +1819,35 @@ function ctlAct(pid, n) {
     ctl.conf = writeBlock(reg, ctl.conf, wmConfig());
     saveCtl(); saveWm();
     back = `${pid}.blk.hand`;
-  } else if (what === 'reset') {
-    const rev = (readBlock(ctl.conf).rev || 1) + 1;
-    ctl.reg = defaultRegistry(); ctl.reg.rev = rev;
-    ctl.conf = writeBlock(ctl.reg, USER_CONF, wmConfig());
-    saveCtl();
-  }
+  } else if (what === 'mrun' || what === 'crun') { runAction(n.dataset.act); return; }
+  else if (what === 'mjoker') {
+    // the joker of a macro: in the common hand, or out of every hand (O7)
+    const id = n.dataset.act, cards = Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.macro === id);
+    if (cards.length) disarmJokers(id);
+    else apply([{ type: 'hand.arm', app: 'joker:' + id, label: reg.actions[id].name, scope: 'common', output: store.scene.entities[pid].output }]);
+  } else if (what === 'mdel' || what === 'cdel') {
+    // gone with its shortcuts, its jokers, and the steps that named it (O9)
+    const id = n.dataset.act;
+    delete reg.actions[id];
+    reg.binds = reg.binds.filter(b => b.action !== id);
+    for (const a of Object.values(reg.actions)) if (a.kind === 'macro') a.steps = a.steps.filter(x => x !== id);
+    disarmJokers(id);
+    reg.rev++; syncCtl(); saveCtl();
+    back = what === 'mdel' ? `${pid}.mac.new` : `${pid}.cmd.new`;
+  } else if (what === 'mstepdel') {
+    reg.actions[n.dataset.act].steps.splice(+n.dataset.step, 1);
+    reg.rev++; syncCtl(); saveCtl();
+    const left = reg.actions[n.dataset.act].steps.length;
+    back = left ? `${pid}.mac.${n.dataset.act}.s${Math.min(+n.dataset.step, left - 1)}` : `${pid}.mac.${n.dataset.act}.add`;
+  } else if (what === 'mnew' || what === 'cnew') {
+    const kind = what === 'mnew' ? 'macro' : 'cmd';
+    let k = 1; while (reg.actions[`${kind}.${kind === 'macro' ? 'm' : 'c'}${k}`]) k++;
+    const id = `${kind}.${kind === 'macro' ? 'm' : 'c'}${k}`;
+    reg.actions[id] = kind === 'macro' ? { kind: 'macro', group: 'macros', name: `Macro ${k}`, icon: 'sparkles', steps: [] }
+      : { kind: 'command', group: 'commands', name: `Commande ${k}`, cmd: 'notify-send "Gnosix" "bonjour"' };
+    reg.rev++; syncCtl(); saveCtl();
+    back = `${pid}.${kind === 'macro' ? 'mac' : 'cmd'}.${id}.ctlname`;
+  } else if (what === 'reset') ctlReset();
   if (what !== 'record') remeasurePanels();
   repaintPanels();
   const there = id => document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`);
@@ -1772,6 +1856,73 @@ function ctlAct(pid, n) {
 // The next chord after a click on a shortcut (or « Enregistrer »): Alt stands
 // for Super; a chord the table already holds is refused, one the user's file
 // holds is taken and shown in the drift
+// the table of origin: a new revision, the block written again; the jokers
+// follow (a macro gone takes its jokers, a name comes back)
+function ctlReset() {
+  const rev = (readBlock(ctl.conf).rev || 1) + 1;
+  ctl.reg = defaultRegistry(); ctl.reg.rev = rev;
+  ctl.conf = writeBlock(ctl.reg, USER_CONF, wmConfig());
+  saveCtl();
+  for (const e of Object.values(store.scene.entities)) {
+    if (e.kind !== 'card' || !e.macro || !store.scene.entities[e.id]) continue;
+    const a = ctl.reg.actions[e.macro];
+    if (!a) disarmJokers(e.macro);
+    else if (e.label !== a.name) store.dispatch({ type: 'entity.set', id: e.id, patch: { label: a.name } });
+  }
+}
+// every joker of a macro leaves every hand
+function disarmJokers(id) {
+  let c;
+  while ((c = Object.values(store.scene.entities).find(e => e.kind === 'card' && e.macro === id))) apply([{ type: 'hand.disarm', id: c.id }]);
+}
+// a field of Contrôles changed (a name, a command line) or a step was added:
+// the table takes it, a new revision, the block written again when its lines change
+function ctlField(n) {
+  const reg = ctl.reg, pid = n.closest('.panel')?.dataset.entity;
+  let back = n.dataset.entity;
+  if (n.dataset.ctlname) {
+    const a = reg.actions[n.dataset.ctlname], v = n.value.trim();
+    if (!a || !v || a.name === v) { n.value = a?.name ?? ''; return; }
+    a.name = v;
+    // a renamed macro renames its jokers (a paint)
+    for (const e of Object.values(store.scene.entities)) if (e.kind === 'card' && e.macro === n.dataset.ctlname) store.dispatch({ type: 'entity.set', id: e.id, patch: { label: v } });
+  } else if (n.dataset.ctlcmd) {
+    const a = reg.actions[n.dataset.ctlcmd], v = oneLine(n.value);
+    if (!a || !v || a.cmd === v) { n.value = a?.cmd ?? ''; return; }
+    a.cmd = v;
+  } else if (n.dataset.ctlstep) {
+    if (!n.value || !reg.actions[n.value] || reg.actions[n.value].kind === 'macro') return;
+    reg.actions[n.dataset.ctlstep].steps.push(n.value);
+    back = `${pid}.mac.${n.dataset.ctlstep}.s${reg.actions[n.dataset.ctlstep].steps.length - 1}`;
+  } else return;
+  reg.rev++; syncCtl(); saveCtl();
+  remeasurePanels(); repaintPanels();
+  focusEntity(document.querySelector(`#holder [data-entity="${CSS.escape(back)}"]`) ? back : `${pid}.nav.controls`);
+}
+// the table's search filters as it is typed (a paint: no page drawn again)
+document.getElementById('holder').addEventListener('input', ev => {
+  const n = ev.target;
+  if (n.dataset?.ctlfilter === undefined || !n.closest('.panel')) return;
+  ctl.filter = n.value;
+  filterTable(n.closest('.setpage'));
+});
+document.getElementById('holder').addEventListener('change', ev => {
+  const n = ev.target;
+  if (n.closest?.('.panel') && (n.dataset.ctlname || n.dataset.ctlcmd || n.dataset.ctlstep)) ctlField(n);
+});
+// a joker's « Modifier la macro… »: Réglages › Contrôles, on its name
+function editMacro(card) {
+  const sc = Object.values(store.scene.entities).find(e => (e.kind === 'deckmodule' || e.kind === 'module') && e.module === 'settings' && e.output === card.output);
+  if (!sc) return;
+  lastPage = 'controls';
+  const pid = openSettings(sc.id);
+  if (store.scene.entities[pid].page !== 'controls') store.dispatch({ type: 'entity.set', id: pid, patch: { page: 'controls' } });
+  repaintPanels();
+  const field = `${pid}.mac.${card.macro}.ctlname`;
+  focusEntity(field);
+  // the page is long: the macro is brought into view once the panel has its size
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`#holder [data-entity="${CSS.escape(field)}"]`)?.scrollIntoView({ block: 'center' })));
+}
 function recordKey(ev) {
   ev.preventDefault();
   const rec = ctl.rec, reg = ctl.reg;
@@ -1826,7 +1977,7 @@ window.decklab = {
   closeWindow: id => { closeWindow(wm, id); syncStash(); saveLayout(); },
   setOutput,
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
-  openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
+  openSheet, act, prefs, setPref, ctlReset, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };

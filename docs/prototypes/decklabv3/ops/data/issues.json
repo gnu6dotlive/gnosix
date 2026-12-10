@@ -251,7 +251,7 @@
     "cause_text": "La table de la v3 est une seule source pour les touches, la page et le bloc signé, mais elle ne connaît que des actions simples.",
     "acceptance": "Décider si les macros entrent dans la table (action composée, pas à pas) ou restent hors du labo ; si elles entrent, la signature et les écarts les couvrent.",
     "tranche": "8o",
-    "status": "open",
+    "status": "done",
     "github": 55
   },
   {

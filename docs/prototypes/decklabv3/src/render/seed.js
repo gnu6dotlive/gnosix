@@ -32,12 +32,17 @@ export const APP_META = {
   calc: { cat: 'system', generic: 'Calculatrice', keywords: ['calcul', 'math', 'nombres'], description: 'Calculer', exec: 'gnome-calculator', wmclass: 'org.gnome.Calculator' },
 };
 export const catalogApps = () => APPS.filter(([id]) => APP_META[id]).map(([id]) => id);
-export const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
+export const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => isJoker(app) ? icon('joker') : icon('app-window')))();
+// The v2's jokers (8o, Q-16): a macro's card in the hand, keyed `joker:<macro>`
+// (J10 holds for it as for an app). Its face is its macro's icon, on the v2's pink.
+export const isJoker = key => typeof key === 'string' && key.startsWith('joker:');
+export const MACRO_ICONS = { target: () => icon('target'), sun: () => icon('sun'), sparkles: () => icon('sparkles'), joker: () => icon('joker') };
+export const macroIcon = name => (MACRO_ICONS[name] || MACRO_ICONS.joker)();
 // the Bar's modules: the Gnosix cube on the Session button
 export const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
 // a module's face as a Deck card (8j: any module may sit in the Deck)
 export const MODULE_FACES = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
-export const appColor = app => (APPS.find(a => a[0] === app) || [, , TOKENS['ink-2']])[2];
+export const appColor = app => isJoker(app) ? TOKENS['app-joker'] : (APPS.find(a => a[0] === app) || [, , TOKENS['ink-2']])[2];
 export const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
 const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système'], ['notifs', 'Notifications']];
@@ -50,19 +55,26 @@ export const OUTPUT_SPECS = {
 };
 // J10: the common hand shows on every output; a card may also belong to one
 // output only (Photos is local to the portrait screen in this lab)
-const COMMON = ['files', 'terminal', 'code', 'browser', 'music', 'chat'];
+const COMMON = ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'joker:macro.focus-mode'];
+// the jokers' names at seed time (the table's names; a renamed macro renames its cards)
+const JOKER_LABELS = { 'macro.focus-mode': 'Mode focus' };
 const LOCAL = { side: ['photos'] };
 
 // One output with its Bar, its modules, its Deck, its hand (the common apps
 // given, in their order, then its local ones) and its module cards.
-function seedOutput(d, out, common) {
+function seedOutput(d, out, common, labels = {}) {
   d({ type: 'output.add', output: OUTPUT_SPECS[out] });
   d({ type: 'entity.add', entity: { id: `bar.${out}`, kind: 'bar', output: out, reserves: true, label: 'Bar' } });
   MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i,
     ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : m === 'notifs' ? { state: { count: 0, dnd: false } } : {}) } }));
   d({ type: 'entity.add', entity: { id: `deck.${out}`, kind: 'deck', output: out, edge: 'bottom', label: 'Deck' } });
   const apps = [...common, ...(LOCAL[out] || [])];
-  apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app), scope: common.includes(app) ? 'common' : 'local' } }));
+  let n = 0;
+  apps.forEach((app, i) => {
+    const macro = isJoker(app) ? app.slice(6) : null;
+    d({ type: 'entity.add', entity: { id: macro ? `card.${out}.${macro}` : `card.${out}.${++n}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i,
+      label: macro ? labels[app] || JOKER_LABELS[macro] || macro : appName(app), scope: common.includes(app) ? 'common' : 'local', ...(macro ? { macro } : {}) } });
+  });
   // the Deck's module cards, as in the shell (DECK-MOD-01A/B): they sit at the
   // end of the row, open their surface on a click, and are never armed cards
   d({ type: 'entity.add', entity: { id: `card.${out}.module.settings`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'settings', module: 'settings', order: 90, label: 'Réglages' } });
@@ -83,8 +95,8 @@ export function seed(store, wm, { outputs = ['main'] } = {}) {
 // (armed cards included), so the one common hand holds (J10).
 export function addOutput(store, out) {
   if (!OUTPUT_SPECS[out] || store.scene.outputs[out]) return false;
-  const common = Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === 'main' && e.scope === 'common')
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(e => e.app);
-  seedOutput(dispatcher(store), out, common);
+  const mine = Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === 'main' && e.scope === 'common')
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  seedOutput(dispatcher(store), out, mine.map(e => e.app), Object.fromEntries(mine.map(e => [e.app, e.label])));
   return true;
 }
