@@ -33,6 +33,9 @@ const motion = defaultContracts();
 const prefs = {
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
   barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
+  // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
+  // and the cursor takes it back after retakePx when mouseRefocus is on
+  cursorScope: 'all', mouseRefocus: true, retakePx: 8,
 };
 const emit = intents => apply(intents);
 // the window being carried, if any: read by every view (the one it is in draws it)
@@ -155,6 +158,7 @@ document.addEventListener('keydown', ev => {
   kb[v.id] = r.state;
   apply(r.intents);
   focusEntity(r.focus);
+  focusBy = 'kb'; pin = lastPointer ? { ...lastPointer } : null;
 });
 
 // the envelope's arrows go every way (tabs in a row, panel items in a column)
@@ -218,6 +222,43 @@ function onClick(n) {
   }
 }
 
+// ---- the pointer gives the keyboard (the v2's « curseur d'abord ») ----
+// The cursor focuses what it is over; a key that moves the focus pins it under
+// the cursor until the pointer has moved retakePx (mouseRefocus on), or until
+// it enters another element (off). A scope can keep it to windows.
+let focusBy = 'ptr', pin = null, lastPointer = null;
+function hoverNode(ev) {
+  const win = ev.target.closest?.('.win');
+  if (win) return { kind: 'window', id: win.dataset.win, out: win.closest('.out').dataset.out };
+  const card = ev.target.closest?.('.deck .card[data-kind="card"], .deck .card[data-kind="deckmodule"], .deck .stash');
+  if (card) { const e = store.scene.entities[card.dataset.entity]; if (e) return { kind: 'entity', id: e.id, out: e.output }; }
+  const mod = ev.target.closest?.('.bar .module');
+  if (mod) { const e = store.scene.entities[mod.dataset.entity]; if (e) return { kind: 'entity', id: e.id, out: e.output }; }
+  const item = ev.target.closest?.('.sheet .mi, .envelope [data-entity], .panel [data-entity], .appstack [data-entity]');
+  if (item && !item.disabled && item.getAttribute('aria-disabled') !== 'true') {
+    const e = store.scene.entities[item.dataset.entity]; if (e) return { kind: 'entity', id: e.id, out: e.output };
+  }
+  return null;
+}
+function pointerFocus(ev) {
+  lastPointer = { x: ev.clientX, y: ev.clientY };
+  if (drag || winDrag || winCard || winHold || prefs.cursorScope === 'none') return;
+  const n = hoverNode(ev);
+  if (!n || (prefs.cursorScope === 'windows' && n.kind !== 'window')) return;
+  if (focusBy === 'kb' && pin) {
+    if (Math.hypot(ev.clientX - pin.x, ev.clientY - pin.y) < prefs.retakePx) return;
+    if (!prefs.mouseRefocus) {
+      const same = n.kind === 'window' ? wm.focus === n.id : document.activeElement?.dataset?.entity === n.id;
+      if (same) return;
+    }
+  }
+  focusBy = 'ptr'; pin = null;
+  if (n.kind === 'window') { if (wm.focus !== n.id) focusWindow(wm, n.id); }
+  else if (document.activeElement?.dataset?.entity !== n.id) focusEntity(n.id);
+  if (n.out) kbOut = n.out;
+}
+document.getElementById('holder').addEventListener('pointermove', pointerFocus);
+
 // ---- the hand's gesture: a press, a hold, a reorder, a traversal ----
 // The card stays the same entity when it crosses to another output: one
 // transaction re-parents it into that output's Deck and takes its slot there
@@ -252,6 +293,7 @@ function targetAt(cx, cy) {
 }
 
 document.getElementById('holder').addEventListener('pointerdown', ev => {
+  focusBy = 'ptr'; pin = null;
   if (ev.button !== 0 || drag || winDrag || winHold || winCard) return;
   // Alt is the lab's Super: a window moves, and crosses outputs, under it
   if (ev.altKey) {

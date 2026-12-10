@@ -323,3 +323,11 @@ Trois décisions de l'opérateur, dont deux appliquées ici.
 - **Vérification :** 105 tests node, QA 331/331.
 
 Reste la troisième décision : le **focus au pointeur** (curseur d'abord, réglable), traitée dans la tranche suivante.
+
+## Tranche 7k : le curseur d'abord (troisième décision)
+
+- **Le pointeur donne le clavier** : une fenêtre survolée prend le focus du wm ; une carte, un module de la Bar ou un élément de surface prend le focus clavier. La portée est réglable (`tout`, `fenêtres`, `non`).
+- **Une touche épingle le focus** sous le curseur : le pointeur ne le reprend qu'après `retakePx` (8 px) quand `mouseRefocus` est actif, ou seulement en entrant dans un autre élément sinon. Le réglage est dans **Comportement**, avec les deux contrôles.
+- **Aucun vol pendant un geste** : le focus au pointeur est suspendu pendant la saisie d'une carte, le portage d'une fenêtre ou d'une carte tenue.
+- **Mesuré :** survoler la carte 2 donne `card.main.2` ; survoler `w2` donne `wm.focus = w2` ; une flèche depuis la carte 2 donne `card.main.3`, un déplacement de 3 px le laisse, un déplacement vers la carte 4 le reprend ; en portée `fenêtres`, survoler une carte ne change rien et survoler une fenêtre la focalise.
+- **Vérification :** 105 tests node, QA 347/347 (survol carte et fenêtre, épinglage et reprise, portée, contrôles de Comportement).

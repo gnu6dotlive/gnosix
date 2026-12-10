@@ -21,8 +21,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.goto(PAGE);
   await page.waitForTimeout(600);
   const ev = (fn, arg) => page.evaluate(fn, arg);
-  // the earlier sections assume a Bar always shown, panels on click (as v2's QA)
-  await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); });
+  // the earlier sections assume a Bar always shown, panels on click (as v2's QA),
+  // and no pointer focus: the cursor model has its own section at the end
+  await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); decklab.setPref('cursorScope', 'none'); });
   await page.waitForTimeout(300);
   const shot = n => page.screenshot({ path: `${OUT}/${n}.png` });
   const live = async label => {
@@ -578,6 +579,43 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(250);
     check('a module card has no sheet: its right click does nothing', await ev(() => !document.querySelector('.sheet')));
   }
+
+  // ---- the pointer gives the keyboard (decision: cursor first) ----
+  {
+    await ev(() => { decklab.setPref('cursorScope', 'all'); decklab.setPref('mouseRefocus', true); });
+    const mainWs = await ev(() => decklab.scene().outputs.main.ws.active);
+    const b = await page.locator('[data-entity="card.main.2"]').boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 }); await page.waitForTimeout(200);
+    check('hovering a card gives it the keyboard', (await focused()) === 'card.main.2', String(await focused()));
+    const win = await ev(ws => Object.keys(decklab.wm.windows).find(id => decklab.wm.windows[id].ws === ws && id !== decklab.wm.focus), mainWs);
+    const wb = await page.locator(`[data-out="main"] .win[data-win="${win}"]`).boundingBox();
+    await page.mouse.move(wb.x + wb.width / 2, wb.y + wb.height / 2, { steps: 5 }); await page.waitForTimeout(200);
+    check('hovering a window gives it the keyboard', (await ev(() => decklab.wm.focus)) === win, String(win));
+    // a key pins the focus; the pointer retakes after retakePx
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 }); await page.waitForTimeout(120);
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100);
+    const keyed = await focused();
+    await page.mouse.move(b.x + b.width / 2 + 3, b.y + b.height / 2 + 2, { steps: 2 }); await page.waitForTimeout(120);
+    const pinned = await focused();
+    const b4 = await page.locator('[data-entity="card.main.4"]').boundingBox();
+    await page.mouse.move(b4.x + b4.width / 2, b4.y + b4.height / 2, { steps: 4 }); await page.waitForTimeout(150);
+    const now = await focused();
+    check('a key pins the focus; the pointer retakes after retakePx', keyed === 'card.main.3' && pinned === 'card.main.3' && now === 'card.main.4', JSON.stringify({ keyed, pinned, now }));
+    // the scope can leave the cards alone and still focus windows
+    await ev(() => decklab.setPref('cursorScope', 'windows'));
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 }); await page.waitForTimeout(160);
+    check('the cursor scope can leave the cards alone', (await focused()) === 'card.main.4', String(await focused()));
+    await page.mouse.move(wb.x + 10, wb.y + 10, { steps: 5 }); await page.waitForTimeout(160);
+    check('in the windows scope the cursor still focuses windows', (await ev(() => decklab.wm.focus)) === win);
+    await ev(() => decklab.setPref('cursorScope', 'all'));
+    // the controls live in Comportement
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.behaviour"]').click()); await page.waitForTimeout(120);
+    check('Comportement exposes the pointer focus controls',
+      await ev(() => !!document.querySelector('[data-entity="panel.main.settings.cursorScope.all"]') && !!document.querySelector('[data-entity="panel.main.settings.mouseRefocus"]')));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  }
+  await live('the pointer focus');
 
   // ---- tranche 7h: the layout survives a reload ----
   {

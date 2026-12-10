@@ -89,6 +89,11 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = row('Bluetooth', sw('status.bt', st.bt, 'state')) + building(page);
   } else if (page === 'notifications') {
     body = row('Ne pas déranger', sw('status.dnd', st.dnd, 'state')) + building(page);
+  } else if (page === 'behaviour') {
+    body = `<h3 class="grp">Le curseur</h3>`
+      + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
+      + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
+      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus));
   } else if (page === 'advanced') {
     body = `<h3 class="grp">La matière</h3>`
       + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')
