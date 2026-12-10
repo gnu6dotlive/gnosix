@@ -1,0 +1,272 @@
+# Feuille de route — tranches 8i et suivantes
+
+**Date :** 2026-12-10. **Statut :** décidée — les douze questions de
+`DECISIONS.md` ont reçu leur réponse le 2026-12-10 ; chaque tranche porte la sienne ci-dessous. Les tailles sont
+relatives (S ≈ une session, M ≈ deux ou trois, L ≈ une campagne).
+
+**Ce qui est déjà fait :** tranches 7a–8h (voir `revue/04-architecture.md`). Les tranches ci-dessous
+ne rouvrent aucune décision prise.
+
+## Vue d'ensemble
+
+Ordre d'exécution : de haut en bas. 8n → 8p → 8q → 8o suit `Q-11` A. 8i (focus) reste la première :
+c'est elle qui rend le labo utilisable au quotidien.
+
+| Tranche | Titre | Dépend de | Taille | Ferme |
+|---|---|---|---|---|
+| **8i** | Focus et fermeture : une seule autorité | `Q-02`, `Q-03` | M | `DL-002`, `DL-003` |
+| **8m** | Chronologie du lancer et du retuilage | `Q-09` | S | `DL-008` |
+| **8l** | Enveloppe sans onglets, séparateur décidé | `Q-04`, `Q-10` | S | `DL-001`, `DL-004`, `DL-009` |
+| **8k** | Une sortie par défaut ; un seul labo quotidien | `Q-01`, `Q-05` | M | `DL-005`, `DL-015`, `DL-019` |
+| **8j** | Modules entre Deck et Bar, sans anneau | `Q-07` | L | `DL-007` |
+| **8r** | Refonte des composants | `Q-08` | L | `DL-006` |
+| **8n** | AppStack : recherche, catégories, modes | `Q-11` | M | `DL-010` |
+| **8p** | Notifications : règles par application | `Q-11` | M | `DL-012` |
+| **8q** | Formes de cache, modes de carte | `Q-11` | M | `DL-013`, `DL-014` |
+| **8o** | Contrôles : macros et commandes | `Q-11` | M | `DL-011` |
+| **8s** | Habillage de simulation (page Labo) | `Q-06` | M | complète `DL-005` |
+| **8t** | Outillage : CI locale, textes, totaux, baseline | — | S | `DL-016`, `DL-017`, `DL-018`, `DL-009` |
+
+---
+
+## 8i — Focus et fermeture : une seule autorité
+
+**Décidé (2026-12-10).** Q-02 A (toutes les surfaces ferment au clic extérieur), Q-03 A (seule une touche retient).
+
+**Objectif.** Le pointeur ne retient plus une surface ; un clic extérieur ferme ; Échap agit sur la
+sortie qui a le clavier. C'est la tranche qui rend le labo utilisable au quotidien.
+
+**Dépendances.** `Q-02` (quelles surfaces ferment au clic extérieur) et `Q-03` (le survol doit-il
+fermer malgré le focus au pointeur). Aucune dépendance de code.
+
+**Critères d'acceptation.**
+- `focusBy` (`'ptr'` / `'kb'`) est la seule autorité ; `:focus-visible` ne retient plus la Bar.
+- Une enveloppe ouverte au survol se ferme après `barHideMs` même si le pointeur a donné le focus au
+  module.
+- Un clic hors surface ferme le sommet de la pile de la sortie visée, et le clic fait son travail
+  (ou est consommé sur un élément du shell).
+- Échap ferme la pile de la sortie qui a le clavier, pas celle du pointeur.
+- Un test QA par surface (fiche, enveloppe, AppStack, panneau, toast) et un test pour le conflit de
+  sortie.
+- Aucun changement de surface pendant un geste.
+
+**Risques.** Toucher au focus au pointeur peut régresser la QA 7k (survol, épinglage, portée). Le
+modèle cible doit être écrit avant le code (`FOCUS-AUDIT.md`, § « Modèle cible »).
+
+**Taille : M.**
+
+## 8m — Chronologie du lancer et du retuilage
+
+**Décidé (2026-12-10).** Q-09 A — motion de disposition de 120–160 ms, finie avant l'atterrissage ; durée réglable.
+
+**Objectif.** Le retuilage des fenêtres existantes se voit **avant** que la carte touche le sol, et
+la nouvelle fenêtre n'apparaît qu'à l'atterrissage.
+
+**Dépendances.** `Q-09` (immédiat ou motion courte). L'état v3 est déjà bon sur le **moment** ; il
+reste à décider si le saut doit être animé.
+
+**Critères d'acceptation.**
+- Les fenêtres existantes commencent à se retuiler à la libération (première image) ou sur une motion
+  déclarée de 120–160 ms.
+- La nouvelle fenêtre reste cachée jusqu'à l'atterrissage du vol (320 ms).
+- La QA échantillonne les deux instants et échoue si le retuilage arrive après l'atterrissage.
+- Le mode réduit reste une image.
+
+**Risques.** Une motion de disposition peut entrer en conflit avec la règle « un objet, un vol » ;
+il faut la déclarer comme une motion de disposition, pas comme un vol d'objet.
+
+**Taille : S.**
+
+## 8l — Enveloppe sans onglets, séparateur décidé
+
+**Décidé (2026-12-10).** Q-04 B — une seule enveloppe sans onglets, contenu suivant le module ; Q-10 C — réglage, espace nommé par défaut, sillon de matière en option.
+
+**Objectif.** Retirer les onglets de l'enveloppe (I1), décider ce qui remplace le trait de la v2
+(I4), et corriger les textes d'attente périmés (`DL-009`).
+
+**Dépendances.** `Q-04` (enveloppe sans onglets, un panneau par module, ou suppression), `Q-10`
+(rien / espace / trait de matière).
+
+**Critères d'acceptation.**
+- Par défaut, aucune rangée d'onglets ; un module ouvre son panneau.
+- Le clavier, l'ARIA et la mesure suivent les deux modes si l'enveloppe reste un choix.
+- Aucun séparateur ne réapparaît par accident ; la décision est écrite et, si elle touche la v2
+  d'archive, appliquée là où elle est visible.
+- Les textes « Attend : » ne contredisent plus une capacité ✅.
+
+**Risques.** L'enveloppe est aussi le centre de notifications (`openCentre`) ; retirer les onglets
+peut casser l'accès au centre. Le mode « un par module » avait déjà un trou (l'onglet Notifications),
+corrigé en 8h ; le vérifier à nouveau.
+
+**Taille : S.**
+
+## 8k — Une sortie par défaut ; un seul labo quotidien
+
+**Décidé (2026-12-10).** Q-01 A (v3 labo quotidien, v2 marquée archive), Q-05 A (une sortie par défaut) ; Q-12 B — `deck.lab.local` sert la v3.
+
+**Objectif.** Démarrer avec une seule sortie, offrir la portrait dans Affichage, et lever la
+confusion v2/v3.
+
+**Dépendances.** `Q-01` (quel labo quotidien), `Q-05` (une sortie par défaut).
+
+**Critères d'acceptation.**
+- La graine crée une sortie `main` ; `side` s'ajoute par la page Affichage (et peut être « aucune »).
+- La QA paramètre le nombre de sorties ; les sections « deux sorties » ne supposent plus la graine.
+- Le labo quotidien est nommé et annoncé (titre, bandeau, lien) ; l'autre est marqué archive.
+- Si la v3 est servie, la pile `lab-decklab` sert `decklabv3.html` et un contrôle le vérifie ;
+  sinon, `DL-019` reste ouvert et `STATUS.md` le dit.
+
+**Risques.** La QA a de nombreuses assertions sur deux sorties ; il faut les rendre paramétriques,
+pas les supprimer. La page Affichage n'a pas encore le choix « aucune ».
+
+**Taille : M.**
+
+## 8j — Modules entre Deck et Bar, sans anneau
+
+**Décidé (2026-12-10).** Q-07 B — deux types (module de Bar, module de Deck) et une transaction de conversion ; pas d'anneau pour les modules.
+
+**Objectif.** Les jetons se déplacent et se réordonnent **sans** l'anneau de maintien, et passent du
+Deck à la Bar (et retour). L'anneau reste réservé aux cartes d'application et aux fenêtres.
+
+**Dépendances.** `Q-07` (modèle : un type `module` à contenant, ou deux types avec transaction).
+
+**Critères d'acceptation.**
+- Un module se saisit, se déplace dans son contenant et change de contenant en une transaction.
+- Aucun anneau de maintien ne s'affiche pour un module.
+- L'anneau reste pour les cartes et les fenêtres.
+- `KINDS`, `within`, `tx`, `view`, la QA et le shell (DECK-MOD-01) suivent ; la scène refuse un
+  module dans un contenant inconnu.
+- Le clavier peut réordonner un module sans geste.
+
+**Risques.** C'est la tranche qui touche le plus de couches (scène, kinds, tx, rendu, QA). Un modèle
+à deux types avec une transaction de déplacement est plus sûr qu'une fusion précipitée ; la décision
+doit être prise avant le code.
+
+**Taille : L.**
+
+## 8r — Refonte des composants
+
+**Décidé (2026-12-10).** Q-08 A + C local — « Matière et congé » partout, « Instrument » pour Fenêtres/Mouvements/Contrôles, B garde-fou.
+
+**Objectif.** Sortir les contrôles de la grammaire Material 3 / caelestia (I6), en gardant la matière
+et les mesures.
+
+**Dépendances.** `Q-08` (direction A, B ou C). `REDESIGN-BRIEF.md` est le cahier des charges.
+
+**Critères d'acceptation.**
+- Une direction ratifiée ; les composants ne tirent que des jetons.
+- Les paires de contraste, les cibles 24/32 px et la cohérence des rayons sont mesurées.
+- Aucune transition CSS ; le focus est un état de la matière, pas un `outline` ajouté.
+- Les contrôles vivants de la QA restent verts ; les pages ne changent pas de taille sans mesure.
+
+**Risques.** Une refonte visuelle large peut casser des contrôles de forme et de mesure ; il faut
+procéder par familles (interrupteur, segmenté, bouton, puce, glissière) et garder la QA verte à chaque
+pas.
+
+**Taille : L.**
+
+## 8n — AppStack : recherche, catégories, modes
+
+**Décidé (2026-12-10).** Q-11 A — premier des trous de parité.
+
+**Objectif.** Porter la recherche, les catégories et les modes de la v2 (et du shell) dans l'AppStack
+de la v3.
+
+**Dépendances.** `Q-11` (ordre de parité). `DL-010`.
+
+**Critères d'acceptation.** Recherche au clavier, catégories, modes ; les noms et les cibles suivent ;
+l'armement depuis un résultat reste une transaction ; la QA couvre ouverture, recherche, armement.
+
+**Risques.** L'AppStack est remesurée quand sa liste change (trouvé par le fuzz) ; la recherche
+change la liste à chaque frappe, donc la mesure doit rester bornée (paint ou remesure selon la
+taille).
+
+**Taille : M.**
+
+## 8o — Contrôles : macros et commandes
+
+**Décidé (2026-12-10).** Q-11 A — dernier (macros, le plus risqué).
+
+**Objectif.** Décider et, si retenu, porter les macros (jokers, pas à pas) et les commandes de la v2
+dans la table unique de la v3.
+
+**Dépendances.** `Q-11`. `DL-011`.
+
+**Critères d'acceptation.** Une action composée est déclarée dans la table ; le bloc signé et les
+écarts la couvrent ; le clavier et les reçus suivent ; sinon, la limite est écrite.
+
+**Risques.** La table est aussi la source du bloc `hyprland.conf` ; une action composée ne doit pas
+produire une ligne Hyprland invalide.
+
+**Taille : M.**
+
+## 8p — Notifications : règles par application
+
+**Décidé (2026-12-10).** Q-11 A — deuxième.
+
+**Objectif.** Rapprocher le centre de la v3 du service du shell : règles par application, actions,
+groupement.
+
+**Dépendances.** `Q-11`. `DL-012`.
+
+**Critères d'acceptation.** Une règle par application (afficher, silencieux, toast) ; des actions dans
+une notification ; le groupement ; la QA couvre le centre et le toast.
+
+**Risques.** Le shell est le service réel (`org.freedesktop.Notifications`) ; le labo ne doit pas
+revendiquer plus que sa simulation.
+
+**Taille : M.**
+
+## 8q — Formes de cache, modes de carte
+
+**Décidé (2026-12-10).** Q-11 A — troisième.
+
+**Objectif.** Porter les formes de cache utiles (`pile`, `perApp`) et le mode de carte
+(rejoindre/lancer).
+
+**Dépendances.** `Q-11`. `DL-013`, `DL-014`.
+
+**Critères d'acceptation.** Les formes sont un réglage, mesurées ; le mode de carte est visible dans
+la fiche et le clic gauche ; la QA couvre les deux.
+
+**Risques.** Les formes de cache touchent le dessin de la poche et la mesure ; commencer par `pile`
+et `perApp`.
+
+**Taille : M.**
+
+## 8s — Habillage de simulation
+
+**Décidé (2026-12-10).** Q-06 C — une barre latérale fine (préréglages, vérifications) **et** la page Labo des Réglages.
+
+**Objectif.** Décider ce que le labo gagne comme habillage (rien, une page Labo, ou un inspecteur) et
+le construire.
+
+**Dépendances.** `Q-06`. Complète `DL-005`.
+
+**Critères d'acceptation.** La décision est écrite ; si une page Labo, elle est dans les Réglages et
+ne duplique pas les réglages existants ; si un inspecteur, il ne capture pas le pointeur et respecte
+les surfaces.
+
+**Risques.** L'inspecteur de la v2 était un outil de mise au point ; le porter tel quel recréerait une
+seconde grammaire. La recommandation est une page Labo.
+
+**Taille : M.**
+
+## 8t — Outillage
+
+**Objectif.** Rendre la chaîne reproductible et les totaux stables : script unique, trois graines,
+`check_ops.py`, textes d'attente, baseline (ou limite écrite).
+
+**Dépendances.** Aucune. `DL-009`, `DL-016`, `DL-017`, `DL-018`.
+
+**Critères d'acceptation.**
+- Un script décrit exécute build, tests, QA (trois graines) et `check_ops.py`, avec un code de sortie
+  unique.
+- Le total de la QA est stable ou annoncé par section.
+- Les textes « Attend : » sont vrais.
+- Une baseline visuelle/ARIA est décidée, ou la limite est écrite dans `STATUS.md` et `RISKS.md`.
+
+**Risques.** Le script ne doit pas devenir une CI distante ; il reste local. Le chemin du navigateur
+doit rester paramétrable.
+
+**Taille : S.**

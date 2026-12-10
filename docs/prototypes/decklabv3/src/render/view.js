@@ -1,0 +1,628 @@
+// One output's view: it projects the scene (store), the windows (wm) and the
+// output's own motion state. It owns no truth: roles and labels come from the
+// entity kinds, the frame from the topology, the windows from the wm.
+import { KINDS } from '../scene/kinds.js';
+import { layoutWorkspace } from '../wm/wm.js';
+import { holePoints, materialPath, holeOutline, sideFrame, toScreen, toSide, screenRotation } from '../topology/material.js';
+import { sideProfile, cardsContributor, blockContributor, regularityErrors, marginErrors, containErrors } from '../topology/profile.js';
+import { negotiate } from '../topology/negotiate.js';
+import { accessibleName, accessibleDescription } from '../a11y/a11y.js';
+import { icon } from '../icons.js';
+import { isHorizontal, toRail } from '../topology/rail.js';
+import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } from './bar.js';
+import { deckTargets, deckGeometry, cardAt, groupGaps, DECK } from './deck-layout.js';
+import { approach } from './ease.js';
+import { APPS, appColor, appName, appIcon, MODULE_ICONS, MODULE_FACES } from './seed.js';
+import { createFlights } from './flights.js';
+import { resolveContract, retileDuration, retileRect } from '../motion/motion.js';
+import { moduleEntity } from '../tx/tx.js';
+import { drawnRect } from '../motion/motion.js';
+import { stashList } from '../wm/wm.js';
+import { settingsHTML, pageHTML, PAGES } from './settings.js';
+import { getLang, tr } from './i18n.js';
+
+export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10, panelPad: 14, panelGap: 16 };
+// A card's sheet: its actions (the labels are the menu items' names).
+export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouvelle fenêtre', () => icon('plus')], ['pin', 'Épingler au Deck', () => icon('pin')], ['stash', 'Ranger dans la cache', () => icon('archive')]];
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+
+export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false } = {}) {
+  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, drawn: {}, retile: null, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
+  const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
+  const wins = el('div', 'wins');
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'material');
+  const mat = document.createElementNS(NS, 'path'); mat.setAttribute('fill-rule', 'evenodd'); mat.setAttribute('class', 'mat');
+  const edge = document.createElementNS(NS, 'path'); edge.setAttribute('class', 'edge');
+  svg.append(mat, edge);
+  const bar = el('div', 'bar'), deck = el('div', 'deck'), surfaces = el('div', 'surfaces'), flightLayer = el('div', 'flights');
+  // the matter: the wallpaper blurred and tinted, cut by the same path as the
+  // outline (as v2; no backdrop-filter, whose clip a scaled output loses)
+  const matter = el('div', 'matter');
+  matter.innerHTML = '<div class="wp"></div><div class="tint"></div>';
+  root.append(wins, matter, svg, bar, deck, surfaces, flightLayer);
+  v.flights = createFlights(flightLayer, motion, { overrides, reduced });
+  host.append(root);
+  v.root = root;
+
+  const entitiesOf = (kind, within) => Object.values(store.scene.entities)
+    .filter(e => e.output === outputId && e.kind === kind && (!within || e.within === within))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+  // project an entity's role and name, from its kind (never decided here)
+  const project = (node, e) => {
+    const k = KINDS[e.kind];
+    if (k.role) node.setAttribute('role', k.role); else node.removeAttribute('role');
+    node.setAttribute('aria-label', accessibleName(e));
+    const desc = accessibleDescription(e);
+    if (desc) node.setAttribute('aria-description', desc); else node.removeAttribute('aria-description');
+    node.dataset.entity = e.id; node.dataset.kind = e.kind;
+  };
+  // the Notifications module: the bell (crossed out under « Ne pas déranger ») and the count
+  const notifsFace = (n, m) => {
+    const st = m.state || {}, sig = `${st.count || 0}|${!!st.dnd}`;
+    if (n.dataset.sig === sig) return;
+    n.dataset.sig = sig;
+    n.innerHTML = (st.dnd ? icon('bell-off') : icon('bell')) + (st.count ? `<b class="badge" aria-hidden="true">${st.count > 99 ? '99+' : st.count}</b>` : '');
+  };
+  const nodes = new Map();
+  const nodeFor = (e, parent, tag = 'button') => {
+    let n = nodes.get(e.id);
+    if (!n) { n = el(tag, e.kind === 'deckmodule' ? 'card deckmodule' : e.kind); n.type = 'button'; parent.append(n); nodes.set(e.id, n); }
+    project(n, e);
+    return n;
+  };
+
+  // ---- topology: recomputed only after a topology revision ----
+  function topology() {
+    // a language change re-renders the surfaces from scratch (their text and
+    // their measured size change with it)
+    if (v.langAt !== getLang()) {
+      v.langAt = getLang();
+      v.topoAt = -1;   // the names and the surfaces are rebuilt, not cached
+      for (const [id, n] of nodes) {
+        const k = store.scene.entities[id]?.kind;
+        if (k === 'sheet' || k === 'envelope' || k === 'panel' || k === 'appstack' || k === 'toast') { n.remove(); nodes.delete(id); }
+      }
+    }
+    if (v.topoAt === store.topologyRevision && v.topo) return v.topo;
+    const out = store.scene.outputs[outputId], fr = store.frame(outputId), { w, h } = out.rect;
+    const ins = fr.insets;
+    const R = { x0: ins.left, y0: ins.top, x1: w - ins.right, y1: h - ins.bottom };
+    const barE = entitiesOf('bar')[0], deckE = entitiesOf('deck')[0];
+    root.style.width = w + 'px'; root.style.height = h + 'px';
+    root.setAttribute('aria-label', tr(out.desc));
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('width', w); svg.setAttribute('height', h);
+    // the Bar: its rail rectangle and its modules along it
+    const rail = out.rail, t = out.metrics.thickness, horiz = isHorizontal(rail);
+    const railR = { left: [0, 0, t, h], right: [w - t, 0, t, h], top: [0, 0, w, t], bottom: [0, h - t, w, t] }[rail];
+    if (barE) {
+      project(bar, barE);
+      Object.assign(bar.style, { left: railR[0] + 'px', top: railR[1] + 'px', width: railR[2] + 'px', height: railR[3] + 'px', flexDirection: horiz ? 'row' : 'column' });
+      entitiesOf('module', barE.id).forEach((m, k) => {
+        const n = nodeFor(m, bar);
+        n.dataset.module = m.module;
+        // the Bar's order is the scene's (a module moved, 8j): a flex order,
+        // so no node moves in the DOM and the focus stays where it is
+        n.style.order = k;
+        if (m.module === 'notifs') notifsFace(n, m);
+        else if (!n.firstChild && MODULE_ICONS[m.module]) n.innerHTML = MODULE_ICONS[m.module]();
+      });
+    }
+    // the cards (their order) and the Deck's side frame
+    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('deckmodule', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
+    for (const c of cards.filter(x => x.kind === 'stash')) {
+      const n = nodeFor(c, deck);
+      if (!n.firstChild) n.innerHTML = `<span class="pip" aria-hidden="true"></span><span class="count" aria-hidden="true"></span>`;
+    }
+    for (const c of cards.filter(x => x.kind === 'card' || x.kind === 'deckmodule')) {
+      const n = nodeFor(c, deck);
+      // a Bar module moved into the Deck has no app: its face is the module's
+      const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : appIcon(c.app);
+      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>`; }
+      n.style.setProperty('--app', appColor(c.app));
+      const nm = n.querySelector('.nm');
+      nm.textContent = c.app ? appName(c.app) : tr(c.label);
+      // the name's own width, measured once per topology: shown only where the
+      // card is wide enough to hold it whole (never an ellipsis)
+      nm.style.display = '';
+      n.dataset.nameW = Math.ceil(nm.scrollWidth) + 8;
+    }
+    // the sheets: a menu of items, measured once when it opens (its size is a
+    // topology input: the shape grows around it)
+    const sheets = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'sheet');
+    for (const sh of sheets) {
+      let n = nodes.get(sh.id);
+      if (!n) {
+        n = el('div', 'sheet'); surfaces.append(n); nodes.set(sh.id, n);
+        n.innerHTML = tr(sheetItems(sh).map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`).join(''));
+      }
+      project(n, sh);
+      n.setAttribute('aria-label', tr(`Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`));
+    }
+    // the Bar's envelope: the panel of the module it follows (no tabs, Q-04 B);
+    // the module is its disclosure button
+    const envelopes = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'envelope');
+    for (const env of envelopes) {
+      let n = nodes.get(env.id);
+      if (!n) { n = el('div', 'envelope'); surfaces.append(n); nodes.set(env.id, n); }
+      project(n, env);
+      n.setAttribute('aria-label', tr(ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''));
+      if (n.dataset.tab !== env.tab) renderEnvelope(env, n);
+    }
+    for (const m of entitiesOf('module', barE?.id)) {
+      const mn = nodes.get(m.id), open = envelopes.some(e => e.tab === m.module);
+      if (!mn) continue;
+      mn.setAttribute('aria-expanded', String(open));
+      if (open) mn.setAttribute('aria-controls', `env.${outputId}.panel`); else mn.removeAttribute('aria-controls');
+    }
+    // a toast out of the rail: a new notification's face, measured once; the
+    // live region says it, the face is not read twice
+    const toasts = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'toast');
+    for (const t of toasts) {
+      let n = nodes.get(t.id);
+      if (!n) { n = el('div', 'toast'); surfaces.append(n); nodes.set(t.id, n); }
+      project(n, t);
+      n.setAttribute('aria-hidden', 'true');
+      const N = notices(), notice = N && N.list.find(x => x.id === t.notice);
+      if (notice && n.dataset.nid !== String(notice.id) + getLang()) { n.dataset.nid = String(notice.id) + getLang(); n.innerHTML = tr(toastHTML(notice)); }
+    }
+    // a panel out of the Deck (DECK-PANEL-01): the Réglages, a dialog
+    const panels = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'panel');
+    for (const p of panels) {
+      let n = nodes.get(p.id);
+      if (!n) { n = el('div', 'panel settings'); surfaces.append(n); nodes.set(p.id, n); renderPanel(p, n); }
+      project(n, p);
+      n.setAttribute('aria-labelledby', `${p.id}.name`); n.removeAttribute('aria-label');
+      layoutPanel(p, n);
+    }
+    // the AppStack: the apps not in this Deck's hand, each with its arm
+    const appstacks = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'appstack');
+    for (const a of appstacks) {
+      let n = nodes.get(a.id);
+      if (!n) { n = el('div', 'appstack'); surfaces.append(n); nodes.set(a.id, n); }
+      project(n, a);
+      n.setAttribute('aria-labelledby', `${a.id}.name`); n.removeAttribute('aria-label');
+      renderAppStack(a, n);
+    }
+    for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
+    if (deckE) project(deck, deckE);
+    const F = sideFrame(R, deckE?.edge || 'bottom');
+    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, toasts, panels, appstacks, barE, w, h, side: deckE?.edge || 'bottom' };
+    v.topoAt = store.topologyRevision;
+    return v.topo;
+  }
+
+  // ---- every frame: motion (the hover wave) and the shape that follows it ----
+  function frame(dt, reduced) {
+    const T = topology();
+    // names and descriptions follow paint transactions too (a state changed)
+    if (v.paintAt !== store.revision) {
+      v.paintAt = store.revision;
+      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); if (e?.module === 'notifs') notifsFace(n, e); }
+      // a panel's page is paint: its size was measured over every page
+      // (read from the scene now: the topology's copy predates the change)
+      for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
+    }
+    const ids = T.cards.map(c => c.id);
+    // an open panel holds the hand at rest: the wave would move the panel's
+    // whole block, and a page that moves under the pointer cannot be read
+    const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE);
+    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, DECK, gaps);
+    v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
+    const states = ids.map((id, i) => {
+      const cur = v.states.get(id) || { ...targets[i] };
+      const nxt = { s: approach(cur.s, targets[i].s, dt, 70, reduced), rot: approach(cur.rot, targets[i].rot, dt, 90, reduced), lift: approach(cur.lift, targets[i].lift, dt, 70, reduced) };
+      v.states.set(id, nxt);
+      return nxt;
+    });
+    const geo = deckGeometry(states, T.F.len, DECK, gaps);
+    const t0 = performance.now();
+    // a sheet stands on the Deck above its card: its content box, then its block
+    const blocks = [];
+    for (const sh of T.sheets) {
+      const i = ids.indexOf(sh.attachedTo), c = geo[i];
+      if (!c || !sh.size) continue;
+      const pad = SHAPE.sheetPad, w = sh.size.w + 2 * pad;
+      const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, c.u - w / 2)), b = a + w;
+      const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
+      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + sh.size.h };
+      blocks.push({ sh, a, b, top: box.top + pad, box });
+    }
+    for (const p of T.panels) {
+      if (!p.size) continue;
+      const i = ids.indexOf(p.anchor), c = geo[i];
+      const pad = SHAPE.panelPad, w = p.size.w + 2 * pad, mid = c ? c.u : T.F.len / 2;
+      const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = a + w;
+      const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
+      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + p.size.h };
+      blocks.push({ sh: p, a, b, top: box.top + pad, box });
+    }
+    for (const a of T.appstacks) {
+      if (!a.size) continue;
+      const pad = SHAPE.panelPad, w = a.size.w + 2 * pad, mid = T.F.len / 2;
+      const aa = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = aa + w;
+      const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
+      const box = { a: aa + pad, b: b - pad, bottom: base + pad, top: base + pad + a.size.h };
+      blocks.push({ sh: a, a: aa, b, top: box.top + pad, box });
+    }
+    const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
+    // the Bar: revealed by a motion; its band and its envelope are the rail
+    // side of the one shape
+    const show = barFrame(T, dt, reduced);
+    const env = T.envelopes[0];
+    const d = T.fr.reservations.some(r => r.id === T.barE?.id) ? 0 : show * Math.max(0, T.t - (T.Frail.len ? T.fr.insets[T.rail] : 0));
+    const horizR = isHorizontal(T.rail);
+    const toast = T.toasts[0];
+    const along = s => s && { along: horizR ? s.w : s.h, across: horizR ? s.h : s.w };
+    const rc = railContributors({ len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size) });
+    let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
+    if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
+    const profiles = {};
+    if (prof) profiles[T.side] = prof;
+    if (railProf && T.rail !== T.side) profiles[T.rail] = railProf;
+    const pts = holePoints(T.R, SHAPE.holeRadius, profiles);
+    v.profileMs.push(performance.now() - t0); if (v.profileMs.length > 120) v.profileMs.shift();
+    const path = materialPath(T.w, T.h, pts);
+    mat.setAttribute('d', path);
+    matter.style.clipPath = `path(evenodd, "${path}")`;
+    edge.setAttribute('d', holeOutline(pts));
+    geo.forEach((c, i) => {
+      const n = nodes.get(ids[i]);
+      const [x, y] = toScreen(T.F, c.u, c.v), rot = screenRotation(T.F, c.th);
+      n.style.width = 2 * c.a + 'px'; n.style.height = 2 * c.b + 'px';
+      n.style.transform = `translate(${x - c.a}px, ${y - c.b}px) rotate(${rot}deg)`;
+      n.style.borderRadius = c.r + 'px';
+      const nm = n.querySelector('.nm');
+      if (nm) nm.style.display = 2 * c.a >= +n.dataset.nameW ? '' : 'none';
+    });
+    // the stash pile: the top window's mark and the count, inside the card
+    for (const c of T.cards.filter(x => x.kind === 'stash')) {
+      const n = nodes.get(c.id), e = store.scene.entities[c.id], st = e.state || {};
+      n.style.setProperty('--app', st.top ? appColor(st.top) : 'transparent');
+      n.classList.toggle('empty', !st.count);
+      const pip = n.querySelector('.pip');
+      if (pip.dataset.top !== (st.top || '')) { pip.dataset.top = st.top || ''; pip.innerHTML = st.top ? appIcon(st.top) : icon('archive'); }
+      n.querySelector('.count').textContent = st.count > 1 ? st.count : '';
+    }
+    for (const k of blocks) {
+      const n = nodes.get(k.sh.id);
+      const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
+      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
+      if (k.sh.kind === 'sheet') Object.assign(n.style, { overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
+      if (k.sh.kind === 'appstack') n.style.overflowY = k.sh.fit === 'scroll' ? 'auto' : 'hidden';
+    }
+    const envNode = env && nodes.get(env.id);
+    if (envNode && rc.box) {
+      const n = envNode;
+      const [x0, y0] = toScreen(T.Frail, rc.box.a, rc.box.top), [x1, y1] = toScreen(T.Frail, rc.box.b, rc.box.bottom);
+      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
+    } else if (envNode) envNode.style.visibility = 'hidden';
+    const toastNode = toast && nodes.get(toast.id);
+    if (toastNode && rc.toastBox) {
+      const [x0, y0] = toScreen(T.Frail, rc.toastBox.a, rc.toastBox.top), [x1, y1] = toScreen(T.Frail, rc.toastBox.b, rc.toastBox.bottom);
+      Object.assign(toastNode.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
+    } else if (toastNode) toastNode.style.visibility = 'hidden';
+    v.last = { geo, prof, blocks, railProf, railBox: rc.box, toastBox: rc.toastBox, env };
+    // windows of the output's active workspace, in its work area (the Deck covers them)
+    const out = T.out, area = T.fr.workArea, ws = out.ws.active;
+    const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
+    // a window being carried follows the pointer in the output it is in; the
+    // layout underneath already shows where it would land (live reflow)
+    const wd = windowDrag();
+    if (wd && wd.id && wd.out === outputId && rects[wd.id]) rects[wd.id] = { ...rects[wd.id], x: wd.x - wd.gx * wd.rw, y: wd.y - wd.gy * wd.rh, w: wd.rw, h: wd.rh };
+    const seen = new Set(), now = performance.now(), R = v.retile;
+    if (R && (reduced || now - R.t0 >= R.dur)) v.retile = null;
+    for (const [id, r] of Object.entries(rects)) {
+      if (!r) continue;
+      seen.add(id);
+      // v.rects is where the window is (the flights aim there); drawn is where
+      // it is drawn, which slides there during a retile (8m)
+      v.rects[id] = r;
+      const d = v.retile && !(wd && wd.id === id) ? retileRect(v.retile.from[id], r, v.retile.c, v.retile.dur, now - v.retile.t0) : r;
+      v.drawn[id] = d;
+      let n = wins.querySelector(`[data-win="${id}"]`);
+      if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"></div>'; wins.append(n); }
+      const w = wm.windows[id];
+      // the title bar: the window's title, or its group's tabs (Hyprland's
+      // groupbar); drawn again only when what it shows changes
+      const g = w.group && wm.groups[w.group], title = x => !x.title || x.title === x.app ? appName(x.app) : x.title;
+      const sig = g ? `g|${g.members.map(m => `${m}:${title(wm.windows[m])}`).join(',')}|${g.active}` : `t|${title(w)}`;
+      const tb = n.firstElementChild;
+      if (tb.dataset.sig !== sig) {
+        tb.dataset.sig = sig;
+        tb.innerHTML = g
+          ? `<div class="gtabs" role="tablist" aria-label="${tr('Groupe de fenêtres')}">${g.members.map((m, i) => { const mw = wm.windows[m];
+            return `<button type="button" class="gtab" role="tab" tabindex="-1" data-gtab="${m}" aria-selected="${i === g.active}" style="--app:${appColor(mw.app)}"><span class="dot"></span><span class="tt">${title(mw)}</span></button>`; }).join('')}</div>`
+          : `<span class="dot"></span><span class="tt">${title(w)}</span>`;
+      }
+      n.classList.toggle('grouped', !!g);
+      n.style.setProperty('--app', appColor(w.app));
+      n.classList.toggle('active', wm.focus === id);
+      n.style.zIndex = wd && wd.id === id ? 40 : '';
+      n.style.visibility = v.hidden.has(id) ? 'hidden' : '';
+      Object.assign(n.style, { left: d.x + 'px', top: d.y + 'px', width: d.w + 'px', height: d.h + 'px' });
+    }
+    for (const n of [...wins.children]) if (!seen.has(n.dataset.win)) n.remove();
+    for (const id of Object.keys(v.rects)) if (!seen.has(id)) { delete v.rects[id]; delete v.drawn[id]; }
+    v.flights.frame(performance.now());
+  }
+
+  // The Bar's reveal (BAR-03A): shown while the pointer is on its edge or in
+  // it or in its envelope, while the keyboard is in it, or always; it hides
+  // barHideMs after the pointer leaves. Its panels open on a hover dwell.
+  function barFrame(T, dt, reduced) {
+    const now = performance.now(), env = T.envelopes[0], envNode = env && nodes.get(env.id);
+    // only a focus a key gave pins the Bar (focusBy is the one authority):
+    // the pointer's focus (« curseur d'abord ») and a click's do not;
+    // :focus-visible is a style, not an owner (DL-002)
+    const ae = document.activeElement, kbFocus = !!ae && focusBy() === 'kb';
+    const focusIn = kbFocus && (bar.contains(ae) || !!envNode?.contains(ae));
+    let near = false;
+    if (v.pointer) {
+      const [across] = toRail(T.rail, v.pointer.x, v.pointer.y, [T.w, T.h]);
+      near = across <= (v.barShow > 0.5 ? T.t : 4);
+      if (!near && envNode && envNode.style.visibility !== 'hidden') {
+        const r = envNode.getBoundingClientRect(), o = root.getBoundingClientRect(), k = o.width / T.w;
+        const x = (r.left - o.left) / k, y = (r.top - o.top) / k, pad = ENVELOPE_PAD + 4;
+        near = v.pointer.x >= x - pad && v.pointer.x <= x + r.width / k + pad && v.pointer.y >= y - pad && v.pointer.y <= y + r.height / k + pad;
+      }
+    }
+    let target;
+    if (prefs.barReveal === 'always') target = 1;
+    // an envelope opened on purpose (the centre from a toast or a shortcut) is held like a click's
+    else if (near || focusIn || (env && (prefs.barPanelOpen === 'click' || env.held))) { v.leaveAt = null; target = 1; }
+    else { v.leaveAt ??= now; target = now - v.leaveAt < prefs.barHideMs ? Math.round(v.barShow) : 0; }
+    // a hover-opened envelope closes once the pointer has been away long enough
+    // (never during a gesture: no surface changes under the hand)
+    if (env && prefs.barPanelOpen === 'hover' && !env.held && !near && !focusIn && !busy() && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
+    // the dwell on a module opens its panel, or switches the envelope to it
+    if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
+      v.overActed = true;
+      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: moduleEntity(store.scene, outputId, v.overModule)?.id } }] : []) : [openEnvelope(v.overModule)]);
+    }
+    v.barShow = approach(v.barShow, target, dt, 55, reduced);
+    if (Math.abs(v.barShow - target) < 1e-3) v.barShow = target;
+    const off = (1 - v.barShow) * T.t;
+    const tr = { left: `translateX(${-off}px)`, right: `translateX(${off}px)`, top: `translateY(${-off}px)`, bottom: `translateY(${off}px)` }[T.rail];
+    bar.style.transform = off > 0.01 ? tr : '';
+    bar.toggleAttribute('inert', v.barShow < 0.05 && !focusIn);
+    return v.barShow;
+  }
+  // the envelope comes out of the Bar; Escape gives the focus back to the
+  // module that opened it
+  const openEnvelope = (tab, from = moduleEntity(store.scene, outputId, tab)?.id) => ({ type: 'entity.add', entity: { id: `env.${outputId}`, kind: 'envelope', output: outputId, attachedTo: `bar.${outputId}`, returnTo: from, tab, openedAt: store.revision } });
+  function renderEnvelope(env, n = nodes.get(env.id)) {
+    if (!n) return;
+    n.innerHTML = tr(envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs, notices: notices() }));
+    n.dataset.tab = env.tab;
+  }
+  // the Réglages: a nav and a page; the page changes, the size does not
+  const panelCtx = p => ({ prefs, scene: store.scene, wm, output: outputId, motion, shape: SHAPE, pid: p.id, controls: controls() });
+  function renderPanel(p, n = nodes.get(p.id)) {
+    if (!n) return;
+    n.innerHTML = tr(settingsHTML(p.id, p.page, panelCtx(p)));
+    n.dataset.page = p.page;
+    layoutPanel(p, n);
+  }
+  function renderPage(p, n = nodes.get(p.id)) {
+    if (!n) return;
+    const pg = n.querySelector('.setpage');
+    pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
+    pg.scrollTop = 0;
+    for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
+    n.dataset.page = p.page;
+  }
+  // the panel's inner grid, from what was negotiated at open (p.layout)
+  function layoutPanel(p, n) {
+    const L = p.layout; if (!L) return;
+    n.style.gridTemplateColumns = `${L.nav.w}px ${L.page.w}px`;
+    const nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
+    Object.assign(nav.style, { columnCount: L.nav.cols, columnGap: SHAPE.panelGap + 'px', overflowY: L.nav.scroll ? 'auto' : 'hidden' });
+    pg.style.overflowY = L.page.scroll ? 'auto' : 'hidden';
+  }
+  bar.addEventListener('pointerover', ev => {
+    // only a module with a panel in the envelope opens it on a dwell (the
+    // Réglages and the AppStack, moved into the Bar, open on a click)
+    const m = ev.target.closest('[data-module]')?.dataset.module;
+    if (m && !ENVELOPE_TABS.some(t => t[0] === m)) { v.overModule = null; return; }
+    if (m && m !== v.overModule) { v.overModule = m; v.overSince = performance.now(); v.overActed = false; }
+  });
+  bar.addEventListener('pointerleave', () => { v.overModule = null; });
+
+  // measure a sheet's content once it is in the page, and negotiate its size
+  // inside the safe region (columns, then scroll; never clipped)
+  function measure() {
+    const T = topology(), out = [];
+    for (const sh of T.sheets) {
+      if (sh.size) continue;
+      const n = nodes.get(sh.id);
+      const prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', columnCount: 1 });
+      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      const safe = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.sheetPad, h: (T.R.y1 - T.R.y0) * 0.6 };
+      const g = negotiate(intrinsic, safe);
+      out.push({ type: 'entity.set', id: sh.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode, columns: g.columns } });
+    }
+    for (const env of T.envelopes) {
+      if (env.size) continue;
+      const n = nodes.get(env.id);
+      const prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
+      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      const horiz = isHorizontal(T.rail), hole = { w: T.R.x1 - T.R.x0, h: T.R.y1 - T.R.y0 };
+      const safe = { w: (horiz ? hole.w - 16 : hole.w * 0.5) - 2 * ENVELOPE_PAD, h: (horiz ? hole.h * 0.6 : hole.h - 16) - 2 * ENVELOPE_PAD };
+      const g = negotiate(intrinsic, safe, { mode: 'scroll' });
+      out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
+    }
+    for (const ts of T.toasts) {
+      if (ts.size) continue;
+      const n = nodes.get(ts.id);
+      const prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
+      // scrollWidth rounds a fractional width down: one pixel more, or the text wraps
+      const intrinsic = { w: Math.ceil(n.scrollWidth) + 1, h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      out.push({ type: 'entity.set', id: ts.id, patch: { size: intrinsic } });
+    }
+    for (const p of T.panels) if (!p.size) out.push(measurePanel(p, T));
+    // the AppStack: its list is measured at open, and again when the hand
+    // changes what it lists (an app armed or disarmed while it is open)
+    for (const a of T.appstacks) {
+      const n = nodes.get(a.id);
+      if (a.size && n.dataset.sizedSig === n.dataset.sig) continue;
+      n.dataset.sizedSig = n.dataset.sig;
+      const prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
+      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      const safe = { w: Math.max(240, T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad), h: (T.R.y1 - T.R.y0) * 0.7 };
+      const g = negotiate(intrinsic, safe, { mode: 'scroll' });
+      out.push({ type: 'entity.set', id: a.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
+    }
+    return out;
+  }
+  // measure the Réglages once at open: the nav (in columns if it must), and
+  // the tallest and widest of all pages, so the shape never jumps between
+  // pages (decision D3: columns, then scroll; never clipped)
+  function measurePanel(p, T) {
+    const n = nodes.get(p.id), nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
+    const prev = [n.style.cssText, nav.style.cssText, pg.style.cssText];
+    Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden', gridTemplateColumns: 'max-content max-content' });
+    // each part at its own height (a grid row would stretch one to the other)
+    Object.assign(nav.style, { columnCount: 1, overflowY: 'visible', height: 'auto', alignSelf: 'start' });
+    Object.assign(pg.style, { overflowY: 'visible', height: 'auto', width: 'max-content', alignSelf: 'start' });
+    const navW = Math.ceil(nav.offsetWidth);
+    let pageW = 0, pageH = 0;
+    for (const page of PAGES) { pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
+    pg.style.width = pageW + 'px';
+    for (const page of PAGES) { pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
+    pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
+    const gap = SHAPE.panelGap, hole = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad, h: (T.R.y1 - T.R.y0) * 0.72 };
+    // the nav: one column, or as many as it takes to fit the height
+    let nav0 = null;
+    for (let cols = 1; cols <= 3; cols++) {
+      const w = cols * navW + (cols - 1) * gap;
+      if (w + gap + Math.min(pageW, 240) > hole.w) break;
+      Object.assign(nav.style, { columnCount: cols, columnGap: gap + 'px', width: w + 'px' });
+      nav0 = { w, cols, h: Math.ceil(nav.scrollHeight) };
+      if (nav0.h <= hole.h) break;
+    }
+    n.style.cssText = prev[0]; nav.style.cssText = prev[1]; pg.style.cssText = prev[2];
+    nav0 ??= { w: navW, cols: 1, h: Infinity };
+    const pw = Math.min(pageW, Math.max(240, hole.w - nav0.w - gap));
+    const h = Math.min(Math.max(nav0.h, pageH), hole.h);
+    const layout = { nav: { w: nav0.w, cols: nav0.cols, scroll: nav0.h > h }, page: { w: pw, scroll: pageH > h || pw < pageW } };
+    return { type: 'entity.set', id: p.id, patch: { size: { w: nav0.w + gap + pw, h }, layout, fit: layout.nav.scroll || layout.page.scroll ? 'scroll' : nav0.cols > 1 ? 'columns' : 'fit' } };
+  }
+  function renderAppStack(a, n) {
+    const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
+    const rows = APPS.filter(([app]) => app !== 'appstack' && app !== 'settings' && !armed.has(app));
+    n.dataset.sig = rows.map(r => r[0]).join(',');
+    n.innerHTML = tr(`<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`
+      + (rows.length
+        ? `<div class="aslist">${rows.map(([app, label, color, ic]) => `<div class="asrow"><span class="asi" style="--app:${color}">${ic()}</span><span class="asn">${label}</span><span class="asb"><button type="button" tabindex="-1" data-entity="${a.id}.arm.${app}" data-arm="${app}">Armer partout</button><button type="button" tabindex="-1" data-entity="${a.id}.armlocal.${app}" data-armlocal="${app}">Armer ici</button></span></div>`).join('')}</div>`
+        : `<p class="note">Toutes les applications sont dans la main.</p>`));
+  }
+  // a card's sheet holds its actions; the stash's sheet, its folded windows
+  function sheetItems(sh) {
+    const host = store.scene.entities[sh.attachedTo];
+    if (host?.kind === 'stash') {
+      const list = stashList(wm);
+      return list.length ? list.map(id => [`draw.${id}`, `Ressortir ${appName(wm.windows[id].app)}`, appIcon(wm.windows[id].app)]) : [['none', 'La cache est vide', icon('archive')]];
+    }
+    const items = SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
+    if (host?.kind === 'card' && host.scope) items.push(['disarm', host.scope === 'common' ? 'Désarmer partout' : 'Désarmer', icon('archive')]);
+    return items;
+  }
+  function items() {
+    const m = {};
+    for (const sh of topology().sheets) m[sh.id] = [...(nodes.get(sh.id)?.querySelectorAll('.mi') || [])].map(n => n.dataset.entity);
+    for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
+    // the Réglages: close, the nav, then the page's live controls (a disabled one is skipped)
+    for (const p of topology().panels) m[p.id] = [...(nodes.get(p.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && n.getAttribute('aria-disabled') !== 'true').map(n => n.dataset.entity);
+    for (const a of topology().appstacks) m[a.id] = [...(nodes.get(a.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
+    return m;
+  }
+  // A launch is about to change the tiling: the windows already there slide
+  // from where they are drawn to their new tiles, a declared layout motion
+  // that ends before the flight from `landFrom` lands (Q-09 A).
+  v.startRetile = (landFrom, ms = prefs.retileMs) => {
+    const layout = resolveContract(motion, 'desktop.layout', 'desktop.layout', overrides());
+    const landing = resolveContract(motion, landFrom, 'desktop.window', overrides());
+    const dur = layout && landing ? retileDuration(layout, landing, ms ?? layout.dur) : 0;
+    v.retile = dur > 0 && !reduced() ? { t0: performance.now(), dur, c: layout, from: { ...v.drawn } } : null;
+  };
+  // rects in the output's space, for the flights: as drawn (scale included)
+  v.winRect = id => v.rects[id] && { ...v.rects[id], rot: 0 };
+  v.cardRect = id => {
+    const T = v.topo, i = T?.cards.findIndex(c => c.id === id), c = i >= 0 && v.last?.geo[i];
+    if (!c) return null;
+    const [x, y] = toScreen(T.F, c.u, c.v);
+    return drawnRect(x, y, 2 * c.a, 2 * c.b, 1, screenRotation(T.F, c.th));
+  };
+
+  // pointer → the side's frame → the hover wave (local state: a motion)
+  root.addEventListener('pointermove', ev => {
+    const T = v.topo; if (!T) return;
+    const r = root.getBoundingClientRect(), k = r.width / T.w;
+    const x = (ev.clientX - r.left) / k, y = (ev.clientY - r.top) / k;
+    v.pointer = { x, y };
+    const [u, vv] = toSide(T.F, x, y);
+    // over a card, or in the band just above the row (wider once hovering, so
+    // the wave does not flicker at its top edge)
+    const band = v.hover == null ? 100 : 150;
+    v.hover = v.last && (cardAt(v.last.geo, u, vv) >= 0 || (vv >= -20 && vv < band)) ? u : null;
+  });
+  root.addEventListener('pointerleave', () => { v.hover = null; v.pointer = null; });
+
+  // live checks on what is on screen now
+  function checks() {
+    topology();
+    const rows = [];
+    if (v.last?.prof) {
+      rows.push({ name: `${outputId}: contour régulier`, errors: regularityErrors(v.last.prof.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
+      rows.push({ name: `${outputId}: marge au-dessus des cartes`, errors: marginErrors(v.last.prof.v, v.last.geo, SHAPE.margin) });
+    }
+    const small = [];
+    for (const [id, n] of nodes) {
+      const need = KINDS[store.scene.entities[id]?.kind]?.minTarget || 0;
+      if (need && (n.offsetWidth < need || n.offsetHeight < need)) small.push(`${id}: ${n.offsetWidth}×${n.offsetHeight} < ${need}`);
+    }
+    for (const n of surfaces.querySelectorAll('[role=menuitem]')) if (n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
+    rows.push({ name: `${outputId}: cibles à leur taille minimale`, errors: small });
+    const cut = [];
+    for (const k of v.last?.blocks || []) {
+      cut.push(...containErrors(v.last.prof.v, { a: k.box.a, b: k.box.b, top: k.box.top }));
+      const n = nodes.get(k.sh.id);
+      if (n && k.sh.fit !== 'scroll' && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)) cut.push(`${k.sh.id}: contenu coupé (${n.scrollWidth}×${n.scrollHeight} dans ${n.clientWidth}×${n.clientHeight})`);
+    }
+    if (v.last?.railProf) {
+      rows.push({ name: `${outputId}: contour régulier côté Bar`, errors: regularityErrors(v.last.railProf.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
+      if (v.last.railBox) cut.push(...containErrors(v.last.railProf.v, v.last.railBox));
+      if (v.last.toastBox) cut.push(...containErrors(v.last.railProf.v, v.last.toastBox));
+      const tn = v.topo?.toasts[0] && nodes.get(v.topo.toasts[0].id);
+      if (tn && v.last.toastBox && (tn.scrollHeight > tn.clientHeight + 1 || tn.scrollWidth > tn.clientWidth + 1)) cut.push(`${tn.dataset.entity}: contenu coupé (${tn.scrollWidth}×${tn.scrollHeight} dans ${tn.clientWidth}×${tn.clientHeight})`);
+      const en = v.last.env && nodes.get(v.last.env.id);
+      if (en && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
+    }
+    for (const n of surfaces.querySelectorAll('.envelope [data-entity], .panel [data-entity]')) if (n.offsetHeight && n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
+    for (const p of v.topo.panels) {
+      const n = nodes.get(p.id); if (!n || !p.layout) continue;
+      const over = (x, may) => !may && (x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1);
+      if (over(n, false)) cut.push(`${p.id}: contenu coupé (${n.scrollWidth}×${n.scrollHeight} dans ${n.clientWidth}×${n.clientHeight})`);
+      const nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
+      if (over(nav, p.layout.nav.scroll)) cut.push(`${p.id}: navigation coupée (${nav.scrollWidth}×${nav.scrollHeight} dans ${nav.clientWidth}×${nav.clientHeight})`);
+      if (over(pg, p.layout.page.scroll)) cut.push(`${p.id}: page ${p.page} coupée (${pg.scrollWidth}×${pg.scrollHeight} dans ${pg.clientWidth}×${pg.clientHeight})`);
+    }
+    for (const a of v.topo.appstacks) {
+      const n = nodes.get(a.id);
+      // the list may grow after an arming: it scrolls, and only a horizontal cut is a defect
+      if (n && n.scrollWidth > n.clientWidth + 1) cut.push(`${a.id}: contenu coupé en largeur (${n.scrollWidth} dans ${n.clientWidth})`);
+    }
+    rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
+    return rows;
+  }
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage });
+}

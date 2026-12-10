@@ -1,0 +1,60 @@
+# Parité v2 → v3 — la QA de la v2 comme suite
+
+**Date :** 2026-12-09.
+
+**Sources :** `decklabv2/qa/run.cjs` (100 contrôles, 126 assertions avec les contrôles vivants) et
+`decklabv3/qa/run.cjs` (328). La v2 est la référence de comportement ; la v3 est la réécriture.
+
+**Méthode.** Les contrôles de la v2 sont regroupés par comportement, pas rejoués à l'identique : les deux
+labos n'ont ni le même DOM ni la même API. La colonne « où » nomme le contrôle v3 qui exécute le
+comportement, ou la fonction qui manque. Une ligne se met à jour quand le trou se ferme ; la suite v3
+reste la partie exécutable.
+
+Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décision est nécessaire).
+
+| Comportement (v2) | v3 | Où |
+|---|---|---|
+| **Session** : cube, menu fusionné au coin, cinq actions (1–8) | ✅ 8a : verrouillage réel (écran de verrouillage daté, Entrée ou bouton, bureau inerte), les quatre autres actions disent « simulé dans le labo » | QA · session |
+| **Focus au pointeur** : survol, épinglage, `mouse_refocus` (9–18) | ✅ 7k : fenêtre → focus du wm, carte/module/surface → clavier ; portée tout/fenêtres/non ; une touche épingle, reprise à 8 px ; ◐ le champ de recherche rempli (`fieldHold`) n'existe pas encore | QA · focus au pointeur |
+| **Groupes** : Super+G, barre d'onglets, onglet suivant (19–23) | ✅ 8c : Alt+G (le Super du labo) groupe ou défait, la barre de titre devient un `tablist`, un onglet cliqué montre son membre, Alt+` / Alt+Maj+` passent d'onglet, Alt+Maj+G sort un membre ; Alt+glisser sur la barre d'onglets rejoint le groupe en direct ; la mémoire de disposition garde le groupe | QA · groupes |
+| **Redimensionnement au bord** (24–25) | ✅ 8d : le bord (5 px dedans, 6 px dans l'interstice) montre le curseur et déplace la cloison en direct ; une fenêtre flottante bouge le bord saisi ; Échap ou clic droit rendent la disposition ; Alt+Ctrl+flèches au clavier ; réglage « Redimensionner au bord » (page Fenêtres) | QA · redimensionnement |
+| **Déplacement de fenêtre** : aperçu exact, annulation (26, 79–82) | ✅ 7e : Alt+glisser (le Super du labo), reflow direct, Échap/clic droit rendent tout | QA · traversée de fenêtre |
+| **Options et règles** : bloc signé, flottante, épinglée, règle (27–30) | ✅ 8f : la page Fenêtres règle les options du wm depuis une seule table (`wm/hyprconf.js`), édite les règles par application (flottante, taille, épinglée, espace, sans y aller ; ajout et retrait) et montre les lignes de `hyprland.conf` ; options et règles retenues ; la calculatrice s'ouvre flottante en 360×520  ; 8g : le bloc est signé (sha256), les options et les règles d'abord | QA · règles ; QA · raccourcis |
+| **Deck et cache** : plier, poche, sortir, dessiner (31–39, 72, 95–97) | ✅ la pile, les vols, la fiche de cache, la carte pleine taille ; ◐ les formes de cache de la v2 (`perApp`, `sleeve`, `spines`, `row`) n'existent pas | QA · cache ; 7f |
+| **Modes de carte** : rejoindre / lancer (40–41) | ◐ la fiche offre Ouvrir/Nouvelle fenêtre ; pas de mode par carte | `main.js` `act` |
+| **Fiches** : clic droit, un menu à la fois, Échap, focus (42–48, 75–78, 83–85) | ✅ clic gauche = action de la carte, **clic droit** = fiche (7i), **Maj+F10** au clavier, Échap, focus rendu ; ◐ `closeOnGrab` et « l'AppStack reste ouvert » ne sont pas repris | QA · fiche ; 7i–7j |
+| **J10** : armer ici, désarmer dans la portée, ordre commun (49–55) | ✅ 7g : `hand.arm` / `hand.disarm`, portées commune et locale, ordre commun suivi | QA · AppStack |
+| **AppStack** : recherche, catégories, armement depuis la pile (v2) | ◐ 7g : une pile par sortie, armement partout/ici, désarmement ; pas de recherche ni de catégories | QA · AppStack |
+| **Cartes-modules du Deck** : AppStack, Réglages, micro (shell DECK-MOD-01) | ✅ 7j : Réglages et Applications dans la rangée, clic pour ouvrir ; ◐ la carte Dictée n'est pas là | QA · clics |
+| **Deux sorties** : sortie portrait, focus au pointeur, J10 par sortie, traversées (56–63, 73–74) | ✅ ; ◐ la page Affichage dessine les sorties mais n'a pas le choix « aucune » (v2 : « off leaves one output ») | QA · deux sorties, 7d–7e |
+| **Bar au survol** : cacher, sortir, réserver (43–46, 64–69) | ✅ | QA · Bar |
+| **Enveloppe** : onglets, panneaux, clavier (47–49, 53–60) | ✅ ; ◐ les actions de session (voir ligne 1) | QA · enveloppe |
+| **Réglages** : 5 catégories, 23 pages, contrôles en direct (70–71, 73, 83–85) | ✅ les 23 pages sont visitées, contenues et titrées ; les pages non simulées disent ce qu'elles attendent | QA · Réglages |
+| **Fenêtre tenue en carte** : anneau, repli, cache, annulation (88–93) | ✅ 7f | QA · fenêtre en carte |
+| **Fuzz** : 400 intentions au hasard (86) | ✅ 8e : deux couches. En node, 3 × 2 000 intentions de scène (main J10, surfaces, traversées, paint, clavier). Dans le navigateur, 400 pas d'utilisateur (clics, clic droit, touches, groupes, redimensionnement, AppStack, actions, réglages), avec après chaque pas la scène, les transactions, le wm, la main et un focus réel, et tous les contrôles vivants tous les 40 pas. La graine se règle (`QA_FUZZ_SEED`). | QA · fuzz ; `tests/fuzz.test.js` |
+| **Rechargement** : disposition conservée (87) | ✅ 7h : `localStorage`, `importLayout` vérifié entier, cache recalculée | QA · mémoire |
+| **Langue** fr/en (98–99) | ✅ 8b : français et anglais, la page Langue bascule et retient le choix ; la QA balaie les 23 pages et les noms accessibles, seul « Français » et × restent | QA · langue |
+| **Contrôles** : table des raccourcis, enregistrement, conflits, bloc signé, adoption et libération, retouche importée (v2 `controls.js`) | ✅ 8g : une table pilote les touches du labo, la page et le bloc ; enregistrer (accord pris refusé, Échap), retirer, ajouter, rétablir ; écarts relus et classés, adopter ou libérer ; retouche montrée, importée ou réécrite, jamais écrasée ; ◐ macros, commandes, recherche et reçus de la v2 absents | QA · raccourcis ; `tests/controls.test.js` |
+| **Toasts et notifications** : armer, désarmer, quitter ; le centre, Ne pas déranger (v2) | ✅ 8h : un toast sort du rail (un bloc de la forme), le centre est l'onglet Notifications avec un module à cloche et compte ; Ne pas déranger, durée, essai ; armer, désarmer, fermer, session simulée, conflit de raccourci notifient ; ◐ pas de règles par application | QA · notifications ; `tests/notify.test.js` |
+
+## Ce qui est déjà couvert
+
+La matière et la forme unique, les vols par contrat, la cache, l'enveloppe de la Bar, les 23 pages des
+Réglages, deux sorties et leurs traversées (cartes et fenêtres), J10 et l'AppStack, la fenêtre tenue en
+carte, le clic droit des fiches, la mémoire de disposition, l'accessibilité par régions, le focus au pointeur, les cartes-modules du Deck, la session, les deux langues et le budget de
+forme. La suite v3 les exécute à chaque passage.
+
+## Trous, par ordre de gêne
+
+1. **Formes de cache, recherche de l'AppStack** : du confort, pas des blocages.
+2. **Macros et commandes de la v2** (jokers, pas à pas, recherche dans la table) : la table de 8g n'en a pas.
+
+## Décisions prises (2026-12-09)
+
+- **Clic gauche d'une carte = son action principale** (ouvrir/rejoindre) ; le clic droit ouvre la fiche, et
+  Maj+F10 au clavier. Appliqué en 7j.
+- **Le curseur d'abord, réglable** : le pointeur donne le clavier (fenêtres, cartes, modules, surfaces), une
+  touche l'épingle, la reprise se règle (`mouseRefocus`, 8 px), la portée peut se limiter aux fenêtres.
+  Appliqué en 7k.
+- **Les cartes-modules du Deck** : AppStack et Réglages dans la rangée, clic pour ouvrir ; Ctrl+Espace reste
+  un raccourci. Appliqué en 7j.

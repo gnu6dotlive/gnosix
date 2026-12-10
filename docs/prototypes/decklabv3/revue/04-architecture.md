@@ -1,0 +1,529 @@
+# ADR-DL3-01 : le découpage de decklabv3
+
+**Statut :** proposé
+**Date :** 2026-12-09
+**Décideur :** l'opérateur
+
+## Contexte
+
+decklabv2 fait environ 5 900 lignes, en deux couches :
+- des modules purs : `wm`, `material`, `motion`, `cards`, `focus`, `springs`, `controls`, `catalog`, `i18n` ;
+- une interface DOM de 16 fichiers concaténés dans une seule portée (`build.py`).
+
+Elle a servi à trouver le produit : le jeu, la cache, les contrats de mouvement, deux sorties, la Bar au survol, l'enveloppe. Sa structure ne tient plus.
+
+### Les forces en présence
+
+1. **Un état global échangé.** `useOutput` échange une trentaine de globales à chaque sortie. Huit défauts de la revue 01 sur dix en viennent : compteurs, `held` global, vols qui lisent la mauvaise sortie.
+2. **La forme est calculée par morceaux.**
+   - `material.js` calcule bien un profil par côté : le Deck en enveloppe gonflée, plus des blocs d'extrusion.
+   - Mais la Bar, ses popovers, l'enveloppe et les surfaces du Deck sont dimensionnés à la main (`surfaceSize`).
+   - La critique 02 en relève deux bloquants : le contenu qui déborde de sa forme, et le contour en marches. Le contour en marches est aussi le défaut ouvert du shell.
+3. **Aucune sémantique.** Les rôles, l'ordre clavier et les zones sûres ne viennent d'aucun modèle (revue 03, R1, U1 et U2).
+4. **Le shell recalcule sa topologie à chaque titre ou focus** (défaut ouvert, `STATUS.md`). Le labo doit montrer la classification qui l'évite.
+5. **Le contrat in.gnu6 :**
+   - le moteur possède l'identité, les relations, la topologie et la déformation ;
+   - le monde se compose d'entités, de relations, d'obstacles, de zones sûres, d'occlusion, de confinement et de proximité ;
+   - un moteur de rendu ne redéfinit pas la topologie ;
+   - aucune collection de règles « si près du bord » ne devient l'ontologie.
+6. **Le transfert vers gnos-ux-gpui.** `rail_topology.rs` (TOPO-01 : `RailSide`, `RailMetrics`, `Relocation`, insets) et `topology_wake.rs` existent déjà. Le labo doit parler leurs types pour que le portage soit une traduction, pas une réinterprétation.
+
+## Décision
+
+Réécrire le labo en **un moteur de scène pur et un moteur de rendu qui le projette**. L'état devient explicite, par sortie. La topologie est une fonction de la scène, recalculée seulement par une transaction topologique.
+
+```
+decklabv3/src/
+  scene/        entités, relations, identifiants, instantané (schéma + aller-retour)       pur
+  wm/           modèle Hyprland (espaces, groupes, cache, focus), réducteur d'intentions    pur
+  topology/     sorties, réservations (TOPO-01), zones sûres, négociation d'espace,
+                profil unique (cadre + Bar + Deck + extrusions), contrôle de courbure       pur
+  motion/       contrats, registre sans doublon, vols qui tiennent leurs références         pur
+  a11y/         rôle par type d'entité, ordre clavier par région, noms composés             pur
+  tx/           transactions : intention → (scène′, classe) ; ordonnanceur par classe       pur
+  render/dom/   une racine par sortie ; projette scène + profil + rôles ; mesure le contenu
+  lab/          inspecteur, QA, captures, vérifications (anciennement 09b-checks)
+```
+
+Ces modules sont des ES modules ordinaires. `build.py` les assemble en un seul fichier HTML hors ligne, comme aujourd'hui, mais il n'y a plus de portée partagée : les dépendances sont des imports.
+
+### 1. La forme unique (topology/profile)
+
+- **Une seule forme par sortie.** Le contour de la matière est calculé en un seul passage. C'est le rectangle du cadre, dont chaque côté porte un profil H(u). Les contributeurs sont :
+  - la Bar, avec son épaisseur et son état de survol ;
+  - le Deck, avec l'enveloppe gonflée des cartes, dont les cartes repliées et les cartes sorties ;
+  - toutes les extrusions : fiche, panneaux, enveloppe, popovers.
+- **Pas de recomposition à la main.** Les contributeurs sont combinés par `smax` à rayon fixe (déjà dans `material.js`), puis lissés. Il n'y a plus de « palier » posé par un appelant.
+- **Les invariants sont des contrôles, pas des vœux :**
+  - aucun palier plus étroit qu'un congé (cela supprime l'encoche de la première carte) ;
+  - un rayon de courbure minimal sur tout le contour, mesuré sur le chemin échantillonné ;
+  - toute entité contenue reste à au moins m du contour (la marge actuelle, généralisée aux surfaces).
+- **Le contenu dicte la forme.** Le rendu mesure le contenu de chaque surface (taille intrinsèque) et la topologie l'accepte, borné par la zone sûre de la sortie. Au-delà, la surface passe en colonnes ou défile, mais ne coupe jamais. Le contrôle « aucun nœud hors de sa forme » corrige les quatre débordements de la revue 02.
+
+### 2. Le vocabulaire in.gnu6 (scene)
+
+| in.gnu6 | decklabv3 | Exemples |
+|---|---|---|
+| entité E | `Entity { id, kind, output, owner }` | fenêtre, carte, cache, module, surface, Bar, Deck |
+| relation R | `attachedTo` (une extrusion sort de son hôte), `represents` (carte → fenêtre) | fiche → carte, enveloppe → Bar |
+| confinement C | `within` | carte ⊂ Deck, cache ⊂ poche, contenu ⊂ surface |
+| obstacle O | `reserves` | Bar réservante, Deck, découpe d'écran |
+| zone sûre S | `safe(entity)` | cible de 32 px d'un jeton, zone intérieure d'une sortie |
+| occlusion Ω | `over` | le Deck recouvre les fenêtres ; une carte soulevée passe au-dessus de la lèvre |
+| proximité d | `distance` | aimantation, survol de bord, dépôt |
+
+- **Le type d'entité porte tout ce qui en découle :** le rôle ARIA (revue 03, R1), sa région clavier, sa taille de cible minimale, son contrat de mouvement par défaut.
+- **Le moteur de rendu ne déclare rien.** Il projette ce qu'il reçoit.
+
+### 3. Sorties et réservations (topology/outputs)
+
+- **Un `Output` est une valeur :** `{ id, desc, rect, scale, rail: RailSide, metrics: RailMetrics, ws: {active, previous, special}, pointer, surfaces: pile }`.
+- **Tout ce qui est par sortie y vit.** C'est le cas des ressorts, des vols et de la pile de surfaces. Il n'y a plus de `useOutput` : chaque fonction reçoit la sortie qu'elle traite.
+- **Les réservations sont déclarées par des entités et résolues par sortie :**
+  - la Bar réservante ou survolante (`barRevealReserves`) ;
+  - le Deck ;
+  - une surface épinglée.
+  Elles produisent les insets de la zone de travail (`winArea`) et le déplacement des tiroirs qui partageraient le bord du rail, avec la même règle que `rail_topology.rs`.
+- **Le changement de bord du rail** reprend `Relocation` (retrait, puis reprise de progression), pour que le labo et le shell aient la même continuité.
+- **Une traversée de sortie est une transaction** qui change `output` sur une entité. La revue 01 (défaut 5) disparaît par construction : le vol garde sa référence à l'entité et non à une globale.
+
+### 4. Les transactions minimales (tx)
+
+Chaque intention produit `(scène′, classe)`. La classe dit ce qui doit être recalculé :
+
+| Classe | Exemples | Recalcul |
+|---|---|---|
+| `topology` | carte ajoutée ou retirée, surface ouverte ou fermée, réservation, taille mesurée qui change, bord du rail | profil + zones sûres + ordre clavier |
+| `motion` | survol, vague, vol | profil seulement à partir des positions animées (pas de renégociation) |
+| `paint` | titre, focus, icône, état armé ou rangé, horloge | rien de la topologie : rendu et noms accessibles seulement |
+| `semantics` | langue, réglage non géométrique | textes, puis remesure, ce qui peut produire une transaction `topology` |
+
+- **Un compteur `topologyRevision` est visible dans l'inspecteur.** La QA vérifie que mille changements de titre ou de focus ne le font pas bouger. C'est la démonstration attendue pour le défaut du shell, et la forme que `topology_wake.rs` pourra reprendre.
+
+### Ce que la v3 corrige par construction
+
+| Revue | Constat | Où |
+|---|---|---|
+| 01 · 1, 2, 9 | compteurs, groupes perdus, import qui plante | `scene` : identifiants dérivés de l'état, instantané validé par schéma |
+| 01 · 3, 7 | sauvegarde incomplète, focus de repli | `scene` : aller-retour sur tout l'état ; `wm` : une seule règle de focus |
+| 01 · 4, 6 | doublon de contrat, reprise sans angle ni face | `motion` : registre qui refuse ; reprise depuis l'état dessiné complet |
+| 01 · 5, 8 | vol orphelin, rectangle non mis à l'échelle | `Output` explicite ; géométrie lue sur le rectangle dessiné |
+| 02 | débordements, marches, grammaire multiple | `topology/profile`, mesure du contenu, jetons de design |
+| 03 · R1, R2, R3, C2 | rôles et noms | `a11y` projeté depuis le type d'entité |
+| 03 · U1 | cibles | zone sûre minimale par type, protégée par la topologie |
+| 03 · U2, U3 | ordre clavier, Échap | régions issues de la topologie ; une pile de surfaces par sortie |
+| 03 · mouvement réduit | transitions CSS restantes | aucune transition CSS : tout passe par `motion` |
+
+## Options considérées
+
+### Option A : refactoriser la v2 en place
+| Dimension | Évaluation |
+|---|---|
+| Complexité | moyenne, mais diffuse |
+| Coût | faible au départ, croissant |
+| Correction des racines | partielle : les globales échangées restent sous-jacentes |
+| Transfert vers gnos-ux | faible : la portée partagée n'a pas d'équivalent Rust |
+
+**Pour :** la QA reste verte à chaque pas ; aucune perte de fonction.
+**Contre :** la portée unique et `useOutput` sont la racine ; les corriger touche tout, sans frontière nette.
+
+### Option B : moteur de scène pur et rendu projeté, avec une nouvelle base (proposée)
+| Dimension | Évaluation |
+|---|---|
+| Complexité | élevée au début, puis locale |
+| Coût | réécriture de l'interface ; `wm`, `material`, `motion`, `cards` et `controls` sont repris et durcis |
+| Correction des racines | complète : état explicite, une forme, transactions classées |
+| Transfert vers gnos-ux | fort : les modules purs ont la forme des types Rust (`RailSide`, `Relocation`, la révision de topologie) |
+
+**Pour :** c'est le contrat in.gnu6 appliqué au labo ; les quatre axes deviennent testables dans node, sans navigateur.
+**Contre :** la parité avec la v2 prend plusieurs tranches ; il faut tenir la v2 comme référence.
+
+### Option C : construire directement sur le moteur in.gnu6
+| Dimension | Évaluation |
+|---|---|
+| Complexité | élevée, avec une dépendance externe |
+| Coût | dépend de la surface publique d'in.gnu6, qui n'a pas de projection JS stable pour un shell |
+| Correction des racines | complète |
+| Transfert vers gnos-ux | indirect |
+
+**Pour :** une seule source de vérité.
+**Contre :** cela fait dépendre le labo du calendrier d'in.gnu6 et cela mélange deux autorités (§5, « No silent authority amplification »).
+
+## Arbitrage
+
+B garde l'**ontologie** d'in.gnu6 sans en prendre la **dépendance**. Les noms et les relations sont ceux du contrat, ce qui permettra de brancher C plus tard sans tout renommer. A ne traite pas la racine relevée par les trois revues.
+
+## Conséquences
+
+**Plus facile :**
+- tester la forme, les réservations et les transactions dans node ;
+- porter vers Rust module par module ;
+- ajouter une troisième sortie ;
+- prouver le défaut « transaction à chaque titre » et son correctif.
+
+**Plus difficile :**
+- les premiers jours ne montrent pas grand-chose à l'écran ;
+- deux labos coexistent (v2 figée, v3 en cours).
+
+**À revoir :**
+- le coût du profil unique à 60 images par seconde sur deux sorties (budget par image à mesurer) ;
+- le passage en colonnes contre le défilement des surfaces trop grandes ;
+- la place de `controls.js`, qui touche à la fois `tx` et `lab`.
+
+## Tranches
+
+1. [x] `scene` + `wm` + instantané (schéma, aller-retour, identifiants dérivés). Tests node portés depuis `tests/`, plus les défauts 01 · 1, 2, 3, 7 et 9 en tests de régression.
+2. [x] `topology/outputs` + réservations TOPO-01 + `tx` avec `topologyRevision`. Test des 1 000 titres.
+3. [x] `topology/profile` unique avec ses contrôles (palier, courbure, marge, contenu contenu).
+4. [x] `render/dom` minimal par sortie (cadre, Bar, Deck, fenêtres) et mesure du contenu.
+5. [x] `motion` durci (registre, reprise complète) et vols par entité.
+6. [x] `a11y` (rôles, régions, Échap, pile de surfaces) avec contrôles automatiques : rôles, cibles ≥ 24 px, contraste des jetons.
+7. [ ] Parité fonctionnelle : la cache, les cartes locales, l'enveloppe, les Réglages et les traversées. La QA de la v2 est rejouée comme suite de parité.
+8. [ ] Le carnet de parité Gnosix (panneaux remplis, dictée, AppStack v2…) sur la base v3.
+
+La v2 reste figée dans `docs/prototypes/decklabv2*` comme référence jusqu'à la fin de la tranche 7.
+
+## Tranche 3 : ce que mesure le contrôle
+
+![v2 contre v3](img/profile-compare.png)
+
+Le même rang de cartes, survolé sur la deuxième, est passé au contrôle de régularité :
+- la **v2** (`smax` k = 8, congés aux pieds seulement) présente une encoche de **13,3 px** à droite de la carte survolée. C'est la marche relevée par la critique 02 ;
+- la **v3** passe le contrôle : fermeture au rayon 24, ouverture au rayon 8, et la marge de 6 px est tenue au-dessus de chaque carte.
+
+Le contrôle de régularité est la définition même de la contrainte de courbure. Un profil est régulier si la fermeture et l'ouverture le laissent inchangé, à un pas d'échantillon près. Il ne reste alors aucun palier plus étroit qu'un congé, aucun coin concave sous le rayon du congé, aucun coin convexe sous le rayon d'arrondi.
+
+Le coût mesuré est sous 8 ms par côté pour 14 cartes et une extrusion, sur 1 900 px (test de budget). Il reste à le mesurer dans le navigateur avec deux sorties, en tranche 4.
+
+## Tranche 4 : la scène projetée
+
+- Chaque sortie a sa vue, qui projette le store. Aucune globale n'est échangée : chaque vue reçoit sa sortie.
+- La vague de survol est une **motion** : le profil unique est recalculé à chaque image à partir des cartes animées. La QA vérifie, pendant le survol des cartes 1, 2, 4 et 7, que le contour reste régulier et que la marge tient. Le survol ne fait aucune révision de topologie.
+- La mesure du contenu est une transaction de topologie seulement quand la taille change. L'horloge change de texte chaque minute (paint), mais sa taille n'est remesurée que quand elle varie.
+- **Coût mesuré dans le navigateur :** environ 0,4 ms par image pour la sortie principale (7 cartes) et 0,2 ms pour la sortie portrait. Le budget par image est donc largement tenu.
+- Le banc des 1 000 titres dans le navigateur donne 0 révision de topologie pour 2 000 transactions, en environ 135 ms.
+
+## Tranche 5 : le mouvement durci
+
+- **Défaut 01 · 4.** Ce n'était pas qu'un doublon : `held.card → desktop.window` désignait deux gestes, une fenêtre tenue qui revient en se repliant et une carte tenue qui s'ouvre en se retournant. La v3 a deux lieux, `held.window` et `held.card`, et le registre refuse tout second contrat pour les mêmes bouts.
+- **Défaut 01 · 6.** La face est une phase continue φ : 0° pour la première face, 180° pour la seconde, de chant à 90°. Une reprise part du rectangle, de la rotation et de la phase en cours, puis atterrit à plat sur la face que montre sa cible. Le test le vérifie à 20, 45, 55, 70 et 95 % du vol.
+- **Défaut 01 · 5.** Un vol tient l'identifiant de son entité et de sa sortie. `carryFlight` le traduit dans l'espace de l'autre sortie sans lire aucune globale.
+- **Défaut 01 · 8.** `drawnRect` part de la taille dessinée, l'échelle comprise, centrée sur l'élément.
+
+## Tranche 6 : l'accessibilité vient du modèle
+
+- **R1 · les rôles.** Ils sont projetés depuis le type d'entité : Bar et Deck en `toolbar`, modules et cartes en `button`, fiche en `menu` avec ses `menuitem`. La vue n'en décide aucun.
+- **U2 · un seul ordre clavier.** Tab passe d'une région à l'autre (surface ouverte, Bar, Deck, fenêtres), et les flèches se déplacent à l'intérieur selon l'axe de la région. Une Bar verticale ignore gauche et droite ; une Bar en haut les utilise. Chaque région se souvient de sa place.
+- **U3 · Échap.** Une fiche ouverte à la souris, avec le clavier sur une autre carte, se ferme avec Échap. Le focus revient à la carte de la fiche. C'est vérifié dans le navigateur.
+- **R2 et R3 · les noms.** Le nom du module d'état est composé : « Wi-Fi gnu6-lab, Bluetooth activé, volume 62 % ». Les cartes portent leur état dans `aria-description`.
+- **U1 · les cibles.** Modules et cartes ont au moins 32 px, les lignes de menu au moins 24 px. Le contrôle tourne à chaque passage de la QA.
+- **P2 · le contraste.** Les jetons sont la seule source des couleurs, posés en variables CSS au démarrage. Huit paires texte/fond (4,5:1) et interface (3:1) sont vérifiées dans node.
+- **Mouvement réduit.** Il n'y a aucune transition CSS : la QA le vérifie sur tous les éléments. La vague se pose en une image.
+- **La première surface de la v3.** La fiche d'une carte est mesurée, négociée (elle s'ajuste, puis passe en colonnes, puis défile) et extrudée dans la forme unique. La QA vérifie qu'elle contient son contenu. Ouvrir la fiche et la mesurer font exactement deux révisions de topologie.
+
+Reste ouvert : la bordure de la fenêtre active transparaît légèrement à travers la matière, opaque à 94 % (critique 02, 🟢). Cela relève du rendu de la matière (flou, opacité), qui viendra avec la parité.
+
+## Tranche 7a : la matière, les vols, la cache
+
+- **La matière.** C'est le fond d'écran flouté et teinté, découpé par le chemin du contour, comme dans la v2. Une première version avec `backdrop-filter` couvrait tout l'écran, parce que la découpe se perd sous une sortie mise à l'échelle. La QA ne l'avait pas vu : elle compare désormais les pixels du trou, matière affichée ou masquée.
+- **Les actions de la fiche volent par contrat.** « Ouvrir » et « Nouvelle fenêtre » font voler la carte vers la fenêtre (`deck.hand.card → desktop.window`, retournement), et la fenêtre reste cachée jusqu'à l'atterrissage. « Ranger » replie la fenêtre dans la cache (`desktop.window → deck.stash.card`). La fiche de la cache liste les fenêtres repliées, et « Ressortir » les fait revenir.
+- **Ranger est un paint.** Le nombre et la carte du dessus sont l'état de l'entité cache. Aucune révision de topologie n'a lieu, ce que la QA vérifie.
+- **Le contrat des contributeurs.** Un coin de bloc doit avoir un rayon au moins égal au rayon d'arrondi plus un pas d'échantillon. Le test le vérifie sur 24 positions de bloc.
+
+## Tranche 7b : la Bar au survol et son enveloppe
+
+- **Le dévoilement est une motion, pas une réservation.** Il entre dans la forme comme une bande sur le côté du rail, et la fenêtre de travail ne bouge pas. Une révision de topologie a lieu seulement quand le réglage change (Bar toujours affichée ou réservante).
+- **L'enveloppe part du coin du cadre** et le rejoint sans congé, comme dans la v2, que la critique 02 avait retenue. Elle est mesurée à son contenu : changer d'onglet est une transaction de topologie, basculer un commutateur est un paint.
+- **Ouverture.** Elle s'ouvre après un temps de survol (180 ms) ou au clic, selon le réglage. Le mode « un panneau par module » retire les onglets.
+- **Fermeture.** Elle se ferme quand le pointeur s'éloigne. Seul un focus **clavier** la retient : un focus laissé par un clic ne doit pas épingler la Bar.
+- **Clavier.** Tab dans la Bar cachée la révèle. Ouvrir au clavier met le focus sur le premier élément (schéma du bouton de menu). Échap rend le focus au module qui avait ouvert l'enveloppe.
+- **Les noms suivent le paint.** Le module d'état se renomme quand le Wi-Fi est coupé.
+- **Les icônes.** Une icône nommée par une variable n'était pas intégrée à l'assemblage, et manquait sans bruit (Bluetooth, session). Le build refuse désormais un appel `icon(` qui n'est pas littéral, et une icône inconnue est une erreur de page.
+
+
+## Tranche 7c : les Réglages, un panneau sorti du Deck
+
+- **Un panneau, pas une fenêtre.** « Ouvrir » sur la carte Réglages fait sortir du Deck une entité `panel` (DECK-PANEL-01), rattachée au Deck et ancrée au-dessus de sa carte. C'est un bloc de la forme unique, avec les mêmes contrôles de régularité et de confinement que les fiches. Un panneau au plus par sortie.
+- **La taille est mesurée une fois, à l'ouverture, sur toutes les pages.** La largeur est celle de la page la plus large (plafonnée à 520 px), la hauteur celle de la plus haute. La navigation passe en colonnes si elle ne tient pas en hauteur, puis défile en dernier recours (D3). Sur la sortie principale, elle tient en deux colonnes ; sur la sortie portrait, en une.
+- **Changer de page est un paint.** `page` rejoint les champs de peinture : la forme ne bouge pas d'une page à l'autre, et la QA vérifie qu'aucune révision de topologie n'a lieu sur les 23 pages.
+- **Une ligne qui ne s'applique pas reste en place, désactivée.** Par exemple, « Réserver sa place » quand la Bar est toujours affichée. La page garde ainsi la taille mesurée, et le contour ne saute pas quand un choix change.
+- **Une main au repos.** Tant qu'un panneau est ouvert, la vague de survol des cartes est suspendue : elle déplacerait tout le bloc, et une page qui bouge sous le pointeur ne se lit pas.
+- **La structure du shell.** On retrouve 5 catégories et 23 pages, dont 3 propres au labo (Fenêtres, Mouvements, Contrôles), marquées « labo ». Les pages qui ne simulent rien encore disent ce qu'elles attendent (D02).
+- **Les pages qui agissent :**
+  - Bar : côté du rail (une transaction de topologie), affichage, réservation, délais, panneaux ;
+  - Affichage : la carte des sorties ;
+  - Audio, Réseau, Bluetooth, Notifications : l'état du module de la Bar (un paint, et son nom suit) ;
+  - Avancé : les rayons de la matière ;
+  - Fenêtres : la disposition du wm ;
+  - Mouvements : la table des contrats ;
+  - À propos.
+- **Clavier.** Ouvrir au clavier met le focus sur le premier élément du panneau. Les flèches parcourent le panneau. Dans un groupe radio, Gauche et Droite changent le choix (schéma radio ARIA). Une glissière garde ses propres touches. Échap et le bouton de fermeture rendent le focus à la carte.
+- **Défaut trouvé en cours de route.** La topologie gardait une copie de l'entité antérieure au changement de page, et la page ne se redessinait pas. Le rendu relit maintenant la scène à chaque paint.
+
+## Tranche 7d : la main commune, les cartes locales, les traversées
+
+- **La main commune.** Les mêmes applications sont sur les deux sorties ; Photos n'est que sur la sortie portrait. Les cartes portent leur portée (`scope: common` ou `local`), et l'ordre commun est **un seul ordre** : réordonner une carte commune sur un Deck réordonne les autres, et les cartes locales restent après les communes (J10). Mesuré : `files` passé de la première à la quatrième place sur la sortie principale donne `terminal, code, browser, files, …` sur les deux sorties, `photos` restant dernière sur la portrait.
+- **Le geste de la carte** (`src/gesture/drag.js`, pur). Un appui bref est un clic ; un maintien de 180 ms lève la carte ; un déplacement précoce dans le Deck réordonne ; au-delà de 60 px du Deck, ou dès qu'on entre dans l'autre sortie, le geste devient un portage. La libération dit ce qu'elle est : une place, un lancement, une annulation.
+- **La traversée est une transaction.** `hand.place` change la sortie et le confinement de la carte, et renumérote les deux ordres en une seule révision de topologie. Aucune globale n'est échangée : la cible est résolue dans le cadre de la sortie sous le pointeur. Mesuré : `card.side.8` (Photos), lâchée sur le Deck principal, passe à `output: main`, `within: deck.main`, et n'est plus dessinée sur la portrait.
+- **Une carte commune ne traverse pas : elle est déjà là.** Lâchée sur l'autre Deck, elle y prend sa place et l'ordre commun suit partout. Une carte locale, elle, change de sortie et devient locale là où elle tombe.
+- **Le bureau est une cible.** Lâcher une carte sur le bureau ouvre son application sur l'espace de travail actif de cette sortie, avec le vol contrat carte → fenêtre depuis la position du lâcher.
+- **Échap annule le portage.** La carte revient exactement à sa place, la scène n'a pas bougé (comparaison de l'entité avant/après) et la couche de portage est vide.
+- **La fiche part avec la carte.** Lever une carte ferme sa fiche : une traversée ne laisse pas une surface sur l'ancienne sortie.
+- **Vérification :** 102 tests node, QA 279/279 (19 assertions neuves : main commune et locale, réordonnancement, ordre commun suivi, traversée d'une carte locale en une transaction, lancement sur le bureau, annulation).
+
+Reste ouvert pour la fin de la 7 : une **fenêtre** portée d'une sortie à l'autre (Alt+glisser, avec annulation exacte des dispositions traversées), l'armement et le désarmement d'une carte locale depuis une pile d'applications, et la reprise de la QA de la v2 comme suite de parité.
+
+## Tranche 7e : la traversée d'une fenêtre entre sorties
+
+- **Alt+glisser** (le Super du labo) saisit une fenêtre ; elle suit le pointeur à sa taille saisie, au-dessus des autres, pendant que la disposition sous elle montre déjà où elle tomberait (reflow live : `dropHint`, puis `moveWindowTo` à chaque changement de cible). Aucune globale échangée : la vue de la sortie où la fenêtre est dessine l'override.
+- **La traversée est un déplacement de fenêtre, pas de scène.** En entrant dans l'autre sortie, la fenêtre rejoint l'espace de travail que cette sortie montre (`moveToWorkspace`). La disposition de cet espace est photographiée **avant** qu'elle n'y entre, pour l'annulation.
+- **Échap ou clic droit annule** : la fenêtre revient à son espace d'origine et chaque disposition traversée est restaurée. Mesuré : une fenêtre portée de `main` (espace 1) vers `side` (espace 2) puis annulée redonne un état complet identique — arbres, ordres, flottantes, groupes et espaces.
+- **Flottantes.** Une fenêtre flottante suit le pointeur par son rectangle ; au passage d'une sortie, ses coordonnées changent de repère avec celles du pointeur.
+- **Ce qui n'est pas encore porté de la v2 :** le maintien simple qui transforme une fenêtre en carte dans la main, et le clic droit qui range cette carte dans la cache. La 7e couvre la traversée de la fenêtre elle-même.
+- **Vérification :** 102 tests node, QA 292/292 (traversée dessinée dans l'autre sortie, dépôt dans son espace, annulation exacte, contrôles de forme après coup).
+
+## Tranche 7f : la fenêtre tenue devient une carte
+
+La 7f ferme le reste ouvert de la 7e : le maintien simple et le clic droit pour ranger, portés de la v2.
+
+- **Un appui maintenu** sur une fenêtre remplit un anneau (480 ms) puis la replie en carte dans la main : la fenêtre rejoint la cache du wm (`stashWindow`), la carte suit le pointeur, et le vol `desktop.window → held.card` fait la transformation (nouveau contrat). Un déplacement avant la fin de l'anneau annule le maintien : le déplacement de fenêtre reste sur Alt+glisser.
+- **La carte tenue** se dépose sur un bureau (la fenêtre y est redessinée, avec l'indice de dépôt sous le pointeur), sur le Deck (elle reste dans la cache), ou sur rien. **Échap** la rend exactement : la photographie est prise à l'appui, avant le focus, donc l'espace et la disposition reviennent tels quels.
+- **Un clic droit** sur la carte la range dans la cache sans viser le Deck (branché sur `contextmenu`, comme en v2 : Chromium n'émet pas de `pointerdown` pour le second bouton pendant un maintien).
+- **Mesuré :** anneau visible à 220 ms, carte tenue à 640 ms (`wm.stash = [w1]`, cache `count 1`, `top files`) ; clic droit → carte tenue disparue, fenêtre toujours dans la cache ; dépôt sur le bureau de la sortie portrait → `ws = 2`, dessinée là, hors de la cache ; Échap → état complet identique, y compris `lastFocus`.
+- **Vérification :** 102 tests node, QA 306/306 (maintien et anneau, clic droit, dépôt sur l'autre bureau, annulation exacte).
+
+## Tranche 7g : l'AppStack, armer et désarmer la main (J10)
+
+- **Ctrl+Espace** ouvre l'AppStack de la sortie où le clavier travaille (le labo n'a pas de Super ; Ctrl+Espace tient sa place). C'est un dialogue sorti du Deck, mesuré à l'ouverture, un par sortie.
+- **La liste est celle des applications que ce Deck ne tient pas** : le catalogue (11 applications) moins les cartes du Deck. Chaque ligne offre « Armer partout » (carte commune à toutes les sorties) et « Armer ici » (carte locale).
+- **Armer est une transaction.** `hand.arm` fabrique la ou les cartes en une seule révision ; une arme locale devient redondante quand la même application est armée partout et disparaît ; l'ordre commun reste avant les cartes locales.
+- **Désarmer suit la portée de la carte.** La fiche d'une carte gagne « Désarmer partout » (commune) ou « Désarmer » (locale). Une commune quitte toutes les sorties ; une locale ne quitte que la sienne. `hand.disarm` retire aussi la fiche et le panneau qui s'y rattachaient.
+- **Mesuré :** sur la sortie principale, la pile liste `photos, notes, mail, calc` ; « Armer partout » sur Notes crée une carte sur les deux sorties en une révision ; « Armer ici » sur Courrier ne la crée que sur la principale ; la pile de la portrait liste alors `photos, mail, calc` ; désarmer Notes retire les deux cartes ; désarmer Photos (locale) ne retire que la principale et la portrait la réinscrit dans sa pile.
+- **Vérification :** 105 tests node, QA 324/324 (pile par sortie, armement commun/local en une transaction, désarmement selon la portée, fermeture).
+
+## Tranche 7h : la disposition survit au rechargement
+
+Première brique de la parité avec la v2 : la mémoire de disposition.
+
+- **Au chargement**, le labo lit `decklabv3.layout` et applique l'instantané par `importLayout`, qui le vérifie **entier** : une référence cassée, un espace inconnu, une fenêtre en double le font refuser en bloc, et le seed reprend. Un instantané corrompu est retiré du stockage.
+- **À chaque changement**, la disposition est comparée à la dernière écrite et sauvegardée (400 ms), plus une dernière écriture sur `beforeunload`. Aucun événement n'a besoin de la déclencher : la mémoire ne dépend pas d'une liste d'actions à maintenir.
+- **La cache suit** : après l'import, le compte et la carte du dessus de la pile sont recalculés depuis le wm (`syncStash`), donc la cache restaurée s'affiche sans attendre un changement.
+- **Mesuré :** une fenêtre rangée, `localStorage` écrit, rechargement → 5 fenêtres, arbres et ordres identiques (à `focus` et `previous` près), cache `count 1`, `top files`, contrôles verts.
+- **Vérification :** 105 tests node, QA 326/326 (disposition identique après rechargement, cache comprise).
+
+## Tranche 7j : le clic ouvre, les cartes-modules du Deck (décisions)
+
+Trois décisions de l'opérateur, dont deux appliquées ici.
+
+- **Clic gauche d'une carte = son action principale** : ouvrir ou rejoindre l'application (pour la carte Réglages, ouvrir le panneau). La fiche passe au **clic droit**, et au clavier à **Maj+F10** ou la touche Menu. Un clic gauche n'ouvre plus la fiche.
+- **Les cartes-modules du Deck** (DECK-MOD-01A/B du shell) : chaque sortie porte une carte **Réglages** et une carte **Applications** à la fin de la rangée, avant la cache. Un clic ouvre leur surface — le panneau du Deck pour les Réglages, l'AppStack pour Applications. Ce ne sont pas des cartes de la main : ni armables, ni désarmables, ni glissables, et leur clic droit n'ouvre pas de fiche. Un nouveau type d'entité, `deckmodule`, les distingue des cartes.
+- **La main perd l'application Réglages** : la main commune est les six applications (Fichiers, Terminal, Code, Navigateur, Musique, Discussion), la portrait garde Photos en local. L'AppStack exclut les deux entrées de module.
+- **Ctrl+Espace reste** un raccourci pour l'AppStack ; les cartes-modules sont le chemin visible.
+- **Mesuré :** un clic gauche sur une carte dont l'application n'est pas ouverte sur l'espace crée sa fenêtre (pas de fiche), un clic sur la carte Applications ouvre l'AppStack, un clic sur la carte Réglages ouvre `panel.main.settings` ancré à cette carte, et le clic droit d'une carte-module n'ouvre rien.
+- **Vérification :** 105 tests node, QA 331/331.
+
+Reste la troisième décision : le **focus au pointeur** (curseur d'abord, réglable), traitée dans la tranche suivante.
+
+## Tranche 7k : le curseur d'abord (troisième décision)
+
+- **Le pointeur donne le clavier** : une fenêtre survolée prend le focus du wm ; une carte, un module de la Bar ou un élément de surface prend le focus clavier. La portée est réglable (`tout`, `fenêtres`, `non`).
+- **Une touche épingle le focus** sous le curseur : le pointeur ne le reprend qu'après `retakePx` (8 px) quand `mouseRefocus` est actif, ou seulement en entrant dans un autre élément sinon. Le réglage est dans **Comportement**, avec les deux contrôles.
+- **Aucun vol pendant un geste** : le focus au pointeur est suspendu pendant la saisie d'une carte, le portage d'une fenêtre ou d'une carte tenue.
+- **Mesuré :** survoler la carte 2 donne `card.main.2` ; survoler `w2` donne `wm.focus = w2` ; une flèche depuis la carte 2 donne `card.main.3`, un déplacement de 3 px le laisse, un déplacement vers la carte 4 le reprend ; en portée `fenêtres`, survoler une carte ne change rien et survoler une fenêtre la focalise.
+- **Vérification :** 105 tests node, QA 347/347 (survol carte et fenêtre, épinglage et reprise, portée, contrôles de Comportement).
+
+## Tranche 8a : la session — verrouiller vraiment, simuler le reste
+
+Le premier trou de la feuille de parité : les cinq actions de session ne faisaient rien.
+
+- **Verrouiller** affiche un écran de verrouillage daté (heure, jour), sorti du bureau : le `holder` devient
+  `inert`, donc aucun clic ni touche n'atteint le shell. **Entrée**, **Échap** ou le bouton déverrouillent ;
+  le focus revient au module Session.
+- **Veille, fermer la session, redémarrer, éteindre** affichent un bandeau « … · simulé dans le labo »
+  pendant 1,8 s, comme la v2 le dit dans un toast. C'est honnête : le labo ne peut pas éteindre la machine.
+- Le bandeau (`#notice`, `role=status`) est le premier texte d'état du labo ; il ne remplace pas encore le
+  système de notifications de la v2.
+- **Mesuré :** la tab Session offre ses cinq actions ; Verrouiller montre l'écran et rend le bureau inerte ;
+  Entrée le déverrouille ; une action simulée écrit son bandeau, qui disparaît seul.
+- **Vérification :** 105 tests node, QA 352/352.
+
+## Tranche 8b : le français et l'anglais, entiers
+
+- **Une seule table de traduction.** Le texte français est la clé : `tr()` remplace les phrases connues au
+  moment où elles sont rendues. Pas de clé sémantique à inventer ni à dériver ; une phrase absente reste
+  telle quelle, et la QA la trouve.
+- **La page Langue est réelle** : Français / English, appliqué tout de suite, retenu dans `localStorage`.
+  La région et la disposition du clavier restent annoncées pour le shell.
+- **Un changement de langue re-rend et re-mesure toutes les surfaces** (les tailles mesurées changent avec
+  le texte), reconstruit les noms des cartes et des modules, et suit la locale pour le calendrier et
+  l'écran de verrouillage. Les noms accessibles passent par la même table.
+- **Mesuré :** après le passage à l'anglais, `lang="en"`, le panneau dit « Settings », le Deck « Files /
+  Browser / Music / Chat », le relevé « rev. … topology … shape … » ; la fiche dit « Open, New window, Pin
+  to the Deck, Put in the stash, Disarm everywhere » ; l'AppStack « Arm everywhere / Arm here » ; la
+  session « Lock / Sleep / Log out / Reboot / Power off » ; le calendrier « Wednesday, 9 December 2026 ».
+- **Le contrôle de la QA** parcourt les 23 pages des Réglages en anglais et balaie le texte visible et les
+  noms accessibles : aucun français ne reste, sauf « Français » (le nom de la langue) et le signe × des
+  dimensions.
+- **Vérification :** 105 tests node, QA 360/360.
+
+## Tranche 8c : les groupes de fenêtres
+
+Premier trou de la feuille de parité après la session et les langues.
+
+- **Raccourcis** (Alt est le Super du labo, comme en 7e) : Alt+G groupe la fenêtre focalisée ou défait son groupe ; Alt+Maj+G la sort du groupe, en tuile à côté ; Alt+` et Alt+Maj+` passent à l'onglet suivant ou précédent.
+- **La barre de titre d'un groupe est un `tablist`** : un onglet par membre, celui qui est montré est `aria-selected`. Un clic sur un onglet montre ce membre et lui donne le focus, sans démarrer de maintien ni de glisser. La barre n'est redessinée que si ce qu'elle montre change.
+- **Rejoindre un groupe en glissant** : `dropHint` savait déjà reconnaître la barre d'onglets. Il calcule sur la disposition sans la fenêtre portée, donc la cible ne fuit pas sous le pointeur. Le rendu lui passe maintenant la hauteur de la barre de titre (30 px). Passer sur la barre fait entrer la fenêtre dans le groupe en direct, et Échap ou le clic droit la rendent, comme pour tout portage.
+- **Défaut trouvé en cours de route.** Une première version cherchait la barre sous le pointeur dans le DOM. Le reflow en direct déplaçait le groupe avant que le pointeur ne l'atteigne. La cible vient maintenant du modèle, pas de l'écran.
+- **Mesuré :** Alt+G sur w7 crée g1 ; Alt+glisser une autre fenêtre sur sa barre la fait entrer (deux onglets, une seule fenêtre à l'écran) ; un clic sur un onglet le montre ; Alt+` change d'onglet ; la disposition exportée garde g1 ; Alt+Maj+G sort le membre ; Alt+G défait le reste.
+- **Vérification :** 105 tests node, QA 390/390.
+
+## Tranche 8d : le redimensionnement au bord
+
+- **Le bord d'une fenêtre la redimensionne** (`resize_on_border` de Hyprland). La bande va de 5 px à l'intérieur de la fenêtre à 6 px dans l'interstice (`extend_border_grab_area`). Un point à l'intérieur d'une autre fenêtre appartient à cette fenêtre, jamais au bord d'une voisine. Le calcul est pur et testé (`gesture/resize.js`).
+- **La cloison suit le pointeur en direct.** Le wm garde la cloison saisie même si un partage bascule sous elle. Une fenêtre flottante déplace le bord saisi, et le bord opposé reste fixe. Échap ou le clic droit rendent la disposition prise à l'appui, exactement.
+- **Au clavier** : Alt+Ctrl+flèches (`resizeactive`). → élargit, ↓ allonge. Le bord qui bouge est celui qui a une voisine : la fenêtre grandit où qu'elle soit.
+- **Réglage** : « Redimensionner au bord », page Fenêtres.
+- **Mesuré :**
+  - le curseur `ew-resize` dans l'interstice ;
+  - un glisser de 160 px déplace la tuile voisine de 160 px ;
+  - Échap en plein glisser rend la largeur exacte ;
+  - le milieu d'une fenêtre ne montre aucun curseur ;
+  - Alt+Ctrl+→ déplace le bord droit de 40 px. En dwindle, deux tuiles d'une même colonne se partagent la croissance, comme dans Hyprland, et la QA vérifie le bord plutôt que la largeur ;
+  - la tuile la plus à droite grandit par son bord gauche, et Alt+Ctrl+← la ramène ;
+  - réglage coupé, plus de curseur.
+- **Vérification :** 110 tests node, QA 409/409.
+
+## Tranche 8e : le fuzz
+
+Le fuzz a deux couches.
+
+**En node** (`tests/fuzz.test.js`), trois graines jouent chacune 2 000 intentions de scène : armer et désarmer (commun ou local), placer une carte d'une sortie à l'autre, fiches et panneaux, paint, côté de la Bar, touches du modèle clavier. Après chaque pas, on vérifie :
+- la scène et les transactions ;
+- les invariants de la main (`handErrors`, nouveau) : une seule main commune, dans le même ordre sur chaque Deck, les cartes locales après elles, aucune application en double, des ordres 0..n−1 ;
+- qu'un paint ne bouge jamais la topologie ;
+- que la réponse d'une touche est un élément qui existe.
+
+**Dans le navigateur** (QA), 400 pas d'utilisateur au hasard : clics sur tout ce qui se presse (sauf la session et la langue), clic droit, touches, groupes, redimensionnement, AppStack, actions de carte, réglages. Après chaque pas, `modelChecks` vérifie la scène, les transactions, le wm (`checkInvariants`, désormais aussi dans les contrôles de la page), la main, et un focus posé sur un nœud visible. Tous les 40 pas, on lance aussi les contrôles vivants complets (forme, confinement, cibles). La graine se règle par `QA_FUZZ_SEED`, et la passe est verte sur les graines 2026, 7, 99, 31337, 4242 et 1.
+
+**Ce que le fuzz a trouvé, et qui est corrigé :**
+1. Une carte locale lâchée au milieu des cartes communes d'un autre Deck s'y glissait (ordre 3 parmi 6 communes). Elle se place maintenant après elles.
+2. Le Deck qu'une carte quitte ne refermait pas son trou (ordres 0, 1, 3).
+3. Une carte locale lâchée sur un Deck qui avait déjà son application la doublait. Les deux cartes n'en font plus qu'une, comme dans `carryHandCard` de la v2, et les surfaces de la carte partie s'en vont avec elle.
+4. Un index clavier périmé après un désarmement : `key()` le ramène d'abord dans la région.
+5. Ranger une fenêtre depuis la sortie portrait plantait. La cache vit sur le Deck principal, et le vol cherchait la carte cache dans la mauvaise vue. Le repli se joue maintenant dans la vue de la cache, depuis la place de la fenêtre traduite dans son repère.
+6. L'AppStack ouverte ne se remesurait pas quand la main changeait ce qu'elle liste : son contenu était coupé. Elle se remesure quand sa liste change. Armer reste une seule transaction de main, suivie de la mesure.
+7. Passer de « un panneau par module » à « une enveloppe » avec l'enveloppe ouverte ajoutait les onglets sans remesurer, et le contenu était coupé. Un changement de forme remet la taille à mesurer.
+
+**Vérification :** 116 tests node, QA 502/502 (graine 2026).
+
+## Tranche 8f : les options du wm et les règles par application
+
+- **Une seule table** (`wm/hyprconf.js`). Chaque option a sa clé moteur, son chemin `hyprland.conf`, son contrôle et son groupe dans les Réglages. La page, le moteur et les lignes écrites en découlent, et rien n'est listé deux fois. Une valeur lue d'un contrôle revient dans le type de l'option (nombre, booléen ou texte).
+- **Les règles sont des données vérifiées** (`rulesErrors`) : une application connue, une seule règle par application, une taille de 200 à 1 600 px, un espace de 1 à 10 ou spécial. Une règle épinglée doit aussi être flottante. Une modification qui ne passe pas ces vérifications n'est pas appliquée. Le moteur applique la règle à l'ouverture de l'application (`ruleFor`, déjà en place).
+- **La page Fenêtres** contient :
+  - les options : disposition, espaces, dwindle et master ;
+  - le redimensionnement au bord ;
+  - une carte par règle (flottante, largeur, hauteur, épinglée, espace, sans y aller), dont les rangées qui ne s'appliquent pas restent en place, désactivées ;
+  - l'ajout d'une règle (une liste des applications sans règle, puis Ajouter) et son retrait ;
+  - les lignes de `hyprland.conf`, redessinées quand une glissière se pose.
+  Ajouter ou retirer une règle change la longueur de la page, et le panneau est alors mesuré de nouveau.
+- **Mémoire** : les options et les règles sont gardées à part de la disposition (`decklabv3.wm`), et un jeu mal formé est abandonné en entier. Par défaut, la calculatrice est flottante en 360×520, et le courrier va sur l'espace 3 sans y aller.
+- **Clavier** : dans la liste d'ajout, haut et bas restent ceux de la liste.
+- **Trouvé en chemin** : `act` sur une carte armée dans le même tick plantait, faute de nœud. `act` projette la scène d'abord.
+- **Pas encore fait** : le bloc signé (sha256) et l'adoption des raccourcis de la v2. La v3 montre les lignes mais n'écrit pas de fichier (fait en 8g).
+- **Vérification :** 121 tests node, QA 551/551.
+
+## Tranche 8g : la table des raccourcis et le bloc signé
+
+- **Une seule table** (`controls/controls.js`, portée de la v2). Elle pilote les touches du labo, la page Réglages › Contrôles et le bloc écrit dans `hyprland.conf`. Les options et les règles du wm viennent de `wm/hyprconf.js` (`configLines`) et ne sont pas recopiées.
+- **Les touches du labo viennent de la table.** Alt tient lieu de Super, comme avant. Un accord lié lance son action si le labo la connaît (55 actions sur 76 : fenêtres, focus, déplacement, espaces, groupes, cache, lancements, AppStack, Réglages). Les raccourcis codés en dur des groupes et du redimensionnement sont retirés ; Ctrl+Espace reste (décision 7j). Une touche tenue ne répète qu'un redimensionnement. Une ligne « labo » dans la page dit ce qui agit ici.
+- **Deux écarts avec la table de la v2.** Super+Ctrl+flèches redimensionne (`resizeactive`, comme 8d). L'espace suivant et le précédent passent donc sur Super+PgDn et Super+PgUp.
+- **Enregistrer un raccourci.** Un clic sur un raccourci attend l'accord suivant, et Échap y renonce. Un accord qui ne contient pas Alt (le Super du labo) est refusé. Un accord que la table tient déjà est refusé et la page le dit (« déjà pris par … »). Un accord que le fichier de l'utilisateur tient est accepté, signalé, et apparaît dans les écarts. « Enregistrer » fait de même pour une action sans raccourci. Le clavier revient sur le raccourci.
+- **Le bloc signé** : `# gnosix:begin rev=N sha256=H … # gnosix:end`, les options et les règles d'abord, puis les raccourcis. Il suit la table et le wm (`syncBlock`), et la révision n'avance que si le corps change. Une retouche à la main casse la signature. Elle est alors montrée ligne par ligne et n'est jamais écrasée en silence. Deux réponses :
+  - **Importer** : un raccourci ajouté à la main est adopté, un raccourci retiré est libéré, une option retouchée passe au wm si sa valeur est l'une de celles que le contrôle offre (`optionFromLine`) ;
+  - **Réécrire** : la table l'emporte.
+  Dans les deux cas, le bloc est réécrit, signé, une révision plus loin.
+- **Les écarts** : les raccourcis chargés sont relus et classés (géré, adopté, externe, conflit, manquant). Une ligne externe peut être **adoptée** : elle entre dans la table telle quelle. Un conflit peut être tranché de deux façons : **garder la vôtre** (adopter) ou **libérer** (Gnosix retire son raccourci et laisse l'accord au fichier). Une action adoptée qu'aucun raccourci n'appelle plus disparaît avec lui.
+- **Données vérifiées** : `registryErrors` (révision, actions connues, modificateurs connus, une ligne adoptée garde sa ligne, deux raccourcis sur un même accord refusés). La table et le fichier simulé sont gardés (`decklabv3.controls`), et un jeu qui ne passe pas les vérifications est abandonné en entier. `modelChecks` vérifie la table après chaque pas du fuzz. Le fuzz du navigateur presse aussi des accords de la table.
+- **Pas fait** : les macros et commandes de la v2 (jokers, pas à pas), la recherche dans la table, les reçus d'application. Le labo n'appelle pas `hyprctl`.
+- **Vérification :** 133 tests node, QA 643/643 (graines 2026, 7, 99).
+
+## Tranche 8h : les notifications
+
+- **Une liste** (`notify/notify.js`) : la plus récente d'abord, 50 au plus, vérifiée (`noticeErrors`). Le texte d'une notification est gardé en français et traduit là où il est dessiné : un changement de langue atteint aussi les notifications déjà reçues.
+- **Le centre** est l'onglet Notifications de l'enveloppe de la Bar. Il contient « Ne pas déranger », « Tout effacer » et la liste, avec l'heure et un bouton pour effacer chaque notification. Un **cinquième module**, `notifs`, porte la cloche (barrée sous « Ne pas déranger ») et le compte ; son nom accessible les dit. En mode « un panneau par module », c'était le seul onglet qu'on ne pouvait pas atteindre. Effacer une notification envoie le clavier sur la suivante.
+- **Le toast** est une entité `toast` (sortie de la Bar). C'est un bloc de la forme unique sur le côté du rail, vers l'autre bout que le coin de l'enveloppe, et après l'enveloppe quand les deux se rencontreraient (`railContributors`). Sans place, il n'est pas dessiné : le centre garde la notification. Il est mesuré une fois. Il n'a ni fondu ni transition : il paraît et part comme les autres surfaces. Le pointeur posé dessus le retient. Un clic dessus ouvre le centre. Il n'est pas une surface du clavier (région `notice`, hors de la pile d'Échap). Une seule région vivante (`#notice`, hors de l'écran) dit la notification, puis se vide.
+- **Le centre ouvert exprès reste ouvert.** Un centre ouvert depuis un toast ou par Super+N est tenu (`held`), même avec la Bar au survol. Sinon il se refermait faute de pointeur.
+- **Réglages › Notifications** : « Ne pas déranger », « Afficher les toasts », la durée d'un toast (2 à 10 s) et une notification d'essai. Les règles par application attendent.
+- **Ce qui notifie** : armer, désarmer, fermer une fenêtre (Super+Q), les actions de session simulées (elles remplacent le bandeau), un raccourci enregistré sur un accord de votre fichier. Super+N et Super+Maj+N agissent dans le labo.
+- **Trouvé en chemin** :
+  - le panneau d'onglet de l'enveloppe portait la classe `panel` des Réglages (`position:absolute`) et se dessinait sur les onglets, depuis la tranche 7b. Il s'appelle maintenant `epanel`, et la QA vérifie qu'il est sous les onglets ;
+  - `scrollWidth` arrondit vers le bas une largeur fractionnaire (la sortie est dessinée à l'échelle) : le toast se mesure avec un pixel de plus, sinon son texte passait à la ligne ;
+  - la couche des surfaces ne prend pas le pointeur : le toast le reprend.
+  - un contrôle de la QA (« changer de page est une peinture ») échouait quand la minute tournait pendant le tour des pages : l'horloge change de largeur, et sa taille est une entrée de la topologie. Le journal du store porte maintenant l'id de l'entité, et le contrôle ne compte plus la taille de l'horloge.
+- **Contrôles** : `modelChecks` vérifie les notifications (la liste, un toast dont la notification existe, aucun toast sous « Ne pas déranger », le compte du module). Le fuzz du navigateur notifie, ouvre le centre et bascule « Ne pas déranger ». Les surfaces vérifient que le toast tient dans la forme et ne coupe pas son contenu.
+- **Pas fait** : les règles par application, les actions dans une notification, les notifications groupées par application.
+
+## Tranche 8i : le focus et la fermeture, une seule autorité
+
+Décisions de l'opérateur : `Q-02` A (toutes les surfaces se ferment sur un clic extérieur) et `Q-03` A (seule une touche retient). Ferme `DL-002` (#46) et `DL-003` (#47). Le modèle suit `ops/FOCUS-AUDIT.md`, « Modèle cible ».
+
+- **Un seul propriétaire du focus.** `focusBy` (`'ptr'` ou `'kb'`) est la seule autorité qui retient la Bar et son enveloppe. `:focus-visible` reste un style. Avant, le focus donné par le pointeur (7k) était marqué `:focus-visible` par le navigateur : la Bar se croyait tenue par le clavier, et une enveloppe ouverte au survol ne se fermait jamais (C1).
+- **Le clic ouvre exprès.** Une enveloppe ouverte ou changée par un clic sur un module est tenue (`held`), comme le centre ouvert depuis un toast. Le départ du pointeur ne la ferme pas ; un clic extérieur ou Échap, si.
+- **La fermeture légère** (`lightDismiss`, `a11y/a11y.js`, pure et testée). Un appui (`pointerdown`, en capture) ferme toutes les surfaces ouvertes où il n'est pas, sur toutes les sorties : c'est la fermeture légère du `popover` HTML. L'appui continue ensuite son travail : sur le bureau il ferme seulement, sur une carte ou une fenêtre il ferme et agit. Un appui sur l'ouvreur d'une surface est laissé au clic, qui la bascule ou la change : la carte d'une fiche, la carte dont sort un panneau, les modules de la Bar pour l'enveloppe, la carte AppStack du Deck. Le Deck entier n'est pas l'ouvreur du panneau qui y est attaché. Si le focus était dans une surface fermée, il revient à son `returnTo`.
+- **Échap agit sur la sortie de la surface qui a le focus** (C4). Tant qu'une surface a le focus, entrer dans l'autre sortie ne déplace pas le clavier, et le focus au pointeur n'y prend rien.
+- **Aucun changement de surface pendant un geste** (C6). Pendant qu'une carte est tenue ou portée, ou qu'une fenêtre est déplacée ou redimensionnée, ni la fermeture légère ni la fermeture au survol n'agissent.
+- **Coexistence (C3)** : non tranchée ici. L'AppStack, les Réglages et l'enveloppe peuvent encore être ouverts ensemble au clavier ; un clic les ferme tous. La forme de l'enveloppe change en 8l (`Q-04` B).
+- **QA** : une section « tranche 8i » reproduit DL-002 avec le focus au pointeur actif. Elle vérifie aussi qu'une touche retient, qu'un clic tient l'enveloppe, la fermeture au clic extérieur (enveloppe, AppStack, Réglages, fiche sur une fenêtre), qu'un clic dans une surface la garde, la bascule par l'ouvreur et Échap sur la bonne sortie. Le compte de « la fiche mesurée une fois » inclut désormais la surface qu'un clic droit ferme d'abord.
+
+## Tranche 8m : le retuilage se voit avant l'atterrissage
+
+Décision de l'opérateur : `Q-09` A. Ferme `DL-008` (#52).
+
+- **Une motion de disposition, pas un vol.** Le contrat `desktop.layout → desktop.layout` (140 ms, `out`, propriétés x, y, w, h : ni fondu ni bascule) est déclaré dans le registre, à côté des vols. Il se règle comme eux et se lit dans Réglages › Mouvements.
+- **Ce qui bouge.** Quand une carte lance une fenêtre (lâchée sur le bureau, « Ouvrir » ou « Nouvelle fenêtre » sur la fiche, une fenêtre tirée de la cache), la vue prend l'image des fenêtres telles qu'elles sont dessinées. Elle les fait glisser vers leur nouvelle tuile. `v.rects` reste la vérité (le vol vise la tuile finale) ; `v.drawn` est ce qui est dessiné. La nouvelle fenêtre reste cachée jusqu'à l'atterrissage, comme avant.
+- **Toujours avant l'atterrissage.** La durée est le réglage `retileMs` (0 à 200 ms, 140 par défaut). Elle est plafonnée au vol d'atterrissage moins 40 ms (`retileDuration`) : le retuilage ne peut pas finir après que la carte a touché le sol. 0 est un saut à la première image. Le mode réduit est un saut.
+- **Pas pendant un geste** : une fenêtre portée suit le pointeur, jamais la motion.
+- **QA** : la section « tranche 8m » échantillonne chaque image dans la page. À 140 ms, les fenêtres passent entre leurs deux tuiles et sont en place vers 133 ms, et la carte atterrit vers 333 ms. À 0, elles sont en place dès la première image. Les fonctions pures sont testées (`tests/motion.test.js`).
+
+## Tranche 8l : l'enveloppe sans onglets, les groupes du Deck
+
+Décisions de l'opérateur : `Q-04` B (une seule enveloppe, aucune rangée d'onglets) et `Q-10` C (entre les groupes, un réglage : un espace par défaut, un sillon en option). Ferme `DL-001` (#45) et `DL-004` (#48). Corrige les textes de `DL-009` (#53), qui reste ouvert pour son contrôle automatique (8t).
+
+- **Plus d'onglets.** L'enveloppe montre le panneau du module qui l'a ouverte : survolé, cliqué, ou choisi au clavier. Il n'y a plus de `tablist` ni de `tabpanel`. Chaque module de la Bar est un bouton de divulgation (`aria-expanded`, `aria-controls` vers le panneau), comme dans le motif « Disclosure » de l'APG. L'enveloppe, un `dialog`, porte le nom du module. Passer d'un module à l'autre change le contenu et `returnTo` : Échap rend le focus au module affiché. Ouverte au clavier, elle donne le focus à son premier élément.
+- **Le réglage « Panneaux des modules » disparaît.** Sans onglets, « Une enveloppe » et « Un par module » faisaient la même chose : garder le choix aurait été un réglage vide. Le centre de notifications reste atteignable par son module et Super+N.
+- **Entre les groupes du Deck** (`groupGaps`, `render/deck-layout.js`). La main, les cartes-modules et la cache sont des groupes. Aucun trait ne les sépare. Par défaut, c'est un espace nommé (18 px contre 10 entre deux cartes), que la fermeture du profil comble : la matière reste continue. En option (Réglages › Deck, « Un sillon »), la coupure s'élargit à 1,3 × congé + 2 marges. La même fermeture y laisse une vallée douce d'environ 10 px dans le haut de la matière. Le sillon sort de la forme unique ; il n'est pas dessiné.
+- **Textes d'attente** (`WAITS`) : la langue, l'AppStack, le Deck et les Surfaces disaient attendre ce qui est livré. Ils disent maintenant ce qui manque encore. Le contrôle automatique d'une attente contraire à une capacité ✅ est laissé à 8t.
+- **QA** : les contrôles de l'enveloppe à onglets deviennent ceux du motif de divulgation (pas d'onglets, nom du module, `aria-expanded`, premier élément au clavier, flèches dans le panneau). Une section « tranche 8l » mesure l'espace et le sillon entre la main et les cartes-modules, et vérifie qu'aucun séparateur n'est dessiné. La section 8i choisit son point « extérieur » une fois l'enveloppe ouverte : l'enveloppe sans onglets couvre une autre zone.
+
+## Tranche 8k : une sortie par défaut, un seul labo quotidien
+
+Décisions de l'opérateur : `Q-01` A (la v3 est le labo quotidien), `Q-05` A (une sortie par défaut, la portrait s'active dans Affichage) et `Q-12` B (servir la v3). Ferme `DL-015` (#59) et `DL-019` (#63). Fait la partie « une sortie » de `DL-005` (#49) ; son habillage de simulation reste pour 8s (`Q-06` C).
+
+- **Une sortie au démarrage.** La graine ne pose que `main`. Le moniteur portrait est un interrupteur de Réglages › Affichage, gardé dans `decklabv3.outputs`. L'allumer, c'est brancher un écran : la sortie, sa Bar, son Deck et sa main arrivent d'un coup. La main commune est celle de `main` dans son ordre, cartes armées comprises (`addOutput`), et J10 tient. La sortie reçoit sa vue. L'éteindre ferme ce qui y est ouvert et retire d'abord sa vue (aucune image ne dessine une sortie disparue), puis la sortie et ses entités en une transaction (`output.remove`). Les fenêtres de son espace restent dans le wm, atteignables depuis l'autre sortie, comme Hyprland rend les espaces d'un écran débranché.
+- **Les vues sont dynamiques.** `views` grandit et rétrécit ; le clavier et le relevé suivent.
+- **La v2 est marquée archive.** Titre « decklabv2 · archive » et bandeau-lien « Archive gelée — le labo quotidien est decklabv3 ». C'est la seule retouche de la v2 gelée (D6) : son build ne change que ces lignes, et ses 93 tests passent.
+- **La pile le vérifie.** `deck.lab.local` sert `decklabv3.html` depuis le 2026-12-10. Le manifeste `lab-decklab` déclare `expect: "<title>decklabv3</title>"`, et `labctl verify` lit la page et échoue si une autre build est servie (dépôt `lab-orchestration`).
+- **QA paramétrée.** Elle vérifie qu'une seule sortie est là au démarrage, puis allume la portrait pour le reste du tour. La section « tranche 8k » l'éteint et la rallume depuis les Réglages : sortie, vue, entités, clavier, fenêtres gardées, choix retenu, main commune identique, contrôles vivants. Le fuzz node garde deux sorties ; un test couvre la graine et `addOutput`.
+
+## Tranche 8j : les modules entre le Deck et la Bar
+
+Décision de l'opérateur : `Q-07` B (deux types et une transaction de conversion). Ferme `DL-007` (#51).
+
+- **Deux types, un module.** Dans la Bar, un module est une entité `module` (`mod.<sortie>.<module>`) ; dans le Deck, une `deckmodule` (`card.<sortie>.module.<module>`). Chaque module existe une fois par sortie, dans l'un ou l'autre. `moduleEntity(scène, sortie, module)` le trouve où qu'il soit : la cloche, l'état, la session et les clics passent par elle, jamais par un identifiant écrit en dur.
+- **Deux transactions.** `module.place` le réordonne dans son contenant. `module.convert` crée l'entité de l'autre type, avec son module, son nom et son état, à l'indice demandé. Elle réécrit ce qui la désignait (`returnTo`, `anchor`, `attachedTo`, le focus) et renumérote les deux contenants. Les deux sont de classe topologie. `moduleErrors` est un contrôle vivant : une fois chacun, des ordres 0..n-1 dans la Bar et à partir de 90 dans le Deck, sous la cache.
+- **Le geste, sans l'anneau.** Une pression sur un module de la Bar ou sur une carte-module le porte dès qu'elle dépasse le jeu de clic (`DRAG.slop`) : un clone suit le pointeur, le module est masqué, le clic est supprimé. Il n'y a ni maintien ni anneau ; ceux-ci restent aux cartes et aux fenêtres. La cible se lit sur la sortie du module seulement. La Bar se lit par son propre rectangle, car révélée elle déborde de la sortie : l'indice vient des centres des modules le long de son axe. Le Deck se lit par sa bande (`toSide`) : l'indice est celui des cartes-modules. Lâché dans le même contenant, le module se réordonne ; dans l'autre, il est converti ; ailleurs, il revient. Échap et `pointercancel` annulent.
+- **Ce qu'il fait une fois déplacé.**
+  - Réglages et Applications dans la Bar ouvrent leur panneau et leur AppStack.
+  - Un module de Bar dans le Deck (l'horloge, l'état…) prend une face Tabler (`MODULE_FACES`). Son clic ouvre l'enveloppe sur son module, tenue, et y revient (`returnTo` = la carte).
+  - Le survol de la Bar n'ouvre l'enveloppe que pour les modules qui en ont une.
+- **Non persistant.** Comme l'ordre de la main, la place des modules n'est pas gardée d'une session à l'autre ; elle le sera avec la configuration du shell (DECK-MOD-01).
+- **QA.** La section « tranche 8j » couvre :
+  - réordonner dans le Deck, sans ouvrir les Réglages ;
+  - Réglages vers la Bar et retour ;
+  - l'horloge vers le Deck, puis son enveloppe ;
+  - Échap pendant le port ;
+  - un lâcher sur le bureau ;
+  - la remise en ordre.
+
+  Les contrôles vivants restent verts à chaque étape. `tests/modules.test.js` couvre la graine, `place`, `convert` dans les deux sens (état et ancre suivent) et les refus.

@@ -1,0 +1,105 @@
+# decklabv3 — STATUS
+
+**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** `216dee03`
+(`decklabv3 tranche 8h: notifications`). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
+**Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
+
+## Ce qui est OBSERVÉ aujourd'hui
+
+| Contrôle | Résultat | Commande |
+|---|---|---|
+| Construction | page de **328 KiB**, **29 modules**, **51 icônes** | `python3 build.py` |
+| Tests node | **136 / 136** | `node --test tests/` |
+| QA navigateur, graine 2026 | **737 / 737** | `QA_FUZZ_SEED=2026 node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graines 7 et 99 | **736 / 736** | idem |
+
+Le total de la QA varie d'une unité selon la graine : `live()` ajoute un contrôle par ligne de
+`decklab.checks()`, et une ligne de profil de rail peut manquer quand une Bar est entièrement cachée
+à la fin du fuzz. Aucun contrôle n'échoue. C'est consigné comme `DL-016` (HYPOTHÈSE sur la cause
+exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à chaque tranche.
+
+## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
+
+- **La forme unique** : profil calculé par la topologie, régularité, marge, confinement ; la vague
+  de survol est une motion, sans révision de topologie (`CAP-01`, `CAP-02`).
+- **Le Deck** : main commune et cartes locales, traversées de cartes et de fenêtres, cache, fiche,
+  J10 (`CAP-03`, `CAP-05`, `CAP-06`, `CAP-07`).
+- **La Bar** : révélation au survol, enveloppe, panneaux par module, notifications, toast
+  (`CAP-11`, `CAP-12`, `CAP-20`).
+- **Les Réglages** : 5 catégories, 23 pages, contrôles sémantiques, pages qui agissent ou qui disent
+  ce qu'elles attendent (`CAP-13`).
+- **Le wm** : options, règles par application, groupes, redimensionnement au bord, raccourcis et
+  bloc signé (`CAP-16` à `CAP-19`).
+- **Deux sorties** : Bar, Deck, surfaces, vols et traversées par sortie (`CAP-21`).
+- **Les langues** : français et anglais entiers, page Langue réelle et retenue (`CAP-22`).
+- **La mémoire** : disposition retenue, instantané vérifié entier (`CAP-23`).
+- **La preuve** : fuzz node et navigateur, invariants, contrôles vivants (`CAP-24`) ;
+  accessibilité par régions, rôles et contraste (`CAP-25`).
+
+## Ce qui est partiel ou absent (voir `ISSUES.md`)
+
+| Trou | Identifiant | Version |
+|---|---|---|
+| ~~Onglets de l'enveloppe~~ retirés en 8l | `DL-001` | v2 seulement (gelée) |
+| ~~Surface au survol qui ne se ferme pas~~ fermé en 8i | `DL-002` | v2 seulement (gelée) |
+| ~~Pas de fermeture au clic extérieur~~ fermé en 8i | `DL-003` | v2 seulement (gelée) |
+| ~~Trait séparateur dans le Deck~~ v3 : espace ou sillon (8l) | `DL-004` | v2 seulement (gelée) |
+| Habillage de simulation (8s) ; une seule sortie par défaut : faite en 8k | `DL-005` | v2 et v3 |
+| Refonte des composants | `DL-006` | v2 et v3 |
+| ~~Modules entre Deck et Bar~~ faits en 8j : deux types, conversion, sans anneau | `DL-007` | v2 seulement (gelée) |
+| ~~Retuilage après le lancer~~ fermé en 8m : motion de 140 ms finie avant l'atterrissage | `DL-008` | v2 seulement (gelée) |
+| Textes d'attente : corrigés en 8l ; le contrôle automatique reste pour 8t | `DL-009` | v3 |
+| AppStack : recherche et catégories | `DL-010` | v2 seulement |
+| Contrôles : macros et commandes | `DL-011` | v2 seulement |
+| Notifications : règles par application | `DL-012` | v2 et shell, absent en v3 |
+| Formes de cache | `DL-013` | v2 seulement |
+| Modes de carte (rejoindre/lancer) | `DL-014` | v2, partiel en v3 |
+| ~~Deux labos, deux titres~~ v3 quotidienne, v2 marquée archive (8k) | `DL-015` | — |
+| Total de QA dépendant de la graine | `DL-016` | v3 |
+| Pas de CI locale ni de conteneur | `DL-017` | v3 |
+| Pas de baseline visuelle ni ARIA | `DL-018` | v3 |
+| ~~v3 non servie~~ `deck.lab.local` sert la v3, `labctl verify` le contrôle (8k) | `DL-019` | — |
+
+## Limites connues, à ne pas promouvoir
+
+- **Le labo n'est pas le shell.** C'est une page hors ligne qui simule la matière, la Bar, le Deck et
+  un Hyprland ; il ne parle ni à Hyprland, ni à logind, ni au bus de notifications. Le shell réel est
+  en Rust/GPUI (`shell:docs/status/STATUS.md:26`).
+- **Pas de revue au lecteur d'écran.** L'accessibilité est mécanique (rôles, ordre, noms, contraste,
+  cibles) ; l'usage réel par une personne avec un lecteur d'écran n'est pas revendiqué, comme pour le
+  shell (`shell:docs/status/STATUS.md:51`).
+- **Pas de test sur deux navigateurs.** La QA vise le Chromium sans tête épinglé par le chemin de
+  `v3:qa/run.cjs:6`.
+- **Pas de comparaison visuelle.** Les captures sont écrites, jamais comparées (`DL-018`).
+- **La v2 est gelée** (D6) et reste la référence servie ; ses défauts d'onglet figé et de groupe
+  écrasé n'ont pas été corrigés ici.
+- **Les chiffres de forme** (coût du profil) sont ceux de la QA et du journal ; ils ne sont pas un
+  budget de production.
+
+## Écarts avec le shell réel
+
+Le `STATUS.md` du shell revendique : la Bar, le Deck et l'AppStack, les utilitaires, la session, le
+tableau de bord, les espaces, les notifications (service de session), l'écran de verrouillage, les
+Réglages, le bureau, les langues, les icônes, la fluidité, le routage multi-sortie, le profil durable,
+l'activation d'espace et le cycle de session (`shell:docs/status/STATUS.md:26` à
+`shell:docs/status/STATUS.md:51`). Le labo **montre** une partie de ces contrats ; il ne les prouve pas.
+
+Écarts notables, qui deviennent des questions ou des risques :
+
+1. **Le panneau du Deck.** Le shell ouvre Réglages dans l'enveloppe du Deck et le ferme sur Échap ou
+   **sur un clic extérieur** (`shell:docs/status/STATUS.md:26`). La v3 a deux surfaces séparées
+   (AppStack et panneau Réglages) et ne ferme pas au clic extérieur (`DL-003`).
+2. **L'AppStack.** Le shell cherche, filtre par catégories et propose des modes ; la v3 liste les
+   applications absentes (`DL-010`).
+3. **Les notifications.** Le shell est le service `org.freedesktop.Notifications`, avec des règles par
+   application ; la v3 simule une liste et un toast (`DL-012`).
+4. **Les modules du Deck.** Le shell a trois cartes-modules (AppStack, Réglages, micro) et un ordre
+   durable ; la v3 a deux cartes-modules, sans micro ; depuis 8j, les modules passent du Deck à la Bar et se réordonnent (`DL-007`), sans ordre durable.
+5. **La dictée, le fond d'écran, les modules de bureau** ne sont pas dans la v3.
+
+## Frontière des affirmations
+
+Tout ce qui précède vaut pour **ce labo, à cette tête, avec ces commandes**. Une capacité `✅` dans
+`CAPABILITY_MATRIX.md` signifie « couverte par un test ou un contrôle exécuté ici », jamais « prête
+pour la publication » ni « identique au shell ». Les états du shell restent ceux de son `STATUS.md`.

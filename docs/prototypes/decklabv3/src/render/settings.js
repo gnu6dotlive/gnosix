@@ -1,0 +1,233 @@
+// Réglages: the shell's structure (settings_pages.rs: 5 categories, 20 pages)
+// plus the lab's own pages. A page acts on what v3 simulates; the others say
+// they are under construction and name what they wait for (D02). Controls are
+// semantic: radio groups, switches, labelled ranges.
+import { moduleEntity } from '../tx/tx.js';
+import { icon } from '../icons.js';
+import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
+import { APPS, appName } from './seed.js';
+import { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } from '../controls/controls.js';
+
+export const SET_CATS = [
+  ['appearance', 'Apparence', ['appearance', 'wallpaper']],
+  ['connectivity', 'Connectivité', ['network', 'bluetooth']],
+  ['system', 'Système', ['display', 'audio', 'power', 'updates', 'lang', 'lock', 'apps', 'notifications']],
+  ['shell', 'Shell', ['bar', 'deck', 'surfaces', 'behaviour', 'dictation', 'plugins', 'advanced', 'windows', 'motion', 'controls']],
+  ['about', 'À propos', ['about']],
+];
+export const LAB_PAGES = ['windows', 'motion', 'controls'];
+export const PAGES = SET_CATS.flatMap(([, , p]) => p);
+const PAGE = {
+  appearance: ['Apparence', () => icon('palette')], wallpaper: ['Fond d’écran et style', () => icon('photo')],
+  network: ['Réseau', () => icon('wifi')], bluetooth: ['Bluetooth', () => icon('bluetooth')],
+  display: ['Affichage', () => icon('device-desktop')], audio: ['Audio', () => icon('volume')], power: ['Alimentation', () => icon('battery-3')],
+  updates: ['Mises à jour', () => icon('refresh')], lang: ['Langue et région', () => icon('language')], lock: ['Verrouillage', () => icon('lock')],
+  apps: ['Applications', () => icon('apps')], notifications: ['Notifications', () => icon('bell')],
+  bar: ['Bar', () => icon('layout-sidebar')], deck: ['Deck', () => icon('cards')], surfaces: ['Surfaces', () => icon('layers-subtract')],
+  behaviour: ['Comportement', () => icon('pointer')], dictation: ['Dictée', () => icon('microphone')], plugins: ['Extensions', () => icon('puzzle')],
+  advanced: ['Avancé', () => icon('adjustments-horizontal')], windows: ['Fenêtres', () => icon('app-window')], motion: ['Mouvements', () => icon('route')],
+  controls: ['Contrôles', () => icon('keyboard')], about: ['À propos', () => icon('info-circle')],
+};
+const WAITS = {
+  appearance: 'la teinte et l’opacité de la matière, la face des cartes.',
+  wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
+  power: 'la batterie, les profils d’énergie et « rester éveillé ».',
+  updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
+  lang: 'la région et la disposition du clavier.',
+  lock: 'le verrouillage à l’inactivité et ses délais.',
+  apps: 'les applications par défaut et les réglages de l’AppStack.',
+  deck: 'le bord du Deck, la forme de ses cartes et celle de la cache.',
+  surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
+  behaviour: 'le maintien, la saisie et le dépôt des cartes.',
+  dictation: 'la bulle simulée et ses trois formes.',
+  plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
+  display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
+  network: 'la liste des réseaux simulés et leur connexion.',
+  bluetooth: 'les appareils simulés et leur appairage.',
+  audio: 'les sorties et entrées audio simulées.',
+  notifications: 'les règles par application.',
+};
+
+let P = 'set', uid = 0;
+const row = (label, control, hint = '') => {
+  const id = `${P}.l${++uid}`;
+  return `<div class="srow"><span class="sl" id="${id}">${label}${hint ? `<small>${hint}</small>` : ''}</span>${control(id)}</div>`;
+};
+// every control's entity id is prefixed by its panel's (one panel per output);
+// a row that does not apply now stays in place, disabled, so a page keeps the
+// size it was measured at (the shape never jumps when a choice changes)
+const off = d => d ? ' aria-disabled="true"' : '';
+const seg = (key, value, opts, kind = 'pref', dis = false) => by => `<div class="seg" role="radiogroup" aria-labelledby="${by}"${off(dis)}>${opts.map(([v, l]) =>
+  `<button type="button" role="radio" tabindex="-1" aria-checked="${v === value}" data-entity="${P}.${key}.${v}" data-${kind}="${key}" data-value="${v}"${off(dis)}>${l}</button>`).join('')}</div>`;
+const sw = (key, on, kind = 'pref', dis = false) => by => `<button type="button" class="ssw" role="switch" tabindex="-1" aria-checked="${!!on}" aria-labelledby="${by}" data-entity="${P}.${key}" data-${kind}="${key}"${off(dis)}><i aria-hidden="true"></i></button>`;
+const rng = (key, value, min, max, step, unit, kind = 'pref', dis = false) => by => `<span class="rng"><input type="range" tabindex="-1" min="${min}" max="${max}" step="${step}" value="${value}" aria-labelledby="${by}" aria-valuetext="${value}${unit}" data-unit="${unit}" data-entity="${P}.${key}" data-${kind}="${key}"${dis ? ' disabled' : ''}><output aria-hidden="true">${value}${unit}</output></span>`;
+const building = page => `<div class="building">${icon('tools')}<span><b>Page en construction dans le labo</b><small>Attend : ${WAITS[page]}</small></span></div>`;
+
+export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, controls }) {
+  P = pid; uid = 0;
+  const out = scene.outputs[output], st = moduleEntity(scene, output, 'status')?.state || {};
+  let body = '';
+  if (page === 'bar') {
+    body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))
+      + row('Affichage', seg('barReveal', prefs.barReveal, [['hover', 'Au survol'], ['always', 'Toujours']]))
+      + row('Réserver sa place', sw('barRevealReserves', prefs.barRevealReserves, 'pref', prefs.barReveal !== 'hover'), 'Au survol seulement : les fenêtres lui laissent sa bande.')
+      + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
+      + `<h3 class="grp">Panneaux</h3>`
+      + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
+      + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
+  } else if (page === 'deck') {
+    body = row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
+      + building(page);
+  } else if (page === 'display') {
+    const outs = Object.values(scene.outputs);
+    const x0 = Math.min(...outs.map(o => o.rect.x)), y0 = Math.min(...outs.map(o => o.rect.y));
+    const x1 = Math.max(...outs.map(o => o.rect.x + o.rect.w)), y1 = Math.max(...outs.map(o => o.rect.y + o.rect.h));
+    const k = Math.min(360 / (x1 - x0), 170 / (y1 - y0));
+    body = `<div class="monmap" role="img" aria-label="Disposition des sorties : ${outs.map(o => `${o.desc} ${o.rect.w}×${o.rect.h}`).join(', ')}" style="width:${(x1 - x0) * k}px;height:${(y1 - y0) * k}px">${outs.map(o =>
+      `<div class="mon${o.id === output ? ' on' : ''}" style="left:${(o.rect.x - x0) * k}px;top:${(o.rect.y - y0) * k}px;width:${o.rect.w * k}px;height:${o.rect.h * k}px"><b>${o.desc}</b><small>${o.rect.w}×${o.rect.h} · espace ${o.ws.active}</small></div>`).join('')}</div>`
+      + row('Moniteur portrait', sw('side', !!scene.outputs.side, 'outputs', output === 'side'), 'Une seule sortie au démarrage ; la portrait s’allume ici, avec sa Bar et son Deck.')
+      + building(page);
+  } else if (page === 'audio') {
+    body = row('Volume', rng('status.volume', st.volume, 0, 100, 1, ' %', 'state')) + row('Muet', sw('status.muted', st.muted, 'state')) + building(page);
+  } else if (page === 'network') {
+    body = row('Wi-Fi', sw('status.wifi', !!st.wifi, 'state'), st.wifi ? `Connecté à ${st.wifi}` : 'Coupé') + building(page);
+  } else if (page === 'bluetooth') {
+    body = row('Bluetooth', sw('status.bt', st.bt, 'state')) + building(page);
+  } else if (page === 'notifications') {
+    body = row('Ne pas déranger', sw('dnd', prefs.dnd), 'Les notifications restent dans le centre, sans toast.')
+      + row('Afficher les toasts', sw('toasts', prefs.toasts, 'pref', prefs.dnd))
+      + row('Durée d’un toast', rng('toastMs', prefs.toastMs, 2000, 10000, 200, ' ms', 'pref', prefs.dnd || !prefs.toasts), 'Le pointeur posé dessus le retient.')
+      + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifytest" data-notifytest>Envoyer une notification d’essai</button></div>`
+      + building(page);
+  } else if (page === 'lang') {
+    body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
+      + `<p class="note">La région et la disposition du clavier viendront avec le shell.</p>`;
+  } else if (page === 'behaviour') {
+    body = `<h3 class="grp">Le curseur</h3>`
+      + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
+      + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
+      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus));
+  } else if (page === 'advanced') {
+    body = `<h3 class="grp">La matière</h3>`
+      + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')
+      + row('Arrondi', rng('round', shape.round, 6, 12, 1, ' px', 'shape'), 'Rayon minimal des bosses.')
+      + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'));
+  } else if (page === 'windows') {
+    body = windowsPage(wm, prefs);
+  } else if (page === 'controls') {
+    body = controlsPage(controls);
+  } else if (page === 'motion') {
+    body = row('Retuilage au lancement', rng('retileMs', prefs.retileMs, 0, 200, 10, ' ms'), 'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.')
+      + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
+      `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
+  } else if (page === 'about') {
+    body = `<div class="about">${icon('cube')}<span><b>Gnosix 26.11 « Ardoise »</b><small>decklabv3 · laboratoire du shell</small></span></div>`
+      + row('Sorties', () => `<span class="mono">${Object.values(scene.outputs).map(o => `${o.id} ${o.rect.w}×${o.rect.h}`).join(' · ')}</span>`)
+      + row('Fenêtres', () => `<span class="mono">${Object.keys(wm.windows).length}</span>`);
+  } else body = building(page);
+  const lab = LAB_PAGES.includes(page) ? `<p class="note">Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ${PAGE[page][0]}.</p>` : '';
+  return `<h2 class="ptitle" id="${P}.title">${PAGE[page][0]}</h2>${lab}${body}`;
+}
+
+// Réglages › Fenêtres: the wm's options (one table, wm/hyprconf.js), the
+// border, the rules per app, and the lines hyprland.conf would get. A rule's
+// rows that do not apply stay in place, disabled (the page keeps its size).
+const WS_CHOICES = [['', 'Aucun'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], ['special', 'Spécial']];
+function windowsPage(wm, prefs) {
+  let h = '', group = null;
+  for (const [k, , [kind, ...a]] of WM_OPTIONS) {
+    const g = WM_OPTIONS.find(o => o[0] === k)[3];
+    if (g !== group) { h += `<h3 class="grp">${g}</h3>`; group = g; }
+    const v = wm.cfg[k];
+    const ctl = kind === 'seg' ? seg(k, v, a[0], 'wm') : kind === 'switch' ? sw(k, v, 'wm') : rng(k, v, a[0], a[1], a[2], a[3], 'wm');
+    h += row(OPTION_LABELS[k], ctl);
+  }
+  h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Alt+Ctrl+flèches.');
+  h += `<h3 class="grp">Règles d’application</h3>`;
+  wm.rules.forEach((r, i) => {
+    const app = APPS.find(x => x[0] === r.app), noWs = r.ws == null || r.ws === '';
+    h += `<div class="rule"><div class="rhead"><span class="asi" style="--app:${app?.[2] || '#a9a9b3'}">${app ? app[3]() : ''}</span><b id="${P}.r${i}.name">${app?.[1] || r.app}</b>`
+      + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.r${i}.remove" data-ruleremove="${i}" aria-label="Retirer la règle" aria-describedby="${P}.r${i}.name">${icon('trash')}</button></div>`
+      + row('Flottante', sw(`r${i}.float`, r.float, 'rule'))
+      + row('Largeur', rng(`r${i}.w`, r.w || wm.cfg.floatW, RULE_SIZE.min, RULE_SIZE.max, 20, ' px', 'rule', !r.float))
+      + row('Hauteur', rng(`r${i}.h`, r.h || wm.cfg.floatH, RULE_SIZE.min, RULE_SIZE.max, 20, ' px', 'rule', !r.float))
+      + row('Épinglée', sw(`r${i}.pin`, r.pin, 'rule', !r.float), 'Suit l’espace affiché.')
+      + row('Espace de travail', seg(`r${i}.ws`, r.ws ?? '', WS_CHOICES, 'rule'))
+      + row('Sans y aller', sw(`r${i}.silent`, r.silent, 'rule', noWs))
+      + `</div>`;
+  });
+  const free = APPS.filter(([a]) => a !== 'appstack' && a !== 'settings' && !wm.rules.some(r => r.app === a));
+  if (free.length) h += row('Nouvelle règle pour', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.ruleapp" data-ruleapp>${free.map(([a, label]) => `<option value="${a}">${label}</option>`).join('')}</select>`
+    + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.ruleadd" data-ruleadd>Ajouter</button></span>`);
+  h += `<h3 class="grp">hyprland.conf</h3><pre class="conf" aria-label="Lignes écrites dans hyprland.conf">${configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder }).join('\n')}</pre>`;
+  return h;
+}
+
+// Réglages › Contrôles: the table of shortcuts (one registry, controls.js),
+// the drift between the table and the user's hyprland.conf, and the signed
+// block. c = { reg, conf, config, rec, lab } (rec: the chord being recorded;
+// lab: the actions this lab runs).
+const MOD_CAP = { SUPER: 'Super', CTRL: 'Ctrl', ALT: 'Alt', SHIFT: 'Shift' };
+const KEY_CAP = { grave: '`', comma: ',', period: '.', equal: '=', minus: '-', slash: '/', semicolon: ';', Page_Up: 'PgUp', Page_Down: 'PgDn',
+  BackSpace: '⌫', Return: '↵', Left: '←', Right: '→', Up: '↑', Down: '↓', Escape: 'Esc' };
+const kbd = b => [...MOD_ORDER.filter(m => b.mods.includes(m)).map(m => MOD_CAP[m]), KEY_CAP[b.key] || b.key].map(k => `<kbd>${k}</kbd>`).join('');
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const STATE_LABEL = { owned: 'géré', adopted: 'adopté', external: 'externe', conflict: 'conflit', missing: 'manquant' };
+function controlsPage(c) {
+  if (!c) return building('controls');
+  const { reg, conf, config, rec, lab } = c;
+  const blk = readBlock(conf), edited = blk.found && !blk.intact;
+  const rows = classify(reg, parseBinds(conf)), stateOf = new Map(rows.filter(r => r.bind).map(r => [r.bind, r.state]));
+  const drift = driftRows(reg, conf);
+  const recNote = `<p class="recnote" role="status">${rec?.note ? esc(rec.note) : 'Appuyez sur le raccourci, Alt pour Super ; Échap annule.'}</p>`;
+  let h = `<p class="note">Dans le labo, Alt tient lieu de Super. Une ligne marquée « labo » agit ici ; les autres sont écrites pour Hyprland.</p>`;
+  // the block and its signature
+  h += `<h3 class="grp">Le bloc signé</h3><div class="blkst${edited ? ' bad' : ''}">${edited ? icon('alert-triangle') : icon('signature')}<span><b>${!blk.found ? 'Bloc absent' : edited ? 'Retouché à la main' : `Bloc intact · révision ${blk.rev}`}</b>`
+    + `<small class="mono">sha256 ${esc((blk.sig || '').slice(0, 16))}…</small></span></div>`;
+  if (edited) {
+    h += `<ul class="edits" aria-label="Lignes retouchées">${handEdits(reg, conf, config).map(e => `<li class="${e.change}"><b aria-hidden="true">${e.change === 'added' ? '+' : '−'}</b><code>${esc(e.line)}</code><span class="sr">${e.change === 'added' ? 'ajoutée' : 'retirée'}</span></li>`).join('')}</ul>`
+      + `<div class="acts"><button type="button" class="btn" tabindex="-1" data-entity="${P}.blk.import" data-ctl="import">Importer les retouches</button>`
+      + `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.blk.rewrite" data-ctl="rewrite">Réécrire le bloc</button></div>`
+      + `<p class="note">Rien n’est réécrit par-dessus une retouche : on l’importe dans la table, ou on réécrit le bloc.</p>`;
+  } else h += `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.blk.hand" data-ctl="hand">Simuler une retouche</button></div>`;
+  // the drift: the user's file against the table
+  const count = s => rows.filter(r => r.state === s).length;
+  h += `<h3 class="grp">Écarts avec hyprland.conf</h3><p class="counts">${['owned', 'adopted', 'external', 'conflict', 'missing'].map(s => `<span class="st st-${s}">${STATE_LABEL[s]} ${count(s)}</span>`).join('')}</p>`;
+  if (!drift.length) h += `<p class="note">Aucun écart.</p>`;
+  drift.forEach((r, j) => {
+    const line = r.live ? `bind = ${modsOf(r.live.modmask).join(' ')}, ${r.live.key}, ${r.live.dispatcher}, ${r.live.arg}` : bindLine(reg, r.bind);
+    const what = r.state === 'external' ? 'Une ligne de votre fichier, hors de la table.'
+      : r.state === 'conflict' ? `Votre fichier lie ce raccourci autrement que la table (${esc(actionLabel(reg, r.bind.action, appName))}).` : 'Un raccourci de la table qu’Hyprland ne charge pas.';
+    h += `<div class="drift"><span class="st st-${r.state}">${STATE_LABEL[r.state]}</span><code id="${P}.d${j}.line">${esc(line)}</code><small>${what}</small><div class="acts">`
+      + (r.state !== 'missing' ? `<button type="button" class="btn" tabindex="-1" data-entity="${P}.d${j}.adopt" data-ctl="adopt" data-row="${j}" aria-describedby="${P}.d${j}.line">${r.state === 'conflict' ? 'Garder la vôtre' : 'Adopter'}</button>` : '')
+      + (r.state === 'conflict' ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.d${j}.release" data-ctl="release" data-row="${j}" aria-describedby="${P}.d${j}.line">Libérer</button>` : '')
+      + `</div></div>`;
+  });
+  // the table, by group
+  for (const [g, gl] of GROUPS) {
+    const list = reg.binds.map((b, i) => [b, i]).filter(([b]) => reg.actions[b.action]?.group === g);
+    if (!list.length) continue;
+    h += `<h3 class="grp">${gl}</h3>`;
+    for (const [b, i] of list) {
+      const st = stateOf.get(b), recording = rec && rec.index === i;
+      h += `<div class="srow kb"><span class="sl" id="${P}.k${i}.name">${esc(actionLabel(reg, b.action, appName))}${lab.has(b.action) ? ' <i class="lab">labo</i>' : ''}${st && st !== 'owned' ? ` <span class="st st-${st}">${STATE_LABEL[st]}</span>` : ''}</span>`
+        + `<span class="kbs"><button type="button" class="chord${recording ? ' rec' : ''}" tabindex="-1" data-entity="${P}.k${i}" data-ctl="record" data-bind="${i}" aria-pressed="${!!recording}" aria-label="Changer le raccourci : ${chordLabel(b.mods, b.key)}" aria-describedby="${P}.k${i}.name">${recording ? 'Appuyez…' : kbd(b)}</button>`
+        + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.k${i}.remove" data-ctl="unbind" data-bind="${i}" aria-label="Retirer le raccourci" aria-describedby="${P}.k${i}.name">${icon('x')}</button></span></div>`
+        + (recording ? recNote : '');
+    }
+  }
+  const free = Object.keys(reg.actions).filter(id => reg.actions[id].kind !== 'adopted' && !reg.binds.some(b => b.action === id));
+  if (free.length) h += `<h3 class="grp">Nouveau raccourci</h3>` + row('Pour l’action', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.bindact" data-ctlact>${free.map(id => `<option value="${id}"${rec?.action === id ? ' selected' : ''}>${esc(actionLabel(reg, id, appName))}</option>`).join('')}</select>`
+    + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.bindadd" data-ctl="add"${rec && rec.index === -1 ? ' aria-pressed="true"' : ''}>${rec && rec.index === -1 ? 'Appuyez…' : 'Enregistrer'}</button></span>`) + (rec && rec.index === -1 ? recNote : '');
+  h += `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.ctlreset" data-ctl="reset">Rétablir la table d’origine</button></div>`;
+  h += `<h3 class="grp">gnosix.conf</h3><pre class="conf blk" aria-label="Le bloc écrit dans hyprland.conf">${esc((conf.match(/^# gnosix:begin[\s\S]*?^# gnosix:end$/m) || [''])[0])}</pre>`;
+  return h;
+}
+
+export function settingsHTML(panelId, page, ctx) {
+  const head = `<div class="sethead"><h2 id="${panelId}.name">Réglages</h2><button type="button" class="sx" tabindex="-1" data-entity="${panelId}.close" data-close aria-label="Fermer les Réglages">${icon('x')}</button></div>`;
+  // a category never splits across two columns of the nav
+  const nav = SET_CATS.map(([, label, pages]) => `<div class="cat"><h3>${label}</h3>${pages.map(p =>
+    `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
+  return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
+}
