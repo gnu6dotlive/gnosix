@@ -50,7 +50,7 @@ function surfaceSizeBase(kind, item) {
     }
     case 'appstack': return [800, 480];
     case 'controls': return [980, 600];
-    case 'settings': return [820, 560];
+    case 'settings': return [900, 580];
     case 'discard': return [104, item && item.hot ? 96 : 84];
     case 'session': return [250, sheetH(5, 0, 51)]; // .who header + 5 rows
     case 'clock': return [330, 410];

@@ -696,3 +696,27 @@ Le rail de tuiles (C) viendra dans une tranche à part.
 Défaut annexe corrigé : repasser la Bar sur « toujours » laissait son décalage de survol, et la Bar restait cachée.
 
 Vérification : `node --test` 91/91, `qa/run.cjs` 121/121.
+
+### Tour 9 — les Réglages à la structure du shell
+
+Les Réglages reprennent les catégories et les pages du shell, dans son ordre (`settings_pages.rs` : `PageId`, `Category`) :
+- **Apparence :** Apparence, Fond d'écran et style ;
+- **Connectivité :** Réseau, Bluetooth ;
+- **Système :** Affichage, Audio, Alimentation, Mises à jour, Langue, Verrouillage, Applications, Notifications ;
+- **Shell :** Bar, Deck, Surfaces, Comportement, Dictée, Extensions, Avancé ;
+- **À propos.**
+
+Les pages propres au labo (Fenêtres/Hyprland, Mouvements, Contrôles) sont rangées dans Shell et marquées « labo » : ce sont des propositions.
+
+Ce que chaque page simule :
+- **Affichage** dessine les sorties à l'échelle, telles que le labo les place, et règle le second écran. Il rappelle que le shell désigne une sortie par sa description (DISPLAY-02).
+- **Bar** réunit le bord, l'épaisseur, l'affichage au survol, la réservation de place, les panneaux (enveloppe ou un par module), l'ouverture au survol ou au clic, le coin et le cube.
+- **Réseau, Bluetooth, Audio et Notifications** pilotent l'état de la session (Wi-Fi, BT, volume, muet, ne pas déranger), et la Bar suit.
+- **Verrouillage** verrouille tout de suite.
+- **Applications** reprend la liste des applications masquées de l'AppStack.
+- **Comportement** reprend le geste des cartes et le focus.
+- **Avancé** reprend le cadre et la matière.
+
+Une page que le labo ne simule pas encore dit « en construction » et nomme ce qu'elle attend, comme le fait le shell (D02).
+
+Vérification : `node --test` 91/91, `qa/run.cjs` 124/124 (les 5 catégories et les 23 pages visitées, Affichage avec les deux sorties, les contrôles en direct dont l'i18n).

@@ -598,6 +598,22 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   await ev(() => { decklab.setP('barPanels', 'envelope'); decklab.setP('barPanelOpen', 'click'); decklab.closeSurface('bar'); });
   await page.mouse.move(...at(960, 540), { steps: 3 }); await wait(400);
   await liveChecks('envelope');
+  /* ---------- Settings: the shell's categories and pages ---------- */
+  const pages = await ev(() => decklab.onOutput('main', () => {
+    decklab.openSurface('settings');
+    const nav = [...document.querySelectorAll('[data-out="main"] .setnav [data-stab]')].map(b => b.dataset.stab);
+    const cats = document.querySelectorAll('[data-out="main"] .setnav h5').length;
+    return { nav, cats };
+  }));
+  check('Settings has the shell\'s 5 categories and every page', pages.cats === 5 && pages.nav.length === 23, JSON.stringify(pages));
+  for (const pg of pages.nav) { await page.locator(`[data-out="main"] [data-stab="${pg}"]`).click(); await wait(60); }
+  await page.locator('[data-out="main"] [data-stab="display"]').click(); await wait(500);
+  const mons = await ev(() => document.querySelectorAll('[data-out="main"] .monmap .mon').length);
+  check('Affichage draws every output', mons === 2, String(mons));
+  await shot('93-settings-display');
+  await liveChecks('settings-pages');
+  await ev(() => decklab.closeSurface('deck'));
+  await wait(300);
   // the stash: a folded card drawn out passes in front of the pocket's lip, and stays inside the material
   await ev(() => decklab.onOutput('main', () => { const id = Object.values(decklab.S.wm.windows).find(w => w.ws === decklab.S.wm.active)?.id; if (id) decklab.stashWin(id); }));
   await wait(800);

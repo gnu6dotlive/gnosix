@@ -105,7 +105,7 @@ function syncControls() {
   $('#screen').style.setProperty('--mat', `rgba(${r},${g},${b},${Math.min(1, P.opacity + .08)})`);
   $('#screen').style.setProperty('--matBlur', P.blur + 'px');
   $('#edgePath').setAttribute('stroke', `rgba(255,255,255,${(P.edgeLight * .22).toFixed(3)})`);
-  $('#screen').classList.toggle('light', P.tint === 'ivory');
+  for (const o of OUTS) o.root.classList.toggle('light', P.tint === 'ivory');
   $('#screen').classList.toggle('reduced', !!P.reduced);
 }
 function renderStatic() {

@@ -307,11 +307,60 @@ function recordKey(ev) {
 }
 
 /* ---------- Settings ---------- */
-const SET_TABS = ['deck', 'windows', 'surfaces', 'motion', 'controls', 'lang'];
-function settingsHTML() {
-  const tab = S.settingsTab, de = deckEdge();
-  const tabs = SET_TABS.map(k => `<button data-stab="${k}" data-fk="set:tab:${k}" class="${k === tab ? 'on' : ''}">${esc(t('set.' + k))}</button>`).join('');
+// The shell's Settings: its categories and pages, in its order (gnos-ux-gpui
+// settings_pages.rs: PageId, Category). The lab's own pages are proposals,
+// marked as such. A page the lab does not simulate yet says so and names what
+// it waits for, as the shell does (D02).
+const SET_CATS = [
+  ['appearance', ['appearance', 'wallpaper']],
+  ['connectivity', ['network', 'bluetooth']],
+  ['system', ['display', 'audio', 'power', 'updates', 'lang', 'lock', 'apps', 'notifications']],
+  ['shell', ['bar', 'deck', 'surfaces', 'behaviour', 'dictation', 'plugins', 'advanced', 'windows', 'motion', 'controls']],
+  ['about', ['about']],
+];
+const SET_TABS = SET_CATS.flatMap(([, pages]) => pages);
+const LAB_PAGES = ['windows', 'motion', 'controls'];
+const building = waits => `<div class="building">${ico('tools', 16)}<span><b>${esc(t('set.building'))}</b><small>${esc(waits)}</small></span></div>`;
+const ssw = (k, on) => `<button class="sw ${on ? 'on' : ''}" data-ss="${k}" role="switch" aria-checked="${on}"></button>`;
+const SET_ICON = { appearance: 'palette', wallpaper: 'photo', network: 'wifi', bluetooth: 'bluetooth', display: 'device-desktop', audio: 'volume', power: 'battery-3', updates: 'refresh', lang: 'language', lock: 'lock', apps: 'apps', notifications: 'bell', bar: 'layout-sidebar', deck: 'cards', surfaces: 'layers-subtract', behaviour: 'pointer', dictation: 'microphone', plugins: 'puzzle', advanced: 'adjustments-horizontal', windows: 'app-window', motion: 'route', controls: 'keyboard', about: 'info-circle' };
+
+// Settings › Affichage: the outputs as Hyprland places them, drawn to scale.
+function displayHTML() {
+  const box = outputsBox(), k = Math.min(360 / box.w, 150 / box.h);
+  const mons = OUTS.map(o => `<div class="mon ${o === FOCUSED ? 'on' : ''}" style="left:${(o.x - box.x) * k}px;top:${(o.y - box.y) * k}px;width:${o.w * k}px;height:${o.h * k}px"><b>${esc(t('out.' + o.id))}</b><small>${o.w}×${o.h} · ${esc(t('bar.ws', { n: shownWs(o) }))}</small></div>`).join('');
+  return `<div class="monmap" style="width:${box.w * k}px;height:${box.h * k}px">${mons}</div>`
+    + srow(t('p.screen2'), seg('screen2', ['off', 'portrait', 'landscape', 'qhd'].map(v => [v, t('o.screen2.' + v)])))
+    + (P.screen2 !== 'off' ? srow(t('p.screen2Side'), seg('screen2Side', ['right', 'left'].map(v => [v, t('o.screen2Side.' + v)]))) : '')
+    + srow(t('set.display.identity'), `<span class="mono">${esc(t('set.display.identityV'))}</span>`, t('set.display.identityHint'))
+    + building(t('set.display.waits'));
+}
+function settingsPageHTML(tab) {
+  const de = deckEdge();
   let body = '';
+  if (tab === 'appearance') body = srow(t('p.tint'), seg('tint', ['graphite', 'teal', 'ivory'].map(v => [v, optLabel('tint', v)])))
+    + srow(t('p.opacity'), rng('opacity', .3, 1, .02)) + srow(t('p.blur'), rng('blur', 0, 48, 1, ' px')) + srow(t('p.edgeLight'), rng('edgeLight', 0, 1, .05))
+    + srow(t('p.cardFace'), seg('cardFace', [['ivory', t('v.ivory')], ['dark', t('v.dark')]]));
+  if (tab === 'wallpaper') body = building(t('set.wallpaper.waits'));
+  if (tab === 'network') body = srow(t('set.network.wifi'), ssw('wifi', S.wifi)) + building(t('set.network.waits'));
+  if (tab === 'bluetooth') body = srow(t('set.bluetooth.on'), ssw('bt', S.bt)) + building(t('set.bluetooth.waits'));
+  if (tab === 'display') body = displayHTML();
+  if (tab === 'audio') body = srow(t('set.audio.volume'), `<span class="rng"><input type="range" data-svol min="0" max="100" step="1" value="${S.volume}"><output>${S.volume}</output></span>`) + srow(t('set.audio.mute'), ssw('muted', S.muted)) + building(t('set.audio.waits'));
+  if (tab === 'power') body = building(t('set.power.waits'));
+  if (tab === 'updates') body = building(t('set.updates.waits'));
+  if (tab === 'lang') body = srow(t('p.lang'), seg('lang', [['fr', 'Français'], ['en', 'English']])) + building(t('set.lang.waits'));
+  if (tab === 'lock') body = srow(t('set.lock.now'), `<button class="btn" id="lockNow" data-fk="set:lockNow">${ico('lock', 14)} ${esc(t('sess.lock'))}</button>`) + building(t('set.lock.waits'));
+  if (tab === 'apps') body = `<h4>${esc(t('cards.appstack'))}</h4><div class="hidden-apps">${APPS.map(a => `<label><input type="checkbox" data-hide="${a.id}" ${(S.hiddenApps || []).includes(a.id) ? '' : 'checked'}> ${esc(appName(a))}</label>`).join('')}</div>` + building(t('set.apps.waits'));
+  if (tab === 'notifications') body = srow(t('set.notif.dnd'), ssw('dnd', S.dnd)) + building(t('set.notif.waits'));
+  if (tab === 'bar') {
+    body = srow(t('p.barEdge'), seg('barEdge', ['left', 'top', 'right', 'bottom'].map(v => [v, optLabel('barEdge', v)])))
+      + srow(t('p.barThick'), rng('barThick', 32, 64, 1, ' px'))
+      + srow(t('p.barReveal'), seg('barReveal', ['hover', 'always'].map(v => [v, t('o.barReveal.' + v)])))
+      + (P.barReveal === 'hover' ? srow(t('p.barRevealReserves'), sw('barRevealReserves', P.barRevealReserves)) + srow(t('p.barHideMs'), rng('barHideMs', 0, 2000, 50, ' ms')) : '')
+      + srow(t('p.barPanels'), seg('barPanels', ['envelope', 'perModule'].map(v => [v, t('o.barPanels.' + v)])))
+      + srow(t('p.barPanelOpen'), seg('barPanelOpen', ['hover', 'click'].map(v => [v, t('o.barPanelOpen.' + v)])))
+      + (P.barPanelOpen === 'hover' ? srow(t('p.barPanelDwellMs'), rng('barPanelDwellMs', 0, 800, 20, ' ms')) : '')
+      + srow(t('p.cornerSnap'), sw('cornerSnap', P.cornerSnap)) + srow(t('p.logoAnim'), seg('logoAnim', ['lid', 'spin', 'none'].map(v => [v, optLabel('logoAnim', v)])));
+  }
   if (tab === 'deck') {
     const box = { top: 'left:8px;right:8px;top:4px;height:7px', bottom: 'left:8px;right:8px;bottom:4px;height:7px', left: 'top:8px;bottom:8px;left:4px;width:7px', right: 'top:8px;bottom:8px;right:4px;width:7px' };
     body = srow(t('p.deckEdge'), `<div class="picker">${['top', 'bottom', 'left', 'right'].map(s => `<b data-edge="${s}" class="${s === P.barEdge ? 'bar' : s === de ? 'on' : ''}" style="${box[s]}" title="${s}"></b>`).join('')}</div>`, t('p.deckEdge.hint'))
@@ -346,8 +395,24 @@ function settingsHTML() {
       <button class="btn" id="openCtl">${ico('adjustments-horizontal', 14)} ${esc(t('set.openControls'))}</button>`;
   }
   if (tab === 'motion') body = motionSettingsHTML();
-  if (tab === 'lang') body = srow(t('p.lang'), seg('lang', [['fr', 'Français'], ['en', 'English']]));
-  return `<div class="panel set"><div class="ph"><h3>${ico('settings', 18)} ${esc(t('set.title'))}</h3><div class="tabs">${tabs}</div></div><div class="cbody" data-scroll="set">${body}</div></div>`;
+  if (tab === 'behaviour') body = srow(t('p.closeOnGrab'), sw('closeOnGrab', P.closeOnGrab !== false), t('p.closeOnGrab.hint'))
+    + srow(t('p.holdMs'), rng('holdMs', 80, 600, 10, ' ms')) + srow(t('p.breakout'), rng('breakout', 20, 160, 5, ' px'))
+    + srow(t('p.discardDwellMs'), rng('discardDwellMs', 200, 2000, 50, ' ms')) + srow(t('p.asCloseOnLaunch'), sw('asCloseOnLaunch', P.asCloseOnLaunch !== false))
+    + srow(t('p.cursorScope'), seg('cursorScope', [['all', t('o.cursorScope.all')], ['windows', t('o.cursorScope.windows')]]), t('p.cursorScope.hint'));
+  if (tab === 'dictation') body = srow(t('p.dictationBubble'), seg('dictationBubble', ['pointer', 'card', 'corner'].map(v => [v, t('o.dictationBubble.' + v)]))) + building(t('set.dictation.waits'));
+  if (tab === 'plugins') body = building(t('set.plugins.waits'));
+  if (tab === 'advanced') body = srow(t('p.frame'), rng('frame', 0, 24, 1, ' px')) + srow(t('p.rounding'), rng('rounding', 0, 48, 1, ' px'))
+    + srow(t('p.margin'), rng('margin', 0, 20, 1, ' px')) + srow(t('p.smooth'), rng('smooth', 0, 30, 1)) + srow(t('p.shoulder'), rng('shoulder', 0, 40, 1)) + srow(t('p.cornerSnapPx'), rng('cornerSnapPx', 0, 120, 2, ' px'));
+  if (tab === 'about') body = `<div class="about"><span class="cube">${LOGO}</span><span><b>Gnosix 26.11 « Ardoise »</b><small>decklabv2 · ${esc(t('set.about.lab'))}</small></span></div>`
+    + srow(t('set.about.outputs'), `<span class="mono">${OUTS.map(o => `${o.id} ${o.w}×${o.h}`).join(' · ')}</span>`)
+    + srow(t('set.about.windows'), `<span class="mono">${Object.keys(S.wm.windows).length}</span>`);
+  return body;
+}
+function settingsHTML() {
+  const tab = SET_TABS.includes(S.settingsTab) ? S.settingsTab : 'deck';
+  const nav = SET_CATS.map(([cat, pages]) => `<h5>${esc(t('set.cat.' + cat))}</h5>${pages.map(k => `<button data-stab="${k}" data-fk="set:tab:${k}" class="${k === tab ? 'on' : ''}">${ico(SET_ICON[k], 14)}<span>${esc(t('set.' + k))}</span>${LAB_PAGES.includes(k) ? `<i class="lab">${esc(t('set.labTag'))}</i>` : ''}</button>`).join('')}`).join('');
+  const note = LAB_PAGES.includes(tab) ? `<p class="note">${esc(t('set.labNote'))}</p>` : '';
+  return `<div class="panel set"><div class="ph"><h3>${ico('settings', 18)} ${esc(t('set.title'))}</h3></div><div class="setgrid"><nav class="setnav" data-scroll="setnav">${nav}</nav><div class="cbody" data-scroll="set"><h4 class="pt">${ico(SET_ICON[tab], 16)} ${esc(t('set.' + tab))}</h4>${note}${settingsPageHTML(tab)}</div></div></div>`;
 }
 // Settings › Fenêtres: every Hyprland option of the table, by group, plus the rules.
 function optCtl(k) {
@@ -428,6 +493,13 @@ function wireSettings(root) {
   if (rl) rl.onclick = () => resetLayout();
   wireRules(root);
   root.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { S.settingsTab = b.dataset.stab; renderSurface('deck'); });
+  // the session's own state (Wi-Fi, Bluetooth, do not disturb, mute): the Bar follows
+  root.querySelectorAll('[data-ss]').forEach(b => b.onclick = () => { S[b.dataset.ss] = !S[b.dataset.ss]; renderBarSoon(); renderSurface('deck'); });
+  const vol = root.querySelector('[data-svol]');
+  if (vol) vol.oninput = () => { S.volume = +vol.value; S.muted = false; vol.parentElement.querySelector('output').textContent = vol.value; renderBarSoon(); };
+  const ln = root.querySelector('#lockNow');
+  if (ln) ln.onclick = () => { closeSurface('deck'); S.locked = true; renderLock(); };
+  root.querySelectorAll('[data-hide]').forEach(c => c.onchange = () => { const h = new Set(S.hiddenApps || []); if (c.checked) h.delete(c.dataset.hide); else h.add(c.dataset.hide); S.hiddenApps = [...h]; });
   root.querySelectorAll('[data-edge]').forEach(b => b.onclick = () => { if (b.dataset.edge !== P.barEdge) setP('deckEdge', b.dataset.edge); });
   const oc = root.querySelector('#openCtl');
   if (oc) oc.onclick = () => openSurface('controls');

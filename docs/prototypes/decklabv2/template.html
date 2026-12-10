@@ -64,6 +64,20 @@ button{cursor:pointer}
 #bar.v{flex-direction:column;padding:10px 0}
 #bar.h{flex-direction:row;padding:0 10px}
 #bar .grow{flex:1}
+.setgrid{display:grid;grid-template-columns:200px 1fr;gap:10px;min-height:0;flex:1}
+.setnav{overflow:auto;padding-right:4px;border-right:1px solid rgba(255,255,255,.07)}
+.setnav h5{margin:10px 6px 3px;font:600 10.5px/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--sink) 55%,transparent)}
+.setnav button{display:flex;align-items:center;gap:7px;width:100%;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;padding:4px 6px;border-radius:7px;text-align:left}
+.setnav button span{flex:1}.setnav button.on{background:rgba(255,255,255,.09);box-shadow:inset 2px 0 0 var(--primary)}
+.setnav button:hover,.setnav button.kfocus{background:rgba(255,255,255,.06)}
+.setnav i.lab{font-style:normal;font-size:9.5px;padding:0 5px;border-radius:6px;border:1px solid color-mix(in srgb,var(--primary) 50%,transparent);color:var(--primary)}
+h4.pt{display:flex;align-items:center;gap:7px;margin:2px 0 8px}
+.building{display:flex;gap:9px;align-items:flex-start;margin:10px 0;padding:9px 11px;border-radius:9px;border:1px dashed rgba(255,255,255,.16)}
+.building span{display:flex;flex-direction:column;gap:2px}.building small{color:color-mix(in srgb,var(--sink) 62%,transparent)}
+.monmap{position:relative;margin:6px auto 12px}
+.mon{position:absolute;box-sizing:border-box;border-radius:5px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.05);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px}
+.mon.on{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}.mon small{opacity:.7}
+.about{display:flex;gap:12px;align-items:center;margin:4px 0 12px}.about span{display:flex;flex-direction:column}.about .cube svg{width:40px;height:40px}
 .envtabs{display:flex;gap:2px;height:26px;margin:-2px 0 4px;padding:0 2px;border-bottom:1px solid rgba(255,255,255,.08)}
 .envtabs button{flex:1;border:0;background:none;color:inherit;opacity:.62;font:inherit;font-size:11.5px;border-radius:7px 7px 0 0;padding:0 4px;white-space:nowrap}
 .envtabs button.on{opacity:1;box-shadow:inset 0 -2px 0 var(--accent, #c2c1ff)}

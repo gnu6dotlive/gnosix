@@ -31,6 +31,8 @@ const DEFAULTS = {
   // the Bar's module panels: one envelope whose content changes (B, default),
   // one panel per module (A, the shell today); opened on hover or by a click
   barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
+  // the dictation bubble's form (DICTATION-UX-02): follows the pointer, on the microphone card, or in a corner
+  dictationBubble: 'pointer',
   // material (P1: inflated envelope)
   margin: 6, smooth: 8, pad: 10, shoulder: 24, tint: 'graphite', opacity: .82, blur: 22, edgeLight: .5, heat: false,
   // Deck
