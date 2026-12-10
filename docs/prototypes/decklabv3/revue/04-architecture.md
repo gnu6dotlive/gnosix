@@ -176,7 +176,7 @@ B garde l'**ontologie** d'in.gnu6 sans en prendre la **dépendance**. Les noms e
 2. [x] `topology/outputs` + réservations TOPO-01 + `tx` avec `topologyRevision`. Test des 1 000 titres.
 3. [x] `topology/profile` unique avec ses contrôles (palier, courbure, marge, contenu contenu).
 4. [x] `render/dom` minimal par sortie (cadre, Bar, Deck, fenêtres) et mesure du contenu.
-5. [ ] `motion` durci (registre, reprise complète) et vols par entité.
+5. [x] `motion` durci (registre, reprise complète) et vols par entité.
 6. [ ] `a11y` (rôles, régions, Échap, pile de surfaces) avec contrôles automatiques : rôles, cibles ≥ 24 px, contraste des jetons.
 7. [ ] Parité fonctionnelle : la cache, les cartes locales, l'enveloppe, les Réglages et les traversées. La QA de la v2 est rejouée comme suite de parité.
 8. [ ] Le carnet de parité Gnosix (panneaux remplis, dictée, AppStack v2…) sur la base v3.
@@ -202,4 +202,11 @@ Le coût mesuré est sous 8 ms par côté pour 14 cartes et une extrusion, sur 1
 - La mesure du contenu est une transaction de topologie seulement quand la taille change. L'horloge change de texte chaque minute (paint), mais sa taille n'est remesurée que quand elle varie.
 - **Coût mesuré dans le navigateur :** environ 0,4 ms par image pour la sortie principale (7 cartes) et 0,2 ms pour la sortie portrait. Le budget par image est donc largement tenu.
 - Le banc des 1 000 titres dans le navigateur donne 0 révision de topologie pour 2 000 transactions, en environ 135 ms.
+
+## Tranche 5 : le mouvement durci
+
+- **Défaut 01 · 4.** Ce n'était pas qu'un doublon : `held.card → desktop.window` désignait deux gestes, une fenêtre tenue qui revient en se repliant et une carte tenue qui s'ouvre en se retournant. La v3 a deux lieux, `held.window` et `held.card`, et le registre refuse tout second contrat pour les mêmes bouts.
+- **Défaut 01 · 6.** La face est une phase continue φ : 0° pour la première face, 180° pour la seconde, de chant à 90°. Une reprise part du rectangle, de la rotation et de la phase en cours, puis atterrit à plat sur la face que montre sa cible. Le test le vérifie à 20, 45, 55, 70 et 95 % du vol.
+- **Défaut 01 · 5.** Un vol tient l'identifiant de son entité et de sa sortie. `carryFlight` le traduit dans l'espace de l'autre sortie sans lire aucune globale.
+- **Défaut 01 · 8.** `drawnRect` part de la taille dessinée, l'échelle comprise, centrée sur l'élément.
 

@@ -19,7 +19,8 @@ a pure scene engine, with a renderer that only projects it.
 | `src/icons.js` | Tabler icons only, inlined at build time from `crates/gnos-icons` | tranche 4 |
 | `build.py` | one offline page (`../decklabv3.html`); every module keeps its own scope; imports resolved at build time; unknown names, cycles and unknown icons stop the build | tranche 4 |
 | `qa/run.cjs` | browser QA: roles, live shape checks while hovering, the 1000-title bench, the rail move, the cost of the shape | tranche 4 |
-| `src/motion/`, `src/a11y/` | — | tranches 5 and 6 |
+| `src/motion/motion.js` | motion contracts, hardened: duplicates refused, `held.window` and `held.card` distinct, the face as a continuous phase (a takeover keeps rect, rotation, face and turn, and lands flat), flights holding their entity and output ids, carried by translation, starting from the drawn rect. The views play them from tranche 7 (cards opening windows, the stash) | tranche 5 |
+| `src/a11y/` | — | tranche 6 |
 
 ```
 node --test tests/          # the engine, in node
