@@ -14,7 +14,7 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 
 | Comportement (v2) | v3 | Où |
 |---|---|---|
-| **Session** : cube, menu fusionné au coin, cinq actions (1–8) | ◐ la tab Session de l'enveloppe rend les cinq actions, mais `envelopeAct` ne traite que `ws.*` et `status.*` : **les boutons ne font rien** ; pas d'état verrouillé | `bar.js:26`, `main.js:567` |
+| **Session** : cube, menu fusionné au coin, cinq actions (1–8) | ✅ 8a : verrouillage réel (écran de verrouillage daté, Entrée ou bouton, bureau inerte), les quatre autres actions disent « simulé dans le labo » | QA · session |
 | **Focus au pointeur** : survol, épinglage, `mouse_refocus` (9–18) | ✅ 7k : fenêtre → focus du wm, carte/module/surface → clavier ; portée tout/fenêtres/non ; une touche épingle, reprise à 8 px ; ◐ le champ de recherche rempli (`fieldHold`) n'existe pas encore | QA · focus au pointeur |
 | **Groupes** : Super+G, barre d'onglets, onglet suivant (19–23) | ✖ pas d'interface ; le wm a `toggleGroup`, `changeGroupActive`, `moveIntoGroup` | `wm/wm.js` |
 | **Redimensionnement au bord** (24–25) | ✖ pas de bord redimensionnable | — |
@@ -40,20 +40,18 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 
 La matière et la forme unique, les vols par contrat, la cache, l'enveloppe de la Bar, les 23 pages des
 Réglages, deux sorties et leurs traversées (cartes et fenêtres), J10 et l'AppStack, la fenêtre tenue en
-carte, le clic droit des fiches, la mémoire de disposition, l'accessibilité par régions, le focus au pointeur et les cartes-modules du Deck, le budget de
+carte, le clic droit des fiches, la mémoire de disposition, l'accessibilité par régions, le focus au pointeur, les cartes-modules du Deck, la session et le budget de
 forme. La suite v3 les exécute à chaque passage.
 
 ## Trous, par ordre de gêne
 
-1. **Les actions de session ne font rien** : cinq boutons visibles, aucun effet — c'est un défaut, pas
-   un manque de parité. Verrouiller, veille, fermer, redémarrer, éteindre demandent un état de session
-   simulé (au minimum un voile de verrouillage et une remise à zéro).
-2. **La langue** : la v3 n'est qu'en français. C'est le plus gros écart avec le shell, et il traverse
+1. **La langue** : la v3 n'est qu'en français. C'est le plus gros écart avec le shell, et il traverse
    toutes les surfaces.
-3. **Groupes, redimensionnement, règles** : le wm sait les faire, aucune interface ne les expose.
-4. **Le fuzz** : 400 intentions au hasard gardent les tuiles, le focus et le clavier valides ; la v3 n'a
+2. **Groupes, redimensionnement, règles** : le wm sait les faire, aucune interface ne les expose.
+3. **Le fuzz** : 400 intentions au hasard gardent les tuiles, le focus et le clavier valides ; la v3 n'a
    pas cet harnais.
-5. **Formes de cache, recherche de l'AppStack, toasts** : du confort, pas des blocages.
+4. **Formes de cache, recherche de l'AppStack, toasts d'application** : du confort, pas des blocages. Le
+   bandeau de session (`#notice`) n'est pas encore le système de notifications de la v2.
 
 ## Décisions prises (2026-12-09)
 

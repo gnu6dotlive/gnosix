@@ -27,6 +27,9 @@ try {
 } catch (e) { localStorage.removeItem(LAYOUT_KEY); }
 
 const holder = document.getElementById('holder');
+// the session: lock is real, the other four are simulated (as v2)
+let locked = false, noticeTimer = 0;
+const lockEl = document.getElementById('lock'), noticeEl = document.getElementById('notice');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = defaultContracts();
 // the lab's settings (the Réglages edit them)
@@ -107,8 +110,34 @@ function focusEntity(id) {
   if (n) { n.closest('[inert]')?.removeAttribute('inert'); n.tabIndex = 0; n.focus(); }
 }
 function apply(intents) { for (const i of intents) store.dispatch(i); afterTopology(); }
+function setLocked(on) {
+  locked = on;
+  holder.toggleAttribute('inert', on);
+  lockEl.hidden = !on;
+  if (!on) { lockEl.innerHTML = ''; focusEntity(`mod.${kbOut}.session`); return; }
+  const d = new Date();
+  lockEl.innerHTML = `<div class="lk"><div class="big">${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</div><div>${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div><button type="button" id="unlock">Déverrouiller</button></div>`;
+  lockEl.querySelector('#unlock').onclick = () => setLocked(false);
+  lockEl.querySelector('#unlock').focus();
+}
+function sessionNotice(text) {
+  noticeEl.textContent = text;
+  noticeEl.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 1800);
+}
+function sessionAct(k) {
+  const env = Object.values(store.scene.entities).find(e => e.kind === 'envelope' && e.output === kbOut);
+  if (env) apply([{ type: 'entity.remove', id: env.id }]);
+  if (k === 'lock') { setLocked(true); return; }
+  const label = { sleep: 'Veille', logout: 'Fermer la session', reboot: 'Redémarrer', off: 'Éteindre' }[k] || k;
+  sessionNotice(`${label} · simulé dans le labo`);
+}
+
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
+  // the lock screen: Enter or Escape unlocks, nothing else reaches the shell
+  if (locked) { if (ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); setLocked(false); } return; }
   // a carried card or window returns home before Escape means anything else
   if (ev.key === 'Escape' && winHold) { ev.preventDefault(); cancelWindowHold(); return; }
   if (ev.key === 'Escape' && winCard) { ev.preventDefault(); const d = winCard; winCard = null; returnWindowCard(d); return; }
@@ -634,6 +663,7 @@ function envelopeAct(envId, n) {
   const env = store.scene.entities[envId], v = viewOf(env.output);
   if (n.dataset.tab) { if (n.dataset.tab !== env.tab) apply([{ type: 'entity.set', id: envId, patch: { tab: n.dataset.tab, size: null } }]); focusEntity(`${envId}.tab.${n.dataset.tab}`); return; }
   const [group, what] = (n.dataset.action || '').split('.');
+  if (group === 'session') { sessionAct(what); return; }
   if (group === 'ws') {
     const out = store.scene.outputs[env.output];
     apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: +what } } }]);

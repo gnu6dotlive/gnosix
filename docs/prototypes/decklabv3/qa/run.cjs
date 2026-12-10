@@ -580,6 +580,27 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('a module card has no sheet: its right click does nothing', await ev(() => !document.querySelector('.sheet')));
   }
 
+  // ---- the session: lock is real, the other actions are simulated ----
+  {
+    await ev(() => document.querySelector('[data-entity="mod.main.session"]').click());
+    await page.waitForTimeout(350);
+    check('the session panel offers its five actions', await ev(() => document.querySelectorAll('[data-action^="session."]').length === 5));
+    await ev(() => document.querySelector('[data-entity="env.main.lock"]').click());
+    await page.waitForTimeout(200);
+    check('lock shows a lock screen and makes the desk inert',
+      await ev(() => !document.getElementById('lock').hidden && document.getElementById('holder').hasAttribute('inert')));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    check('Enter unlocks', await ev(() => document.getElementById('lock').hidden && !document.getElementById('holder').hasAttribute('inert')));
+    await ev(() => document.querySelector('[data-entity="mod.main.session"]').click());
+    await page.waitForTimeout(300);
+    await ev(() => document.querySelector('[data-entity="env.main.sleep"]').click());
+    await page.waitForTimeout(150);
+    check('a simulated action says so', await ev(() => !document.getElementById('notice').hidden && /simulé/.test(document.getElementById('notice').textContent)));
+    await page.waitForTimeout(1900);
+    check('the notice leaves on its own', await ev(() => document.getElementById('notice').hidden));
+  }
+
   // ---- the pointer gives the keyboard (decision: cursor first) ----
   {
     await ev(() => { decklab.setPref('cursorScope', 'all'); decklab.setPref('mouseRefocus', true); });

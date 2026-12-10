@@ -51,6 +51,13 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 #holdRing circle{fill:none;stroke-width:3}
 #holdRing .b{stroke:rgba(255,255,255,.2)}
 #holdRing .p{stroke:var(--primary);stroke-dasharray:119.4;stroke-linecap:round}
+#lock{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(10,10,14,.82);color:var(--ink);font:var(--t-m) var(--sans)}
+#lock[hidden]{display:none}
+#lock .lk{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+#lock .big{font:600 3rem/1.05 var(--sans)}
+#lock button{margin-top:8px;min-height:36px;padding:0 14px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:600 var(--t-s) var(--sans);box-shadow:inset 0 0 0 1px var(--primary);cursor:pointer}
+#notice{position:fixed;left:50%;bottom:32px;translate:-50% 0;z-index:70;padding:10px 16px;border-radius:var(--r-control);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary);font:var(--t-s) var(--sans);color:var(--ink)}
+#notice[hidden]{display:none}
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .envelope .tabs{display:flex;gap:4px;flex:none}
@@ -168,6 +175,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 <div class="app">
   <header class="top"><h1>decklabv3</h1><span id="ro" aria-live="off"></span></header>
   <main id="stage"><div id="holder"></div><svg id="holdRing" viewBox="0 0 44 44" aria-hidden="true"><circle class="b" cx="22" cy="22" r="19"/><circle class="p" cx="22" cy="22" r="19" transform="rotate(-90 22 22)"/></svg></main>
+  <div id="lock" role="dialog" aria-modal="true" aria-label="Session verrouillée" hidden></div>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
 </div>
 <script>
 /*__CODE__*/

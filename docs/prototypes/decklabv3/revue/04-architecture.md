@@ -331,3 +331,18 @@ Reste la troisième décision : le **focus au pointeur** (curseur d'abord, régl
 - **Aucun vol pendant un geste** : le focus au pointeur est suspendu pendant la saisie d'une carte, le portage d'une fenêtre ou d'une carte tenue.
 - **Mesuré :** survoler la carte 2 donne `card.main.2` ; survoler `w2` donne `wm.focus = w2` ; une flèche depuis la carte 2 donne `card.main.3`, un déplacement de 3 px le laisse, un déplacement vers la carte 4 le reprend ; en portée `fenêtres`, survoler une carte ne change rien et survoler une fenêtre la focalise.
 - **Vérification :** 105 tests node, QA 347/347 (survol carte et fenêtre, épinglage et reprise, portée, contrôles de Comportement).
+
+## Tranche 8a : la session — verrouiller vraiment, simuler le reste
+
+Le premier trou de la feuille de parité : les cinq actions de session ne faisaient rien.
+
+- **Verrouiller** affiche un écran de verrouillage daté (heure, jour), sorti du bureau : le `holder` devient
+  `inert`, donc aucun clic ni touche n'atteint le shell. **Entrée**, **Échap** ou le bouton déverrouillent ;
+  le focus revient au module Session.
+- **Veille, fermer la session, redémarrer, éteindre** affichent un bandeau « … · simulé dans le labo »
+  pendant 1,8 s, comme la v2 le dit dans un toast. C'est honnête : le labo ne peut pas éteindre la machine.
+- Le bandeau (`#notice`, `role=status`) est le premier texte d'état du labo ; il ne remplace pas encore le
+  système de notifications de la v2.
+- **Mesuré :** la tab Session offre ses cinq actions ; Verrouiller montre l'écran et rend le bureau inerte ;
+  Entrée le déverrouille ; une action simulée écrit son bandeau, qui disparaît seul.
+- **Vérification :** 105 tests node, QA 352/352.
