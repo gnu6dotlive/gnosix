@@ -2,8 +2,19 @@
 // build.py after the pure modules, inside one block scope: they share their
 // top-level names on purpose, and none of them is an ES module.
 
-const W = 1920, H = 1080, GAP = 8, SEP = 1, LABEL_PAD = 12;
-const $ = s => document.querySelector(s);
+const GAP = 8, SEP = 1, LABEL_PAD = 12;
+// The outputs (monitors) of the lab, see 10b-outputs.js. The code that draws
+// runs on one output at a time (OUT): W and H are its size, and $ looks inside
+// its root first; a node outside every output (the inspector) is found too.
+let W = 1920, H = 1080;
+let OUT = null, FOCUSED = null;
+const OUTS = [];
+const $ = s => {
+  if (OUT) { if (OUT.root.matches(s)) return OUT.root; const e = OUT.root.querySelector(s); if (e) return e; }
+  const e = document.querySelector(s);
+  return e && !e.closest('[data-out]') ? e : null;
+};
+const $$ = s => [...(OUT ? OUT.root : document).querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ico = (n, sz, col = 'currentColor', sw = 2) =>
   `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n] || ICONS['app-window']}"/></svg>`;
@@ -34,7 +45,9 @@ const DEFAULTS = {
   pol_appstack: 'persist', pol_controls: 'persist', pol_settings: 'persist',
   pol_sheet: 'idle', pol_sheetMs: 3000, pol_tab: 'leave', pol_bar: 'leave', pol_barMs: 400,
   // lab
-  labMod: 'ALT', reduced: false, closeOnGrab: true, guides: false, graph: false,
+  labMod: 'ALT', reduced: false,
+  // a second output beside the first: off, or its form, and its side
+  screen2: 'portrait', screen2Side: 'right', closeOnGrab: true, guides: false, graph: false,
 };
 const PRESETS = [
   { id: 'current', p: {} },
@@ -79,11 +92,12 @@ function cardDims() {
 }
 
 /* ---------- the desktop's state ---------- */
+function newFocus() { return { keyboard: null, pointer: null, by: 'ptr', kbAt: null, lastHover: null }; }
 const S = {
   wm: null,
   hand: ['files', 'terminal', 'code', 'firefox', 'joker:macro.focus-mode'],   // armed cards (le jeu: la main)
   handLocal: {},       // screen → keys armed on that screen only (J10)
-  screen: 'main',      // the one simulated output of the lab
+  screen: 'main',      // the output being drawn: J10's local cards are keyed by it
   armMode: {},         // key → 'join' | 'launch' (decision J1; default join)
   modules: MODULE_CARDS.map(m => m.id),
   reg: defaultRegistry(),
@@ -100,8 +114,8 @@ const S = {
   controlsTab: 'binds',
   settingsTab: 'deck',
   recording: null,     // bind being recorded
-  focus: { keyboard: null, pointer: null, by: 'ptr', kbAt: null, lastHover: null },
+  focus: newFocus(),   // the keyboard focus of the output being drawn (one per output)
   termText: {},        // window id → typed text
 };
-let pointer = null;    // [x, y] on the 1920×1080 screen, or null
+let pointer = null;    // [x, y] on the output being drawn, or null when the cursor is elsewhere
 let scale = 1;

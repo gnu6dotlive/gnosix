@@ -65,13 +65,14 @@ function stashItems(st) {
 const itemLabel = it => it.kind === 'app' ? appName(APP[it.app]) : it.kind === 'joker' ? macroName(it.id)
   : it.kind === 'module' ? t('mod.' + it.mod) : it.kind === 'folded' ? (S.wm.windows[it.win]?.title || appName(APP[it.app])) : '';
 
-const dk = {
+const newDk = () => ({
   amt: new Spring(0), hide: new Spring(0), pu: 0, us: new Map(),
   em: new Map(),        // key → Spring: a card emerging from (1) or sinking into (0) the material
   lift: new Map(),      // key → Spring: a folded card drawn half out of its pocket
   modSpread: new Spring(0), stashSpread: new Spring(0),
   dom: new Map(), leaving: [], booted: false, hoverKey: null,
-};
+});
+let dk = newDk();   // one per output
 
 // Apply the gesture to the list: a token, a gap, or nothing (decision Q6a).
 function itemsWithGesture(items) {

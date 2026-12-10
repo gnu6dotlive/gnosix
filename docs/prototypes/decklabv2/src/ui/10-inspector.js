@@ -27,7 +27,7 @@ const SCHEMA = [
     ['pol_tab', 'select', ['leave', 'persist']], ['asCloseOnLaunch', 'toggle'],
   ]],
   ['frame', [['barEdge', 'select', ['left', 'top', 'right', 'bottom']], ['barThick', 'range', 32, 64, 1], ['frame', 'range', 0, 24, 1], ['rounding', 'range', 0, 48, 1], ['cornerSnap', 'toggle'], ['cornerSnapPx', 'range', 0, 120, 2], ['logoAnim', 'select', ['lid', 'spin', 'none']]]],
-  ['lab', [['lang', 'select', ['fr', 'en']], ['labMod', 'select', ['ALT', 'CTRL+ALT', 'LATCH']], ['reduced', 'toggle'], ['guides', 'toggle']]],
+  ['lab', [['screen2', 'select', ['off', 'portrait', 'landscape', 'qhd']], ['screen2Side', 'select', ['right', 'left']], ['lang', 'select', ['fr', 'en']], ['labMod', 'select', ['ALT', 'CTRL+ALT', 'LATCH']], ['reduced', 'toggle'], ['guides', 'toggle']]],
 ];
 DEFAULTS.asCloseOnLaunch = true;
 if (P.asCloseOnLaunch === undefined) P.asCloseOnLaunch = true;
@@ -113,9 +113,14 @@ function renderStatic() {
   $('#help').innerHTML = t('ui.help');
 }
 
+// Every output at one scale, placed as the monitors are placed.
 function fit() {
-  const st = $('#stage'), r = st.getBoundingClientRect();
-  scale = Math.min((r.width - 32) / W, (r.height - 32) / H);
-  $('#holder').style.width = W * scale + 'px'; $('#holder').style.height = H * scale + 'px';
-  $('#screen').style.transform = `scale(${scale})`;
+  if (!OUTS.length) return;
+  const st = $('#stage'), r = st.getBoundingClientRect(), box = outputsBox();
+  scale = Math.min((r.width - 32) / box.w, (r.height - 32) / box.h);
+  $('#holder').style.width = box.w * scale + 'px'; $('#holder').style.height = box.h * scale + 'px';
+  for (const o of OUTS) {
+    o.root.style.transform = `scale(${scale})`;
+    o.root.style.left = (o.x - box.x) * scale + 'px'; o.root.style.top = (o.y - box.y) * scale + 'px';
+  }
 }

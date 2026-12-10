@@ -12,10 +12,10 @@ function recordLanding(via, preview, id, ws) {
 function keyboardNodeExists(k) {
   if (!k) return true;
   if (k.startsWith('win:')) return !!S.wm.windows[k.slice(4)];
-  if (k.startsWith('surf:')) return !!document.querySelector(`#screen [data-fk="${CSS.escape(k.slice(5))}"]`);
+  if (k.startsWith('surf:')) return !!$(`#screen [data-fk="${CSS.escape(k.slice(5))}"]`);
   if (k.startsWith('deck:')) return !!lastFrame?.L.items.find(i => i.key === k.slice(5));
-  if (k.startsWith('bar:ws:')) return !!document.querySelector(`#bar [data-ws="${k.slice(7)}"]`);
-  if (k.startsWith('bar:')) return !!document.querySelector(`#bar [data-fk="${CSS.escape(k)}"]`);
+  if (k.startsWith('bar:ws:')) return !!$(`#bar [data-ws="${k.slice(7)}"]`);
+  if (k.startsWith('bar:')) return !!$(`#bar [data-fk="${CSS.escape(k)}"]`);
   return false;
 }
 
@@ -34,9 +34,10 @@ function runChecks() {
   // 2. Hyprland's invariants: tiles, groups, floating, focus
   const errs = checkInvariants(S.wm, winArea());
   add('wm', !errs.length, errs.length ? errs.slice(0, 2).join(' · ') : t('chk.wmOk', { n: Object.keys(S.wm.windows).length }));
-  // 3. the focused window is visible where we are
+  // 3. the focused window is visible on an output (the cursor may rest on another)
   const fw = S.wm.focus ? S.wm.windows[S.wm.focus] : null;
-  const visible = fw ? (fw.ws === currentWs(S.wm) || fw.pinned) && (!fw.group || S.wm.groups[fw.group].members[S.wm.groups[fw.group].active] === fw.id) : true;
+  const shownOn = o => (o === OUT ? currentWs(S.wm) : o.ws.special ? SPECIAL : o.ws.active);
+  const visible = fw ? (OUTS.some(o => shownOn(o) === fw.ws) || fw.pinned) && (!fw.group || S.wm.groups[fw.group].members[S.wm.groups[fw.group].active] === fw.id) : true;
   add('focusVisible', visible, fw ? `${fw.id} · ${fw.app}` : t('chk.noFocus'));
   // 4. the keyboard sits on something that exists
   add('keyboardNode', keyboardNodeExists(S.focus.keyboard), `${S.focus.keyboard || '—'} · ${t('chk.by.' + (S.focus.by || 'ptr'))}`);

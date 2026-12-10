@@ -29,16 +29,25 @@ function discardCentre(g, L) {
   return L.start - P.shoulder - 26 - w;
 }
 
+// One frame: every output draws in turn, then what is one for all.
 function frame() {
   const t0 = now(), dt = Math.min(.1, (t0 - lastT) / 1000);
   lastT = t0;
+  syncOutputs();
+  for (const o of OUTS) { useOutput(o); frameOutput(t0, dt); }
+  useOutput(FOCUSED);
+  // layout memory: persist a changed arrangement at most twice a second
+  if (t0 - lastLayoutSave > 500) { lastLayoutSave = t0; layoutMemoryTick(); }
+  checksFrame(t0);
+  requestAnimationFrame(frame);
+}
+
+function frameOutput(t0, dt) {
   const g = frameGeo(), k = 260 * P.tempo * P.tempo;
   windowsFrame(dt);
   renderBar();
   logoFrame(dt);
   gestureTick();
-  // layout memory: persist a changed arrangement at most twice a second
-  if (t0 - lastLayoutSave > 500) { lastLayoutSave = t0; layoutMemoryTick(); }
 
   // hover over the Deck: wave, name tab, hiding
   let h = null;
@@ -67,7 +76,7 @@ function frame() {
   const inRect = r => pointer && r && contains(r, pointer[0], pointer[1]);
   const deckHover = !!(h && (h.over || h.block)) || inRect(EXT.deck.rect);
   policyFrame('deck', EXT.deck.kind === 'tab' ? !!(h && h.over && h.item && h.item.key === EXT.deck.item.key) : deckHover);
-  const anchorEl = EXT.bar.anchorSel ? document.querySelector('#bar ' + EXT.bar.anchorSel) : null;
+  const anchorEl = EXT.bar.anchorSel ? $('#bar ' + EXT.bar.anchorSel) : null;
   if (anchorEl && EXT.bar.kind) EXT.bar.anchor = barAnchor(anchorEl);
   policyFrame('bar', inRect(EXT.bar.rect) || (anchorEl && inRect(inflate(elRect(anchorEl), 4))));
 
@@ -125,11 +134,10 @@ function frame() {
   heldFrame(dt);
   winHoldTick();
   motionFrame();
-  renderToasts();
+  // notifications show on the focused output
+  if (OUT === FOCUSED) renderToasts(); else if ($('#toasts').firstChild) $('#toasts').replaceChildren();
   guidesFrame(g, L, prof);
-  if (Math.floor(t0 / 250) !== Math.floor((t0 - dt * 1000) / 250)) readout(g, L);
-  checksFrame(t0);
-  requestAnimationFrame(frame);
+  if (OUT === FOCUSED && Math.floor(t0 / 250) !== Math.floor((t0 - dt * 1000) / 250)) readout(g, L);
 }
 
 function guidesFrame(g, L, prof) {
@@ -185,5 +193,5 @@ function guidesFrame(g, L, prof) {
 
 function readout(g, L) {
   const ins = g.ins, k = S.focus.keyboard || '—';
-  $('#readout').textContent = `reserved [${ins.left},${ins.top},${ins.right},${ins.bottom}] · ${P.layout} · ws ${S.wm.special ? 'S' : S.wm.active} · ${t('ro.kb')} ${k} · ${t('ro.gesture')} ${gesture ? gesture.phase : '—'}`;
+  $('#readout').textContent = `reserved [${ins.left},${ins.top},${ins.right},${ins.bottom}] · ${P.layout} · ${OUTS.length > 1 ? OUT.id + ' ' : ''}ws ${S.wm.special ? 'S' : S.wm.active} · ${t('ro.kb')} ${k} · ${t('ro.gesture')} ${gesture ? gesture.phase : '—'}`;
 }

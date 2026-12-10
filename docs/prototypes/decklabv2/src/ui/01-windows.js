@@ -10,10 +10,16 @@ function winArea() {
   }
   return a;
 }
-const winAnim = new Map();   // id → { x, y, w, h, a, s: Spring, el, closing }
-const wsOff = {};            // workspace → Spring (slide offset, in screens: -1…1)
-const wsFade = {};           // workspace → Spring (opacity, for the fade animation)
-for (let i = 1; i <= WS_COUNT; i++) { wsOff[i] = new Spring(0); wsFade[i] = new Spring(i === 1 ? 1 : 0); }
+// (one set per output: 10b-outputs.js swaps them)
+let winAnim = new Map();     // id → { x, y, w, h, a, s: Spring, el, closing }
+let wsOff = {};              // workspace → Spring (slide offset, in screens: -1…1)
+let wsFade = {};             // workspace → Spring (opacity, for the fade animation)
+function wsSprings(active) {
+  const off = {}, fade = {};
+  for (let i = 1; i <= WS_COUNT; i++) { off[i] = new Spring(0); fade[i] = new Spring(i === active ? 1 : 0); }
+  return [off, fade];
+}
+[wsOff, wsFade] = wsSprings(1);
 let specialFade = new Spring(0);
 let lastActiveWs = 1;
 

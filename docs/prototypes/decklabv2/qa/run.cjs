@@ -28,7 +28,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   await page.addInitScript(() => { if (!sessionStorage.getItem('__qa')) { localStorage.clear(); sessionStorage.setItem('__qa', '1'); } });
   await page.goto(PAGE);
   await page.waitForTimeout(900);
-  const box = await page.locator('#screen').boundingBox();
+  const box = await page.locator('#screen').first().boundingBox();
   const sc = box.width / 1920;
   const at = (x, y) => [box.x + x * sc, box.y + y * sc];
   const move = async (x, y, steps = 4) => page.mouse.move(...at(x, y), { steps });
@@ -82,7 +82,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   await ev(() => decklab.setP('logoAnim', 'lid'));
   await wait(400);
   // exactly one session entry point; its menu still reaches poweroff
-  const sessButtons = await ev(() => [...document.querySelectorAll('#bar [data-bar="session"]')].map(b => !!b.dataset.power));
+  const sessButtons = await ev(() => [...document.querySelectorAll('[data-out="main"] #bar [data-bar="session"]')].map(b => !!b.dataset.power));
   check('the Bar has one session button', sessButtons.length === 1, JSON.stringify(sessButtons));
   const cube = await boxOf('#bar [data-bar="session"]');
   await page.mouse.click(cube.x + cube.width / 2, cube.y + cube.height / 2);
@@ -452,8 +452,72 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
     await wait(400);
     const gone = await ev(id => !decklab.isArmed(id) && !(decklab.S.handLocal[decklab.S.screen] || []).includes(id), probe.id);
     check('disarm removes the local card', gone, probe.id);
+    // J10 scope: disarming here leaves the other screen's local card alone
+    const scope = await ev(id => {
+      const S = decklab.S, home = S.screen;
+      decklab.armLocal(id); S.screen = 'side'; decklab.armLocal(id); S.screen = home;
+      decklab.disarm(id);
+      const r = { here: decklab.isArmed(id), side: decklab.isArmed(id, 'side') };
+      S.screen = 'side'; decklab.disarm(id); S.screen = home;
+      return r;
+    }, probe.id);
+    check('disarming a local card leaves the other screen\'s', !scope.here && scope.side, JSON.stringify(scope));
+    // J10 reorder: a local card moves among the local ones, a common one among the common
+    const order = await ev(() => {
+      const S = decklab.S, apps = decklab.APP, free = Object.keys(apps).filter(k => !decklab.isArmed(k)).slice(0, 2);
+      if (free.length < 2) return null;
+      free.forEach(k => decklab.armLocal(k));
+      decklab.placeHandKey(free[1], S.hand.length);
+      const local = [...S.handLocal[S.screen]];
+      const first = S.hand[0];
+      decklab.placeHandKey(first, 999);
+      const r = { local, free, commonEnd: S.hand[S.hand.length - 1] === first, stillCommon: S.hand.includes(first) && !local.includes(first) };
+      decklab.placeHandKey(first, 0);
+      free.forEach(k => decklab.disarm(k));
+      return r;
+    });
+    check('a local card reorders among the local ones', !!order && order.local[0] === order.free[1] && order.local[1] === order.free[0], JSON.stringify(order));
+    check('a common card past the end stays common', !!order && order.commonEnd && order.stillCommon, JSON.stringify(order));
     await liveChecks('hand-local');
   }
+
+  /* ---------- two outputs: each its workspace, Bar, Deck; J10 by output ---------- */
+  const outs0 = await ev(() => decklab.outputs());
+  const side0 = outs0.find(o => o.id === 'side'), main0 = outs0.find(o => o.id === 'main');
+  check('a second output, portrait, on its own workspace', outs0.length === 2 && side0.w === 1080 && side0.h === 1920 && side0.ws !== main0.ws, JSON.stringify(outs0));
+  const sideBox = await page.locator('[data-out="side"]').boundingBox();
+  await page.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2, { steps: 6 });
+  await wait(300);
+  check('the cursor on the second output focuses it', (await ev(() => decklab.outputs().find(o => o.focused).id)) === 'side');
+  const loc = await ev(() => {
+    const id = Object.keys(decklab.APP).find(k => !decklab.isArmed(k, 'main') && !decklab.isArmed(k, 'side'));
+    decklab.onOutput('side', () => decklab.armLocal(id));
+    return id;
+  });
+  await wait(500);
+  const seen = await ev(id => ({ side: !!document.querySelector(`[data-out="side"] #deck [data-key="${id}"]`), main: !!document.querySelector(`[data-out="main"] #deck [data-key="${id}"]`) }), loc);
+  check('a card armed on the second output shows in its Deck only', seen.side && !seen.main, JSON.stringify({ loc, ...seen }));
+  const common = await ev(() => document.querySelectorAll('[data-out="side"] #deck [data-key="files"]').length);
+  check('the common hand shows on both outputs', common === 1);
+  await shot('87-two-outputs');
+  // Super+1 from the second output: workspace 1 is the first output's, the focus goes there
+  await page.keyboard.down('Alt'); await page.keyboard.press(String(main0.ws)); await page.keyboard.up('Alt');
+  await wait(400);
+  const outs1 = await ev(() => decklab.outputs());
+  check('a workspace shown elsewhere focuses its output, not a copy', outs1.find(o => o.id === 'main').focused && outs1.find(o => o.id === 'side').ws === side0.ws, JSON.stringify(outs1));
+  await liveChecks('two-outputs');
+  await ev(id => decklab.onOutput('side', () => decklab.disarm(id)), loc);
+  await ev(() => decklab.setP('screen2', 'landscape'));
+  await wait(300);
+  const outs2 = await ev(() => decklab.outputs());
+  check('the second output takes the chosen form', outs2.length === 2 && outs2[1].w === 1920 && outs2[1].h === 1080, JSON.stringify(outs2));
+  await ev(() => decklab.setP('screen2', 'off'));
+  await wait(300);
+  check('off leaves one output', (await ev(() => decklab.outputs().length)) === 1);
+  await ev(() => decklab.setP('screen2', 'portrait'));
+  await wait(400);
+  await page.mouse.move(...at(960, 540), { steps: 4 });
+  await wait(200);
 
   /* ---------- close on grab: surfaces around a grabbed appcard ---------- */
   // grabbed from the Deck strip: the open panel closes at the grab

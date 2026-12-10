@@ -131,7 +131,7 @@ function setKeyboard(node) {
     const id = node.slice(4);
     if (S.wm.windows[id] && S.wm.focus !== id) focusWindow(S.wm, id);
   }
-  const el = node && node.startsWith('surf:') ? document.querySelector(`[data-fk="${CSS.escape(node.slice(5))}"]`) : null;
+  const el = node && node.startsWith('surf:') ? $(`[data-fk="${CSS.escape(node.slice(5))}"]`) : null;
   if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) el.focus({ preventScroll: true });
   else if (document.activeElement && document.activeElement !== document.body && $('#screen').contains(document.activeElement)) document.activeElement.blur();
   markKeyboard();
@@ -139,11 +139,11 @@ function setKeyboard(node) {
 }
 function markKeyboard() {
   const k = S.focus.keyboard;
-  document.querySelectorAll('#screen .kfocus').forEach(e => { if (!e.classList.contains('card')) e.classList.remove('kfocus'); });
+  $$('#screen .kfocus').forEach(e => { if (!e.classList.contains('card')) e.classList.remove('kfocus'); });
   if (!k || !P.shellRing) return;
   const fk = k.startsWith('surf:') ? k.slice(5) : k.startsWith('bar:') ? k : null;
   if (!fk) return;
-  const el = document.querySelector(`#screen [data-fk="${CSS.escape(fk)}"]`) || (k.startsWith('bar:ws:') ? document.querySelector(`#bar [data-ws="${k.slice(7)}"]`) : null);
+  const el = $(`#screen [data-fk="${CSS.escape(fk)}"]`) || (k.startsWith('bar:ws:') ? $(`#bar [data-ws="${k.slice(7)}"]`) : null);
   if (el) { el.classList.add('kfocus'); if (k.startsWith('surf:') && S.focus.by !== 'ptr') el.scrollIntoView?.({ block: 'nearest' }); }
 }
 const elRect = el => { const sr = $('#screen').getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: (r.left - sr.left) / scale, y: (r.top - sr.top) / scale, w: r.width / scale, h: r.height / scale }; };
@@ -156,8 +156,8 @@ function focusNodes() {
     if (w && (w.ws === currentWs(S.wm))) nodes.push({ id: 'win:' + id, kind: 'window', rect: r });
   }
   if (P.shellInGraph) {
-    document.querySelectorAll('#bar [data-fk]').forEach(el => { if (el.dataset.fk !== 'bar:workspaces') nodes.push({ id: el.dataset.fk, kind: 'bar', rect: elRect(el) }); });
-    document.querySelectorAll('#bar [data-ws]').forEach(el => nodes.push({ id: 'bar:ws:' + el.dataset.ws, kind: 'bar', rect: elRect(el) }));
+    $$('#bar [data-fk]').forEach(el => { if (el.dataset.fk !== 'bar:workspaces') nodes.push({ id: el.dataset.fk, kind: 'bar', rect: elRect(el) }); });
+    $$('#bar [data-ws]').forEach(el => nodes.push({ id: 'bar:ws:' + el.dataset.ws, kind: 'bar', rect: elRect(el) }));
     const L = lastFrame?.L, g = lastFrame?.g;
     if (L) for (const c of L.cards) {
       if (c.it.kind === 'sep' || c.it.kind === 'gap' || c.it.kind === 'token') continue;
@@ -214,7 +214,7 @@ function activateFocused() {
   const k = S.focus.keyboard;
   if (!k) return;
   if (k.startsWith('surf:') || (k.startsWith('bar:') && !k.startsWith('bar:ws:'))) {
-    const el = document.querySelector(`#screen [data-fk="${CSS.escape(k.startsWith('surf:') ? k.slice(5) : k)}"]`);
+    const el = $(`#screen [data-fk="${CSS.escape(k.startsWith('surf:') ? k.slice(5) : k)}"]`);
     if (!el) return;
     if (el.dataset.as) { const key = el.dataset.as; activateCardItem(key.startsWith('joker:') ? { key, kind: 'joker', id: key.slice(6) } : { key, kind: 'app', app: key }, 'appstack'); return; }
     el.click();

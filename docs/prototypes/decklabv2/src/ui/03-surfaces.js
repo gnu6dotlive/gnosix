@@ -14,7 +14,7 @@ class Ext {
     this.el.appendChild(this.inner);
   }
 }
-const EXT = {};
+let EXT = {};   // slot → surface, one set per output
 const PANELS = ['appstack', 'controls', 'settings'];
 const BAR_KINDS = ['session', 'clock', 'tray', 'status', 'notifs', 'osd', 'workspaces'];
 function surfaceOpen(kind) { return Object.values(EXT).some(e => e.kind === kind); }
@@ -118,7 +118,7 @@ function risePhase(e) {
 function closeSurface(slot) {
   const e = EXT[slot];
   if (!e.kind) return;
-  if (S.focus.keyboard?.startsWith('surf:') && e.inner.contains(document.querySelector(`[data-fk="${CSS.escape(S.focus.keyboard.slice(5))}"]`))) {
+  if (S.focus.keyboard?.startsWith('surf:') && e.inner.contains($(`[data-fk="${CSS.escape(S.focus.keyboard.slice(5))}"]`))) {
     setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null);
   }
   e.closing = e.kind; e.kind = null; e.ext.t = 0;

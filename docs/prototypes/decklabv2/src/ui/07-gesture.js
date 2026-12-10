@@ -1,8 +1,9 @@
 /* ---------- the card gesture: hold, grab, drop & execute ---------- */
 
 let gesture = null;
-const held = { x: new Spring(0), y: new Spring(0), rot: new Spring(0), sc: new Spring(1), shown: false };
-const prev = { x: new Spring(0), y: new Spring(0), w: new Spring(0), h: new Spring(0), a: new Spring(0) };
+const newHeld = () => ({ x: new Spring(0), y: new Spring(0), rot: new Spring(0), sc: new Spring(1), shown: false });
+const newPrev = () => ({ x: new Spring(0), y: new Spring(0), w: new Spring(0), h: new Spring(0), a: new Spring(0) });
+let held = newHeld(), prev = newPrev();   // one each per output
 
 function cardPrefs() {
   return { ...CARD_PREFS, holdMs: P.holdMs, slop: P.slop, breakout: P.breakout, discardDwellMs: P.discardDwellMs };
@@ -37,7 +38,7 @@ function targetAt(x, y) {
   if (d.kind && d.rect && contains(inflate(d.rect, 10), x, y)) return { kind: 'discard' };
   const p = EXT.deck;
   if (p.kind && p.rect && contains(p.rect, x, y)) return p.kind === 'appstack' ? { kind: 'appstack' } : null;
-  for (const el of document.querySelectorAll('#bar [data-ws]')) {
+  for (const el of $$('#bar [data-ws]')) {
     const r = inflate(elRect(el), 6);
     if (contains(r, x, y)) return info.kind === 'module' ? null : { kind: 'workspace', ws: el.dataset.ws === 'special' ? SPECIAL : +el.dataset.ws };
   }
@@ -180,18 +181,18 @@ function finishGesture(done) {
  
   rerenderKind('appstack');
 }
-function wsDotRect(ws) { const el = document.querySelector(`#bar [data-ws="${ws === SPECIAL ? 'special' : ws}"]`); return el ? elRect(el) : { x: 0, y: 0, w: 10, h: 10 }; }
+function wsDotRect(ws) { const el = $(`#bar [data-ws="${ws === SPECIAL ? 'special' : ws}"]`); return el ? elRect(el) : { x: 0, y: 0, w: 10, h: 10 }; }
 
 // Reorder inside the card's own pile: the hand, the modules, or the stash.
 function applyDeckMove(src, tgt) {
   if (!tgt || tgt.kind !== 'deck') return;
   const key = src.key;
   if (tgt.group === 'stash') { if (src.item.win) reorderStash(S.wm, src.item.win, tgt.index); return; }
-  const name = tgt.group === 'modules' ? 'modules' : 'hand';
-  if (!S[name].includes(key)) return;
-  const list = S[name].filter(k => k !== key);
+  if (tgt.group !== 'modules') { placeHandKey(key, tgt.index); return; }
+  if (!S.modules.includes(key)) return;
+  const list = S.modules.filter(k => k !== key);
   list.splice(clamp(tgt.index, 0, list.length), 0, key);
-  S[name] = list;
+  S.modules = list;
 }
 
 /* ---------- flights: through the motion contracts (07c-motion) ---------- */
@@ -288,7 +289,7 @@ function keyboardGrab(it, pile) {
   const f = lastFrame;
   let el = null;
   if (pile === 'deck') el = $(`#deck [data-key="${CSS.escape(it.key)}"]`);
-  else el = document.querySelector(`[data-as="${CSS.escape(it.key)}"] .card`);
+  else el = $(`[data-as="${CSS.escape(it.key)}"] .card`);
   const r = el ? elRect(el) : { x: W / 2, y: H / 2, w: 0, h: 0 };
   gesture = press({ pile, key: it.key, item: it, el }, r.x + r.w / 2, r.y + r.h / 2, now());
   gesture = { ...gesture, phase: 'grabbed', keyboard: true, grabDx: 0, grabDy: 0, shift: false };

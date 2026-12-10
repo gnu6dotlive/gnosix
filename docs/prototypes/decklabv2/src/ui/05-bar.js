@@ -12,19 +12,20 @@ const LOGO = `<svg class="gx" viewBox="0 0 24 24" width="22" height="22" aria-hi
   <path d="M12 12 L20.5 7.2 L20.5 16.8 L12 21.5Z" fill="#141416"/>
   <path d="M13.7 14.37 L15.23 14.93 L13.7 17.2 M16.08 16.16 L18.37 14.86" fill="none" stroke="#f4f2f7" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
   <path data-lid d="M12 2.5 L20.5 7.2 L12 12 L3.5 7.2Z" fill="#ff9a4a"/></g></svg>`;
-const logoS = new Spring(0);
+let logoS = new Spring(0);   // one per output
 function logoFrame(dt) {
   const open = EXT.bar.kind === 'session' && EXT.bar.anchorSel !== '[data-power]';
   logoS.t = open ? 1 : 0;
   logoS.step(dt, 900, .62, P.reduced);
-  const el = document.querySelector('#bar [data-logo] svg');
+  const el = $('#bar [data-logo] svg');
   if (!el) return;
   const v = P.logoAnim === 'none' ? 0 : logoS.v, cube = el.querySelector('[data-cube]'), lid = el.querySelector('[data-lid]');
   if (P.logoAnim === 'spin') { cube.setAttribute('transform', `rotate(${(v * 60).toFixed(2)} 12 12)`); lid.removeAttribute('transform'); }
   else { cube.removeAttribute('transform'); lid.setAttribute('transform', `translate(${(-1.2 * v).toFixed(2)} ${(-3.4 * v).toFixed(2)}) rotate(${(-14 * v).toFixed(2)} 3.5 7.2)`); }
   el.classList.toggle('open', open);
 }
-const renderBarSoon = () => { barDirty = true; };
+// every output's Bar redraws (the others' flags wait in their state)
+const renderBarSoon = () => { barDirty = true; for (const o of OUTS) if (o !== OUT && o.bag) o.bag.barDirty = true; };
 
 function barGeometry() {
   const e = P.barEdge, v = e === 'left' || e === 'right', th = P.barThick;

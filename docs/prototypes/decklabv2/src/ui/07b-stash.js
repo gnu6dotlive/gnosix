@@ -14,6 +14,8 @@ function arm(key, at = S.hand.length) {
   // common (arming on one screen only goes through the sheet, J10).
   if (S.hand.includes(key)) return;
   S.hand.splice(clamp(at, 0, S.hand.length), 0, key);
+  // armed everywhere now: a local arming of the same card is redundant
+  for (const s of Object.keys(S.handLocal)) S.handLocal[s] = S.handLocal[s].filter(k => k !== key);
   notify(null, t('arm.armed'), armLabel(key), 'cards');
 }
 function armLocal(key) {
@@ -23,12 +25,15 @@ function armLocal(key) {
   S.handLocal[S.screen] = withLocalArm(list, key);
   notify(null, t('arm.armedHere'), armLabel(key), 'cards');
 }
+// Disarm acts in the scope the card is seen in here: a card armed on this
+// screen only leaves this screen (the others keep theirs); a common card
+// leaves the common hand.
 function disarm(key) {
-  const anywhere = S.hand.includes(key) || Object.values(S.handLocal).some(l => l.includes(key));
-  if (!anywhere) return;
-  S.hand = S.hand.filter(k => k !== key);
-  for (const s of Object.keys(S.handLocal)) S.handLocal[s] = S.handLocal[s].filter(k => k !== key);
-  delete S.armMode[key];
+  const local = handLocalList();
+  if (!S.hand.includes(key) && local.includes(key)) S.handLocal[S.screen] = local.filter(k => k !== key);
+  else if (S.hand.includes(key)) S.hand = S.hand.filter(k => k !== key);
+  else return;
+  if (!Object.keys(S.handLocal).some(s => isArmed(key, s)) && !S.hand.includes(key)) delete S.armMode[key];
   notify(null, t('arm.disarmed'), armLabel(key), 'arrow-down-to-arc');
 }
 // Reorder inside whichever list (common or this screen's local) holds the key.
@@ -38,6 +43,23 @@ function moveHandKey(key, dir) {
   if (i < 0) return;
   const j = clamp(i + dir, 0, list.length - 1);
   [list[i], list[j]] = [list[j], list[i]];
+}
+// Drag reorder: `at` indexes the hand as this screen sees it, without the
+// dragged card. A card keeps its scope: a common card moves among the common
+// ones, a local card among this screen's local ones.
+function placeHandKey(key, at) {
+  const common = S.hand.includes(key), local = handLocalList();
+  if (!common && !local.includes(key)) return false;
+  if (common) {
+    const rest = S.hand.filter(k => k !== key);
+    rest.splice(clamp(at, 0, rest.length), 0, key);
+    S.hand = rest;
+  } else {
+    const rest = local.filter(k => k !== key);
+    rest.splice(clamp(at - S.hand.length, 0, rest.length), 0, key);
+    S.handLocal[S.screen] = rest;
+  }
+  return true;
 }
 const armLabel = key => key.startsWith('joker:') ? macroName(key.slice(6)) : appName(APP[key]);
 function setArmMode(key, mode) { S.armMode[key] = mode; }
@@ -87,7 +109,7 @@ function drawFolded(id, ws, hint, opts = {}) {
   return id;
 }
 function foldedCardRect(id) {
-  const el = document.querySelector(`#deck [data-key="stash:${CSS.escape(id)}"]`);
+  const el = $(`#deck [data-key="stash:${CSS.escape(id)}"]`);
   if (el) return elRect(el);
   const L = lastFrame?.L, g = lastFrame?.g;
   if (L?.pocket) { const [x, y] = toScreen(g.F, (L.pocket.a + L.pocket.b) / 2, L.pocket.top / 2); return { x: x - 20, y: y - 12, w: 40, h: 24 }; }

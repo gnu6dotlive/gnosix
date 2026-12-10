@@ -208,7 +208,7 @@ function onKeyDown(ev) {
   const inField = ev.target.matches?.('input[type=search], input[type=text], input.mname, input.mono, select');
   const dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' }[ev.key];
   if (k.startsWith('surf:')) {
-    if (ev.key === 'Escape') { ev.preventDefault(); const slot = EXT.bar.inner.contains(document.querySelector(`[data-fk="${CSS.escape(k.slice(5))}"]`)) ? 'bar' : 'deck'; closeSurface(slot); setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); const slot = EXT.bar.inner.contains($(`[data-fk="${CSS.escape(k.slice(5))}"]`)) ? 'bar' : 'deck'; closeSurface(slot); setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null); return; }
     if (inField && dir !== 'd' && dir !== 'u') return;
     if (dir) { ev.preventDefault(); moveInSurface(dir); return; }
     if (ev.key === 'Enter') { ev.preventDefault(); activateFocused(); return; }

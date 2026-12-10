@@ -611,3 +611,47 @@ Comme dans Hyprland, `movefocus` parcourt les fenêtres côte à côte ; une fen
   - sur rien, ou avec Échap : elle se déplie à sa place exacte (instantané de la disposition).
 
 Vérification : `node --test` 91/91, `qa/run.cjs` 95/95 (anneau puis carte, Échap qui rend la place exacte, dépôt dans le jeu).
+
+### Tour 6 — J10 revu, deux sorties (étape 1)
+
+**Revue de J10 (cartes locales).** Deux défauts sont corrigés et un manque est comblé.
+- *Désarmer* agissait sur tous les écrans : une carte armée sur un écran disparaissait aussi de l'autre. Désarmer agit maintenant dans la portée où l'on voit la carte : une carte locale ne quitte que cet écran, une carte commune ne quitte que la main commune.
+- *Réordonner par glisser* ne faisait rien sur une carte locale, parce que le déplacement ne cherchait que dans la main commune. Chaque carte se déplace maintenant dans sa propre portée : une carte commune parmi les communes, une carte locale parmi les locales de cet écran. Armer une carte dans la main commune retire aussi ses copies locales, devenues redondantes.
+- *Le manque :* le labo n'avait qu'une sortie (`S.screen` toujours à `main`). On ne voyait donc jamais J10 à l'œuvre.
+
+**Deux sorties côte à côte (opérateur : « vraies sorties, par étapes », géométrie réglable).**
+
+*Étape 1, faite.* Chaque sortie est un moniteur au sens de Hyprland.
+- Ce qui est propre à chaque sortie : sa racine (une copie de `#screen`), sa taille, son espace actif (et son espace spécial), sa Bar, son Deck, ses panneaux, ses vols, le geste en cours et le focus clavier.
+- Ce qui est commun aux deux : les fenêtres, la main commune, la cache et les réglages.
+- J10 : les cartes locales sont rangées sous l'identifiant de la sortie, sans code de plus.
+- Le focus : le curseur fait passer le focus d'une sortie à l'autre, et le clavier va à la sortie focalisée.
+- Un espace n'est montré que sur une sortie. Super+n, un point de la Bar ou un focus qui suit une fenêtre vers l'espace qu'une autre sortie montre focalise cette sortie, comme le fait Hyprland par défaut. On n'obtient jamais deux vues du même espace.
+- Les notifications s'affichent sur la sortie focalisée.
+- La mémoire de disposition garde l'espace de chaque sortie.
+- Un nouveau moniteur reçoit le premier espace qu'aucune sortie ne montre, vide si possible.
+
+Réglages (inspecteur › Labo) :
+- « Second écran » : aucun, portrait 1080×1920 (par défaut), paysage 1920×1080 ou paysage 2560×1440 ;
+- son côté : à droite ou à gauche.
+
+Les deux sorties sont centrées l'une sur l'autre verticalement.
+
+Code : `src/ui/10b-outputs.js`. Le code qui dessine tourne sur une sortie à la fois : `useOutput(o)` charge l'état de cette sortie dans les globales de la page, et `$` cherche d'abord dans sa racine. Entre deux images et deux événements, la page reste posée sur la sortie focalisée.
+
+*Étape 2, à venir.* Glisser une carte ou une fenêtre d'une sortie à l'autre. Pour l'instant, un geste reste sur la sortie où il a commencé.
+
+Ouvert (à proposer) : distinguer à l'œil une carte locale d'une carte commune dans le Deck, et faire passer une carte armée de commune à locale, ou l'inverse, depuis sa fiche.
+
+Vérification : `node --test` 91/91, `qa/run.cjs` 106/106. Les nouvelles assertions couvrent :
+- désarmer sur un écran laisse la carte de l'autre ;
+- le réordonnancement par portée ;
+- une seconde sortie portrait sur son propre espace ;
+- le curseur qui focalise ;
+- une carte locale visible dans son seul Deck ;
+- la main commune visible sur les deux ;
+- Super+n vers l'espace de l'autre sortie, qui la focalise ;
+- le changement de forme ;
+- « aucun », qui laisse une seule sortie.
+
+La QA existante passe telle quelle avec la seconde sortie présente.

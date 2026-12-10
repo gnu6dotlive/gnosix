@@ -2338,6 +2338,8 @@ const D = {
   'p.pol_sheetMs': ['Délai de la fiche (ms)', 'Sheet delay (ms)'], 'p.pol_bar': ['Menus de la Bar', 'Bar menus'], 'p.pol_barMs': ['Grâce des menus (ms)', 'Menu grace (ms)'],
   'p.pol_tab': ['Étiquette de nom', 'Name tab'], 'p.asCloseOnLaunch': ['L’AppStack se ferme au lancement', 'The AppStack closes on launch'], 'p.closeOnGrab': ['Fermer les surfaces quand une carte est saisie', 'Close surfaces when a card is grabbed'], 'p.closeOnGrab.hint': ['Sauf celle de la carte saisie : elle se ferme quand le curseur en sort.', 'Except the grabbed card’s own surface: it closes when the pointer leaves it.'],
   'p.barEdge': ['Bord de la Bar', 'Bar edge'], 'p.barThick': ['Épaisseur de la Bar (px)', 'Bar thickness (px)'], 'p.frame': ['Épaisseur du cadre (px)', 'Frame thickness (px)'], 'p.rounding': ['Arrondi du cadre (px)', 'Frame rounding (px)'],
+  'p.screen2': ['Second écran', 'Second screen'], 'o.screen2.off': ['aucun', 'none'], 'o.screen2.portrait': ['portrait 1080×1920', 'portrait 1080×1920'], 'o.screen2.landscape': ['paysage 1920×1080', 'landscape 1920×1080'], 'o.screen2.qhd': ['paysage 2560×1440', 'landscape 2560×1440'],
+  'p.screen2Side': ['Côté du second écran', 'Second screen side'], 'o.screen2Side.right': ['à droite', 'on the right'], 'o.screen2Side.left': ['à gauche', 'on the left'],
   'p.lang': ['Langue', 'Language'], 'p.labMod': ['Super dans le labo', 'Super in the lab'], 'p.reduced': ['Mouvement réduit', 'Reduced motion'], 'p.guides': ['Guides de géométrie', 'Geometry guides'],
   'v.move': ['Déplace sa fenêtre', 'Moves its window'], 'v.new': ['Ouvre une nouvelle', 'Opens a new one'], 'v.tile': ['Tuile', 'Tile'], 'v.playing': ['Carte', 'Card'], 'v.tarot': ['Tarot', 'Tarot'],
   'v.row': ['Rangée', 'Row'], 'v.fan': ['Éventail', 'Fan'], 'v.ivory': ['Ivoire', 'Ivory'], 'v.dark': ['Sombre', 'Dark'], 'v.slide': ['Glisse', 'Slide'], 'v.fade': ['Fondu', 'Fade'], 'v.none': ['Aucune', 'None'],
@@ -2421,8 +2423,19 @@ const I18N_KEYS = Object.keys(D);
 // build.py after the pure modules, inside one block scope: they share their
 // top-level names on purpose, and none of them is an ES module.
 
-const W = 1920, H = 1080, GAP = 8, SEP = 1, LABEL_PAD = 12;
-const $ = s => document.querySelector(s);
+const GAP = 8, SEP = 1, LABEL_PAD = 12;
+// The outputs (monitors) of the lab, see 10b-outputs.js. The code that draws
+// runs on one output at a time (OUT): W and H are its size, and $ looks inside
+// its root first; a node outside every output (the inspector) is found too.
+let W = 1920, H = 1080;
+let OUT = null, FOCUSED = null;
+const OUTS = [];
+const $ = s => {
+  if (OUT) { if (OUT.root.matches(s)) return OUT.root; const e = OUT.root.querySelector(s); if (e) return e; }
+  const e = document.querySelector(s);
+  return e && !e.closest('[data-out]') ? e : null;
+};
+const $$ = s => [...(OUT ? OUT.root : document).querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ico = (n, sz, col = 'currentColor', sw = 2) =>
   `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n] || ICONS['app-window']}"/></svg>`;
@@ -2453,7 +2466,9 @@ const DEFAULTS = {
   pol_appstack: 'persist', pol_controls: 'persist', pol_settings: 'persist',
   pol_sheet: 'idle', pol_sheetMs: 3000, pol_tab: 'leave', pol_bar: 'leave', pol_barMs: 400,
   // lab
-  labMod: 'ALT', reduced: false, closeOnGrab: true, guides: false, graph: false,
+  labMod: 'ALT', reduced: false,
+  // a second output beside the first: off, or its form, and its side
+  screen2: 'portrait', screen2Side: 'right', closeOnGrab: true, guides: false, graph: false,
 };
 const PRESETS = [
   { id: 'current', p: {} },
@@ -2498,11 +2513,12 @@ function cardDims() {
 }
 
 /* ---------- the desktop's state ---------- */
+function newFocus() { return { keyboard: null, pointer: null, by: 'ptr', kbAt: null, lastHover: null }; }
 const S = {
   wm: null,
   hand: ['files', 'terminal', 'code', 'firefox', 'joker:macro.focus-mode'],   // armed cards (le jeu: la main)
   handLocal: {},       // screen → keys armed on that screen only (J10)
-  screen: 'main',      // the one simulated output of the lab
+  screen: 'main',      // the output being drawn: J10's local cards are keyed by it
   armMode: {},         // key → 'join' | 'launch' (decision J1; default join)
   modules: MODULE_CARDS.map(m => m.id),
   reg: defaultRegistry(),
@@ -2519,10 +2535,10 @@ const S = {
   controlsTab: 'binds',
   settingsTab: 'deck',
   recording: null,     // bind being recorded
-  focus: { keyboard: null, pointer: null, by: 'ptr', kbAt: null, lastHover: null },
+  focus: newFocus(),   // the keyboard focus of the output being drawn (one per output)
   termText: {},        // window id → typed text
 };
-let pointer = null;    // [x, y] on the 1920×1080 screen, or null
+let pointer = null;    // [x, y] on the output being drawn, or null when the cursor is elsewhere
 let scale = 1;
 
 
@@ -2638,10 +2654,16 @@ function winArea() {
   }
   return a;
 }
-const winAnim = new Map();   // id → { x, y, w, h, a, s: Spring, el, closing }
-const wsOff = {};            // workspace → Spring (slide offset, in screens: -1…1)
-const wsFade = {};           // workspace → Spring (opacity, for the fade animation)
-for (let i = 1; i <= WS_COUNT; i++) { wsOff[i] = new Spring(0); wsFade[i] = new Spring(i === 1 ? 1 : 0); }
+// (one set per output: 10b-outputs.js swaps them)
+let winAnim = new Map();     // id → { x, y, w, h, a, s: Spring, el, closing }
+let wsOff = {};              // workspace → Spring (slide offset, in screens: -1…1)
+let wsFade = {};             // workspace → Spring (opacity, for the fade animation)
+function wsSprings(active) {
+  const off = {}, fade = {};
+  for (let i = 1; i <= WS_COUNT; i++) { off[i] = new Spring(0); fade[i] = new Spring(i === active ? 1 : 0); }
+  return [off, fade];
+}
+[wsOff, wsFade] = wsSprings(1);
 let specialFade = new Spring(0);
 let lastActiveWs = 1;
 
@@ -2919,13 +2941,14 @@ function stashItems(st) {
 const itemLabel = it => it.kind === 'app' ? appName(APP[it.app]) : it.kind === 'joker' ? macroName(it.id)
   : it.kind === 'module' ? t('mod.' + it.mod) : it.kind === 'folded' ? (S.wm.windows[it.win]?.title || appName(APP[it.app])) : '';
 
-const dk = {
+const newDk = () => ({
   amt: new Spring(0), hide: new Spring(0), pu: 0, us: new Map(),
   em: new Map(),        // key → Spring: a card emerging from (1) or sinking into (0) the material
   lift: new Map(),      // key → Spring: a folded card drawn half out of its pocket
   modSpread: new Spring(0), stashSpread: new Spring(0),
   dom: new Map(), leaving: [], booted: false, hoverKey: null,
-};
+});
+let dk = newDk();   // one per output
 
 // Apply the gesture to the list: a token, a gap, or nothing (decision Q6a).
 function itemsWithGesture(items) {
@@ -3279,7 +3302,7 @@ class Ext {
     this.el.appendChild(this.inner);
   }
 }
-const EXT = {};
+let EXT = {};   // slot → surface, one set per output
 const PANELS = ['appstack', 'controls', 'settings'];
 const BAR_KINDS = ['session', 'clock', 'tray', 'status', 'notifs', 'osd', 'workspaces'];
 function surfaceOpen(kind) { return Object.values(EXT).some(e => e.kind === kind); }
@@ -3383,7 +3406,7 @@ function risePhase(e) {
 function closeSurface(slot) {
   const e = EXT[slot];
   if (!e.kind) return;
-  if (S.focus.keyboard?.startsWith('surf:') && e.inner.contains(document.querySelector(`[data-fk="${CSS.escape(S.focus.keyboard.slice(5))}"]`))) {
+  if (S.focus.keyboard?.startsWith('surf:') && e.inner.contains($(`[data-fk="${CSS.escape(S.focus.keyboard.slice(5))}"]`))) {
     setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null);
   }
   e.closing = e.kind; e.kind = null; e.ext.t = 0;
@@ -4082,19 +4105,20 @@ const LOGO = `<svg class="gx" viewBox="0 0 24 24" width="22" height="22" aria-hi
   <path d="M12 12 L20.5 7.2 L20.5 16.8 L12 21.5Z" fill="#141416"/>
   <path d="M13.7 14.37 L15.23 14.93 L13.7 17.2 M16.08 16.16 L18.37 14.86" fill="none" stroke="#f4f2f7" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
   <path data-lid d="M12 2.5 L20.5 7.2 L12 12 L3.5 7.2Z" fill="#ff9a4a"/></g></svg>`;
-const logoS = new Spring(0);
+let logoS = new Spring(0);   // one per output
 function logoFrame(dt) {
   const open = EXT.bar.kind === 'session' && EXT.bar.anchorSel !== '[data-power]';
   logoS.t = open ? 1 : 0;
   logoS.step(dt, 900, .62, P.reduced);
-  const el = document.querySelector('#bar [data-logo] svg');
+  const el = $('#bar [data-logo] svg');
   if (!el) return;
   const v = P.logoAnim === 'none' ? 0 : logoS.v, cube = el.querySelector('[data-cube]'), lid = el.querySelector('[data-lid]');
   if (P.logoAnim === 'spin') { cube.setAttribute('transform', `rotate(${(v * 60).toFixed(2)} 12 12)`); lid.removeAttribute('transform'); }
   else { cube.removeAttribute('transform'); lid.setAttribute('transform', `translate(${(-1.2 * v).toFixed(2)} ${(-3.4 * v).toFixed(2)}) rotate(${(-14 * v).toFixed(2)} 3.5 7.2)`); }
   el.classList.toggle('open', open);
 }
-const renderBarSoon = () => { barDirty = true; };
+// every output's Bar redraws (the others' flags wait in their state)
+const renderBarSoon = () => { barDirty = true; for (const o of OUTS) if (o !== OUT && o.bag) o.bag.barDirty = true; };
 
 function barGeometry() {
   const e = P.barEdge, v = e === 'left' || e === 'right', th = P.barThick;
@@ -4404,7 +4428,7 @@ function setKeyboard(node) {
     const id = node.slice(4);
     if (S.wm.windows[id] && S.wm.focus !== id) focusWindow(S.wm, id);
   }
-  const el = node && node.startsWith('surf:') ? document.querySelector(`[data-fk="${CSS.escape(node.slice(5))}"]`) : null;
+  const el = node && node.startsWith('surf:') ? $(`[data-fk="${CSS.escape(node.slice(5))}"]`) : null;
   if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) el.focus({ preventScroll: true });
   else if (document.activeElement && document.activeElement !== document.body && $('#screen').contains(document.activeElement)) document.activeElement.blur();
   markKeyboard();
@@ -4412,11 +4436,11 @@ function setKeyboard(node) {
 }
 function markKeyboard() {
   const k = S.focus.keyboard;
-  document.querySelectorAll('#screen .kfocus').forEach(e => { if (!e.classList.contains('card')) e.classList.remove('kfocus'); });
+  $$('#screen .kfocus').forEach(e => { if (!e.classList.contains('card')) e.classList.remove('kfocus'); });
   if (!k || !P.shellRing) return;
   const fk = k.startsWith('surf:') ? k.slice(5) : k.startsWith('bar:') ? k : null;
   if (!fk) return;
-  const el = document.querySelector(`#screen [data-fk="${CSS.escape(fk)}"]`) || (k.startsWith('bar:ws:') ? document.querySelector(`#bar [data-ws="${k.slice(7)}"]`) : null);
+  const el = $(`#screen [data-fk="${CSS.escape(fk)}"]`) || (k.startsWith('bar:ws:') ? $(`#bar [data-ws="${k.slice(7)}"]`) : null);
   if (el) { el.classList.add('kfocus'); if (k.startsWith('surf:') && S.focus.by !== 'ptr') el.scrollIntoView?.({ block: 'nearest' }); }
 }
 const elRect = el => { const sr = $('#screen').getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: (r.left - sr.left) / scale, y: (r.top - sr.top) / scale, w: r.width / scale, h: r.height / scale }; };
@@ -4429,8 +4453,8 @@ function focusNodes() {
     if (w && (w.ws === currentWs(S.wm))) nodes.push({ id: 'win:' + id, kind: 'window', rect: r });
   }
   if (P.shellInGraph) {
-    document.querySelectorAll('#bar [data-fk]').forEach(el => { if (el.dataset.fk !== 'bar:workspaces') nodes.push({ id: el.dataset.fk, kind: 'bar', rect: elRect(el) }); });
-    document.querySelectorAll('#bar [data-ws]').forEach(el => nodes.push({ id: 'bar:ws:' + el.dataset.ws, kind: 'bar', rect: elRect(el) }));
+    $$('#bar [data-fk]').forEach(el => { if (el.dataset.fk !== 'bar:workspaces') nodes.push({ id: el.dataset.fk, kind: 'bar', rect: elRect(el) }); });
+    $$('#bar [data-ws]').forEach(el => nodes.push({ id: 'bar:ws:' + el.dataset.ws, kind: 'bar', rect: elRect(el) }));
     const L = lastFrame?.L, g = lastFrame?.g;
     if (L) for (const c of L.cards) {
       if (c.it.kind === 'sep' || c.it.kind === 'gap' || c.it.kind === 'token') continue;
@@ -4487,7 +4511,7 @@ function activateFocused() {
   const k = S.focus.keyboard;
   if (!k) return;
   if (k.startsWith('surf:') || (k.startsWith('bar:') && !k.startsWith('bar:ws:'))) {
-    const el = document.querySelector(`#screen [data-fk="${CSS.escape(k.startsWith('surf:') ? k.slice(5) : k)}"]`);
+    const el = $(`#screen [data-fk="${CSS.escape(k.startsWith('surf:') ? k.slice(5) : k)}"]`);
     if (!el) return;
     if (el.dataset.as) { const key = el.dataset.as; activateCardItem(key.startsWith('joker:') ? { key, kind: 'joker', id: key.slice(6) } : { key, kind: 'app', app: key }, 'appstack'); return; }
     el.click();
@@ -4535,8 +4559,9 @@ function joinOrLaunch(app, shift = false) {
 /* ---------- the card gesture: hold, grab, drop & execute ---------- */
 
 let gesture = null;
-const held = { x: new Spring(0), y: new Spring(0), rot: new Spring(0), sc: new Spring(1), shown: false };
-const prev = { x: new Spring(0), y: new Spring(0), w: new Spring(0), h: new Spring(0), a: new Spring(0) };
+const newHeld = () => ({ x: new Spring(0), y: new Spring(0), rot: new Spring(0), sc: new Spring(1), shown: false });
+const newPrev = () => ({ x: new Spring(0), y: new Spring(0), w: new Spring(0), h: new Spring(0), a: new Spring(0) });
+let held = newHeld(), prev = newPrev();   // one each per output
 
 function cardPrefs() {
   return { ...CARD_PREFS, holdMs: P.holdMs, slop: P.slop, breakout: P.breakout, discardDwellMs: P.discardDwellMs };
@@ -4571,7 +4596,7 @@ function targetAt(x, y) {
   if (d.kind && d.rect && contains(inflate(d.rect, 10), x, y)) return { kind: 'discard' };
   const p = EXT.deck;
   if (p.kind && p.rect && contains(p.rect, x, y)) return p.kind === 'appstack' ? { kind: 'appstack' } : null;
-  for (const el of document.querySelectorAll('#bar [data-ws]')) {
+  for (const el of $$('#bar [data-ws]')) {
     const r = inflate(elRect(el), 6);
     if (contains(r, x, y)) return info.kind === 'module' ? null : { kind: 'workspace', ws: el.dataset.ws === 'special' ? SPECIAL : +el.dataset.ws };
   }
@@ -4714,18 +4739,18 @@ function finishGesture(done) {
  
   rerenderKind('appstack');
 }
-function wsDotRect(ws) { const el = document.querySelector(`#bar [data-ws="${ws === SPECIAL ? 'special' : ws}"]`); return el ? elRect(el) : { x: 0, y: 0, w: 10, h: 10 }; }
+function wsDotRect(ws) { const el = $(`#bar [data-ws="${ws === SPECIAL ? 'special' : ws}"]`); return el ? elRect(el) : { x: 0, y: 0, w: 10, h: 10 }; }
 
 // Reorder inside the card's own pile: the hand, the modules, or the stash.
 function applyDeckMove(src, tgt) {
   if (!tgt || tgt.kind !== 'deck') return;
   const key = src.key;
   if (tgt.group === 'stash') { if (src.item.win) reorderStash(S.wm, src.item.win, tgt.index); return; }
-  const name = tgt.group === 'modules' ? 'modules' : 'hand';
-  if (!S[name].includes(key)) return;
-  const list = S[name].filter(k => k !== key);
+  if (tgt.group !== 'modules') { placeHandKey(key, tgt.index); return; }
+  if (!S.modules.includes(key)) return;
+  const list = S.modules.filter(k => k !== key);
   list.splice(clamp(tgt.index, 0, list.length), 0, key);
-  S[name] = list;
+  S.modules = list;
 }
 
 /* ---------- flights: through the motion contracts (07c-motion) ---------- */
@@ -4822,7 +4847,7 @@ function keyboardGrab(it, pile) {
   const f = lastFrame;
   let el = null;
   if (pile === 'deck') el = $(`#deck [data-key="${CSS.escape(it.key)}"]`);
-  else el = document.querySelector(`[data-as="${CSS.escape(it.key)}"] .card`);
+  else el = $(`[data-as="${CSS.escape(it.key)}"] .card`);
   const r = el ? elRect(el) : { x: W / 2, y: H / 2, w: 0, h: 0 };
   gesture = press({ pile, key: it.key, item: it, el }, r.x + r.w / 2, r.y + r.h / 2, now());
   gesture = { ...gesture, phase: 'grabbed', keyboard: true, grabDx: 0, grabDy: 0, shift: false };
@@ -4888,6 +4913,8 @@ function arm(key, at = S.hand.length) {
   // common (arming on one screen only goes through the sheet, J10).
   if (S.hand.includes(key)) return;
   S.hand.splice(clamp(at, 0, S.hand.length), 0, key);
+  // armed everywhere now: a local arming of the same card is redundant
+  for (const s of Object.keys(S.handLocal)) S.handLocal[s] = S.handLocal[s].filter(k => k !== key);
   notify(null, t('arm.armed'), armLabel(key), 'cards');
 }
 function armLocal(key) {
@@ -4897,12 +4924,15 @@ function armLocal(key) {
   S.handLocal[S.screen] = withLocalArm(list, key);
   notify(null, t('arm.armedHere'), armLabel(key), 'cards');
 }
+// Disarm acts in the scope the card is seen in here: a card armed on this
+// screen only leaves this screen (the others keep theirs); a common card
+// leaves the common hand.
 function disarm(key) {
-  const anywhere = S.hand.includes(key) || Object.values(S.handLocal).some(l => l.includes(key));
-  if (!anywhere) return;
-  S.hand = S.hand.filter(k => k !== key);
-  for (const s of Object.keys(S.handLocal)) S.handLocal[s] = S.handLocal[s].filter(k => k !== key);
-  delete S.armMode[key];
+  const local = handLocalList();
+  if (!S.hand.includes(key) && local.includes(key)) S.handLocal[S.screen] = local.filter(k => k !== key);
+  else if (S.hand.includes(key)) S.hand = S.hand.filter(k => k !== key);
+  else return;
+  if (!Object.keys(S.handLocal).some(s => isArmed(key, s)) && !S.hand.includes(key)) delete S.armMode[key];
   notify(null, t('arm.disarmed'), armLabel(key), 'arrow-down-to-arc');
 }
 // Reorder inside whichever list (common or this screen's local) holds the key.
@@ -4912,6 +4942,23 @@ function moveHandKey(key, dir) {
   if (i < 0) return;
   const j = clamp(i + dir, 0, list.length - 1);
   [list[i], list[j]] = [list[j], list[i]];
+}
+// Drag reorder: `at` indexes the hand as this screen sees it, without the
+// dragged card. A card keeps its scope: a common card moves among the common
+// ones, a local card among this screen's local ones.
+function placeHandKey(key, at) {
+  const common = S.hand.includes(key), local = handLocalList();
+  if (!common && !local.includes(key)) return false;
+  if (common) {
+    const rest = S.hand.filter(k => k !== key);
+    rest.splice(clamp(at, 0, rest.length), 0, key);
+    S.hand = rest;
+  } else {
+    const rest = local.filter(k => k !== key);
+    rest.splice(clamp(at - S.hand.length, 0, rest.length), 0, key);
+    S.handLocal[S.screen] = rest;
+  }
+  return true;
 }
 const armLabel = key => key.startsWith('joker:') ? macroName(key.slice(6)) : appName(APP[key]);
 function setArmMode(key, mode) { S.armMode[key] = mode; }
@@ -4961,7 +5008,7 @@ function drawFolded(id, ws, hint, opts = {}) {
   return id;
 }
 function foldedCardRect(id) {
-  const el = document.querySelector(`#deck [data-key="stash:${CSS.escape(id)}"]`);
+  const el = $(`#deck [data-key="stash:${CSS.escape(id)}"]`);
   if (el) return elRect(el);
   const L = lastFrame?.L, g = lastFrame?.g;
   if (L?.pocket) { const [x, y] = toScreen(g.F, (L.pocket.a + L.pocket.b) / 2, L.pocket.top / 2); return { x: x - 20, y: y - 12, w: 40, h: 24 }; }
@@ -5367,7 +5414,7 @@ function onKeyDown(ev) {
   const inField = ev.target.matches?.('input[type=search], input[type=text], input.mname, input.mono, select');
   const dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' }[ev.key];
   if (k.startsWith('surf:')) {
-    if (ev.key === 'Escape') { ev.preventDefault(); const slot = EXT.bar.inner.contains(document.querySelector(`[data-fk="${CSS.escape(k.slice(5))}"]`)) ? 'bar' : 'deck'; closeSurface(slot); setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); const slot = EXT.bar.inner.contains($(`[data-fk="${CSS.escape(k.slice(5))}"]`)) ? 'bar' : 'deck'; closeSurface(slot); setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null); return; }
     if (inField && dir !== 'd' && dir !== 'u') return;
     if (dir) { ev.preventDefault(); moveInSurface(dir); return; }
     if (ev.key === 'Enter') { ev.preventDefault(); activateFocused(); return; }
@@ -5437,16 +5484,25 @@ function discardCentre(g, L) {
   return L.start - P.shoulder - 26 - w;
 }
 
+// One frame: every output draws in turn, then what is one for all.
 function frame() {
   const t0 = now(), dt = Math.min(.1, (t0 - lastT) / 1000);
   lastT = t0;
+  syncOutputs();
+  for (const o of OUTS) { useOutput(o); frameOutput(t0, dt); }
+  useOutput(FOCUSED);
+  // layout memory: persist a changed arrangement at most twice a second
+  if (t0 - lastLayoutSave > 500) { lastLayoutSave = t0; layoutMemoryTick(); }
+  checksFrame(t0);
+  requestAnimationFrame(frame);
+}
+
+function frameOutput(t0, dt) {
   const g = frameGeo(), k = 260 * P.tempo * P.tempo;
   windowsFrame(dt);
   renderBar();
   logoFrame(dt);
   gestureTick();
-  // layout memory: persist a changed arrangement at most twice a second
-  if (t0 - lastLayoutSave > 500) { lastLayoutSave = t0; layoutMemoryTick(); }
 
   // hover over the Deck: wave, name tab, hiding
   let h = null;
@@ -5475,7 +5531,7 @@ function frame() {
   const inRect = r => pointer && r && contains(r, pointer[0], pointer[1]);
   const deckHover = !!(h && (h.over || h.block)) || inRect(EXT.deck.rect);
   policyFrame('deck', EXT.deck.kind === 'tab' ? !!(h && h.over && h.item && h.item.key === EXT.deck.item.key) : deckHover);
-  const anchorEl = EXT.bar.anchorSel ? document.querySelector('#bar ' + EXT.bar.anchorSel) : null;
+  const anchorEl = EXT.bar.anchorSel ? $('#bar ' + EXT.bar.anchorSel) : null;
   if (anchorEl && EXT.bar.kind) EXT.bar.anchor = barAnchor(anchorEl);
   policyFrame('bar', inRect(EXT.bar.rect) || (anchorEl && inRect(inflate(elRect(anchorEl), 4))));
 
@@ -5533,11 +5589,10 @@ function frame() {
   heldFrame(dt);
   winHoldTick();
   motionFrame();
-  renderToasts();
+  // notifications show on the focused output
+  if (OUT === FOCUSED) renderToasts(); else if ($('#toasts').firstChild) $('#toasts').replaceChildren();
   guidesFrame(g, L, prof);
-  if (Math.floor(t0 / 250) !== Math.floor((t0 - dt * 1000) / 250)) readout(g, L);
-  checksFrame(t0);
-  requestAnimationFrame(frame);
+  if (OUT === FOCUSED && Math.floor(t0 / 250) !== Math.floor((t0 - dt * 1000) / 250)) readout(g, L);
 }
 
 function guidesFrame(g, L, prof) {
@@ -5593,7 +5648,7 @@ function guidesFrame(g, L, prof) {
 
 function readout(g, L) {
   const ins = g.ins, k = S.focus.keyboard || '—';
-  $('#readout').textContent = `reserved [${ins.left},${ins.top},${ins.right},${ins.bottom}] · ${P.layout} · ws ${S.wm.special ? 'S' : S.wm.active} · ${t('ro.kb')} ${k} · ${t('ro.gesture')} ${gesture ? gesture.phase : '—'}`;
+  $('#readout').textContent = `reserved [${ins.left},${ins.top},${ins.right},${ins.bottom}] · ${P.layout} · ${OUTS.length > 1 ? OUT.id + ' ' : ''}ws ${S.wm.special ? 'S' : S.wm.active} · ${t('ro.kb')} ${k} · ${t('ro.gesture')} ${gesture ? gesture.phase : '—'}`;
 }
 
 
@@ -5612,10 +5667,10 @@ function recordLanding(via, preview, id, ws) {
 function keyboardNodeExists(k) {
   if (!k) return true;
   if (k.startsWith('win:')) return !!S.wm.windows[k.slice(4)];
-  if (k.startsWith('surf:')) return !!document.querySelector(`#screen [data-fk="${CSS.escape(k.slice(5))}"]`);
+  if (k.startsWith('surf:')) return !!$(`#screen [data-fk="${CSS.escape(k.slice(5))}"]`);
   if (k.startsWith('deck:')) return !!lastFrame?.L.items.find(i => i.key === k.slice(5));
-  if (k.startsWith('bar:ws:')) return !!document.querySelector(`#bar [data-ws="${k.slice(7)}"]`);
-  if (k.startsWith('bar:')) return !!document.querySelector(`#bar [data-fk="${CSS.escape(k)}"]`);
+  if (k.startsWith('bar:ws:')) return !!$(`#bar [data-ws="${k.slice(7)}"]`);
+  if (k.startsWith('bar:')) return !!$(`#bar [data-fk="${CSS.escape(k)}"]`);
   return false;
 }
 
@@ -5634,9 +5689,10 @@ function runChecks() {
   // 2. Hyprland's invariants: tiles, groups, floating, focus
   const errs = checkInvariants(S.wm, winArea());
   add('wm', !errs.length, errs.length ? errs.slice(0, 2).join(' · ') : t('chk.wmOk', { n: Object.keys(S.wm.windows).length }));
-  // 3. the focused window is visible where we are
+  // 3. the focused window is visible on an output (the cursor may rest on another)
   const fw = S.wm.focus ? S.wm.windows[S.wm.focus] : null;
-  const visible = fw ? (fw.ws === currentWs(S.wm) || fw.pinned) && (!fw.group || S.wm.groups[fw.group].members[S.wm.groups[fw.group].active] === fw.id) : true;
+  const shownOn = o => (o === OUT ? currentWs(S.wm) : o.ws.special ? SPECIAL : o.ws.active);
+  const visible = fw ? (OUTS.some(o => shownOn(o) === fw.ws) || fw.pinned) && (!fw.group || S.wm.groups[fw.group].members[S.wm.groups[fw.group].active] === fw.id) : true;
   add('focusVisible', visible, fw ? `${fw.id} · ${fw.app}` : t('chk.noFocus'));
   // 4. the keyboard sits on something that exists
   add('keyboardNode', keyboardNodeExists(S.focus.keyboard), `${S.focus.keyboard || '—'} · ${t('chk.by.' + (S.focus.by || 'ptr'))}`);
@@ -5715,7 +5771,7 @@ const SCHEMA = [
     ['pol_tab', 'select', ['leave', 'persist']], ['asCloseOnLaunch', 'toggle'],
   ]],
   ['frame', [['barEdge', 'select', ['left', 'top', 'right', 'bottom']], ['barThick', 'range', 32, 64, 1], ['frame', 'range', 0, 24, 1], ['rounding', 'range', 0, 48, 1], ['cornerSnap', 'toggle'], ['cornerSnapPx', 'range', 0, 120, 2], ['logoAnim', 'select', ['lid', 'spin', 'none']]]],
-  ['lab', [['lang', 'select', ['fr', 'en']], ['labMod', 'select', ['ALT', 'CTRL+ALT', 'LATCH']], ['reduced', 'toggle'], ['guides', 'toggle']]],
+  ['lab', [['screen2', 'select', ['off', 'portrait', 'landscape', 'qhd']], ['screen2Side', 'select', ['right', 'left']], ['lang', 'select', ['fr', 'en']], ['labMod', 'select', ['ALT', 'CTRL+ALT', 'LATCH']], ['reduced', 'toggle'], ['guides', 'toggle']]],
 ];
 DEFAULTS.asCloseOnLaunch = true;
 if (P.asCloseOnLaunch === undefined) P.asCloseOnLaunch = true;
@@ -5801,11 +5857,200 @@ function renderStatic() {
   $('#help').innerHTML = t('ui.help');
 }
 
+// Every output at one scale, placed as the monitors are placed.
 function fit() {
-  const st = $('#stage'), r = st.getBoundingClientRect();
-  scale = Math.min((r.width - 32) / W, (r.height - 32) / H);
-  $('#holder').style.width = W * scale + 'px'; $('#holder').style.height = H * scale + 'px';
-  $('#screen').style.transform = `scale(${scale})`;
+  if (!OUTS.length) return;
+  const st = $('#stage'), r = st.getBoundingClientRect(), box = outputsBox();
+  scale = Math.min((r.width - 32) / box.w, (r.height - 32) / box.h);
+  $('#holder').style.width = box.w * scale + 'px'; $('#holder').style.height = box.h * scale + 'px';
+  for (const o of OUTS) {
+    o.root.style.transform = `scale(${scale})`;
+    o.root.style.left = (o.x - box.x) * scale + 'px'; o.root.style.top = (o.y - box.y) * scale + 'px';
+  }
+}
+
+
+/* ===== ui/10b-outputs.js ===== */
+/* ---------- outputs: the lab's monitors ----------
+   Each output is a monitor of its own, as in Hyprland: its root (a copy of
+   #screen), its size, its active workspace, and everything the page draws on
+   it — the Bar, the Deck, the surfaces, the flights, the gesture under way,
+   the keyboard focus. The windows, the common hand, the stash and the
+   settings are one for all; J10's local cards are keyed by the output's id.
+
+   The code that draws runs on one output at a time: useOutput(o) puts that
+   output's state into the page's globals (and $ looks inside its root). The
+   page rests on the focused output between frames and events. */
+
+const SCREEN2 = { portrait: [1080, 1920], landscape: [1920, 1080], qhd: [2560, 1440] };
+const OUT_GAP = 48;          // between two outputs on the stage, in screen pixels
+let pristine = null;         // a clean copy of #screen, taken before the first draw
+let outputsSig = '';
+let savedOuts = null;        // the outputs' workspaces from the layout memory
+
+// Hyprland gives a new monitor the first workspace no one shows, an empty one if it can.
+function freeWs() {
+  const shown = new Set(OUTS.map(shownWs));
+  const used = new Set(Object.values(S.wm.windows).map(w => w.ws));
+  for (let n = 1; n <= WS_COUNT; n++) if (!shown.has(n) && !used.has(n)) return n;
+  for (let n = 1; n <= WS_COUNT; n++) if (!shown.has(n)) return n;
+  return WS_COUNT;
+}
+// What the layout memory keeps of the outputs: the workspace each one shows.
+function outputsMemory() {
+  return Object.fromEntries(OUTS.map(o => [o.id, o === OUT ? { active: S.wm.active, previous: S.wm.previous, special: S.wm.special } : { ...o.ws }]));
+}
+
+function bagOf() {
+  return { pointer, winAnim, wsOff, wsFade, specialFade, lastActiveWs, drawnRects, deckSig, lastFrame, clipStr, drag, gesture, grabExitSlot, held, prev, winHeld, motionFlights, motionLoose, barSig, barDirty, logoS, EXT, dk, W, H, focus: S.focus };
+}
+function loadBag(b) {
+  ({ pointer, winAnim, wsOff, wsFade, specialFade, lastActiveWs, drawnRects, deckSig, lastFrame, clipStr, drag, gesture, grabExitSlot, held, prev, winHeld, motionFlights, motionLoose, barSig, barDirty, logoS, EXT, dk, W, H } = b);
+  S.focus = b.focus;
+}
+function freshBag(w, h, active) {
+  const [off, fade] = wsSprings(active);
+  return { pointer: null, winAnim: new Map(), wsOff: off, wsFade: fade, specialFade: new Spring(0), lastActiveWs: active, drawnRects: {}, deckSig: '', lastFrame: null, clipStr: '', drag: null, gesture: null, grabExitSlot: null, held: newHeld(), prev: newPrev(), winHeld: null, motionFlights: new Map(), motionLoose: [], barSig: '', barDirty: true, logoS: new Spring(0), EXT: {}, dk: newDk(), W: w, H: h, focus: newFocus() };
+}
+
+// Its workspace state lives in the WM while it is drawn, in o.ws otherwise.
+function useOutput(o) {
+  if (!o || o === OUT) return;
+  if (OUT) {
+    OUT.bag = bagOf();
+    if (S.wm) OUT.ws = { active: S.wm.active, previous: S.wm.previous, special: S.wm.special };
+  }
+  OUT = o;
+  loadBag(o.bag);
+  if (S.wm && o.ws) { S.wm.active = o.ws.active; S.wm.previous = o.ws.previous; S.wm.special = o.ws.special; }
+  S.screen = o.id;
+}
+function withOutput(o, fn) {
+  const back = OUT;
+  useOutput(o);
+  try { return fn(); } finally { useOutput(back); }
+}
+const outputById = id => OUTS.find(o => o.id === id);
+// The workspace each output shows, the one being drawn included.
+const shownWs = o => (o === OUT ? S.wm.active : o.ws.active);
+
+// Hyprland: a workspace is shown on one monitor. An action that brought the
+// output onto a workspace another output shows (a Bar dot, Super+n, a focus
+// that followed a window) goes back, and the focus goes to that other output.
+function reconcileOutputs() {
+  if (!S.wm || OUTS.length < 2) return;
+  const other = OUTS.find(o => o !== OUT && o.ws.active === S.wm.active);
+  if (!other) return;
+  const used = new Set(OUTS.filter(o => o !== OUT).map(o => o.ws.active));
+  let back = S.wm.previous;
+  if (used.has(back) || back === S.wm.active) { back = 1; while (used.has(back) && back < WS_COUNT) back++; }
+  S.wm.active = back;
+  focusOutput(other);
+}
+function focusOutput(o) {
+  if (!o || o === FOCUSED) return;
+  // the cursor left the old one
+  withOutput(FOCUSED, () => { pointer = null; });
+  FOCUSED = o;
+  useOutput(o);
+  renderBarSoon();
+}
+
+/* ---------- the outputs' roots and their place on the stage ---------- */
+
+function makeOutput(id, root, w, h, active) {
+  root.dataset.out = id;
+  root.style.width = w + 'px'; root.style.height = h + 'px';
+  for (const svg of root.querySelectorAll('#edge, #guides')) { svg.setAttribute('width', w); svg.setAttribute('height', h); }
+  const o = { id, root, w, h, x: 0, y: 0, bag: freshBag(w, h, active), ws: { active, previous: active, special: false } };
+  OUTS.push(o);
+  withOutput(o, () => {
+    for (const slot of ['deck', 'discard', 'bar']) { EXT[slot] = new Ext(slot); $('#surfaces').appendChild(EXT[slot].el); }
+  });
+  bindOutput(o);
+  return o;
+}
+
+// The first output is the page's #screen; the second is made from the pristine copy.
+// (the second one is added once the windows exist: syncOutputs)
+function initOutputs() {
+  const root = $('#screen');
+  pristine = root.cloneNode(true);
+  const main = makeOutput('main', root, 1920, 1080, 1);
+  FOCUSED = main;
+  useOutput(main);
+}
+
+// P.screen2 / P.screen2Side changed (a setting, a preset, a reset): rebuild the second output.
+function syncOutputs(force = false) {
+  const sig = `${P.screen2}|${P.screen2Side}`;
+  if (sig === outputsSig && !force) return;
+  outputsSig = sig;
+  const main = OUTS[0];
+  let side = OUTS[1];
+  const dims = SCREEN2[P.screen2];
+  if (side && (!dims || side.w !== dims[0] || side.h !== dims[1])) {
+    if (FOCUSED === side) focusOutput(main);
+    useOutput(main);
+    side.root.remove();
+    OUTS.splice(1);
+    side = null;
+  }
+  if (!side && dims) {
+    const saved = savedOuts && savedOuts.side;
+    const ws = saved && saved.active !== shownWs(main) ? saved.active : freeWs();
+    const root = pristine.cloneNode(true);
+    $('#holder').appendChild(root);
+    makeOutput('side', root, dims[0], dims[1], ws);
+  }
+  placeOutputs();
+  fit();
+  renderBarSoon();
+}
+
+function placeOutputs() {
+  const [main, side] = OUTS;
+  main.x = 0; main.y = 0;
+  if (side) {
+    side.x = P.screen2Side === 'left' ? -(side.w + OUT_GAP) : main.w + OUT_GAP;
+    side.y = Math.round((main.h - side.h) / 2);   // centres level
+  }
+}
+function outputsBox() {
+  const x0 = Math.min(...OUTS.map(o => o.x)), y0 = Math.min(...OUTS.map(o => o.y));
+  const x1 = Math.max(...OUTS.map(o => o.x + o.w)), y1 = Math.max(...OUTS.map(o => o.y + o.h));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+// The output under a point of the page (client coordinates).
+function outputAt(cx, cy) {
+  return OUTS.find(o => { const r = o.root.getBoundingClientRect(); return cx >= r.left && cx < r.right && cy >= r.top && cy < r.bottom; }) || null;
+}
+
+/* ---------- input: each event runs on its output ---------- */
+
+// Run a handler on an output, then settle: one workspace per output, and the
+// page back on the focused output.
+function onOutput(o, fn) {
+  useOutput(o);
+  try { fn(); } finally { reconcileOutputs(); useOutput(FOCUSED); }
+}
+function bindOutput(o) {
+  const root = o.root;
+  root.addEventListener('pointerdown', ev => { if (o !== FOCUSED && !busy()) focusOutput(o); onOutput(FOCUSED, () => onPointerDown(ev)); });
+  // the click that follows a press spent on closing a menu does nothing more (J5)
+  root.addEventListener('click', ev => { if (now() < swallowClickUntil) { ev.stopPropagation(); ev.preventDefault(); swallowClickUntil = 0; } }, true);
+  root.addEventListener('pointerleave', () => withOutput(o, () => { if (!gesture && !drag) pointer = null; }));
+  root.addEventListener('contextmenu', ev => { ev.preventDefault(); onOutput(o, () => { if (drag && drag.kind === 'win-move') cancelWinDrag(); }); });
+}
+// A gesture or a window drag holds the pointer on its output until it ends.
+const busy = () => !!(gesture || drag);
+function onWindowPointerMove(ev) {
+  if (!busy()) {
+    const o = outputAt(ev.clientX, ev.clientY);
+    if (o && o !== FOCUSED) focusOutput(o);
+  }
+  onOutput(FOCUSED, () => onPointerMove(ev));
 }
 
 
@@ -5844,24 +6089,28 @@ function restoreLayoutMemory() {
   try {
     const raw = localStorage.getItem(LAYOUT_KEY);
     if (!raw) return false;
-    return importLayout(S.wm, JSON.parse(raw));
+    const data = JSON.parse(raw);
+    savedOuts = data.outs || null;
+    if (savedOuts && savedOuts.main) Object.assign(data, { active: savedOuts.main.active, previous: savedOuts.main.previous, special: savedOuts.main.special });
+    return importLayout(S.wm, data);
   } catch (e) { return false; }
 }
 // Back to the starting arrangement: the remembered layout is forgotten, the
 // windows of this session close and the seed opens again.
 function resetLayout() {
   try { localStorage.removeItem(LAYOUT_KEY); } catch (e) {}
-  for (const A of winAnim.values()) A.el.remove();
-  winAnim.clear();
+  for (const o of OUTS) withOutput(o, () => { for (const A of winAnim.values()) A.el.remove(); winAnim.clear(); });
   S.termText = {};
-  seedWindows();
+  // the seed is the first output's: its workspace 1
+  withOutput(OUTS[0], seedWindows);
+  reconcileOutputs();
   layoutSig = '';
   setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null);
   notify(null, t('layout.reset'), t('layout.resetBody'), 'layout-board');
   renderBarSoon();
 }
 function layoutMemoryTick() {
-  const s = JSON.stringify(exportLayout(S.wm));
+  const s = JSON.stringify({ ...exportLayout(S.wm), outs: outputsMemory() });
   if (s === layoutSig) return;
   layoutSig = s;
   try { localStorage.setItem(LAYOUT_KEY, s); } catch (e) {}
@@ -5869,30 +6118,26 @@ function layoutMemoryTick() {
 
 function init() {
   document.documentElement.lang = P.lang;
-  for (const slot of ['deck', 'discard', 'bar']) { EXT[slot] = new Ext(slot); $('#surfaces').appendChild(EXT[slot].el); }
+  initOutputs();
   seedDesktop();
   restoreLayoutMemory();
+  syncOutputs(true);
   renderStatic();
   renderInspector();
-  const screen = $('#screen');
-  screen.addEventListener('pointerdown', onPointerDown);
-  // the click that follows a press spent on closing a menu does nothing more (J5)
-  screen.addEventListener('click', ev => { if (now() < swallowClickUntil) { ev.stopPropagation(); ev.preventDefault(); swallowClickUntil = 0; } }, true);
-  window.addEventListener('pointermove', onPointerMove);
-  window.addEventListener('pointerup', onPointerUp);
-  screen.addEventListener('pointerleave', () => { if (!gesture && !drag) pointer = null; });
-  screen.addEventListener('contextmenu', ev => { ev.preventDefault(); if (drag && drag.kind === 'win-move') cancelWinDrag(); });
-  document.addEventListener('keydown', ev => {
+  window.addEventListener('pointermove', onWindowPointerMove);
+  window.addEventListener('pointerup', ev => onOutput(FOCUSED, () => onPointerUp(ev)));
+  // the keyboard goes to the focused output
+  document.addEventListener('keydown', ev => onOutput(FOCUSED, () => {
     const before = S.focus.keyboard;
     onKeyDown(ev);
     if (S.focus.keyboard !== before) keyboardTook();
-  });
+  }));
   $('#superBtn').onclick = () => setLatch(!S.superLatch);
   new ResizeObserver(fit).observe($('#stage'));
   fit();
   setInterval(renderBarSoon, 15000);
   requestAnimationFrame(frame);
-  window.decklab = { S, P, EXT, APP, appName, get rects() { return drawnRects; }, get gesture() { return gesture; }, runAction, setP, dispatch, launchApp, openSurface, closeSurface, checks: () => runChecks(), misses: () => [...I18N_MISS], get focus() { return S.focus; }, get drag() { return drag; }, stashWin, drawFolded, stashList: () => stashList(S.wm), STASH, arm, disarm, armLocal, isArmed, handView, setArmMode, foldFlying, get flights() { return [...motionFlights.values()].map(f => ({ key: f.key, rect: f.rect, c: f.from + '->' + f.to, op: f.el.style.opacity })); }, resetLayout };
+  window.decklab = { S, P, EXT, APP, appName, get rects() { return drawnRects; }, get gesture() { return gesture; }, runAction, setP, dispatch, launchApp, openSurface, closeSurface, checks: () => runChecks(), misses: () => [...I18N_MISS], get focus() { return S.focus; }, get drag() { return drag; }, stashWin, drawFolded, stashList: () => stashList(S.wm), STASH, arm, disarm, armLocal, isArmed, handView, placeHandKey, setArmMode, outputs: () => OUTS.map(o => ({ id: o.id, w: o.w, h: o.h, x: o.x, y: o.y, ws: shownWs(o), focused: o === FOCUSED })), focusOutput: id => focusOutput(outputById(id)), onOutput: (id, fn) => { let r; onOutput(outputById(id), () => { r = fn(); }); return r; }, foldFlying, get flights() { return [...motionFlights.values()].map(f => ({ key: f.key, rect: f.rect, c: f.from + '->' + f.to, op: f.el.style.opacity })); }, resetLayout };
 }
 init();
 

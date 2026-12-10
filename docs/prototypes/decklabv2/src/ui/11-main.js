@@ -32,24 +32,28 @@ function restoreLayoutMemory() {
   try {
     const raw = localStorage.getItem(LAYOUT_KEY);
     if (!raw) return false;
-    return importLayout(S.wm, JSON.parse(raw));
+    const data = JSON.parse(raw);
+    savedOuts = data.outs || null;
+    if (savedOuts && savedOuts.main) Object.assign(data, { active: savedOuts.main.active, previous: savedOuts.main.previous, special: savedOuts.main.special });
+    return importLayout(S.wm, data);
   } catch (e) { return false; }
 }
 // Back to the starting arrangement: the remembered layout is forgotten, the
 // windows of this session close and the seed opens again.
 function resetLayout() {
   try { localStorage.removeItem(LAYOUT_KEY); } catch (e) {}
-  for (const A of winAnim.values()) A.el.remove();
-  winAnim.clear();
+  for (const o of OUTS) withOutput(o, () => { for (const A of winAnim.values()) A.el.remove(); winAnim.clear(); });
   S.termText = {};
-  seedWindows();
+  // the seed is the first output's: its workspace 1
+  withOutput(OUTS[0], seedWindows);
+  reconcileOutputs();
   layoutSig = '';
   setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null);
   notify(null, t('layout.reset'), t('layout.resetBody'), 'layout-board');
   renderBarSoon();
 }
 function layoutMemoryTick() {
-  const s = JSON.stringify(exportLayout(S.wm));
+  const s = JSON.stringify({ ...exportLayout(S.wm), outs: outputsMemory() });
   if (s === layoutSig) return;
   layoutSig = s;
   try { localStorage.setItem(LAYOUT_KEY, s); } catch (e) {}
@@ -57,29 +61,25 @@ function layoutMemoryTick() {
 
 function init() {
   document.documentElement.lang = P.lang;
-  for (const slot of ['deck', 'discard', 'bar']) { EXT[slot] = new Ext(slot); $('#surfaces').appendChild(EXT[slot].el); }
+  initOutputs();
   seedDesktop();
   restoreLayoutMemory();
+  syncOutputs(true);
   renderStatic();
   renderInspector();
-  const screen = $('#screen');
-  screen.addEventListener('pointerdown', onPointerDown);
-  // the click that follows a press spent on closing a menu does nothing more (J5)
-  screen.addEventListener('click', ev => { if (now() < swallowClickUntil) { ev.stopPropagation(); ev.preventDefault(); swallowClickUntil = 0; } }, true);
-  window.addEventListener('pointermove', onPointerMove);
-  window.addEventListener('pointerup', onPointerUp);
-  screen.addEventListener('pointerleave', () => { if (!gesture && !drag) pointer = null; });
-  screen.addEventListener('contextmenu', ev => { ev.preventDefault(); if (drag && drag.kind === 'win-move') cancelWinDrag(); });
-  document.addEventListener('keydown', ev => {
+  window.addEventListener('pointermove', onWindowPointerMove);
+  window.addEventListener('pointerup', ev => onOutput(FOCUSED, () => onPointerUp(ev)));
+  // the keyboard goes to the focused output
+  document.addEventListener('keydown', ev => onOutput(FOCUSED, () => {
     const before = S.focus.keyboard;
     onKeyDown(ev);
     if (S.focus.keyboard !== before) keyboardTook();
-  });
+  }));
   $('#superBtn').onclick = () => setLatch(!S.superLatch);
   new ResizeObserver(fit).observe($('#stage'));
   fit();
   setInterval(renderBarSoon, 15000);
   requestAnimationFrame(frame);
-  window.decklab = { S, P, EXT, APP, appName, get rects() { return drawnRects; }, get gesture() { return gesture; }, runAction, setP, dispatch, launchApp, openSurface, closeSurface, checks: () => runChecks(), misses: () => [...I18N_MISS], get focus() { return S.focus; }, get drag() { return drag; }, stashWin, drawFolded, stashList: () => stashList(S.wm), STASH, arm, disarm, armLocal, isArmed, handView, setArmMode, foldFlying, get flights() { return [...motionFlights.values()].map(f => ({ key: f.key, rect: f.rect, c: f.from + '->' + f.to, op: f.el.style.opacity })); }, resetLayout };
+  window.decklab = { S, P, EXT, APP, appName, get rects() { return drawnRects; }, get gesture() { return gesture; }, runAction, setP, dispatch, launchApp, openSurface, closeSurface, checks: () => runChecks(), misses: () => [...I18N_MISS], get focus() { return S.focus; }, get drag() { return drag; }, stashWin, drawFolded, stashList: () => stashList(S.wm), STASH, arm, disarm, armLocal, isArmed, handView, placeHandKey, setArmMode, outputs: () => OUTS.map(o => ({ id: o.id, w: o.w, h: o.h, x: o.x, y: o.y, ws: shownWs(o), focused: o === FOCUSED })), focusOutput: id => focusOutput(outputById(id)), onOutput: (id, fn) => { let r; onOutput(outputById(id), () => { r = fn(); }); return r; }, foldFlying, get flights() { return [...motionFlights.values()].map(f => ({ key: f.key, rect: f.rect, c: f.from + '->' + f.to, op: f.el.style.opacity })); }, resetLayout };
 }
 init();
