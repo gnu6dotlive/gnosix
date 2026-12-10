@@ -235,7 +235,7 @@ def main() -> int:
         print(f"  ! {w}")
     if not errors:
         print(f"check_ops: ok — {len(caps)} capabilities, {len(issues)} issues, "
-              f"{len(q_defined)} open questions, {refs} code references")
+              f"{len(q_defined)} questions (decided 2026-12-10), {refs} code references")
     return 1 if errors else 0
 
 

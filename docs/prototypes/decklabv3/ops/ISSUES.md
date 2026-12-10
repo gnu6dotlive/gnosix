@@ -1,7 +1,7 @@
 # Registre des problèmes — decklab
 
-**Date :** 2026-12-10. **Registre local.** Sa publication (issue GitHub, PR) est une décision de
-l'opérateur : cette suite n'écrit rien en public. **Source machine :** `data/issues.json`.
+**Date :** 2026-12-10. **Publié le 2026-12-10** (décision `Q-12` B) : chaque `DL` a son issue sur `gnu6dotlive/gnosix`,
+label `decklab` (#45–#63). Ce registre reste la source ; l'issue en est la projection. **Source machine :** `data/issues.json`.
 
 Un identifiant `DL-NNN` est stable : il ne change plus, même si le titre change. `I1`–`I8` sont les
 signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le disent.
@@ -37,7 +37,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-001 — Retirer les onglets de l'enveloppe de la Bar
 
-**Signalement :** I1. **Type :** refonte. **Statut :** open. **Tranche :** 8l.
+**Signalement :** I1. **Type :** refonte. **Statut :** open. **Tranche :** 8l. **Issue :** #45.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -51,7 +51,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-002 — Une surface ouverte au survol ne se ferme pas quand le pointeur s'éloigne
 
-**Signalement :** I2. **Type :** bogue. **Statut :** open. **Tranche :** 8i.
+**Signalement :** I2. **Type :** bogue. **Statut :** open. **Tranche :** 8i. **Issue :** #46.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -65,7 +65,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-003 — AppStack, Contrôles et Réglages ne se ferment pas sur un clic sur le bureau
 
-**Signalement :** I3. **Type :** bogue. **Statut :** open. **Tranche :** 8i.
+**Signalement :** I3. **Type :** bogue. **Statut :** open. **Tranche :** 8i. **Issue :** #47.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -79,7 +79,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-004 — Retirer le trait séparateur entre les jetons et les cartes d'application
 
-**Signalement :** I4. **Type :** refonte. **Statut :** open. **Tranche :** 8l.
+**Signalement :** I4. **Type :** refonte. **Statut :** open. **Tranche :** 8l. **Issue :** #48.
 
 **Versions :** v2 OBSERVÉ · v3 ABSENT.
 
@@ -93,7 +93,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-005 — Revoir l'habillage de simulation ; une seule sortie par défaut
 
-**Signalement :** I5. **Type :** refonte. **Statut :** open. **Tranche :** 8k.
+**Signalement :** I5. **Type :** refonte. **Statut :** open. **Tranche :** 8k. **Issue :** #49.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -107,7 +107,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-006 — Refonte des composants : boutons, bordures, puces, interrupteurs, glissières
 
-**Signalement :** I6. **Type :** refonte. **Statut :** open. **Tranche :** 8r.
+**Signalement :** I6. **Type :** refonte. **Statut :** open. **Tranche :** 8r. **Issue :** #50.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -121,7 +121,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-007 — Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar
 
-**Signalement :** I7. **Type :** manque. **Statut :** open. **Tranche :** 8j.
+**Signalement :** I7. **Type :** manque. **Statut :** open. **Tranche :** 8j. **Issue :** #51.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -135,7 +135,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-008 — Le retuilage doit se voir avant que la carte touche le sol
 
-**Signalement :** I8. **Type :** bogue. **Statut :** open. **Tranche :** 8m.
+**Signalement :** I8. **Type :** bogue. **Statut :** open. **Tranche :** 8m. **Issue :** #52.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -149,7 +149,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-009 — Textes « Attend : » périmés dans les Réglages
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #53.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -163,7 +163,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-010 — AppStack : recherche, catégories, modes de la v2
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8n.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8n. **Issue :** #54.
 
 **Versions :** v2 OBSERVÉ · v3 ABSENT.
 
@@ -177,7 +177,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-011 — Contrôles : macros, commandes et recherche de la v2
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8o.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8o. **Issue :** #55.
 
 **Versions :** v2 OBSERVÉ · v3 ABSENT.
 
@@ -191,7 +191,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-012 — Notifications : règles par application, actions, groupement
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8p.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8p. **Issue :** #56.
 
 **Versions :** v2 OBSERVÉ · v3 ABSENT.
 
@@ -205,7 +205,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-013 — Formes de cache de la v2
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8q.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8q. **Issue :** #57.
 
 **Versions :** v2 OBSERVÉ · v3 ABSENT.
 
@@ -219,7 +219,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-014 — Modes de carte : rejoindre ou lancer
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8q.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8q. **Issue :** #58.
 
 **Versions :** v2 OBSERVÉ · v3 PARTIEL.
 
@@ -233,7 +233,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-015 — Deux labos, deux titres, un seul servi : la confusion est possible
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8k.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8k. **Issue :** #59.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -247,7 +247,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-016 — Le nombre de contrôles de la QA dépend de la graine
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #60.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -261,7 +261,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-017 — Pas de script de CI locale ni de conteneur figé
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #61.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -275,7 +275,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-018 — Pas de comparaison visuelle ni d'instantané de l'arbre d'accessibilité
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #62.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -289,11 +289,13 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-019 — La v3 n'est pas servie ; `deck.lab.local` sert encore la v2
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8k.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8k. **Issue :** #63.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
-**Reproduction.** La pile `lab-decklab` sert `docs/prototypes/decklabv2.html` ; la page v3 n'existe que dans le worktree.
+**Avancement (2026-12-10).** `deck.lab.local` sert `decklabv3.html` (labctl apply + verify). Restent pour 8k : un contrôle de pile qui l'affirme, la v2 marquée archive.
+
+**Reproduction.** La pile `lab-decklab` servait `docs/prototypes/decklabv2.html` ; la page v3 n'existe que dans le worktree.
 
 **Cause (OBSERVÉ).** Le déploiement n'a pas été repointé vers la v3 ; c'est une décision d'opérateur, pas un défaut du labo.
 

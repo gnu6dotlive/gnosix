@@ -19,7 +19,8 @@
     "cause_text": "L'enveloppe affiche la rangée d'onglets quand `prefs.barPanels === 'envelope'` (défaut). La v2 nommait ses onglets « Tableau » et « Utilitaires » ; la v3 « Agenda » et « Réglages rapides ». Le réglage « Un par module » existe déjà.",
     "acceptance": "Par défaut, aucune rangée d'onglets ; chaque module ouvre son panneau. Si l'enveloppe reste, ses onglets sont un choix explicite. Le clavier, l'ARIA (tablist/tabpanel) et la mesure suivent ; la QA couvre les deux modes.",
     "tranche": "8l",
-    "status": "open"
+    "status": "open",
+    "github": 45
   },
   {
     "id": "DL-002",
@@ -42,7 +43,8 @@
     "cause_text": "`barFrame` ne retient la Bar que pour un focus clavier (`:focus-visible`). Le focus au pointeur (7k) programme `.focus()` sur le module et Chromium le marque `:focus-visible` : `focusIn` reste vrai, donc `target=1` et l'enveloppe ne se ferme jamais. Observé : `fv:true` après le départ du pointeur, `env:true`, `barShow:1`. En v2, la politique `leave` referme (observé `bar:null`).",
     "acceptance": "Une enveloppe ouverte au survol se ferme après `barHideMs`, focus au pointeur ou non ; seule une touche (focus clavier réel) la retient. Un test QA survole, s'éloigne et vérifie la fermeture ; le focus rendu reste correct.",
     "tranche": "8i",
-    "status": "open"
+    "status": "open",
+    "github": 46
   },
   {
     "id": "DL-003",
@@ -64,7 +66,8 @@
     "cause_text": "Le gestionnaire `click` de la v3 ne traite que `[data-entity]` ; aucun `pointerdown` ne ferme une surface hors de sa cible. Échap passe par la pile `surfaceStack`. La v2 applique une politique par surface (`policyPress`) mais ses défauts AppStack/Contrôles/Réglages sont `persist`.",
     "acceptance": "Un clic hors d'une surface la ferme (au moins les surfaces transitoires et le panneau du Deck, conformément à DECK-PANEL-01) ; le clic fait aussi son propre travail ; le focus revient à l'origine ; Échap garde son ordre. La QA couvre chaque surface.",
     "tranche": "8i",
-    "status": "open"
+    "status": "open",
+    "github": 47
   },
   {
     "id": "DL-004",
@@ -85,7 +88,8 @@
     "cause_text": "La v2 insère des items `sep` dans la liste du Deck, dimensionnés et dessinés ; la v3 aligne cartes, cartes-modules et cache sans séparateur.",
     "acceptance": "Décider ce qui remplace le trait (rien, un espace nommé, ou un trait de matière) et l'appliquer à la v2 d'archive ou à la v3 selon la décision ; aucun séparateur ne réapparaît par accident dans la v3.",
     "tranche": "8l",
-    "status": "open"
+    "status": "open",
+    "github": 48
   },
   {
     "id": "DL-005",
@@ -107,7 +111,8 @@
     "cause_text": "La v3 a supprimé l'inspecteur avec la réécriture ; son seul habillage est `h1` + `#ro`. La graine crée `main` et `side` ; la QA et la page Affichage supposent deux sorties.",
     "acceptance": "Une seule sortie au démarrage ; la page Affichage permet d'activer la portrait (et « aucune ») ; la QA paramètre le nombre de sorties. L'habillage de simulation est décidé : rien, une page Labo dans les Réglages, ou un inspecteur.",
     "tranche": "8k",
-    "status": "open"
+    "status": "open",
+    "github": 49
   },
   {
     "id": "DL-006",
@@ -131,7 +136,8 @@
     "cause_text": "Interrupteur 34×20 à pastille, segmenté à fond plein et sélection pilule, bouton primaire plein, glissière native `accent-color` : une grammaire proche de Material 3. caelestia ajoute StateLayer, radiusMorph et Material Symbols. gnosix.ds demande Anthracite/Shell White + Orange/Vert/Bleu, Space Grotesk, une seule autorité de courbure, pas de trait de shell indépendant.",
     "acceptance": "Une direction visuelle choisie ; les composants ne tirent que des jetons ; les paires de contraste, les cibles 24/32 px et la cohérence des rayons sont mesurées ; aucune transition CSS.",
     "tranche": "8r",
-    "status": "open"
+    "status": "open",
+    "github": 50
   },
   {
     "id": "DL-007",
@@ -154,7 +160,8 @@
     "cause_text": "En v2, tout objet saisi ouvre la défausse (anneau) et `targetAt` renvoie `null` pour un module hors du Deck : il ne peut que se réordonner. En v3, `pointerdown` exige `.deck .card` avec `data-kind=\"card\"` ; `deckmodule` est exclu, et les types `module` (`within: bar`) et `deckmodule` (`within: deck`) ne partagent pas de contenant.",
     "acceptance": "Décider le modèle (un type `module` à contenant Deck|Bar, ou deux types avec une transaction de déplacement). Les modules se déplacent et se réordonnent sans anneau ; seul l'anneau des cartes/fenêtres reste ; Deck→Bar et retour sont une transaction ; la scène, `KINDS`, `tx`, la QA et le shell (DECK-MOD-01) suivent.",
     "tranche": "8j",
-    "status": "open"
+    "status": "open",
+    "github": 51
   },
   {
     "id": "DL-008",
@@ -176,7 +183,8 @@
     "cause_text": "v3 OBSERVÉ : la fenêtre est ouverte à la libération ; les fenêtres existantes se retuilent à la première image (~30 ms, w1 542→268 px), la nouvelle reste cachée, le vol dure 320 ms ; rien ne bouge après l'atterrissage. v2 OBSERVÉ : le vol dure ~350 ms ; à t+350 la nouvelle fenêtre w7 apparaît et w2 se retuile (371→183 px) au même instant ; à t+0, +40, +100 et +200 rien n'a bougé. La v2 attend donc l'atterrissage, ce que l'opérateur décrit.",
     "acceptance": "Le retuilage des fenêtres existantes commence à la libération et se voit avant l'atterrissage (immédiat ou sur une motion déclarée de 120–160 ms) ; la nouvelle fenêtre n'apparaît qu'à l'atterrissage ; la QA mesure les deux instants.",
     "tranche": "8m",
-    "status": "open"
+    "status": "open",
+    "github": 52
   },
   {
     "id": "DL-009",
@@ -197,7 +205,8 @@
     "cause_text": "Les tranches 8b et 7g ont livré ces fonctions sans mettre à jour les textes d'attente. Ils ne sont plus affichés (les pages ont un corps réel), mais restent une affirmation fausse dans le code.",
     "acceptance": "Chaque entrée de `WAITS` décrit ce qui manque encore ; un contrôle de la QA ou de `check_ops.py` signale une attente qui contredit une capacité ✅.",
     "tranche": "8t",
-    "status": "open"
+    "status": "open",
+    "github": 53
   },
   {
     "id": "DL-010",
@@ -219,7 +228,8 @@
     "cause_text": "`renderAppStack` ne dessine qu'une liste plate. Le shell revendique la recherche, les modes et les catégories (STATUS).",
     "acceptance": "Recherche au clavier, catégories et modes dans l'AppStack ; les noms et les cibles suivent ; la QA couvre l'ouverture, la recherche et l'armement depuis un résultat.",
     "tranche": "8n",
-    "status": "open"
+    "status": "open",
+    "github": 54
   },
   {
     "id": "DL-011",
@@ -240,7 +250,8 @@
     "cause_text": "La table de la v3 est une seule source pour les touches, la page et le bloc signé, mais elle ne connaît que des actions simples.",
     "acceptance": "Décider si les macros entrent dans la table (action composée, pas à pas) ou restent hors du labo ; si elles entrent, la signature et les écarts les couvrent.",
     "tranche": "8o",
-    "status": "open"
+    "status": "open",
+    "github": 55
   },
   {
     "id": "DL-012",
@@ -261,7 +272,8 @@
     "cause_text": "`notify.js` gère une liste unique ; les préférences par application et les actions dans une notification ne sont pas modélisées.",
     "acceptance": "Règles par application (afficher, silencieux, toast), actions et groupement ; le shell reste la référence (STATUS : service `org.freedesktop.Notifications`).",
     "tranche": "8p",
-    "status": "open"
+    "status": "open",
+    "github": 56
   },
   {
     "id": "DL-013",
@@ -282,7 +294,8 @@
     "cause_text": "La cache de la v3 est une seule carte empilée avec un compte ; le dessin de la poche existe déjà.",
     "acceptance": "Choisir les formes à porter (au moins `pile` et `perApp`), les exposer dans Réglages › Deck, les mesurer et les couvrir par la QA.",
     "tranche": "8q",
-    "status": "open"
+    "status": "open",
+    "github": 57
   },
   {
     "id": "DL-014",
@@ -303,7 +316,8 @@
     "cause_text": "`act` ouvre toujours ; il ne choisit pas entre rejoindre une fenêtre existante et en créer une.",
     "acceptance": "Un mode par carte (ou une règle par application) décide rejoindre/lancer ; la fiche et le clic gauche le suivent ; la QA couvre les deux.",
     "tranche": "8q",
-    "status": "open"
+    "status": "open",
+    "github": 58
   },
   {
     "id": "DL-015",
@@ -324,7 +338,8 @@
     "cause_text": "Les deux pages se ressemblent ; le titre est le seul marqueur. La v2 est gelée (D6) mais reste la référence servie.",
     "acceptance": "Un seul labo quotidien, nommé et annoncé ; l'autre est marqué archive (titre, bandeau, lien) ; la QA ou le déploiement ne peut plus confondre les deux.",
     "tranche": "8k",
-    "status": "open"
+    "status": "open",
+    "github": 59
   },
   {
     "id": "DL-016",
@@ -345,7 +360,8 @@
     "cause_text": "`live()` ajoute un contrôle par ligne de `decklab.checks()` ; une ligne de profil de rail peut manquer quand une Bar est entièrement cachée à la fin du fuzz. Le total varie donc d'une unité. Aucun contrôle n'échoue.",
     "acceptance": "Le total est stable (une ligne toujours présente, ou un total annoncé par section) ; `STATUS.md` et `QA-STRATEGY.md` donnent les totaux observés.",
     "tranche": "8t",
-    "status": "open"
+    "status": "open",
+    "github": 60
   },
   {
     "id": "DL-017",
@@ -365,7 +381,8 @@
     "cause_text": "Le chemin du navigateur est codé en dur (avec un argv de secours), la graine est une variable d'environnement, et rien n'exécute build + tests + QA + `check_ops.py` d'un seul tenant.",
     "acceptance": "Un script décrit (et, quand l'opérateur l'autorise, écrit hors de `src/`) exécute build, tests, QA sur trois graines et `check_ops.py`, avec un code de sortie unique ; les dépendances sont figées ou conteneurisées.",
     "tranche": "8t",
-    "status": "open"
+    "status": "open",
+    "github": 61
   },
   {
     "id": "DL-018",
@@ -385,7 +402,8 @@
     "cause_text": "Les contrôles sont géométriques et sémantiques, pas perceptuels ; une régression de rendu ou de nom accessible peut passer.",
     "acceptance": "Décider d'une baseline (pixels ou structure ARIA) et de sa tolérance ; sinon, l'écrire comme limite dans STATUS et RISKS.",
     "tranche": "8t",
-    "status": "open"
+    "status": "open",
+    "github": 62
   },
   {
     "id": "DL-019",
@@ -403,6 +421,7 @@
     "cause_text": "Le déploiement n'a pas été repointé vers la v3 ; c'est une décision d'opérateur, pas un défaut du labo.",
     "acceptance": "Décider le labo servi ; si la v3, la pile sert `decklabv3.html`, le titre et le lien le disent, et un contrôle de la pile le vérifie.",
     "tranche": "8k",
-    "status": "open"
+    "status": "open",
+    "github": 63
   }
 ]

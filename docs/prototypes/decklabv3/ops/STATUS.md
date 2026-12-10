@@ -59,7 +59,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à
 | Total de QA dépendant de la graine | `DL-016` | v3 |
 | Pas de CI locale ni de conteneur | `DL-017` | v3 |
 | Pas de baseline visuelle ni ARIA | `DL-018` | v3 |
-| `deck.lab.local` sert encore la v2 | `DL-019` | v3 non servi |
+| `deck.lab.local` sert la v3 depuis le 2026-12-10 ; contrôle de pile et bandeau archive v2 à faire | `DL-019` | 8k |
 
 ## Limites connues, à ne pas promouvoir
 
