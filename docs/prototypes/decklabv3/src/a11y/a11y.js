@@ -81,11 +81,13 @@ export function key(scene, output, state, k, opts = {}) {
     return { state: { region: null, index: 0, memory }, focus: null, intents: [] };
   }
   if (ri < 0) return { state, focus: null, intents: [] };
-  const r = regs[ri], d = KEYS[r.axis][k];
-  if (d) return res(r.region, (state.index + d + r.items.length) % r.items.length);
+  // the region may have shrunk since the last key (a card disarmed): the
+  // place is clamped first, so an arrow moves from where the focus can be
+  const r = regs[ri], d = KEYS[r.axis][k], at = Math.min(state.index, r.items.length - 1);
+  if (d) return res(r.region, (at + d + r.items.length) % r.items.length);
   if (k === 'Home') return res(r.region, 0);
   if (k === 'End') return res(r.region, r.items.length - 1);
-  return { state, focus: r.items[state.index], intents: [] };
+  return { state: { ...state, index: at }, focus: r.items[at], intents: [] };
 }
 
 // ---- names -------------------------------------------------------------------

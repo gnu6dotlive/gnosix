@@ -507,12 +507,15 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     const unarmed = catalog.filter(id => id !== 'appstack' && id !== 'settings' && !st.armed.includes(id));
     check('the AppStack is a dialog of the apps this Deck does not hold',
       st.role === 'dialog' && !!st.size && JSON.stringify([...st.rows].sort()) === JSON.stringify([...unarmed].sort()), JSON.stringify({ rows: st.rows, unarmed }));
-    const rev = await ev(() => decklab.store.topologyRevision);
+    const logAt = await ev(() => decklab.store.log.length);
     await ev(() => document.querySelector('[data-entity="appstack.main.arm.notes"]').click());
     await page.waitForTimeout(320);
     const notes = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'notes').map(e => [e.output, e.scope]));
+    // one hand transaction; the AppStack, which lists one app less, is then
+    // measured again (its own size, a second transaction, since tranche 8e)
+    const txs = await ev(n => decklab.store.log.slice(n).filter(x => x.topology).map(x => x.type), logAt);
     check('Arming everywhere puts the card on every Deck, in one transaction',
-      notes.length === 2 && notes.every(([, s]) => s === 'common') && (await ev(() => decklab.store.topologyRevision)) === rev + 1, JSON.stringify(notes));
+      notes.length === 2 && notes.every(([, s]) => s === 'common') && txs.filter(t => t === 'hand.arm').length === 1 && txs.every(t => t === 'hand.arm' || t === 'entity.set'), JSON.stringify({ notes, txs }));
     await ev(() => document.querySelector('[data-entity="appstack.main.armlocal.mail"]').click());
     await page.waitForTimeout(320);
     const mail = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'mail').map(e => [e.output, e.scope]));
@@ -829,6 +832,53 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('resize on border off: no resize cursor', await ev(() => document.querySelector('[data-out=main]').style.cursor) === '');
     await ev(() => decklab.setPref('resizeOnBorder', true));
     await page.mouse.move(5, 5);
+  }
+
+  // ---- tranche 8e: the fuzz — 400 random user steps, invariants after each ----
+  {
+    await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); });
+    const res = await ev(async SEED => {
+      let seed = SEED; const r = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32, pick = a => a[Math.floor(r() * a.length)];
+      const frame = () => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
+      const key = (k, mods = {}) => {
+        const code = { g: 'KeyG', '`': 'Backquote', ' ': 'Space' }[k] || k;
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: k, code, bubbles: true, cancelable: true, ...mods }));
+      };
+      const visible = sel => [...document.querySelectorAll(sel)].filter(n => n.offsetWidth && n.offsetHeight && !n.closest('[inert]') && !n.disabled && n.getAttribute('aria-disabled') !== 'true');
+      // everything a pointer can press, except the session (the lock and the
+      // simulated power actions are tested on their own) and the language
+      const CLICK = '#holder .deck [data-entity], #holder .bar .module, #holder .sheet .mi, #holder .envelope [data-entity], #holder .panel [data-entity], #holder .appstack [data-entity], #holder .gtab';
+      const here = () => Object.values(decklab.wm.windows).filter(w => String(w.ws) === String(decklab.scene().outputs.main.ws.active)).length;
+      const log = [], fails = [];
+      const ops = [
+        ['click', () => { const n = pick(visible(CLICK).filter(n => !/^session\.|^lang/.test(n.dataset.action || '') && !n.closest('[data-entity$=".lang"]') && !/\.lang\./.test(n.dataset.entity || ''))); if (!n) return 'none'; if (here() > 8 && n.closest('.deck')) return 'skip'; n.click(); return n.dataset.entity || n.className; }],
+        ['menu', () => { const n = pick(visible('#holder .deck [data-kind=card], #holder .deck .stash')); if (!n) return 'none'; n.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); return n.dataset.entity; }],
+        ['key', () => { const k = pick(['Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape', 'Escape']); key(k, { shiftKey: k === 'Tab' && r() < 0.4 }); return k; }],
+        ['group', () => { const w = pick(Object.keys(decklab.wm.windows).filter(id => decklab.wm.windows[id].ws !== 'stash')); if (w) decklab.wm.focus = w; const k = pick(['g', 'g', '`']); key(k, { altKey: true, shiftKey: r() < 0.3 }); return `${w} Alt+${k}`; }],
+        ['resize', () => { const k = pick(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']); key(k, { altKey: true, ctrlKey: true }); return k; }],
+        ['appstack', () => { key(' ', { ctrlKey: true }); return 'Ctrl+Space'; }],
+        ['act', () => { const c = pick(Object.values(decklab.scene().entities).filter(e => e.kind === 'card')); if (!c) return 'none'; const a = here() > 8 ? 'stash' : pick(['open', 'new', 'stash', 'stash']); decklab.act(c.id, a); return `${c.id} ${a}`; }],
+        ['pref', () => { const [k, v] = pick([['barReveal', 'hover'], ['barReveal', 'always'], ['barPanels', 'perModule'], ['barPanels', 'envelope'], ['barPanelOpen', 'click'], ['cursorScope', 'all']]); decklab.setPref(k, v); return `${k}=${v}`; }],
+      ];
+      for (let i = 0; i < 400; i++) {
+        const [name, fn] = pick(ops);
+        let what;
+        try { what = fn(); } catch (e) { fails.push(`${i} ${name} ${log.slice(-2).join(" › ")}: threw ${e.message} @ ${(e.stack || "").split("\n").slice(1, 3).join(" ")}`); break; }
+        log.push(`${name} ${what}`);
+        if (i % 20 === 19) await frame();
+        const bad = (i % 40 === 39 ? decklab.checks() : decklab.modelChecks()).filter(x => x.errors.length);
+        if (bad.length) { fails.push(`${i} after ${log.slice(-3).join(' › ')}: ${bad.map(b => `${b.name}: ${b.errors[0]}`).join(' | ')}`); break; }
+      }
+      // close what the fuzz left open, back to the QA's settings
+      for (let i = 0; i < 6; i++) key('Escape');
+      await frame();
+      decklab.setPref('barReveal', 'always'); decklab.setPref('barPanels', 'envelope'); decklab.setPref('barPanelOpen', 'click');
+      return { fails, steps: log.length, kinds: [...new Set(log.map(l => l.split(' ')[0]))].join(',') };
+    }, +(process.env.QA_FUZZ_SEED || 2026));
+    check('400 random user steps keep the scene, the wm, the hand and the focus valid', !res.fails.length, res.fails[0] || `${res.steps} steps: ${res.kinds}`);
+    await page.waitForTimeout(400);
+    await shot('83-after-fuzz');
+    await live('après le fuzz');
   }
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

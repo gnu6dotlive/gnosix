@@ -1,8 +1,8 @@
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
-import { createStore, sceneErrors } from '../tx/tx.js';
-import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, toggleGroup, changeGroupActive, moveOutOfGroup, resizeTiled } from '../wm/wm.js';
+import { createStore, sceneErrors, handErrors } from '../tx/tx.js';
+import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, toggleGroup, changeGroupActive, moveOutOfGroup, resizeTiled, checkInvariants } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { APPS, appName, appIcon, appColor } from './seed.js';
 import { seed } from './seed.js';
@@ -62,7 +62,13 @@ function applyPrefs() {
     const id = `bar.${v.id}`, reserves = prefs.barReveal === 'always' || prefs.barRevealReserves;
     if (store.scene.entities[id] && store.scene.entities[id].reserves !== reserves) store.dispatch({ type: 'entity.set', id, patch: { reserves } });
   }
-  for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') views.find(v => v.id === e.output)?.renderEnvelope(e);
+  // an envelope whose form changes (tabs or not) is measured again
+  for (const e of Object.values(store.scene.entities)) {
+    if (e.kind !== 'envelope') continue;
+    const v = viewOf(e.output), n = v?.nodes.get(e.id);
+    if (n && n.dataset.panels !== prefs.barPanels && e.size) store.dispatch({ type: 'entity.set', id: e.id, patch: { size: null } });
+    v?.renderEnvelope(store.scene.entities[e.id]);
+  }
   afterTopology();
   repaintPanels();
 }
@@ -896,10 +902,18 @@ function act(hostId, action) {
       const from = v.winRect(w.id);
       stashWindow(wm, w.id);
       syncStash();
-      if (from) v.flights.play(w.id, 'desktop.window', 'deck.stash.card', {
-        source: from, target: () => v.cardRect('stash.main'), faces: [faceOfWindow(w.id, from), faceOfCard(v, 'stash.main')],
-        entity: w.id, output: v.id,
-      });
+      // the stash is one for all and lives on one output's Deck: from another
+      // output the fold is played where the stash is, from the window's place
+      // in that output's frame (it enters by the edge they share)
+      const sv = viewOf(store.scene.entities['stash.main']?.output);
+      if (from && sv) {
+        const a = store.scene.outputs[v.id].rect, b = store.scene.outputs[sv.id].rect;
+        const src = { ...from, x: from.x + a.x - b.x, y: from.y + a.y - b.y };
+        sv.flights.play(w.id, 'desktop.window', 'deck.stash.card', {
+          source: src, target: () => sv.cardRect('stash.main'), faces: [faceOfWindow(w.id, from), faceOfCard(sv, 'stash.main')],
+          entity: w.id, output: sv.id,
+        });
+      }
       return;
     }
     // the Réglages card opens its panel (the shell's Settings surface), not a window
@@ -954,6 +968,7 @@ window.decklab = {
   checks: () => [
     { name: 'scène cohérente', errors: sceneErrors(store.scene) },
     { name: 'aucune transaction mal classée', errors: store.violations.map(x => `${x.type} déclaré ${x.cls}`) },
+    ...modelChecks().slice(2),
     ...views.flatMap(v => v.checks()),
   ],
   // the shell's open defect, measured here: n title changes and focus moves
@@ -967,10 +982,26 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
+  modelChecks,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };
+
+// The checks that need no frame: the scene, the transactions, the wm's
+// invariants (in the main output's work area), the hand (J10), and a focus
+// that is somewhere real. Cheap enough to run after every step of a fuzz.
+function modelChecks() {
+  const ae = document.activeElement, inHolder = ae && ae !== document.body && document.getElementById('holder').contains(ae);
+  const lost = inHolder && (!ae.isConnected || ae.closest('[inert]') || !(ae.offsetWidth || ae.offsetHeight)) ? [`${ae.dataset?.entity || ae.className}: focus on a node that cannot be seen`] : [];
+  return [
+    { name: 'scène cohérente', errors: sceneErrors(store.scene) },
+    { name: 'aucune transaction mal classée', errors: store.violations.map(x => `${x.type} déclaré ${x.cls}`) },
+    { name: 'wm cohérent', errors: checkInvariants(wm, localArea('main')) },
+    { name: 'main commune et cartes locales (J10)', errors: handErrors(store.scene) },
+    { name: 'le focus est quelque part de réel', errors: lost },
+  ];
+}
 
 // the layout is saved when it changes, so a reload finds it (the v2's memory)
 syncStash();

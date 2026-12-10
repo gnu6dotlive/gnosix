@@ -31,7 +31,7 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | **Enveloppe** : onglets, panneaux, clavier (47–49, 53–60) | ✅ ; ◐ les actions de session (voir ligne 1) | QA · enveloppe |
 | **Réglages** : 5 catégories, 23 pages, contrôles en direct (70–71, 73, 83–85) | ✅ les 23 pages sont visitées, contenues et titrées ; les pages non simulées disent ce qu'elles attendent | QA · Réglages |
 | **Fenêtre tenue en carte** : anneau, repli, cache, annulation (88–93) | ✅ 7f | QA · fenêtre en carte |
-| **Fuzz** : 400 intentions au hasard (86) | ✖ pas de fuzz dans la v3 | — |
+| **Fuzz** : 400 intentions au hasard (86) | ✅ 8e : deux couches. En node, 3 × 2 000 intentions de scène (main J10, surfaces, traversées, paint, clavier). Dans le navigateur, 400 pas d'utilisateur (clics, clic droit, touches, groupes, redimensionnement, AppStack, actions, réglages), avec après chaque pas la scène, les transactions, le wm, la main et un focus réel, et tous les contrôles vivants tous les 40 pas. La graine se règle (`QA_FUZZ_SEED`). | QA · fuzz ; `tests/fuzz.test.js` |
 | **Rechargement** : disposition conservée (87) | ✅ 7h : `localStorage`, `importLayout` vérifié entier, cache recalculée | QA · mémoire |
 | **Langue** fr/en (98–99) | ✅ 8b : français et anglais, la page Langue bascule et retient le choix ; la QA balaie les 23 pages et les noms accessibles, seul « Français » et × restent | QA · langue |
 | **Toasts** : armer, désarmer, quitter (v2) | ✖ la v3 arme et désarme sans notification | — |
@@ -46,9 +46,7 @@ forme. La suite v3 les exécute à chaque passage.
 ## Trous, par ordre de gêne
 
 1. **Règles d'application** : le wm sait les faire, aucune interface ne les expose (groupes en 8c, redimensionnement en 8d).
-2. **Le fuzz** : 400 intentions au hasard gardent les tuiles, le focus et le clavier valides ; la v3 n'a
-   pas cet harnais.
-3. **Formes de cache, recherche de l'AppStack, toasts d'application** : du confort, pas des blocages. Le
+2. **Formes de cache, recherche de l'AppStack, toasts d'application** : du confort, pas des blocages. Le
    bandeau de session (`#notice`) n'est pas encore le système de notifications de la v2.
 
 ## Décisions prises (2026-12-09)

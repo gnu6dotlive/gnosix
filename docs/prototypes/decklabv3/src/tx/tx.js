@@ -61,16 +61,31 @@ export const INTENTS = {
     const to = i.to ?? e.output, deck = i.deck ?? `deck.${to}`;
     if (!s.entities[deck] || s.entities[deck].kind !== 'deck') return s;
     const entities = { ...s.entities, [i.id]: { ...e, output: to, within: deck } };
-    const placed = entities[i.id], common = placed.scope === 'common';
+    // the other Deck already holds this app: the two cards become one (as
+    // v2's carryHandCard), the one already there takes the slot
+    const twin = Object.values(s.entities).find(x => x.kind === 'card' && x.within === deck && x.app === e.app && x.id !== i.id);
+    if (twin) {
+      delete entities[i.id];
+      for (const x of Object.values(entities)) if (x.attachedTo === i.id || x.anchor === i.id) delete entities[x.id];
+    }
+    const placed = twin ? entities[twin.id] : entities[i.id], common = placed.scope === 'common';
     const list = Object.values(entities)
-      .filter(x => x.kind === 'card' && x.within === deck && x.output === to && x.id !== i.id)
+      .filter(x => x.kind === 'card' && x.within === deck && x.output === to && x.id !== placed.id)
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
     // a common card keeps its place among the common ones: the local cards
     // always follow them (J10), whichever Deck the hand let it go on
     let at = Math.max(0, Math.min(i.at ?? list.length, list.length));
-    if (common) at = Math.min(at, list.filter(x => x.scope === 'common').length);
+    // and a local card always follows them, wherever it was dropped
+    const nCommon = list.filter(x => x.scope === 'common').length;
+    if (common) at = Math.min(at, nCommon);
+    else at = Math.max(at, nCommon);
     list.splice(at, 0, placed);
     list.forEach((c, k) => { entities[c.id] = { ...entities[c.id], order: k }; });
+    // the Deck it left closes the gap
+    if (e.within !== deck) Object.values(entities)
+      .filter(x => x.kind === 'card' && x.within === e.within && x.output === e.output)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id))
+      .forEach((c, k) => { entities[c.id] = { ...entities[c.id], order: k }; });
     // the common hand is one order on every output: the other Decks follow
     if (common) {
       const seq = list.filter(x => x.scope === 'common').map(x => x.app);
@@ -161,6 +176,33 @@ export function sceneErrors(s) {
     if (!s.outputs[e.output]) errors.push(`${e.id}: output ${e.output} does not exist`);
   }
   if (s.focus !== null && !s.entities[s.focus]) errors.push(`focus: ${s.focus} does not exist`);
+  return errors;
+}
+
+// The hand's invariants (J10), on the whole scene: one common hand, the same
+// apps in the same order on every output that has a Deck; local cards after
+// the common ones, never an app twice on one Deck; each Deck's order is 0..n-1;
+// a surface comes out of something that exists.
+export function handErrors(s) {
+  const errors = [];
+  const decks = Object.values(s.entities).filter(e => e.kind === 'deck');
+  let seq = null;
+  for (const d of decks) {
+    const cards = Object.values(s.entities).filter(e => e.kind === 'card' && e.within === d.id)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const orders = cards.map(c => c.order);
+    if (orders.some((o, k) => o !== k)) errors.push(`${d.id}: orders ${orders.join(',')}`);
+    const apps = cards.map(c => c.app);
+    if (new Set(apps).size !== apps.length) errors.push(`${d.id}: an app twice (${apps.join(',')})`);
+    const firstLocal = cards.findIndex(c => c.scope !== 'common');
+    if (firstLocal >= 0 && cards.slice(firstLocal).some(c => c.scope === 'common')) errors.push(`${d.id}: a common card after a local one`);
+    const mine = cards.filter(c => c.scope === 'common').map(c => c.app).join(',');
+    if (seq === null) seq = mine;
+    else if (seq !== mine) errors.push(`${d.id}: common hand ${mine} ≠ ${seq}`);
+  }
+  for (const e of Object.values(s.entities)) {
+    if (e.anchor && !s.entities[e.anchor]) errors.push(`${e.id}: anchor ${e.anchor} gone`);
+  }
   return errors;
 }
 

@@ -392,3 +392,26 @@ Premier trou de la feuille de parité après la session et les langues.
   - la tuile la plus à droite grandit par son bord gauche, et Alt+Ctrl+← la ramène ;
   - réglage coupé, plus de curseur.
 - **Vérification :** 110 tests node, QA 409/409.
+
+## Tranche 8e : le fuzz
+
+Le fuzz a deux couches.
+
+**En node** (`tests/fuzz.test.js`), trois graines jouent chacune 2 000 intentions de scène : armer et désarmer (commun ou local), placer une carte d'une sortie à l'autre, fiches et panneaux, paint, côté de la Bar, touches du modèle clavier. Après chaque pas, on vérifie :
+- la scène et les transactions ;
+- les invariants de la main (`handErrors`, nouveau) : une seule main commune, dans le même ordre sur chaque Deck, les cartes locales après elles, aucune application en double, des ordres 0..n−1 ;
+- qu'un paint ne bouge jamais la topologie ;
+- que la réponse d'une touche est un élément qui existe.
+
+**Dans le navigateur** (QA), 400 pas d'utilisateur au hasard : clics sur tout ce qui se presse (sauf la session et la langue), clic droit, touches, groupes, redimensionnement, AppStack, actions de carte, réglages. Après chaque pas, `modelChecks` vérifie la scène, les transactions, le wm (`checkInvariants`, désormais aussi dans les contrôles de la page), la main, et un focus posé sur un nœud visible. Tous les 40 pas, on lance aussi les contrôles vivants complets (forme, confinement, cibles). La graine se règle par `QA_FUZZ_SEED`, et la passe est verte sur les graines 2026, 7, 99, 31337, 4242 et 1.
+
+**Ce que le fuzz a trouvé, et qui est corrigé :**
+1. Une carte locale lâchée au milieu des cartes communes d'un autre Deck s'y glissait (ordre 3 parmi 6 communes). Elle se place maintenant après elles.
+2. Le Deck qu'une carte quitte ne refermait pas son trou (ordres 0, 1, 3).
+3. Une carte locale lâchée sur un Deck qui avait déjà son application la doublait. Les deux cartes n'en font plus qu'une, comme dans `carryHandCard` de la v2, et les surfaces de la carte partie s'en vont avec elle.
+4. Un index clavier périmé après un désarmement : `key()` le ramène d'abord dans la région.
+5. Ranger une fenêtre depuis la sortie portrait plantait. La cache vit sur le Deck principal, et le vol cherchait la carte cache dans la mauvaise vue. Le repli se joue maintenant dans la vue de la cache, depuis la place de la fenêtre traduite dans son repère.
+6. L'AppStack ouverte ne se remesurait pas quand la main changeait ce qu'elle liste : son contenu était coupé. Elle se remesure quand sa liste change. Armer reste une seule transaction de main, suivie de la mesure.
+7. Passer de « un panneau par module » à « une enveloppe » avec l'enveloppe ouverte ajoutait les onglets sans remesurer, et le contenu était coupé. Un changement de forme remet la taille à mesurer.
+
+**Vérification :** 116 tests node, QA 502/502 (graine 2026).

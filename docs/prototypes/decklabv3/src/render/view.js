@@ -404,10 +404,13 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
     }
     for (const p of T.panels) if (!p.size) out.push(measurePanel(p, T));
-    // the AppStack: its list is measured once at open too
+    // the AppStack: its list is measured at open, and again when the hand
+    // changes what it lists (an app armed or disarmed while it is open)
     for (const a of T.appstacks) {
-      if (a.size) continue;
-      const n = nodes.get(a.id), prev = n.style.cssText;
+      const n = nodes.get(a.id);
+      if (a.size && n.dataset.sizedSig === n.dataset.sig) continue;
+      n.dataset.sizedSig = n.dataset.sig;
+      const prev = n.style.cssText;
       Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
       const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
       n.style.cssText = prev;
@@ -453,6 +456,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   function renderAppStack(a, n) {
     const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
     const rows = APPS.filter(([app]) => app !== 'appstack' && app !== 'settings' && !armed.has(app));
+    n.dataset.sig = rows.map(r => r[0]).join(',');
     n.innerHTML = tr(`<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`
       + (rows.length
         ? `<div class="aslist">${rows.map(([app, label, color, ic]) => `<div class="asrow"><span class="asi" style="--app:${color}">${ic()}</span><span class="asn">${label}</span><span class="asb"><button type="button" tabindex="-1" data-entity="${a.id}.arm.${app}" data-arm="${app}">Armer partout</button><button type="button" tabindex="-1" data-entity="${a.id}.armlocal.${app}" data-armlocal="${app}">Armer ici</button></span></div>`).join('')}</div>`

@@ -208,3 +208,39 @@ test('disarming a common card removes it everywhere; a local one only on its out
   assert.equal(st.scene.entities.f2.output, 'side');
   assert.deepEqual(sceneErrors(st.scene), []);
 });
+
+// found by the fuzz (tranche 8e)
+function hands() {
+  const st = createStore();
+  for (const o of ['main', 'side']) {
+    st.dispatch({ type: 'output.add', output: { id: o, rect: { x: o === 'main' ? 0 : 2000, y: 0, w: 1920, h: 1080 } } });
+    st.dispatch({ type: 'entity.add', entity: { id: `deck.${o}`, kind: 'deck', output: o, edge: 'bottom' } });
+  }
+  for (const app of ['files', 'code', 'mail']) st.dispatch({ type: 'hand.arm', app, scope: 'common' });
+  st.dispatch({ type: 'hand.arm', app: 'photos', scope: 'local', output: 'side' });
+  st.dispatch({ type: 'hand.arm', app: 'notes', scope: 'local', output: 'side' });
+  return st;
+}
+const deckApps = (st, o) => Object.values(st.scene.entities).filter(e => e.kind === 'card' && e.within === `deck.${o}`).sort((a, b) => a.order - b.order).map(e => `${e.app}:${e.order}`).join(' ');
+
+test('a local card dropped among the common ones lands after them', () => {
+  const st = hands();
+  st.dispatch({ type: 'hand.place', id: 'card.side.app.photos', to: 'main', at: 0 });
+  assert.equal(deckApps(st, 'main'), 'files:0 code:1 mail:2 photos:3');
+});
+
+test('the Deck a card leaves closes its gap', () => {
+  const st = hands();
+  st.dispatch({ type: 'hand.place', id: 'card.side.app.photos', to: 'main' });
+  assert.equal(deckApps(st, 'side'), 'files:0 code:1 mail:2 notes:3');
+});
+
+test('a local card dropped where its app already is becomes one card there', () => {
+  const st = hands();
+  st.dispatch({ type: 'hand.arm', app: 'notes', scope: 'local', output: 'main' });
+  st.dispatch({ type: 'entity.add', entity: { id: 'sheet.x', kind: 'sheet', output: 'side', attachedTo: 'card.side.app.notes' } });
+  assert.equal(st.dispatch({ type: 'hand.place', id: 'card.side.app.notes', to: 'main', at: 3 }).ok, true);
+  assert.equal(deckApps(st, 'main'), 'files:0 code:1 mail:2 notes:3');
+  assert.equal(deckApps(st, 'side'), 'files:0 code:1 mail:2 photos:3');
+  assert.ok(!st.scene.entities['sheet.x']);
+});
