@@ -430,5 +430,21 @@ Le fuzz a deux couches.
 - **Mémoire** : les options et les règles sont gardées à part de la disposition (`decklabv3.wm`), et un jeu mal formé est abandonné en entier. Par défaut, la calculatrice est flottante en 360×520, et le courrier va sur l'espace 3 sans y aller.
 - **Clavier** : dans la liste d'ajout, haut et bas restent ceux de la liste.
 - **Trouvé en chemin** : `act` sur une carte armée dans le même tick plantait, faute de nœud. `act` projette la scène d'abord.
-- **Pas encore fait** : le bloc signé (sha256) et l'adoption des raccourcis de la v2. La v3 montre les lignes mais n'écrit pas de fichier.
+- **Pas encore fait** : le bloc signé (sha256) et l'adoption des raccourcis de la v2. La v3 montre les lignes mais n'écrit pas de fichier (fait en 8g).
 - **Vérification :** 121 tests node, QA 551/551.
+
+## Tranche 8g : la table des raccourcis et le bloc signé
+
+- **Une seule table** (`controls/controls.js`, portée de la v2). Elle pilote les touches du labo, la page Réglages › Contrôles et le bloc écrit dans `hyprland.conf`. Les options et les règles du wm viennent de `wm/hyprconf.js` (`configLines`) et ne sont pas recopiées.
+- **Les touches du labo viennent de la table.** Alt tient lieu de Super, comme avant. Un accord lié lance son action si le labo la connaît (55 actions sur 76 : fenêtres, focus, déplacement, espaces, groupes, cache, lancements, AppStack, Réglages). Les raccourcis codés en dur des groupes et du redimensionnement sont retirés ; Ctrl+Espace reste (décision 7j). Une touche tenue ne répète qu'un redimensionnement. Une ligne « labo » dans la page dit ce qui agit ici.
+- **Deux écarts avec la table de la v2.** Super+Ctrl+flèches redimensionne (`resizeactive`, comme 8d). L'espace suivant et le précédent passent donc sur Super+PgDn et Super+PgUp.
+- **Enregistrer un raccourci.** Un clic sur un raccourci attend l'accord suivant, et Échap y renonce. Un accord qui ne contient pas Alt (le Super du labo) est refusé. Un accord que la table tient déjà est refusé et la page le dit (« déjà pris par … »). Un accord que le fichier de l'utilisateur tient est accepté, signalé, et apparaît dans les écarts. « Enregistrer » fait de même pour une action sans raccourci. Le clavier revient sur le raccourci.
+- **Le bloc signé** : `# gnosix:begin rev=N sha256=H … # gnosix:end`, les options et les règles d'abord, puis les raccourcis. Il suit la table et le wm (`syncBlock`), et la révision n'avance que si le corps change. Une retouche à la main casse la signature. Elle est alors montrée ligne par ligne et n'est jamais écrasée en silence. Deux réponses :
+  - **Importer** : un raccourci ajouté à la main est adopté, un raccourci retiré est libéré, une option retouchée passe au wm si sa valeur est l'une de celles que le contrôle offre (`optionFromLine`) ;
+  - **Réécrire** : la table l'emporte.
+  Dans les deux cas, le bloc est réécrit, signé, une révision plus loin.
+- **Les écarts** : les raccourcis chargés sont relus et classés (géré, adopté, externe, conflit, manquant). Une ligne externe peut être **adoptée** : elle entre dans la table telle quelle. Un conflit peut être tranché de deux façons : **garder la vôtre** (adopter) ou **libérer** (Gnosix retire son raccourci et laisse l'accord au fichier). Une action adoptée qu'aucun raccourci n'appelle plus disparaît avec lui.
+- **Données vérifiées** : `registryErrors` (révision, actions connues, modificateurs connus, une ligne adoptée garde sa ligne, deux raccourcis sur un même accord refusés). La table et le fichier simulé sont gardés (`decklabv3.controls`), et un jeu qui ne passe pas les vérifications est abandonné en entier. `modelChecks` vérifie la table après chaque pas du fuzz. Le fuzz du navigateur presse aussi des accords de la table.
+- **Pas fait** : les macros et commandes de la v2 (jokers, pas à pas), la recherche dans la table, les reçus d'application. Le labo n'appelle pas `hyprctl`.
+- **Vérification :** 133 tests node, QA 643/643 (graines 2026, 7, 99).
+

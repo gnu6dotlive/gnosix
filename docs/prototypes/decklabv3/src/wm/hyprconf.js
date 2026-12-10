@@ -63,3 +63,17 @@ export function ruleLines(rules, classOf = a => a) {
   return out;
 }
 export const configLines = (cfg, rules, opts = {}) => [...optionLines(cfg), ...ruleLines(rules, opts.classOf), ...(opts.resizeOnBorder != null ? [`general:resize_on_border = ${conf(opts.resizeOnBorder)}`] : [])];
+
+// An option line read back from hyprland.conf (an import of a hand edit):
+// [cfg key, value] when the path is one of ours and the value is one its
+// control offers; null otherwise (the line is not taken).
+export function optionFromLine(line) {
+  const m = String(line).match(/^\s*([a-z_]+:[a-z_]+)\s*=\s*(\S+)\s*$/);
+  const o = m && WM_OPTIONS.find(x => x[1] === m[1]);
+  if (!o) return null;
+  const [k, , [kind, ...a]] = o, raw = m[2];
+  if (kind === 'switch') return raw === 'true' || raw === 'false' ? [k, raw === 'true'] : null;
+  if (kind === 'seg') { const c = a[0].find(([v]) => String(v) === raw); return c ? [k, c[0]] : null; }
+  const n = +raw;
+  return Number.isFinite(n) && n >= a[0] && n <= a[1] ? [k, n] : null;
+}

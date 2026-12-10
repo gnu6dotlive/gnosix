@@ -42,3 +42,15 @@ test('the engine applies a rule when the app opens', () => {
   assert.equal(wm.windows[m].ws, 3);
   assert.equal(wm.active, 1, 'silent: the workspace does not follow');
 });
+
+test('an option line edited by hand is read back only when its value is one the control offers', async () => {
+  const { optionFromLine } = await import('../src/wm/hyprconf.js');
+  assert.deepEqual(optionFromLine('general:gaps_in = 8'), ['gapsIn', 8]);
+  assert.deepEqual(optionFromLine('dwindle:preserve_split = false'), ['preserveSplit', false]);
+  assert.deepEqual(optionFromLine('dwindle:force_split = 2'), ['forceSplit', 2]);
+  assert.deepEqual(optionFromLine('general:layout = master'), ['layout', 'master']);
+  assert.equal(optionFromLine('general:gaps_in = 99'), null);
+  assert.equal(optionFromLine('general:layout = scroller'), null);
+  assert.equal(optionFromLine('misc:vfr = true'), null);
+  assert.equal(optionFromLine('bind = SUPER, H, exec, htop'), null);
+});

@@ -883,6 +883,94 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(200);
   }
 
+  // ---- tranche 8g: the shortcut table, its drift and the signed block ----
+  {
+    await ev(() => document.querySelector('[data-entity="card.main.module.settings"]').click());
+    await page.waitForTimeout(400);
+    const P = 'panel.main.settings', q = s => `[data-entity="${P}.${s}"]`;
+    const click = async s => { await ev(x => document.querySelector(x).click(), q(s)); await page.waitForTimeout(200); };
+    const key = (code, mods = {}) => ev(([code, mods]) => document.dispatchEvent(new KeyboardEvent('keydown', { key: /^Key/.test(code) ? code.slice(3).toLowerCase() : code, code, bubbles: true, cancelable: true, ...mods })), [code, mods]);
+    const C = () => ev(() => { const c = decklab.controls(); return { rev: c.reg.rev, binds: c.reg.binds.length, conf: c.conf, rec: !!c.rec }; });
+    const idx = a => ev(a => decklab.controls().reg.binds.findIndex(b => b.action === a), a);
+    const block = () => ev(() => document.querySelector('.panel .conf.blk')?.textContent || '');
+    await click('nav.controls');
+    const c0 = await C();
+    check('Contrôles shows the signed block, the drift and the table', await ev(() => !!document.querySelector('.panel .blkst') && document.querySelectorAll('.panel .drift').length === 3 && document.querySelectorAll('.panel .chord').length > 60)
+      && /^# gnosix:begin rev=\d+ sha256=[0-9a-f]{64}/.test(await block()) && (await block()).includes('general:gaps_in = '));
+    check('the drift: one conflict (Super+Return: foot) and two lines of the user file', await ev(() => [...document.querySelectorAll('.panel .drift .st')].map(n => n.textContent).sort().join() === 'conflit,externe,externe'));
+    await shot('85-controls');
+    // the table drives the lab's keys: Alt+V floats the focused window
+    const w0 = await ev(() => { const w = Object.values(decklab.wm.windows).find(w => String(w.ws) === String(decklab.scene().outputs.main.ws.active) && !w.floating); decklab.wm.focus = w.id; return w.id; });
+    await key('KeyV', { altKey: true });
+    check('Alt+V (Super+V in the table) floats the focused window', await ev(id => decklab.wm.windows[id].floating, w0));
+    await key('KeyV', { altKey: true });
+    // record a new chord for it: Alt+Shift+F
+    const iv = await idx('wm.togglefloating');
+    await click(`k${iv}`);
+    check('a click on a shortcut records the next chord', (await C()).rec && await ev(s => document.querySelector(s).getAttribute('aria-pressed') === 'true', q(`k${iv}`)));
+    await key('KeyQ', { altKey: true });
+    await page.waitForTimeout(150);
+    check('a chord the table holds is refused, and said', (await C()).rec && await ev(() => /déjà pris par Fermer la fenêtre/.test(document.querySelector('.panel .recnote')?.textContent || '')));
+    await key('KeyF', { altKey: true, shiftKey: true });
+    await page.waitForTimeout(250);
+    const c1 = await C();
+    check('a free chord is taken: the bind, the block line and the revision follow', !c1.rec && c1.conf.includes('bind = SUPER SHIFT, F, togglefloating,') && !c1.conf.includes('bind = SUPER, V, togglefloating,') && c1.rev === c0.rev + 1);
+    check('after recording, the keyboard is back on the shortcut', (await focused()) === `${P}.k${iv}`, String(await focused()));
+    await ev(id => { decklab.wm.focus = id; }, w0);
+    await key('KeyV', { altKey: true });
+    const notV = await ev(id => !decklab.wm.windows[id].floating, w0);
+    await key('KeyF', { altKey: true, shiftKey: true });
+    check('the old chord does nothing, the new one acts', notV && await ev(id => decklab.wm.windows[id].floating, w0));
+    await key('KeyF', { altKey: true, shiftKey: true });
+    // Escape gives up a recording
+    await click(`k${iv}`);
+    await key('Escape');
+    await page.waitForTimeout(150);
+    check('Escape gives up a recording, the chord unchanged', !(await C()).rec && (await C()).conf.includes('bind = SUPER SHIFT, F, togglefloating,'));
+    await live('raccourci enregistré');
+    // the drift: release the conflict (the user's foot stays theirs), adopt a line of the user file
+    await click('d0.release');
+    const rel = await C();
+    check('Libérer: Gnosix drops its Super+Return, the user line is left to them', !rel.conf.includes('gnosix-ctl action launch.terminal') && await ev(() => [...document.querySelectorAll('.panel .drift .st')].map(n => n.textContent).sort().join() === 'externe,externe,externe'));
+    const ext = await ev(() => [...document.querySelectorAll('.panel .drift')].findIndex(n => n.textContent.includes('wlogout')));
+    await click(`d${ext}.adopt`);
+    const ad = await C();
+    check('Adopter: the user line enters the table and the block, signed', /bind = SUPER, P, exec, wlogout\n[\s\S]*# gnosix:end/.test(ad.conf) && await ev(() => document.querySelectorAll('.panel .drift').length === 2 && /Adoptés de hyprland\.conf/.test(document.querySelector('.panel .setpage').textContent)));
+    await live('écart résolu');
+    // a hand edit: shown, never written over; imported, it enters the table
+    const gaps = await ev(() => decklab.wm.cfg.gapsIn);
+    await click('blk.hand');
+    const hand = await C();
+    check('a hand edit breaks the signature and is shown line by line', await ev(() => document.querySelector('.panel .blkst.bad') && document.querySelectorAll('.panel .edits li').length === 3));
+    await ev(() => decklab.setPref('resizeOnBorder', false));
+    check('nothing is written over a hand edit', (await C()).conf === hand.conf);
+    await ev(() => decklab.setPref('resizeOnBorder', true));
+    await shot('86-controls-hand-edit');
+    await click('blk.import');
+    const imp = await C();
+    check('Importer: the option goes to the wm, the bind to the table, the block is signed again', await ev(g => decklab.wm.cfg.gapsIn === g + 2, gaps)
+      && imp.conf.includes('bind = SUPER, H, exec, htop') && /rev=(\d+)/.exec(imp.conf)[1] > /rev=(\d+)/.exec(hand.conf)[1] && await ev(() => !document.querySelector('.panel .blkst.bad')));
+    check('after an import, the keyboard is on « Simuler une retouche »', (await focused()) === `${P}.blk.hand`, String(await focused()));
+    await click('blk.hand');
+    await click('blk.rewrite');
+    check('Réécrire: the table wins, the gap is back', await ev(g => decklab.wm.cfg.gapsIn === g + 2, gaps) && (await C()).conf.includes(`general:gaps_in = ${gaps + 2}`) && await ev(() => !document.querySelector('.panel .blkst.bad')));
+    check('the table and the file are remembered', await ev(() => { const m = JSON.parse(localStorage.getItem('decklabv3.controls')); return m.reg.binds.some(b => b.key === 'F' && b.action === 'wm.togglefloating') && m.conf.includes('htop'); }));
+    // remove a shortcut, add one back through « Enregistrer »
+    const ip = await idx('wm.pin');
+    await click(`k${ip}.remove`);
+    check('a shortcut can be removed, its line leaves the block', !(await C()).conf.includes('bind = SUPER, Y, pin,') && (await focused()) === `${P}.k${ip}`);
+    await ev(s => { document.querySelector(s).value = 'wm.pin'; }, q('bindact'));
+    await click('bindadd');
+    await key('KeyY', { altKey: true, ctrlKey: true });
+    await page.waitForTimeout(250);
+    check('« Enregistrer » records a chord for an unbound action', (await C()).conf.includes('bind = SUPER CTRL, Y, pin,') && (await focused()) === `${P}.k${(await C()).binds - 1}`, String(await focused()));
+    await live('table modifiée');
+    await ev(g => { decklab.wm.cfg.gapsIn = g; }, gaps);
+    await click('ctlreset');
+    check('Rétablir: the original table, its drift back', (await C()).conf.includes('bind = SUPER, V, togglefloating,') && await ev(() => document.querySelectorAll('.panel .drift').length === 3) && await ev(() => decklab.modelChecks().every(c => !c.errors.length)));
+    await click('close');
+  }
+
   // ---- tranche 8e: the fuzz — 400 random user steps, invariants after each ----
   {
     await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); });
@@ -906,6 +994,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
         ['group', () => { const w = pick(Object.keys(decklab.wm.windows).filter(id => decklab.wm.windows[id].ws !== 'stash')); if (w) decklab.wm.focus = w; const k = pick(['g', 'g', '`']); key(k, { altKey: true, shiftKey: r() < 0.3 }); return `${w} Alt+${k}`; }],
         ['resize', () => { const k = pick(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']); key(k, { altKey: true, ctrlKey: true }); return k; }],
         ['appstack', () => { key(' ', { ctrlKey: true }); return 'Ctrl+Space'; }],
+        ['chord', () => { const b = pick(decklab.controls().reg.binds); const code = /^[A-Z]$/.test(b.key) ? 'Key' + b.key : /^\d$/.test(b.key) ? 'Digit' + b.key : { Left: 'ArrowLeft', Right: 'ArrowRight', Up: 'ArrowUp', Down: 'ArrowDown', grave: 'Backquote', Return: 'Enter', BackSpace: 'Backspace', Page_Up: 'PageUp', Page_Down: 'PageDown', comma: 'Comma', period: 'Period', equal: 'Equal', minus: 'Minus' }[b.key] || b.key; if (here() > 8 && b.action.startsWith('launch.')) return 'skip'; key(b.key, { code, altKey: true, ctrlKey: b.mods.includes('CTRL'), shiftKey: b.mods.includes('SHIFT') }); return `${b.action}`; }],
         ['act', () => { const c = pick(Object.values(decklab.scene().entities).filter(e => e.kind === 'card')); if (!c) return 'none'; const a = here() > 8 ? 'stash' : pick(['open', 'new', 'stash', 'stash']); decklab.act(c.id, a); return `${c.id} ${a}`; }],
         ['pref', () => { const [k, v] = pick([['barReveal', 'hover'], ['barReveal', 'always'], ['barPanels', 'perModule'], ['barPanels', 'envelope'], ['barPanelOpen', 'click'], ['cursorScope', 'all']]); decklab.setPref(k, v); return `${k}=${v}`; }],
       ];

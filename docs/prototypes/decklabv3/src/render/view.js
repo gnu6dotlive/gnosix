@@ -25,7 +25,7 @@ export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new'
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null } = {}) {
+export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -347,7 +347,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
   }
   // the Réglages: a nav and a page; the page changes, the size does not
-  const panelCtx = p => ({ prefs, scene: store.scene, wm, output: outputId, motion, shape: SHAPE, pid: p.id });
+  const panelCtx = p => ({ prefs, scene: store.scene, wm, output: outputId, motion, shape: SHAPE, pid: p.id, controls: controls() });
   function renderPanel(p, n = nodes.get(p.id)) {
     if (!n) return;
     n.innerHTML = tr(settingsHTML(p.id, p.page, panelCtx(p)));

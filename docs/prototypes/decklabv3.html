@@ -178,6 +178,36 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .btn{min-height:32px;padding:0 12px;border:0;border-radius:var(--r-control);background:var(--primary);color:var(--on-primary);font:600 var(--t-s) var(--sans);cursor:pointer}
 .panel .conf{margin:4px 0 0;padding:10px;border-radius:var(--r-control);background:var(--surface-2);font:var(--t-xs) ui-monospace,monospace;line-height:1.5;white-space:pre-wrap;word-break:break-all;color:var(--ink)}
 .panel .addrule select:focus-visible,.panel .btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.panel .btn.alt{background:var(--surface-2);color:var(--ink)}
+.panel .acts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.panel kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border-radius:5px;background:var(--surface-2);box-shadow:inset 0 -2px 0 #0000004d;font:600 var(--t-xs) var(--sans);color:var(--ink)}
+.panel .kbs{display:flex;gap:2px;align-items:center;flex:none}
+.panel .chord{display:flex;gap:3px;align-items:center;min-height:32px;padding:0 6px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:600 var(--t-s) var(--sans);cursor:pointer;white-space:nowrap}
+.panel .chord.rec{box-shadow:inset 0 0 0 2px var(--primary)}
+.panel .chord:hover,.panel .chord:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.panel .sl .lab{padding:0 5px;border-radius:var(--r-control);font:600 var(--t-xs) var(--sans);font-style:normal;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--ink-2)}
+.panel .srow.kb .sl{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px}
+.panel .st{display:inline-block;padding:1px 7px;border-radius:999px;font:600 var(--t-xs) var(--sans);background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.panel .st-conflict,.panel .st-missing{background:#5a2a33;color:#ffd7dc}
+.panel .st-external{background:#383356;color:#e3dcff}
+.panel .st-adopted{background:#22443a;color:#cff5e3}
+.panel .counts{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.panel .drift{display:grid;gap:4px;justify-items:start;margin:6px 0;padding:8px 10px;max-width:56ch;border-radius:var(--r-control);box-shadow:inset 0 0 0 1px #3a3942}
+.panel .drift code,.panel .edits code{font:var(--t-xs) ui-monospace,monospace;word-break:break-all}
+.panel .drift small{font:var(--t-s) var(--sans);color:var(--ink-2)}
+.panel .drift .acts{margin:2px 0 0}
+.panel .blkst{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:var(--r-control);background:var(--surface-2)}
+.panel .blkst .ti{width:20px;height:20px;flex:none;color:var(--tertiary)}
+.panel .blkst.bad .ti{color:#ff8a9a}
+.panel .blkst span{display:flex;flex-direction:column;gap:2px}
+.panel .blkst small{color:var(--ink-2)}
+.panel .edits{margin:6px 0;padding:0;max-width:56ch;list-style:none}
+.panel .edits li{display:flex;gap:6px;align-items:baseline}
+.panel .edits .added b{color:#9ece6a}
+.panel .edits .removed b{color:#f7768e}
+.panel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.panel .recnote{margin:0 0 6px;font:var(--t-s) var(--sans);color:var(--primary)}
+.panel .conf.blk{max-width:56ch}
 .panel .about{display:flex;gap:12px;align-items:center;margin-bottom:8px}
 .panel .about .ti{width:32px;height:32px}
 .panel .about span{display:flex;flex-direction:column}
@@ -194,7 +224,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <div id="notice" role="status" aria-live="polite" hidden></div>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -1948,6 +1978,91 @@ const EN = {
   'les appareils simulés et leur appairage.': 'the simulated devices and their pairing.',
   'les sorties et entrées audio simulées.': 'the simulated audio outputs and inputs.',
   'les règles par application.': 'per-application rules.',
+  // Réglages › Contrôles
+  'Dans le labo, Alt tient lieu de Super. Une ligne marquée « labo » agit ici ; les autres sont écrites pour Hyprland.': 'In the lab, Alt stands for Super. A row marked “lab” acts here; the others are written for Hyprland.',
+  'Le bloc signé': 'The signed block',
+  'Bloc absent': 'No block',
+  'Retouché à la main': 'Edited by hand',
+  'Bloc intact · révision ': 'Block intact · revision ',
+  'Lignes retouchées': 'Lines edited',
+  'ajoutée': 'added',
+  'retirée': 'removed',
+  'Importer les retouches': 'Import the edits',
+  'Réécrire le bloc': 'Rewrite the block',
+  'Rien n’est réécrit par-dessus une retouche : on l’importe dans la table, ou on réécrit le bloc.': 'Nothing is written over a hand edit: import it into the table, or rewrite the block.',
+  'Simuler une retouche': 'Simulate a hand edit',
+  'Écarts avec hyprland.conf': 'Drift from hyprland.conf',
+  'géré': 'owned',
+  'adopté': 'adopted',
+  'externe': 'external',
+  'conflit': 'conflict',
+  'manquant': 'missing',
+  'Aucun écart.': 'No drift.',
+  'Une ligne de votre fichier, hors de la table.': 'A line of your file, outside the table.',
+  'Votre fichier lie ce raccourci autrement que la table (': 'Your file binds this shortcut differently from the table (',
+  'Un raccourci de la table qu’Hyprland ne charge pas.': 'A shortcut of the table that Hyprland does not load.',
+  'Garder la vôtre': 'Keep yours',
+  'Adopter': 'Adopt',
+  'Libérer': 'Release',
+  'Focus et déplacement': 'Focus and moving',
+  'Groupes': 'Groups',
+  'Disposition Master': 'Master layout',
+  'Commandes': 'Commands',
+  'Adoptés de hyprland.conf': 'Adopted from hyprland.conf',
+  'Appuyez…': 'Press…',
+  'Changer le raccourci : ': 'Change the shortcut: ',
+  'Retirer le raccourci': 'Remove the shortcut',
+  'Appuyez sur le raccourci, Alt pour Super ; Échap annule.': 'Press the shortcut, Alt for Super; Escape cancels.',
+  'Nouveau raccourci': 'New shortcut',
+  'Pour l’action': 'For the action',
+  'Enregistrer': 'Record',
+  'Rétablir la table d’origine': 'Restore the original table',
+  'Le bloc écrit dans hyprland.conf': 'The block written in hyprland.conf',
+  'Un raccourci du labo commence par Alt (le Super du labo).': 'A lab shortcut starts with Alt (the lab’s Super).',
+  ' : déjà pris par ': ': already taken by ',
+  ' est aussi dans votre hyprland.conf : voir les écarts.': ' is also in your hyprland.conf: see the drift.',
+  'Ouvrir l’AppStack': 'Open the AppStack',
+  'Ouvrir les Réglages': 'Open Settings',
+  'Menu de session': 'Session menu',
+  'Aller au Deck': 'Go to the Deck',
+  'Aller à la Bar': 'Go to the Bar',
+  'Fermer la fenêtre': 'Close the window',
+  'Plein écran': 'Fullscreen',
+  'Agrandir': 'Maximize',
+  'Flottante ou en mosaïque': 'Floating or tiled',
+  'Changer le sens du partage': 'Toggle the split',
+  'Échanger les deux côtés': 'Swap the two sides',
+  'Pseudo-mosaïque': 'Pseudo-tiling',
+  'Épingler la fenêtre': 'Pin the window',
+  'Centrer la fenêtre': 'Center the window',
+  'Fenêtre suivante': 'Next window',
+  'Fenêtre précédente': 'Previous window',
+  'Dernière fenêtre': 'Last window',
+  'Espace suivant': 'Next workspace',
+  'Espace précédent': 'Previous workspace',
+  'Espace d’avant': 'Workspace before',
+  'Espace spécial': 'Special workspace',
+  'Envoyer à l’espace spécial': 'Send to the special workspace',
+  'Grouper ou défaire': 'Group or ungroup',
+  'Onglet suivant': 'Next tab',
+  'Onglet précédent': 'Previous tab',
+  'Sortir du groupe': 'Out of the group',
+  'Échanger avec la maîtresse': 'Swap with the master',
+  'Une maîtresse de plus': 'One more master',
+  'Une maîtresse de moins': 'One master less',
+  'Tourner la maîtresse': 'Turn the master',
+  'Ressortir la dernière rangée': 'Draw the last stashed',
+  'Capture de zone': 'Area capture',
+  'Pipette': 'Color picker',
+  'Aller à l’espace ': 'Go to workspace ',
+  'Envoyer à l’espace ': 'Send to workspace ',
+  'Déplacer ': 'Move ',
+  'Entrer dans le groupe ': 'Into the group ',
+  'Lancer ': 'Launch ',
+  ' à gauche': ' left',
+  ' à droite': ' right',
+  ' en haut': ' up',
+  ' en bas': ' down',
   // accessibility state
   'armée': 'armed', 'propre à cet écran': 'local to this screen', 'rangée': 'stashed',
   'en cours': 'running', 'épinglée': 'pinned', ' dans la pile': ' in the pile',
@@ -2835,7 +2950,412 @@ function ruleLines(rules, classOf = a => a) {
   return out;
 }
 const configLines = (cfg, rules, opts = {}) => [...optionLines(cfg), ...ruleLines(rules, opts.classOf), ...(opts.resizeOnBorder != null ? [`general:resize_on_border = ${conf(opts.resizeOnBorder)}`] : [])];
-return { WM_OPTIONS, OPTION_LABELS, optionValue, RULE_SIZE, ruleErrors, rulesErrors, optionLines, ruleLines, configLines };
+
+// An option line read back from hyprland.conf (an import of a hand edit):
+// [cfg key, value] when the path is one of ours and the value is one its
+// control offers; null otherwise (the line is not taken).
+function optionFromLine(line) {
+  const m = String(line).match(/^\s*([a-z_]+:[a-z_]+)\s*=\s*(\S+)\s*$/);
+  const o = m && WM_OPTIONS.find(x => x[1] === m[1]);
+  if (!o) return null;
+  const [k, , [kind, ...a]] = o, raw = m[2];
+  if (kind === 'switch') return raw === 'true' || raw === 'false' ? [k, raw === 'true'] : null;
+  if (kind === 'seg') { const c = a[0].find(([v]) => String(v) === raw); return c ? [k, c[0]] : null; }
+  const n = +raw;
+  return Number.isFinite(n) && n >= a[0] && n <= a[1] ? [k, n] : null;
+}
+return { WM_OPTIONS, OPTION_LABELS, optionValue, RULE_SIZE, ruleErrors, rulesErrors, optionLines, ruleLines, configLines, optionFromLine };
+})();
+
+/* ===== controls/sha256.js ===== */
+__m['controls/sha256.js'] = (() => {
+// SHA-256, synchronous, so the lab can sign the Hyprland block from file:// too.
+const K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+
+function sha256(text) {
+  const bytes = new TextEncoder().encode(text);
+  const len = bytes.length, blocks = ((len + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(blocks);
+  m.set(bytes); m[len] = 0x80;
+  const bits = len * 8;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(blocks - 8, Math.floor(bits / 0x100000000));
+  dv.setUint32(blocks - 4, bits >>> 0);
+  const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+  const w = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < blocks; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const t1 = (h + S1 + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const t2 = (S0 + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] += a; H[1] += b; H[2] += c; H[3] += d; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+  }
+  return Array.from(H, x => x.toString(16).padStart(8, '0')).join('');
+}
+return { sha256 };
+})();
+
+/* ===== controls/controls.js ===== */
+__m['controls/controls.js'] = (() => {
+// The shortcuts and the block Gnosix writes in hyprland.conf, as data (review
+// v3, from the v2's controls.js). One table drives the lab's keys, Réglages ›
+// Contrôles and the signed block; the wm's options and rules come from
+// wm/hyprconf.js, never listed twice. Pure.
+//
+// The drift guard (v2, decision Q2, hybrid):
+//  1. one registry of actions, versioned (rev);
+//  2. a shell, launch or command bind carries only an id:
+//     exec, gnosix-ctl action <id> || <fallback>; a wm bind stays a native dispatcher;
+//  3. the block is signed: # gnosix:begin rev=N sha256=H … # gnosix:end; a hand
+//     edit breaks the signature, is shown and offered for import, never
+//     silently overwritten;
+//  4. the binds Hyprland loads are read back and classified:
+//     owned · adopted · external · conflict · missing;
+//  5. the fallback after || keeps a launch alive when the shell is down.
+const { sha256 } = __m['controls/sha256.js'];
+
+const MOD_BITS = { SHIFT: 1, CAPS: 2, CTRL: 4, ALT: 8, MOD2: 16, MOD3: 32, SUPER: 64, MOD5: 128 };
+const MOD_ORDER = ['SUPER', 'CTRL', 'ALT', 'SHIFT'];
+const STATES = ['owned', 'adopted', 'external', 'conflict', 'missing'];
+
+const modmask = mods => mods.reduce((m, k) => m | (MOD_BITS[k] || 0), 0);
+const modsOf = mask => MOD_ORDER.filter(k => mask & MOD_BITS[k]);
+const chordKey = (mods, key) => modmask(mods) + ':' + key.toLowerCase();
+const chordLabel = (mods, key) => [...MOD_ORDER.filter(m => mods.includes(m)), key].join(' + ');
+
+// A key of the keyboard (KeyboardEvent.code) as Hyprland names it; null for
+// a modifier or a key the table does not bind.
+const CODE_NAMES = { Space: 'Space', Escape: 'Escape', Enter: 'Return', Backspace: 'BackSpace', Tab: 'Tab', Backquote: 'grave',
+  Comma: 'comma', Period: 'period', Equal: 'equal', Minus: 'minus', Slash: 'slash', Semicolon: 'semicolon',
+  ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', PageUp: 'Page_Up', PageDown: 'Page_Down',
+  Home: 'Home', End: 'End', Delete: 'Delete', Insert: 'Insert' };
+function keyName(code) {
+  if (typeof code !== 'string') return null;
+  let m;
+  if ((m = code.match(/^Key([A-Z])$/))) return m[1];
+  if ((m = code.match(/^Digit(\d)$/))) return m[1];
+  if ((m = code.match(/^F(\d{1,2})$/)) && +m[1] >= 1 && +m[1] <= 12) return code;
+  return CODE_NAMES[code] || null;
+}
+// The chord of a key event. In the lab, Alt stands for Super (the live
+// session's compositor keeps Super): Alt and Meta give SUPER, so the lab has
+// no ALT of its own.
+function chordOfEvent(ev) {
+  const key = keyName(ev.code);
+  if (!key) return null;
+  const mods = [];
+  if (ev.altKey || ev.metaKey) mods.push('SUPER');
+  if (ev.ctrlKey) mods.push('CTRL');
+  if (ev.shiftKey) mods.push('SHIFT');
+  return { mods, key };
+}
+
+// kind: 'dispatch' (native Hyprland), 'shell' (a Gnosix surface), 'launch',
+// 'command', 'macro'. The lab's own changes to the v2's table: the keyboard
+// resize (resizeactive, Super+Ctrl+arrows) and the workspace steps on
+// Super+PageUp/PageDown (Super+Ctrl+arrows is the resize).
+function defaultRegistry() {
+  const d = (dispatcher, arg, group) => ({ kind: 'dispatch', dispatcher, arg, group });
+  const DIRS = ['l', 'r', 'u', 'd'], ARROW = { l: 'Left', r: 'Right', u: 'Up', d: 'Down' };
+  const RESIZE = { l: '-40 0', r: '40 0', u: '0 -40', d: '0 40' };
+  return {
+    rev: 1,
+    actions: {
+      'appstack.toggle': { kind: 'shell', group: 'shell' },
+      'settings.open': { kind: 'shell', group: 'shell' },
+      'session.open': { kind: 'shell', group: 'shell' },
+      'notifications.toggle': { kind: 'shell', group: 'shell' },
+      'notifications.dnd': { kind: 'shell', group: 'shell' },
+      'dictation.toggle': { kind: 'shell', group: 'shell' },
+      'deck.focus': { kind: 'shell', group: 'shell' },
+      'bar.focus': { kind: 'shell', group: 'shell' },
+      'wm.killactive': d('killactive', '', 'windows'),
+      'wm.fullscreen': d('fullscreen', '0', 'windows'),
+      'wm.maximize': d('fullscreen', '1', 'windows'),
+      'wm.togglefloating': d('togglefloating', '', 'windows'),
+      'wm.togglesplit': d('togglesplit', '', 'windows'),
+      'wm.swapsplit': d('swapsplit', '', 'windows'),
+      'wm.pseudo': d('pseudo', '', 'windows'),
+      'wm.pin': d('pin', '', 'windows'),
+      'wm.center': d('centerwindow', '', 'windows'),
+      ...Object.fromEntries(DIRS.map(k => [`wm.resize.${k}`, d('resizeactive', RESIZE[k], 'windows')])),
+      ...Object.fromEntries(DIRS.flatMap(k => [[`wm.focus.${k}`, d('movefocus', k, 'focus')], [`wm.move.${k}`, d('movewindow', k, 'focus')]])),
+      'wm.cyclenext': d('cyclenext', '', 'focus'),
+      'wm.cycleprev': d('cyclenext', 'prev', 'focus'),
+      'wm.focuslast': d('focuscurrentorlast', '', 'focus'),
+      ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => i + 1).flatMap(n => [
+        [`wm.ws.${n}`, d('workspace', String(n), 'workspaces')], [`wm.movetows.${n}`, d('movetoworkspace', String(n), 'workspaces')]])),
+      'wm.ws.next': d('workspace', 'e+1', 'workspaces'),
+      'wm.ws.prev': d('workspace', 'e-1', 'workspaces'),
+      'wm.ws.previous': d('workspace', 'previous', 'workspaces'),
+      'wm.special': d('togglespecialworkspace', '', 'workspaces'),
+      'wm.movetospecial': d('movetoworkspacesilent', 'special', 'workspaces'),
+      'wm.group.toggle': d('togglegroup', '', 'groups'),
+      'wm.group.next': d('changegroupactive', 'f', 'groups'),
+      'wm.group.prev': d('changegroupactive', 'b', 'groups'),
+      'wm.group.out': d('moveoutofgroup', '', 'groups'),
+      ...Object.fromEntries(DIRS.map(k => [`wm.group.into.${k}`, d('moveintogroup', k, 'groups')])),
+      'wm.master.swap': d('layoutmsg', 'swapwithmaster', 'layout'),
+      'wm.master.add': d('layoutmsg', 'addmaster', 'layout'),
+      'wm.master.remove': d('layoutmsg', 'removemaster', 'layout'),
+      'wm.master.orientation': d('layoutmsg', 'orientationnext', 'layout'),
+      'wm.stash': d('movetoworkspacesilent', 'special:stash', 'deck'),
+      'deck.drawLast': { kind: 'shell', group: 'deck' },
+      'launch.terminal': { kind: 'launch', app: 'terminal', cmd: 'kitty', group: 'apps' },
+      'launch.files': { kind: 'launch', app: 'files', cmd: 'skwir', group: 'apps' },
+      'launch.browser': { kind: 'launch', app: 'browser', cmd: 'firefox', group: 'apps' },
+      'cmd.screenshot': { kind: 'command', cmd: 'grim -g "$(slurp)" ~/Images/capture.png', group: 'commands' },
+      'cmd.colorpick': { kind: 'command', cmd: 'hyprpicker -a', group: 'commands' },
+    },
+    binds: [
+      ['SUPER', 'Space', 'appstack.toggle'], ['SUPER', 'comma', 'settings.open'], ['SUPER', 'Escape', 'session.open'],
+      ['SUPER', 'N', 'notifications.toggle'], ['SUPER SHIFT', 'N', 'notifications.dnd'], ['SUPER', 'D', 'dictation.toggle'],
+      ['SUPER', 'K', 'deck.focus'], ['SUPER SHIFT', 'B', 'bar.focus'],
+      ['SUPER', 'Q', 'wm.killactive'], ['SUPER', 'F', 'wm.fullscreen'], ['SUPER', 'M', 'wm.maximize'],
+      ['SUPER', 'V', 'wm.togglefloating'], ['SUPER', 'J', 'wm.togglesplit'], ['SUPER SHIFT', 'J', 'wm.swapsplit'],
+      ['SUPER CTRL', 'P', 'wm.pseudo'], ['SUPER', 'Y', 'wm.pin'], ['SUPER CTRL', 'C', 'wm.center'],
+      ...DIRS.map(k => ['SUPER CTRL', ARROW[k], `wm.resize.${k}`]),
+      ...DIRS.map(k => ['SUPER', ARROW[k], `wm.focus.${k}`]), ...DIRS.map(k => ['SUPER SHIFT', ARROW[k], `wm.move.${k}`]),
+      ['SUPER', 'period', 'wm.cyclenext'], ['SUPER SHIFT', 'period', 'wm.cycleprev'], ['SUPER SHIFT', 'BackSpace', 'wm.focuslast'],
+      ...Array.from({ length: 10 }, (_, i) => ['SUPER', String((i + 1) % 10), `wm.ws.${i + 1}`]),
+      ...Array.from({ length: 10 }, (_, i) => ['SUPER SHIFT', String((i + 1) % 10), `wm.movetows.${i + 1}`]),
+      ['SUPER', 'Page_Down', 'wm.ws.next'], ['SUPER', 'Page_Up', 'wm.ws.prev'], ['SUPER', 'BackSpace', 'wm.ws.previous'],
+      ['SUPER', 'S', 'wm.special'], ['SUPER SHIFT', 'S', 'wm.movetospecial'],
+      ['SUPER', 'G', 'wm.group.toggle'], ['SUPER', 'grave', 'wm.group.next'], ['SUPER SHIFT', 'grave', 'wm.group.prev'], ['SUPER SHIFT', 'G', 'wm.group.out'],
+      ...DIRS.map(k => ['SUPER CTRL SHIFT', ARROW[k], `wm.group.into.${k}`]),
+      ['SUPER SHIFT', 'Return', 'wm.master.swap'], ['SUPER', 'equal', 'wm.master.add'], ['SUPER', 'minus', 'wm.master.remove'], ['SUPER', 'O', 'wm.master.orientation'],
+      ['SUPER', 'Tab', 'wm.stash'], ['SUPER SHIFT', 'Tab', 'deck.drawLast'],
+      ['SUPER', 'Return', 'launch.terminal'], ['SUPER', 'E', 'launch.files'], ['SUPER', 'B', 'launch.browser'],
+      ['SUPER SHIFT', 'P', 'cmd.screenshot'], ['SUPER SHIFT', 'C', 'cmd.colorpick'],
+    ].map(([m, key, action]) => ({ mods: m.split(' '), key, action, origin: 'owned' })),
+  };
+}
+
+// The table's groups, in order, and every action's French label (the lab
+// translates it through tr(); a pattern keeps the label of a family whole).
+const GROUPS = [['shell', 'Shell'], ['windows', 'Fenêtres'], ['focus', 'Focus et déplacement'], ['workspaces', 'Espaces de travail'],
+  ['groups', 'Groupes'], ['layout', 'Disposition Master'], ['deck', 'Deck'], ['apps', 'Applications'], ['commands', 'Commandes'], ['adopted', 'Adoptés de hyprland.conf']];
+const LABELS = {
+  'appstack.toggle': 'Ouvrir l’AppStack', 'settings.open': 'Ouvrir les Réglages', 'session.open': 'Menu de session',
+  'notifications.toggle': 'Notifications', 'notifications.dnd': 'Ne pas déranger', 'dictation.toggle': 'Dictée',
+  'deck.focus': 'Aller au Deck', 'bar.focus': 'Aller à la Bar',
+  'wm.killactive': 'Fermer la fenêtre', 'wm.fullscreen': 'Plein écran', 'wm.maximize': 'Agrandir',
+  'wm.togglefloating': 'Flottante ou en mosaïque', 'wm.togglesplit': 'Changer le sens du partage', 'wm.swapsplit': 'Échanger les deux côtés',
+  'wm.pseudo': 'Pseudo-mosaïque', 'wm.pin': 'Épingler la fenêtre', 'wm.center': 'Centrer la fenêtre',
+  'wm.cyclenext': 'Fenêtre suivante', 'wm.cycleprev': 'Fenêtre précédente', 'wm.focuslast': 'Dernière fenêtre',
+  'wm.ws.next': 'Espace suivant', 'wm.ws.prev': 'Espace précédent', 'wm.ws.previous': 'Espace d’avant',
+  'wm.special': 'Espace spécial', 'wm.movetospecial': 'Envoyer à l’espace spécial',
+  'wm.group.toggle': 'Grouper ou défaire', 'wm.group.next': 'Onglet suivant', 'wm.group.prev': 'Onglet précédent', 'wm.group.out': 'Sortir du groupe',
+  'wm.master.swap': 'Échanger avec la maîtresse', 'wm.master.add': 'Une maîtresse de plus', 'wm.master.remove': 'Une maîtresse de moins',
+  'wm.master.orientation': 'Tourner la maîtresse', 'wm.stash': 'Ranger dans la cache', 'deck.drawLast': 'Ressortir la dernière rangée',
+  'cmd.screenshot': 'Capture de zone', 'cmd.colorpick': 'Pipette',
+};
+const DIR = { l: 'à gauche', r: 'à droite', u: 'en haut', d: 'en bas' };
+// appName: the lab's own app names (seed.js), passed in to keep this pure
+function actionLabel(reg, id, appName = a => a) {
+  const a = reg.actions[id];
+  if (!a) return id;
+  if (a.kind === 'adopted') return `${a.dispatcher} ${a.arg}`.trim();
+  if (LABELS[id]) return LABELS[id];
+  let m;
+  if ((m = id.match(/^wm\.ws\.(\d+)$/))) return `Aller à l’espace ${m[1]}`;
+  if ((m = id.match(/^wm\.movetows\.(\d+)$/))) return `Envoyer à l’espace ${m[1]}`;
+  if ((m = id.match(/^wm\.(focus|move|resize)\.([lrud])$/))) return `${{ focus: 'Focus', move: 'Déplacer', resize: 'Bord' }[m[1]]} ${DIR[m[2]]}`;
+  if ((m = id.match(/^wm\.group\.into\.([lrud])$/))) return `Entrer dans le groupe ${DIR[m[1]]}`;
+  if (a.kind === 'launch') return `Lancer ${appName(a.app)}`;
+  return id;
+}
+
+// The registry as data: checked whole before it is used (a stored one that
+// does not check is dropped). Two binds on one chord are refused: the second
+// would be a silent override.
+function registryErrors(reg) {
+  const e = [];
+  if (!reg || typeof reg !== 'object') return ['no registry'];
+  if (!Number.isInteger(reg.rev) || reg.rev < 1) e.push(`rev ${reg.rev}`);
+  if (!reg.actions || typeof reg.actions !== 'object') return [...e, 'no actions'];
+  if (!Array.isArray(reg.binds)) return [...e, 'no binds'];
+  const seen = new Set();
+  for (const b of reg.binds) {
+    if (!b || !Array.isArray(b.mods) || !b.mods.every(m => m in MOD_BITS) || typeof b.key !== 'string' || !b.key) { e.push(`a bind is malformed: ${JSON.stringify(b)}`); continue; }
+    if (!reg.actions[b.action]) e.push(`${b.action}: unknown action`);
+    if (b.origin === 'adopted' && !(b.raw && typeof b.raw.dispatcher === 'string')) e.push(`${b.action}: adopted without its line`);
+    const k = chordKey(b.mods, b.key);
+    if (seen.has(k)) e.push(`${chordLabel(b.mods, b.key)}: two binds`);
+    seen.add(k);
+  }
+  return e;
+}
+const bindFor = (reg, mods, key) => reg.binds.find(b => chordKey(b.mods, b.key) === chordKey(mods, key));
+
+// The Hyprland line for one bind.
+function bindLine(reg, b) {
+  const a = reg.actions[b.action];
+  const mods = MOD_ORDER.filter(m => b.mods.includes(m)).join(' ');
+  if (b.origin === 'adopted' && b.raw) return `bind = ${mods}, ${b.key}, ${b.raw.dispatcher}, ${b.raw.arg}`.trimEnd();
+  if (!a) return `# unknown action ${b.action}`;
+  if (a.kind === 'dispatch') return `bind = ${mods}, ${b.key}, ${a.dispatcher}${a.arg ? ', ' + a.arg : ','}`;
+  const fallback = a.kind === 'launch' || a.kind === 'command' ? ` || ${a.cmd}` : '';
+  return `bind = ${mods}, ${b.key}, exec, gnosix-ctl action ${b.action}${fallback}`;
+}
+// what `hyprctl binds -j` reports for it
+function liveBind(reg, b) {
+  const m = bindLine(reg, b).match(/^bind = [^,]*, [^,]+, ([^,]+),?\s?(.*)$/);
+  return { modmask: modmask(b.mods), key: b.key, dispatcher: m ? m[1] : '', arg: m ? m[2] : '' };
+}
+
+// The block: the wm's options and rules first (config: lines, from
+// hyprconf.configLines), then the binds.
+const blockBody = (reg, config = []) => [...config, ...reg.binds.map(b => bindLine(reg, b))].join('\n');
+function signedBlock(reg, config = []) {
+  const body = blockBody(reg, config);
+  return `# gnosix:begin rev=${reg.rev} sha256=${sha256(body)}\n${body}\n# gnosix:end`;
+}
+const BLOCK = /^# gnosix:begin rev=(\d+) sha256=([0-9a-f]{64})\n([\s\S]*?)\n?# gnosix:end$/m;
+const ANY_BLOCK = /^# gnosix:begin[\s\S]*?^# gnosix:end$/m;
+// the block in a config file, and whether its signature holds
+function readBlock(conf) {
+  const m = conf.match(BLOCK);
+  if (!m) return { found: false };
+  return { found: true, rev: +m[1], sig: m[2], body: m[3], intact: sha256(m[3]) === m[2] };
+}
+// the lines changed by hand inside the block: what is there now against what
+// Gnosix would write
+function handEdits(reg, conf, config = []) {
+  const blk = readBlock(conf);
+  if (!blk.found || blk.intact) return [];
+  const want = blockBody(reg, config).split('\n'), have = blk.body.split('\n');
+  const W = new Set(want), H = new Set(have);
+  return [...have.filter(l => !W.has(l)).map(line => ({ change: 'added', line })), ...want.filter(l => !H.has(l)).map(line => ({ change: 'removed', line }))];
+}
+function writeBlock(reg, conf, config = []) {
+  const blk = signedBlock(reg, config);
+  if (ANY_BLOCK.test(conf)) return conf.replace(ANY_BLOCK, blk);
+  return conf.replace(/\s*$/, '\n\n') + blk + '\n';
+}
+// Write the block again if it changed; never over a hand edit. The rev moves
+// only when the body does.
+function syncBlock(reg, conf, config = []) {
+  const blk = readBlock(conf);
+  if (blk.found && !blk.intact) return { conf, written: false, blocked: true };
+  if (blk.found && blk.body === blockBody(reg, config)) return { conf, written: false, blocked: false };
+  if (blk.found) reg.rev = Math.max(reg.rev, blk.rev) + 1;
+  return { conf: writeBlock(reg, conf, config), written: true, blocked: false };
+}
+// Sign the block as it is now (the user's edits become the reference).
+const resign = conf => conf.replace(/^# gnosix:begin rev=(\d+) sha256=[0-9a-f]+$/m, (m, r) => `# gnosix:begin rev=${r} sha256=${sha256(readBlock(conf).body ?? '')}`);
+
+// The binds a whole config declares (what Hyprland would load), in order.
+function parseBinds(conf) {
+  const out = [];
+  for (const raw of conf.split('\n')) {
+    const m = raw.match(/^\s*bind[a-z]*\s*=\s*([^,]*),\s*([^,]+),\s*([^,]+)(?:,\s*(.*))?$/);
+    if (!m) continue;
+    const mods = m[1].trim().toUpperCase().split(/[\s_]+/).filter(Boolean);
+    out.push({ modmask: modmask(mods), key: m[2].trim(), dispatcher: m[3].trim(), arg: (m[4] || '').trim() });
+  }
+  return out;
+}
+
+// The live binds against the registry.
+function classify(reg, live) {
+  const want = new Map(reg.binds.map(b => [chordKey(b.mods, b.key), b]));
+  const rows = [], seen = new Set();
+  for (const l of live) {
+    const k = l.modmask + ':' + l.key.toLowerCase(), b = want.get(k);
+    if (!b) { rows.push({ state: 'external', chord: k, live: l }); continue; }
+    seen.add(k);
+    const exp = liveBind(reg, b);
+    const same = exp.dispatcher === l.dispatcher && exp.arg === l.arg;
+    rows.push({ state: same ? (b.origin === 'adopted' ? 'adopted' : 'owned') : 'conflict', chord: k, live: l, bind: b });
+  }
+  for (const [k, b] of want) if (!seen.has(k)) rows.push({ state: 'missing', chord: k, bind: b });
+  return rows;
+}
+
+// The two answers to a drift row. Adopt: the user's line becomes a bind of
+// the table (Gnosix writes it, as it is). Release: Gnosix drops its own bind
+// on that chord and leaves it to the user's file.
+function adopt(reg, row) {
+  const mods = modsOf(row.live.modmask);
+  const id = `adopted.${[...mods, row.live.key].join('-').toLowerCase()}`;
+  reg.actions[id] = { kind: 'adopted', group: 'adopted', dispatcher: row.live.dispatcher, arg: row.live.arg };
+  reg.binds = reg.binds.filter(b => chordKey(b.mods, b.key) !== row.chord);
+  reg.binds.push({ mods, key: row.live.key, action: id, origin: 'adopted', raw: { dispatcher: row.live.dispatcher, arg: row.live.arg } });
+  return id;
+}
+function release(reg, row) {
+  reg.binds = reg.binds.filter(b => chordKey(b.mods, b.key) !== row.chord);
+  // an adopted action that no bind calls any more goes with it
+  for (const [id, a] of Object.entries(reg.actions)) if (a.kind === 'adopted' && !reg.binds.some(b => b.action === id)) delete reg.actions[id];
+}
+
+// The rows the user is asked about: a line of their file on a chord the
+// table does not hold, a line that differs from the table's, a bind not loaded.
+const driftRows = (reg, conf) => classify(reg, parseBinds(conf)).filter(r => r.state === 'external' || r.state === 'conflict' || r.state === 'missing');
+
+// Import a hand edit of the block: a bind line added by hand is adopted, a
+// bind line removed by hand is released (unless the same chord was re-added),
+// an option line added by hand is returned for the wm to take
+// (hyprconf.optionFromLine); any other line is counted as not taken.
+function importEdits(reg, conf, config = []) {
+  const edits = handEdits(reg, conf, config), options = [];
+  const chordOf = line => { const p = parseBinds(line)[0]; return p && { chord: p.modmask + ':' + p.key.toLowerCase(), live: p }; };
+  const added = new Set(edits.filter(e => e.change === 'added').map(e => chordOf(e.line)?.chord).filter(Boolean));
+  let adopted = 0, released = 0, ignored = 0;
+  for (const e of edits) {
+    const b = chordOf(e.line);
+    if (b && e.change === 'added') { adopt(reg, b); adopted++; }
+    else if (b && !added.has(b.chord)) { release(reg, b); released++; }
+    else if (!b && e.change === 'added' && /^[a-z_]+:[a-z_]+ = /.test(e.line)) options.push(e.line);
+    else if (!b && e.change === 'added') ignored++;
+  }
+  return { options, adopted, released, ignored };
+}
+
+// The chords already taken (to answer while a new shortcut is recorded).
+function conflictsFor(reg, live, mods, key, except = null) {
+  const k = chordKey(mods, key);
+  const mine = reg.binds.filter(b => b !== except && chordKey(b.mods, b.key) === k).map(b => ({ by: 'gnosix', action: b.action }));
+  // the user's lines on that chord: every live line no bind of the table writes
+  const ours = new Set(reg.binds.map(b => { const l = liveBind(reg, b); return `${l.modmask}:${l.key.toLowerCase()}:${l.dispatcher}:${l.arg}`; }));
+  const theirs = live.filter(l => l.modmask + ':' + l.key.toLowerCase() === k && !ours.has(`${l.modmask}:${l.key.toLowerCase()}:${l.dispatcher}:${l.arg}`))
+    .map(l => ({ by: 'hyprland', action: `${l.dispatcher} ${l.arg}`.trim() }));
+  return [...mine, ...theirs];
+}
+
+// The user's own hyprland.conf around the block, for the lab.
+const USER_CONF = `# ~/.config/hypr/hyprland.conf (extrait)
+monitor = DP-1, 1920x1080@144, 0x0, 1
+input {
+    kb_layout = fr
+    follow_mouse = 1
+}
+bind = SUPER, Return, exec, foot
+bind = SUPER, P, exec, wlogout
+bind = SUPER ALT, R, exec, hyprctl reload
+source = ~/.config/hypr/gnosix.conf
+`;
+return { MOD_BITS, MOD_ORDER, STATES, modmask, modsOf, chordKey, chordLabel, keyName, chordOfEvent, defaultRegistry, GROUPS, actionLabel, registryErrors, bindFor, bindLine, liveBind, blockBody, signedBlock, readBlock, handEdits, writeBlock, syncBlock, resign, parseBinds, classify, adopt, release, driftRows, importEdits, conflictsFor, USER_CONF };
 })();
 
 /* ===== render/settings.js ===== */
@@ -2846,7 +3366,8 @@ __m['render/settings.js'] = (() => {
 // semantic: radio groups, switches, labelled ranges.
 const { icon } = __m['icons.js'];
 const { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } = __m['wm/hyprconf.js'];
-const { APPS } = __m['render/seed.js'];
+const { APPS, appName } = __m['render/seed.js'];
+const { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } = __m['controls/controls.js'];
 
 const SET_CATS = [
   ['appearance', 'Apparence', ['appearance', 'wallpaper']],
@@ -2881,7 +3402,6 @@ const WAITS = {
   behaviour: 'le maintien, la saisie et le dépôt des cartes.',
   dictation: 'la bulle simulée et ses trois formes.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
-  controls: 'la table des raccourcis et ses conflits.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
   bluetooth: 'les appareils simulés et leur appairage.',
@@ -2904,7 +3424,7 @@ const sw = (key, on, kind = 'pref', dis = false) => by => `<button type="button"
 const rng = (key, value, min, max, step, unit, kind = 'pref', dis = false) => by => `<span class="rng"><input type="range" tabindex="-1" min="${min}" max="${max}" step="${step}" value="${value}" aria-labelledby="${by}" aria-valuetext="${value}${unit}" data-unit="${unit}" data-entity="${P}.${key}" data-${kind}="${key}"${dis ? ' disabled' : ''}><output aria-hidden="true">${value}${unit}</output></span>`;
 const building = page => `<div class="building">${icon('tools')}<span><b>Page en construction dans le labo</b><small>Attend : ${WAITS[page]}</small></span></div>`;
 
-function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape }) {
+function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, controls }) {
   P = pid; uid = 0;
   const out = scene.outputs[output], st = scene.entities[`mod.${output}.status`]?.state || {};
   let body = '';
@@ -2948,6 +3468,8 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape }
       + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'));
   } else if (page === 'windows') {
     body = windowsPage(wm, prefs);
+  } else if (page === 'controls') {
+    body = controlsPage(controls);
   } else if (page === 'motion') {
     body = `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
       `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
@@ -2994,6 +3516,67 @@ function windowsPage(wm, prefs) {
   return h;
 }
 
+// Réglages › Contrôles: the table of shortcuts (one registry, controls.js),
+// the drift between the table and the user's hyprland.conf, and the signed
+// block. c = { reg, conf, config, rec, lab } (rec: the chord being recorded;
+// lab: the actions this lab runs).
+const MOD_CAP = { SUPER: 'Super', CTRL: 'Ctrl', ALT: 'Alt', SHIFT: 'Shift' };
+const KEY_CAP = { grave: '`', comma: ',', period: '.', equal: '=', minus: '-', slash: '/', semicolon: ';', Page_Up: 'PgUp', Page_Down: 'PgDn',
+  BackSpace: '⌫', Return: '↵', Left: '←', Right: '→', Up: '↑', Down: '↓', Escape: 'Esc' };
+const kbd = b => [...MOD_ORDER.filter(m => b.mods.includes(m)).map(m => MOD_CAP[m]), KEY_CAP[b.key] || b.key].map(k => `<kbd>${k}</kbd>`).join('');
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const STATE_LABEL = { owned: 'géré', adopted: 'adopté', external: 'externe', conflict: 'conflit', missing: 'manquant' };
+function controlsPage(c) {
+  if (!c) return building('controls');
+  const { reg, conf, config, rec, lab } = c;
+  const blk = readBlock(conf), edited = blk.found && !blk.intact;
+  const rows = classify(reg, parseBinds(conf)), stateOf = new Map(rows.filter(r => r.bind).map(r => [r.bind, r.state]));
+  const drift = driftRows(reg, conf);
+  const recNote = `<p class="recnote" role="status">${rec?.note ? esc(rec.note) : 'Appuyez sur le raccourci, Alt pour Super ; Échap annule.'}</p>`;
+  let h = `<p class="note">Dans le labo, Alt tient lieu de Super. Une ligne marquée « labo » agit ici ; les autres sont écrites pour Hyprland.</p>`;
+  // the block and its signature
+  h += `<h3 class="grp">Le bloc signé</h3><div class="blkst${edited ? ' bad' : ''}">${edited ? icon('alert-triangle') : icon('signature')}<span><b>${!blk.found ? 'Bloc absent' : edited ? 'Retouché à la main' : `Bloc intact · révision ${blk.rev}`}</b>`
+    + `<small class="mono">sha256 ${esc((blk.sig || '').slice(0, 16))}…</small></span></div>`;
+  if (edited) {
+    h += `<ul class="edits" aria-label="Lignes retouchées">${handEdits(reg, conf, config).map(e => `<li class="${e.change}"><b aria-hidden="true">${e.change === 'added' ? '+' : '−'}</b><code>${esc(e.line)}</code><span class="sr">${e.change === 'added' ? 'ajoutée' : 'retirée'}</span></li>`).join('')}</ul>`
+      + `<div class="acts"><button type="button" class="btn" tabindex="-1" data-entity="${P}.blk.import" data-ctl="import">Importer les retouches</button>`
+      + `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.blk.rewrite" data-ctl="rewrite">Réécrire le bloc</button></div>`
+      + `<p class="note">Rien n’est réécrit par-dessus une retouche : on l’importe dans la table, ou on réécrit le bloc.</p>`;
+  } else h += `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.blk.hand" data-ctl="hand">Simuler une retouche</button></div>`;
+  // the drift: the user's file against the table
+  const count = s => rows.filter(r => r.state === s).length;
+  h += `<h3 class="grp">Écarts avec hyprland.conf</h3><p class="counts">${['owned', 'adopted', 'external', 'conflict', 'missing'].map(s => `<span class="st st-${s}">${STATE_LABEL[s]} ${count(s)}</span>`).join('')}</p>`;
+  if (!drift.length) h += `<p class="note">Aucun écart.</p>`;
+  drift.forEach((r, j) => {
+    const line = r.live ? `bind = ${modsOf(r.live.modmask).join(' ')}, ${r.live.key}, ${r.live.dispatcher}, ${r.live.arg}` : bindLine(reg, r.bind);
+    const what = r.state === 'external' ? 'Une ligne de votre fichier, hors de la table.'
+      : r.state === 'conflict' ? `Votre fichier lie ce raccourci autrement que la table (${esc(actionLabel(reg, r.bind.action, appName))}).` : 'Un raccourci de la table qu’Hyprland ne charge pas.';
+    h += `<div class="drift"><span class="st st-${r.state}">${STATE_LABEL[r.state]}</span><code id="${P}.d${j}.line">${esc(line)}</code><small>${what}</small><div class="acts">`
+      + (r.state !== 'missing' ? `<button type="button" class="btn" tabindex="-1" data-entity="${P}.d${j}.adopt" data-ctl="adopt" data-row="${j}" aria-describedby="${P}.d${j}.line">${r.state === 'conflict' ? 'Garder la vôtre' : 'Adopter'}</button>` : '')
+      + (r.state === 'conflict' ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.d${j}.release" data-ctl="release" data-row="${j}" aria-describedby="${P}.d${j}.line">Libérer</button>` : '')
+      + `</div></div>`;
+  });
+  // the table, by group
+  for (const [g, gl] of GROUPS) {
+    const list = reg.binds.map((b, i) => [b, i]).filter(([b]) => reg.actions[b.action]?.group === g);
+    if (!list.length) continue;
+    h += `<h3 class="grp">${gl}</h3>`;
+    for (const [b, i] of list) {
+      const st = stateOf.get(b), recording = rec && rec.index === i;
+      h += `<div class="srow kb"><span class="sl" id="${P}.k${i}.name">${esc(actionLabel(reg, b.action, appName))}${lab.has(b.action) ? ' <i class="lab">labo</i>' : ''}${st && st !== 'owned' ? ` <span class="st st-${st}">${STATE_LABEL[st]}</span>` : ''}</span>`
+        + `<span class="kbs"><button type="button" class="chord${recording ? ' rec' : ''}" tabindex="-1" data-entity="${P}.k${i}" data-ctl="record" data-bind="${i}" aria-pressed="${!!recording}" aria-label="Changer le raccourci : ${chordLabel(b.mods, b.key)}" aria-describedby="${P}.k${i}.name">${recording ? 'Appuyez…' : kbd(b)}</button>`
+        + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.k${i}.remove" data-ctl="unbind" data-bind="${i}" aria-label="Retirer le raccourci" aria-describedby="${P}.k${i}.name">${icon('x')}</button></span></div>`
+        + (recording ? recNote : '');
+    }
+  }
+  const free = Object.keys(reg.actions).filter(id => reg.actions[id].kind !== 'adopted' && !reg.binds.some(b => b.action === id));
+  if (free.length) h += `<h3 class="grp">Nouveau raccourci</h3>` + row('Pour l’action', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.bindact" data-ctlact>${free.map(id => `<option value="${id}"${rec?.action === id ? ' selected' : ''}>${esc(actionLabel(reg, id, appName))}</option>`).join('')}</select>`
+    + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.bindadd" data-ctl="add"${rec && rec.index === -1 ? ' aria-pressed="true"' : ''}>${rec && rec.index === -1 ? 'Appuyez…' : 'Enregistrer'}</button></span>`) + (rec && rec.index === -1 ? recNote : '');
+  h += `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.ctlreset" data-ctl="reset">Rétablir la table d’origine</button></div>`;
+  h += `<h3 class="grp">gnosix.conf</h3><pre class="conf blk" aria-label="Le bloc écrit dans hyprland.conf">${esc((conf.match(/^# gnosix:begin[\s\S]*?^# gnosix:end$/m) || [''])[0])}</pre>`;
+  return h;
+}
+
 function settingsHTML(panelId, page, ctx) {
   const head = `<div class="sethead"><h2 id="${panelId}.name">Réglages</h2><button type="button" class="sx" tabindex="-1" data-entity="${panelId}.close" data-close aria-label="Fermer les Réglages">${icon('x')}</button></div>`;
   // a category never splits across two columns of the nav
@@ -3033,7 +3616,7 @@ const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouv
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null } = {}) {
+function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -3355,7 +3938,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
   }
   // the Réglages: a nav and a page; the page changes, the size does not
-  const panelCtx = p => ({ prefs, scene: store.scene, wm, output: outputId, motion, shape: SHAPE, pid: p.id });
+  const panelCtx = p => ({ prefs, scene: store.scene, wm, output: outputId, motion, shape: SHAPE, pid: p.id, controls: controls() });
   function renderPanel(p, n = nodes.get(p.id)) {
     if (!n) return;
     n.innerHTML = tr(settingsHTML(p.id, p.page, panelCtx(p)));
@@ -3696,12 +4279,13 @@ __m['render/main.js'] = (() => {
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 const { createStore, sceneErrors, handErrors } = __m['tx/tx.js'];
-const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, resizeTiled, checkInvariants } = __m['wm/wm.js'];
+const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } = __m['wm/wm.js'];
 const { defaultContracts } = __m['motion/motion.js'];
 const { APPS, appName, appIcon, appColor } = __m['render/seed.js'];
 const { seed } = __m['render/seed.js'];
 const { createView, SHAPE } = __m['render/view.js'];
-const { WM_OPTIONS, optionValue, rulesErrors } = __m['wm/hyprconf.js'];
+const { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } = __m['wm/hyprconf.js'];
+const { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF } = __m['controls/controls.js'];
 const { key: a11yKey, surfaceStack, regions } = __m['a11y/a11y.js'];
 const { applyTokens } = __m['render/tokens.js'];
 const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
@@ -3741,7 +4325,7 @@ try {
     for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k]) wm.cfg[k] = raw.cfg[k];
   } else if (raw) localStorage.removeItem(WM_KEY);
 } catch (e) { localStorage.removeItem(WM_KEY); }
-const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} };
+const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); };
 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
@@ -3760,11 +4344,27 @@ const prefs = {
   resizeOnBorder: true,
   lang: SAVED_LANG,
 };
+// ---- the shortcuts: one table (controls.js) drives the lab's keys,
+// Réglages › Contrôles and the signed block in hyprland.conf, after the wm's
+// options and rules; remembered, and a stored set that does not check is dropped
+const CTL_KEY = 'decklabv3.controls';
+const wmConfig = () => configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder });
+const ctl = { reg: defaultRegistry(), conf: '', rec: null };
+try {
+  const raw = JSON.parse(localStorage.getItem(CTL_KEY) || 'null');
+  if (raw && raw.reg && !registryErrors(raw.reg).length && typeof raw.conf === 'string' && readBlock(raw.conf).found) { ctl.reg = raw.reg; ctl.conf = raw.conf; }
+  else if (raw) localStorage.removeItem(CTL_KEY);
+} catch (e) { localStorage.removeItem(CTL_KEY); }
+if (!ctl.conf) ctl.conf = writeBlock(ctl.reg, USER_CONF, wmConfig());
+function saveCtl() { try { localStorage.setItem(CTL_KEY, JSON.stringify({ reg: ctl.reg, conf: ctl.conf })); } catch (e) {} }
+// the block follows the table and the wm, and is never written over a hand edit
+function syncCtl() { const r = syncBlock(ctl.reg, ctl.conf, wmConfig()); if (r.written) { ctl.conf = r.conf; saveCtl(); } }
+syncCtl();
 const emit = intents => apply(intents);
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag }));
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }) }));
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
   for (const v of views) {
@@ -3791,7 +4391,7 @@ function repaintPanels() {
     if (had && document.querySelector(`#holder [data-entity="${CSS.escape(had)}"]`)) focusEntity(had);
   }
 }
-function setPref(k, val) { prefs[k] = val; applyPrefs(); }
+function setPref(k, val) { prefs[k] = val; applyPrefs(); if (k === 'resizeOnBorder') syncCtl(); }
 // the language is semantics: every surface is re-rendered and re-measured
 function applyLang(value) {
   const l = value === 'en' ? 'en' : 'fr';
@@ -3880,6 +4480,8 @@ const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 
 document.addEventListener('keydown', ev => {
   // the lock screen: Enter or Escape unlocks, nothing else reaches the shell
   if (locked) { if (ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); setLocked(false); } return; }
+  // a shortcut being recorded takes the next chord (Escape gives up)
+  if (ctl.rec) { recordKey(ev); return; }
   // a carried card or window returns home before Escape means anything else
   if (ev.key === 'Escape' && winHold) { ev.preventDefault(); cancelWindowHold(); return; }
   if (ev.key === 'Escape' && winCard) { ev.preventDefault(); const d = winCard; winCard = null; returnWindowCard(d); return; }
@@ -3906,29 +4508,12 @@ document.addEventListener('keydown', ev => {
   // groups (Hyprland's togglegroup, moveoutofgroup, changegroupactive), on
   // the focused window; Alt is the lab's Super
   if (ev.key === 'Escape' && winResize) { ev.preventDefault(); cancelWindowResize(); return; }
-  // Hyprland's resizeactive, from the keyboard: the focused window grows or
-  // shrinks by 40 px along the arrow
-  if (ev.altKey && ev.ctrlKey && ev.key.startsWith('Arrow')) {
+  // the table's shortcuts (Alt is the lab's Super): a chord the table binds
+  // runs its action when this lab has it; a held key repeats only a resize
+  const ch = ev.altKey || ev.metaKey ? chordOfEvent(ev) : null, bound = ch && bindFor(ctl.reg, ch.mods, ch.key);
+  if (bound && LAB[bound.action] && (!ev.repeat || bound.action.startsWith('wm.resize.'))) {
     ev.preventDefault();
-    const id = wm.focus, w = id && wm.windows[id], out = w && outputOfWs(w.ws);
-    if (out) {
-      const [dx, dy] = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] }[ev.key];
-      if (w.floating) w.float = resizeFloat(w.float, { r: true, b: true }, dx, dy);
-      else {
-        // the size changes by the arrow (→ wider, ↓ taller): the edge that
-        // moves is the one with a neighbour, so the window grows wherever it is
-        const A = localArea(out), r = viewOf(out).rects[id], slack = 2 * wm.cfg.gapsOut + 1;
-        const right = r && r.x + r.w < A.x + A.w - slack, below = r && r.y + r.h < A.y + A.h - slack;
-        const edges = { r: !!dx && right, l: !!dx && !right, b: !!dy && below, t: !!dy && !below };
-        resizeTiled(wm, id, right ? dx : -dx, below ? dy : -dy, A, edges);
-      }
-      saveLayout();
-    }
-    return;
-  }
-  if (ev.altKey && !ev.ctrlKey && (ev.code === 'KeyG' || ev.code === 'Backquote')) {
-    ev.preventDefault();
-    groupKey(ev.code === 'KeyG' ? (ev.shiftKey ? 'out' : 'toggle') : (ev.shiftKey ? 'prev' : 'next'));
+    LAB[bound.action]();
     return;
   }
   if (!KEYS.has(ev.key)) return;
@@ -4569,7 +5154,8 @@ function panelAct(n) {
     if (document.querySelector(`#holder [data-entity="${CSS.escape(back)}"]`)) focusEntity(back);
     return;
   }
-  if (n.dataset.ruleapp !== undefined) return;
+  if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined) return;
+  if (n.dataset.ctl) { ctlAct(pid, n); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
   setting(p, n.dataset, val);
@@ -4693,6 +5279,157 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+// ---- the actions this lab runs, by the table's id ----
+// A window action works on the focused window, in its output's work area.
+function onWin(fn) {
+  return () => {
+    const id = wm.focus, w = id && wm.windows[id], out = w && outputOfWs(w.ws);
+    if (!out) return false;
+    fn(id, out, localArea(out));
+    saveLayout();
+    return true;
+  };
+}
+const toward = (id, out, d) => windowInDirection(viewOf(out).rects, id, d);
+// Hyprland's resizeactive: the size changes by the arrow (→ wider, ↓ taller);
+// the edge that moves is the one with a neighbour, so the window grows wherever it is
+const resizeKey = (dx, dy) => onWin((id, out, A) => {
+  const w = wm.windows[id];
+  if (w.floating) { w.float = resizeFloat(w.float, { r: true, b: true }, dx, dy); return; }
+  const r = viewOf(out).rects[id], slack = 2 * wm.cfg.gapsOut + 1;
+  const right = r && r.x + r.w < A.x + A.w - slack, below = r && r.y + r.h < A.y + A.h - slack;
+  resizeTiled(wm, id, right ? dx : -dx, below ? dy : -dy, A, { r: !!dx && right, l: !!dx && !right, b: !!dy && below, t: !!dy && !below });
+});
+function showWs(n) {
+  const out = store.scene.outputs[kbOut];
+  if (out.ws.active !== n) apply([{ type: 'output.set', id: kbOut, patch: { ws: { ...out.ws, previous: out.ws.active, active: n } } }]);
+  return true;
+}
+const DIRS = { l: [-40, 0], r: [40, 0], u: [0, -40], d: [0, 40] };
+const LAB = {
+  'appstack.toggle': () => { const id = toggleAppStack(kbOut); if (id) focusEntity(`${id}.close`); return true; },
+  'settings.open': () => {
+    const id = `panel.${kbOut}.settings`, card = `card.${kbOut}.module.settings`;
+    if (store.scene.entities[id]) { apply([{ type: 'entity.remove', id }]); focusEntity(card); return true; }
+    if (!store.scene.entities[card]) return false;
+    openSettings(card);
+    focusEntity(`${id}.nav.${lastPage}`);
+    return true;
+  },
+  'wm.killactive': onWin((id, out, A) => closeWindow(wm, id, A)),
+  'wm.togglefloating': onWin((id, out, A) => toggleFloating(wm, id, A)),
+  'wm.pin': onWin(id => togglePin(wm, id)),
+  'wm.center': onWin((id, out, A) => centerWindow(wm, id, A)),
+  'wm.pseudo': onWin((id, out, A) => togglePseudo(wm, id, A)),
+  'wm.togglesplit': onWin(id => toggleSplit(wm, id)),
+  'wm.swapsplit': onWin(id => swapSplit(wm, id)),
+  'wm.focuslast': () => { focusLast(wm); return true; },
+  'wm.group.toggle': () => groupKey('toggle'), 'wm.group.next': () => groupKey('next'),
+  'wm.group.prev': () => groupKey('prev'), 'wm.group.out': () => groupKey('out'),
+  'wm.stash': onWin(id => { stashWindow(wm, id); syncStash(); }),
+  'deck.drawLast': () => {
+    const list = stashList(wm);
+    if (!list.length) return false;
+    drawWindow(wm, list.at(-1), store.scene.outputs[kbOut].ws.active);
+    syncStash(); saveLayout();
+    return true;
+  },
+  ...Object.fromEntries(Object.entries(DIRS).flatMap(([d, [dx, dy]]) => [
+    [`wm.resize.${d}`, resizeKey(dx, dy)],
+    [`wm.focus.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) focusWindow(wm, t); })],
+    [`wm.move.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) swapWindows(wm, id, t); })],
+    [`wm.group.into.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) moveIntoGroup(wm, id, t); })],
+  ])),
+  ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => i + 1).flatMap(n => [
+    [`wm.ws.${n}`, () => showWs(n)],
+    [`wm.movetows.${n}`, onWin(id => moveToWorkspace(wm, id, n, false))],
+  ])),
+  ...Object.fromEntries(['terminal', 'files', 'browser'].map(app => [`launch.${app}`, () => {
+    const id = openWindow(wm, app, { ws: store.scene.outputs[kbOut].ws.active });
+    focusWindow(wm, id); saveLayout();
+    return true;
+  }])),
+};
+const LAB_ACTIONS = new Set(Object.keys(LAB));
+
+// ---- Réglages › Contrôles: record, remove, adopt, release, import ----
+// A change that alters the page's length measures the panels again.
+function remeasurePanels() {
+  apply(Object.values(store.scene.entities).filter(e => e.kind === 'panel').map(e => ({ type: 'entity.set', id: e.id, patch: { size: null } })));
+}
+function ctlAct(pid, n) {
+  const what = n.dataset.ctl, reg = ctl.reg;
+  let back = n.dataset.entity;
+  if (what === 'record') ctl.rec = { index: +n.dataset.bind, pid, back };
+  else if (what === 'add') {
+    const action = n.parentElement.querySelector('select')?.value;
+    if (!action) return;
+    ctl.rec = { index: -1, action, pid, back };
+  } else if (what === 'unbind') {
+    const b = reg.binds[+n.dataset.bind];
+    if (!b) return;
+    release(reg, { chord: chordKey(b.mods, b.key) });
+    syncCtl();
+    back = reg.binds.length ? `${pid}.k${Math.min(+n.dataset.bind, reg.binds.length - 1)}` : `${pid}.ctlreset`;
+  } else if (what === 'adopt' || what === 'release') {
+    const row = driftRows(reg, ctl.conf)[+n.dataset.row];
+    if (!row) return;
+    if (what === 'adopt') adopt(reg, row); else release(reg, row);
+    syncCtl();
+    back = `${pid}.d0.adopt`;
+  } else if (what === 'hand') {
+    // what a person editing the file by hand might do: a gap changed, a bind added
+    let c = ctl.conf;
+    const m = c.match(/^general:gaps_in = (\d+)$/m);
+    if (m) c = c.replace(m[0], `general:gaps_in = ${+m[1] >= 18 ? 4 : +m[1] + 2}`);
+    ctl.conf = c.replace(/^# gnosix:end$/m, 'bind = SUPER, H, exec, htop\n# gnosix:end');
+    saveCtl();
+    back = `${pid}.blk.import`;
+  } else if (what === 'import' || what === 'rewrite') {
+    // import: the hand edit enters the table (binds adopted or released,
+    // options taken by the wm); rewrite: the table wins. Either way the block
+    // is written again, signed, one revision on
+    if (what === 'import') {
+      const r = importEdits(reg, ctl.conf, wmConfig());
+      for (const line of r.options) { const o = optionFromLine(line); if (o) wm.cfg[o[0]] = o[1]; }
+    }
+    reg.rev = (readBlock(ctl.conf).rev || reg.rev) + 1;
+    ctl.conf = writeBlock(reg, ctl.conf, wmConfig());
+    saveCtl(); saveWm();
+    back = `${pid}.blk.hand`;
+  } else if (what === 'reset') {
+    const rev = (readBlock(ctl.conf).rev || 1) + 1;
+    ctl.reg = defaultRegistry(); ctl.reg.rev = rev;
+    ctl.conf = writeBlock(ctl.reg, USER_CONF, wmConfig());
+    saveCtl();
+  }
+  if (what !== 'record') remeasurePanels();
+  repaintPanels();
+  const there = id => document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`);
+  focusEntity(there(back) ? back : there(`${pid}.blk.hand`) ? `${pid}.blk.hand` : `${pid}.nav.controls`);
+}
+// The next chord after a click on a shortcut (or « Enregistrer »): Alt stands
+// for Super; a chord the table already holds is refused, one the user's file
+// holds is taken and shown in the drift
+function recordKey(ev) {
+  ev.preventDefault();
+  const rec = ctl.rec, reg = ctl.reg;
+  const done = () => { ctl.rec = null; remeasurePanels(); repaintPanels(); const id = rec.index >= 0 ? `${rec.pid}.k${rec.index}` : `${rec.pid}.k${reg.binds.length - 1}`; focusEntity(document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`) ? id : rec.back); };
+  if (ev.key === 'Escape') { ctl.rec = null; repaintPanels(); focusEntity(rec.back); return; }
+  const ch = chordOfEvent(ev);
+  if (!ch) return;
+  if (!ch.mods.includes('SUPER')) { rec.note = 'Un raccourci du labo commence par Alt (le Super du labo).'; repaintPanels(); return; }
+  const b = rec.index >= 0 ? reg.binds[rec.index] : null;
+  const taken = conflictsFor(reg, parseBinds(ctl.conf), ch.mods, ch.key, b);
+  const mine = taken.find(c => c.by === 'gnosix');
+  if (mine) { rec.note = `${chordLabel(ch.mods, ch.key)} : déjà pris par ${actionLabel(reg, mine.action, appName)}.`; repaintPanels(); return; }
+  if (b) Object.assign(b, { mods: ch.mods, key: ch.key });
+  else reg.binds.push({ mods: ch.mods, key: ch.key, action: rec.action, origin: 'owned' });
+  syncCtl();
+  if (taken.length) sessionNotice(tr(`${chordLabel(ch.mods, ch.key)} est aussi dans votre hyprland.conf : voir les écarts.`));
+  done();
+}
+
 function readout() {
   const ro = document.getElementById('ro');
   const avg = v => v.profileMs.length ? v.profileMs.reduce((a, b) => a + b, 0) / v.profileMs.length : 0;
@@ -4721,7 +5458,7 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  modelChecks,
+  modelChecks, controls: () => ctl, ctlSync: syncCtl,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
@@ -4738,6 +5475,7 @@ function modelChecks() {
     { name: 'aucune transaction mal classée', errors: store.violations.map(x => `${x.type} déclaré ${x.cls}`) },
     { name: 'wm cohérent', errors: checkInvariants(wm, localArea('main')) },
     { name: 'main commune et cartes locales (J10)', errors: handErrors(store.scene) },
+    { name: 'table des raccourcis cohérente', errors: [...registryErrors(ctl.reg), ...(readBlock(ctl.conf).found ? [] : ['the block is gone'])] },
     { name: 'le focus est quelque part de réel', errors: lost },
   ];
 }

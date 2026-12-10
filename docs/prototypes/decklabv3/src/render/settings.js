@@ -4,7 +4,8 @@
 // semantic: radio groups, switches, labelled ranges.
 import { icon } from '../icons.js';
 import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
-import { APPS } from './seed.js';
+import { APPS, appName } from './seed.js';
+import { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } from '../controls/controls.js';
 
 export const SET_CATS = [
   ['appearance', 'Apparence', ['appearance', 'wallpaper']],
@@ -39,7 +40,6 @@ const WAITS = {
   behaviour: 'le maintien, la saisie et le dépôt des cartes.',
   dictation: 'la bulle simulée et ses trois formes.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
-  controls: 'la table des raccourcis et ses conflits.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
   bluetooth: 'les appareils simulés et leur appairage.',
@@ -62,7 +62,7 @@ const sw = (key, on, kind = 'pref', dis = false) => by => `<button type="button"
 const rng = (key, value, min, max, step, unit, kind = 'pref', dis = false) => by => `<span class="rng"><input type="range" tabindex="-1" min="${min}" max="${max}" step="${step}" value="${value}" aria-labelledby="${by}" aria-valuetext="${value}${unit}" data-unit="${unit}" data-entity="${P}.${key}" data-${kind}="${key}"${dis ? ' disabled' : ''}><output aria-hidden="true">${value}${unit}</output></span>`;
 const building = page => `<div class="building">${icon('tools')}<span><b>Page en construction dans le labo</b><small>Attend : ${WAITS[page]}</small></span></div>`;
 
-export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape }) {
+export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, controls }) {
   P = pid; uid = 0;
   const out = scene.outputs[output], st = scene.entities[`mod.${output}.status`]?.state || {};
   let body = '';
@@ -106,6 +106,8 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'));
   } else if (page === 'windows') {
     body = windowsPage(wm, prefs);
+  } else if (page === 'controls') {
+    body = controlsPage(controls);
   } else if (page === 'motion') {
     body = `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
       `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
@@ -149,6 +151,67 @@ function windowsPage(wm, prefs) {
   if (free.length) h += row('Nouvelle règle pour', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.ruleapp" data-ruleapp>${free.map(([a, label]) => `<option value="${a}">${label}</option>`).join('')}</select>`
     + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.ruleadd" data-ruleadd>Ajouter</button></span>`);
   h += `<h3 class="grp">hyprland.conf</h3><pre class="conf" aria-label="Lignes écrites dans hyprland.conf">${configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder }).join('\n')}</pre>`;
+  return h;
+}
+
+// Réglages › Contrôles: the table of shortcuts (one registry, controls.js),
+// the drift between the table and the user's hyprland.conf, and the signed
+// block. c = { reg, conf, config, rec, lab } (rec: the chord being recorded;
+// lab: the actions this lab runs).
+const MOD_CAP = { SUPER: 'Super', CTRL: 'Ctrl', ALT: 'Alt', SHIFT: 'Shift' };
+const KEY_CAP = { grave: '`', comma: ',', period: '.', equal: '=', minus: '-', slash: '/', semicolon: ';', Page_Up: 'PgUp', Page_Down: 'PgDn',
+  BackSpace: '⌫', Return: '↵', Left: '←', Right: '→', Up: '↑', Down: '↓', Escape: 'Esc' };
+const kbd = b => [...MOD_ORDER.filter(m => b.mods.includes(m)).map(m => MOD_CAP[m]), KEY_CAP[b.key] || b.key].map(k => `<kbd>${k}</kbd>`).join('');
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const STATE_LABEL = { owned: 'géré', adopted: 'adopté', external: 'externe', conflict: 'conflit', missing: 'manquant' };
+function controlsPage(c) {
+  if (!c) return building('controls');
+  const { reg, conf, config, rec, lab } = c;
+  const blk = readBlock(conf), edited = blk.found && !blk.intact;
+  const rows = classify(reg, parseBinds(conf)), stateOf = new Map(rows.filter(r => r.bind).map(r => [r.bind, r.state]));
+  const drift = driftRows(reg, conf);
+  const recNote = `<p class="recnote" role="status">${rec?.note ? esc(rec.note) : 'Appuyez sur le raccourci, Alt pour Super ; Échap annule.'}</p>`;
+  let h = `<p class="note">Dans le labo, Alt tient lieu de Super. Une ligne marquée « labo » agit ici ; les autres sont écrites pour Hyprland.</p>`;
+  // the block and its signature
+  h += `<h3 class="grp">Le bloc signé</h3><div class="blkst${edited ? ' bad' : ''}">${edited ? icon('alert-triangle') : icon('signature')}<span><b>${!blk.found ? 'Bloc absent' : edited ? 'Retouché à la main' : `Bloc intact · révision ${blk.rev}`}</b>`
+    + `<small class="mono">sha256 ${esc((blk.sig || '').slice(0, 16))}…</small></span></div>`;
+  if (edited) {
+    h += `<ul class="edits" aria-label="Lignes retouchées">${handEdits(reg, conf, config).map(e => `<li class="${e.change}"><b aria-hidden="true">${e.change === 'added' ? '+' : '−'}</b><code>${esc(e.line)}</code><span class="sr">${e.change === 'added' ? 'ajoutée' : 'retirée'}</span></li>`).join('')}</ul>`
+      + `<div class="acts"><button type="button" class="btn" tabindex="-1" data-entity="${P}.blk.import" data-ctl="import">Importer les retouches</button>`
+      + `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.blk.rewrite" data-ctl="rewrite">Réécrire le bloc</button></div>`
+      + `<p class="note">Rien n’est réécrit par-dessus une retouche : on l’importe dans la table, ou on réécrit le bloc.</p>`;
+  } else h += `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.blk.hand" data-ctl="hand">Simuler une retouche</button></div>`;
+  // the drift: the user's file against the table
+  const count = s => rows.filter(r => r.state === s).length;
+  h += `<h3 class="grp">Écarts avec hyprland.conf</h3><p class="counts">${['owned', 'adopted', 'external', 'conflict', 'missing'].map(s => `<span class="st st-${s}">${STATE_LABEL[s]} ${count(s)}</span>`).join('')}</p>`;
+  if (!drift.length) h += `<p class="note">Aucun écart.</p>`;
+  drift.forEach((r, j) => {
+    const line = r.live ? `bind = ${modsOf(r.live.modmask).join(' ')}, ${r.live.key}, ${r.live.dispatcher}, ${r.live.arg}` : bindLine(reg, r.bind);
+    const what = r.state === 'external' ? 'Une ligne de votre fichier, hors de la table.'
+      : r.state === 'conflict' ? `Votre fichier lie ce raccourci autrement que la table (${esc(actionLabel(reg, r.bind.action, appName))}).` : 'Un raccourci de la table qu’Hyprland ne charge pas.';
+    h += `<div class="drift"><span class="st st-${r.state}">${STATE_LABEL[r.state]}</span><code id="${P}.d${j}.line">${esc(line)}</code><small>${what}</small><div class="acts">`
+      + (r.state !== 'missing' ? `<button type="button" class="btn" tabindex="-1" data-entity="${P}.d${j}.adopt" data-ctl="adopt" data-row="${j}" aria-describedby="${P}.d${j}.line">${r.state === 'conflict' ? 'Garder la vôtre' : 'Adopter'}</button>` : '')
+      + (r.state === 'conflict' ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.d${j}.release" data-ctl="release" data-row="${j}" aria-describedby="${P}.d${j}.line">Libérer</button>` : '')
+      + `</div></div>`;
+  });
+  // the table, by group
+  for (const [g, gl] of GROUPS) {
+    const list = reg.binds.map((b, i) => [b, i]).filter(([b]) => reg.actions[b.action]?.group === g);
+    if (!list.length) continue;
+    h += `<h3 class="grp">${gl}</h3>`;
+    for (const [b, i] of list) {
+      const st = stateOf.get(b), recording = rec && rec.index === i;
+      h += `<div class="srow kb"><span class="sl" id="${P}.k${i}.name">${esc(actionLabel(reg, b.action, appName))}${lab.has(b.action) ? ' <i class="lab">labo</i>' : ''}${st && st !== 'owned' ? ` <span class="st st-${st}">${STATE_LABEL[st]}</span>` : ''}</span>`
+        + `<span class="kbs"><button type="button" class="chord${recording ? ' rec' : ''}" tabindex="-1" data-entity="${P}.k${i}" data-ctl="record" data-bind="${i}" aria-pressed="${!!recording}" aria-label="Changer le raccourci : ${chordLabel(b.mods, b.key)}" aria-describedby="${P}.k${i}.name">${recording ? 'Appuyez…' : kbd(b)}</button>`
+        + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.k${i}.remove" data-ctl="unbind" data-bind="${i}" aria-label="Retirer le raccourci" aria-describedby="${P}.k${i}.name">${icon('x')}</button></span></div>`
+        + (recording ? recNote : '');
+    }
+  }
+  const free = Object.keys(reg.actions).filter(id => reg.actions[id].kind !== 'adopted' && !reg.binds.some(b => b.action === id));
+  if (free.length) h += `<h3 class="grp">Nouveau raccourci</h3>` + row('Pour l’action', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.bindact" data-ctlact>${free.map(id => `<option value="${id}"${rec?.action === id ? ' selected' : ''}>${esc(actionLabel(reg, id, appName))}</option>`).join('')}</select>`
+    + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.bindadd" data-ctl="add"${rec && rec.index === -1 ? ' aria-pressed="true"' : ''}>${rec && rec.index === -1 ? 'Appuyez…' : 'Enregistrer'}</button></span>`) + (rec && rec.index === -1 ? recNote : '');
+  h += `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.ctlreset" data-ctl="reset">Rétablir la table d’origine</button></div>`;
+  h += `<h3 class="grp">gnosix.conf</h3><pre class="conf blk" aria-label="Le bloc écrit dans hyprland.conf">${esc((conf.match(/^# gnosix:begin[\s\S]*?^# gnosix:end$/m) || [''])[0])}</pre>`;
   return h;
 }
 

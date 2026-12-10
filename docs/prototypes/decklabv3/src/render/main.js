@@ -2,12 +2,13 @@
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 import { createStore, sceneErrors, handErrors } from '../tx/tx.js';
-import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, resizeTiled, checkInvariants } from '../wm/wm.js';
+import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { APPS, appName, appIcon, appColor } from './seed.js';
 import { seed } from './seed.js';
 import { createView, SHAPE } from './view.js';
-import { WM_OPTIONS, optionValue, rulesErrors } from '../wm/hyprconf.js';
+import { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
+import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF } from '../controls/controls.js';
 import { key as a11yKey, surfaceStack, regions } from '../a11y/a11y.js';
 import { applyTokens } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
@@ -47,7 +48,7 @@ try {
     for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k]) wm.cfg[k] = raw.cfg[k];
   } else if (raw) localStorage.removeItem(WM_KEY);
 } catch (e) { localStorage.removeItem(WM_KEY); }
-const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} };
+const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); };
 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
@@ -66,11 +67,27 @@ const prefs = {
   resizeOnBorder: true,
   lang: SAVED_LANG,
 };
+// ---- the shortcuts: one table (controls.js) drives the lab's keys,
+// Réglages › Contrôles and the signed block in hyprland.conf, after the wm's
+// options and rules; remembered, and a stored set that does not check is dropped
+const CTL_KEY = 'decklabv3.controls';
+const wmConfig = () => configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder });
+const ctl = { reg: defaultRegistry(), conf: '', rec: null };
+try {
+  const raw = JSON.parse(localStorage.getItem(CTL_KEY) || 'null');
+  if (raw && raw.reg && !registryErrors(raw.reg).length && typeof raw.conf === 'string' && readBlock(raw.conf).found) { ctl.reg = raw.reg; ctl.conf = raw.conf; }
+  else if (raw) localStorage.removeItem(CTL_KEY);
+} catch (e) { localStorage.removeItem(CTL_KEY); }
+if (!ctl.conf) ctl.conf = writeBlock(ctl.reg, USER_CONF, wmConfig());
+function saveCtl() { try { localStorage.setItem(CTL_KEY, JSON.stringify({ reg: ctl.reg, conf: ctl.conf })); } catch (e) {} }
+// the block follows the table and the wm, and is never written over a hand edit
+function syncCtl() { const r = syncBlock(ctl.reg, ctl.conf, wmConfig()); if (r.written) { ctl.conf = r.conf; saveCtl(); } }
+syncCtl();
 const emit = intents => apply(intents);
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag }));
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }) }));
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
   for (const v of views) {
@@ -97,7 +114,7 @@ function repaintPanels() {
     if (had && document.querySelector(`#holder [data-entity="${CSS.escape(had)}"]`)) focusEntity(had);
   }
 }
-function setPref(k, val) { prefs[k] = val; applyPrefs(); }
+function setPref(k, val) { prefs[k] = val; applyPrefs(); if (k === 'resizeOnBorder') syncCtl(); }
 // the language is semantics: every surface is re-rendered and re-measured
 function applyLang(value) {
   const l = value === 'en' ? 'en' : 'fr';
@@ -186,6 +203,8 @@ const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 
 document.addEventListener('keydown', ev => {
   // the lock screen: Enter or Escape unlocks, nothing else reaches the shell
   if (locked) { if (ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); setLocked(false); } return; }
+  // a shortcut being recorded takes the next chord (Escape gives up)
+  if (ctl.rec) { recordKey(ev); return; }
   // a carried card or window returns home before Escape means anything else
   if (ev.key === 'Escape' && winHold) { ev.preventDefault(); cancelWindowHold(); return; }
   if (ev.key === 'Escape' && winCard) { ev.preventDefault(); const d = winCard; winCard = null; returnWindowCard(d); return; }
@@ -212,29 +231,12 @@ document.addEventListener('keydown', ev => {
   // groups (Hyprland's togglegroup, moveoutofgroup, changegroupactive), on
   // the focused window; Alt is the lab's Super
   if (ev.key === 'Escape' && winResize) { ev.preventDefault(); cancelWindowResize(); return; }
-  // Hyprland's resizeactive, from the keyboard: the focused window grows or
-  // shrinks by 40 px along the arrow
-  if (ev.altKey && ev.ctrlKey && ev.key.startsWith('Arrow')) {
+  // the table's shortcuts (Alt is the lab's Super): a chord the table binds
+  // runs its action when this lab has it; a held key repeats only a resize
+  const ch = ev.altKey || ev.metaKey ? chordOfEvent(ev) : null, bound = ch && bindFor(ctl.reg, ch.mods, ch.key);
+  if (bound && LAB[bound.action] && (!ev.repeat || bound.action.startsWith('wm.resize.'))) {
     ev.preventDefault();
-    const id = wm.focus, w = id && wm.windows[id], out = w && outputOfWs(w.ws);
-    if (out) {
-      const [dx, dy] = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] }[ev.key];
-      if (w.floating) w.float = resizeFloat(w.float, { r: true, b: true }, dx, dy);
-      else {
-        // the size changes by the arrow (→ wider, ↓ taller): the edge that
-        // moves is the one with a neighbour, so the window grows wherever it is
-        const A = localArea(out), r = viewOf(out).rects[id], slack = 2 * wm.cfg.gapsOut + 1;
-        const right = r && r.x + r.w < A.x + A.w - slack, below = r && r.y + r.h < A.y + A.h - slack;
-        const edges = { r: !!dx && right, l: !!dx && !right, b: !!dy && below, t: !!dy && !below };
-        resizeTiled(wm, id, right ? dx : -dx, below ? dy : -dy, A, edges);
-      }
-      saveLayout();
-    }
-    return;
-  }
-  if (ev.altKey && !ev.ctrlKey && (ev.code === 'KeyG' || ev.code === 'Backquote')) {
-    ev.preventDefault();
-    groupKey(ev.code === 'KeyG' ? (ev.shiftKey ? 'out' : 'toggle') : (ev.shiftKey ? 'prev' : 'next'));
+    LAB[bound.action]();
     return;
   }
   if (!KEYS.has(ev.key)) return;
@@ -875,7 +877,8 @@ function panelAct(n) {
     if (document.querySelector(`#holder [data-entity="${CSS.escape(back)}"]`)) focusEntity(back);
     return;
   }
-  if (n.dataset.ruleapp !== undefined) return;
+  if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined) return;
+  if (n.dataset.ctl) { ctlAct(pid, n); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
   setting(p, n.dataset, val);
@@ -999,6 +1002,157 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+// ---- the actions this lab runs, by the table's id ----
+// A window action works on the focused window, in its output's work area.
+function onWin(fn) {
+  return () => {
+    const id = wm.focus, w = id && wm.windows[id], out = w && outputOfWs(w.ws);
+    if (!out) return false;
+    fn(id, out, localArea(out));
+    saveLayout();
+    return true;
+  };
+}
+const toward = (id, out, d) => windowInDirection(viewOf(out).rects, id, d);
+// Hyprland's resizeactive: the size changes by the arrow (→ wider, ↓ taller);
+// the edge that moves is the one with a neighbour, so the window grows wherever it is
+const resizeKey = (dx, dy) => onWin((id, out, A) => {
+  const w = wm.windows[id];
+  if (w.floating) { w.float = resizeFloat(w.float, { r: true, b: true }, dx, dy); return; }
+  const r = viewOf(out).rects[id], slack = 2 * wm.cfg.gapsOut + 1;
+  const right = r && r.x + r.w < A.x + A.w - slack, below = r && r.y + r.h < A.y + A.h - slack;
+  resizeTiled(wm, id, right ? dx : -dx, below ? dy : -dy, A, { r: !!dx && right, l: !!dx && !right, b: !!dy && below, t: !!dy && !below });
+});
+function showWs(n) {
+  const out = store.scene.outputs[kbOut];
+  if (out.ws.active !== n) apply([{ type: 'output.set', id: kbOut, patch: { ws: { ...out.ws, previous: out.ws.active, active: n } } }]);
+  return true;
+}
+const DIRS = { l: [-40, 0], r: [40, 0], u: [0, -40], d: [0, 40] };
+const LAB = {
+  'appstack.toggle': () => { const id = toggleAppStack(kbOut); if (id) focusEntity(`${id}.close`); return true; },
+  'settings.open': () => {
+    const id = `panel.${kbOut}.settings`, card = `card.${kbOut}.module.settings`;
+    if (store.scene.entities[id]) { apply([{ type: 'entity.remove', id }]); focusEntity(card); return true; }
+    if (!store.scene.entities[card]) return false;
+    openSettings(card);
+    focusEntity(`${id}.nav.${lastPage}`);
+    return true;
+  },
+  'wm.killactive': onWin((id, out, A) => closeWindow(wm, id, A)),
+  'wm.togglefloating': onWin((id, out, A) => toggleFloating(wm, id, A)),
+  'wm.pin': onWin(id => togglePin(wm, id)),
+  'wm.center': onWin((id, out, A) => centerWindow(wm, id, A)),
+  'wm.pseudo': onWin((id, out, A) => togglePseudo(wm, id, A)),
+  'wm.togglesplit': onWin(id => toggleSplit(wm, id)),
+  'wm.swapsplit': onWin(id => swapSplit(wm, id)),
+  'wm.focuslast': () => { focusLast(wm); return true; },
+  'wm.group.toggle': () => groupKey('toggle'), 'wm.group.next': () => groupKey('next'),
+  'wm.group.prev': () => groupKey('prev'), 'wm.group.out': () => groupKey('out'),
+  'wm.stash': onWin(id => { stashWindow(wm, id); syncStash(); }),
+  'deck.drawLast': () => {
+    const list = stashList(wm);
+    if (!list.length) return false;
+    drawWindow(wm, list.at(-1), store.scene.outputs[kbOut].ws.active);
+    syncStash(); saveLayout();
+    return true;
+  },
+  ...Object.fromEntries(Object.entries(DIRS).flatMap(([d, [dx, dy]]) => [
+    [`wm.resize.${d}`, resizeKey(dx, dy)],
+    [`wm.focus.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) focusWindow(wm, t); })],
+    [`wm.move.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) swapWindows(wm, id, t); })],
+    [`wm.group.into.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) moveIntoGroup(wm, id, t); })],
+  ])),
+  ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => i + 1).flatMap(n => [
+    [`wm.ws.${n}`, () => showWs(n)],
+    [`wm.movetows.${n}`, onWin(id => moveToWorkspace(wm, id, n, false))],
+  ])),
+  ...Object.fromEntries(['terminal', 'files', 'browser'].map(app => [`launch.${app}`, () => {
+    const id = openWindow(wm, app, { ws: store.scene.outputs[kbOut].ws.active });
+    focusWindow(wm, id); saveLayout();
+    return true;
+  }])),
+};
+const LAB_ACTIONS = new Set(Object.keys(LAB));
+
+// ---- Réglages › Contrôles: record, remove, adopt, release, import ----
+// A change that alters the page's length measures the panels again.
+function remeasurePanels() {
+  apply(Object.values(store.scene.entities).filter(e => e.kind === 'panel').map(e => ({ type: 'entity.set', id: e.id, patch: { size: null } })));
+}
+function ctlAct(pid, n) {
+  const what = n.dataset.ctl, reg = ctl.reg;
+  let back = n.dataset.entity;
+  if (what === 'record') ctl.rec = { index: +n.dataset.bind, pid, back };
+  else if (what === 'add') {
+    const action = n.parentElement.querySelector('select')?.value;
+    if (!action) return;
+    ctl.rec = { index: -1, action, pid, back };
+  } else if (what === 'unbind') {
+    const b = reg.binds[+n.dataset.bind];
+    if (!b) return;
+    release(reg, { chord: chordKey(b.mods, b.key) });
+    syncCtl();
+    back = reg.binds.length ? `${pid}.k${Math.min(+n.dataset.bind, reg.binds.length - 1)}` : `${pid}.ctlreset`;
+  } else if (what === 'adopt' || what === 'release') {
+    const row = driftRows(reg, ctl.conf)[+n.dataset.row];
+    if (!row) return;
+    if (what === 'adopt') adopt(reg, row); else release(reg, row);
+    syncCtl();
+    back = `${pid}.d0.adopt`;
+  } else if (what === 'hand') {
+    // what a person editing the file by hand might do: a gap changed, a bind added
+    let c = ctl.conf;
+    const m = c.match(/^general:gaps_in = (\d+)$/m);
+    if (m) c = c.replace(m[0], `general:gaps_in = ${+m[1] >= 18 ? 4 : +m[1] + 2}`);
+    ctl.conf = c.replace(/^# gnosix:end$/m, 'bind = SUPER, H, exec, htop\n# gnosix:end');
+    saveCtl();
+    back = `${pid}.blk.import`;
+  } else if (what === 'import' || what === 'rewrite') {
+    // import: the hand edit enters the table (binds adopted or released,
+    // options taken by the wm); rewrite: the table wins. Either way the block
+    // is written again, signed, one revision on
+    if (what === 'import') {
+      const r = importEdits(reg, ctl.conf, wmConfig());
+      for (const line of r.options) { const o = optionFromLine(line); if (o) wm.cfg[o[0]] = o[1]; }
+    }
+    reg.rev = (readBlock(ctl.conf).rev || reg.rev) + 1;
+    ctl.conf = writeBlock(reg, ctl.conf, wmConfig());
+    saveCtl(); saveWm();
+    back = `${pid}.blk.hand`;
+  } else if (what === 'reset') {
+    const rev = (readBlock(ctl.conf).rev || 1) + 1;
+    ctl.reg = defaultRegistry(); ctl.reg.rev = rev;
+    ctl.conf = writeBlock(ctl.reg, USER_CONF, wmConfig());
+    saveCtl();
+  }
+  if (what !== 'record') remeasurePanels();
+  repaintPanels();
+  const there = id => document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`);
+  focusEntity(there(back) ? back : there(`${pid}.blk.hand`) ? `${pid}.blk.hand` : `${pid}.nav.controls`);
+}
+// The next chord after a click on a shortcut (or « Enregistrer »): Alt stands
+// for Super; a chord the table already holds is refused, one the user's file
+// holds is taken and shown in the drift
+function recordKey(ev) {
+  ev.preventDefault();
+  const rec = ctl.rec, reg = ctl.reg;
+  const done = () => { ctl.rec = null; remeasurePanels(); repaintPanels(); const id = rec.index >= 0 ? `${rec.pid}.k${rec.index}` : `${rec.pid}.k${reg.binds.length - 1}`; focusEntity(document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`) ? id : rec.back); };
+  if (ev.key === 'Escape') { ctl.rec = null; repaintPanels(); focusEntity(rec.back); return; }
+  const ch = chordOfEvent(ev);
+  if (!ch) return;
+  if (!ch.mods.includes('SUPER')) { rec.note = 'Un raccourci du labo commence par Alt (le Super du labo).'; repaintPanels(); return; }
+  const b = rec.index >= 0 ? reg.binds[rec.index] : null;
+  const taken = conflictsFor(reg, parseBinds(ctl.conf), ch.mods, ch.key, b);
+  const mine = taken.find(c => c.by === 'gnosix');
+  if (mine) { rec.note = `${chordLabel(ch.mods, ch.key)} : déjà pris par ${actionLabel(reg, mine.action, appName)}.`; repaintPanels(); return; }
+  if (b) Object.assign(b, { mods: ch.mods, key: ch.key });
+  else reg.binds.push({ mods: ch.mods, key: ch.key, action: rec.action, origin: 'owned' });
+  syncCtl();
+  if (taken.length) sessionNotice(tr(`${chordLabel(ch.mods, ch.key)} est aussi dans votre hyprland.conf : voir les écarts.`));
+  done();
+}
+
 function readout() {
   const ro = document.getElementById('ro');
   const avg = v => v.profileMs.length ? v.profileMs.reduce((a, b) => a + b, 0) / v.profileMs.length : 0;
@@ -1027,7 +1181,7 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  modelChecks,
+  modelChecks, controls: () => ctl, ctlSync: syncCtl,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
@@ -1044,6 +1198,7 @@ function modelChecks() {
     { name: 'aucune transaction mal classée', errors: store.violations.map(x => `${x.type} déclaré ${x.cls}`) },
     { name: 'wm cohérent', errors: checkInvariants(wm, localArea('main')) },
     { name: 'main commune et cartes locales (J10)', errors: handErrors(store.scene) },
+    { name: 'table des raccourcis cohérente', errors: [...registryErrors(ctl.reg), ...(readBlock(ctl.conf).found ? [] : ['the block is gone'])] },
     { name: 'le focus est quelque part de réel', errors: lost },
   ];
 }

@@ -19,7 +19,7 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | **Groupes** : Super+G, barre d'onglets, onglet suivant (19–23) | ✅ 8c : Alt+G (le Super du labo) groupe ou défait, la barre de titre devient un `tablist`, un onglet cliqué montre son membre, Alt+` / Alt+Maj+` passent d'onglet, Alt+Maj+G sort un membre ; Alt+glisser sur la barre d'onglets rejoint le groupe en direct ; la mémoire de disposition garde le groupe | QA · groupes |
 | **Redimensionnement au bord** (24–25) | ✅ 8d : le bord (5 px dedans, 6 px dans l'interstice) montre le curseur et déplace la cloison en direct ; une fenêtre flottante bouge le bord saisi ; Échap ou clic droit rendent la disposition ; Alt+Ctrl+flèches au clavier ; réglage « Redimensionner au bord » (page Fenêtres) | QA · redimensionnement |
 | **Déplacement de fenêtre** : aperçu exact, annulation (26, 79–82) | ✅ 7e : Alt+glisser (le Super du labo), reflow direct, Échap/clic droit rendent tout | QA · traversée de fenêtre |
-| **Options et règles** : bloc signé, flottante, épinglée, règle (27–30) | ✅ 8f : la page Fenêtres règle les options du wm depuis une seule table (`wm/hyprconf.js`), édite les règles par application (flottante, taille, épinglée, espace, sans y aller ; ajout et retrait) et montre les lignes de `hyprland.conf` ; options et règles retenues ; la calculatrice s'ouvre flottante en 360×520 ; ◐ le bloc n'est pas signé (sha256) : la v3 n'a pas encore les raccourcis ni l'écriture dans le fichier | QA · règles |
+| **Options et règles** : bloc signé, flottante, épinglée, règle (27–30) | ✅ 8f : la page Fenêtres règle les options du wm depuis une seule table (`wm/hyprconf.js`), édite les règles par application (flottante, taille, épinglée, espace, sans y aller ; ajout et retrait) et montre les lignes de `hyprland.conf` ; options et règles retenues ; la calculatrice s'ouvre flottante en 360×520  ; 8g : le bloc est signé (sha256), les options et les règles d'abord | QA · règles ; QA · raccourcis |
 | **Deck et cache** : plier, poche, sortir, dessiner (31–39, 72, 95–97) | ✅ la pile, les vols, la fiche de cache, la carte pleine taille ; ◐ les formes de cache de la v2 (`perApp`, `sleeve`, `spines`, `row`) n'existent pas | QA · cache ; 7f |
 | **Modes de carte** : rejoindre / lancer (40–41) | ◐ la fiche offre Ouvrir/Nouvelle fenêtre ; pas de mode par carte | `main.js` `act` |
 | **Fiches** : clic droit, un menu à la fois, Échap, focus (42–48, 75–78, 83–85) | ✅ clic gauche = action de la carte, **clic droit** = fiche (7i), **Maj+F10** au clavier, Échap, focus rendu ; ◐ `closeOnGrab` et « l'AppStack reste ouvert » ne sont pas repris | QA · fiche ; 7i–7j |
@@ -34,6 +34,7 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | **Fuzz** : 400 intentions au hasard (86) | ✅ 8e : deux couches. En node, 3 × 2 000 intentions de scène (main J10, surfaces, traversées, paint, clavier). Dans le navigateur, 400 pas d'utilisateur (clics, clic droit, touches, groupes, redimensionnement, AppStack, actions, réglages), avec après chaque pas la scène, les transactions, le wm, la main et un focus réel, et tous les contrôles vivants tous les 40 pas. La graine se règle (`QA_FUZZ_SEED`). | QA · fuzz ; `tests/fuzz.test.js` |
 | **Rechargement** : disposition conservée (87) | ✅ 7h : `localStorage`, `importLayout` vérifié entier, cache recalculée | QA · mémoire |
 | **Langue** fr/en (98–99) | ✅ 8b : français et anglais, la page Langue bascule et retient le choix ; la QA balaie les 23 pages et les noms accessibles, seul « Français » et × restent | QA · langue |
+| **Contrôles** : table des raccourcis, enregistrement, conflits, bloc signé, adoption et libération, retouche importée (v2 `controls.js`) | ✅ 8g : une table pilote les touches du labo, la page et le bloc ; enregistrer (accord pris refusé, Échap), retirer, ajouter, rétablir ; écarts relus et classés, adopter ou libérer ; retouche montrée, importée ou réécrite, jamais écrasée ; ◐ macros, commandes, recherche et reçus de la v2 absents | QA · raccourcis ; `tests/controls.test.js` |
 | **Toasts** : armer, désarmer, quitter (v2) | ✖ la v3 arme et désarme sans notification | — |
 
 ## Ce qui est déjà couvert
@@ -45,9 +46,9 @@ forme. La suite v3 les exécute à chaque passage.
 
 ## Trous, par ordre de gêne
 
-1. **Le bloc signé et la table des raccourcis** : la v2 écrit un bloc signé dans `hyprland.conf` avec ses raccourcis et les adopte ou les libère ; la v3 montre les lignes mais n'a pas encore les raccourcis.
-2. **Formes de cache, recherche de l'AppStack, toasts d'application** : du confort, pas des blocages. Le
+1. **Formes de cache, recherche de l'AppStack, toasts d'application** : du confort, pas des blocages. Le
    bandeau de session (`#notice`) n'est pas encore le système de notifications de la v2.
+2. **Macros et commandes de la v2** (jokers, pas à pas, recherche dans la table) : la table de 8g n'en a pas.
 
 ## Décisions prises (2026-12-09)
 
