@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>decklabv3</title>
+<style>
+/* decklabv3 — the scene engine projected. Tokens are the single grammar (decision D4):
+   radii r-card / r-control / r-surface, text 11 / 12.5 / 14 / 16, one selection style.
+   No CSS transitions (decision D5): every movement goes through the motion code. */
+:root{color-scheme:dark;
+  --bg:#0b0b0e;--surface:#131317;--surface-2:#1c1c22;--line:rgba(255,255,255,.08);
+  --ink:#e5e1e7;--ink-2:#bdb9c6;--primary:#c2c1ff;--tertiary:#f5b2e0;--ivory:#f3efe4;
+  --r-card:5px;--r-control:8px;--r-surface:18px;
+  --t-xs:11px;--t-s:12.5px;--t-m:14px;--t-l:16px;
+  --sans:"Space Grotesk","Noto Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--t-m)/1.45 var(--sans)}
+.app{height:100%;display:grid;grid-template-rows:44px minmax(0,1fr)}
+.top{display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line)}
+.top h1{font-size:var(--t-l);margin:0;font-weight:600}
+#ro{font:var(--t-xs) var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage{position:relative;overflow:hidden;display:grid;place-items:center;padding:16px}
+#holder{position:relative}
+.out{position:absolute;transform-origin:0 0;overflow:hidden;border-radius:6px;background:linear-gradient(160deg,#2a2440,#16202c 60%,#101418);user-select:none}
+.material{position:absolute;inset:0;pointer-events:none}
+.material .mat{fill:var(--surface);fill-opacity:.94}
+.material .edge{fill:none;stroke:rgba(255,255,255,.10);stroke-width:1}
+.wins{position:absolute;inset:0}
+.win{position:absolute;border-radius:10px;background:#1a1a20;border:2px solid #3a3942;overflow:hidden}
+.win.active{border-color:var(--primary)}
+.win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#202027;font-size:var(--t-s);color:var(--ink-2)}
+.win .dot{width:10px;height:10px;border-radius:50%;background:var(--app)}
+.bar{position:absolute;display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:10px 0}
+.bar .module{min-width:40px;min-height:40px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:500 var(--t-s) var(--sans);padding:0 6px;cursor:pointer}
+.bar .module:hover,.bar .module:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
+.bar .module .ti{width:22px;height:22px;display:block;margin:auto}
+.bar .module[data-module=clock]{font:600 var(--t-s)/1.1 var(--sans);white-space:normal;max-width:54px}
+.deck{position:absolute;inset:0;pointer-events:none}
+.deck .card{position:absolute;left:0;top:0;transform-origin:50% 50%;pointer-events:auto;border:1px solid #8a8578;background:var(--ivory);padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.deck .card:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.deck .card .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
+.deck .card .pip .ti{width:70%;height:70%}
+.deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:#3b3830;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top"><h1>decklabv3</h1><span id="ro" aria-live="off"></span></header>
+  <main id="stage"><div id="holder"></div></main>
+</div>
+<script>
+/*__CODE__*/
+</script>
+</body>
+</html>

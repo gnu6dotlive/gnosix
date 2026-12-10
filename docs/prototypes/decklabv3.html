@@ -1,0 +1,2146 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>decklabv3</title>
+<style>
+/* decklabv3 — the scene engine projected. Tokens are the single grammar (decision D4):
+   radii r-card / r-control / r-surface, text 11 / 12.5 / 14 / 16, one selection style.
+   No CSS transitions (decision D5): every movement goes through the motion code. */
+:root{color-scheme:dark;
+  --bg:#0b0b0e;--surface:#131317;--surface-2:#1c1c22;--line:rgba(255,255,255,.08);
+  --ink:#e5e1e7;--ink-2:#bdb9c6;--primary:#c2c1ff;--tertiary:#f5b2e0;--ivory:#f3efe4;
+  --r-card:5px;--r-control:8px;--r-surface:18px;
+  --t-xs:11px;--t-s:12.5px;--t-m:14px;--t-l:16px;
+  --sans:"Space Grotesk","Noto Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--t-m)/1.45 var(--sans)}
+.app{height:100%;display:grid;grid-template-rows:44px minmax(0,1fr)}
+.top{display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line)}
+.top h1{font-size:var(--t-l);margin:0;font-weight:600}
+#ro{font:var(--t-xs) var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage{position:relative;overflow:hidden;display:grid;place-items:center;padding:16px}
+#holder{position:relative}
+.out{position:absolute;transform-origin:0 0;overflow:hidden;border-radius:6px;background:linear-gradient(160deg,#2a2440,#16202c 60%,#101418);user-select:none}
+.material{position:absolute;inset:0;pointer-events:none}
+.material .mat{fill:var(--surface);fill-opacity:.94}
+.material .edge{fill:none;stroke:rgba(255,255,255,.10);stroke-width:1}
+.wins{position:absolute;inset:0}
+.win{position:absolute;border-radius:10px;background:#1a1a20;border:2px solid #3a3942;overflow:hidden}
+.win.active{border-color:var(--primary)}
+.win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#202027;font-size:var(--t-s);color:var(--ink-2)}
+.win .dot{width:10px;height:10px;border-radius:50%;background:var(--app)}
+.bar{position:absolute;display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:10px 0}
+.bar .module{min-width:40px;min-height:40px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:500 var(--t-s) var(--sans);padding:0 6px;cursor:pointer}
+.bar .module:hover,.bar .module:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
+.bar .module .ti{width:22px;height:22px;display:block;margin:auto}
+.bar .module[data-module=clock]{font:600 var(--t-s)/1.1 var(--sans);white-space:normal;max-width:54px}
+.deck{position:absolute;inset:0;pointer-events:none}
+.deck .card{position:absolute;left:0;top:0;transform-origin:50% 50%;pointer-events:auto;border:1px solid #8a8578;background:var(--ivory);padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.deck .card:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.deck .card .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
+.deck .card .pip .ti{width:70%;height:70%}
+.deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:#3b3830;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top"><h1>decklabv3</h1><span id="ro" aria-live="off"></span></header>
+  <main id="stage"><div id="holder"></div></main>
+</div>
+<script>
+globalThis.__ICONS = {"app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18"};
+const __m = {};
+/* ===== scene/kinds.js ===== */
+__m['scene/kinds.js'] = (() => {
+// The kinds of entity in the lab's scene, in in.gnu6's vocabulary (entities,
+// containment, attachment, occlusion, safe regions). What follows from a kind
+// is declared here once: its accessible role, its keyboard region, its minimal
+// target (the safe region the topology protects), where it may live (within)
+// and what it may come out of (attachedTo). A renderer projects these; it never
+// decides them (in.gnu6 CONTRACT §3).
+
+const KINDS = Object.freeze({
+  bar:      { role: 'toolbar',  region: 'bar',      minTarget: 0,  within: null },
+  module:   { role: 'button',   region: 'bar',      minTarget: 32, within: 'bar' },
+  deck:     { role: 'toolbar',  region: 'deck',     minTarget: 0,  within: null },
+  card:     { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
+  stash:    { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
+  sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash'] },
+  envelope: { role: 'tablist',  region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] },
+  panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
+  window:   { role: null,       region: 'windows',  minTarget: 0,  within: null },
+});
+
+// The fields that never change the topology: a transaction touching only these
+// is a paint (review v3 · 04, minimal transactions). Every other field counts
+// as topological, so a forgotten field costs a recomputation, never a stale shape.
+const PAINT_FIELDS = Object.freeze(['title', 'icon', 'armed', 'badge', 'label', 'state']);
+
+function entityErrors(e, entities) {
+  const k = KINDS[e.kind];
+  if (!k) return [`${e.id}: unknown kind ${e.kind}`];
+  const errors = [];
+  if (typeof e.output !== 'string') errors.push(`${e.id}: no output`);
+  if (k.within) {
+    const host = entities[e.within];
+    if (!host || host.kind !== k.within) errors.push(`${e.id}: must be within a ${k.within}`);
+    else if (host.output !== e.output) errors.push(`${e.id}: within ${host.id} on another output`);
+  }
+  if (k.attachedTo) {
+    const host = entities[e.attachedTo];
+    if (!host || !k.attachedTo.includes(host.kind)) errors.push(`${e.id}: must come out of a ${k.attachedTo.join(' or ')}`);
+    else if (host.output !== e.output) errors.push(`${e.id}: attached to ${host.id} on another output`);
+  }
+  return errors;
+}
+return { KINDS, PAINT_FIELDS, entityErrors };
+})();
+
+/* ===== topology/rail.js ===== */
+__m['topology/rail.js'] = (() => {
+// TOPO-01: where the rail (the Bar) sits and what follows from it. A line-for-
+// line port of crates/gnos-ux-gpui/src/rail_topology.rs, so the lab and the
+// shell compute the same frame, the same rail space and the same relocation
+// legs (BAR-01C, BAR-01J). Metrics are passed in, not read from a thread-local.
+
+const RAIL_WIDTH = 60;         // rail_topology::RAIL_WIDTH
+const BORDER_THICKNESS = 10;   // reference_bar::BORDER_THICKNESS
+const RAIL_SIDES = ['left', 'right', 'top', 'bottom'];
+const DEFAULT_METRICS = Object.freeze({ thickness: RAIL_WIDTH, gapScale: 1, titleWidth: 240 });
+
+const isHorizontal = side => side === 'top' || side === 'bottom';
+const opposite = side => ({ left: 'right', right: 'left', top: 'bottom', bottom: 'top' })[side];
+
+// The rail's rectangle on a viewport [w, h].
+function railRect(side, [w, h], m = DEFAULT_METRICS) {
+  const t = m.thickness;
+  switch (side) {
+    case 'left': return { x: 0, y: 0, w: t, h };
+    case 'right': return { x: w - t, y: 0, w: t, h };
+    case 'top': return { x: 0, y: 0, w, h: t };
+    default: return { x: 0, y: h - t, w, h: t };
+  }
+}
+function railContains(side, vp, x, y, m) {
+  const r = railRect(side, vp, m);
+  return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+}
+const railLength = (side, [w, h]) => isHorizontal(side) ? w : h;
+
+// Frame insets { left, top, right, bottom }: the rail's thickness on its side,
+// the border elsewhere.
+function insets4(side, m = DEFAULT_METRICS, border = BORDER_THICKNESS) {
+  const i = { left: border, top: border, right: border, bottom: border };
+  i[side] = m.thickness;
+  return i;
+}
+const insets = (side, m, border) => { const i = insets4(side, m, border); return [i.left, i.right]; };
+
+// A point in rail space [across, along]: rail logic written for a left rail
+// runs unchanged on every side.
+function toRail(side, x, y, [w, h]) {
+  switch (side) {
+    case 'left': return [x, y];
+    case 'right': return [w - x, y];
+    case 'top': return [y, x];
+    default: return [h - y, x];
+  }
+}
+const mirrorSpan = (side, x, width, vw) => side === 'right' ? vw - x - width : x;
+
+// ---- Relocation (BAR-01C, BAR-01J) ----------------------------------------
+// A travel leg of the rail from one side to another. A surface whose place the
+// new side changes retracts into its edge over the first part of the leg, stays
+// in, and comes out of its new edge over the last part: position only.
+const OUT_END = 0.4;
+const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+const bounded = p => Number.isFinite(p) ? Math.min(1, Math.max(0, p)) : 1;
+
+class Relocation {
+  constructor(from, to, progress, { m = DEFAULT_METRICS, outEnd = OUT_END, startInsets = null, prior = null } = {}) {
+    this.from = from; this.to = to; this.progress = bounded(progress);
+    this.m = m; this.outEnd = outEnd;
+    this.startInsets = startInsets || insets(from, m);
+    this.prior = prior;
+  }
+  // A leg that starts where `prior` was interrupted.
+  static rebased(prior, to, progress) {
+    return new Relocation(prior.side(), to, progress, { m: prior.m, outEnd: prior.outEnd, startInsets: prior.insets(), prior });
+  }
+  side() { return this.progress < 0.5 ? this.from : this.to; }
+  retraction() { return this.moving(0); }
+  moving(start) {
+    const p = this.progress, o = this.outEnd, i = 1 - o;
+    if (p < o) return start + (1 - start) * ease(p / o);
+    if (p < i) return 1;
+    return 1 - ease((p - i) / (1 - i));
+  }
+  clearance() {
+    const RAMP = 0.15, p = this.progress;
+    const base = ease(Math.min(p, 1 - p) / RAMP);
+    if (!this.prior) return base;
+    const start = this.prior.clearance();
+    return start + (base - start) * ease(p / RAMP);
+  }
+  insets() {
+    const t = ease(this.progress), a = this.startInsets, b = insets(this.to, this.m);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  }
+  // The retraction of a surface whose place is place(side).
+  of(place) {
+    const start = this.prior ? this.prior.of(place) : 0;
+    if (place(this.from) === place(this.to)) return start * (1 - ease(this.progress / this.outEnd));
+    return this.moving(start);
+  }
+}
+return { RAIL_WIDTH, BORDER_THICKNESS, RAIL_SIDES, DEFAULT_METRICS, isHorizontal, opposite, railRect, railContains, railLength, insets4, insets, toRail, mirrorSpan, OUT_END, Relocation };
+})();
+
+/* ===== topology/outputs.js ===== */
+__m['topology/outputs.js'] = (() => {
+// Outputs and reservations (TOPO-01). An output is a value, passed to whatever
+// works on it: no per-output globals swapped in and out (review v3 · 01, the
+// root of eight defects). Reservations are declared by entities and resolved
+// per output into the frame's insets and the windows' work area.
+
+const { DEFAULT_METRICS, BORDER_THICKNESS, opposite } = __m['topology/rail.js'];
+
+function createOutput({ id, desc = id, rect, scale = 1, rail = 'left', metrics = DEFAULT_METRICS, ws = 1 }) {
+  return { id, desc, rect: { ...rect }, scale, rail, metrics: { ...metrics }, ws: { active: ws, previous: ws, special: false } };
+}
+
+// What an entity reserves on its output: { edge, thickness } or null.
+//   bar  — the rail's thickness on the rail's side, when it reserves (always
+//          shown, or barRevealReserves); a hover Bar overlays the windows.
+//   deck — its band on its edge, only when it reserves; by default it covers
+//          the windows (occlusion), as in the shell.
+//   any  — an explicit { reserves: { edge, thickness } }.
+function reservationOf(e, output) {
+  if (!e.reserves) return null;
+  if (e.kind === 'bar') return { edge: output.rail, thickness: output.metrics.thickness };
+  if (typeof e.reserves === 'object') return { edge: e.reserves.edge, thickness: e.reserves.thickness };
+  return null;
+}
+
+// The frame of one output: insets (border plus every reservation on each edge),
+// the work area the windows tile in, and where an edge drawer goes.
+function resolveFrame(output, entities, border = BORDER_THICKNESS) {
+  const ins = { left: border, top: border, right: border, bottom: border };
+  const reservations = [];
+  for (const e of Object.values(entities)) {
+    if (e.output !== output.id) continue;
+    const r = reservationOf(e, output);
+    if (!r) continue;
+    reservations.push({ id: e.id, ...r });
+    // the first reservation on an edge replaces its border; more add up
+    ins[r.edge] = (ins[r.edge] === border ? 0 : ins[r.edge]) + r.thickness;
+  }
+  const { x, y, w, h } = output.rect;
+  const workArea = { x: x + ins.left, y: y + ins.top, w: Math.max(1, w - ins.left - ins.right), h: Math.max(1, h - ins.top - ins.bottom) };
+  return {
+    output: output.id, insets: ins, workArea, reservations,
+    // a drawer whose edge the rail takes moves to the opposite edge
+    drawerEdge: edge => edge === output.rail ? opposite(edge) : edge,
+  };
+}
+return { createOutput, reservationOf, resolveFrame };
+})();
+
+/* ===== tx/tx.js ===== */
+__m['tx/tx.js'] = (() => {
+// Transactions (review v3 · 04, minimal transactions). Every change to the
+// scene is an intent; its reducer returns the next scene, and its class says
+// what must be recomputed:
+//   topology  — membership, outputs, reservations, measured sizes, the rail
+//   motion    — animated positions (the shape follows, nothing renegotiates)
+//   paint     — title, focus, icon, armed state: nothing topological
+//   semantics — language, non-geometric settings (may lead to a remeasure)
+//
+// topologyRevision moves only when a topology transaction changed a
+// topological input. A transaction declared otherwise that changes one is
+// recorded as a violation (and still recomputes, so the shape is never stale).
+
+const { PAINT_FIELDS, entityErrors } = __m['scene/kinds.js'];
+const { createOutput, resolveFrame } = __m['topology/outputs.js'];
+
+const CLASSES = ['topology', 'motion', 'paint', 'semantics'];
+
+function emptyScene() {
+  return { outputs: {}, entities: {}, focus: null, lang: 'fr' };
+}
+
+const topoView = e => Object.fromEntries(Object.entries(e).filter(([k]) => !PAINT_FIELDS.includes(k)).sort());
+function topologyKey(scene) {
+  const ents = Object.keys(scene.entities).sort().map(id => topoView(scene.entities[id]));
+  const outs = Object.keys(scene.outputs).sort().map(id => {
+    const { id: oid, rect, scale, rail, metrics } = scene.outputs[id];
+    return { oid, rect, scale, rail, metrics };
+  });
+  return JSON.stringify([outs, ents]);
+}
+
+const withEntity = (s, e) => ({ ...s, entities: { ...s.entities, [e.id]: e } });
+
+// Each intent: its class (or a function of the intent), and its reducer.
+const INTENTS = {
+  'output.add': { cls: 'topology', apply: (s, i) => ({ ...s, outputs: { ...s.outputs, [i.output.id]: createOutput(i.output) } }) },
+  'output.set': { cls: 'topology', apply: (s, i) => ({ ...s, outputs: { ...s.outputs, [i.id]: { ...s.outputs[i.id], ...i.patch } } }) },
+  'output.remove': { cls: 'topology', apply: (s, i) => {
+    const outputs = { ...s.outputs }; delete outputs[i.id];
+    const entities = Object.fromEntries(Object.entries(s.entities).filter(([, e]) => e.output !== i.id));
+    return { ...s, outputs, entities };
+  } },
+  'entity.add': { cls: 'topology', apply: (s, i) => withEntity(s, { ...i.entity }) },
+  'entity.remove': { cls: 'topology', apply: (s, i) => {
+    // what lives within it or comes out of it goes with it
+    const gone = new Set([i.id]);
+    let grew = true;
+    while (grew) { grew = false; for (const e of Object.values(s.entities)) if (!gone.has(e.id) && (gone.has(e.within) || gone.has(e.attachedTo))) { gone.add(e.id); grew = true; } }
+    return { ...s, entities: Object.fromEntries(Object.entries(s.entities).filter(([id]) => !gone.has(id))), focus: gone.has(s.focus) ? null : s.focus };
+  } },
+  'entity.set': {
+    cls: i => Object.keys(i.patch).every(k => PAINT_FIELDS.includes(k)) ? 'paint' : 'topology',
+    apply: (s, i) => withEntity(s, { ...s.entities[i.id], ...i.patch }),
+  },
+  // a crossing to another output: the entity and everything within it or
+  // attached to it move together (one transaction, no swapped globals)
+  'entity.cross': { cls: 'topology', apply: (s, i) => {
+    const moving = new Set([i.id]);
+    let grew = true;
+    while (grew) { grew = false; for (const e of Object.values(s.entities)) if (!moving.has(e.id) && (moving.has(e.within) || moving.has(e.attachedTo))) { moving.add(e.id); grew = true; } }
+    const entities = { ...s.entities };
+    for (const id of moving) entities[id] = { ...entities[id], output: i.to };
+    return { ...s, entities };
+  } },
+  'focus.set': { cls: 'paint', apply: (s, i) => ({ ...s, focus: i.id }) },
+  'lang.set': { cls: 'semantics', apply: (s, i) => ({ ...s, lang: i.lang }) },
+};
+
+function sceneErrors(s) {
+  const errors = [];
+  for (const e of Object.values(s.entities)) {
+    errors.push(...entityErrors(e, s.entities));
+    if (!s.outputs[e.output]) errors.push(`${e.id}: output ${e.output} does not exist`);
+  }
+  if (s.focus !== null && !s.entities[s.focus]) errors.push(`focus: ${s.focus} does not exist`);
+  return errors;
+}
+
+function createStore(scene = emptyScene()) {
+  const store = {
+    scene, revision: 0, topologyRevision: 0, violations: [], log: [],
+    frames: new Map(), framesAt: -1,
+    dispatch(intent) {
+      const def = INTENTS[intent.type];
+      if (!def) throw new Error(`unknown intent ${intent.type}`);
+      const cls = typeof def.cls === 'function' ? def.cls(intent) : def.cls;
+      const next = def.apply(store.scene, intent);
+      const errors = sceneErrors(next);
+      // refused whole: the scene stays as it was
+      if (errors.length) { store.log.push({ type: intent.type, cls, refused: errors }); return { ok: false, errors }; }
+      const before = topologyKey(store.scene), after = topologyKey(next);
+      const changed = before !== after;
+      if (changed && cls !== 'topology') store.violations.push({ type: intent.type, cls });
+      store.scene = next;
+      store.revision++;
+      if (changed) store.topologyRevision++;
+      store.log.push({ type: intent.type, cls, topology: changed });
+      return { ok: true, cls, topology: changed };
+    },
+    // The frame of an output, recomputed only after a topology revision.
+    frame(outputId) {
+      if (store.framesAt !== store.topologyRevision) { store.frames.clear(); store.framesAt = store.topologyRevision; }
+      if (!store.frames.has(outputId)) store.frames.set(outputId, resolveFrame(store.scene.outputs[outputId], store.scene.entities));
+      return store.frames.get(outputId);
+    },
+  };
+  return store;
+}
+return { CLASSES, emptyScene, topologyKey, INTENTS, sceneErrors, createStore };
+})();
+
+/* ===== scene/ids.js ===== */
+__m['scene/ids.js'] = (() => {
+// Identifiers derived from the state, never from a module counter (review v3 ·
+// 01, defects 1 and 2). A fresh id is one past the largest numeric suffix among
+// the ids already taken with that prefix, so a restored state can never be
+// overwritten, and there is nothing to reset after a reload.
+
+function freshId(prefix, taken) {
+  let max = 0;
+  for (const id of taken) {
+    const s = String(id);
+    if (!s.startsWith(prefix)) continue;
+    const n = Number(s.slice(prefix.length));
+    if (Number.isInteger(n) && n > max) max = n;
+  }
+  return prefix + (max + 1);
+}
+return { freshId };
+})();
+
+/* ===== scene/schema.js ===== */
+__m['scene/schema.js'] = (() => {
+// A tiny schema checker for stored state. A snapshot is data, never authority:
+// it is checked whole before anything is applied, and refused whole when one
+// part is wrong (review v3 · 01, defect 9: no half-applied import).
+//
+// A schema is a plain value:
+//   'string' | 'number' | 'boolean' | 'any'
+//   { nullable: schema }       null or the schema
+//   { optional: schema }       absent, or the schema (in an object)
+//   { array: schema }
+//   { record: schema }         an object whose every value has the schema
+//   { oneOf: [values] }
+//   { object: { key: schema } } extra keys are refused
+//   (v, path) => error | null  a custom check
+
+function check(schema, value, path = '$') {
+  const errors = [];
+  walk(schema, value, path, errors);
+  return errors;
+}
+
+function walk(s, v, path, errors) {
+  if (typeof s === 'function') { const e = s(v, path); if (e) errors.push(e); return; }
+  if (typeof s === 'string') {
+    if (s === 'any') return;
+    if (s === 'number' ? !Number.isFinite(v) : typeof v !== s) errors.push(`${path}: expected ${s}`);
+    return;
+  }
+  if ('nullable' in s) { if (v !== null) walk(s.nullable, v, path, errors); return; }
+  if ('optional' in s) { if (v !== undefined) walk(s.optional, v, path, errors); return; }
+  if ('oneOf' in s) { if (!s.oneOf.includes(v)) errors.push(`${path}: not one of ${s.oneOf.join(', ')}`); return; }
+  if ('array' in s) {
+    if (!Array.isArray(v)) { errors.push(`${path}: expected array`); return; }
+    v.forEach((x, i) => walk(s.array, x, `${path}[${i}]`, errors));
+    return;
+  }
+  const isObj = v !== null && typeof v === 'object' && !Array.isArray(v);
+  if ('record' in s) {
+    if (!isObj) { errors.push(`${path}: expected object`); return; }
+    for (const [k, x] of Object.entries(v)) walk(s.record, x, `${path}.${k}`, errors);
+    return;
+  }
+  if ('object' in s) {
+    if (!isObj) { errors.push(`${path}: expected object`); return; }
+    for (const [k, sub] of Object.entries(s.object)) walk(sub, v[k], `${path}.${k}`, errors);
+    for (const k of Object.keys(v)) if (!(k in s.object)) errors.push(`${path}.${k}: unknown key`);
+    return;
+  }
+  errors.push(`${path}: bad schema`);
+}
+return { check };
+})();
+
+/* ===== wm/wm.js ===== */
+__m['wm/wm.js'] = (() => {
+// A small Hyprland: workspaces, dwindle and master layouts, groups, a special
+// workspace, floating, pinned, pseudotiled and fullscreen windows, window rules.
+// Pure data: no DOM. The page animates the rects it returns; the drop preview runs
+// the same code on a clone, so what the preview shows is where the window lands.
+//
+// Option names follow hyprland.conf (general, dwindle, master, misc, binds,
+// input) so a value chosen here can be written back as is.
+//
+// Tiles hold "slots": a slot is a window id, or a group id ('g1') whose members
+// share the slot and show one at a time.
+
+const { freshId } = __m['scene/ids.js'];
+const { check } = __m['scene/schema.js'];
+
+const WS_COUNT = 10;
+const SPECIAL = 'special';
+// The Deck's stash (decision J2/J3): a hidden special workspace, never shown as
+// such (special:stash in Hyprland). Windows there are "folded" into the Deck.
+const STASH = 'stash';
+const ORIENTATIONS = ['left', 'top', 'right', 'bottom', 'center'];
+
+// Ids come from the state (scene/ids.js): no module counter to reset or to
+// fall behind a restored layout.
+const newWindowId = wm => freshId('w', Object.keys(wm.windows));
+const newGroupId = wm => freshId('g', Object.keys(wm.groups));
+
+const WM_DEFAULTS = {
+  layout: 'dwindle',
+  // general
+  gapsIn: 5, gapsOut: 10,
+  // dwindle
+  forceSplit: 0,            // 0 follows the cursor, 1 always left/top, 2 always right/bottom
+  preserveSplit: false,     // keep each split's direction when its box changes shape
+  smartSplit: false,        // the cursor's nearest edge picks the split
+  splitWidthMultiplier: 1,  // weight of the width when choosing a split by shape
+  defaultSplitRatio: 1,     // 0.1–1.9, 1 = halves (Hyprland's scale)
+  useActiveForSplits: true, // split the active window rather than the one under the cursor
+  // master
+  mfact: 0.55, orientation: 'left', newStatus: 'slave', newOnTop: false, dropAtCursor: true,
+  // misc
+  closeSpecialOnEmpty: true, focusOnClose: 0, // 0 the last focused, 1 the one under the cursor
+  newTakesOverFullscreen: 0, // 0 behind, 1 takes over, 2 unfullscreens
+  // binds
+  workspaceBackAndForth: false,
+  // floating
+  floatW: 800, floatH: 560,
+  specialScale: 0.92,
+};
+
+const leaf = win => ({ kind: 'leaf', win });
+
+function emptyWorkspace(id) {
+  return { id, tree: null, order: [], floating: [], fullscreen: null, fsMode: 0, mfact: null, nmaster: 1, orientation: null, lastFocus: null };
+}
+
+function createWM(cfg = {}) {
+  const wm = {
+    cfg: { ...WM_DEFAULTS, ...cfg },
+    windows: {},        // id → { id, app, title, ws, floating, float, pinned, pseudo, group }
+    groups: {},         // gid → { members: [ids], active: index }
+    ws: {},
+    rules: [],          // [{ app, float, ws, silent, w, h, pin, pseudo }]
+    active: 1, previous: 1,
+    special: false,
+    focus: null,
+    history: [],
+    cursor: null,       // [x, y], set by the page
+  };
+  for (let i = 1; i <= WS_COUNT; i++) wm.ws[i] = emptyWorkspace(i);
+  wm.ws[SPECIAL] = emptyWorkspace(SPECIAL);
+  wm.ws[STASH] = emptyWorkspace(STASH);
+  wm.stash = [];       // stashed window ids, in Deck order
+  return wm;
+}
+
+function cloneWM(wm) { return JSON.parse(JSON.stringify(wm)); }
+
+/* ---------- geometry ---------- */
+const inset = (r, d) => ({ x: r.x + d, y: r.y + d, w: Math.max(1, r.w - 2 * d), h: Math.max(1, r.h - 2 * d) });
+const contains = (r, x, y) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
+
+function splitRect(r, dir, ratio, gap) {
+  if (dir === 'h') {
+    const w0 = (r.w - gap) * ratio;
+    return [{ x: r.x, y: r.y, w: w0, h: r.h }, { x: r.x + w0 + gap, y: r.y, w: r.w - gap - w0, h: r.h }];
+  }
+  const h0 = (r.h - gap) * ratio;
+  return [{ x: r.x, y: r.y, w: r.w, h: h0 }, { x: r.x, y: r.y + h0 + gap, w: r.w, h: r.h - gap - h0 }];
+}
+function stackRects(r, n, axis, gap) {
+  const out = [];
+  if (axis === 'v') { const h = (r.h - gap * (n - 1)) / n; for (let i = 0; i < n; i++) out.push({ x: r.x, y: r.y + i * (h + gap), w: r.w, h }); }
+  else { const w = (r.w - gap * (n - 1)) / n; for (let i = 0; i < n; i++) out.push({ x: r.x + i * (w + gap), y: r.y, w, h: r.h }); }
+  return out;
+}
+const shapeDir = (r, cfg) => r.w * cfg.splitWidthMultiplier >= r.h ? 'h' : 'v';
+
+function dwindleRects(node, r, gap, out, cfg) {
+  if (!node) return;
+  node.rect = r;
+  if (node.kind === 'leaf') { out[node.win] = r; return; }
+  // without preserve_split, a split follows its box's shape (unless toggled by hand)
+  if (!cfg.preserveSplit && !node.locked) node.dir = shapeDir(r, cfg);
+  const [a, b] = splitRect(r, node.dir, node.ratio, gap);
+  dwindleRects(node.a, a, gap, out, cfg);
+  dwindleRects(node.b, b, gap, out, cfg);
+}
+
+function masterRects(ws, cfg, r, gap, out) {
+  const ids = ws.order;
+  if (!ids.length) return;
+  const nm = Math.max(1, Math.min(ws.nmaster || 1, ids.length));
+  const masters = ids.slice(0, nm), stack = ids.slice(nm);
+  const o = ws.orientation || cfg.orientation, f = ws.mfact ?? cfg.mfact;
+  const place = (list, box, axis) => stackRects(box, list.length, axis, gap).forEach((q, i) => out[list[i]] = q);
+  if (!stack.length) { place(masters, r, o === 'top' || o === 'bottom' ? 'h' : 'v'); return; }
+  if (o === 'center') {
+    const left = stack.filter((_, i) => i % 2 === 1), right = stack.filter((_, i) => i % 2 === 0);
+    const mw = (r.w - 2 * gap) * f, sw = (r.w - 2 * gap - mw) / 2;
+    if (!left.length) {
+      const [m, s] = splitRect(r, 'h', f, gap);
+      place(masters, m, 'v'); place(right, s, 'v'); return;
+    }
+    place(left, { x: r.x, y: r.y, w: sw, h: r.h }, 'v');
+    place(masters, { x: r.x + sw + gap, y: r.y, w: mw, h: r.h }, 'v');
+    place(right, { x: r.x + sw + gap + mw + gap, y: r.y, w: sw, h: r.h }, 'v');
+    return;
+  }
+  const horiz = o === 'left' || o === 'right';
+  const first = o === 'left' || o === 'top';
+  const [a, b] = splitRect(r, horiz ? 'h' : 'v', first ? f : 1 - f, gap);
+  const m = first ? a : b, s = first ? b : a;
+  place(masters, m, horiz ? 'v' : 'h');
+  place(stack, s, horiz ? 'v' : 'h');
+}
+
+// Rects per slot (tiles) for one workspace.
+function slotRects(wm, wsId, area) {
+  const ws = wm.ws[wsId], cfg = wm.cfg, out = {};
+  let r = inset(area, cfg.gapsOut);
+  if (wsId === SPECIAL) {
+    const s = cfg.specialScale;
+    r = { x: r.x + r.w * (1 - s) / 2, y: r.y + r.h * (1 - s) / 2, w: r.w * s, h: r.h * s };
+  }
+  const gap = cfg.gapsIn * 2;
+  if (cfg.layout === 'master') masterRects(ws, cfg, r, gap, out);
+  else dwindleRects(ws.tree, r, gap, out, cfg);
+  return { slots: out, inner: r };
+}
+
+// Rects per visible window. Hidden group members get none; a fullscreen window
+// gets null (the whole screen) in mode 0, or the work area in mode 1.
+function layoutWorkspace(wm, wsId, area) {
+  const ws = wm.ws[wsId], { slots, inner } = slotRects(wm, wsId, area), out = {};
+  for (const [slot, r] of Object.entries(slots)) {
+    const id = slotWindow(wm, slot);
+    if (!id) continue;
+    const w = wm.windows[id];
+    if (w && w.pseudo) {
+      const pw = Math.min(r.w, w.pseudo.w), ph = Math.min(r.h, w.pseudo.h);
+      out[id] = { x: r.x + (r.w - pw) / 2, y: r.y + (r.h - ph) / 2, w: pw, h: ph };
+    } else out[id] = r;
+  }
+  for (const id of ws.floating) out[id] = { ...wm.windows[id].float };
+  if (ws.fullscreen && wm.windows[ws.fullscreen]) out[ws.fullscreen] = ws.fsMode === 1 ? inner : null;
+  return out;
+}
+
+/* ---------- slots and groups ---------- */
+const isGroup = slot => typeof slot === 'string' && slot.startsWith('g');
+function slotWindow(wm, slot) {
+  if (!isGroup(slot)) return slot;
+  const g = wm.groups[slot];
+  return g ? g.members[g.active] : null;
+}
+function slotOfWin(wm, id) { const w = wm.windows[id]; return w && w.group ? w.group : id; }
+
+function findLeaf(node, win, parent = null) {
+  if (!node) return null;
+  if (node.kind === 'leaf') return node.win === win ? { node, parent } : null;
+  return findLeaf(node.a, win, node) || findLeaf(node.b, win, node);
+}
+function leaves(node, out = []) {
+  if (!node) return out;
+  if (node.kind === 'leaf') out.push(node.win); else { leaves(node.a, out); leaves(node.b, out); }
+  return out;
+}
+function replaceChild(ws, parent, oldN, newN) {
+  if (!parent) { ws.tree = newN; return; }
+  if (parent.a === oldN) parent.a = newN; else parent.b = newN;
+}
+function parentOf(node, child) {
+  if (!node || node.kind === 'leaf') return null;
+  if (node.a === child || node.b === child) return node;
+  return parentOf(node.a, child) || parentOf(node.b, child);
+}
+
+function slotsOf(wm, wsId) {
+  const ws = wm.ws[wsId];
+  return wm.cfg.layout === 'master' ? ws.order.slice() : leaves(ws.tree);
+}
+// Visible tiled windows (the active member of each group).
+function tiledIds(wm, wsId) { return slotsOf(wm, wsId).map(s => slotWindow(wm, s)).filter(Boolean); }
+
+// Both structures are kept in step, so switching layout keeps the windows.
+function insertSlot(wm, wsId, slot, hint) {
+  const ws = wm.ws[wsId], cfg = wm.cfg;
+  // master order
+  const nm = Math.max(1, ws.nmaster || 1);
+  let idx;
+  if (hint && hint.master && hint.master.index != null) idx = hint.master.index;
+  else {
+    let status = cfg.newStatus;
+    if (status === 'inherit') status = ws.order.indexOf(slotOfWin(wm, wm.focus)) >= 0 && ws.order.indexOf(slotOfWin(wm, wm.focus)) < nm ? 'master' : 'slave';
+    if (status === 'master') idx = 0;
+    else idx = cfg.newOnTop ? Math.min(nm, ws.order.length) : ws.order.length;
+  }
+  ws.order.splice(Math.min(idx, ws.order.length), 0, slot);
+  // dwindle tree
+  if (!ws.tree) { ws.tree = leaf(slot); return; }
+  const d = hint && hint.dwindle;
+  let found = d && d.target ? findLeaf(ws.tree, d.target) : null;
+  if (!found) {
+    const pref = cfg.useActiveForSplits ? slotOfWin(wm, ws.lastFocus) : (d && d.under) || slotOfWin(wm, ws.lastFocus);
+    found = (pref && findLeaf(ws.tree, pref)) || findLeaf(ws.tree, leaves(ws.tree).pop());
+  }
+  const t = found.node, r = t.rect || { w: 16, h: 9 };
+  let dir = d && d.dir, second = d && d.second != null ? d.second : null;
+  if (!dir) dir = shapeDir(r, cfg);
+  if (second == null) second = cfg.forceSplit === 1 ? false : true;
+  if (cfg.forceSplit === 1 && !(d && d.dir)) second = false;
+  if (cfg.forceSplit === 2 && !(d && d.dir)) second = true;
+  const ratio = clampRatio(cfg.defaultSplitRatio) / 2;
+  const n = { kind: 'split', dir, ratio: second ? ratio : 1 - ratio, a: second ? leaf(t.win) : leaf(slot), b: second ? leaf(slot) : leaf(t.win), locked: !!(d && d.aim) };
+  replaceChild(ws, found.parent, t, n);
+}
+const clampRatio = r => Math.min(1.9, Math.max(0.1, r));
+
+function removeSlot(wm, wsId, slot) {
+  const ws = wm.ws[wsId];
+  ws.order = ws.order.filter(w => w !== slot);
+  const f = findLeaf(ws.tree, slot);
+  if (!f) return;
+  if (!f.parent) { ws.tree = null; return; }
+  const sib = f.parent.a === f.node ? f.parent.b : f.parent.a;
+  replaceChild(ws, parentOf(ws.tree, f.parent), f.parent, sib);
+}
+function renameSlot(wm, wsId, from, to) {
+  const ws = wm.ws[wsId];
+  ws.order = ws.order.map(s => s === from ? to : s);
+  const f = findLeaf(ws.tree, from);
+  if (f) f.node.win = to;
+}
+
+/* ---------- operations ---------- */
+function currentWs(wm) { return wm.special ? SPECIAL : wm.active; }
+
+function ruleFor(wm, app) {
+  const out = {};
+  for (const r of wm.rules) if (r.app === app) Object.assign(out, Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'app' && v !== '' && v != null && v !== false)));
+  return out;
+}
+
+function openWindow(wm, app, opts = {}) {
+  const id = opts.id || newWindowId(wm);
+  const rule = opts.noRules ? {} : ruleFor(wm, app);
+  let wsId = opts.ws ?? (rule.ws != null ? rule.ws : currentWs(wm));
+  if (opts.ws == null && rule.ws === 'special') wsId = SPECIAL;
+  const floating = opts.floating ?? !!rule.float;
+  const fw = rule.w || wm.cfg.floatW, fh = rule.h || wm.cfg.floatH;
+  wm.windows[id] = {
+    id, app, title: opts.title || app, ws: wsId, floating, pinned: !!rule.pin && floating,
+    float: opts.float || null, pseudo: rule.pseudo ? { w: fw, h: fh } : null, group: null,
+  };
+  const ws = wm.ws[wsId];
+  if (ws.fullscreen && wm.cfg.newTakesOverFullscreen === 2) ws.fullscreen = null;
+  const g = opts.hint && opts.hint.group && wm.groups[opts.hint.group];
+  if (g && !floating && String(wm.windows[g.members[0]].ws) === String(wsId)) {
+    // dropped on a group's tab bar: it joins the group
+    g.members.push(id); g.active = g.members.length - 1; wm.windows[id].group = opts.hint.group;
+  } else if (floating) {
+    ws.floating.push(id);
+    if (!wm.windows[id].float) wm.windows[id].float = { x: (opts.area ? opts.area.x + (opts.area.w - fw) / 2 : 560), y: (opts.area ? opts.area.y + (opts.area.h - fh) / 2 : 260), w: fw, h: fh };
+  } else insertSlot(wm, wsId, id, opts.hint);
+  if (ws.fullscreen && wm.cfg.newTakesOverFullscreen === 1) ws.fullscreen = id;
+  const silent = opts.focus === false || (rule.silent && wsId !== currentWs(wm));
+  if (!silent) focusWindow(wm, id);
+  return id;
+}
+
+function detach(wm, id) {
+  const w = wm.windows[id], ws = wm.ws[w.ws];
+  if (w.group) {
+    const g = wm.groups[w.group], gid = w.group;
+    const i = g.members.indexOf(id);
+    g.members.splice(i, 1);
+    if (g.active >= g.members.length) g.active = Math.max(0, g.members.length - 1);
+    w.group = null;
+    if (!g.members.length) { removeSlot(wm, w.ws, gid); delete wm.groups[gid]; }
+  } else if (w.floating) ws.floating = ws.floating.filter(x => x !== id);
+  else removeSlot(wm, w.ws, id);
+  if (ws.fullscreen === id) ws.fullscreen = null;
+}
+function attach(wm, id, hint) {
+  const w = wm.windows[id];
+  if (hint && hint.group && wm.groups[hint.group]) {
+    const g = wm.groups[hint.group];
+    g.members.push(id); g.active = g.members.length - 1; w.group = hint.group; w.floating = false; w.pinned = false;
+    return;
+  }
+  if (w.floating) wm.ws[w.ws].floating.push(id); else insertSlot(wm, w.ws, id, hint);
+}
+
+function fallbackFocus(wm, closedRectsUnderCursor) {
+  const cur = currentWs(wm);
+  let next = null;
+  if (wm.cfg.focusOnClose === 1 && wm.cursor && closedRectsUnderCursor) {
+    const [x, y] = wm.cursor;
+    next = Object.entries(closedRectsUnderCursor).find(([id, r]) => r && wm.windows[id] && contains(r, x, y))?.[0] || null;
+  }
+  if (!next) next = wm.history.find(x => wm.windows[x] && wm.windows[x].ws === cur && isVisible(wm, x));
+  if (!next) next = tiledIds(wm, cur)[0] || wm.ws[cur].floating[0] || null;
+  if (next) focusWindow(wm, next);
+}
+function isVisible(wm, id) {
+  const w = wm.windows[id];
+  if (!w) return false;
+  if (!w.group) return true;
+  const g = wm.groups[w.group];
+  return g.members[g.active] === id;
+}
+
+function closeWindow(wm, id, area = null) {
+  const w = wm.windows[id];
+  if (!w) return;
+  const wsId = w.ws;
+  detach(wm, id);
+  delete wm.windows[id];
+  wm.stash = (wm.stash || []).filter(x => x !== id);
+  wm.history = wm.history.filter(x => x !== id);
+  if (wm.ws[wsId].lastFocus === id) wm.ws[wsId].lastFocus = null;
+  if (wsId === SPECIAL && wm.cfg.closeSpecialOnEmpty && !Object.values(wm.windows).some(x => x.ws === SPECIAL)) wm.special = false;
+  if (wm.focus === id) {
+    wm.focus = null;
+    fallbackFocus(wm, area ? layoutWorkspace(wm, currentWs(wm), area) : null);
+  }
+}
+
+function focusWindow(wm, id) {
+  const w = wm.windows[id];
+  if (!w) { wm.focus = null; return; }
+  if (w.ws === STASH) return; // a folded window is drawn first, never focused in place
+  if (w.ws === SPECIAL) wm.special = true;
+  else if (!w.pinned) { if (wm.active !== w.ws) wm.previous = wm.active; wm.active = w.ws; wm.special = false; }
+  if (w.group) { const g = wm.groups[w.group]; g.active = g.members.indexOf(id); }
+  wm.focus = id;
+  wm.ws[w.ws].lastFocus = id;
+  wm.history = [id, ...wm.history.filter(x => x !== id)];
+}
+
+function switchWorkspace(wm, n) {
+  if (n === 'previous') n = wm.previous;
+  else if (n === 'e+1' || n === 'e-1') {
+    const used = [...workspacesInUse(wm)].filter(x => x !== SPECIAL).sort((a, b) => a - b);
+    if (!used.includes(wm.active)) used.push(wm.active), used.sort((a, b) => a - b);
+    const i = used.indexOf(wm.active);
+    n = used[(i + (n === 'e+1' ? 1 : -1) + used.length) % used.length];
+  } else if (n === wm.active && !wm.special && wm.cfg.workspaceBackAndForth) n = wm.previous;
+  n = +n;
+  if (n !== wm.active) wm.previous = wm.active;
+  // pinned windows travel with the view
+  for (const w of Object.values(wm.windows)) if (w.pinned && w.ws !== SPECIAL && w.ws !== n) {
+    wm.ws[w.ws].floating = wm.ws[w.ws].floating.filter(x => x !== w.id);
+    w.ws = n; wm.ws[n].floating.push(w.id);
+  }
+  wm.special = false;
+  wm.active = n;
+  const ws = wm.ws[n];
+  const target = ws.lastFocus && wm.windows[ws.lastFocus] ? ws.lastFocus : tiledIds(wm, n)[0] || ws.floating[0] || null;
+  wm.focus = null;
+  if (target) focusWindow(wm, target);
+}
+
+function toggleSpecial(wm) {
+  wm.special = !wm.special;
+  const ws = wm.ws[wm.special ? SPECIAL : wm.active];
+  const target = ws.lastFocus && wm.windows[ws.lastFocus] ? ws.lastFocus : tiledIds(wm, ws.id)[0] || ws.floating[0] || null;
+  wm.focus = null;
+  if (target) focusWindow(wm, target);
+}
+
+function moveToWorkspace(wm, id, wsId, follow = false, hint = null) {
+  const w = wm.windows[id];
+  if (!w || w.ws === wsId) return;
+  if (wsId === STASH) { stashWindow(wm, id); return; }
+  if (w.ws === STASH) { drawWindow(wm, id, wsId, hint, follow); return; }
+  const from = w.ws;
+  detach(wm, id);
+  w.ws = wsId; w.pinned = false;
+  attach(wm, id, hint);
+  if (from === SPECIAL && wm.cfg.closeSpecialOnEmpty && !Object.values(wm.windows).some(x => x.ws === SPECIAL)) wm.special = false;
+  if (follow) focusWindow(wm, id);
+  else if (wm.focus === id) { wm.focus = null; fallbackFocus(wm, null); }
+}
+
+// ---- layout memory ---------------------------------------------------------
+// The lab remembers each workspace's layout: the tiling structure, the
+// floating rects, which window sits where. Saved debounced by the page, read
+// back on load. A stored layout is data, never authority: an unknown version
+// or an empty window set is refused, and the seed takes over.
+
+// Version 2 (decklabv3): the snapshot carries the whole model the page needs
+// back — the stash order and where each stashed window came from included
+// (review v3 · 01, defect 3) — and is checked whole before it is applied.
+const LAYOUT_VERSION = 2;
+
+const RECT = { object: { x: 'number', y: 'number', w: 'number', h: 'number' } };
+const SIZE = { object: { w: 'number', h: 'number' } };
+const WS_KEY = v => (Number.isInteger(v) || typeof v === 'string') ? null : 'expected a workspace id';
+const wsKey = (v, path) => WS_KEY(v) && `${path}: ${WS_KEY(v)}`;
+function treeCheck(node, path) {
+  if (node === null) return null;
+  if (!node || typeof node !== 'object') return `${path}: expected a node`;
+  if (node.kind === 'leaf') return typeof node.win === 'string' ? null : `${path}.win: expected string`;
+  if (node.kind !== 'split') return `${path}.kind: not leaf or split`;
+  if (node.dir !== 'h' && node.dir !== 'v') return `${path}.dir: not h or v`;
+  if (!(node.ratio > 0 && node.ratio < 1)) return `${path}.ratio: outside (0, 1)`;
+  return treeCheck(node.a, path + '.a') || treeCheck(node.b, path + '.b');
+}
+
+const LAYOUT_SCHEMA = { object: {
+  v: { oneOf: [LAYOUT_VERSION] },
+  active: wsKey, previous: wsKey, special: 'boolean', focus: { nullable: 'string' },
+  stash: { array: 'string' },
+  ws: { record: { object: {
+    tree: treeCheck, order: { array: 'string' }, floating: { array: 'string' },
+    fullscreen: { nullable: 'string' }, fsMode: 'number', mfact: { nullable: 'number' },
+    nmaster: 'number', orientation: { nullable: 'string' }, lastFocus: { nullable: 'string' },
+  } } },
+  groups: { record: { object: { members: { array: 'string' }, active: 'number' } } },
+  windows: { record: { object: {
+    id: 'string', app: 'string', title: { optional: 'string' }, ws: wsKey,
+    floating: 'boolean', pinned: 'boolean', float: { nullable: RECT }, pseudo: { nullable: SIZE },
+    group: { nullable: 'string' }, stashedFrom: { optional: wsKey },
+  } } },
+} };
+
+const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
+const leafIds = (n, out = []) => { if (!n) return out; if (n.kind === 'leaf') out.push(n.win); else { leafIds(n.a, out); leafIds(n.b, out); } return out; };
+const stripRects = n => n && (n.kind === 'leaf' ? { kind: 'leaf', win: n.win }
+  : { ...pick(n, ['kind', 'dir', 'ratio', 'locked']), a: stripRects(n.a), b: stripRects(n.b) });
+
+function exportLayout(wm) {
+  const ws = {};
+  for (const [k, s] of Object.entries(wm.ws)) {
+    ws[k] = {
+      tree: stripRects(s.tree), order: [...s.order], floating: [...s.floating], fullscreen: s.fullscreen,
+      fsMode: s.fsMode, mfact: s.mfact, nmaster: s.nmaster, orientation: s.orientation,
+      lastFocus: s.lastFocus,
+    };
+  }
+  const windows = {};
+  for (const [id, w] of Object.entries(wm.windows)) {
+    windows[id] = {
+      id: w.id, app: w.app, ...(w.title !== undefined ? { title: w.title } : {}), ws: w.ws,
+      floating: !!w.floating, pinned: !!w.pinned, float: w.float || null, pseudo: w.pseudo || null,
+      group: w.group || null, ...(w.ws === STASH && w.stashedFrom !== undefined ? { stashedFrom: w.stashedFrom } : {}),
+    };
+  }
+  const groups = Object.fromEntries(Object.entries(wm.groups).map(([g, x]) => [g, { members: [...x.members], active: x.active }]));
+  return { v: LAYOUT_VERSION, active: wm.active, previous: wm.previous, special: !!wm.special, focus: wm.focus,
+    stash: [...stashList(wm)], ws, groups, windows };
+}
+
+// Every reference must resolve; the first that does not refuses the snapshot.
+function layoutErrors(data) {
+  const errors = check(LAYOUT_SCHEMA, data);
+  if (errors.length) return errors;
+  const ids = Object.keys(data.windows);
+  if (!ids.length) errors.push('$.windows: empty');
+  const slot = id => !!data.windows[id] || !!data.groups[id];
+  for (const [id, w] of Object.entries(data.windows)) {
+    if (w.id !== id) errors.push(`$.windows.${id}.id: differs from its key`);
+    if (!data.ws[w.ws]) errors.push(`$.windows.${id}.ws: no workspace ${w.ws}`);
+    if (w.group && !data.groups[w.group]) errors.push(`$.windows.${id}.group: no group ${w.group}`);
+    if (w.group && !data.groups[w.group]?.members.includes(id)) errors.push(`$.windows.${id}.group: not a member of ${w.group}`);
+    if (w.stashedFrom !== undefined && w.ws !== STASH) errors.push(`$.windows.${id}.stashedFrom: not stashed`);
+  }
+  for (const [g, x] of Object.entries(data.groups)) {
+    if (!x.members.length) errors.push(`$.groups.${g}: empty`);
+    if (!(x.active >= 0 && x.active < x.members.length)) errors.push(`$.groups.${g}.active: out of range`);
+    for (const m of x.members) if (data.windows[m]?.group !== g) errors.push(`$.groups.${g}: ${m} is not in it`);
+  }
+  for (const [k, s] of Object.entries(data.ws)) {
+    for (const id of [...s.order, ...s.floating, ...leafIds(s.tree)]) if (!slot(id)) errors.push(`$.ws.${k}: unknown slot ${id}`);
+    if (s.fullscreen && !slot(s.fullscreen)) errors.push(`$.ws.${k}.fullscreen: unknown slot`);
+  }
+  for (const id of data.stash) if (data.windows[id]?.ws !== STASH) errors.push(`$.stash: ${id} is not stashed`);
+  if (new Set(data.stash).size !== data.stash.length) errors.push('$.stash: a window twice');
+  if (!data.ws[data.active]) errors.push('$.active: no such workspace');
+  if (data.focus !== null && !data.windows[data.focus]) errors.push('$.focus: no such window');
+  return errors;
+}
+
+// Apply a snapshot: all of it, or nothing (returns false and leaves wm as it was).
+function importLayout(wm, data) {
+  if (layoutErrors(data).length) return false;
+  const copy = JSON.parse(JSON.stringify(data));
+  wm.windows = copy.windows;
+  wm.groups = copy.groups;
+  wm.ws = {};
+  for (const [k, s] of Object.entries(copy.ws)) wm.ws[k] = { ...emptyWorkspace(isNaN(k) ? k : Number(k)), ...s };
+  for (const k of [...Array.from({ length: WS_COUNT }, (_, i) => i + 1), SPECIAL, STASH]) if (!wm.ws[k]) wm.ws[k] = emptyWorkspace(k);
+  wm.stash = copy.stash;
+  stashList(wm);
+  wm.active = copy.active;
+  wm.previous = wm.ws[copy.previous] ? copy.previous : copy.active;
+  wm.special = copy.special;
+  wm.history = [];
+  // one rule for the fallback focus (review v3 · 01, defect 7): a visible
+  // window on the current workspace, never a stashed or hidden one
+  wm.focus = null;
+  if (copy.focus && wm.windows[copy.focus].ws !== STASH && isVisible(wm, copy.focus)) wm.focus = copy.focus;
+  else fallbackFocus(wm, null);
+  return true;
+}
+
+// Re-tile a window at a drop point (Super+drag, or a running card dropped).
+function moveWindowTo(wm, id, wsId, hint) {
+  const w = wm.windows[id];
+  if (!w) return;
+  if (w.ws === STASH) wm.stash = wm.stash.filter(x => x !== id);
+  detach(wm, id);
+  w.ws = wsId; w.floating = false; w.pinned = false;
+  attach(wm, id, hint);
+  focusWindow(wm, id);
+}
+
+// A live move edits the workspace as the pointer travels (the neighbours
+// reflow around the target). The snapshot taken when the grab starts is the
+// cancel path: restoring it puts every window back, exactly.
+function snapshotLayout(wm, wsId) {
+  // a live pass over a tab bar joins a group: the groups and each window's
+  // membership are part of the layout, or a cancel leaves a window twice
+  return JSON.stringify({
+    ws: wm.ws[wsId],
+    groups: wm.groups,
+    wins: Object.fromEntries(Object.entries(wm.windows).map(([id, w]) => [id, { float: w.float || null, group: w.group || null, floating: !!w.floating, pinned: !!w.pinned }])),
+  });
+}
+
+function restoreLayout(wm, wsId, snap) {
+  let data;
+  try { data = JSON.parse(snap); } catch (e) { return false; }
+  if (!data || !data.ws) return false;
+  wm.ws[wsId] = JSON.parse(JSON.stringify(data.ws));
+  if (data.groups) wm.groups = JSON.parse(JSON.stringify(data.groups));
+  for (const [id, f] of Object.entries(data.wins || {})) {
+    const w = wm.windows[id];
+    if (!w) continue;
+    w.float = f.float ? { ...f.float } : null;
+    w.floating = f.floating; w.pinned = f.pinned;
+    w.group = f.group;
+  }
+  if (wm.focus && !wm.windows[wm.focus]) wm.focus = data.ws.lastFocus || null;
+  return true;
+}
+
+function toggleFloating(wm, id, area) {
+  const w = wm.windows[id];
+  if (!w) return;
+  const rects = layoutWorkspace(wm, w.ws, area);
+  detach(wm, id);
+  w.floating = !w.floating;
+  if (!w.floating) w.pinned = false;
+  if (w.floating && !w.float) {
+    const r = rects[id] || { x: area.x + area.w / 4, y: area.y + area.h / 4, w: area.w / 2, h: area.h / 2 };
+    const ww = Math.max(320, r.w * 0.8), hh = Math.max(220, r.h * 0.8);
+    // centred on its tile, but kept on screen (a small tile near an edge would
+    // push a minimum-size float out of the area)
+    const fw = Math.min(ww, area.w), fh = Math.min(hh, area.h);
+    const fx = Math.min(Math.max(r.x + (r.w - fw) / 2, area.x), area.x + area.w - fw);
+    const fy = Math.min(Math.max(r.y + (r.h - fh) / 2, area.y), area.y + area.h - fh);
+    w.float = { x: fx, y: fy, w: fw, h: fh };
+  }
+  attach(wm, id, null);
+  focusWindow(wm, id);
+}
+function togglePin(wm, id) {
+  const w = wm.windows[id];
+  if (!w || !w.floating || w.ws === STASH) return false;
+  w.pinned = !w.pinned;
+  return true;
+}
+function togglePseudo(wm, id, area) {
+  const w = wm.windows[id];
+  if (!w || w.floating) return;
+  if (w.pseudo) { w.pseudo = null; return; }
+  const r = layoutWorkspace(wm, w.ws, area)[id] || { w: wm.cfg.floatW, h: wm.cfg.floatH };
+  w.pseudo = { w: Math.round(r.w * 0.7), h: Math.round(r.h * 0.7) };
+}
+function centerWindow(wm, id, area) {
+  const w = wm.windows[id];
+  if (!w || !w.floating) return;
+  w.float.x = area.x + (area.w - w.float.w) / 2; w.float.y = area.y + (area.h - w.float.h) / 2;
+}
+function moveActive(wm, id, dx, dy) { const w = wm.windows[id]; if (w && w.floating) { w.float.x += dx; w.float.y += dy; } }
+
+function toggleFullscreen(wm, id, mode = 0) {
+  const w = wm.windows[id];
+  if (!w) return;
+  const ws = wm.ws[w.ws];
+  if (ws.fullscreen === id && ws.fsMode === mode) ws.fullscreen = null;
+  else { ws.fullscreen = id; ws.fsMode = mode; }
+}
+
+function toggleSplit(wm, id) {
+  const ws = wm.ws[wm.windows[id]?.ws];
+  if (!ws) return;
+  const f = findLeaf(ws.tree, slotOfWin(wm, id));
+  if (f && f.parent) { f.parent.dir = f.parent.dir === 'h' ? 'v' : 'h'; f.parent.locked = true; }
+}
+function swapSplit(wm, id) {
+  const ws = wm.ws[wm.windows[id]?.ws];
+  if (!ws) return;
+  const f = findLeaf(ws.tree, slotOfWin(wm, id));
+  if (f && f.parent) { const p = f.parent; [p.a, p.b] = [p.b, p.a]; p.ratio = 1 - p.ratio; }
+}
+
+function swapWindows(wm, a, b) {
+  const wa = wm.windows[a], wb = wm.windows[b];
+  if (!wa || !wb || wa.ws !== wb.ws || wa.floating || wb.floating) return;
+  const ws = wm.ws[wa.ws], sa = slotOfWin(wm, a), sb = slotOfWin(wm, b);
+  if (sa === sb) return;
+  const la = findLeaf(ws.tree, sa), lb = findLeaf(ws.tree, sb);
+  if (la && lb) { la.node.win = sb; lb.node.win = sa; }
+  const ia = ws.order.indexOf(sa), ib = ws.order.indexOf(sb);
+  if (ia >= 0 && ib >= 0) { ws.order[ia] = sb; ws.order[ib] = sa; }
+}
+
+/* ---------- the stash ---------- */
+// Fold a window into the Deck's stash: it leaves its workspace (and group), keeps
+// its floating state, and remembers where it came from.
+function stashWindow(wm, id, at = null) {
+  const w = wm.windows[id];
+  if (!w || w.ws === STASH) return false;
+  const from = w.ws;
+  detach(wm, id);
+  w.stashedFrom = from; w.ws = STASH; w.pinned = false;
+  attach(wm, id, null);
+  wm.stash = wm.stash.filter(x => x !== id);
+  wm.stash.splice(at == null ? wm.stash.length : Math.min(at, wm.stash.length), 0, id);
+  if (from === SPECIAL && wm.cfg.closeSpecialOnEmpty && !Object.values(wm.windows).some(x => x.ws === SPECIAL)) wm.special = false;
+  if (wm.focus === id) { wm.focus = null; fallbackFocus(wm, null); }
+  return true;
+}
+// Draw it back: onto wsId (decision J2: where I am), at a drop hint if any.
+function drawWindow(wm, id, wsId, hint = null, focus = true) {
+  const w = wm.windows[id];
+  if (!w || w.ws !== STASH) return false;
+  detach(wm, id);
+  w.ws = wsId; delete w.stashedFrom;
+  // a drop hint is a tile (the preview showed one): a floating window lands tiled
+  if (hint) { w.floating = false; w.pinned = false; }
+  attach(wm, id, hint);
+  wm.stash = wm.stash.filter(x => x !== id);
+  if (focus) focusWindow(wm, id);
+  return true;
+}
+// The stash in Deck order, reconciled with the windows actually there.
+function stashList(wm) {
+  const there = Object.values(wm.windows).filter(w => w.ws === STASH).map(w => w.id);
+  wm.stash = [...wm.stash.filter(id => there.includes(id)), ...there.filter(id => !wm.stash.includes(id))];
+  return wm.stash;
+}
+function reorderStash(wm, id, to) {
+  stashList(wm);
+  const list = wm.stash.filter(x => x !== id);
+  list.splice(Math.max(0, Math.min(to, list.length)), 0, id);
+  wm.stash = list;
+}
+
+/* ---------- master layout messages ---------- */
+function layoutMsg(wm, msg) {
+  const ws = wm.ws[currentWs(wm)], f = wm.focus, slot = f ? slotOfWin(wm, f) : null;
+  switch (msg) {
+    case 'swapwithmaster': {
+      const i = ws.order.indexOf(slot);
+      if (i > 0) { [ws.order[0], ws.order[i]] = [ws.order[i], ws.order[0]]; }
+      else if (i === 0 && ws.order.length > 1) { [ws.order[0], ws.order[1]] = [ws.order[1], ws.order[0]]; }
+      break;
+    }
+    case 'addmaster': ws.nmaster = Math.min(ws.order.length, (ws.nmaster || 1) + 1); break;
+    case 'removemaster': ws.nmaster = Math.max(1, (ws.nmaster || 1) - 1); break;
+    case 'orientationnext': case 'orientationprev': {
+      const cur = ORIENTATIONS.indexOf(ws.orientation || wm.cfg.orientation);
+      ws.orientation = ORIENTATIONS[(cur + (msg === 'orientationnext' ? 1 : -1) + ORIENTATIONS.length) % ORIENTATIONS.length];
+      break;
+    }
+    case 'rollnext': if (ws.order.length > 1) ws.order.push(ws.order.shift()); break;
+    case 'rollprev': if (ws.order.length > 1) ws.order.unshift(ws.order.pop()); break;
+  }
+}
+
+/* ---------- groups (tabbed) ---------- */
+function toggleGroup(wm, id) {
+  const w = wm.windows[id];
+  if (!w || w.floating) return;
+  if (w.group) {
+    // dissolve: every member becomes its own tile again, beside the slot
+    const gid = w.group, g = wm.groups[gid], members = g.members.slice();
+    const keep = members[g.active];
+    renameSlot(wm, w.ws, gid, keep);
+    delete wm.groups[gid];
+    for (const m of members) wm.windows[m].group = null;
+    for (const m of members) if (m !== keep) insertSlot(wm, w.ws, m, { dwindle: { target: keep } });
+    return;
+  }
+  const gid = newGroupId(wm);
+  wm.groups[gid] = { members: [id], active: 0 };
+  w.group = gid;
+  renameSlot(wm, w.ws, id, gid);
+}
+function changeGroupActive(wm, id, d) {
+  const w = wm.windows[id];
+  if (!w || !w.group) return;
+  const g = wm.groups[w.group];
+  g.active = (g.active + (d > 0 ? 1 : -1) + g.members.length) % g.members.length;
+  focusWindow(wm, g.members[g.active]);
+}
+function moveIntoGroup(wm, id, targetId) {
+  const t = wm.windows[targetId], w = wm.windows[id];
+  if (!t || !w || !t.group || id === targetId || w.group === t.group) return false;
+  detach(wm, id);
+  w.ws = t.ws; w.floating = false;
+  attach(wm, id, { group: t.group });
+  focusWindow(wm, id);
+  return true;
+}
+function moveOutOfGroup(wm, id) {
+  const w = wm.windows[id];
+  if (!w || !w.group) return;
+  const gid = w.group;
+  detach(wm, id);
+  insertSlot(wm, w.ws, id, wm.groups[gid] ? { dwindle: { target: gid } } : null);
+  focusWindow(wm, id);
+}
+
+/* ---------- resize ---------- */
+// edges ({ l, r, t, b }): the border grabbed. A tile's edge belongs to one divider:
+// the nearest ancestor split along that axis with the window on the edge's side.
+function resizeTiled(wm, id, dx, dy, area, edges = null) {
+  const w = wm.windows[id];
+  if (!w) return;
+  const ws = wm.ws[w.ws];
+  if (w.floating) {
+    w.float.w = Math.max(200, w.float.w + dx); w.float.h = Math.max(140, w.float.h + dy);
+    return;
+  }
+  slotRects(wm, w.ws, area); // fills node rects
+  const slot = slotOfWin(wm, id);
+  if (wm.cfg.layout === 'master') {
+    const o = ws.orientation || wm.cfg.orientation;
+    const isMaster = ws.order.indexOf(slot) < Math.max(1, ws.nmaster || 1);
+    const d = o === 'left' ? (isMaster ? dx : -dx) / area.w : o === 'right' ? (isMaster ? -dx : dx) / area.w
+      : o === 'top' ? (isMaster ? dy : -dy) / area.h : o === 'bottom' ? (isMaster ? -dy : dy) / area.h : (isMaster ? 2 * Math.abs(dx) * Math.sign(dx) : -dx) / area.w;
+    ws.mfact = Math.min(0.9, Math.max(0.1, (ws.mfact ?? wm.cfg.mfact) + d));
+    return;
+  }
+  // a drag holds the divider it grabbed (edges.held), even if splits flip under it
+  const held = edges ? (edges.held ||= {}) : {};
+  for (const [axis, dd] of [['h', dx], ['v', dy]]) {
+    if (!dd) continue;
+    let p = held[axis] && held[axis].dir === axis && containsNode(ws.tree, held[axis]) ? held[axis] : null;
+    if (!p) {
+      const side = !edges ? null : axis === 'h' ? (edges.r ? 'a' : edges.l ? 'b' : null) : (edges.b ? 'a' : edges.t ? 'b' : null);
+      if (edges && !side) continue;
+      let child = findLeaf(ws.tree, slot)?.node;
+      p = parentOf(ws.tree, child);
+      while (p && !(p.dir === axis && (!side || p[side] === child))) { child = p; p = parentOf(ws.tree, p); }
+      if (!p) continue;
+      if (edges) held[axis] = p;
+    }
+    // the divider follows the pointer: the split's own box, minus its gap
+    const size = (p.dir === 'h' ? p.rect.w : p.rect.h) - wm.cfg.gapsIn * 2;
+    p.ratio = Math.min(0.9, Math.max(0.1, p.ratio + dd / Math.max(1, size)));
+  }
+}
+function containsNode(node, target) {
+  if (!node) return false;
+  if (node === target) return true;
+  return node.kind === 'split' && (containsNode(node.a, target) || containsNode(node.b, target));
+}
+
+/* ---------- drop targets ---------- */
+// Where would a window land if dropped at (x, y)? The hint plus the future rect,
+// computed on a clone. Over a group's tab bar (its top `bar` px), it joins the group.
+function dropHint(wm, wsId, area, x, y, movingId = null, bar = 0) {
+  const probe = cloneWM(wm);
+  if (movingId && probe.windows[movingId]) {
+    const w = probe.windows[movingId];
+    detach(probe, movingId);
+    w.ws = wsId; w.floating = false; w.pinned = false;
+  }
+  const { slots } = slotRects(probe, wsId, area);
+  const list = slotsOf(probe, wsId);
+  let hint;
+  const over = list.find(s => slots[s] && contains(slots[s], x, y)) || null;
+  if (over && isGroup(over) && bar > 0 && y < slots[over].y + bar) hint = { group: over };
+  else if (probe.cfg.layout === 'master') {
+    const order = probe.ws[wsId].order;
+    if (!order.length || !probe.cfg.dropAtCursor) hint = { master: null };
+    else if (!over) hint = { master: { index: order.length } };
+    else {
+      const i = order.indexOf(over), r = slots[over], o = probe.ws[wsId].orientation || probe.cfg.orientation;
+      const after = o === 'top' || o === 'bottom' ? x > r.x + r.w / 2 : y > r.y + r.h / 2;
+      hint = { master: { index: i + (after ? 1 : 0) } };
+    }
+  } else if (!over) hint = { dwindle: null };
+  else {
+    const r = slots[over];
+    const fx = (x - r.x) / r.w - 0.5, fy = (y - r.y) / r.h - 0.5;
+    // a drag always aims: the nearest edge of the tile, scaled by its shape
+    const dir = Math.abs(fx) * r.w >= Math.abs(fy) * r.h ? 'h' : 'v';
+    const second = dir === 'h' ? fx >= 0 : fy >= 0;
+    hint = { dwindle: { target: over, dir, second, aim: true } };
+  }
+  const id = movingId || '__drop__';
+  if (!probe.windows[id]) probe.windows[id] = { id, app: '', title: '', ws: wsId, floating: false, float: null, group: null };
+  attach(probe, id, hint);
+  if (hint.group) { const g = probe.groups[hint.group]; g.active = g.members.indexOf(id); }
+  const after = layoutWorkspace(probe, wsId, area);
+  return { hint, rect: after[id], rects: after };
+}
+
+// The hint Hyprland would use when a window opens with the cursor at (x, y):
+// dwindle splits by force_split / smart_split, master by new_status.
+function openHint(wm, wsId, area, x, y) {
+  if (wm.cfg.layout === 'master') return null;
+  const { slots } = slotRects(wm, wsId, area);
+  const list = slotsOf(wm, wsId);
+  const under = x == null ? null : list.find(s => slots[s] && contains(slots[s], x, y)) || null;
+  const target = wm.cfg.useActiveForSplits ? (slotOfWin(wm, wm.ws[wsId].lastFocus) || under) : (under || slotOfWin(wm, wm.ws[wsId].lastFocus));
+  if (!target || !slots[target]) return null;
+  const r = slots[target];
+  if (wm.cfg.smartSplit && under === target) {
+    const fx = (x - r.x) / r.w - 0.5, fy = (y - r.y) / r.h - 0.5;
+    const dir = Math.abs(fx) * r.w >= Math.abs(fy) * r.h ? 'h' : 'v';
+    return { dwindle: { target, dir, second: dir === 'h' ? fx >= 0 : fy >= 0, aim: true } };
+  }
+  const dir = shapeDir(r, wm.cfg);
+  let second = true;
+  if (wm.cfg.forceSplit === 1) second = false;
+  else if (wm.cfg.forceSplit === 0 && under === target && x != null) second = dir === 'h' ? x >= r.x + r.w / 2 : y >= r.y + r.h / 2;
+  return { dwindle: { target, dir, second } };
+}
+
+/* ---------- focus helpers ---------- */
+function windowInDirection(rects, fromId, dir) {
+  const a = rects[fromId];
+  if (!a) return null;
+  const cx = a.x + a.w / 2, cy = a.y + a.h / 2;
+  let best = null, bestCost = Infinity;
+  for (const [id, r] of Object.entries(rects)) {
+    if (id === fromId || !r) continue;
+    const bx = r.x + r.w / 2, by = r.y + r.h / 2;
+    let primary, secondary, overlap;
+    const ov = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
+    if (dir === 'l') { if (r.x + r.w > a.x + 1) continue; primary = a.x - (r.x + r.w); secondary = Math.abs(by - cy); overlap = ov(a.y, a.y + a.h, r.y, r.y + r.h); }
+    else if (dir === 'r') { if (r.x < a.x + a.w - 1) continue; primary = r.x - (a.x + a.w); secondary = Math.abs(by - cy); overlap = ov(a.y, a.y + a.h, r.y, r.y + r.h); }
+    else if (dir === 'u') { if (r.y + r.h > a.y + 1) continue; primary = a.y - (r.y + r.h); secondary = Math.abs(bx - cx); overlap = ov(a.x, a.x + a.w, r.x, r.x + r.w); }
+    else { if (r.y < a.y + a.h - 1) continue; primary = r.y - (a.y + a.h); secondary = Math.abs(bx - cx); overlap = ov(a.x, a.x + a.w, r.x, r.x + r.w); }
+    const cost = (overlap > 0 ? 0 : 100000) + Math.max(0, primary) * 2 + secondary;
+    if (cost < bestCost) { bestCost = cost; best = id; }
+  }
+  return best;
+}
+// cyclenext / cycleprev: through the visible windows of the workspace, in order.
+function cycleWindow(wm, d) {
+  const cur = currentWs(wm), list = [...tiledIds(wm, cur), ...wm.ws[cur].floating];
+  if (!list.length) return;
+  const i = list.indexOf(wm.focus);
+  focusWindow(wm, list[(i + (d > 0 ? 1 : -1) + list.length) % list.length]);
+}
+// focuscurrentorlast
+function focusLast(wm) {
+  const last = wm.history.find(id => id !== wm.focus && wm.windows[id] && wm.windows[id].ws !== STASH);
+  if (last) focusWindow(wm, last);
+}
+
+function workspacesInUse(wm) {
+  const used = new Set();
+  for (const w of Object.values(wm.windows)) if (w.ws !== STASH) used.add(w.ws);
+  return used;
+}
+
+/* ---------- invariants (used by the tests and the lab's live checks) ---------- */
+function checkInvariants(wm, area) {
+  const errors = [];
+  const seen = new Map();
+  const note = (id, where) => { if (seen.has(id)) errors.push(`${id} twice: ${seen.get(id)} and ${where}`); seen.set(id, where); };
+  for (const [wsId, ws] of Object.entries(wm.ws)) {
+    const treeSlots = leaves(ws.tree).sort(), orderSlots = ws.order.slice().sort();
+    if (JSON.stringify(treeSlots) !== JSON.stringify(orderSlots)) errors.push(`ws ${wsId}: tree and order differ`);
+    for (const s of ws.order) {
+      if (isGroup(s)) {
+        const g = wm.groups[s];
+        if (!g) { errors.push(`ws ${wsId}: dangling group ${s}`); continue; }
+        if (!g.members.length) errors.push(`group ${s} empty`);
+        for (const m of g.members) { note(m, `group ${s}`); if (wm.windows[m]?.group !== s) errors.push(`${m} not marked in ${s}`); if (String(wm.windows[m]?.ws) !== String(wsId)) errors.push(`${m} ws mismatch`); }
+      } else {
+        note(s, `tile ws ${wsId}`);
+        if (!wm.windows[s]) errors.push(`ws ${wsId}: dangling tile ${s}`);
+        else if (String(wm.windows[s].ws) !== String(wsId)) errors.push(`${s} ws mismatch`);
+      }
+    }
+    for (const f of ws.floating) { note(f, `floating ws ${wsId}`); if (!wm.windows[f]?.floating) errors.push(`${f} listed floating`); }
+  }
+  for (const id of Object.keys(wm.windows)) if (!seen.has(id)) errors.push(`${id} lost`);
+  for (const w of Object.values(wm.windows)) if (w.pinned && !w.floating) errors.push(`${w.id} pinned but tiled`);
+  if (wm.focus && !wm.windows[wm.focus]) errors.push('focus on a closed window');
+  const st = stashList(wm);
+  if (new Set(st).size !== st.length) errors.push('stash lists a window twice');
+  for (const id of st) if (wm.windows[id]?.ws !== STASH) errors.push(`${id} listed in the stash`);
+  if (wm.focus && wm.windows[wm.focus]?.ws === STASH) errors.push('focus on a folded window');
+  if (area) for (const wsId of Object.keys(wm.ws)) {
+    if (wsId === STASH) continue;
+    const rects = layoutWorkspace(wm, wsId === SPECIAL ? SPECIAL : +wsId, area);
+    const ids = tiledIds(wm, wsId === SPECIAL ? SPECIAL : +wsId).filter(id => !wm.windows[id].pseudo && wm.ws[wsId].fullscreen !== id);
+    for (let i = 0; i < ids.length; i++) {
+      const a = rects[ids[i]];
+      if (!a || a.w < 1 || a.h < 1) { errors.push(`${ids[i]} has no room`); continue; }
+      if (a.x < area.x - 0.5 || a.y < area.y - 0.5 || a.x + a.w > area.x + area.w + 0.5 || a.y + a.h > area.y + area.h + 0.5) errors.push(`${ids[i]} outside the area`);
+      for (let j = i + 1; j < ids.length; j++) {
+        const b = rects[ids[j]];
+        if (b && a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01) errors.push(`${ids[i]} overlaps ${ids[j]}`);
+      }
+    }
+  }
+  return errors;
+}
+return { WS_COUNT, SPECIAL, STASH, ORIENTATIONS, newWindowId, newGroupId, WM_DEFAULTS, createWM, cloneWM, contains, slotRects, layoutWorkspace, slotWindow, slotOfWin, slotsOf, tiledIds, currentWs, openWindow, closeWindow, focusWindow, switchWorkspace, toggleSpecial, moveToWorkspace, LAYOUT_VERSION, LAYOUT_SCHEMA, exportLayout, layoutErrors, importLayout, moveWindowTo, snapshotLayout, restoreLayout, toggleFloating, togglePin, togglePseudo, centerWindow, moveActive, toggleFullscreen, toggleSplit, swapSplit, swapWindows, stashWindow, drawWindow, stashList, reorderStash, layoutMsg, toggleGroup, changeGroupActive, moveIntoGroup, moveOutOfGroup, resizeTiled, dropHint, openHint, windowInDirection, cycleWindow, focusLast, workspacesInUse, checkInvariants };
+})();
+
+/* ===== icons.js ===== */
+__m['icons.js'] = (() => {
+// Tabler outline icons (the only icon set: gnos-icons). The build inlines every
+// icon named as icon(<name>) anywhere in src/, from crates/gnos-icons, and stops
+// on an unknown name. Outside the page (node tests) the table is empty.
+const ICONS = globalThis.__ICONS || {};
+function icon(name) {
+  const d = ICONS[name];
+  if (!d) return '';
+  return `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+}
+return { ICONS, icon };
+})();
+
+/* ===== render/seed.js ===== */
+__m['render/seed.js'] = (() => {
+// The lab's starting desktop: two outputs side by side (v2's default "portrait
+// on the right"), a Bar on each, a Deck on each, windows on their workspaces.
+const { openWindow, focusWindow } = __m['wm/wm.js'];
+const { icon } = __m['icons.js'];
+
+const APPS = [
+  ['files', 'Fichiers', '#7aa2f7', () => icon('folder')], ['terminal', 'Terminal', '#9ece6a', () => icon('terminal-2')],
+  ['code', 'Code', '#bb9af7', () => icon('code')], ['browser', 'Navigateur', '#ff9e64', () => icon('world')],
+  ['music', 'Musique', '#f7768e', () => icon('music')], ['chat', 'Discussion', '#2ac3de', () => icon('message-circle')],
+  ['settings', 'Réglages', '#e0af68', () => icon('settings')],
+];
+const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
+// the Bar's modules: the Gnosix cube on the Session button
+const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi') };
+const appColor = app => (APPS.find(a => a[0] === app) || [, , '#a9a9b3'])[2];
+const appName = app => (APPS.find(a => a[0] === app) || [, app])[1];
+
+const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système']];
+
+function seed(store, wm) {
+  const d = intent => { const r = store.dispatch(intent); if (!r.ok) throw new Error(r.errors.join('; ')); };
+  d({ type: 'output.add', output: { id: 'main', desc: 'Moniteur principal', rect: { x: 0, y: 0, w: 1920, h: 1080 }, rail: 'left', ws: 1 } });
+  d({ type: 'output.add', output: { id: 'side', desc: 'Moniteur portrait', rect: { x: 1968, y: -420, w: 1080, h: 1920 }, rail: 'right', ws: 2 } });
+  for (const out of ['main', 'side']) {
+    d({ type: 'entity.add', entity: { id: `bar.${out}`, kind: 'bar', output: out, reserves: true, label: 'Bar' } });
+    MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i } }));
+    d({ type: 'entity.add', entity: { id: `deck.${out}`, kind: 'deck', output: out, edge: 'bottom', label: 'Deck' } });
+  }
+  const hands = { main: ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings'], side: ['chat', 'music', 'terminal'] };
+  for (const [out, apps] of Object.entries(hands))
+    apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app) } }));
+  for (const app of ['files', 'terminal', 'code']) openWindow(wm, app);
+  for (const app of ['chat', 'music']) openWindow(wm, app, { ws: 2 });
+  focusWindow(wm, 'w1');
+}
+return { APPS, appIcon, MODULE_ICONS, appColor, appName, seed };
+})();
+
+/* ===== topology/material.js ===== */
+__m['topology/material.js'] = (() => {
+// The shell's material: one shape cut out of the screen.
+//
+// The hole the windows live in is a rounded rectangle whose four sides can each
+// carry a profile H(u): how far the material reaches inward at u. The Deck's side
+// carries the Deck (the inflated envelope of its cards) and its extrusions; the
+// Bar's side carries the Bar's popovers.
+//
+// Deck envelope (decision Q1, P1): each card is a rotated rounded box; inflated by
+// the margin m it stays a convex shape (the Minkowski sum of its inner rectangle and
+// a disc of radius r + m). The Deck's top at u is the highest point of those shapes
+// over u, joined smoothly; under it the material is a column down to the frame, with
+// a concave fillet where it meets the frame. Every point of the contour is therefore
+// at least m away from every card.
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+// ---------- one card ----------
+// card: { u, v, a, b, r, th } — centre (u along the edge, v inward), half extents
+// (a along its own width, b along its own height), corner radius, rotation (rad,
+// counter-clockwise in the (u, v) plane).
+function cardGeometry(card, m) {
+  const r = Math.min(card.r, card.a, card.b);
+  const R = r + m, ia = card.a - r, ib = card.b - r;
+  const c = Math.cos(card.th), s = Math.sin(card.th);
+  const P = (x, y) => [card.u + x * c - y * s, card.v + x * s + y * c];
+  const corners = [P(-ia, -ib), P(ia, -ib), P(ia, ib), P(-ia, ib)];
+  return { R, corners };
+}
+
+// The top of the inflated card over u, or -Infinity when u misses it.
+function inflatedTop(card, m, u) {
+  const { R, corners } = cardGeometry(card, m);
+  let top = -Infinity;
+  for (const [cx, cy] of corners) {
+    const d = u - cx;
+    if (Math.abs(d) <= R) top = Math.max(top, cy + Math.sqrt(R * R - d * d));
+  }
+  // The inner rectangle's edges, pushed out by R along their outward normals.
+  for (let i = 0; i < 4; i++) {
+    const [px, py] = corners[i], [qx, qy] = corners[(i + 1) % 4];
+    let nx = qy - py, ny = -(qx - px);
+    const len = Math.hypot(nx, ny);
+    if (len < 1e-9) continue;
+    nx /= len; ny /= len;
+    // Outward: away from the card's centre.
+    const mx = (px + qx) / 2 - card.u, my = (py + qy) / 2 - card.v;
+    if (nx * mx + ny * my < 0) { nx = -nx; ny = -ny; }
+    const ax = px + nx * R, ay = py + ny * R, bx = qx + nx * R, by = qy + ny * R;
+    const lo = Math.min(ax, bx), hi = Math.max(ax, bx);
+    if (u < lo - 1e-9 || u > hi + 1e-9 || Math.abs(bx - ax) < 1e-9) continue;
+    top = Math.max(top, ay + (by - ay) * (u - ax) / (bx - ax));
+  }
+  // Inside the inner rectangle's own span (a thin card rotated steeply) the top is
+  // covered by the circles and the edges above; nothing else to add.
+  return top;
+}
+
+function inflatedSpan(card, m) {
+  const { R, corners } = cardGeometry(card, m);
+  return [Math.min(...corners.map(p => p[0])) - R, Math.max(...corners.map(p => p[0])) + R];
+}
+
+// Signed distance from (x, y) to the card's rounded box (negative inside).
+function cardDistance(card, x, y) {
+  const r = Math.min(card.r, card.a, card.b);
+  const c = Math.cos(-card.th), s = Math.sin(-card.th);
+  const dx = x - card.u, dy = y - card.v;
+  const lx = Math.abs(dx * c - dy * s) - (card.a - r), ly = Math.abs(dx * s + dy * c) - (card.b - r);
+  const ox = Math.max(lx, 0), oy = Math.max(ly, 0);
+  return Math.hypot(ox, oy) + Math.min(Math.max(lx, ly), 0) - r;
+}
+
+// Polynomial smooth maximum: never below max(a, b), so the margin still holds.
+function smax(a, b, k) {
+  if (!(k > 0)) return Math.max(a, b);
+  if (a === -Infinity) return b;
+  if (b === -Infinity) return a;
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.max(a, b) + h * h * k * 0.25;
+}
+
+// ---------- extrusions (name tab, sheet, panel, discard, Bar popovers) ----------
+// A flat-topped block [a, b] reaching `top`, its top corners rounded by rc and its
+// feet joined to `base(u)` by concave fillets of radius rf.
+function block(f, u, base) {
+  const din = Math.min(u - f.a, f.b - u);
+  if (din >= 0) {
+    let h = f.top;
+    const rc = Math.max(0, Math.min(f.rc, (h - base(u)) * 0.5, (f.b - f.a) / 2));
+    if (din < rc) h = h - rc + Math.sqrt(rc * rc - (rc - din) ** 2);
+    return h;
+  }
+  const d = -din, b0 = base(u), rr = Math.max(0, Math.min(f.rf, (f.top - b0) * 0.5));
+  if (d < rr) return b0 + rr - Math.sqrt(rr * rr - (rr - d) ** 2);
+  return -Infinity;
+}
+
+// ---------- the Deck's profile ----------
+// cards: inflatable boxes; opts: { m, k (smoothing), fillet, drop (hide offset) };
+// blocks: extrusions on top of the Deck.
+function deckProfile(cards, opts, blocks = []) {
+  const m = opts.m, k = opts.k ?? 0, fillet = opts.fillet ?? 0, drop = opts.drop ?? 0;
+  const spans = cards.map(c => inflatedSpan(c, m));
+  const lo = spans.length ? Math.min(...spans.map(s => s[0])) : 0;
+  const hi = spans.length ? Math.max(...spans.map(s => s[1])) : 0;
+  const column = u => {
+    if (!cards.length || u < lo || u > hi) return -Infinity;
+    let h = -Infinity;
+    for (let i = 0; i < cards.length; i++) {
+      if (u < spans[i][0] || u > spans[i][1]) continue;
+      h = smax(h, inflatedTop(cards[i], m, u), k);
+    }
+    // Between two inflated cards that do not meet (a wide gap), keep the column
+    // continuous at the lower of their tops rather than dropping to the frame.
+    if (h === -Infinity) {
+      let left = -Infinity, right = -Infinity;
+      for (let i = 0; i < cards.length; i++) {
+        if (spans[i][1] < u) left = Math.max(left, inflatedTop(cards[i], m, spans[i][1] - 1e-6) );
+        if (spans[i][0] > u) right = Math.max(right, inflatedTop(cards[i], m, spans[i][0] + 1e-6));
+      }
+      h = Math.min(left, right);
+      if (!isFinite(h)) h = Math.max(left, right);
+    }
+    return h;
+  };
+  const edgeL = cards.length ? column(lo + 1e-6) : 0, edgeR = cards.length ? column(hi - 1e-6) : 0;
+  const body = u => {
+    const c = column(u);
+    if (c > -Infinity) return c - drop;
+    // concave fillets at the feet
+    const d = u < lo ? lo - u : u - hi, wall = (u < lo ? edgeL : edgeR) - drop;
+    const rr = Math.max(0, Math.min(fillet, wall * 0.5));
+    if (d < rr) return rr - Math.sqrt(rr * rr - (rr - d) ** 2);
+    return -Infinity;
+  };
+  const base = u => Math.max(0, body(u));
+  const H = u => {
+    let h = Math.max(0, body(u));
+    for (const f of blocks) h = Math.max(h, block({ ...f, top: f.top - drop }, u, base));
+    return h;
+  };
+  let a = lo - fillet - 2, b = hi + fillet + 2;
+  for (const f of blocks) { a = Math.min(a, f.a - (f.rf ?? 0) - 2); b = Math.max(b, f.b + (f.rf ?? 0) + 2); }
+  return { H, base, lo: a, hi: b, deckLo: lo, deckHi: hi };
+}
+
+// A side carrying only blocks (the Bar's popovers).
+function blocksProfile(blocks) {
+  if (!blocks.length) return null;
+  const zero = () => 0;
+  const H = u => { let h = 0; for (const f of blocks) h = Math.max(h, block(f, u, zero)); return h; };
+  return { H, lo: Math.min(...blocks.map(f => f.a - f.rf - 2)), hi: Math.max(...blocks.map(f => f.b + f.rf + 2)) };
+}
+
+// ---------- the hole ----------
+// R: the rectangle left free by the frame and the Bar; r: its corner radius.
+// Each side's natural coordinate u runs left→right (top, bottom) or top→bottom
+// (left, right) from R's corner, as the Deck's own row does.
+function sideFrame(R, side) {
+  if (side === 'bottom') return { o: [R.x0, R.y1], t: [1, 0], n: [0, -1], len: R.x1 - R.x0 };
+  if (side === 'top') return { o: [R.x0, R.y0], t: [1, 0], n: [0, 1], len: R.x1 - R.x0 };
+  if (side === 'left') return { o: [R.x0, R.y0], t: [0, 1], n: [1, 0], len: R.y1 - R.y0 };
+  return { o: [R.x1, R.y0], t: [0, 1], n: [-1, 0], len: R.y1 - R.y0 };
+}
+const toScreen = (F, u, v) => [F.o[0] + F.t[0] * u + F.n[0] * v, F.o[1] + F.t[1] * u + F.n[1] * v];
+const toSide = (F, x, y) => {
+  const dx = x - F.o[0], dy = y - F.o[1];
+  return [dx * F.t[0] + dy * F.t[1], dx * F.n[0] + dy * F.n[1]];
+};
+// Screen rotation (degrees, CSS) of a box turned by th in the side's (u, v) plane.
+function screenRotation(F, th) {
+  const map = (du, dv) => [F.t[0] * du + F.n[0] * dv, F.t[1] * du + F.n[1] * dv];
+  const [x1, y1] = map(Math.cos(th), Math.sin(th)), [x0, y0] = map(1, 0);
+  return (Math.atan2(y1, x1) - Math.atan2(y0, x0)) * 180 / Math.PI;
+}
+
+// The hole as a closed list of screen points (clockwise on screen), each side
+// sampled every `step` px where its profile lives.
+function holePoints(R, r, profiles, step = 1.5) {
+  r = clamp(r, 0, Math.min(R.x1 - R.x0, R.y1 - R.y0) / 2);
+  const pts = [];
+  // A profile may be flush with a corner: a block that runs into the corner at
+  // depth flushA (its u = 0 end) or flushB (its u = len end). The corner's arc then
+  // moves inward by that depth, and the neighbouring side starts after it: the
+  // block meets the frame's other side squarely, with no rounding and no fillet.
+  const dep = (name, end) => { const P = profiles[name]; return P ? Math.max(0, (end ? P.flushB : P.flushA) || 0) : 0; };
+  const range = {
+    top: [r + dep('left', 0), r + dep('right', 0)],
+    right: [r + dep('top', 1), r + dep('bottom', 1)],
+    bottom: [r + dep('left', 1), r + dep('right', 1)],
+    left: [r + dep('top', 0), r + dep('bottom', 0)],
+  };
+  const side = (name, forward) => {
+    const F = sideFrame(R, name), P = profiles[name];
+    const a = range[name][0], b = F.len - range[name][1];
+    const us = [];
+    if (P) {
+      const lo = clamp(P.lo, a, b), hi = clamp(P.hi, a, b);
+      us.push(a);
+      for (let u = lo; u <= hi; u += step) us.push(u);
+      us.push(hi, b);
+    } else us.push(a, b);
+    if (!forward) us.reverse();
+    for (const u of us) pts.push(toScreen(F, u, P ? P.H(u) : 0));
+  };
+  const arc = (cx, cy, a0, a1) => {
+    for (let i = 1; i < 8; i++) {
+      const t = (a0 + (a1 - a0) * i / 8) * Math.PI / 180;
+      pts.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
+    }
+  };
+  side('top', true); arc(R.x1 - r - dep('right', 0), R.y0 + r + dep('top', 1), 270, 360);
+  side('right', true); arc(R.x1 - r - dep('right', 1), R.y1 - r - dep('bottom', 1), 0, 90);
+  side('bottom', false); arc(R.x0 + r + dep('left', 1), R.y1 - r - dep('bottom', 0), 90, 180);
+  side('left', false); arc(R.x0 + r + dep('left', 0), R.y0 + r + dep('top', 0), 180, 270);
+  return pts;
+}
+
+// The material's clip: the screen's rectangle, then the hole counter-clockwise, so
+// it is a hole under either fill rule.
+function materialPath(W, H, holePts) {
+  const p = holePts.slice().reverse().map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`);
+  return `M0 0 H${W} V${H} H0 Z M${p.join(' L')} Z`;
+}
+function holeOutline(holePts) {
+  return 'M' + holePts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L') + ' Z';
+}
+return { inflatedTop, inflatedSpan, cardDistance, smax, block, deckProfile, blocksProfile, sideFrame, toScreen, toSide, screenRotation, holePoints, materialPath, holeOutline };
+})();
+
+/* ===== topology/profile.js ===== */
+__m['topology/profile.js'] = (() => {
+// The one shape (review v3 · 04, axis 1). Every contributor on a side — the
+// Deck's inflated cards, its extrusions, the Bar's popovers — is combined into
+// one sampled profile v(u), then regularised by morphology with a disc:
+//   closing (dilate, then erode) by the fillet radius fills every notch
+//     narrower than a fillet and rounds every concave corner to that radius;
+//   opening (erode, then dilate) by the round radius rounds every convex corner.
+// A regular profile is one both operations leave unchanged: that is the check.
+// Nothing is placed "by hand" between two tiers any more.
+
+const { inflatedTop, inflatedSpan } = __m['topology/material.js'];
+
+// A profile sampled over [u0, u0 + step * (n - 1)]; outside it, v = 0 (the frame).
+// Each sample is the highest value over its cell (five probes), so a steep or
+// vertical flank between two samples is never missed: the sampled contour lies
+// on or outside the true one, never inside it.
+function sample(H, u0, u1, step = 1.5) {
+  const n = Math.max(2, Math.ceil((u1 - u0) / step) + 1);
+  const v = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const u = u0 + i * step;
+    let h = 0;
+    for (const d of [-0.5, -0.25, 0, 0.25, 0.5]) { const x = H(u + d * step); if (x > h) h = x; }
+    v[i] = h;
+  }
+  return { u0, step, v };
+}
+// Inside the operators the samples extend flat beyond their ends: the padding
+// is the frame, and the frame at each stage is whatever the operator made of it
+// (an eroded frame lies below 0 before the dilation brings it back).
+const at = (p, i) => p.v[i < 0 ? 0 : i >= p.v.length ? p.v.length - 1 : i];
+function valueAt(p, u) {
+  const x = (u - p.u0) / p.step, i = Math.floor(x), f = x - i;
+  if (i < 0 || i + 1 >= p.v.length) return 0;
+  return p.v[i] * (1 - f) + p.v[i + 1] * f;
+}
+
+function morph(p, rho, sign) {
+  if (!(rho > 0)) return p;
+  const K = Math.floor(rho / p.step), n = p.v.length, out = new Float64Array(n);
+  const w = []; for (let j = -K; j <= K; j++) { const t = j * p.step; w.push(Math.sqrt(Math.max(0, rho * rho - t * t))); }
+  for (let i = 0; i < n; i++) {
+    let best = sign > 0 ? -Infinity : Infinity;
+    for (let j = -K; j <= K; j++) {
+      const x = at(p, i + j) + sign * w[j + K];
+      if (sign > 0 ? x > best : x < best) best = x;
+    }
+    out[i] = best;
+  }
+  return { u0: p.u0, step: p.step, v: out };
+}
+const dilate = (p, rho) => morph(p, rho, +1);
+const erode = (p, rho) => morph(p, rho, -1);
+const floor0 = p => ({ ...p, v: p.v.map(x => x > 0 ? x : 0) });
+const close = (p, rho) => floor0(erode(dilate(p, rho), rho));
+const open = (p, rho) => floor0(dilate(erode(p, rho), rho));
+
+// The regular profile: notches and concave corners filled to `fillet`, convex
+// corners rounded to `round`. Opening may only shave sampling error off a
+// contributor (every inflated card is round with radius r + m >= `round`, and
+// so is every block corner), so the result is kept at or above the raw profile:
+// the margin then holds exactly at every sample.
+function regularize(p, { fillet, round = fillet }) {
+  const o = open(close(p, fillet), round);
+  return { ...o, v: o.v.map((x, i) => Math.max(x, p.v[i])) };
+}
+
+// ---- one side, from its contributors ---------------------------------------
+// contributors: [{ H(u), lo, hi }] in side coordinates; combined by max, then
+// regularised. The samples cover the contributors plus two radii each side.
+function sideProfile(contributors, { fillet, round = fillet, step = 1.5, len = Infinity }) {
+  const live = contributors.filter(Boolean);
+  if (!live.length) return null;
+  const pad = 2 * Math.max(fillet, round) + step;
+  const u0 = Math.max(0, Math.min(...live.map(c => c.lo)) - pad);
+  const u1 = Math.min(len, Math.max(...live.map(c => c.hi)) + pad);
+  const raw = sample(u => { let h = 0; for (const c of live) h = Math.max(h, c.H(u)); return h; }, u0, u1, step);
+  const v = regularize(raw, { fillet, round });
+  return { raw, v, H: u => valueAt(v, u), lo: u0, hi: u1 };
+}
+
+// The Deck's cards as one contributor: the highest inflated top over u. No
+// smoothing and no feet here: the regularisation makes both.
+function cardsContributor(cards, m) {
+  if (!cards.length) return null;
+  const spans = cards.map(c => inflatedSpan(c, m));
+  return {
+    lo: Math.min(...spans.map(s => s[0])), hi: Math.max(...spans.map(s => s[1])),
+    H: u => { let h = 0; for (let i = 0; i < cards.length; i++) if (u >= spans[i][0] && u <= spans[i][1]) h = Math.max(h, inflatedTop(cards[i], m, u)); return h; },
+  };
+}
+// A flat-topped extrusion [a, b] reaching `top` (sheet, panel, envelope,
+// popover), its top corners rounded by rc. Contract of every contributor: it is
+// already round at the shape's `round` radius (rc >= round), so the
+// regularisation never has to cut into it.
+function blockContributor({ a, b, top, rc }) {
+  const r = Math.max(0, Math.min(rc, (b - a) / 2, top));
+  return {
+    lo: a, hi: b,
+    H: u => {
+      const din = Math.min(u - a, b - u);
+      if (din < 0) return 0;
+      if (din >= r) return top;
+      return top - r + Math.sqrt(r * r - (r - din) ** 2);
+    },
+  };
+}
+
+// ---- checks -----------------------------------------------------------------
+// Regular: closing and opening leave the profile unchanged, within one sample
+// step (a corner exactly at the radius deviates by about a pixel when sampled;
+// a sharp corner by r(√2 − 1), 3.3 px at r = 8). A
+// failure names where: a notch (closing raised it) or a spike (opening cut it).
+function regularityErrors(p, { fillet, round = fillet, eps = p.step }) {
+  const c = close(p, fillet), o = open(p, round);
+  const worst = (diff, what) => {
+    let best = -1, d = eps;
+    for (let i = 0; i < p.v.length; i++) { const x = diff(i); if (x > d) { d = x; best = i; } }
+    return best < 0 ? [] : [`${what} at u=${(p.u0 + best * p.step).toFixed(1)} (${d.toFixed(1)} px)`];
+  };
+  return [
+    ...worst(i => c.v[i] - p.v[i], 'notch or sharp concave corner'),
+    ...worst(i => p.v[i] - o.v[i], 'spike or sharp convex corner'),
+  ];
+}
+
+// Margin: the contour stays at least m above every card. The tolerance grows
+// with the card's slope at u: between two samples a steep flank is linear.
+function marginErrors(p, cards, m, eps = 0.75) {
+  const errors = [];
+  for (const card of cards) {
+    const [a, b] = inflatedSpan(card, m);
+    for (let u = a; u <= b; u += p.step / 2) {
+      const need = inflatedTop(card, m, u);
+      const slope = Math.abs(inflatedTop(card, m, u + p.step) - inflatedTop(card, m, u - p.step));
+      if (need > -Infinity && valueAt(p, u) < need - eps - (Number.isFinite(slope) ? slope : 0)) { errors.push(`margin broken over a card at u=${u.toFixed(1)}`); break; }
+    }
+  }
+  return errors;
+}
+
+// Containment: a content box { a, b, top } (side coordinates) lies under the
+// contour with `pad` to spare.
+function containErrors(p, box, pad = 0, eps = 0.75) {
+  for (let u = box.a; u <= box.b; u += p.step)
+    if (valueAt(p, u) < box.top + pad - eps) return [`content pokes out at u=${u.toFixed(1)}`];
+  return [];
+}
+return { sample, valueAt, dilate, erode, close, open, regularize, sideProfile, cardsContributor, blockContributor, regularityErrors, marginErrors, containErrors };
+})();
+
+/* ===== render/deck-layout.js ===== */
+__m['render/deck-layout.js'] = (() => {
+// The Deck's row of cards along its side, as pure geometry. Targets come from
+// the pointer (the hover wave); the view eases its animated state towards them
+// (a motion: the shape follows, nothing is renegotiated). Values are v2's.
+
+const DECK = Object.freeze({ ta: 48, na: 67, gap: 10, pad: 10, magnify: 1.5, reach: 2.5, maxRot: 9, arc: 0.6, centerLift: 12, radius: 5 });
+
+// Each card's target { s, rot (degrees), lift } for a pointer at pointerU along
+// the side (null: no hover).
+function deckTargets(n, len, pointerU, o = DECK) {
+  const pitch = o.ta + o.gap, total = n * o.ta + (n - 1) * o.gap, start = (len - total) / 2;
+  const mid = (n - 1) / 2;
+  return Array.from({ length: n }, (_, i) => {
+    const u0 = start + i * pitch + o.ta / 2;
+    const d = pointerU == null ? Infinity : Math.abs(pointerU - u0) / pitch;
+    const k = Math.max(0, 1 - d / o.reach);
+    const t = mid ? (i - mid) / mid : 0;
+    return { s: 1 + (o.magnify - 1) * k * k, rot: o.maxRot * o.arc * t, lift: o.centerLift * o.arc * (1 - t * t) };
+  });
+}
+
+// Cards { u, v, a, b, r, th } in the side's frame from the animated states:
+// magnified cards push their neighbours, the row stays centred.
+function deckGeometry(states, len, o = DECK) {
+  const widths = states.map(st => o.ta * st.s);
+  const total = widths.reduce((x, y) => x + y, 0) + (states.length - 1) * o.gap;
+  let u = (len - total) / 2;
+  return states.map((st, i) => {
+    const a = widths[i] / 2, b = o.na * st.s / 2;
+    const card = { u: u + a, v: o.pad + st.lift + b, a, b, r: o.radius * st.s, th: -st.rot * Math.PI / 180 };
+    u += widths[i] + o.gap;
+    return card;
+  });
+}
+
+// Which card the pointer is over (index or -1), on the side's frame.
+function cardAt(cards, u, v) {
+  for (let i = cards.length - 1; i >= 0; i--) {
+    const c = cards[i];
+    if (Math.abs(u - c.u) <= c.a && v >= c.v - c.b && v <= c.v + c.b) return i;
+  }
+  return -1;
+}
+return { DECK, deckTargets, deckGeometry, cardAt };
+})();
+
+/* ===== render/ease.js ===== */
+__m['render/ease.js'] = (() => {
+// Exponential approach towards a target, frame-rate independent; reduced
+// motion lands at once (the contracts of v2: "snap").
+function approach(cur, target, dt, tau, reduced = false) {
+  if (reduced || !(tau > 0)) return target;
+  return target + (cur - target) * Math.exp(-dt / tau);
+}
+return { approach };
+})();
+
+/* ===== render/view.js ===== */
+__m['render/view.js'] = (() => {
+// One output's view: it projects the scene (store), the windows (wm) and the
+// output's own motion state. It owns no truth: roles and labels come from the
+// entity kinds, the frame from the topology, the windows from the wm.
+const { KINDS } = __m['scene/kinds.js'];
+const { layoutWorkspace } = __m['wm/wm.js'];
+const { holePoints, materialPath, holeOutline, sideFrame, toScreen, toSide, screenRotation } = __m['topology/material.js'];
+const { sideProfile, cardsContributor, regularityErrors, marginErrors } = __m['topology/profile.js'];
+const { isHorizontal } = __m['topology/rail.js'];
+const { deckTargets, deckGeometry, cardAt } = __m['render/deck-layout.js'];
+const { approach } = __m['render/ease.js'];
+const { appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
+
+const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18 };
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+
+function createView(store, wm, outputId, host) {
+  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null };
+  const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
+  const wins = el('div', 'wins');
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'material');
+  const mat = document.createElementNS(NS, 'path'); mat.setAttribute('fill-rule', 'evenodd'); mat.setAttribute('class', 'mat');
+  const edge = document.createElementNS(NS, 'path'); edge.setAttribute('class', 'edge');
+  svg.append(mat, edge);
+  const bar = el('div', 'bar'), deck = el('div', 'deck');
+  root.append(wins, svg, bar, deck);
+  host.append(root);
+  v.root = root;
+
+  const entitiesOf = (kind, within) => Object.values(store.scene.entities)
+    .filter(e => e.output === outputId && e.kind === kind && (!within || e.within === within))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+  // project an entity's role and name, from its kind (never decided here)
+  const project = (node, e) => {
+    const k = KINDS[e.kind];
+    if (k.role) node.setAttribute('role', k.role); else node.removeAttribute('role');
+    node.setAttribute('aria-label', e.label || e.title || e.id);
+    node.dataset.entity = e.id; node.dataset.kind = e.kind;
+  };
+  const nodes = new Map();
+  const nodeFor = (e, parent, tag = 'button') => {
+    let n = nodes.get(e.id);
+    if (!n) { n = el(tag, e.kind); n.type = 'button'; parent.append(n); nodes.set(e.id, n); }
+    project(n, e);
+    return n;
+  };
+
+  // ---- topology: recomputed only after a topology revision ----
+  function topology() {
+    if (v.topoAt === store.topologyRevision && v.topo) return v.topo;
+    const out = store.scene.outputs[outputId], fr = store.frame(outputId), { w, h } = out.rect;
+    const ins = fr.insets;
+    const R = { x0: ins.left, y0: ins.top, x1: w - ins.right, y1: h - ins.bottom };
+    const barE = entitiesOf('bar')[0], deckE = entitiesOf('deck')[0];
+    root.style.width = w + 'px'; root.style.height = h + 'px';
+    root.setAttribute('aria-label', out.desc);
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`); svg.setAttribute('width', w); svg.setAttribute('height', h);
+    // the Bar: its rail rectangle and its modules along it
+    const rail = out.rail, t = out.metrics.thickness, horiz = isHorizontal(rail);
+    const railR = { left: [0, 0, t, h], right: [w - t, 0, t, h], top: [0, 0, w, t], bottom: [0, h - t, w, t] }[rail];
+    if (barE) {
+      project(bar, barE);
+      Object.assign(bar.style, { left: railR[0] + 'px', top: railR[1] + 'px', width: railR[2] + 'px', height: railR[3] + 'px', flexDirection: horiz ? 'row' : 'column' });
+      for (const m of entitiesOf('module', barE.id)) {
+        const n = nodeFor(m, bar);
+        n.dataset.module = m.module;
+        if (!n.firstChild && MODULE_ICONS[m.module]) n.innerHTML = MODULE_ICONS[m.module]();
+      }
+    }
+    // the cards (their order) and the Deck's side frame
+    const cards = deckE ? entitiesOf('card', deckE.id) : [];
+    for (const c of cards) {
+      const n = nodeFor(c, deck);
+      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(c.app)}</span><span class="nm" aria-hidden="true"></span>`; }
+      n.style.setProperty('--app', appColor(c.app));
+      const nm = n.querySelector('.nm');
+      nm.textContent = appName(c.app);
+      // the name's own width, measured once per topology: shown only where the
+      // card is wide enough to hold it whole (never an ellipsis)
+      nm.style.display = '';
+      n.dataset.nameW = Math.ceil(nm.scrollWidth) + 8;
+    }
+    for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
+    if (deckE) project(deck, deckE);
+    const F = sideFrame(R, deckE?.edge || 'bottom');
+    v.topo = { out, fr, R, F, cards, w, h, side: deckE?.edge || 'bottom' };
+    v.topoAt = store.topologyRevision;
+    return v.topo;
+  }
+
+  // ---- every frame: motion (the hover wave) and the shape that follows it ----
+  function frame(dt, reduced) {
+    const T = topology();
+    const ids = T.cards.map(c => c.id);
+    const targets = deckTargets(ids.length, T.F.len, v.hover);
+    const states = ids.map((id, i) => {
+      const cur = v.states.get(id) || { ...targets[i] };
+      const nxt = { s: approach(cur.s, targets[i].s, dt, 70, reduced), rot: approach(cur.rot, targets[i].rot, dt, 90, reduced), lift: approach(cur.lift, targets[i].lift, dt, 70, reduced) };
+      v.states.set(id, nxt);
+      return nxt;
+    });
+    const geo = deckGeometry(states, T.F.len);
+    const t0 = performance.now();
+    const prof = sideProfile([cardsContributor(geo, SHAPE.margin)], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
+    const pts = holePoints(T.R, SHAPE.holeRadius, prof ? { [T.side]: prof } : {});
+    v.profileMs.push(performance.now() - t0); if (v.profileMs.length > 120) v.profileMs.shift();
+    mat.setAttribute('d', materialPath(T.w, T.h, pts));
+    edge.setAttribute('d', holeOutline(pts));
+    geo.forEach((c, i) => {
+      const n = nodes.get(ids[i]);
+      const [x, y] = toScreen(T.F, c.u, c.v), rot = screenRotation(T.F, c.th);
+      n.style.width = 2 * c.a + 'px'; n.style.height = 2 * c.b + 'px';
+      n.style.transform = `translate(${x - c.a}px, ${y - c.b}px) rotate(${rot}deg)`;
+      n.style.borderRadius = c.r + 'px';
+      n.querySelector('.nm').style.display = 2 * c.a >= +n.dataset.nameW ? '' : 'none';
+    });
+    v.last = { geo, prof };
+    // windows of the output's active workspace, in its work area (the Deck covers them)
+    const out = T.out, area = T.fr.workArea, ws = out.ws.active;
+    const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
+    const seen = new Set();
+    for (const [id, r] of Object.entries(rects)) {
+      if (!r) continue;
+      seen.add(id);
+      let n = wins.querySelector(`[data-win="${id}"]`);
+      if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"><span class="dot"></span><span class="tt"></span></div>'; wins.append(n); }
+      const w = wm.windows[id];
+      n.querySelector('.tt').textContent = !w.title || w.title === w.app ? appName(w.app) : w.title;
+      n.style.setProperty('--app', appColor(w.app));
+      n.classList.toggle('active', wm.focus === id);
+      Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+    }
+    for (const n of [...wins.children]) if (!seen.has(n.dataset.win)) n.remove();
+  }
+
+  // pointer → the side's frame → the hover wave (local state: a motion)
+  root.addEventListener('pointermove', ev => {
+    const T = v.topo; if (!T) return;
+    const r = root.getBoundingClientRect(), k = r.width / T.w;
+    const x = (ev.clientX - r.left) / k, y = (ev.clientY - r.top) / k;
+    const [u, vv] = toSide(T.F, x, y);
+    // over a card, or in the band just above the row (wider once hovering, so
+    // the wave does not flicker at its top edge)
+    const band = v.hover == null ? 100 : 150;
+    v.hover = v.last && (cardAt(v.last.geo, u, vv) >= 0 || (vv >= -20 && vv < band)) ? u : null;
+  });
+  root.addEventListener('pointerleave', () => { v.hover = null; });
+
+  // live checks on what is on screen now
+  function checks() {
+    topology();
+    const rows = [];
+    if (v.last?.prof) {
+      rows.push({ name: `${outputId}: contour régulier`, errors: regularityErrors(v.last.prof.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
+      rows.push({ name: `${outputId}: marge au-dessus des cartes`, errors: marginErrors(v.last.prof.v, v.last.geo, SHAPE.margin) });
+    }
+    const small = [];
+    for (const [id, n] of nodes) {
+      const need = KINDS[store.scene.entities[id]?.kind]?.minTarget || 0;
+      if (need && (n.offsetWidth < need || n.offsetHeight < need)) small.push(`${id}: ${n.offsetWidth}×${n.offsetHeight} < ${need}`);
+    }
+    rows.push({ name: `${outputId}: cibles à leur taille minimale`, errors: small });
+    return rows;
+  }
+  return Object.assign(v, { frame, topology, checks });
+}
+return { SHAPE, createView };
+})();
+
+/* ===== render/main.js ===== */
+__m['render/main.js'] = (() => {
+// decklabv3's page: one store (the scene), one wm (the windows), one view per
+// output. The loop draws; it never decides. Everything a test needs is on
+// window.decklab.
+const { createStore, sceneErrors } = __m['tx/tx.js'];
+const { createWM, exportLayout } = __m['wm/wm.js'];
+const { seed } = __m['render/seed.js'];
+const { createView } = __m['render/view.js'];
+
+const store = createStore();
+const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
+seed(store, wm);
+
+const holder = document.getElementById('holder');
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+// place the outputs as they are arranged, scaled to the stage
+function fit() {
+  const outs = Object.values(store.scene.outputs);
+  const x0 = Math.min(...outs.map(o => o.rect.x)), y0 = Math.min(...outs.map(o => o.rect.y));
+  const x1 = Math.max(...outs.map(o => o.rect.x + o.rect.w)), y1 = Math.max(...outs.map(o => o.rect.y + o.rect.h));
+  const st = document.getElementById('stage').getBoundingClientRect();
+  const k = Math.min((st.width - 32) / (x1 - x0), (st.height - 32) / (y1 - y0));
+  holder.style.width = (x1 - x0) * k + 'px'; holder.style.height = (y1 - y0) * k + 'px';
+  for (const v of views) {
+    const o = store.scene.outputs[v.id];
+    Object.assign(v.root.style, { left: (o.rect.x - x0) * k + 'px', top: (o.rect.y - y0) * k + 'px', transform: `scale(${k})` });
+  }
+}
+addEventListener('resize', fit);
+
+// the clock: its text is a paint; its measured size is topology, and only
+// when it changes (a narrower or wider time), never on every tick
+function clock() {
+  const now = new Date(), text = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  for (const v of views) {
+    const id = `mod.${v.id}.clock`, e = store.scene.entities[id];
+    if (!e) continue;
+    if (e.title !== text) store.dispatch({ type: 'entity.set', id, patch: { title: text } });
+    const n = v.root.querySelector(`[data-entity="${id}"]`);
+    if (!n) continue;
+    n.textContent = text;
+    const size = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+    if (!e.size || e.size.w !== size.w || e.size.h !== size.h) store.dispatch({ type: 'entity.set', id, patch: { size } });
+  }
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(64, now - last); last = now;
+  for (const v of views) v.frame(dt, reduced.matches);
+  readout();
+  requestAnimationFrame(loop);
+}
+
+function readout() {
+  const ro = document.getElementById('ro');
+  const avg = v => v.profileMs.length ? v.profileMs.reduce((a, b) => a + b, 0) / v.profileMs.length : 0;
+  ro.textContent = `rév. ${store.revision} · topologie ${store.topologyRevision} · violations ${store.violations.length} · forme ${views.map(v => `${v.id} ${avg(v).toFixed(2)} ms`).join(' / ')}`;
+}
+
+window.decklab = {
+  store, wm, views,
+  scene: () => store.scene,
+  layout: () => exportLayout(wm),
+  profileMs: () => Object.fromEntries(views.map(v => [v.id, { avg: v.profileMs.reduce((a, b) => a + b, 0) / Math.max(1, v.profileMs.length), max: Math.max(0, ...v.profileMs) }])),
+  checks: () => [
+    { name: 'scène cohérente', errors: sceneErrors(store.scene) },
+    { name: 'aucune transaction mal classée', errors: store.violations.map(x => `${x.type} déclaré ${x.cls}`) },
+    ...views.flatMap(v => v.checks()),
+  ],
+  // the shell's open defect, measured here: n title changes and focus moves
+  titleBench(n = 1000) {
+    const before = store.topologyRevision, t0 = performance.now();
+    for (let i = 0; i < n; i++) {
+      store.dispatch({ type: 'entity.set', id: 'card.main.1', patch: { title: 'Fichiers — ' + i } });
+      store.dispatch({ type: 'focus.set', id: i % 2 ? 'card.main.1' : 'card.main.2' });
+    }
+    return { revisions: store.topologyRevision - before, ms: performance.now() - t0 };
+  },
+  hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
+};
+
+// build every view before the first measure: the clock's size must be known
+// at load, not discovered a second later
+for (const v of views) v.topology();
+fit();
+clock(); setInterval(clock, 1000);
+requestAnimationFrame(loop);
+return {  };
+})();
+</script>
+</body>
+</html>

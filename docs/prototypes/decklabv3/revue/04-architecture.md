@@ -175,7 +175,7 @@ B garde l'**ontologie** d'in.gnu6 sans en prendre la **dépendance**. Les noms e
 1. [x] `scene` + `wm` + instantané (schéma, aller-retour, identifiants dérivés). Tests node portés depuis `tests/`, plus les défauts 01 · 1, 2, 3, 7 et 9 en tests de régression.
 2. [x] `topology/outputs` + réservations TOPO-01 + `tx` avec `topologyRevision`. Test des 1 000 titres.
 3. [x] `topology/profile` unique avec ses contrôles (palier, courbure, marge, contenu contenu).
-4. [ ] `render/dom` minimal par sortie (cadre, Bar, Deck, fenêtres) et mesure du contenu.
+4. [x] `render/dom` minimal par sortie (cadre, Bar, Deck, fenêtres) et mesure du contenu.
 5. [ ] `motion` durci (registre, reprise complète) et vols par entité.
 6. [ ] `a11y` (rôles, régions, Échap, pile de surfaces) avec contrôles automatiques : rôles, cibles ≥ 24 px, contraste des jetons.
 7. [ ] Parité fonctionnelle : la cache, les cartes locales, l'enveloppe, les Réglages et les traversées. La QA de la v2 est rejouée comme suite de parité.
@@ -194,4 +194,12 @@ Le même rang de cartes, survolé sur la deuxième, est passé au contrôle de r
 Le contrôle de régularité est la définition même de la contrainte de courbure. Un profil est régulier si la fermeture et l'ouverture le laissent inchangé, à un pas d'échantillon près. Il ne reste alors aucun palier plus étroit qu'un congé, aucun coin concave sous le rayon du congé, aucun coin convexe sous le rayon d'arrondi.
 
 Le coût mesuré est sous 8 ms par côté pour 14 cartes et une extrusion, sur 1 900 px (test de budget). Il reste à le mesurer dans le navigateur avec deux sorties, en tranche 4.
+
+## Tranche 4 : la scène projetée
+
+- Chaque sortie a sa vue, qui projette le store. Aucune globale n'est échangée : chaque vue reçoit sa sortie.
+- La vague de survol est une **motion** : le profil unique est recalculé à chaque image à partir des cartes animées. La QA vérifie, pendant le survol des cartes 1, 2, 4 et 7, que le contour reste régulier et que la marge tient. Le survol ne fait aucune révision de topologie.
+- La mesure du contenu est une transaction de topologie seulement quand la taille change. L'horloge change de texte chaque minute (paint), mais sa taille n'est remesurée que quand elle varie.
+- **Coût mesuré dans le navigateur :** environ 0,4 ms par image pour la sortie principale (7 cartes) et 0,2 ms pour la sortie portrait. Le budget par image est donc largement tenu.
+- Le banc des 1 000 titres dans le navigateur donne 0 révision de topologie pour 2 000 transactions, en environ 135 ms.
 

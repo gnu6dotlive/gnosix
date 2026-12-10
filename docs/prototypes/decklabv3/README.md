@@ -15,10 +15,16 @@ a pure scene engine, with a renderer that only projects it.
 | `src/topology/negotiate.js` | a surface's size from its measured content: fit, then columns, then scroll; never clipped | tranche 3 |
 | `src/topology/material.js` | v2's material (inflated cards, hole, clip path), kept for the hole and the v2 comparison | tranche 3 |
 | `lab/profile-compare.mjs` | draws the v2 contour beside the v3 one shape (`revue/img/profile-compare.png`) | tranche 3 |
-| `src/motion/`, `src/a11y/`, `src/render/` | — | tranches 4 to 7 |
+| `src/render/` | one view per output, projecting the store: frame and Bar from the topology, roles and names from the entity kinds, the Deck's hover wave as a motion (the shape follows it each frame, no topology revision), windows from the wm | tranche 4 |
+| `src/icons.js` | Tabler icons only, inlined at build time from `crates/gnos-icons` | tranche 4 |
+| `build.py` | one offline page (`../decklabv3.html`); every module keeps its own scope; imports resolved at build time; unknown names, cycles and unknown icons stop the build | tranche 4 |
+| `qa/run.cjs` | browser QA: roles, live shape checks while hovering, the 1000-title bench, the rail move, the cost of the shape | tranche 4 |
+| `src/motion/`, `src/a11y/` | — | tranches 5 and 6 |
 
 ```
-node --test tests/
+node --test tests/          # the engine, in node
+python3 build.py            # ../decklabv3.html
+node qa/run.cjs <out-dir>   # the page, in a headless browser
 ```
 
 decklabv2 stays frozen as the reference until the parity suite (tranche 7) is green.

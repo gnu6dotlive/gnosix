@@ -1,0 +1,35 @@
+// The lab's starting desktop: two outputs side by side (v2's default "portrait
+// on the right"), a Bar on each, a Deck on each, windows on their workspaces.
+import { openWindow, focusWindow } from '../wm/wm.js';
+import { icon } from '../icons.js';
+
+export const APPS = [
+  ['files', 'Fichiers', '#7aa2f7', () => icon('folder')], ['terminal', 'Terminal', '#9ece6a', () => icon('terminal-2')],
+  ['code', 'Code', '#bb9af7', () => icon('code')], ['browser', 'Navigateur', '#ff9e64', () => icon('world')],
+  ['music', 'Musique', '#f7768e', () => icon('music')], ['chat', 'Discussion', '#2ac3de', () => icon('message-circle')],
+  ['settings', 'Réglages', '#e0af68', () => icon('settings')],
+];
+export const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
+// the Bar's modules: the Gnosix cube on the Session button
+export const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi') };
+export const appColor = app => (APPS.find(a => a[0] === app) || [, , '#a9a9b3'])[2];
+export const appName = app => (APPS.find(a => a[0] === app) || [, app])[1];
+
+const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système']];
+
+export function seed(store, wm) {
+  const d = intent => { const r = store.dispatch(intent); if (!r.ok) throw new Error(r.errors.join('; ')); };
+  d({ type: 'output.add', output: { id: 'main', desc: 'Moniteur principal', rect: { x: 0, y: 0, w: 1920, h: 1080 }, rail: 'left', ws: 1 } });
+  d({ type: 'output.add', output: { id: 'side', desc: 'Moniteur portrait', rect: { x: 1968, y: -420, w: 1080, h: 1920 }, rail: 'right', ws: 2 } });
+  for (const out of ['main', 'side']) {
+    d({ type: 'entity.add', entity: { id: `bar.${out}`, kind: 'bar', output: out, reserves: true, label: 'Bar' } });
+    MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i } }));
+    d({ type: 'entity.add', entity: { id: `deck.${out}`, kind: 'deck', output: out, edge: 'bottom', label: 'Deck' } });
+  }
+  const hands = { main: ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings'], side: ['chat', 'music', 'terminal'] };
+  for (const [out, apps] of Object.entries(hands))
+    apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app) } }));
+  for (const app of ['files', 'terminal', 'code']) openWindow(wm, app);
+  for (const app of ['chat', 'music']) openWindow(wm, app, { ws: 2 });
+  focusWindow(wm, 'w1');
+}
