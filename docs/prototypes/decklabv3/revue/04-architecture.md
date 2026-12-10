@@ -240,3 +240,22 @@ Reste ouvert : la bordure de la fenêtre active transparaît légèrement à tra
 - **Les noms suivent le paint.** Le module d'état se renomme quand le Wi-Fi est coupé.
 - **Les icônes.** Une icône nommée par une variable n'était pas intégrée à l'assemblage, et manquait sans bruit (Bluetooth, session). Le build refuse désormais un appel `icon(` qui n'est pas littéral, et une icône inconnue est une erreur de page.
 
+
+## Tranche 7c : les Réglages, un panneau sorti du Deck
+
+- **Un panneau, pas une fenêtre.** « Ouvrir » sur la carte Réglages fait sortir du Deck une entité `panel` (DECK-PANEL-01), rattachée au Deck et ancrée au-dessus de sa carte. C'est un bloc de la forme unique, avec les mêmes contrôles de régularité et de confinement que les fiches. Un panneau au plus par sortie.
+- **La taille est mesurée une fois, à l'ouverture, sur toutes les pages.** La largeur est celle de la page la plus large (plafonnée à 520 px), la hauteur celle de la plus haute. La navigation passe en colonnes si elle ne tient pas en hauteur, puis défile en dernier recours (D3). Sur la sortie principale, elle tient en deux colonnes ; sur la sortie portrait, en une.
+- **Changer de page est un paint.** `page` rejoint les champs de peinture : la forme ne bouge pas d'une page à l'autre, et la QA vérifie qu'aucune révision de topologie n'a lieu sur les 23 pages.
+- **Une ligne qui ne s'applique pas reste en place, désactivée.** Par exemple, « Réserver sa place » quand la Bar est toujours affichée. La page garde ainsi la taille mesurée, et le contour ne saute pas quand un choix change.
+- **Une main au repos.** Tant qu'un panneau est ouvert, la vague de survol des cartes est suspendue : elle déplacerait tout le bloc, et une page qui bouge sous le pointeur ne se lit pas.
+- **La structure du shell.** On retrouve 5 catégories et 23 pages, dont 3 propres au labo (Fenêtres, Mouvements, Contrôles), marquées « labo ». Les pages qui ne simulent rien encore disent ce qu'elles attendent (D02).
+- **Les pages qui agissent :**
+  - Bar : côté du rail (une transaction de topologie), affichage, réservation, délais, panneaux ;
+  - Affichage : la carte des sorties ;
+  - Audio, Réseau, Bluetooth, Notifications : l'état du module de la Bar (un paint, et son nom suit) ;
+  - Avancé : les rayons de la matière ;
+  - Fenêtres : la disposition du wm ;
+  - Mouvements : la table des contrats ;
+  - À propos.
+- **Clavier.** Ouvrir au clavier met le focus sur le premier élément du panneau. Les flèches parcourent le panneau. Dans un groupe radio, Gauche et Droite changent le choix (schéma radio ARIA). Une glissière garde ses propres touches. Échap et le bouton de fermeture rendent le focus à la carte.
+- **Défaut trouvé en cours de route.** La topologie gardait une copie de l'entité antérieure au changement de page, et la page ne se redessinait pas. Le rendu relit maintenant la scène à chaque paint.

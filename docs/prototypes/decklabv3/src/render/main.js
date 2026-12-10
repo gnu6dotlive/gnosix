@@ -6,7 +6,7 @@ import { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindo
 import { defaultContracts } from '../motion/motion.js';
 import { appName, appIcon } from './seed.js';
 import { seed } from './seed.js';
-import { createView } from './view.js';
+import { createView, SHAPE } from './view.js';
 import { key as a11yKey, surfaceStack, regions } from '../a11y/a11y.js';
 import { applyTokens } from './tokens.js';
 
@@ -19,7 +19,7 @@ seed(store, wm);
 const holder = document.getElementById('holder');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = defaultContracts();
-// the lab's settings (the Réglages page will edit them: tranche 7c)
+// the lab's settings (the Réglages edit them)
 const prefs = {
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
   barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
@@ -34,6 +34,17 @@ function applyPrefs() {
   }
   for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') views.find(v => v.id === e.output)?.renderEnvelope(e);
   afterTopology();
+  repaintPanels();
+}
+// a page shows the live values: after a change it is drawn again, and the
+// keyboard stays on the control it was on
+function repaintPanels() {
+  for (const e of Object.values(store.scene.entities)) {
+    if (e.kind !== 'panel') continue;
+    const had = document.activeElement?.dataset?.entity;
+    viewOf(e.output)?.renderPage(e);
+    if (had && document.querySelector(`#holder [data-entity="${CSS.escape(had)}"]`)) focusEntity(had);
+  }
 }
 function setPref(k, val) { prefs[k] = val; applyPrefs(); }
 const viewOf = out => views.find(v => v.id === out);
@@ -83,6 +94,17 @@ function apply(intents) { for (const i of intents) store.dispatch(i); afterTopol
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
   if (!KEYS.has(ev.key)) return;
+  const ae = document.activeElement;
+  // a range keeps its own keys along its axis; a radio group moves its
+  // selection with them (the ARIA radio pattern)
+  if (ae?.type === 'range' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+  if (ae?.getAttribute('role') === 'radio' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+    ev.preventDefault();
+    const radios = [...ae.parentElement.querySelectorAll('[role=radio]')], i = radios.indexOf(ae);
+    const next = radios[(i + (ev.key === 'ArrowRight' ? 1 : -1) + radios.length) % radios.length];
+    if (next.getAttribute('aria-disabled') !== 'true') { panelAct(next); focusEntity(next.dataset.entity); }
+    return;
+  }
   const v = views.find(x => x.id === kbOut);
   // the keyboard state follows the element that really has the focus (a click
   // may have moved it): its region and index come from the same model
@@ -118,7 +140,7 @@ document.getElementById('holder').addEventListener('click', ev => {
   const before = new Set(Object.keys(store.scene.entities));
   onClick(n);
   if (ev.detail === 0) {
-    const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope'));
+    const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel'));
     if (opened) {
       const v = viewOf(opened.output), first = v.items()[opened.id]?.[0];
       if (first) { kb[v.id] = { ...kb[v.id], region: 'surface', index: 0 }; focusEntity(first); }
@@ -139,6 +161,7 @@ function onClick(n) {
   }
   const envId = n.closest('.envelope')?.dataset.entity;
   if (envId) { envelopeAct(envId, n); return; }
+  if (n.closest('.panel')) { panelAct(n); return; }
   if (n.getAttribute('role') === 'menuitem') {
     const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
     const action = n.dataset.action;
@@ -169,6 +192,52 @@ function envelopeAct(envId, n) {
   focusEntity(n.dataset.entity);
 }
 
+// ---- the Réglages: a panel out of the Deck (DECK-PANEL-01) ----
+// It opens from the Réglages card (its "Ouvrir"), above that card; Escape and
+// the close button give the focus back to the card. One per output.
+let lastPage = 'bar';
+function openSettings(cardId) {
+  const card = store.scene.entities[cardId], id = `panel.${card.output}.settings`;
+  if (store.scene.entities[id]) return id;
+  apply([{ type: 'entity.add', entity: { id, kind: 'panel', output: card.output, attachedTo: `deck.${card.output}`, anchor: cardId, returnTo: cardId, page: lastPage, openedAt: store.revision, label: 'Réglages' } }]);
+  return id;
+}
+function panelAct(n) {
+  const pid = n.closest('.panel')?.dataset.entity, p = store.scene.entities[pid];
+  if (!p || n.getAttribute('aria-disabled') === 'true' || n.disabled) return;
+  if (n.dataset.close !== undefined) { apply([{ type: 'entity.remove', id: pid }]); focusEntity(p.returnTo); return; }
+  // a page is paint: the panel was measured over every page at open
+  if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
+  const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
+  setting(p, n.dataset, val);
+}
+// one control, one change: a lab pref, an output's field, a module's state
+// (paint), the wm's layout, or the shape's own radii
+function setting(p, ds, val, repaint = true) {
+  if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
+  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
+  else if (ds.state) {
+    const [mod, k] = ds.state.split('.'), id = `mod.${p.output}.${mod}`, st = { ...store.scene.entities[id].state };
+    st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
+    store.dispatch({ type: 'entity.set', id, patch: { state: st } });
+    for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
+  } else if (ds.wm) wm.cfg[ds.wm.split('.')[1]] = val;
+  else if (ds.shape) SHAPE[ds.shape] = +val;
+  if (repaint) repaintPanels();
+}
+// a range acts as it moves: its value is shown, its change applied
+document.getElementById('holder').addEventListener('input', ev => {
+  const n = ev.target;
+  if (n.type !== 'range' || !n.closest('.panel')) return;
+  const unit = n.dataset.unit || '';
+  n.nextElementSibling.textContent = n.value + unit;
+  n.setAttribute('aria-valuetext', n.value + unit);
+  const p = store.scene.entities[n.closest('.panel').dataset.entity];
+  if (n.dataset.pref) prefs[n.dataset.pref] = +n.value;
+  else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
+  else if (n.dataset.state) setting(p, n.dataset, n.value, false);
+});
+
 // ---- actions: the wm changes, the stash entity repaints, a contract flies ----
 const faceOfCard = (v, id) => { const n = v.nodes.get(id); return [`<div class="card fc" style="--app:${n.style.getPropertyValue('--app')}">${n.innerHTML}</div>`, n.offsetWidth, n.offsetHeight]; };
 const faceOfWindow = (wid, r) => [`<div class="win fw" style="--app:${getComputedStyle(document.documentElement).getPropertyValue('--primary')}"><div class="tb"><span class="dot"></span><span class="tt">${appName(wm.windows[wid].app)}</span></div></div>`, Math.max(1, r.w), Math.max(1, r.h)];
@@ -197,6 +266,8 @@ function act(hostId, action) {
       });
       return;
     }
+    // the Réglages card opens its panel (the shell's Settings surface), not a window
+    if (action === 'open' && host.app === 'settings') { openSettings(host.id); return; }
     // open: the app's window here, or a new one; new: always a new one
     let id = action === 'open' && mine[0]?.id;
     if (!id) id = openWindow(wm, host.app, { ws });
@@ -260,7 +331,7 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  openSheet, act, prefs, setPref,
+  openSheet, act, prefs, setPref, openSettings, shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };

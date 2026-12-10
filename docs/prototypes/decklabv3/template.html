@@ -89,6 +89,56 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .sheet .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
 .sheet .mi .ti{width:18px;height:18px;flex:none}
 .sheet .mi:hover,.sheet .mi:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
+.panel{position:absolute;pointer-events:auto;display:grid;column-gap:16px;color:var(--ink);font:var(--t-m) var(--sans)}
+.panel .setnav{min-height:0}
+.panel .setnav .cat{break-inside:avoid}
+.panel .sethead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;break-inside:avoid;break-after:avoid}
+.panel .sethead h2{margin:0 0 0 10px;font:600 var(--t-l) var(--sans)}
+.panel .sx{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);cursor:pointer}
+.panel .sx .ti{width:18px;height:18px}
+.panel .setnav h3{margin:10px 10px 4px;font:600 var(--t-s) var(--sans);color:var(--ink-2);break-after:avoid}
+.panel .nv{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
+.panel .nv .ti{width:18px;height:18px;flex:none}
+.panel .nv .lab{margin-left:auto;padding:1px 6px;border-radius:var(--r-control);font:600 var(--t-xs) var(--sans);font-style:normal;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--ink-2)}
+.panel .nv[aria-current=page]{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary)}
+.panel .setpage{min-height:0;max-width:520px;display:flex;flex-direction:column;gap:2px}
+.panel .ptitle{margin:4px 0 10px;font:600 var(--t-l) var(--sans)}
+.panel .grp{margin:12px 0 4px;font:600 var(--t-s) var(--sans);color:var(--ink-2)}
+.panel .srow{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:40px}
+.panel .sl{display:flex;flex-direction:column;gap:2px}
+.panel .sl small{font:var(--t-s) var(--sans);color:var(--ink-2);max-width:260px}
+.panel .seg{display:flex;gap:2px;padding:2px;border-radius:var(--r-control);background:var(--surface-2);flex:none}
+.panel .seg [role=radio]{min-height:32px;padding:0 12px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:500 var(--t-s) var(--sans);white-space:nowrap;cursor:pointer}
+.panel .seg [role=radio][aria-checked=true]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--primary)}
+.panel .ssw{width:48px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-control);background:transparent;cursor:pointer;flex:none}
+.panel .ssw i{width:34px;height:20px;border-radius:10px;background:#3a3942;position:relative}
+.panel .ssw i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--ink-2)}
+.panel .ssw[aria-checked=true] i{background:var(--primary)}
+.panel .ssw[aria-checked=true] i::after{left:17px;background:var(--on-primary)}
+.panel [aria-disabled=true],.panel input:disabled{cursor:default}
+.panel .seg[aria-disabled=true] [role=radio],.panel .ssw[aria-disabled=true] i{filter:grayscale(1) brightness(.7)}
+.panel .rng{display:flex;align-items:center;gap:8px;flex:none}
+.panel .rng input{width:160px;height:32px;margin:0;accent-color:var(--primary);cursor:pointer}
+.panel .rng output{min-width:64px;text-align:right;font:600 var(--t-s) var(--sans);font-variant-numeric:tabular-nums}
+.panel .building{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:12px;border-radius:var(--r-control);background:var(--surface-2)}
+.panel .building .ti{width:20px;height:20px;flex:none;color:var(--tertiary)}
+.panel .building span{display:flex;flex-direction:column;gap:4px}
+.panel .building small,.panel .note{font:var(--t-s) var(--sans);color:var(--ink-2)}
+.panel .note{margin:0 0 8px;max-width:440px}
+.panel .contracts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.panel .contracts li{display:flex;justify-content:space-between;gap:16px;font:var(--t-s) var(--sans)}
+.panel .contracts code,.panel .mono{font:var(--t-s) ui-monospace,monospace}
+.panel .contracts span{color:var(--ink-2);white-space:nowrap}
+.panel .monmap{position:relative;margin:4px 0}
+.panel .mon{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;border-radius:var(--r-control);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--ink-2);font:var(--t-s) var(--sans);text-align:center}
+.panel .mon.on{box-shadow:inset 0 0 0 2px var(--primary)}
+.panel .mon small{color:var(--ink-2)}
+.panel .about{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.panel .about .ti{width:32px;height:32px}
+.panel .about span{display:flex;flex-direction:column}
+.panel .about small{color:var(--ink-2)}
+.panel .nv:hover,.panel .nv:focus-visible,.panel .sx:hover,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .rng input:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.panel .nv:hover,.panel .sx:hover{background:var(--surface-2)}
 </style>
 </head>
 <body>

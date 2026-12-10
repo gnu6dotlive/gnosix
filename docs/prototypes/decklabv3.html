@@ -89,6 +89,56 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .sheet .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
 .sheet .mi .ti{width:18px;height:18px;flex:none}
 .sheet .mi:hover,.sheet .mi:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
+.panel{position:absolute;pointer-events:auto;display:grid;column-gap:16px;color:var(--ink);font:var(--t-m) var(--sans)}
+.panel .setnav{min-height:0}
+.panel .setnav .cat{break-inside:avoid}
+.panel .sethead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;break-inside:avoid;break-after:avoid}
+.panel .sethead h2{margin:0 0 0 10px;font:600 var(--t-l) var(--sans)}
+.panel .sx{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);cursor:pointer}
+.panel .sx .ti{width:18px;height:18px}
+.panel .setnav h3{margin:10px 10px 4px;font:600 var(--t-s) var(--sans);color:var(--ink-2);break-after:avoid}
+.panel .nv{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
+.panel .nv .ti{width:18px;height:18px;flex:none}
+.panel .nv .lab{margin-left:auto;padding:1px 6px;border-radius:var(--r-control);font:600 var(--t-xs) var(--sans);font-style:normal;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--ink-2)}
+.panel .nv[aria-current=page]{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary)}
+.panel .setpage{min-height:0;max-width:520px;display:flex;flex-direction:column;gap:2px}
+.panel .ptitle{margin:4px 0 10px;font:600 var(--t-l) var(--sans)}
+.panel .grp{margin:12px 0 4px;font:600 var(--t-s) var(--sans);color:var(--ink-2)}
+.panel .srow{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:40px}
+.panel .sl{display:flex;flex-direction:column;gap:2px}
+.panel .sl small{font:var(--t-s) var(--sans);color:var(--ink-2);max-width:260px}
+.panel .seg{display:flex;gap:2px;padding:2px;border-radius:var(--r-control);background:var(--surface-2);flex:none}
+.panel .seg [role=radio]{min-height:32px;padding:0 12px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:500 var(--t-s) var(--sans);white-space:nowrap;cursor:pointer}
+.panel .seg [role=radio][aria-checked=true]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--primary)}
+.panel .ssw{width:48px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-control);background:transparent;cursor:pointer;flex:none}
+.panel .ssw i{width:34px;height:20px;border-radius:10px;background:#3a3942;position:relative}
+.panel .ssw i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--ink-2)}
+.panel .ssw[aria-checked=true] i{background:var(--primary)}
+.panel .ssw[aria-checked=true] i::after{left:17px;background:var(--on-primary)}
+.panel [aria-disabled=true],.panel input:disabled{cursor:default}
+.panel .seg[aria-disabled=true] [role=radio],.panel .ssw[aria-disabled=true] i{filter:grayscale(1) brightness(.7)}
+.panel .rng{display:flex;align-items:center;gap:8px;flex:none}
+.panel .rng input{width:160px;height:32px;margin:0;accent-color:var(--primary);cursor:pointer}
+.panel .rng output{min-width:64px;text-align:right;font:600 var(--t-s) var(--sans);font-variant-numeric:tabular-nums}
+.panel .building{display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:12px;border-radius:var(--r-control);background:var(--surface-2)}
+.panel .building .ti{width:20px;height:20px;flex:none;color:var(--tertiary)}
+.panel .building span{display:flex;flex-direction:column;gap:4px}
+.panel .building small,.panel .note{font:var(--t-s) var(--sans);color:var(--ink-2)}
+.panel .note{margin:0 0 8px;max-width:440px}
+.panel .contracts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.panel .contracts li{display:flex;justify-content:space-between;gap:16px;font:var(--t-s) var(--sans)}
+.panel .contracts code,.panel .mono{font:var(--t-s) ui-monospace,monospace}
+.panel .contracts span{color:var(--ink-2);white-space:nowrap}
+.panel .monmap{position:relative;margin:4px 0}
+.panel .mon{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;border-radius:var(--r-control);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--ink-2);font:var(--t-s) var(--sans);text-align:center}
+.panel .mon.on{box-shadow:inset 0 0 0 2px var(--primary)}
+.panel .mon small{color:var(--ink-2)}
+.panel .about{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.panel .about .ti{width:32px;height:32px}
+.panel .about span{display:flex;flex-direction:column}
+.panel .about small{color:var(--ink-2)}
+.panel .nv:hover,.panel .nv:focus-visible,.panel .sx:hover,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .rng input:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.panel .nv:hover,.panel .sx:hover{background:var(--surface-2)}
 </style>
 </head>
 <body>
@@ -97,7 +147,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <main id="stage"><div id="holder"></div></main>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -123,7 +173,8 @@ const KINDS = Object.freeze({
 // The fields that never change the topology: a transaction touching only these
 // is a paint (review v3 · 04, minimal transactions). Every other field counts
 // as topological, so a forgotten field costs a recomputation, never a stale shape.
-const PAINT_FIELDS = Object.freeze(['title', 'icon', 'armed', 'badge', 'label', 'state']);
+// A panel's page is paint: its size is measured once, over every page, at open.
+const PAINT_FIELDS = Object.freeze(['title', 'icon', 'armed', 'badge', 'label', 'state', 'page']);
 
 function entityErrors(e, entities) {
   const k = KINDS[e.kind];
@@ -2405,6 +2456,128 @@ function createFlights(layer, reg, { overrides = () => ({}), reduced = () => fal
 return { createFlights };
 })();
 
+/* ===== render/settings.js ===== */
+__m['render/settings.js'] = (() => {
+// Réglages: the shell's structure (settings_pages.rs: 5 categories, 20 pages)
+// plus the lab's own pages. A page acts on what v3 simulates; the others say
+// they are under construction and name what they wait for (D02). Controls are
+// semantic: radio groups, switches, labelled ranges.
+const { icon } = __m['icons.js'];
+
+const SET_CATS = [
+  ['appearance', 'Apparence', ['appearance', 'wallpaper']],
+  ['connectivity', 'Connectivité', ['network', 'bluetooth']],
+  ['system', 'Système', ['display', 'audio', 'power', 'updates', 'lang', 'lock', 'apps', 'notifications']],
+  ['shell', 'Shell', ['bar', 'deck', 'surfaces', 'behaviour', 'dictation', 'plugins', 'advanced', 'windows', 'motion', 'controls']],
+  ['about', 'À propos', ['about']],
+];
+const LAB_PAGES = ['windows', 'motion', 'controls'];
+const PAGES = SET_CATS.flatMap(([, , p]) => p);
+const PAGE = {
+  appearance: ['Apparence', () => icon('palette')], wallpaper: ['Fond d’écran et style', () => icon('photo')],
+  network: ['Réseau', () => icon('wifi')], bluetooth: ['Bluetooth', () => icon('bluetooth')],
+  display: ['Affichage', () => icon('device-desktop')], audio: ['Audio', () => icon('volume')], power: ['Alimentation', () => icon('battery-3')],
+  updates: ['Mises à jour', () => icon('refresh')], lang: ['Langue et région', () => icon('language')], lock: ['Verrouillage', () => icon('lock')],
+  apps: ['Applications', () => icon('apps')], notifications: ['Notifications', () => icon('bell')],
+  bar: ['Bar', () => icon('layout-sidebar')], deck: ['Deck', () => icon('cards')], surfaces: ['Surfaces', () => icon('layers-subtract')],
+  behaviour: ['Comportement', () => icon('pointer')], dictation: ['Dictée', () => icon('microphone')], plugins: ['Extensions', () => icon('puzzle')],
+  advanced: ['Avancé', () => icon('adjustments-horizontal')], windows: ['Fenêtres', () => icon('app-window')], motion: ['Mouvements', () => icon('route')],
+  controls: ['Contrôles', () => icon('keyboard')], about: ['À propos', () => icon('info-circle')],
+};
+const WAITS = {
+  appearance: 'la teinte et l’opacité de la matière, la face des cartes.',
+  wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
+  power: 'la batterie, les profils d’énergie et « rester éveillé ».',
+  updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
+  lang: 'l’anglais (la v3 n’est qu’en français), puis la disposition du clavier.',
+  lock: 'le verrouillage à l’inactivité et ses délais.',
+  apps: 'les applications par défaut et l’AppStack.',
+  deck: 'le bord du Deck, sa forme de cartes et la forme de la cache.',
+  surfaces: 'les politiques de fermeture de chaque surface.',
+  behaviour: 'le maintien, la saisie et le dépôt des cartes.',
+  dictation: 'la bulle simulée et ses trois formes.',
+  plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
+  controls: 'la table des raccourcis et ses conflits.',
+  display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
+  network: 'la liste des réseaux simulés et leur connexion.',
+  bluetooth: 'les appareils simulés et leur appairage.',
+  audio: 'les sorties et entrées audio simulées.',
+  notifications: 'les règles par application.',
+};
+
+let P = 'set', uid = 0;
+const row = (label, control, hint = '') => {
+  const id = `${P}.l${++uid}`;
+  return `<div class="srow"><span class="sl" id="${id}">${label}${hint ? `<small>${hint}</small>` : ''}</span>${control(id)}</div>`;
+};
+// every control's entity id is prefixed by its panel's (one panel per output);
+// a row that does not apply now stays in place, disabled, so a page keeps the
+// size it was measured at (the shape never jumps when a choice changes)
+const off = d => d ? ' aria-disabled="true"' : '';
+const seg = (key, value, opts, kind = 'pref', dis = false) => by => `<div class="seg" role="radiogroup" aria-labelledby="${by}"${off(dis)}>${opts.map(([v, l]) =>
+  `<button type="button" role="radio" tabindex="-1" aria-checked="${v === value}" data-entity="${P}.${key}.${v}" data-${kind}="${key}" data-value="${v}"${off(dis)}>${l}</button>`).join('')}</div>`;
+const sw = (key, on, kind = 'pref', dis = false) => by => `<button type="button" class="ssw" role="switch" tabindex="-1" aria-checked="${!!on}" aria-labelledby="${by}" data-entity="${P}.${key}" data-${kind}="${key}"${off(dis)}><i aria-hidden="true"></i></button>`;
+const rng = (key, value, min, max, step, unit, kind = 'pref', dis = false) => by => `<span class="rng"><input type="range" tabindex="-1" min="${min}" max="${max}" step="${step}" value="${value}" aria-labelledby="${by}" aria-valuetext="${value}${unit}" data-unit="${unit}" data-entity="${P}.${key}" data-${kind}="${key}"${dis ? ' disabled' : ''}><output aria-hidden="true">${value}${unit}</output></span>`;
+const building = page => `<div class="building">${icon('tools')}<span><b>Page en construction dans le labo</b><small>Attend : ${WAITS[page]}</small></span></div>`;
+
+function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape }) {
+  P = pid; uid = 0;
+  const out = scene.outputs[output], st = scene.entities[`mod.${output}.status`]?.state || {};
+  let body = '';
+  if (page === 'bar') {
+    body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))
+      + row('Affichage', seg('barReveal', prefs.barReveal, [['hover', 'Au survol'], ['always', 'Toujours']]))
+      + row('Réserver sa place', sw('barRevealReserves', prefs.barRevealReserves, 'pref', prefs.barReveal !== 'hover'), 'Au survol seulement : les fenêtres lui laissent sa bande.')
+      + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
+      + `<h3 class="grp">Panneaux</h3>`
+      + row('Panneaux des modules', seg('barPanels', prefs.barPanels, [['envelope', 'Une enveloppe'], ['perModule', 'Un par module']]))
+      + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
+      + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
+  } else if (page === 'display') {
+    const outs = Object.values(scene.outputs);
+    const x0 = Math.min(...outs.map(o => o.rect.x)), y0 = Math.min(...outs.map(o => o.rect.y));
+    const x1 = Math.max(...outs.map(o => o.rect.x + o.rect.w)), y1 = Math.max(...outs.map(o => o.rect.y + o.rect.h));
+    const k = Math.min(360 / (x1 - x0), 170 / (y1 - y0));
+    body = `<div class="monmap" role="img" aria-label="Disposition des sorties : ${outs.map(o => `${o.desc} ${o.rect.w}×${o.rect.h}`).join(', ')}" style="width:${(x1 - x0) * k}px;height:${(y1 - y0) * k}px">${outs.map(o =>
+      `<div class="mon${o.id === output ? ' on' : ''}" style="left:${(o.rect.x - x0) * k}px;top:${(o.rect.y - y0) * k}px;width:${o.rect.w * k}px;height:${o.rect.h * k}px"><b>${o.desc}</b><small>${o.rect.w}×${o.rect.h} · espace ${o.ws.active}</small></div>`).join('')}</div>`
+      + building(page);
+  } else if (page === 'audio') {
+    body = row('Volume', rng('status.volume', st.volume, 0, 100, 1, ' %', 'state')) + row('Muet', sw('status.muted', st.muted, 'state')) + building(page);
+  } else if (page === 'network') {
+    body = row('Wi-Fi', sw('status.wifi', !!st.wifi, 'state'), st.wifi ? `Connecté à ${st.wifi}` : 'Coupé') + building(page);
+  } else if (page === 'bluetooth') {
+    body = row('Bluetooth', sw('status.bt', st.bt, 'state')) + building(page);
+  } else if (page === 'notifications') {
+    body = row('Ne pas déranger', sw('status.dnd', st.dnd, 'state')) + building(page);
+  } else if (page === 'advanced') {
+    body = `<h3 class="grp">La matière</h3>`
+      + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')
+      + row('Arrondi', rng('round', shape.round, 6, 12, 1, ' px', 'shape'), 'Rayon minimal des bosses.')
+      + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'));
+  } else if (page === 'windows') {
+    body = row('Disposition', seg('wm.layout', wm.cfg.layout, [['dwindle', 'Dwindle'], ['master', 'Master']], 'wm'));
+  } else if (page === 'motion') {
+    body = `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
+      `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
+  } else if (page === 'about') {
+    body = `<div class="about">${icon('cube')}<span><b>Gnosix 26.11 « Ardoise »</b><small>decklabv3 · laboratoire du shell</small></span></div>`
+      + row('Sorties', () => `<span class="mono">${Object.values(scene.outputs).map(o => `${o.id} ${o.rect.w}×${o.rect.h}`).join(' · ')}</span>`)
+      + row('Fenêtres', () => `<span class="mono">${Object.keys(wm.windows).length}</span>`);
+  } else body = building(page);
+  const lab = LAB_PAGES.includes(page) ? `<p class="note">Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ${PAGE[page][0]}.</p>` : '';
+  return `<h2 class="ptitle" id="${P}.title">${PAGE[page][0]}</h2>${lab}${body}`;
+}
+
+function settingsHTML(panelId, page, ctx) {
+  const head = `<div class="sethead"><h2 id="${panelId}.name">Réglages</h2><button type="button" class="sx" tabindex="-1" data-entity="${panelId}.close" data-close aria-label="Fermer les Réglages">${icon('x')}</button></div>`;
+  // a category never splits across two columns of the nav
+  const nav = SET_CATS.map(([, label, pages]) => `<div class="cat"><h3>${label}</h3>${pages.map(p =>
+    `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
+  return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
+}
+return { SET_CATS, LAB_PAGES, PAGES, pageHTML, settingsHTML };
+})();
+
 /* ===== render/view.js ===== */
 __m['render/view.js'] = (() => {
 // One output's view: it projects the scene (store), the windows (wm) and the
@@ -2425,8 +2598,9 @@ const { appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
 const { createFlights } = __m['render/flights.js'];
 const { drawnRect } = __m['motion/motion.js'];
 const { stashList } = __m['wm/wm.js'];
+const { settingsHTML, pageHTML, PAGES } = __m['render/settings.js'];
 
-const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10 };
+const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10, panelPad: 14, panelGap: 16 };
 // A card's sheet: its actions (the labels are the menu items' names).
 const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouvelle fenêtre', () => icon('plus')], ['pin', 'Épingler au Deck', () => icon('pin')], ['stash', 'Ranger dans la cache', () => icon('archive')]];
 const NS = 'http://www.w3.org/2000/svg';
@@ -2530,10 +2704,19 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.setAttribute('aria-label', 'Panneaux de la Bar');
       if (n.dataset.tab !== env.tab || n.dataset.panels !== prefs.barPanels) renderEnvelope(env, n);
     }
+    // a panel out of the Deck (DECK-PANEL-01): the Réglages, a dialog
+    const panels = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'panel');
+    for (const p of panels) {
+      let n = nodes.get(p.id);
+      if (!n) { n = el('div', 'panel settings'); surfaces.append(n); nodes.set(p.id, n); renderPanel(p, n); }
+      project(n, p);
+      n.setAttribute('aria-labelledby', `${p.id}.name`); n.removeAttribute('aria-label');
+      layoutPanel(p, n);
+    }
     for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
-    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, barE, w, h, side: deckE?.edge || 'bottom' };
+    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, panels, barE, w, h, side: deckE?.edge || 'bottom' };
     v.topoAt = store.topologyRevision;
     return v.topo;
   }
@@ -2545,9 +2728,14 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     if (v.paintAt !== store.revision) {
       v.paintAt = store.revision;
       for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash')) project(n, e); }
+      // a panel's page is paint: its size was measured over every page
+      // (read from the scene now: the topology's copy predates the change)
+      for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
     }
     const ids = T.cards.map(c => c.id);
-    const targets = deckTargets(ids.length, T.F.len, v.hover);
+    // an open panel holds the hand at rest: the wave would move the panel's
+    // whole block, and a page that moves under the pointer cannot be read
+    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover);
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
       const cur = v.states.get(id) || { ...targets[i] };
@@ -2567,6 +2755,15 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
       const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + sh.size.h };
       blocks.push({ sh, a, b, top: box.top + pad, box });
+    }
+    for (const p of T.panels) {
+      if (!p.size) continue;
+      const i = ids.indexOf(p.anchor), c = geo[i];
+      const pad = SHAPE.panelPad, w = p.size.w + 2 * pad, mid = c ? c.u : T.F.len / 2;
+      const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = a + w;
+      const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
+      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + p.size.h };
+      blocks.push({ sh: p, a, b, top: box.top + pad, box });
     }
     const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     // the Bar: revealed by a motion; its band and its envelope are the rail
@@ -2608,7 +2805,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     for (const k of blocks) {
       const n = nodes.get(k.sh.id);
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
-      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
+      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
+      if (k.sh.kind === 'sheet') Object.assign(n.style, { overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
     }
     const envNode = env && nodes.get(env.id);
     if (envNode && rc.box) {
@@ -2684,6 +2882,30 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     n.innerHTML = envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs });
     n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
   }
+  // the Réglages: a nav and a page; the page changes, the size does not
+  const panelCtx = p => ({ prefs, scene: store.scene, wm, output: outputId, motion, shape: SHAPE, pid: p.id });
+  function renderPanel(p, n = nodes.get(p.id)) {
+    if (!n) return;
+    n.innerHTML = settingsHTML(p.id, p.page, panelCtx(p));
+    n.dataset.page = p.page;
+    layoutPanel(p, n);
+  }
+  function renderPage(p, n = nodes.get(p.id)) {
+    if (!n) return;
+    const pg = n.querySelector('.setpage');
+    pg.innerHTML = pageHTML(p.page, panelCtx(p));
+    pg.scrollTop = 0;
+    for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
+    n.dataset.page = p.page;
+  }
+  // the panel's inner grid, from what was negotiated at open (p.layout)
+  function layoutPanel(p, n) {
+    const L = p.layout; if (!L) return;
+    n.style.gridTemplateColumns = `${L.nav.w}px ${L.page.w}px`;
+    const nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
+    Object.assign(nav.style, { columnCount: L.nav.cols, columnGap: SHAPE.panelGap + 'px', overflowY: L.nav.scroll ? 'auto' : 'hidden' });
+    pg.style.overflowY = L.page.scroll ? 'auto' : 'hidden';
+  }
   bar.addEventListener('pointerover', ev => {
     const m = ev.target.closest('[data-module]')?.dataset.module;
     if (m && m !== v.overModule) { v.overModule = m; v.overSince = performance.now(); v.overActed = false; }
@@ -2717,7 +2939,41 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const g = negotiate(intrinsic, safe, { mode: 'scroll' });
       out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
     }
+    for (const p of T.panels) if (!p.size) out.push(measurePanel(p, T));
     return out;
+  }
+  // measure the Réglages once at open: the nav (in columns if it must), and
+  // the tallest and widest of all pages, so the shape never jumps between
+  // pages (decision D3: columns, then scroll; never clipped)
+  function measurePanel(p, T) {
+    const n = nodes.get(p.id), nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
+    const prev = [n.style.cssText, nav.style.cssText, pg.style.cssText];
+    Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden', gridTemplateColumns: 'max-content max-content' });
+    // each part at its own height (a grid row would stretch one to the other)
+    Object.assign(nav.style, { columnCount: 1, overflowY: 'visible', height: 'auto', alignSelf: 'start' });
+    Object.assign(pg.style, { overflowY: 'visible', height: 'auto', width: 'max-content', alignSelf: 'start' });
+    const navW = Math.ceil(nav.offsetWidth);
+    let pageW = 0, pageH = 0;
+    for (const page of PAGES) { pg.innerHTML = pageHTML(page, panelCtx(p)); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
+    pg.style.width = pageW + 'px';
+    for (const page of PAGES) { pg.innerHTML = pageHTML(page, panelCtx(p)); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
+    pg.innerHTML = pageHTML(p.page, panelCtx(p));
+    const gap = SHAPE.panelGap, hole = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad, h: (T.R.y1 - T.R.y0) * 0.72 };
+    // the nav: one column, or as many as it takes to fit the height
+    let nav0 = null;
+    for (let cols = 1; cols <= 3; cols++) {
+      const w = cols * navW + (cols - 1) * gap;
+      if (w + gap + Math.min(pageW, 240) > hole.w) break;
+      Object.assign(nav.style, { columnCount: cols, columnGap: gap + 'px', width: w + 'px' });
+      nav0 = { w, cols, h: Math.ceil(nav.scrollHeight) };
+      if (nav0.h <= hole.h) break;
+    }
+    n.style.cssText = prev[0]; nav.style.cssText = prev[1]; pg.style.cssText = prev[2];
+    nav0 ??= { w: navW, cols: 1, h: Infinity };
+    const pw = Math.min(pageW, Math.max(240, hole.w - nav0.w - gap));
+    const h = Math.min(Math.max(nav0.h, pageH), hole.h);
+    const layout = { nav: { w: nav0.w, cols: nav0.cols, scroll: nav0.h > h }, page: { w: pw, scroll: pageH > h || pw < pageW } };
+    return { type: 'entity.set', id: p.id, patch: { size: { w: nav0.w + gap + pw, h }, layout, fit: layout.nav.scroll || layout.page.scroll ? 'scroll' : nav0.cols > 1 ? 'columns' : 'fit' } };
   }
   // a card's sheet holds its actions; the stash's sheet, its folded windows
   function sheetItems(sh) {
@@ -2732,6 +2988,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const m = {};
     for (const sh of topology().sheets) m[sh.id] = [...(nodes.get(sh.id)?.querySelectorAll('.mi') || [])].map(n => n.dataset.entity);
     for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
+    // the Réglages: close, the nav, then the page's live controls (a disabled one is skipped)
+    for (const p of topology().panels) m[p.id] = [...(nodes.get(p.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && n.getAttribute('aria-disabled') !== 'true').map(n => n.dataset.entity);
     return m;
   }
   // rects in the output's space, for the flights: as drawn (scale included)
@@ -2784,11 +3042,19 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const en = v.last.env && nodes.get(v.last.env.id);
       if (en && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
     }
-    for (const n of surfaces.querySelectorAll('.envelope [data-entity]')) if (n.offsetHeight && n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
+    for (const n of surfaces.querySelectorAll('.envelope [data-entity], .panel [data-entity]')) if (n.offsetHeight && n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
+    for (const p of v.topo.panels) {
+      const n = nodes.get(p.id); if (!n || !p.layout) continue;
+      const over = (x, may) => !may && (x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1);
+      if (over(n, false)) cut.push(`${p.id}: contenu coupé (${n.scrollWidth}×${n.scrollHeight} dans ${n.clientWidth}×${n.clientHeight})`);
+      const nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
+      if (over(nav, p.layout.nav.scroll)) cut.push(`${p.id}: navigation coupée (${nav.scrollWidth}×${nav.scrollHeight} dans ${nav.clientWidth}×${nav.clientHeight})`);
+      if (over(pg, p.layout.page.scroll)) cut.push(`${p.id}: page ${p.page} coupée (${pg.scrollWidth}×${pg.scrollHeight} dans ${pg.clientWidth}×${pg.clientHeight})`);
+    }
     rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
   }
-  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope });
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage });
 }
 return { SHAPE, SHEET_ITEMS, createView };
 })();
@@ -2831,7 +3097,7 @@ const { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindow
 const { defaultContracts } = __m['motion/motion.js'];
 const { appName, appIcon } = __m['render/seed.js'];
 const { seed } = __m['render/seed.js'];
-const { createView } = __m['render/view.js'];
+const { createView, SHAPE } = __m['render/view.js'];
 const { key: a11yKey, surfaceStack, regions } = __m['a11y/a11y.js'];
 const { applyTokens } = __m['render/tokens.js'];
 
@@ -2844,7 +3110,7 @@ seed(store, wm);
 const holder = document.getElementById('holder');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = defaultContracts();
-// the lab's settings (the Réglages page will edit them: tranche 7c)
+// the lab's settings (the Réglages edit them)
 const prefs = {
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
   barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
@@ -2859,6 +3125,17 @@ function applyPrefs() {
   }
   for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') views.find(v => v.id === e.output)?.renderEnvelope(e);
   afterTopology();
+  repaintPanels();
+}
+// a page shows the live values: after a change it is drawn again, and the
+// keyboard stays on the control it was on
+function repaintPanels() {
+  for (const e of Object.values(store.scene.entities)) {
+    if (e.kind !== 'panel') continue;
+    const had = document.activeElement?.dataset?.entity;
+    viewOf(e.output)?.renderPage(e);
+    if (had && document.querySelector(`#holder [data-entity="${CSS.escape(had)}"]`)) focusEntity(had);
+  }
 }
 function setPref(k, val) { prefs[k] = val; applyPrefs(); }
 const viewOf = out => views.find(v => v.id === out);
@@ -2908,6 +3185,17 @@ function apply(intents) { for (const i of intents) store.dispatch(i); afterTopol
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
   if (!KEYS.has(ev.key)) return;
+  const ae = document.activeElement;
+  // a range keeps its own keys along its axis; a radio group moves its
+  // selection with them (the ARIA radio pattern)
+  if (ae?.type === 'range' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+  if (ae?.getAttribute('role') === 'radio' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+    ev.preventDefault();
+    const radios = [...ae.parentElement.querySelectorAll('[role=radio]')], i = radios.indexOf(ae);
+    const next = radios[(i + (ev.key === 'ArrowRight' ? 1 : -1) + radios.length) % radios.length];
+    if (next.getAttribute('aria-disabled') !== 'true') { panelAct(next); focusEntity(next.dataset.entity); }
+    return;
+  }
   const v = views.find(x => x.id === kbOut);
   // the keyboard state follows the element that really has the focus (a click
   // may have moved it): its region and index come from the same model
@@ -2943,7 +3231,7 @@ document.getElementById('holder').addEventListener('click', ev => {
   const before = new Set(Object.keys(store.scene.entities));
   onClick(n);
   if (ev.detail === 0) {
-    const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope'));
+    const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel'));
     if (opened) {
       const v = viewOf(opened.output), first = v.items()[opened.id]?.[0];
       if (first) { kb[v.id] = { ...kb[v.id], region: 'surface', index: 0 }; focusEntity(first); }
@@ -2964,6 +3252,7 @@ function onClick(n) {
   }
   const envId = n.closest('.envelope')?.dataset.entity;
   if (envId) { envelopeAct(envId, n); return; }
+  if (n.closest('.panel')) { panelAct(n); return; }
   if (n.getAttribute('role') === 'menuitem') {
     const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
     const action = n.dataset.action;
@@ -2994,6 +3283,52 @@ function envelopeAct(envId, n) {
   focusEntity(n.dataset.entity);
 }
 
+// ---- the Réglages: a panel out of the Deck (DECK-PANEL-01) ----
+// It opens from the Réglages card (its "Ouvrir"), above that card; Escape and
+// the close button give the focus back to the card. One per output.
+let lastPage = 'bar';
+function openSettings(cardId) {
+  const card = store.scene.entities[cardId], id = `panel.${card.output}.settings`;
+  if (store.scene.entities[id]) return id;
+  apply([{ type: 'entity.add', entity: { id, kind: 'panel', output: card.output, attachedTo: `deck.${card.output}`, anchor: cardId, returnTo: cardId, page: lastPage, openedAt: store.revision, label: 'Réglages' } }]);
+  return id;
+}
+function panelAct(n) {
+  const pid = n.closest('.panel')?.dataset.entity, p = store.scene.entities[pid];
+  if (!p || n.getAttribute('aria-disabled') === 'true' || n.disabled) return;
+  if (n.dataset.close !== undefined) { apply([{ type: 'entity.remove', id: pid }]); focusEntity(p.returnTo); return; }
+  // a page is paint: the panel was measured over every page at open
+  if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
+  const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
+  setting(p, n.dataset, val);
+}
+// one control, one change: a lab pref, an output's field, a module's state
+// (paint), the wm's layout, or the shape's own radii
+function setting(p, ds, val, repaint = true) {
+  if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
+  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
+  else if (ds.state) {
+    const [mod, k] = ds.state.split('.'), id = `mod.${p.output}.${mod}`, st = { ...store.scene.entities[id].state };
+    st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
+    store.dispatch({ type: 'entity.set', id, patch: { state: st } });
+    for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
+  } else if (ds.wm) wm.cfg[ds.wm.split('.')[1]] = val;
+  else if (ds.shape) SHAPE[ds.shape] = +val;
+  if (repaint) repaintPanels();
+}
+// a range acts as it moves: its value is shown, its change applied
+document.getElementById('holder').addEventListener('input', ev => {
+  const n = ev.target;
+  if (n.type !== 'range' || !n.closest('.panel')) return;
+  const unit = n.dataset.unit || '';
+  n.nextElementSibling.textContent = n.value + unit;
+  n.setAttribute('aria-valuetext', n.value + unit);
+  const p = store.scene.entities[n.closest('.panel').dataset.entity];
+  if (n.dataset.pref) prefs[n.dataset.pref] = +n.value;
+  else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
+  else if (n.dataset.state) setting(p, n.dataset, n.value, false);
+});
+
 // ---- actions: the wm changes, the stash entity repaints, a contract flies ----
 const faceOfCard = (v, id) => { const n = v.nodes.get(id); return [`<div class="card fc" style="--app:${n.style.getPropertyValue('--app')}">${n.innerHTML}</div>`, n.offsetWidth, n.offsetHeight]; };
 const faceOfWindow = (wid, r) => [`<div class="win fw" style="--app:${getComputedStyle(document.documentElement).getPropertyValue('--primary')}"><div class="tb"><span class="dot"></span><span class="tt">${appName(wm.windows[wid].app)}</span></div></div>`, Math.max(1, r.w), Math.max(1, r.h)];
@@ -3022,6 +3357,8 @@ function act(hostId, action) {
       });
       return;
     }
+    // the Réglages card opens its panel (the shell's Settings surface), not a window
+    if (action === 'open' && host.app === 'settings') { openSettings(host.id); return; }
     // open: the app's window here, or a new one; new: always a new one
     let id = action === 'open' && mine[0]?.id;
     if (!id) id = openWindow(wm, host.app, { ws });
@@ -3085,7 +3422,7 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  openSheet, act, prefs, setPref,
+  openSheet, act, prefs, setPref, openSettings, shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };

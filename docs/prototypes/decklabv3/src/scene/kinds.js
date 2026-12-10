@@ -20,7 +20,8 @@ export const KINDS = Object.freeze({
 // The fields that never change the topology: a transaction touching only these
 // is a paint (review v3 · 04, minimal transactions). Every other field counts
 // as topological, so a forgotten field costs a recomputation, never a stale shape.
-export const PAINT_FIELDS = Object.freeze(['title', 'icon', 'armed', 'badge', 'label', 'state']);
+// A panel's page is paint: its size is measured once, over every page, at open.
+export const PAINT_FIELDS = Object.freeze(['title', 'icon', 'armed', 'badge', 'label', 'state', 'page']);
 
 export function entityErrors(e, entities) {
   const k = KINDS[e.kind];

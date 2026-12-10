@@ -23,6 +23,7 @@ a pure scene engine, with a renderer that only projects it.
 | `src/a11y/a11y.js` | the keyboard model from the topology (Tab between regions — open surface, Bar, Deck, windows — arrows along each region's axis, Home/End, memory per region), Escape on a surface stack per output with the focus given back, names composed from the state, WCAG contrast | tranche 6 |
 | `src/render/flights.js` | the flight runtime of an output: plays the contracts (one object, one flight; takeover by key), faces scaled from their natural size | tranche 7a |
 | `src/render/bar.js` | the Bar on hover (a motion: a band on the rail side of the one shape, never a reservation) and its envelope (decision B; tabs per module, panels for session, workspaces, calendar, quick settings, notifications), flush with the frame's corner | tranche 7b |
+| `src/render/settings.js` | the Réglages: the shell's 5 categories and 23 pages (3 lab-only), semantic controls (radio groups, switches, ranges named by their row); a panel out of the Deck, measured once over every page, its page a paint | tranche 7c |
 | `src/render/tokens.js` | the design tokens (colours, radii, text scale) set as CSS variables at start, and the contrast pairs checked on them | tranche 6 |
 
 ```

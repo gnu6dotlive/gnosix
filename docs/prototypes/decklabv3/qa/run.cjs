@@ -260,6 +260,94 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await ev(() => decklab.setPref('barPanels', 'envelope'));
   await page.keyboard.press('Escape');
 
+  // ---- tranche 7c: the Réglages, a panel out of the Deck ----
+  await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); });
+  const w0 = await ev(() => Object.keys(decklab.wm.windows).length);
+  await ev(() => document.querySelector('[data-entity="card.main.7"]').click());
+  await page.waitForTimeout(200);
+  await ev(() => document.querySelector('[data-entity="sheet.card.main.7.open"]').click());
+  await page.waitForTimeout(400);
+  const P = 'panel.main.settings';
+  const panel = () => ev(id => decklab.scene().entities[id], P);
+  {
+    const p = await panel();
+    check('the Réglages card opens a panel out of the Deck, not a window', !!p && p.attachedTo === 'deck.main' && p.anchor === 'card.main.7' && (await ev(() => Object.keys(decklab.wm.windows).length)) === w0);
+    check('the panel was measured and negotiated at open', !!p?.size && !!p.layout && ['fit', 'columns', 'scroll'].includes(p.fit), JSON.stringify(p?.layout));
+    check('it is a dialog named by its heading', await ev(id => { const n = document.querySelector(`[data-entity="${id}"]`); return n.getAttribute('role') === 'dialog' && document.getElementById(n.getAttribute('aria-labelledby'))?.textContent === 'Réglages'; }, P));
+    check('5 categories, 23 pages in the nav', await ev(id => document.querySelectorAll(`[data-entity="${id}"] .setnav h3`).length === 5 && document.querySelectorAll(`[data-entity="${id}"] .setnav [data-page]`).length === 23, P));
+  }
+  await shot('70-settings-bar');
+  await live('Réglages ouverts');
+  // every page: same size (paint, no topology), nothing cut
+  {
+    const t0 = await ev(() => decklab.store.topologyRevision), size0 = JSON.stringify((await panel()).size);
+    const bad = [];
+    for (const pg of await ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .setnav [data-page]`)].map(n => n.dataset.page), P)) {
+      await ev(([id, pg]) => document.querySelector(`[data-entity="${id}.nav.${pg}"]`).click(), [P, pg]);
+      await page.waitForTimeout(40);
+      const rows = (await ev(() => decklab.checks())).filter(r => r.errors.length);
+      if (rows.length) bad.push(`${pg}: ${rows.map(r => r.errors[0]).join('; ')}`);
+      if (!(await ev(([id, pg]) => document.querySelector(`[data-entity="${id}.nav.${pg}"]`).getAttribute('aria-current') === 'page' && document.querySelector(`[data-entity="${id}"] .ptitle`)?.textContent.length > 0, [P, pg]))) bad.push(`${pg}: not current or no title`);
+    }
+    check('all 23 pages: contained, regular, titled', !bad.length, bad.slice(0, 2).join(' | '));
+    check('changing page is paint: no topology revision, same size', (await ev(() => decklab.store.topologyRevision)) === t0 && JSON.stringify((await panel()).size) === size0);
+  }
+  // the Bar page acts: a reveal choice enables its rows; the rail moves
+  await ev(id => document.querySelector(`[data-entity="${id}.nav.bar"]`).click(), P);
+  await page.waitForTimeout(60);
+  await ev(id => document.querySelector(`[data-entity="${id}.barReveal.hover"]`).click(), P);
+  await page.waitForTimeout(100);
+  check('Bar › Affichage « Au survol » sets the pref and enables its rows', await ev(id => decklab.prefs.barReveal === 'hover' && document.querySelector(`[data-entity="${id}.barRevealReserves"]`).getAttribute('aria-disabled') === null, P));
+  await ev(id => document.querySelector(`[data-entity="${id}.barReveal.always"]`).click(), P);
+  await ev(id => document.querySelector(`[data-entity="${id}.rail.top"]`).click(), P);
+  await page.waitForTimeout(300);
+  check('Bar › Côté « Haut » moves the rail (a topology transaction)', await ev(() => decklab.scene().outputs.main.rail === 'top'));
+  await shot('71-settings-rail-top');
+  await live('Bar en haut, Réglages ouverts');
+  await ev(id => document.querySelector(`[data-entity="${id}.rail.left"]`).click(), P);
+  await page.waitForTimeout(200);
+  // a range on the Audio page: a paint of the status module, named by its row
+  await ev(id => document.querySelector(`[data-entity="${id}.nav.audio"]`).click(), P);
+  await page.waitForTimeout(60);
+  {
+    const t0 = await ev(() => decklab.store.topologyRevision);
+    await ev(id => { const n = document.querySelector(`[data-entity="${id}.status.volume"]`); n.value = 30; n.dispatchEvent(new Event('input', { bubbles: true })); }, P);
+    await page.waitForTimeout(60);
+    check('Audio › Volume changes the status module (paint) and its name', await ev(() => decklab.scene().entities['mod.main.status'].state.volume === 30 && document.querySelector('[data-entity="mod.main.status"]').getAttribute('aria-label').includes('volume 30 %')) && (await ev(() => decklab.store.topologyRevision)) === t0);
+  }
+  // the keyboard: Escape closes and gives the focus back to the card
+  await ev(id => document.querySelector(`[data-entity="${id}.nav.audio"]`).focus(), P);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  check('Escape closes the Réglages and returns to their card', !(await panel()) && (await focused()) === 'card.main.7', String(await focused()));
+  // opened from the keyboard: the focus enters the panel; arrows walk it; a radio group moves its choice
+  await ev(() => document.querySelector('[data-entity="card.main.7"]').focus());
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(250);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  check('from the keyboard, the panel takes the focus on its first item', (await focused()) === `${P}.close`, String(await focused()));
+  await page.keyboard.press('ArrowDown');
+  check('ArrowDown walks the panel’s items', (await focused()) === `${P}.nav.appearance`, String(await focused()));
+  await ev(id => document.querySelector(`[data-entity="${id}.nav.bar"]`).click(), P);
+  await page.waitForTimeout(60);
+  await ev(id => document.querySelector(`[data-entity="${id}.barPanelOpen.click"]`).focus(), P);
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(80);
+  check('ArrowLeft in a radio group selects its neighbour', await ev(() => decklab.prefs.barPanelOpen === 'hover') && (await focused()) === `${P}.barPanelOpen.hover`, String(await focused()));
+  await ev(() => decklab.setPref('barPanelOpen', 'click'));
+  await ev(id => document.querySelector(`[data-entity="${id}.close"]`).click(), P);
+  await page.waitForTimeout(150);
+  check('the close button closes the Réglages', !(await panel()));
+  // the portrait output: the same panel, negotiated for its own frame
+  await ev(() => decklab.openSettings('card.side.1'));
+  await page.waitForTimeout(400);
+  await shot('72-settings-side');
+  await live('Réglages sur la sortie portrait');
+  await ev(() => document.querySelector('[data-entity="panel.side.settings.close"]').click());
+  await page.waitForTimeout(100);
+  check('no panel is left open', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'panel') && !document.querySelector('.panel')));
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   const failed = results.filter(r => !r.ok).length;

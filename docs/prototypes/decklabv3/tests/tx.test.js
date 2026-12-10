@@ -110,3 +110,14 @@ test('reservations: a hover Bar overlays, a reserving one insets; drawers avoid 
   const other = resolveFrame({ ...out, id: 'p' }, { bar: { id: 'bar', kind: 'bar', output: 'o', reserves: true } });
   assert.equal(other.insets.left, 10);
 });
+
+test('a panel’s page is paint; reopening it at another size is topology', () => {
+  const st = desktop();
+  st.dispatch({ type: 'entity.add', entity: { id: 'set', kind: 'panel', output: 'main', attachedTo: 'deck', page: 'bar', size: { w: 900, h: 500 } } });
+  const rev = st.topologyRevision;
+  st.dispatch({ type: 'entity.set', id: 'set', patch: { page: 'audio' } });
+  assert.equal(st.topologyRevision, rev);
+  st.dispatch({ type: 'entity.set', id: 'set', patch: { size: { w: 700, h: 900 } } });
+  assert.equal(st.topologyRevision, rev + 1);
+  assert.deepEqual(st.violations, []);
+});

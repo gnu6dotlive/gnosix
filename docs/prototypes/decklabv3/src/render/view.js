@@ -16,8 +16,9 @@ import { appColor, appName, appIcon, MODULE_ICONS } from './seed.js';
 import { createFlights } from './flights.js';
 import { drawnRect } from '../motion/motion.js';
 import { stashList } from '../wm/wm.js';
+import { settingsHTML, pageHTML, PAGES } from './settings.js';
 
-export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10 };
+export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10, panelPad: 14, panelGap: 16 };
 // A card's sheet: its actions (the labels are the menu items' names).
 export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouvelle fenêtre', () => icon('plus')], ['pin', 'Épingler au Deck', () => icon('pin')], ['stash', 'Ranger dans la cache', () => icon('archive')]];
 const NS = 'http://www.w3.org/2000/svg';
@@ -121,10 +122,19 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.setAttribute('aria-label', 'Panneaux de la Bar');
       if (n.dataset.tab !== env.tab || n.dataset.panels !== prefs.barPanels) renderEnvelope(env, n);
     }
+    // a panel out of the Deck (DECK-PANEL-01): the Réglages, a dialog
+    const panels = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'panel');
+    for (const p of panels) {
+      let n = nodes.get(p.id);
+      if (!n) { n = el('div', 'panel settings'); surfaces.append(n); nodes.set(p.id, n); renderPanel(p, n); }
+      project(n, p);
+      n.setAttribute('aria-labelledby', `${p.id}.name`); n.removeAttribute('aria-label');
+      layoutPanel(p, n);
+    }
     for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
-    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, barE, w, h, side: deckE?.edge || 'bottom' };
+    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, panels, barE, w, h, side: deckE?.edge || 'bottom' };
     v.topoAt = store.topologyRevision;
     return v.topo;
   }
@@ -136,9 +146,14 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     if (v.paintAt !== store.revision) {
       v.paintAt = store.revision;
       for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash')) project(n, e); }
+      // a panel's page is paint: its size was measured over every page
+      // (read from the scene now: the topology's copy predates the change)
+      for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
     }
     const ids = T.cards.map(c => c.id);
-    const targets = deckTargets(ids.length, T.F.len, v.hover);
+    // an open panel holds the hand at rest: the wave would move the panel's
+    // whole block, and a page that moves under the pointer cannot be read
+    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover);
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
       const cur = v.states.get(id) || { ...targets[i] };
@@ -158,6 +173,15 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
       const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + sh.size.h };
       blocks.push({ sh, a, b, top: box.top + pad, box });
+    }
+    for (const p of T.panels) {
+      if (!p.size) continue;
+      const i = ids.indexOf(p.anchor), c = geo[i];
+      const pad = SHAPE.panelPad, w = p.size.w + 2 * pad, mid = c ? c.u : T.F.len / 2;
+      const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = a + w;
+      const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
+      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + p.size.h };
+      blocks.push({ sh: p, a, b, top: box.top + pad, box });
     }
     const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     // the Bar: revealed by a motion; its band and its envelope are the rail
@@ -199,7 +223,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     for (const k of blocks) {
       const n = nodes.get(k.sh.id);
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
-      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
+      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
+      if (k.sh.kind === 'sheet') Object.assign(n.style, { overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
     }
     const envNode = env && nodes.get(env.id);
     if (envNode && rc.box) {
@@ -275,6 +300,30 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     n.innerHTML = envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs });
     n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
   }
+  // the Réglages: a nav and a page; the page changes, the size does not
+  const panelCtx = p => ({ prefs, scene: store.scene, wm, output: outputId, motion, shape: SHAPE, pid: p.id });
+  function renderPanel(p, n = nodes.get(p.id)) {
+    if (!n) return;
+    n.innerHTML = settingsHTML(p.id, p.page, panelCtx(p));
+    n.dataset.page = p.page;
+    layoutPanel(p, n);
+  }
+  function renderPage(p, n = nodes.get(p.id)) {
+    if (!n) return;
+    const pg = n.querySelector('.setpage');
+    pg.innerHTML = pageHTML(p.page, panelCtx(p));
+    pg.scrollTop = 0;
+    for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
+    n.dataset.page = p.page;
+  }
+  // the panel's inner grid, from what was negotiated at open (p.layout)
+  function layoutPanel(p, n) {
+    const L = p.layout; if (!L) return;
+    n.style.gridTemplateColumns = `${L.nav.w}px ${L.page.w}px`;
+    const nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
+    Object.assign(nav.style, { columnCount: L.nav.cols, columnGap: SHAPE.panelGap + 'px', overflowY: L.nav.scroll ? 'auto' : 'hidden' });
+    pg.style.overflowY = L.page.scroll ? 'auto' : 'hidden';
+  }
   bar.addEventListener('pointerover', ev => {
     const m = ev.target.closest('[data-module]')?.dataset.module;
     if (m && m !== v.overModule) { v.overModule = m; v.overSince = performance.now(); v.overActed = false; }
@@ -308,7 +357,41 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const g = negotiate(intrinsic, safe, { mode: 'scroll' });
       out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
     }
+    for (const p of T.panels) if (!p.size) out.push(measurePanel(p, T));
     return out;
+  }
+  // measure the Réglages once at open: the nav (in columns if it must), and
+  // the tallest and widest of all pages, so the shape never jumps between
+  // pages (decision D3: columns, then scroll; never clipped)
+  function measurePanel(p, T) {
+    const n = nodes.get(p.id), nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
+    const prev = [n.style.cssText, nav.style.cssText, pg.style.cssText];
+    Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden', gridTemplateColumns: 'max-content max-content' });
+    // each part at its own height (a grid row would stretch one to the other)
+    Object.assign(nav.style, { columnCount: 1, overflowY: 'visible', height: 'auto', alignSelf: 'start' });
+    Object.assign(pg.style, { overflowY: 'visible', height: 'auto', width: 'max-content', alignSelf: 'start' });
+    const navW = Math.ceil(nav.offsetWidth);
+    let pageW = 0, pageH = 0;
+    for (const page of PAGES) { pg.innerHTML = pageHTML(page, panelCtx(p)); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
+    pg.style.width = pageW + 'px';
+    for (const page of PAGES) { pg.innerHTML = pageHTML(page, panelCtx(p)); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
+    pg.innerHTML = pageHTML(p.page, panelCtx(p));
+    const gap = SHAPE.panelGap, hole = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad, h: (T.R.y1 - T.R.y0) * 0.72 };
+    // the nav: one column, or as many as it takes to fit the height
+    let nav0 = null;
+    for (let cols = 1; cols <= 3; cols++) {
+      const w = cols * navW + (cols - 1) * gap;
+      if (w + gap + Math.min(pageW, 240) > hole.w) break;
+      Object.assign(nav.style, { columnCount: cols, columnGap: gap + 'px', width: w + 'px' });
+      nav0 = { w, cols, h: Math.ceil(nav.scrollHeight) };
+      if (nav0.h <= hole.h) break;
+    }
+    n.style.cssText = prev[0]; nav.style.cssText = prev[1]; pg.style.cssText = prev[2];
+    nav0 ??= { w: navW, cols: 1, h: Infinity };
+    const pw = Math.min(pageW, Math.max(240, hole.w - nav0.w - gap));
+    const h = Math.min(Math.max(nav0.h, pageH), hole.h);
+    const layout = { nav: { w: nav0.w, cols: nav0.cols, scroll: nav0.h > h }, page: { w: pw, scroll: pageH > h || pw < pageW } };
+    return { type: 'entity.set', id: p.id, patch: { size: { w: nav0.w + gap + pw, h }, layout, fit: layout.nav.scroll || layout.page.scroll ? 'scroll' : nav0.cols > 1 ? 'columns' : 'fit' } };
   }
   // a card's sheet holds its actions; the stash's sheet, its folded windows
   function sheetItems(sh) {
@@ -323,6 +406,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const m = {};
     for (const sh of topology().sheets) m[sh.id] = [...(nodes.get(sh.id)?.querySelectorAll('.mi') || [])].map(n => n.dataset.entity);
     for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
+    // the Réglages: close, the nav, then the page's live controls (a disabled one is skipped)
+    for (const p of topology().panels) m[p.id] = [...(nodes.get(p.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && n.getAttribute('aria-disabled') !== 'true').map(n => n.dataset.entity);
     return m;
   }
   // rects in the output's space, for the flights: as drawn (scale included)
@@ -375,9 +460,17 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const en = v.last.env && nodes.get(v.last.env.id);
       if (en && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
     }
-    for (const n of surfaces.querySelectorAll('.envelope [data-entity]')) if (n.offsetHeight && n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
+    for (const n of surfaces.querySelectorAll('.envelope [data-entity], .panel [data-entity]')) if (n.offsetHeight && n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
+    for (const p of v.topo.panels) {
+      const n = nodes.get(p.id); if (!n || !p.layout) continue;
+      const over = (x, may) => !may && (x.scrollHeight > x.clientHeight + 1 || x.scrollWidth > x.clientWidth + 1);
+      if (over(n, false)) cut.push(`${p.id}: contenu coupé (${n.scrollWidth}×${n.scrollHeight} dans ${n.clientWidth}×${n.clientHeight})`);
+      const nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
+      if (over(nav, p.layout.nav.scroll)) cut.push(`${p.id}: navigation coupée (${nav.scrollWidth}×${nav.scrollHeight} dans ${nav.clientWidth}×${nav.clientHeight})`);
+      if (over(pg, p.layout.page.scroll)) cut.push(`${p.id}: page ${p.page} coupée (${pg.scrollWidth}×${pg.scrollHeight} dans ${pg.clientWidth}×${pg.clientHeight})`);
+    }
     rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
   }
-  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope });
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage });
 }
