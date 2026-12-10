@@ -64,6 +64,10 @@ button{cursor:pointer}
 #bar.v{flex-direction:column;padding:10px 0}
 #bar.h{flex-direction:row;padding:0 10px}
 #bar .grow{flex:1}
+.envtabs{display:flex;gap:2px;height:26px;margin:-2px 0 4px;padding:0 2px;border-bottom:1px solid rgba(255,255,255,.08)}
+.envtabs button{flex:1;border:0;background:none;color:inherit;opacity:.62;font:inherit;font-size:11.5px;border-radius:7px 7px 0 0;padding:0 4px;white-space:nowrap}
+.envtabs button.on{opacity:1;box-shadow:inset 0 -2px 0 var(--accent, #c2c1ff)}
+.envtabs button:hover,.envtabs button.kfocus{opacity:1;background:rgba(255,255,255,.06)}
 #bar button{border:0;background:none;padding:0;color:inherit}
 .bm{display:grid;place-items:center;min-width:32px;min-height:32px;border-radius:9px;position:relative}
 .bm:hover,.bm.open{background:rgba(255,255,255,.08)}

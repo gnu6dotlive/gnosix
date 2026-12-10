@@ -25,7 +25,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   // clear once per run: a reload inside the run must find the saved layout
-  await page.addInitScript(() => { if (!sessionStorage.getItem('__qa')) { localStorage.clear(); sessionStorage.setItem('__qa', '1'); localStorage.setItem('decklabv2', JSON.stringify({ barReveal: 'always' })); } });
+  await page.addInitScript(() => { if (!sessionStorage.getItem('__qa')) { localStorage.clear(); sessionStorage.setItem('__qa', '1'); localStorage.setItem('decklabv2', JSON.stringify({ barReveal: 'always', barPanelOpen: 'click' })); } });
   await page.goto(PAGE);
   await page.waitForTimeout(900);
   const box = await page.locator('#screen').first().boundingBox();
@@ -574,6 +574,40 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   check('back in, it reserves nothing', Math.abs((await winX()) - x0w) < 1);
   await ev(() => { decklab.setP('barRevealReserves', false); decklab.setP('barReveal', 'always'); });
   await liveChecks('bar-hover');
+  /* ---------- B: the module panels in one envelope, opened on hover ---------- */
+  await ev(() => decklab.setP('barPanelOpen', 'hover'));
+  await page.mouse.move(...at(960, 540), { steps: 3 }); await wait(300);
+  const clk = await boxOf('[data-out="main"] #bar [data-bar="clock"]');
+  await page.mouse.move(clk.x + clk.width / 2, clk.y + clk.height / 2, { steps: 4 });
+  await wait(700);
+  const envA = await ev(() => decklab.onOutput('main', () => ({ kind: decklab.EXT.bar.kind, tabs: document.querySelectorAll('[data-out="main"] .surf[data-slot="bar"] [data-envtab]').length })));
+  check('hovering a module opens its panel in the envelope, with its tabs', envA.kind === 'clock' && envA.tabs === 5, JSON.stringify(envA));
+  const stB = await boxOf('[data-out="main"] #bar [data-bar="status"]');
+  await page.mouse.move(stB.x + stB.width / 2, stB.y + stB.height / 2, { steps: 4 });
+  let minExt = Infinity;
+  for (let i = 0; i < 10; i++) { await wait(60); minExt = Math.min(minExt, await ev(() => decklab.onOutput('main', () => decklab.EXT.bar.ext.v))); }
+  const envB = await ev(() => decklab.onOutput('main', () => decklab.EXT.bar.kind));
+  check('hovering another module moves the envelope to it without closing', envB === 'status' && minExt > 100, JSON.stringify({ envB, minExt }));
+  await shot('91-envelope');
+  await ev(() => decklab.setP('barPanels', 'perModule'));
+  const clk2 = await boxOf('[data-out="main"] #bar [data-bar="clock"]');
+  await page.mouse.move(clk2.x + clk2.width / 2, clk2.y + clk2.height / 2, { steps: 4 });
+  minExt = Infinity;
+  for (let i = 0; i < 10; i++) { await wait(60); minExt = Math.min(minExt, await ev(() => decklab.onOutput('main', () => decklab.EXT.bar.ext.v))); }
+  check('one panel per module: the next one comes out afresh', minExt < 150, String(minExt));
+  await ev(() => { decklab.setP('barPanels', 'envelope'); decklab.setP('barPanelOpen', 'click'); decklab.closeSurface('bar'); });
+  await page.mouse.move(...at(960, 540), { steps: 3 }); await wait(400);
+  await liveChecks('envelope');
+  // the stash: a folded card drawn out passes in front of the pocket's lip, and stays inside the material
+  await ev(() => decklab.onOutput('main', () => { const id = Object.values(decklab.S.wm.windows).find(w => w.ws === decklab.S.wm.active)?.id; if (id) decklab.stashWin(id); }));
+  await wait(800);
+  const fold = await boxOf('[data-out="main"] #deck .card.folded');
+  await page.mouse.move(fold.x + fold.width / 2, fold.y + fold.height / 2, { steps: 4 }); await wait(600);
+  const lipZ = await ev(() => { const f = document.querySelector('[data-out="main"] #deck .card.folded'), l = document.querySelector('[data-out="main"] #pocketLip'); return { card: +f.style.zIndex, lip: +getComputedStyle(l).zIndex }; });
+  check('a folded card drawn out is in front of the lip', lipZ.card > lipZ.lip, JSON.stringify(lipZ));
+  await shot('92-stash-drawn-out');
+  await liveChecks('stash-drawn-out');
+  await page.mouse.move(...at(960, 540), { steps: 3 }); await wait(300);
   await ev(() => decklab.setP('screen2', 'landscape'));
   await wait(300);
   const outs2 = await ev(() => decklab.outputs());

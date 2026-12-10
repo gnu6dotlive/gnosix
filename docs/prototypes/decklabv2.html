@@ -64,6 +64,10 @@ button{cursor:pointer}
 #bar.v{flex-direction:column;padding:10px 0}
 #bar.h{flex-direction:row;padding:0 10px}
 #bar .grow{flex:1}
+.envtabs{display:flex;gap:2px;height:26px;margin:-2px 0 4px;padding:0 2px;border-bottom:1px solid rgba(255,255,255,.08)}
+.envtabs button{flex:1;border:0;background:none;color:inherit;opacity:.62;font:inherit;font-size:11.5px;border-radius:7px 7px 0 0;padding:0 4px;white-space:nowrap}
+.envtabs button.on{opacity:1;box-shadow:inset 0 -2px 0 var(--accent, #c2c1ff)}
+.envtabs button:hover,.envtabs button.kfocus{opacity:1;background:rgba(255,255,255,.06)}
 #bar button{border:0;background:none;padding:0;color:inherit}
 .bm{display:grid;place-items:center;min-width:32px;min-height:32px;border-radius:9px;position:relative}
 .bm:hover,.bm.open{background:rgba(255,255,255,.08)}
@@ -2340,6 +2344,9 @@ const D = {
   'p.barEdge': ['Bord de la Bar', 'Bar edge'], 'p.barThick': ['Épaisseur de la Bar (px)', 'Bar thickness (px)'], 'p.frame': ['Épaisseur du cadre (px)', 'Frame thickness (px)'], 'p.rounding': ['Arrondi du cadre (px)', 'Frame rounding (px)'],
   'p.barReveal': ['Afficher la Bar', 'Show the Bar'], 'o.barReveal.hover': ['au survol de son bord', 'on hover of its edge'], 'o.barReveal.always': ['toujours', 'always'],
   'p.barRevealReserves': ['Sortie, elle réserve sa place', 'When out, it reserves its space'], 'p.barHideMs': ['Délai avant de se cacher (ms)', 'Delay before hiding (ms)'],
+  'p.barPanels': ['Panneaux des modules', 'Module panels'], 'o.barPanels.envelope': ['une enveloppe', 'one envelope'], 'o.barPanels.perModule': ['un par module', 'one per module'],
+  'p.barPanelOpen': ['Ouvrir un panneau', 'Open a panel'], 'o.barPanelOpen.hover': ['au survol', 'on hover'], 'o.barPanelOpen.click': ['au clic', 'on click'], 'p.barPanelDwellMs': ['Attente au survol (ms)', 'Hover dwell (ms)'],
+  'env.session': ['Session', 'Session'], 'env.workspaces': ['Espaces', 'Workspaces'], 'env.clock': ['Tableau', 'Dashboard'], 'env.status': ['Utilitaires', 'Utilities'], 'env.notifs': ['Notifs', 'Notifications'],
   'p.screen2': ['Second écran', 'Second screen'], 'o.screen2.off': ['aucun', 'none'], 'o.screen2.portrait': ['portrait 1080×1920', 'portrait 1080×1920'], 'o.screen2.landscape': ['paysage 1920×1080', 'landscape 1920×1080'], 'o.screen2.qhd': ['paysage 2560×1440', 'landscape 2560×1440'],
   'p.screen2Side': ['Côté du second écran', 'Second screen side'], 'o.screen2Side.right': ['à droite', 'on the right'], 'o.screen2Side.left': ['à gauche', 'on the left'],
   'p.lang': ['Langue', 'Language'], 'p.labMod': ['Super dans le labo', 'Super in the lab'], 'p.reduced': ['Mouvement réduit', 'Reduced motion'], 'p.guides': ['Guides de géométrie', 'Geometry guides'],
@@ -2451,6 +2458,9 @@ const DEFAULTS = {
   // BAR-03A, as the shell ships it: the Bar hides and comes out when the cursor
   // reaches its edge, over the windows unless it reserves its space
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
+  // the Bar's module panels: one envelope whose content changes (B, default),
+  // one panel per module (A, the shell today); opened on hover or by a click
+  barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
   // material (P1: inflated envelope)
   margin: 6, smooth: 8, pad: 10, shoulder: 24, tint: 'graphite', opacity: .82, blur: 22, edgeLight: .5, heat: false,
   // Deck
@@ -3031,7 +3041,10 @@ function deckLayout(g, dt = 0) {
   const rest = items.map((it, i) => { const a = u; u += sizes[i][0]; const r = { a, b: u, c: (a + u) / 2 }; u += gaps[i]; return r; });
   const restTotal = u + P.pad, restStart = (g.F.len - restTotal) / 2;
   const M = 1 + (P.magnify - 1) * dk.amt.v, reachPx = P.reach * slot, rel = dk.pu - restStart;
-  const sc = items.map((it, i) => it.kind === 'sep' || it.kind === 'gap' || it.kind === 'pocket' ? 1 : 1 + (M - 1) * bell(Math.abs(rest[i].c - rel) / reachPx));
+  // the wave passes over the hand and the modules; the folded cards lie in their
+  // pocket, half sunk behind its lip: they do not swell (the lip would cut them),
+  // the hovered one is drawn out instead
+  const sc = items.map((it, i) => it.kind === 'sep' || it.kind === 'gap' || it.kind === 'pocket' || it.kind === 'folded' ? 1 : 1 + (M - 1) * bell(Math.abs(rest[i].c - rel) / reachPx));
   u = P.pad;
   const grown = items.map((it, i) => { const a = u; u += sizes[i][0] * sc[i]; const r = { a, b: u, c: (a + u) / 2 }; u += gaps[i]; return r; });
   const total = u + P.pad;
@@ -3100,7 +3113,7 @@ function deckLayout(g, dt = 0) {
 function deckMaterial(g, L, blocks) {
   const solid = L.cards.filter(c => c.it.kind !== 'sep' && c.it.kind !== 'gap').map(c => {
     if (c.it.kind === 'pocket') return { ...c, v: P.pad + c.na / 2 - L.hideOff, b: c.na / 2 };
-    if (c.it.kind === 'folded') return { ...c, v: P.pad + c.na / 2 - L.hideOff, b: c.na / 2 }; // the pocket, not the lifted card
+    // a folded card drawn out of its pocket stays inside the material: one shape, nothing pokes out
     if (c.it.kind !== 'token') return c;
     const rr = Math.min(c.a, c.b) * .62;
     return { ...c, a: rr, b: rr, r: rr, th: 0 };
@@ -3254,7 +3267,8 @@ function placeDeck(g, L, dt = 0) {
     rec.base = `translate(${x - w / 2}px,${y - h / 2}px) rotate(${rot}deg)`; rec.s = c.s;
     e.style.transform = `${rec.base} scale(${c.s})`;
     // in a pile, the later card lies on the earlier one
-    e.style.zIndex = c.it.kind === 'folded' ? 6 + i : 5;
+    // a folded card drawn out of the pocket passes in front of the lip
+    e.style.zIndex = c.it.kind === 'folded' ? ((dk.lift.get(c.it.key)?.v || 0) > .02 ? 95 : 6 + i) : 5;
     // a window still folding into its card: the card shows when the flight lands
     e.style.visibility = foldFlying.has(c.it.key) ? 'hidden' : '';
     e.classList.toggle('kfocus', P.shellRing && S.focus.by !== 'ptr' && focusKey === c.it.key);
@@ -3316,6 +3330,10 @@ class Ext {
 let EXT = {};   // slot → surface, one set per output
 const PANELS = ['appstack', 'controls', 'settings'];
 const BAR_KINDS = ['session', 'clock', 'tray', 'status', 'notifs', 'osd', 'workspaces'];
+// The module panels one envelope carries (B), in the Bar's order.
+const ENVELOPE_KINDS = ['session', 'workspaces', 'clock', 'status', 'notifs'];
+const ENV_TABS_H = 30;
+const inEnvelope = kind => P.barPanels === 'envelope' && ENVELOPE_KINDS.includes(kind);
 function surfaceOpen(kind) { return Object.values(EXT).some(e => e.kind === kind); }
 function slotOf(kind) { return kind === 'discard' ? 'discard' : BAR_KINDS.includes(kind) ? 'bar' : 'deck'; }
 
@@ -3332,6 +3350,10 @@ const sheetH = (btns, seps, header) => 20 + header + btns * 30 + seps * 9 + (btn
 
 // Size of each kind along the edge (span) and inward (ext), for a horizontal edge.
 function surfaceSize(kind, item) {
+  const [w, h] = surfaceSizeBase(kind, item);
+  return inEnvelope(kind) ? [Math.max(w, ENVELOPE_KINDS.length * 62), h + ENV_TABS_H] : [w, h];
+}
+function surfaceSizeBase(kind, item) {
   switch (kind) {
     case 'tab': return [textW(item.label) + 2 * LABEL_PAD, P.tab];
     case 'sheet': {
@@ -3512,10 +3534,17 @@ function renderSurface(slot) {
   const focusKey = S.focus.keyboard?.startsWith('surf:') ? S.focus.keyboard.slice(5) : null;
   const active = document.activeElement, activeId = active && e.inner.contains(active) ? active.id : null, sel = activeId ? [active.selectionStart, active.selectionEnd] : null;
   const scrollers = [...e.inner.querySelectorAll('[data-scroll]')].map(x => [x.dataset.scroll, x.scrollTop]);
-  e.inner.innerHTML = h ? h() : '';
+  // B: the envelope names every module it carries; a tab switches it in place
+  const tabs = slot === 'bar' && inEnvelope(k) ? `<div class="envtabs">${ENVELOPE_KINDS.map(x => `<button data-envtab="${x}" data-fk="bar:env:${x}" class="${x === k ? 'on' : ''}">${esc(t('env.' + x))}</button>`).join('')}</div>` : '';
+  e.inner.innerHTML = tabs + (h ? h() : '');
   for (const [k2, top] of scrollers) { const x = e.inner.querySelector(`[data-scroll="${k2}"]`); if (x) x.scrollTop = top; }
   if (activeId) { const n = e.inner.querySelector('#' + activeId); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(...sel); } catch (er) {} } }
   wireSurface(slot);
+  e.inner.querySelectorAll('[data-envtab]').forEach(b => {
+    b.onclick = ev => { ev.stopPropagation(); switchEnvelope(b.dataset.envtab); };
+    b.onpointerenter = () => barHoverStart(b, b.dataset.envtab);
+    b.onpointerleave = barHoverEnd;
+  });
   markKeyboard();
 }
 function rerenderKind(kind) { for (const s of Object.keys(EXT)) if (EXT[s].kind === kind) renderSurface(s); }
@@ -4137,7 +4166,7 @@ const renderBarSoon = () => { barDirty = true; for (const o of OUTS) if (o !== O
 // card holds it, and goes back after barHideMs without any of them.
 let barLeaveAt = 0;
 function barRevealFrame(dt, t0) {
-  if (P.barReveal !== 'hover') { barShow.snapTo(1); return; }
+  if (P.barReveal !== 'hover') { barShow.snapTo(1); $('#bar').style.transform = ''; return; }
   const e = P.barEdge, reach = barShow.v > .5 ? P.barThick + 6 : Math.max(P.frame, 3);
   const d = !pointer ? Infinity : e === 'left' ? pointer[0] : e === 'right' ? W - pointer[0] : e === 'top' ? pointer[1] : H - pointer[1];
   const held = d <= reach || !!EXT.bar.kind || surfaceOpen('settings') || S.focus.keyboard?.startsWith('bar:') || S.focus.keyboard?.startsWith('surf:bar') || (gesture && gesture.phase === 'grabbed' && gesture.target?.kind === 'workspace');
@@ -4185,6 +4214,8 @@ function renderBar() {
     ${S.mic ? `<span class="micdot" title="${esc(t('mod.mic'))}"></span>` : ''}`;
   b.querySelectorAll('[data-bar]').forEach(el => {
     el.addEventListener('click', ev => barModuleClick(el, ev));
+    el.addEventListener('pointerenter', () => barHoverStart(el));
+    el.addEventListener('pointerleave', barHoverEnd);
     el.addEventListener('contextmenu', ev => { ev.preventDefault(); if (el.dataset.bar === 'workspaces') openBarSurface('workspaces', el); });
   });
   b.querySelectorAll('[data-ws]').forEach(el => el.addEventListener('click', ev => {
@@ -4203,16 +4234,41 @@ function barAnchor(el) {
   const cx = (r.left + r.width / 2 - sr.left) / scale, cy = (r.top + r.height / 2 - sr.top) / scale;
   return toSide(g.BF, cx, cy)[0];
 }
-function openBarSurface(kind, el, item = null, keyboard = false) {
+// keep: a hover or a tab never closes what it points at (only a click toggles)
+function openBarSurface(kind, el, item = null, keyboard = false, keep = false) {
   const key = el?.dataset.app ? kind + ':' + el.dataset.app : el?.dataset.power ? 'power' : kind;
   const e = EXT.bar;
-  if (e.kind === kind && e.anchorKey === key) { closeSurface('bar'); return; }
+  if (e.kind === kind && e.anchorKey === key) { if (!keep) closeSurface('bar'); return; }
+  // A: one panel per module, so another module's panel comes out afresh
+  if (P.barPanels === 'perModule' && e.kind && e.kind !== kind) { e.ext.snapTo(0); e.span.snapTo(40); }
   e.anchorKey = key;
   // the Bar re-renders: find the anchor again by what it is, not by its node
   e.anchorSel = el?.dataset.app ? `[data-bar="tray"][data-app="${el.dataset.app}"]` : el?.dataset.power ? '[data-power]' : `[data-bar="${kind === 'osd' ? 'status' : kind}"]:not([data-power])`;
   openSurface(kind, item, { anchor: el ? barAnchor(el) : e.anchor, keyboard });
   renderBarSoon();
 }
+// B: the envelope moves to another module, its content changes, it never closes.
+function switchEnvelope(kind) {
+  const el = $(`#bar [data-bar="${kind}"]:not([data-power])`);
+  openBarSurface(kind, el, null, false, true);
+}
+// Hover: after a short dwell, a module's panel comes out (barPanelOpen = hover),
+// or the open envelope moves to it. A grabbed card never opens one.
+let barHoverTimer = 0;
+function barHoverStart(el, kindOverride) {
+  clearTimeout(barHoverTimer);
+  const kind = kindOverride || el.dataset.bar;
+  if (!ENVELOPE_KINDS.includes(kind)) return;
+  const o = outputById(el.closest('[data-out]')?.dataset.out) || FOCUSED;
+  barHoverTimer = setTimeout(() => onOutput(o, () => {
+    if (gesture || drag) return;
+    const open = !!EXT.bar.kind && EXT.bar.kind !== 'osd';
+    if (!(P.barPanelOpen === 'hover' || (open && P.barPanels === 'envelope'))) return;
+    if (EXT.bar.kind === kind) return;
+    switchEnvelope(kind);
+  }), P.barPanelDwellMs);
+}
+function barHoverEnd() { clearTimeout(barHoverTimer); }
 function barModuleClick(el, ev) {
   ev.stopPropagation();
   const k = el.dataset.bar;
@@ -5819,7 +5875,7 @@ const SCHEMA = [
     ['pol_sheetMs', 'range', 500, 8000, 250], ['pol_bar', 'select', ['persist', 'leave', 'idle', 'outside']], ['pol_barMs', 'range', 0, 1500, 50],
     ['pol_tab', 'select', ['leave', 'persist']], ['asCloseOnLaunch', 'toggle'],
   ]],
-  ['frame', [['barEdge', 'select', ['left', 'top', 'right', 'bottom']], ['barReveal', 'select', ['hover', 'always']], ['barRevealReserves', 'toggle'], ['barHideMs', 'range', 0, 2000, 50], ['barThick', 'range', 32, 64, 1], ['frame', 'range', 0, 24, 1], ['rounding', 'range', 0, 48, 1], ['cornerSnap', 'toggle'], ['cornerSnapPx', 'range', 0, 120, 2], ['logoAnim', 'select', ['lid', 'spin', 'none']]]],
+  ['frame', [['barEdge', 'select', ['left', 'top', 'right', 'bottom']], ['barReveal', 'select', ['hover', 'always']], ['barPanels', 'select', ['envelope', 'perModule']], ['barPanelOpen', 'select', ['hover', 'click']], ['barPanelDwellMs', 'range', 0, 800, 20], ['barRevealReserves', 'toggle'], ['barHideMs', 'range', 0, 2000, 50], ['barThick', 'range', 32, 64, 1], ['frame', 'range', 0, 24, 1], ['rounding', 'range', 0, 48, 1], ['cornerSnap', 'toggle'], ['cornerSnapPx', 'range', 0, 120, 2], ['logoAnim', 'select', ['lid', 'spin', 'none']]]],
   ['lab', [['screen2', 'select', ['off', 'portrait', 'landscape', 'qhd']], ['screen2Side', 'select', ['right', 'left']], ['lang', 'select', ['fr', 'en']], ['labMod', 'select', ['ALT', 'CTRL+ALT', 'LATCH']], ['reduced', 'toggle'], ['guides', 'toggle']]],
 ];
 DEFAULTS.asCloseOnLaunch = true;

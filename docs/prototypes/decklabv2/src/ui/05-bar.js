@@ -33,7 +33,7 @@ const renderBarSoon = () => { barDirty = true; for (const o of OUTS) if (o !== O
 // card holds it, and goes back after barHideMs without any of them.
 let barLeaveAt = 0;
 function barRevealFrame(dt, t0) {
-  if (P.barReveal !== 'hover') { barShow.snapTo(1); return; }
+  if (P.barReveal !== 'hover') { barShow.snapTo(1); $('#bar').style.transform = ''; return; }
   const e = P.barEdge, reach = barShow.v > .5 ? P.barThick + 6 : Math.max(P.frame, 3);
   const d = !pointer ? Infinity : e === 'left' ? pointer[0] : e === 'right' ? W - pointer[0] : e === 'top' ? pointer[1] : H - pointer[1];
   const held = d <= reach || !!EXT.bar.kind || surfaceOpen('settings') || S.focus.keyboard?.startsWith('bar:') || S.focus.keyboard?.startsWith('surf:bar') || (gesture && gesture.phase === 'grabbed' && gesture.target?.kind === 'workspace');
@@ -81,6 +81,8 @@ function renderBar() {
     ${S.mic ? `<span class="micdot" title="${esc(t('mod.mic'))}"></span>` : ''}`;
   b.querySelectorAll('[data-bar]').forEach(el => {
     el.addEventListener('click', ev => barModuleClick(el, ev));
+    el.addEventListener('pointerenter', () => barHoverStart(el));
+    el.addEventListener('pointerleave', barHoverEnd);
     el.addEventListener('contextmenu', ev => { ev.preventDefault(); if (el.dataset.bar === 'workspaces') openBarSurface('workspaces', el); });
   });
   b.querySelectorAll('[data-ws]').forEach(el => el.addEventListener('click', ev => {
@@ -99,16 +101,41 @@ function barAnchor(el) {
   const cx = (r.left + r.width / 2 - sr.left) / scale, cy = (r.top + r.height / 2 - sr.top) / scale;
   return toSide(g.BF, cx, cy)[0];
 }
-function openBarSurface(kind, el, item = null, keyboard = false) {
+// keep: a hover or a tab never closes what it points at (only a click toggles)
+function openBarSurface(kind, el, item = null, keyboard = false, keep = false) {
   const key = el?.dataset.app ? kind + ':' + el.dataset.app : el?.dataset.power ? 'power' : kind;
   const e = EXT.bar;
-  if (e.kind === kind && e.anchorKey === key) { closeSurface('bar'); return; }
+  if (e.kind === kind && e.anchorKey === key) { if (!keep) closeSurface('bar'); return; }
+  // A: one panel per module, so another module's panel comes out afresh
+  if (P.barPanels === 'perModule' && e.kind && e.kind !== kind) { e.ext.snapTo(0); e.span.snapTo(40); }
   e.anchorKey = key;
   // the Bar re-renders: find the anchor again by what it is, not by its node
   e.anchorSel = el?.dataset.app ? `[data-bar="tray"][data-app="${el.dataset.app}"]` : el?.dataset.power ? '[data-power]' : `[data-bar="${kind === 'osd' ? 'status' : kind}"]:not([data-power])`;
   openSurface(kind, item, { anchor: el ? barAnchor(el) : e.anchor, keyboard });
   renderBarSoon();
 }
+// B: the envelope moves to another module, its content changes, it never closes.
+function switchEnvelope(kind) {
+  const el = $(`#bar [data-bar="${kind}"]:not([data-power])`);
+  openBarSurface(kind, el, null, false, true);
+}
+// Hover: after a short dwell, a module's panel comes out (barPanelOpen = hover),
+// or the open envelope moves to it. A grabbed card never opens one.
+let barHoverTimer = 0;
+function barHoverStart(el, kindOverride) {
+  clearTimeout(barHoverTimer);
+  const kind = kindOverride || el.dataset.bar;
+  if (!ENVELOPE_KINDS.includes(kind)) return;
+  const o = outputById(el.closest('[data-out]')?.dataset.out) || FOCUSED;
+  barHoverTimer = setTimeout(() => onOutput(o, () => {
+    if (gesture || drag) return;
+    const open = !!EXT.bar.kind && EXT.bar.kind !== 'osd';
+    if (!(P.barPanelOpen === 'hover' || (open && P.barPanels === 'envelope'))) return;
+    if (EXT.bar.kind === kind) return;
+    switchEnvelope(kind);
+  }), P.barPanelDwellMs);
+}
+function barHoverEnd() { clearTimeout(barHoverTimer); }
 function barModuleClick(el, ev) {
   ev.stopPropagation();
   const k = el.dataset.bar;

@@ -28,6 +28,9 @@ const DEFAULTS = {
   // BAR-03A, as the shell ships it: the Bar hides and comes out when the cursor
   // reaches its edge, over the windows unless it reserves its space
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
+  // the Bar's module panels: one envelope whose content changes (B, default),
+  // one panel per module (A, the shell today); opened on hover or by a click
+  barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
   // material (P1: inflated envelope)
   margin: 6, smooth: 8, pad: 10, shoulder: 24, tint: 'graphite', opacity: .82, blur: 22, edgeLight: .5, heat: false,
   // Deck

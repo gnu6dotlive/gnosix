@@ -144,7 +144,10 @@ function deckLayout(g, dt = 0) {
   const rest = items.map((it, i) => { const a = u; u += sizes[i][0]; const r = { a, b: u, c: (a + u) / 2 }; u += gaps[i]; return r; });
   const restTotal = u + P.pad, restStart = (g.F.len - restTotal) / 2;
   const M = 1 + (P.magnify - 1) * dk.amt.v, reachPx = P.reach * slot, rel = dk.pu - restStart;
-  const sc = items.map((it, i) => it.kind === 'sep' || it.kind === 'gap' || it.kind === 'pocket' ? 1 : 1 + (M - 1) * bell(Math.abs(rest[i].c - rel) / reachPx));
+  // the wave passes over the hand and the modules; the folded cards lie in their
+  // pocket, half sunk behind its lip: they do not swell (the lip would cut them),
+  // the hovered one is drawn out instead
+  const sc = items.map((it, i) => it.kind === 'sep' || it.kind === 'gap' || it.kind === 'pocket' || it.kind === 'folded' ? 1 : 1 + (M - 1) * bell(Math.abs(rest[i].c - rel) / reachPx));
   u = P.pad;
   const grown = items.map((it, i) => { const a = u; u += sizes[i][0] * sc[i]; const r = { a, b: u, c: (a + u) / 2 }; u += gaps[i]; return r; });
   const total = u + P.pad;
@@ -213,7 +216,7 @@ function deckLayout(g, dt = 0) {
 function deckMaterial(g, L, blocks) {
   const solid = L.cards.filter(c => c.it.kind !== 'sep' && c.it.kind !== 'gap').map(c => {
     if (c.it.kind === 'pocket') return { ...c, v: P.pad + c.na / 2 - L.hideOff, b: c.na / 2 };
-    if (c.it.kind === 'folded') return { ...c, v: P.pad + c.na / 2 - L.hideOff, b: c.na / 2 }; // the pocket, not the lifted card
+    // a folded card drawn out of its pocket stays inside the material: one shape, nothing pokes out
     if (c.it.kind !== 'token') return c;
     const rr = Math.min(c.a, c.b) * .62;
     return { ...c, a: rr, b: rr, r: rr, th: 0 };
@@ -367,7 +370,8 @@ function placeDeck(g, L, dt = 0) {
     rec.base = `translate(${x - w / 2}px,${y - h / 2}px) rotate(${rot}deg)`; rec.s = c.s;
     e.style.transform = `${rec.base} scale(${c.s})`;
     // in a pile, the later card lies on the earlier one
-    e.style.zIndex = c.it.kind === 'folded' ? 6 + i : 5;
+    // a folded card drawn out of the pocket passes in front of the lip
+    e.style.zIndex = c.it.kind === 'folded' ? ((dk.lift.get(c.it.key)?.v || 0) > .02 ? 95 : 6 + i) : 5;
     // a window still folding into its card: the card shows when the flight lands
     e.style.visibility = foldFlying.has(c.it.key) ? 'hidden' : '';
     e.classList.toggle('kfocus', P.shellRing && S.focus.by !== 'ptr' && focusKey === c.it.key);

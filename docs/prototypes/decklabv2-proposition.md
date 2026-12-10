@@ -674,3 +674,25 @@ La QA existante passe telle quelle avec la seconde sortie présente.
 Parité avec le shell : relevé et plan dans `decklabv2-parite-gnosix.md`.
 
 Vérification : `node --test` 91/91, `qa/run.cjs` 115/115.
+
+### Tour 8 — les panneaux des modules dans une enveloppe, la cache réparée
+
+**Panneaux des modules : une enveloppe (B, choix de l'opérateur, par défaut).**
+- Une seule surface sort de la Bar. Ses onglets nomment les modules qu'elle porte : Session, Espaces, Tableau, Utilitaires, Notifs.
+- Survoler un autre module, ou un onglet, la fait glisser et se redimensionner vers lui. Elle ne se referme pas, et c'est le même ressort que le panneau du Deck.
+- Les panneaux s'ouvrent au survol par défaut, après 180 ms d'attente. Une carte saisie n'en ouvre jamais.
+
+Réglages (inspecteur › Cadre) :
+- « Panneaux des modules » : une enveloppe, ou un par module (A, le shell aujourd'hui, où chaque panneau sort à neuf) ;
+- « Ouvrir un panneau » : au survol, ou au clic ;
+- l'attente au survol.
+
+Le rail de tuiles (C) viendra dans une tranche à part.
+
+**La cache (retour de l'opérateur : « mauvais rendu de la matière et artefact visuel sur la cache »).** Deux défauts sont corrigés.
+- *La lèvre de la poche coupait les cartes.* Au tour 5, je l'avais mise au-dessus de toutes les cartes, et la vague du Deck grossissait aussi les cartes pliées. Leur moitié haute passait donc sous la barre claire de la lèvre, et la carte survolée était coupée en deux. Désormais, les cartes pliées ne grossissent plus : elles restent dans leur poche, à demi enfoncées. La carte survolée sort de la poche et passe devant la lèvre.
+- *Une carte sortie de la poche dépassait de la matière.* La matière ne suivait que le fond de la poche. Elle enveloppe maintenant aussi la carte sortie : une seule forme, rien ne dépasse, et le contrôle « marge matière ≥ m » le vérifie.
+
+Défaut annexe corrigé : repasser la Bar sur « toujours » laissait son décalage de survol, et la Bar restait cachée.
+
+Vérification : `node --test` 91/91, `qa/run.cjs` 121/121.

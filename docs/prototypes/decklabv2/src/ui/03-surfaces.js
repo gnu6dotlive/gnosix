@@ -17,6 +17,10 @@ class Ext {
 let EXT = {};   // slot → surface, one set per output
 const PANELS = ['appstack', 'controls', 'settings'];
 const BAR_KINDS = ['session', 'clock', 'tray', 'status', 'notifs', 'osd', 'workspaces'];
+// The module panels one envelope carries (B), in the Bar's order.
+const ENVELOPE_KINDS = ['session', 'workspaces', 'clock', 'status', 'notifs'];
+const ENV_TABS_H = 30;
+const inEnvelope = kind => P.barPanels === 'envelope' && ENVELOPE_KINDS.includes(kind);
 function surfaceOpen(kind) { return Object.values(EXT).some(e => e.kind === kind); }
 function slotOf(kind) { return kind === 'discard' ? 'discard' : BAR_KINDS.includes(kind) ? 'bar' : 'deck'; }
 
@@ -33,6 +37,10 @@ const sheetH = (btns, seps, header) => 20 + header + btns * 30 + seps * 9 + (btn
 
 // Size of each kind along the edge (span) and inward (ext), for a horizontal edge.
 function surfaceSize(kind, item) {
+  const [w, h] = surfaceSizeBase(kind, item);
+  return inEnvelope(kind) ? [Math.max(w, ENVELOPE_KINDS.length * 62), h + ENV_TABS_H] : [w, h];
+}
+function surfaceSizeBase(kind, item) {
   switch (kind) {
     case 'tab': return [textW(item.label) + 2 * LABEL_PAD, P.tab];
     case 'sheet': {
@@ -213,10 +221,17 @@ function renderSurface(slot) {
   const focusKey = S.focus.keyboard?.startsWith('surf:') ? S.focus.keyboard.slice(5) : null;
   const active = document.activeElement, activeId = active && e.inner.contains(active) ? active.id : null, sel = activeId ? [active.selectionStart, active.selectionEnd] : null;
   const scrollers = [...e.inner.querySelectorAll('[data-scroll]')].map(x => [x.dataset.scroll, x.scrollTop]);
-  e.inner.innerHTML = h ? h() : '';
+  // B: the envelope names every module it carries; a tab switches it in place
+  const tabs = slot === 'bar' && inEnvelope(k) ? `<div class="envtabs">${ENVELOPE_KINDS.map(x => `<button data-envtab="${x}" data-fk="bar:env:${x}" class="${x === k ? 'on' : ''}">${esc(t('env.' + x))}</button>`).join('')}</div>` : '';
+  e.inner.innerHTML = tabs + (h ? h() : '');
   for (const [k2, top] of scrollers) { const x = e.inner.querySelector(`[data-scroll="${k2}"]`); if (x) x.scrollTop = top; }
   if (activeId) { const n = e.inner.querySelector('#' + activeId); if (n) { n.focus({ preventScroll: true }); try { n.setSelectionRange(...sel); } catch (er) {} } }
   wireSurface(slot);
+  e.inner.querySelectorAll('[data-envtab]').forEach(b => {
+    b.onclick = ev => { ev.stopPropagation(); switchEnvelope(b.dataset.envtab); };
+    b.onpointerenter = () => barHoverStart(b, b.dataset.envtab);
+    b.onpointerleave = barHoverEnd;
+  });
   markKeyboard();
 }
 function rerenderKind(kind) { for (const s of Object.keys(EXT)) if (EXT[s].kind === kind) renderSurface(s); }
