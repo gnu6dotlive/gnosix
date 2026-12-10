@@ -2,11 +2,12 @@
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 import { createStore, sceneErrors, handErrors } from '../tx/tx.js';
-import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, toggleGroup, changeGroupActive, moveOutOfGroup, resizeTiled, checkInvariants } from '../wm/wm.js';
+import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, resizeTiled, checkInvariants } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { APPS, appName, appIcon, appColor } from './seed.js';
 import { seed } from './seed.js';
 import { createView, SHAPE } from './view.js';
+import { WM_OPTIONS, optionValue, rulesErrors } from '../wm/hyprconf.js';
 import { key as a11yKey, surfaceStack, regions } from '../a11y/a11y.js';
 import { applyTokens } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
@@ -33,6 +34,20 @@ try {
   const raw = localStorage.getItem(LAYOUT_KEY);
   if (raw && !importLayout(wm, JSON.parse(raw))) localStorage.removeItem(LAYOUT_KEY);
 } catch (e) { localStorage.removeItem(LAYOUT_KEY); }
+// the wm's options and the rules per app (Réglages › Fenêtres), remembered
+// apart from the layout; a stored set that does not check is dropped whole
+const WM_KEY = 'decklabv3.wm', WM_CFG0 = WM_DEFAULTS;
+const DEFAULT_RULES = [{ app: 'calc', float: true, w: 360, h: 520 }, { app: 'mail', ws: 3, silent: true }];
+wm.rules = JSON.parse(JSON.stringify(DEFAULT_RULES));
+try {
+  const raw = JSON.parse(localStorage.getItem(WM_KEY) || 'null');
+  const appIds = APPS.map(a => a[0]);
+  if (raw && Array.isArray(raw.rules) && !rulesErrors(raw.rules, appIds).length && raw.cfg && typeof raw.cfg === 'object') {
+    wm.rules = raw.rules;
+    for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k]) wm.cfg[k] = raw.cfg[k];
+  } else if (raw) localStorage.removeItem(WM_KEY);
+} catch (e) { localStorage.removeItem(WM_KEY); }
+const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} };
 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
@@ -227,6 +242,8 @@ document.addEventListener('keydown', ev => {
   // a range keeps its own keys along its axis; a radio group moves its
   // selection with them (the ARIA radio pattern)
   if (ae?.type === 'range' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+  // a list keeps its own up and down (the app of a new rule)
+  if (ae?.tagName === 'SELECT' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) return;
   if (ae?.getAttribute('role') === 'radio' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
     ev.preventDefault();
     const radios = [...ae.parentElement.querySelectorAll('[role=radio]')], i = radios.indexOf(ae);
@@ -847,6 +864,18 @@ function panelAct(n) {
   if (!p || n.getAttribute('aria-disabled') === 'true' || n.disabled) return;
   if (n.dataset.close !== undefined) { apply([{ type: 'entity.remove', id: pid }]); focusEntity(p.returnTo); return; }
   // a page is paint: the panel was measured over every page at open
+  // a rule added or removed changes the page's length: the panel is measured again
+  if (n.dataset.ruleadd !== undefined || n.dataset.ruleremove !== undefined) {
+    if (n.dataset.ruleremove !== undefined) wm.rules.splice(+n.dataset.ruleremove, 1);
+    else { const app = n.parentElement.querySelector('select')?.value; if (app && !wm.rules.some(r => r.app === app)) wm.rules.push({ app }); }
+    saveWm();
+    apply([{ type: 'entity.set', id: pid, patch: { size: null } }]);
+    repaintPanels();
+    const back = n.dataset.ruleremove !== undefined ? `${pid}.ruleapp` : `${pid}.r${wm.rules.length - 1}.float`;
+    if (document.querySelector(`#holder [data-entity="${CSS.escape(back)}"]`)) focusEntity(back);
+    return;
+  }
+  if (n.dataset.ruleapp !== undefined) return;
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
   setting(p, n.dataset, val);
@@ -862,7 +891,17 @@ function setting(p, ds, val, repaint = true) {
     st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
     store.dispatch({ type: 'entity.set', id, patch: { state: st } });
     for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
-  } else if (ds.wm) wm.cfg[ds.wm.split('.')[1]] = val;
+  } else if (ds.wm) { wm.cfg[ds.wm] = optionValue(ds.wm, val, WM_CFG0); saveWm(); }
+  else if (ds.rule) {
+    // r<i>.<field>: a rule's field, in its own type; a rule that would not
+    // check is not applied
+    const [, i, f] = ds.rule.match(/^r(\d+)\.(\w+)$/), r = { ...wm.rules[+i] };
+    r[f] = f === 'ws' ? (val === '' ? undefined : val === 'special' ? 'special' : +val) : (f === 'w' || f === 'h') ? +val : (val === true || val === 'true');
+    if (f === 'float' && !r.float) { r.pin = false; }
+    if (f === 'ws' && r.ws === undefined) r.silent = false;
+    const next = wm.rules.map((x, k) => k === +i ? r : x);
+    if (!rulesErrors(next).length) { wm.rules.splice(0, wm.rules.length, ...next); saveWm(); }
+  }
   else if (ds.shape) SHAPE[ds.shape] = +val;
   if (repaint) repaintPanels();
 }
@@ -876,7 +915,11 @@ document.getElementById('holder').addEventListener('input', ev => {
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
   if (n.dataset.pref) prefs[n.dataset.pref] = +n.value;
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
-  else if (n.dataset.state) setting(p, n.dataset, n.value, false);
+  else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
+});
+// a range of the wm or a rule changes the lines written: drawn again once it rests
+document.getElementById('holder').addEventListener('change', ev => {
+  if (ev.target.type === 'range' && ev.target.closest('.panel') && (ev.target.dataset.wm || ev.target.dataset.rule)) repaintPanels();
 });
 
 // ---- actions: the wm changes, the stash entity repaints, a contract flies ----
@@ -892,6 +935,8 @@ function act(hostId, action) {
   const host = store.scene.entities[hostId];
   if (!host) return;
   const v = viewOf(host.output), out = store.scene.outputs[host.output], ws = out.ws.active;
+  // a card armed in this same tick has no node yet: project the scene first
+  v.topology();
   if (host.kind === 'card') {
     if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); return; }
     const mine = Object.values(wm.windows).filter(w => w.app === host.app && w.ws === ws);

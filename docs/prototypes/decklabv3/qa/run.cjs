@@ -834,6 +834,55 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.mouse.move(5, 5);
   }
 
+  // ---- tranche 8f: the wm's options and the rules per app ----
+  {
+    await ev(() => document.querySelector('[data-entity="card.main.module.settings"]').click());
+    await page.waitForTimeout(400);
+    const P = 'panel.main.settings', q = s => `[data-entity="${P}.${s}"]`;
+    await ev(s => document.querySelector(s).click(), q('nav.windows'));
+    await page.waitForTimeout(150);
+    const conf = () => ev(() => document.querySelector('.panel .conf')?.textContent || '');
+    check('Fenêtres shows the options, the rules and the lines for hyprland.conf', (await conf()).includes('windowrulev2 = float, class:^(calc)$') && (await conf()).includes('general:gaps_in = 6'));
+    // an option: a radio group and a range, in the engine's type, written in the lines
+    await ev(s => document.querySelector(s).click(), q('layout.master'));
+    await page.waitForTimeout(100);
+    check('Disposition « Master » sets the engine and the line', await ev(() => decklab.wm.cfg.layout === 'master') && (await conf()).includes('general:layout = master'));
+    await ev(s => document.querySelector(s).click(), q('layout.dwindle'));
+    await ev(s => { const n = document.querySelector(s); n.value = 10; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); }, q('gapsIn'));
+    await page.waitForTimeout(100);
+    check('a range sets a number, and the line follows once it rests', await ev(() => decklab.wm.cfg.gapsIn === 10) && (await conf()).includes('general:gaps_in = 10'));
+    await live('options du wm');
+    // the rule: calc opens floating at its size
+    await ev(() => decklab.store.dispatch({ type: 'hand.arm', app: 'calc', scope: 'local', output: 'main' }));
+    await ev(() => decklab.act(Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.app === 'calc').id, 'new'));
+    await page.waitForTimeout(400);
+    const calc = await ev(() => Object.values(decklab.wm.windows).find(w => w.app === 'calc'));
+    check('rule: Calculatrice opens floating at 360×520', calc && calc.floating && calc.float.w === 360 && calc.float.h === 520, JSON.stringify(calc?.float));
+    await shot('84-rule-calc');
+    // a new rule: the page grows, the panel is measured again, the focus goes to it
+    const n0 = await ev(() => decklab.wm.rules.length);
+    await ev(s => { document.querySelector(s).value = 'notes'; }, q('ruleapp'));
+    await ev(s => document.querySelector(s).click(), q('ruleadd'));
+    await page.waitForTimeout(300);
+    check('a rule can be added, and the keyboard lands on it', await ev(() => decklab.wm.rules.at(-1).app === 'notes') && (await ev(() => decklab.wm.rules.length)) === n0 + 1 && (await focused()) === `${P}.r${n0}.float`, String(await focused()));
+    check('its rows that do not apply yet are disabled', await ev(s => document.querySelector(s).getAttribute('aria-disabled') === 'true' && document.querySelector(s.replace('pin', 'w')).disabled, q(`r${n0}.pin`)));
+    await ev(s => document.querySelector(s).click(), q(`r${n0}.float`));
+    await page.waitForTimeout(100);
+    check('Flottante enables its size and pin, and writes the rule', await ev(n => decklab.wm.rules[n].float === true, n0) && (await conf()).includes('windowrulev2 = float, class:^(notes)$') && await ev(s => !document.querySelector(s).getAttribute('aria-disabled'), q(`r${n0}.pin`)));
+    await ev(s => document.querySelector(s).click(), q(`r${n0}.ws.special`));
+    await page.waitForTimeout(100);
+    check('Espace « Spécial » writes workspace special', (await conf()).includes('windowrulev2 = workspace special, class:^(notes)$'));
+    await live('règle ajoutée');
+    check('the options and the rules are remembered', await ev(() => { const m = JSON.parse(localStorage.getItem('decklabv3.wm')); return m.cfg.gapsIn === 10 && m.rules.some(r => r.app === 'notes' && r.ws === 'special'); }));
+    await ev(s => document.querySelector(s).click(), q(`r${n0}.remove`));
+    await page.waitForTimeout(300);
+    check('a rule can be removed', await ev(() => !decklab.wm.rules.some(r => r.app === 'notes')));
+    await live('règle retirée');
+    await ev(s => { const n = document.querySelector(s); n.value = 6; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); }, q('gapsIn'));
+    await ev(s => document.querySelector(s).click(), q('close'));
+    await page.waitForTimeout(200);
+  }
+
   // ---- tranche 8e: the fuzz — 400 random user steps, invariants after each ----
   {
     await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); });

@@ -168,6 +168,16 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .mon{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;border-radius:var(--r-control);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--ink-2);font:var(--t-s) var(--sans);text-align:center}
 .panel .mon.on{box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .mon small{color:var(--ink-2)}
+.panel .rule{margin:6px 0;padding:6px 10px;border-radius:var(--r-control);box-shadow:inset 0 0 0 1px #3a3942}
+.panel .rhead{display:flex;align-items:center;gap:10px;min-height:32px}
+.panel .rhead b{flex:1;font:600 var(--t-m) var(--sans)}
+.panel .rhead .asi{width:24px;height:24px;display:grid;place-items:center;border-radius:6px;background:var(--app);color:#16162a}
+.panel .rhead .asi .ti{width:16px;height:16px}
+.panel .addrule{display:flex;gap:8px;align-items:center}
+.panel .addrule select{min-height:32px;padding:0 8px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:var(--t-s) var(--sans)}
+.panel .btn{min-height:32px;padding:0 12px;border:0;border-radius:var(--r-control);background:var(--primary);color:var(--on-primary);font:600 var(--t-s) var(--sans);cursor:pointer}
+.panel .conf{margin:4px 0 0;padding:10px;border-radius:var(--r-control);background:var(--surface-2);font:var(--t-xs) ui-monospace,monospace;line-height:1.5;white-space:pre-wrap;word-break:break-all;color:var(--ink)}
+.panel .addrule select:focus-visible,.panel .btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .panel .about{display:flex;gap:12px;align-items:center;margin-bottom:8px}
 .panel .about .ti{width:32px;height:32px}
 .panel .about span{display:flex;flex-direction:column}
@@ -184,7 +194,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <div id="notice" role="status" aria-live="polite" hidden></div>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -1872,7 +1882,15 @@ const EN = {
   'son coupé': 'muted', 'secteur': 'AC power', 'Bluetooth activé': 'Bluetooth on',
   'Bluetooth coupé': 'Bluetooth off', 'Wi-Fi coupé': 'Wi-Fi off', 'Aucune notification': 'No notifications',
   // sheets, cards, surfaces
-  'Groupe de fenêtres': 'Window group', 'Redimensionner au bord': 'Resize on border',
+  'Groupe de fenêtres': 'Window group',
+  'Espace entre fenêtres': 'Gap between windows', 'Marge d’écran': 'Screen margin',
+  'Garder le sens des partages': 'Preserve split direction', 'Partage au plus près du curseur': 'Split at the nearest edge',
+  'Côté de la nouvelle fenêtre': 'Side of a new window', 'Part de la fenêtre maîtresse': 'Master share',
+  'Place de la maîtresse': 'Master position', 'Curseur': 'Cursor', 'Centre': 'Centre', 'Bas': 'Bottom', 'Bord': 'Border',
+  'Règles d’application': 'Application rules', 'Retirer la règle': 'Remove the rule', 'Flottante': 'Floating',
+  'Largeur': 'Width', 'Hauteur': 'Height', 'Épinglée': 'Pinned', 'Suit l’espace affiché.': 'Follows the shown workspace.',
+  'Sans y aller': 'Silently', 'Espace de travail': 'Workspace', 'Aucun': 'None', 'Spécial': 'Special', 'Nouvelle règle pour': 'New rule for', 'Ajouter': 'Add',
+  'Lignes écrites dans hyprland.conf': 'Lines written in hyprland.conf', 'Redimensionner au bord': 'Resize on border',
   'Au clavier : Alt+Ctrl+flèches.': 'From the keyboard: Alt+Ctrl+arrows.',
   'Ouvrir': 'Open', 'Nouvelle fenêtre': 'New window', 'Épingler au Deck': 'Pin to the Deck',
   'Ranger dans la cache': 'Put in the stash', 'Désarmer partout': 'Disarm everywhere', 'Désarmer': 'Disarm',
@@ -2750,6 +2768,76 @@ function createFlights(layer, reg, { overrides = () => ({}), reduced = () => fal
 return { createFlights };
 })();
 
+/* ===== wm/hyprconf.js ===== */
+__m['wm/hyprconf.js'] = (() => {
+// Hyprland's window options and rules, as data (review v3: one table drives
+// the engine, Réglages › Fenêtres and the lines written for hyprland.conf;
+// nothing is listed twice). Pure.
+
+// [cfg key, hyprland.conf path, control, Réglages group]
+// control: ['seg', [[value, label]…]] | ['switch'] | ['range', min, max, step, unit]
+const WM_OPTIONS = [
+  ['layout', 'general:layout', ['seg', [['dwindle', 'Dwindle'], ['master', 'Master']]], 'Disposition'],
+  ['gapsIn', 'general:gaps_in', ['range', 0, 20, 1, ' px'], 'Disposition'],
+  ['gapsOut', 'general:gaps_out', ['range', 0, 40, 1, ' px'], 'Disposition'],
+  ['preserveSplit', 'dwindle:preserve_split', ['switch'], 'Dwindle'],
+  ['smartSplit', 'dwindle:smart_split', ['switch'], 'Dwindle'],
+  ['forceSplit', 'dwindle:force_split', ['seg', [[0, 'Curseur'], [1, 'Gauche'], [2, 'Droite']]], 'Dwindle'],
+  ['mfact', 'master:mfact', ['range', 0.2, 0.8, 0.01, ''], 'Master'],
+  ['orientation', 'master:orientation', ['seg', [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite'], ['bottom', 'Bas'], ['center', 'Centre']]], 'Master'],
+];
+const OPTION_LABELS = {
+  layout: 'Disposition', gapsIn: 'Espace entre fenêtres', gapsOut: 'Marge d’écran', preserveSplit: 'Garder le sens des partages',
+  smartSplit: 'Partage au plus près du curseur', forceSplit: 'Côté de la nouvelle fenêtre', mfact: 'Part de la fenêtre maîtresse', orientation: 'Place de la maîtresse',
+};
+
+// A value read from a control, in the option's own type (a select or a
+// radio gives a string; the engine wants a number or a boolean).
+function optionValue(key, raw, defaults) {
+  const d = defaults[key];
+  if (typeof d === 'number') return +raw;
+  if (typeof d === 'boolean') return raw === true || raw === 'true';
+  return raw;
+}
+
+// A rule: { app, float?, w?, h?, ws? (1–10 or 'special'), silent?, pin?, pseudo? }
+const RULE_SIZE = { min: 200, max: 1600 };
+function ruleErrors(r, apps = null) {
+  const e = [];
+  if (!r || typeof r.app !== 'string' || !r.app) return ['a rule names an app'];
+  if (apps && !apps.includes(r.app)) e.push(`${r.app}: unknown app`);
+  for (const k of ['w', 'h']) if (r[k] != null && !(Number.isInteger(r[k]) && r[k] >= RULE_SIZE.min && r[k] <= RULE_SIZE.max)) e.push(`${r.app}: ${k} ${r[k]}`);
+  if (r.ws != null && r.ws !== '' && r.ws !== 'special' && !(Number.isInteger(r.ws) && r.ws >= 1 && r.ws <= 10)) e.push(`${r.app}: workspace ${r.ws}`);
+  if (r.pin && !r.float) e.push(`${r.app}: pinned but not floating`);
+  return e;
+}
+// one rule per app (a second one would be a silent override)
+function rulesErrors(rules, apps = null) {
+  const seen = new Set(), e = [];
+  for (const r of rules) { e.push(...ruleErrors(r, apps)); if (seen.has(r.app)) e.push(`${r.app}: two rules`); seen.add(r.app); }
+  return e;
+}
+
+const conf = v => typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v);
+function optionLines(cfg) {
+  return WM_OPTIONS.map(([k, path]) => `${path} = ${conf(cfg[k])}`);
+}
+function ruleLines(rules, classOf = a => a) {
+  const out = [];
+  for (const r of rules) {
+    const m = `class:^(${classOf(r.app)})$`;
+    if (r.float) out.push(`windowrulev2 = float, ${m}`);
+    if (r.float && r.w && r.h) out.push(`windowrulev2 = size ${r.w} ${r.h}, ${m}`);
+    if (r.ws != null && r.ws !== '') out.push(`windowrulev2 = workspace ${r.ws === 'special' ? 'special' : r.ws}${r.silent ? ' silent' : ''}, ${m}`);
+    if (r.pin) out.push(`windowrulev2 = pin, ${m}`);
+    if (r.pseudo) out.push(`windowrulev2 = pseudo, ${m}`);
+  }
+  return out;
+}
+const configLines = (cfg, rules, opts = {}) => [...optionLines(cfg), ...ruleLines(rules, opts.classOf), ...(opts.resizeOnBorder != null ? [`general:resize_on_border = ${conf(opts.resizeOnBorder)}`] : [])];
+return { WM_OPTIONS, OPTION_LABELS, optionValue, RULE_SIZE, ruleErrors, rulesErrors, optionLines, ruleLines, configLines };
+})();
+
 /* ===== render/settings.js ===== */
 __m['render/settings.js'] = (() => {
 // Réglages: the shell's structure (settings_pages.rs: 5 categories, 20 pages)
@@ -2757,6 +2845,8 @@ __m['render/settings.js'] = (() => {
 // they are under construction and name what they wait for (D02). Controls are
 // semantic: radio groups, switches, labelled ranges.
 const { icon } = __m['icons.js'];
+const { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } = __m['wm/hyprconf.js'];
+const { APPS } = __m['render/seed.js'];
 
 const SET_CATS = [
   ['appearance', 'Apparence', ['appearance', 'wallpaper']],
@@ -2857,8 +2947,7 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape }
       + row('Arrondi', rng('round', shape.round, 6, 12, 1, ' px', 'shape'), 'Rayon minimal des bosses.')
       + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'));
   } else if (page === 'windows') {
-    body = row('Disposition', seg('wm.layout', wm.cfg.layout, [['dwindle', 'Dwindle'], ['master', 'Master']], 'wm'))
-      + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Alt+Ctrl+flèches.');
+    body = windowsPage(wm, prefs);
   } else if (page === 'motion') {
     body = `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
       `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
@@ -2869,6 +2958,40 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape }
   } else body = building(page);
   const lab = LAB_PAGES.includes(page) ? `<p class="note">Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ${PAGE[page][0]}.</p>` : '';
   return `<h2 class="ptitle" id="${P}.title">${PAGE[page][0]}</h2>${lab}${body}`;
+}
+
+// Réglages › Fenêtres: the wm's options (one table, wm/hyprconf.js), the
+// border, the rules per app, and the lines hyprland.conf would get. A rule's
+// rows that do not apply stay in place, disabled (the page keeps its size).
+const WS_CHOICES = [['', 'Aucun'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], ['special', 'Spécial']];
+function windowsPage(wm, prefs) {
+  let h = '', group = null;
+  for (const [k, , [kind, ...a]] of WM_OPTIONS) {
+    const g = WM_OPTIONS.find(o => o[0] === k)[3];
+    if (g !== group) { h += `<h3 class="grp">${g}</h3>`; group = g; }
+    const v = wm.cfg[k];
+    const ctl = kind === 'seg' ? seg(k, v, a[0], 'wm') : kind === 'switch' ? sw(k, v, 'wm') : rng(k, v, a[0], a[1], a[2], a[3], 'wm');
+    h += row(OPTION_LABELS[k], ctl);
+  }
+  h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Alt+Ctrl+flèches.');
+  h += `<h3 class="grp">Règles d’application</h3>`;
+  wm.rules.forEach((r, i) => {
+    const app = APPS.find(x => x[0] === r.app), noWs = r.ws == null || r.ws === '';
+    h += `<div class="rule"><div class="rhead"><span class="asi" style="--app:${app?.[2] || '#a9a9b3'}">${app ? app[3]() : ''}</span><b id="${P}.r${i}.name">${app?.[1] || r.app}</b>`
+      + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.r${i}.remove" data-ruleremove="${i}" aria-label="Retirer la règle" aria-describedby="${P}.r${i}.name">${icon('trash')}</button></div>`
+      + row('Flottante', sw(`r${i}.float`, r.float, 'rule'))
+      + row('Largeur', rng(`r${i}.w`, r.w || wm.cfg.floatW, RULE_SIZE.min, RULE_SIZE.max, 20, ' px', 'rule', !r.float))
+      + row('Hauteur', rng(`r${i}.h`, r.h || wm.cfg.floatH, RULE_SIZE.min, RULE_SIZE.max, 20, ' px', 'rule', !r.float))
+      + row('Épinglée', sw(`r${i}.pin`, r.pin, 'rule', !r.float), 'Suit l’espace affiché.')
+      + row('Espace de travail', seg(`r${i}.ws`, r.ws ?? '', WS_CHOICES, 'rule'))
+      + row('Sans y aller', sw(`r${i}.silent`, r.silent, 'rule', noWs))
+      + `</div>`;
+  });
+  const free = APPS.filter(([a]) => a !== 'appstack' && a !== 'settings' && !wm.rules.some(r => r.app === a));
+  if (free.length) h += row('Nouvelle règle pour', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.ruleapp" data-ruleapp>${free.map(([a, label]) => `<option value="${a}">${label}</option>`).join('')}</select>`
+    + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.ruleadd" data-ruleadd>Ajouter</button></span>`);
+  h += `<h3 class="grp">hyprland.conf</h3><pre class="conf" aria-label="Lignes écrites dans hyprland.conf">${configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder }).join('\n')}</pre>`;
+  return h;
 }
 
 function settingsHTML(panelId, page, ctx) {
@@ -3573,11 +3696,12 @@ __m['render/main.js'] = (() => {
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 const { createStore, sceneErrors, handErrors } = __m['tx/tx.js'];
-const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, toggleGroup, changeGroupActive, moveOutOfGroup, resizeTiled, checkInvariants } = __m['wm/wm.js'];
+const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, resizeTiled, checkInvariants } = __m['wm/wm.js'];
 const { defaultContracts } = __m['motion/motion.js'];
 const { APPS, appName, appIcon, appColor } = __m['render/seed.js'];
 const { seed } = __m['render/seed.js'];
 const { createView, SHAPE } = __m['render/view.js'];
+const { WM_OPTIONS, optionValue, rulesErrors } = __m['wm/hyprconf.js'];
 const { key: a11yKey, surfaceStack, regions } = __m['a11y/a11y.js'];
 const { applyTokens } = __m['render/tokens.js'];
 const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
@@ -3604,6 +3728,20 @@ try {
   const raw = localStorage.getItem(LAYOUT_KEY);
   if (raw && !importLayout(wm, JSON.parse(raw))) localStorage.removeItem(LAYOUT_KEY);
 } catch (e) { localStorage.removeItem(LAYOUT_KEY); }
+// the wm's options and the rules per app (Réglages › Fenêtres), remembered
+// apart from the layout; a stored set that does not check is dropped whole
+const WM_KEY = 'decklabv3.wm', WM_CFG0 = WM_DEFAULTS;
+const DEFAULT_RULES = [{ app: 'calc', float: true, w: 360, h: 520 }, { app: 'mail', ws: 3, silent: true }];
+wm.rules = JSON.parse(JSON.stringify(DEFAULT_RULES));
+try {
+  const raw = JSON.parse(localStorage.getItem(WM_KEY) || 'null');
+  const appIds = APPS.map(a => a[0]);
+  if (raw && Array.isArray(raw.rules) && !rulesErrors(raw.rules, appIds).length && raw.cfg && typeof raw.cfg === 'object') {
+    wm.rules = raw.rules;
+    for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k]) wm.cfg[k] = raw.cfg[k];
+  } else if (raw) localStorage.removeItem(WM_KEY);
+} catch (e) { localStorage.removeItem(WM_KEY); }
+const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} };
 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
@@ -3798,6 +3936,8 @@ document.addEventListener('keydown', ev => {
   // a range keeps its own keys along its axis; a radio group moves its
   // selection with them (the ARIA radio pattern)
   if (ae?.type === 'range' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+  // a list keeps its own up and down (the app of a new rule)
+  if (ae?.tagName === 'SELECT' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) return;
   if (ae?.getAttribute('role') === 'radio' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
     ev.preventDefault();
     const radios = [...ae.parentElement.querySelectorAll('[role=radio]')], i = radios.indexOf(ae);
@@ -4418,6 +4558,18 @@ function panelAct(n) {
   if (!p || n.getAttribute('aria-disabled') === 'true' || n.disabled) return;
   if (n.dataset.close !== undefined) { apply([{ type: 'entity.remove', id: pid }]); focusEntity(p.returnTo); return; }
   // a page is paint: the panel was measured over every page at open
+  // a rule added or removed changes the page's length: the panel is measured again
+  if (n.dataset.ruleadd !== undefined || n.dataset.ruleremove !== undefined) {
+    if (n.dataset.ruleremove !== undefined) wm.rules.splice(+n.dataset.ruleremove, 1);
+    else { const app = n.parentElement.querySelector('select')?.value; if (app && !wm.rules.some(r => r.app === app)) wm.rules.push({ app }); }
+    saveWm();
+    apply([{ type: 'entity.set', id: pid, patch: { size: null } }]);
+    repaintPanels();
+    const back = n.dataset.ruleremove !== undefined ? `${pid}.ruleapp` : `${pid}.r${wm.rules.length - 1}.float`;
+    if (document.querySelector(`#holder [data-entity="${CSS.escape(back)}"]`)) focusEntity(back);
+    return;
+  }
+  if (n.dataset.ruleapp !== undefined) return;
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
   setting(p, n.dataset, val);
@@ -4433,7 +4585,17 @@ function setting(p, ds, val, repaint = true) {
     st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
     store.dispatch({ type: 'entity.set', id, patch: { state: st } });
     for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
-  } else if (ds.wm) wm.cfg[ds.wm.split('.')[1]] = val;
+  } else if (ds.wm) { wm.cfg[ds.wm] = optionValue(ds.wm, val, WM_CFG0); saveWm(); }
+  else if (ds.rule) {
+    // r<i>.<field>: a rule's field, in its own type; a rule that would not
+    // check is not applied
+    const [, i, f] = ds.rule.match(/^r(\d+)\.(\w+)$/), r = { ...wm.rules[+i] };
+    r[f] = f === 'ws' ? (val === '' ? undefined : val === 'special' ? 'special' : +val) : (f === 'w' || f === 'h') ? +val : (val === true || val === 'true');
+    if (f === 'float' && !r.float) { r.pin = false; }
+    if (f === 'ws' && r.ws === undefined) r.silent = false;
+    const next = wm.rules.map((x, k) => k === +i ? r : x);
+    if (!rulesErrors(next).length) { wm.rules.splice(0, wm.rules.length, ...next); saveWm(); }
+  }
   else if (ds.shape) SHAPE[ds.shape] = +val;
   if (repaint) repaintPanels();
 }
@@ -4447,7 +4609,11 @@ document.getElementById('holder').addEventListener('input', ev => {
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
   if (n.dataset.pref) prefs[n.dataset.pref] = +n.value;
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
-  else if (n.dataset.state) setting(p, n.dataset, n.value, false);
+  else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
+});
+// a range of the wm or a rule changes the lines written: drawn again once it rests
+document.getElementById('holder').addEventListener('change', ev => {
+  if (ev.target.type === 'range' && ev.target.closest('.panel') && (ev.target.dataset.wm || ev.target.dataset.rule)) repaintPanels();
 });
 
 // ---- actions: the wm changes, the stash entity repaints, a contract flies ----
@@ -4463,6 +4629,8 @@ function act(hostId, action) {
   const host = store.scene.entities[hostId];
   if (!host) return;
   const v = viewOf(host.output), out = store.scene.outputs[host.output], ws = out.ws.active;
+  // a card armed in this same tick has no node yet: project the scene first
+  v.topology();
   if (host.kind === 'card') {
     if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); return; }
     const mine = Object.values(wm.windows).filter(w => w.app === host.app && w.ws === ws);

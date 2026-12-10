@@ -26,6 +26,7 @@ a pure scene engine, with a renderer that only projects it.
 | `src/render/settings.js` | the Réglages: the shell's 5 categories and 23 pages (3 lab-only), semantic controls (radio groups, switches, ranges named by their row); a panel out of the Deck, measured once over every page, its page a paint | tranche 7c |
 | `src/gesture/drag.js` | the card's gesture, pure: a press is a click, a hold lifts, an early move reorders, a breakout grabs; the release says what the gesture is (a slot, a launch, a cancel) | tranche 7d |
 | `src/gesture/resize.js` | resizing by the border: the border under a point (inside band and gap), the cursor, a floating window's edge | tranche 8d |
+| `src/wm/hyprconf.js` | the wm's options as one table (engine key, hyprland.conf path, control, group), rules checked as data, and the lines for hyprland.conf | tranche 8f |
 | `src/scene/kinds.js` (deckmodule) | the Deck's module cards (AppStack, Settings) are a kind of their own: buttons in the Deck's row, never armed cards; a click opens their surface | tranche 7j |
 | `src/render/i18n.js` | French and English: the French text is the key, the dictionary is the only translation, `tr()` at the render boundary; the Réglages Language page switches, and the choice is remembered | tranche 8b |
 | `src/render/main.js` (session) | the session panel: lock is real (a dated lock screen, Enter or the button unlocks, the desk is inert); sleep, log out, reboot and power off say they are simulated | tranche 8a |

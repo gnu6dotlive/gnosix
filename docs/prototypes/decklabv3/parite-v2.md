@@ -19,7 +19,7 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | **Groupes** : Super+G, barre d'onglets, onglet suivant (19–23) | ✅ 8c : Alt+G (le Super du labo) groupe ou défait, la barre de titre devient un `tablist`, un onglet cliqué montre son membre, Alt+` / Alt+Maj+` passent d'onglet, Alt+Maj+G sort un membre ; Alt+glisser sur la barre d'onglets rejoint le groupe en direct ; la mémoire de disposition garde le groupe | QA · groupes |
 | **Redimensionnement au bord** (24–25) | ✅ 8d : le bord (5 px dedans, 6 px dans l'interstice) montre le curseur et déplace la cloison en direct ; une fenêtre flottante bouge le bord saisi ; Échap ou clic droit rendent la disposition ; Alt+Ctrl+flèches au clavier ; réglage « Redimensionner au bord » (page Fenêtres) | QA · redimensionnement |
 | **Déplacement de fenêtre** : aperçu exact, annulation (26, 79–82) | ✅ 7e : Alt+glisser (le Super du labo), reflow direct, Échap/clic droit rendent tout | QA · traversée de fenêtre |
-| **Options et règles** : bloc signé, flottante, épinglée, règle (27–30) | ◐ la page Fenêtres règle le wm ; pas de règles d'application ni d'export des options | `settings.js` page `windows` |
+| **Options et règles** : bloc signé, flottante, épinglée, règle (27–30) | ✅ 8f : la page Fenêtres règle les options du wm depuis une seule table (`wm/hyprconf.js`), édite les règles par application (flottante, taille, épinglée, espace, sans y aller ; ajout et retrait) et montre les lignes de `hyprland.conf` ; options et règles retenues ; la calculatrice s'ouvre flottante en 360×520 ; ◐ le bloc n'est pas signé (sha256) : la v3 n'a pas encore les raccourcis ni l'écriture dans le fichier | QA · règles |
 | **Deck et cache** : plier, poche, sortir, dessiner (31–39, 72, 95–97) | ✅ la pile, les vols, la fiche de cache, la carte pleine taille ; ◐ les formes de cache de la v2 (`perApp`, `sleeve`, `spines`, `row`) n'existent pas | QA · cache ; 7f |
 | **Modes de carte** : rejoindre / lancer (40–41) | ◐ la fiche offre Ouvrir/Nouvelle fenêtre ; pas de mode par carte | `main.js` `act` |
 | **Fiches** : clic droit, un menu à la fois, Échap, focus (42–48, 75–78, 83–85) | ✅ clic gauche = action de la carte, **clic droit** = fiche (7i), **Maj+F10** au clavier, Échap, focus rendu ; ◐ `closeOnGrab` et « l'AppStack reste ouvert » ne sont pas repris | QA · fiche ; 7i–7j |
@@ -45,7 +45,7 @@ forme. La suite v3 les exécute à chaque passage.
 
 ## Trous, par ordre de gêne
 
-1. **Règles d'application** : le wm sait les faire, aucune interface ne les expose (groupes en 8c, redimensionnement en 8d).
+1. **Le bloc signé et la table des raccourcis** : la v2 écrit un bloc signé dans `hyprland.conf` avec ses raccourcis et les adopte ou les libère ; la v3 montre les lignes mais n'a pas encore les raccourcis.
 2. **Formes de cache, recherche de l'AppStack, toasts d'application** : du confort, pas des blocages. Le
    bandeau de session (`#notice`) n'est pas encore le système de notifications de la v2.
 

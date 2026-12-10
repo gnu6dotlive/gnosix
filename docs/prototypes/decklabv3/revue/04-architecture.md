@@ -415,3 +415,20 @@ Le fuzz a deux couches.
 7. Passer de « un panneau par module » à « une enveloppe » avec l'enveloppe ouverte ajoutait les onglets sans remesurer, et le contenu était coupé. Un changement de forme remet la taille à mesurer.
 
 **Vérification :** 116 tests node, QA 502/502 (graine 2026).
+
+## Tranche 8f : les options du wm et les règles par application
+
+- **Une seule table** (`wm/hyprconf.js`). Chaque option a sa clé moteur, son chemin `hyprland.conf`, son contrôle et son groupe dans les Réglages. La page, le moteur et les lignes écrites en découlent, et rien n'est listé deux fois. Une valeur lue d'un contrôle revient dans le type de l'option (nombre, booléen ou texte).
+- **Les règles sont des données vérifiées** (`rulesErrors`) : une application connue, une seule règle par application, une taille de 200 à 1 600 px, un espace de 1 à 10 ou spécial. Une règle épinglée doit aussi être flottante. Une modification qui ne passe pas ces vérifications n'est pas appliquée. Le moteur applique la règle à l'ouverture de l'application (`ruleFor`, déjà en place).
+- **La page Fenêtres** contient :
+  - les options : disposition, espaces, dwindle et master ;
+  - le redimensionnement au bord ;
+  - une carte par règle (flottante, largeur, hauteur, épinglée, espace, sans y aller), dont les rangées qui ne s'appliquent pas restent en place, désactivées ;
+  - l'ajout d'une règle (une liste des applications sans règle, puis Ajouter) et son retrait ;
+  - les lignes de `hyprland.conf`, redessinées quand une glissière se pose.
+  Ajouter ou retirer une règle change la longueur de la page, et le panneau est alors mesuré de nouveau.
+- **Mémoire** : les options et les règles sont gardées à part de la disposition (`decklabv3.wm`), et un jeu mal formé est abandonné en entier. Par défaut, la calculatrice est flottante en 360×520, et le courrier va sur l'espace 3 sans y aller.
+- **Clavier** : dans la liste d'ajout, haut et bas restent ceux de la liste.
+- **Trouvé en chemin** : `act` sur une carte armée dans le même tick plantait, faute de nœud. `act` projette la scène d'abord.
+- **Pas encore fait** : le bloc signé (sha256) et l'adoption des raccourcis de la v2. La v3 montre les lignes mais n'écrit pas de fichier.
+- **Vérification :** 121 tests node, QA 551/551.

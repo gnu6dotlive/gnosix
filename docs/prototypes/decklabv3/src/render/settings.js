@@ -3,6 +3,8 @@
 // they are under construction and name what they wait for (D02). Controls are
 // semantic: radio groups, switches, labelled ranges.
 import { icon } from '../icons.js';
+import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
+import { APPS } from './seed.js';
 
 export const SET_CATS = [
   ['appearance', 'Apparence', ['appearance', 'wallpaper']],
@@ -103,8 +105,7 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Arrondi', rng('round', shape.round, 6, 12, 1, ' px', 'shape'), 'Rayon minimal des bosses.')
       + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'));
   } else if (page === 'windows') {
-    body = row('Disposition', seg('wm.layout', wm.cfg.layout, [['dwindle', 'Dwindle'], ['master', 'Master']], 'wm'))
-      + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Alt+Ctrl+flèches.');
+    body = windowsPage(wm, prefs);
   } else if (page === 'motion') {
     body = `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
       `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
@@ -115,6 +116,40 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
   } else body = building(page);
   const lab = LAB_PAGES.includes(page) ? `<p class="note">Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ${PAGE[page][0]}.</p>` : '';
   return `<h2 class="ptitle" id="${P}.title">${PAGE[page][0]}</h2>${lab}${body}`;
+}
+
+// Réglages › Fenêtres: the wm's options (one table, wm/hyprconf.js), the
+// border, the rules per app, and the lines hyprland.conf would get. A rule's
+// rows that do not apply stay in place, disabled (the page keeps its size).
+const WS_CHOICES = [['', 'Aucun'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], ['special', 'Spécial']];
+function windowsPage(wm, prefs) {
+  let h = '', group = null;
+  for (const [k, , [kind, ...a]] of WM_OPTIONS) {
+    const g = WM_OPTIONS.find(o => o[0] === k)[3];
+    if (g !== group) { h += `<h3 class="grp">${g}</h3>`; group = g; }
+    const v = wm.cfg[k];
+    const ctl = kind === 'seg' ? seg(k, v, a[0], 'wm') : kind === 'switch' ? sw(k, v, 'wm') : rng(k, v, a[0], a[1], a[2], a[3], 'wm');
+    h += row(OPTION_LABELS[k], ctl);
+  }
+  h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Alt+Ctrl+flèches.');
+  h += `<h3 class="grp">Règles d’application</h3>`;
+  wm.rules.forEach((r, i) => {
+    const app = APPS.find(x => x[0] === r.app), noWs = r.ws == null || r.ws === '';
+    h += `<div class="rule"><div class="rhead"><span class="asi" style="--app:${app?.[2] || '#a9a9b3'}">${app ? app[3]() : ''}</span><b id="${P}.r${i}.name">${app?.[1] || r.app}</b>`
+      + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.r${i}.remove" data-ruleremove="${i}" aria-label="Retirer la règle" aria-describedby="${P}.r${i}.name">${icon('trash')}</button></div>`
+      + row('Flottante', sw(`r${i}.float`, r.float, 'rule'))
+      + row('Largeur', rng(`r${i}.w`, r.w || wm.cfg.floatW, RULE_SIZE.min, RULE_SIZE.max, 20, ' px', 'rule', !r.float))
+      + row('Hauteur', rng(`r${i}.h`, r.h || wm.cfg.floatH, RULE_SIZE.min, RULE_SIZE.max, 20, ' px', 'rule', !r.float))
+      + row('Épinglée', sw(`r${i}.pin`, r.pin, 'rule', !r.float), 'Suit l’espace affiché.')
+      + row('Espace de travail', seg(`r${i}.ws`, r.ws ?? '', WS_CHOICES, 'rule'))
+      + row('Sans y aller', sw(`r${i}.silent`, r.silent, 'rule', noWs))
+      + `</div>`;
+  });
+  const free = APPS.filter(([a]) => a !== 'appstack' && a !== 'settings' && !wm.rules.some(r => r.app === a));
+  if (free.length) h += row('Nouvelle règle pour', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.ruleapp" data-ruleapp>${free.map(([a, label]) => `<option value="${a}">${label}</option>`).join('')}</select>`
+    + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.ruleadd" data-ruleadd>Ajouter</button></span>`);
+  h += `<h3 class="grp">hyprland.conf</h3><pre class="conf" aria-label="Lignes écrites dans hyprland.conf">${configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder }).join('\n')}</pre>`;
+  return h;
 }
 
 export function settingsHTML(panelId, page, ctx) {
