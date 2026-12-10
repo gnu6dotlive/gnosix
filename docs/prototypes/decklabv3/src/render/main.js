@@ -16,6 +16,7 @@ import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
 import { DECK } from './deck-layout.js';
 import { setLang, getLang, tr } from './i18n.js';
+import { createNotices, addNotice, dismissNotice, clearNotices, toastShows, noticeErrors } from '../notify/notify.js';
 
 // the lab remembers its language, as it remembers its layout
 const SAVED_LANG = (() => { try { return localStorage.getItem('decklabv3.lang') === 'en' ? 'en' : 'fr'; } catch (e) { return 'fr'; } })();
@@ -52,7 +53,7 @@ const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: 
 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
-let locked = false, noticeTimer = 0;
+let locked = false;
 const lockEl = document.getElementById('lock'), noticeEl = document.getElementById('notice');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = defaultContracts();
@@ -65,6 +66,8 @@ const prefs = {
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,
   // a window's border resizes it (Hyprland's resize_on_border)
   resizeOnBorder: true,
+  // notifications: « Ne pas déranger » silences the toasts, never the centre
+  dnd: false, toasts: true, toastMs: 4200,
   lang: SAVED_LANG,
 };
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
@@ -84,10 +87,11 @@ function saveCtl() { try { localStorage.setItem(CTL_KEY, JSON.stringify({ reg: c
 function syncCtl() { const r = syncBlock(ctl.reg, ctl.conf, wmConfig()); if (r.written) { ctl.conf = r.conf; saveCtl(); } }
 syncCtl();
 const emit = intents => apply(intents);
+const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }) }));
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices }));
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
   for (const v of views) {
@@ -114,7 +118,7 @@ function repaintPanels() {
     if (had && document.querySelector(`#holder [data-entity="${CSS.escape(had)}"]`)) focusEntity(had);
   }
 }
-function setPref(k, val) { prefs[k] = val; applyPrefs(); if (k === 'resizeOnBorder') syncCtl(); }
+function setPref(k, val) { prefs[k] = val; applyPrefs(); if (k === 'resizeOnBorder') syncCtl(); if (k === 'dnd' || k === 'toasts') { if (!toastShows(prefs)) dropToasts(); syncNotifs(); } }
 // the language is semantics: every surface is re-rendered and re-measured
 function applyLang(value) {
   const l = value === 'en' ? 'en' : 'fr';
@@ -123,10 +127,11 @@ function applyLang(value) {
   try { localStorage.setItem('decklabv3.lang', l); } catch (e) {}
   store.dispatch({ type: 'lang.set', lang: l });
   for (const e of Object.values(store.scene.entities)) {
-    if ((e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel' || e.kind === 'appstack') && e.size)
+    if ((e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel' || e.kind === 'appstack' || e.kind === 'toast') && e.size)
       store.dispatch({ type: 'entity.set', id: e.id, patch: { size: null } });
   }
   for (const v of views) v.langAt = null;
+  noticeEl.textContent = '';
   afterTopology();
   readout();
 }
@@ -185,18 +190,68 @@ function setLocked(on) {
   lockEl.querySelector('#unlock').onclick = () => setLocked(false);
   lockEl.querySelector('#unlock').focus();
 }
-function sessionNotice(text) {
-  noticeEl.textContent = text;
-  noticeEl.hidden = false;
-  clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 1800);
+// ---- notifications: one list (notify.js), the centre in the Bar's envelope,
+// a toast out of the rail of the output the keyboard is on ----
+// A notice's text is the French text: it is translated where it is drawn, so
+// a language change reaches the notices already kept.
+const frName = app => APPS.find(a => a[0] === app)?.[1] || app;
+const toastTimers = {};
+let liveTimer = 0;
+function notify(n, { toast = true, out = kbOut } = {}) {
+  const notice = addNotice(notices, n);
+  syncNotifs();
+  if (toast && toastShows(prefs)) {
+    showToast(out, notice);
+    // one live region says it; the toast's face is not read twice
+    // said once, then emptied (the region is no place to keep text)
+    noticeEl.textContent = tr(notice.body ? `${notice.title} — ${notice.body}` : notice.title);
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { noticeEl.textContent = ''; }, 3000);
+  }
+  return notice;
 }
+function showToast(out, notice) {
+  const id = `toast.${out}`;
+  if (store.scene.entities[id]) apply([{ type: 'entity.set', id, patch: { notice: notice.id, label: notice.title, size: null } }]);
+  else apply([{ type: 'entity.add', entity: { id, kind: 'toast', output: out, attachedTo: `bar.${out}`, notice: notice.id, label: notice.title, openedAt: store.revision } }]);
+  armToast(out);
+}
+// a toast leaves after toastMs; the pointer over it holds it
+function armToast(out, ms = prefs.toastMs) {
+  clearTimeout(toastTimers[out]);
+  toastTimers[out] = setTimeout(() => dropToast(out), ms);
+}
+function dropToast(out) {
+  clearTimeout(toastTimers[out]);
+  if (store.scene.entities[`toast.${out}`]) apply([{ type: 'entity.remove', id: `toast.${out}` }]);
+}
+const dropToasts = () => Object.keys(store.scene.outputs).forEach(dropToast);
+// the list changed: the modules' count (a paint), the centre drawn and measured again
+function syncNotifs() {
+  for (const m of Object.values(store.scene.entities)) {
+    if (m.kind !== 'module' || m.module !== 'notifs') continue;
+    const st = { count: notices.list.length, dnd: !!prefs.dnd };
+    if (m.state?.count !== st.count || m.state?.dnd !== st.dnd) store.dispatch({ type: 'entity.set', id: m.id, patch: { state: st } });
+  }
+  for (const e of Object.values(store.scene.entities)) {
+    if (e.kind !== 'envelope' || e.tab !== 'notifs') continue;
+    viewOf(e.output)?.renderEnvelope(e);
+    apply([{ type: 'entity.set', id: e.id, patch: { size: null } }]);
+  }
+  // a toast whose notice left the list leaves with it
+  for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast' && !notices.list.some(x => x.id === t.notice)) dropToast(t.output);
+}
+document.getElementById('holder').addEventListener('pointerover', ev => { const t = ev.target.closest('.toast'); if (t) clearTimeout(toastTimers[store.scene.entities[t.dataset.entity]?.output]); });
+document.getElementById('holder').addEventListener('pointerout', ev => {
+  const t = ev.target.closest('.toast');
+  if (t && !t.contains(ev.relatedTarget)) { const e = store.scene.entities[t.dataset.entity]; if (e) armToast(e.output, 1500); }
+});
 function sessionAct(k) {
   const env = Object.values(store.scene.entities).find(e => e.kind === 'envelope' && e.output === kbOut);
   if (env) apply([{ type: 'entity.remove', id: env.id }]);
   if (k === 'lock') { setLocked(true); return; }
   const label = { sleep: 'Veille', logout: 'Fermer la session', reboot: 'Redémarrer', off: 'Éteindre' }[k] || k;
-  sessionNotice(tr(`${label} · simulé dans le labo`));
+  notify({ icon: 'power', title: label, body: 'Simulé dans le labo' });
 }
 
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
@@ -310,6 +365,8 @@ function onClick(n) {
     return;
   }
   if (e?.kind === 'card') { act(e.id, 'open'); return; }
+  // a toast opens the notification centre on its output
+  if (e?.kind === 'toast') { openCentre(e.output); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
   // a Bar module opens the envelope on its tab (or switches it, or closes it)
   if (e?.kind === 'module') {
@@ -814,8 +871,9 @@ document.getElementById('holder').addEventListener('contextmenu', ev => {
 function envelopeAct(envId, n) {
   const env = store.scene.entities[envId], v = viewOf(env.output);
   if (n.dataset.tab) { if (n.dataset.tab !== env.tab) apply([{ type: 'entity.set', id: envId, patch: { tab: n.dataset.tab, size: null } }]); focusEntity(`${envId}.tab.${n.dataset.tab}`); return; }
-  const [group, what] = (n.dataset.action || '').split('.');
+  const [group, what, arg] = (n.dataset.action || '').split('.');
   if (group === 'session') { sessionAct(what); return; }
+  if (group === 'notifs') { centreAct(envId, what, +arg); return; }
   if (group === 'ws') {
     const out = store.scene.outputs[env.output];
     apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: +what } } }]);
@@ -829,6 +887,31 @@ function envelopeAct(envId, n) {
   } else return;
   v.renderEnvelope(store.scene.entities[envId]);
   focusEntity(n.dataset.entity);
+}
+
+// the notification centre: the envelope on its Notifications tab
+function openCentre(out) {
+  dropToast(out);
+  const env = store.scene.entities[`env.${out}`];
+  if (!env) { const add = viewOf(out).openEnvelope('notifs'); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
+  else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null } }]);
+  return `env.${out}`;
+}
+function centreAct(envId, what, id) {
+  const ids = () => [...document.querySelectorAll(`#holder [data-entity^="${CSS.escape(envId)}.del"]`)].map(n => n.dataset.entity);
+  let back = `${envId}.${what}`;
+  if (what === 'dnd') setPref('dnd', !prefs.dnd);
+  else if (what === 'clear') { clearNotices(notices); syncNotifs(); back = `${envId}.dnd`; }
+  else if (what === 'del') {
+    const list = ids(), i = list.indexOf(`${envId}.del${id}`);
+    dismissNotice(notices, id);
+    syncNotifs();
+    const left = ids();
+    back = left[Math.min(Math.max(i, 0), left.length - 1)] || `${envId}.dnd`;
+  }
+  const env = store.scene.entities[envId];
+  if (env) viewOf(env.output).renderEnvelope(env);
+  focusEntity(back);
 }
 
 // ---- the AppStack: the apps not in this Deck's hand ----
@@ -847,6 +930,7 @@ function appstackAct(id, n) {
   const app = n.dataset.arm || n.dataset.armlocal;
   if (!app) return;
   apply([{ type: 'hand.arm', app, label: appName(app), scope: n.dataset.arm ? 'common' : 'local', output: a.output }]);
+  notify({ app, title: frName(app), body: n.dataset.arm ? 'Armée partout' : 'Armée sur cet écran' });
   // the row left the list: the stack keeps a focusable control
   focusEntity(`${id}.close`);
 }
@@ -879,6 +963,7 @@ function panelAct(n) {
   }
   if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined) return;
   if (n.dataset.ctl) { ctlAct(pid, n); return; }
+  if (n.dataset.notifytest !== undefined) { notify({ app: 'mail', title: 'Courrier', body: 'Une notification d’essai.' }); focusEntity(n.dataset.entity); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
   setting(p, n.dataset, val);
@@ -941,7 +1026,7 @@ function act(hostId, action) {
   // a card armed in this same tick has no node yet: project the scene first
   v.topology();
   if (host.kind === 'card') {
-    if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); return; }
+    if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); notify({ app: host.app, title: frName(host.app), body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' }); return; }
     const mine = Object.values(wm.windows).filter(w => w.app === host.app && w.ws === ws);
     if (action === 'pin') { store.dispatch({ type: 'entity.set', id: host.id, patch: { state: { ...(host.state || {}), pinned: !host.state?.pinned } } }); return; }
     if (action === 'stash') {
@@ -1039,7 +1124,15 @@ const LAB = {
     focusEntity(`${id}.nav.${lastPage}`);
     return true;
   },
-  'wm.killactive': onWin((id, out, A) => closeWindow(wm, id, A)),
+  'notifications.toggle': () => {
+    const env = store.scene.entities[`env.${kbOut}`];
+    if (env && env.tab === 'notifs') { apply([{ type: 'entity.remove', id: env.id }]); focusEntity(`mod.${kbOut}.notifs`); return true; }
+    openCentre(kbOut);
+    focusEntity(`env.${kbOut}.dnd`);
+    return true;
+  },
+  'notifications.dnd': () => { setPref('dnd', !prefs.dnd); return true; },
+  'wm.killactive': onWin((id, out, A) => { const app = wm.windows[id].app; closeWindow(wm, id, A); notify({ app, title: frName(app), body: 'Fenêtre fermée' }); }),
   'wm.togglefloating': onWin((id, out, A) => toggleFloating(wm, id, A)),
   'wm.pin': onWin(id => togglePin(wm, id)),
   'wm.center': onWin((id, out, A) => centerWindow(wm, id, A)),
@@ -1149,7 +1242,7 @@ function recordKey(ev) {
   if (b) Object.assign(b, { mods: ch.mods, key: ch.key });
   else reg.binds.push({ mods: ch.mods, key: ch.key, action: rec.action, origin: 'owned' });
   syncCtl();
-  if (taken.length) sessionNotice(tr(`${chordLabel(ch.mods, ch.key)} est aussi dans votre hyprland.conf : voir les écarts.`));
+  if (taken.length) notify({ icon: 'keyboard', title: chordLabel(ch.mods, ch.key), body: 'Aussi dans votre hyprland.conf : voir les écarts.' });
   done();
 }
 
@@ -1181,7 +1274,7 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  modelChecks, controls: () => ctl, ctlSync: syncCtl,
+  modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
@@ -1198,9 +1291,21 @@ function modelChecks() {
     { name: 'aucune transaction mal classée', errors: store.violations.map(x => `${x.type} déclaré ${x.cls}`) },
     { name: 'wm cohérent', errors: checkInvariants(wm, localArea('main')) },
     { name: 'main commune et cartes locales (J10)', errors: handErrors(store.scene) },
+    { name: 'notifications cohérentes', errors: notifErrors() },
     { name: 'table des raccourcis cohérente', errors: [...registryErrors(ctl.reg), ...(readBlock(ctl.conf).found ? [] : ['the block is gone'])] },
     { name: 'le focus est quelque part de réel', errors: lost },
   ];
+}
+
+function notifErrors() {
+  const e = noticeErrors(notices);
+  for (const t of Object.values(store.scene.entities).filter(x => x.kind === 'toast')) {
+    if (!notices.list.some(n => n.id === t.notice)) e.push(`${t.id}: its notice is gone`);
+    if (!toastShows(prefs)) e.push(`${t.id}: out under « Ne pas déranger »`);
+  }
+  for (const m of Object.values(store.scene.entities).filter(x => x.kind === 'module' && x.module === 'notifs'))
+    if (m.state?.count !== notices.list.length) e.push(`${m.id}: count ${m.state?.count}, list ${notices.list.length}`);
+  return e;
 }
 
 // the layout is saved when it changes, so a reload finds it (the v2's memory)
@@ -1218,6 +1323,7 @@ addEventListener('beforeunload', saveLayout);
 // build every view before the first measure: the clock's size must be known
 // at load, not discovered a second later
 applyPrefs();
+notify({ app: 'chat', title: '#gnosix', body: 'Bienvenue dans le labo.' }, { toast: false });
 fit();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(loop);

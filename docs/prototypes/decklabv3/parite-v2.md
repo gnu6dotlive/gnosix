@@ -35,7 +35,7 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | **Rechargement** : disposition conservée (87) | ✅ 7h : `localStorage`, `importLayout` vérifié entier, cache recalculée | QA · mémoire |
 | **Langue** fr/en (98–99) | ✅ 8b : français et anglais, la page Langue bascule et retient le choix ; la QA balaie les 23 pages et les noms accessibles, seul « Français » et × restent | QA · langue |
 | **Contrôles** : table des raccourcis, enregistrement, conflits, bloc signé, adoption et libération, retouche importée (v2 `controls.js`) | ✅ 8g : une table pilote les touches du labo, la page et le bloc ; enregistrer (accord pris refusé, Échap), retirer, ajouter, rétablir ; écarts relus et classés, adopter ou libérer ; retouche montrée, importée ou réécrite, jamais écrasée ; ◐ macros, commandes, recherche et reçus de la v2 absents | QA · raccourcis ; `tests/controls.test.js` |
-| **Toasts** : armer, désarmer, quitter (v2) | ✖ la v3 arme et désarme sans notification | — |
+| **Toasts et notifications** : armer, désarmer, quitter ; le centre, Ne pas déranger (v2) | ✅ 8h : un toast sort du rail (un bloc de la forme), le centre est l'onglet Notifications avec un module à cloche et compte ; Ne pas déranger, durée, essai ; armer, désarmer, fermer, session simulée, conflit de raccourci notifient ; ◐ pas de règles par application | QA · notifications ; `tests/notify.test.js` |
 
 ## Ce qui est déjà couvert
 
@@ -46,8 +46,7 @@ forme. La suite v3 les exécute à chaque passage.
 
 ## Trous, par ordre de gêne
 
-1. **Formes de cache, recherche de l'AppStack, toasts d'application** : du confort, pas des blocages. Le
-   bandeau de session (`#notice`) n'est pas encore le système de notifications de la v2.
+1. **Formes de cache, recherche de l'AppStack** : du confort, pas des blocages.
 2. **Macros et commandes de la v2** (jokers, pas à pas, recherche dans la table) : la table de 8g n'en a pas.
 
 ## Décisions prises (2026-12-09)

@@ -9,7 +9,7 @@ import { negotiate } from '../topology/negotiate.js';
 import { accessibleName, accessibleDescription } from '../a11y/a11y.js';
 import { icon } from '../icons.js';
 import { isHorizontal, toRail } from '../topology/rail.js';
-import { envelopeHTML, railContributors, ENVELOPE_PAD } from './bar.js';
+import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD } from './bar.js';
 import { deckTargets, deckGeometry, cardAt } from './deck-layout.js';
 import { approach } from './ease.js';
 import { APPS, appColor, appName, appIcon, MODULE_ICONS } from './seed.js';
@@ -25,7 +25,7 @@ export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new'
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null } = {}) {
+export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -55,6 +55,13 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     if (desc) node.setAttribute('aria-description', desc); else node.removeAttribute('aria-description');
     node.dataset.entity = e.id; node.dataset.kind = e.kind;
   };
+  // the Notifications module: the bell (crossed out under « Ne pas déranger ») and the count
+  const notifsFace = (n, m) => {
+    const st = m.state || {}, sig = `${st.count || 0}|${!!st.dnd}`;
+    if (n.dataset.sig === sig) return;
+    n.dataset.sig = sig;
+    n.innerHTML = (st.dnd ? icon('bell-off') : icon('bell')) + (st.count ? `<b class="badge" aria-hidden="true">${st.count > 99 ? '99+' : st.count}</b>` : '');
+  };
   const nodes = new Map();
   const nodeFor = (e, parent, tag = 'button') => {
     let n = nodes.get(e.id);
@@ -72,7 +79,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       v.topoAt = -1;   // the names and the surfaces are rebuilt, not cached
       for (const [id, n] of nodes) {
         const k = store.scene.entities[id]?.kind;
-        if (k === 'sheet' || k === 'envelope' || k === 'panel' || k === 'appstack') { n.remove(); nodes.delete(id); }
+        if (k === 'sheet' || k === 'envelope' || k === 'panel' || k === 'appstack' || k === 'toast') { n.remove(); nodes.delete(id); }
       }
     }
     if (v.topoAt === store.topologyRevision && v.topo) return v.topo;
@@ -92,7 +99,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       for (const m of entitiesOf('module', barE.id)) {
         const n = nodeFor(m, bar);
         n.dataset.module = m.module;
-        if (!n.firstChild && MODULE_ICONS[m.module]) n.innerHTML = MODULE_ICONS[m.module]();
+        if (m.module === 'notifs') notifsFace(n, m);
+        else if (!n.firstChild && MODULE_ICONS[m.module]) n.innerHTML = MODULE_ICONS[m.module]();
       }
     }
     // the cards (their order) and the Deck's side frame
@@ -133,6 +141,17 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.setAttribute('aria-label', tr('Panneaux de la Bar'));
       if (n.dataset.tab !== env.tab || n.dataset.panels !== prefs.barPanels) renderEnvelope(env, n);
     }
+    // a toast out of the rail: a new notification's face, measured once; the
+    // live region says it, the face is not read twice
+    const toasts = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'toast');
+    for (const t of toasts) {
+      let n = nodes.get(t.id);
+      if (!n) { n = el('div', 'toast'); surfaces.append(n); nodes.set(t.id, n); }
+      project(n, t);
+      n.setAttribute('aria-hidden', 'true');
+      const N = notices(), notice = N && N.list.find(x => x.id === t.notice);
+      if (notice && n.dataset.nid !== String(notice.id) + getLang()) { n.dataset.nid = String(notice.id) + getLang(); n.innerHTML = tr(toastHTML(notice)); }
+    }
     // a panel out of the Deck (DECK-PANEL-01): the Réglages, a dialog
     const panels = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'panel');
     for (const p of panels) {
@@ -154,7 +173,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
-    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, panels, appstacks, barE, w, h, side: deckE?.edge || 'bottom' };
+    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, toasts, panels, appstacks, barE, w, h, side: deckE?.edge || 'bottom' };
     v.topoAt = store.topologyRevision;
     return v.topo;
   }
@@ -165,7 +184,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // names and descriptions follow paint transactions too (a state changed)
     if (v.paintAt !== store.revision) {
       v.paintAt = store.revision;
-      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); }
+      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); if (e?.module === 'notifs') notifsFace(n, e); }
       // a panel's page is paint: its size was measured over every page
       // (read from the scene now: the topology's copy predates the change)
       for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
@@ -218,7 +237,9 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const env = T.envelopes[0];
     const d = T.fr.reservations.some(r => r.id === T.barE?.id) ? 0 : show * Math.max(0, T.t - (T.Frail.len ? T.fr.insets[T.rail] : 0));
     const horizR = isHorizontal(T.rail);
-    const rc = railContributors({ len: T.Frail.len, d, envelope: env?.size && { along: horizR ? env.size.w : env.size.h, across: horizR ? env.size.h : env.size.w } });
+    const toast = T.toasts[0];
+    const along = s => s && { along: horizR ? s.w : s.h, across: horizR ? s.h : s.w };
+    const rc = railContributors({ len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size) });
     let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
     if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
     const profiles = {};
@@ -261,7 +282,12 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const [x0, y0] = toScreen(T.Frail, rc.box.a, rc.box.top), [x1, y1] = toScreen(T.Frail, rc.box.b, rc.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
     } else if (envNode) envNode.style.visibility = 'hidden';
-    v.last = { geo, prof, blocks, railProf, railBox: rc.box, env };
+    const toastNode = toast && nodes.get(toast.id);
+    if (toastNode && rc.toastBox) {
+      const [x0, y0] = toScreen(T.Frail, rc.toastBox.a, rc.toastBox.top), [x1, y1] = toScreen(T.Frail, rc.toastBox.b, rc.toastBox.bottom);
+      Object.assign(toastNode.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
+    } else if (toastNode) toastNode.style.visibility = 'hidden';
+    v.last = { geo, prof, blocks, railProf, railBox: rc.box, toastBox: rc.toastBox, env };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -321,10 +347,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     }
     let target;
     if (prefs.barReveal === 'always') target = 1;
-    else if (near || focusIn || (env && prefs.barPanelOpen === 'click')) { v.leaveAt = null; target = 1; }
+    // an envelope opened on purpose (the centre from a toast or a shortcut) is held like a click's
+    else if (near || focusIn || (env && (prefs.barPanelOpen === 'click' || env.held))) { v.leaveAt = null; target = 1; }
     else { v.leaveAt ??= now; target = now - v.leaveAt < prefs.barHideMs ? Math.round(v.barShow) : 0; }
     // a hover-opened envelope closes once the pointer has been away long enough
-    if (env && prefs.barPanelOpen === 'hover' && !near && !focusIn && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
+    if (env && prefs.barPanelOpen === 'hover' && !env.held && !near && !focusIn && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
     // the dwell on a module opens its panel, or switches the envelope to it
     if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
       v.overActed = true;
@@ -343,7 +370,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   const openEnvelope = tab => ({ type: 'entity.add', entity: { id: `env.${outputId}`, kind: 'envelope', output: outputId, attachedTo: `bar.${outputId}`, returnTo: `mod.${outputId}.${tab}`, tab, openedAt: store.revision } });
   function renderEnvelope(env, n = nodes.get(env.id)) {
     if (!n) return;
-    n.innerHTML = tr(envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs }));
+    n.innerHTML = tr(envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs, notices: notices() }));
     n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
   }
   // the Réglages: a nav and a page; the page changes, the size does not
@@ -402,6 +429,16 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const safe = { w: (horiz ? hole.w - 16 : hole.w * 0.5) - 2 * ENVELOPE_PAD, h: (horiz ? hole.h * 0.6 : hole.h - 16) - 2 * ENVELOPE_PAD };
       const g = negotiate(intrinsic, safe, { mode: 'scroll' });
       out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
+    }
+    for (const ts of T.toasts) {
+      if (ts.size) continue;
+      const n = nodes.get(ts.id);
+      const prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
+      // scrollWidth rounds a fractional width down: one pixel more, or the text wraps
+      const intrinsic = { w: Math.ceil(n.scrollWidth) + 1, h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      out.push({ type: 'entity.set', id: ts.id, patch: { size: intrinsic } });
     }
     for (const p of T.panels) if (!p.size) out.push(measurePanel(p, T));
     // the AppStack: its list is measured at open, and again when the hand
@@ -529,6 +566,9 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     if (v.last?.railProf) {
       rows.push({ name: `${outputId}: contour régulier côté Bar`, errors: regularityErrors(v.last.railProf.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
       if (v.last.railBox) cut.push(...containErrors(v.last.railProf.v, v.last.railBox));
+      if (v.last.toastBox) cut.push(...containErrors(v.last.railProf.v, v.last.toastBox));
+      const tn = v.topo?.toasts[0] && nodes.get(v.topo.toasts[0].id);
+      if (tn && v.last.toastBox && (tn.scrollHeight > tn.clientHeight + 1 || tn.scrollWidth > tn.clientWidth + 1)) cut.push(`${tn.dataset.entity}: contenu coupé (${tn.scrollWidth}×${tn.scrollHeight} dans ${tn.clientWidth}×${tn.clientHeight})`);
       const en = v.last.env && nodes.get(v.last.env.id);
       if (en && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
     }

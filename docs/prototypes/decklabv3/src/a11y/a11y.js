@@ -101,6 +101,10 @@ export function accessibleName(e) {
     if (s.power) parts.push(s.power);
     return tr(parts.join(', '));
   }
+  if (e.kind === 'module' && e.module === 'notifs') {
+    const n = e.state?.count || 0;
+    return tr(`${e.label}, ${n ? `${n} ${n > 1 ? 'notifications' : 'notification'}` : 'aucune'}${e.state?.dnd ? ', ne pas déranger' : ''}`);
+  }
   if (e.kind === 'module' && e.module === 'clock' && e.title) return tr(`${e.label}, ${e.title}`);
   return tr(e.label || e.title || e.id);
 }

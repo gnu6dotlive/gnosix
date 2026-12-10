@@ -448,3 +448,19 @@ Le fuzz a deux couches.
 - **Pas fait** : les macros et commandes de la v2 (jokers, pas à pas), la recherche dans la table, les reçus d'application. Le labo n'appelle pas `hyprctl`.
 - **Vérification :** 133 tests node, QA 643/643 (graines 2026, 7, 99).
 
+## Tranche 8h : les notifications
+
+- **Une liste** (`notify/notify.js`) : la plus récente d'abord, 50 au plus, vérifiée (`noticeErrors`). Le texte d'une notification est gardé en français et traduit là où il est dessiné : un changement de langue atteint aussi les notifications déjà reçues.
+- **Le centre** est l'onglet Notifications de l'enveloppe de la Bar. Il contient « Ne pas déranger », « Tout effacer » et la liste, avec l'heure et un bouton pour effacer chaque notification. Un **cinquième module**, `notifs`, porte la cloche (barrée sous « Ne pas déranger ») et le compte ; son nom accessible les dit. En mode « un panneau par module », c'était le seul onglet qu'on ne pouvait pas atteindre. Effacer une notification envoie le clavier sur la suivante.
+- **Le toast** est une entité `toast` (sortie de la Bar). C'est un bloc de la forme unique sur le côté du rail, vers l'autre bout que le coin de l'enveloppe, et après l'enveloppe quand les deux se rencontreraient (`railContributors`). Sans place, il n'est pas dessiné : le centre garde la notification. Il est mesuré une fois. Il n'a ni fondu ni transition : il paraît et part comme les autres surfaces. Le pointeur posé dessus le retient. Un clic dessus ouvre le centre. Il n'est pas une surface du clavier (région `notice`, hors de la pile d'Échap). Une seule région vivante (`#notice`, hors de l'écran) dit la notification, puis se vide.
+- **Le centre ouvert exprès reste ouvert.** Un centre ouvert depuis un toast ou par Super+N est tenu (`held`), même avec la Bar au survol. Sinon il se refermait faute de pointeur.
+- **Réglages › Notifications** : « Ne pas déranger », « Afficher les toasts », la durée d'un toast (2 à 10 s) et une notification d'essai. Les règles par application attendent.
+- **Ce qui notifie** : armer, désarmer, fermer une fenêtre (Super+Q), les actions de session simulées (elles remplacent le bandeau), un raccourci enregistré sur un accord de votre fichier. Super+N et Super+Maj+N agissent dans le labo.
+- **Trouvé en chemin** :
+  - le panneau d'onglet de l'enveloppe portait la classe `panel` des Réglages (`position:absolute`) et se dessinait sur les onglets, depuis la tranche 7b. Il s'appelle maintenant `epanel`, et la QA vérifie qu'il est sous les onglets ;
+  - `scrollWidth` arrondit vers le bas une largeur fractionnaire (la sortie est dessinée à l'échelle) : le toast se mesure avec un pixel de plus, sinon son texte passait à la ligne ;
+  - la couche des surfaces ne prend pas le pointeur : le toast le reprend.
+  - un contrôle de la QA (« changer de page est une peinture ») échouait quand la minute tournait pendant le tour des pages : l'horloge change de largeur, et sa taille est une entrée de la topologie. Le journal du store porte maintenant l'id de l'entité, et le contrôle ne compte plus la taille de l'horloge.
+- **Contrôles** : `modelChecks` vérifie les notifications (la liste, un toast dont la notification existe, aucun toast sous « Ne pas déranger », le compte du module). Le fuzz du navigateur notifie, ouvre le centre et bascule « Ne pas déranger ». Les surfaces vérifient que le toast tient dans la forme et ne coupe pas son contenu.
+- **Pas fait** : les règles par application, les actions dans une notification, les notifications groupées par application.
+

@@ -90,7 +90,11 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
   } else if (page === 'bluetooth') {
     body = row('Bluetooth', sw('status.bt', st.bt, 'state')) + building(page);
   } else if (page === 'notifications') {
-    body = row('Ne pas déranger', sw('status.dnd', st.dnd, 'state')) + building(page);
+    body = row('Ne pas déranger', sw('dnd', prefs.dnd), 'Les notifications restent dans le centre, sans toast.')
+      + row('Afficher les toasts', sw('toasts', prefs.toasts, 'pref', prefs.dnd))
+      + row('Durée d’un toast', rng('toastMs', prefs.toastMs, 2000, 10000, 200, ' ms', 'pref', prefs.dnd || !prefs.toasts), 'Le pointeur posé dessus le retient.')
+      + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifytest" data-notifytest>Envoyer une notification d’essai</button></div>`
+      + building(page);
   } else if (page === 'lang') {
     body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
       + `<p class="note">La région et la disposition du clavier viendront avec le shell.</p>`;

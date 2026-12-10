@@ -18,7 +18,7 @@ export const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => ico
 export const appColor = app => (APPS.find(a => a[0] === app) || [, , '#a9a9b3'])[2];
 export const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
-const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système']];
+const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système'], ['notifs', 'Notifications']];
 
 export function seed(store, wm) {
   const d = intent => { const r = store.dispatch(intent); if (!r.ok) throw new Error(r.errors.join('; ')); };
@@ -27,7 +27,7 @@ export function seed(store, wm) {
   for (const out of ['main', 'side']) {
     d({ type: 'entity.add', entity: { id: `bar.${out}`, kind: 'bar', output: out, reserves: true, label: 'Bar' } });
     MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i,
-      ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : {}) } }));
+      ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : m === 'notifs' ? { state: { count: 0, dnd: false } } : {}) } }));
     d({ type: 'entity.add', entity: { id: `deck.${out}`, kind: 'deck', output: out, edge: 'bottom', label: 'Deck' } });
   }
   // J10: the common hand shows on every output; a card may also belong to one

@@ -53,7 +53,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     [...document.querySelectorAll('[data-kind=module],[data-kind=card]')].every(n => n.getAttribute('role') === 'button' && n.getAttribute('aria-label'))));
   check('the Bar and the Deck are toolbars', await ev(() =>
     [...document.querySelectorAll('[data-kind=bar],[data-kind=deck]')].every(n => n.getAttribute('role') === 'toolbar')));
-  check('the Bar modules keep their order', await ev(() => [...document.querySelectorAll('[data-out=main] [data-kind=module]')].map(n => n.dataset.module).join() === 'session,workspaces,clock,status'));
+  check('the Bar modules keep their order', await ev(() => [...document.querySelectorAll('[data-out=main] [data-kind=module]')].map(n => n.dataset.module).join() === 'session,workspaces,clock,status,notifs'));
   const nameCut = () => ev(() => [...document.querySelectorAll('.card .nm')].filter(n => n.style.display !== 'none' && n.getBoundingClientRect().width > n.parentElement.getBoundingClientRect().width + 0.5).length);
   check('no card name pokes out of its card', (await nameCut()) === 0);
   await live('at rest');
@@ -279,7 +279,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await live('Réglages ouverts');
   // every page: same size (paint, no topology), nothing cut
   {
-    const t0 = await ev(() => decklab.store.topologyRevision), size0 = JSON.stringify((await panel()).size);
+    const t0 = await ev(() => decklab.store.topologyRevision), size0 = JSON.stringify((await panel()).size), log0 = await ev(() => decklab.store.log.length);
     const bad = [];
     for (const pg of await ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .setnav [data-page]`)].map(n => n.dataset.page), P)) {
       await ev(([id, pg]) => document.querySelector(`[data-entity="${id}.nav.${pg}"]`).click(), [P, pg]);
@@ -289,7 +289,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
       if (!(await ev(([id, pg]) => document.querySelector(`[data-entity="${id}.nav.${pg}"]`).getAttribute('aria-current') === 'page' && document.querySelector(`[data-entity="${id}"] .ptitle`)?.textContent.length > 0, [P, pg]))) bad.push(`${pg}: not current or no title`);
     }
     check('all 23 pages: contained, regular, titled', !bad.length, bad.slice(0, 2).join(' | '));
-    check('changing page is paint: no topology revision, same size', (await ev(() => decklab.store.topologyRevision)) === t0 && JSON.stringify((await panel()).size) === size0);
+    // the clock's own size may change on the minute (a topology input by design): not the page's doing
+    const topo = await ev(n => decklab.store.log.slice(n).filter(x => x.topology && !/^mod\.\w+\.clock$/.test(x.id || '')), log0);
+    check('changing page is paint: no topology revision, same size', !topo.length && JSON.stringify((await panel()).size) === size0, JSON.stringify(topo.slice(0, 3)));
   }
   // the Bar page acts: a reveal choice enables its rows; the rail moves
   await ev(id => document.querySelector(`[data-entity="${id}.nav.bar"]`).click(), P);
@@ -515,7 +517,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     // measured again (its own size, a second transaction, since tranche 8e)
     const txs = await ev(n => decklab.store.log.slice(n).filter(x => x.topology).map(x => x.type), logAt);
     check('Arming everywhere puts the card on every Deck, in one transaction',
-      notes.length === 2 && notes.every(([, s]) => s === 'common') && txs.filter(t => t === 'hand.arm').length === 1 && txs.every(t => t === 'hand.arm' || t === 'entity.set'), JSON.stringify({ notes, txs }));
+      notes.length === 2 && notes.every(([, s]) => s === 'common') && txs.filter(t => t === 'hand.arm').length === 1 && txs.filter(t => t === 'entity.add').length <= 1 && txs.every(t => t === 'hand.arm' || t === 'entity.set' || t === 'entity.add'), JSON.stringify({ notes, txs }));
     await ev(() => document.querySelector('[data-entity="appstack.main.armlocal.mail"]').click());
     await page.waitForTimeout(320);
     const mail = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'mail').map(e => [e.output, e.scope]));
@@ -597,11 +599,16 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('Enter unlocks', await ev(() => document.getElementById('lock').hidden && !document.getElementById('holder').hasAttribute('inert')));
     await ev(() => document.querySelector('[data-entity="mod.main.session"]').click());
     await page.waitForTimeout(300);
+    await ev(() => decklab.setPref('toastMs', 900));
     await ev(() => document.querySelector('[data-entity="env.main.sleep"]').click());
-    await page.waitForTimeout(150);
-    check('a simulated action says so', await ev(() => !document.getElementById('notice').hidden && /simulé/.test(document.getElementById('notice').textContent)));
-    await page.waitForTimeout(1900);
-    check('the notice leaves on its own', await ev(() => document.getElementById('notice').hidden));
+    await page.waitForTimeout(250);
+    check('a simulated action says so: a toast out of the Bar, and the live region', await ev(() => {
+      const t = decklab.scene().entities['toast.main'], n = t && decklab.notices().list.find(x => x.id === t.notice);
+      return !!n && n.title === 'Veille' && /Simulé/.test(n.body) && t.attachedTo === 'bar.main' && /Simulé/.test(document.getElementById('notice').textContent);
+    }));
+    await page.waitForTimeout(1100);
+    check('the toast leaves on its own; the centre keeps the notice', await ev(() => !decklab.scene().entities['toast.main'] && decklab.notices().list[0].title === 'Veille'));
+    await ev(() => decklab.setPref('toastMs', 4200));
   }
 
   // ---- the language: French and English, whole ----
@@ -883,6 +890,75 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(200);
   }
 
+  // ---- tranche 8h: notifications — the centre, the toast out of the rail, « Ne pas déranger » ----
+  {
+    const mod = () => ev(() => { const n = document.querySelector('[data-entity="mod.main.notifs"]'); return { name: n.getAttribute('aria-label'), badge: n.querySelector('.badge')?.textContent || '' }; });
+    const count = () => ev(() => decklab.notices().list.length);
+    const m0 = await mod(), c0 = await count();
+    check('the Bar has a Notifications module: its name and its badge count the centre', new RegExp(`^Notifications, ${c0} notifications?$`).test(m0.name) && m0.badge === String(c0), JSON.stringify(m0));
+    await ev(() => decklab.setPref('toastMs', 900));
+    await ev(() => decklab.notify({ app: 'mail', title: 'Courrier', body: 'Trois nouveaux messages.' }, { out: 'main' }));
+    await page.waitForTimeout(300);
+    const t = await ev(() => { const e = decklab.scene().entities['toast.main'], n = document.querySelector('[data-entity="toast.main"]'); return e && n && { size: e.size, att: e.attachedTo, hidden: n.getAttribute('aria-hidden'), text: n.textContent, vis: n.style.visibility, live: document.getElementById('notice').textContent }; });
+    check('a new notice comes out of the rail as a toast, measured, said by the live region', t && t.att === 'bar.main' && t.size && t.hidden === 'true' && t.vis === '' && t.text.includes('Trois nouveaux messages.') && t.live === 'Courrier — Trois nouveaux messages.', JSON.stringify(t));
+    check('the module counts it', (await mod()).badge === String(c0 + 1));
+    await live('toast');
+    await shot('87-toast');
+    // the pointer over it holds it; off it, it leaves
+    const tb = await page.locator('[data-entity="toast.main"]').boundingBox();
+    await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2);
+    await page.waitForTimeout(1300);
+    const held = await ev(() => !!decklab.scene().entities['toast.main']);
+    await page.mouse.move(700, 400);
+    await page.waitForTimeout(1900);
+    check('the pointer over a toast holds it; off it, the toast leaves', held && await ev(() => !decklab.scene().entities['toast.main']));
+    // a click on a toast opens the centre
+    await ev(() => decklab.notify({ app: 'chat', title: 'Discussion', body: 'Un message.' }, { out: 'main' }));
+    await page.waitForTimeout(300);
+    await ev(() => document.querySelector('[data-entity="toast.main"]').click());
+    await page.waitForTimeout(400);
+    const centre = await ev(() => ({ tab: decklab.scene().entities['env.main']?.tab, rows: document.querySelectorAll('[data-entity="env.main"] .nn').length, list: decklab.notices().list.length, toast: !!decklab.scene().entities['toast.main'] }));
+    check('a click on a toast opens the centre, which lists every notice', centre.tab === 'notifs' && centre.rows === centre.list && !centre.toast, JSON.stringify(centre));
+    check('the envelope\'s tabpanel sits under its tabs (no overlap)', await ev(() => { const t = document.querySelector('[data-entity="env.main"] [role=tablist]').getBoundingClientRect(), p = document.querySelector('[data-entity="env.main"] [role=tabpanel]').getBoundingClientRect(); return p.top >= t.bottom - 0.5; }));
+    await live('centre');
+    await shot('88-centre');
+    // dismiss one: the keyboard goes to the next one
+    const first = await ev(() => decklab.notices().list[0].id), second = await ev(() => decklab.notices().list[1].id);
+    await ev(id => document.querySelector(`[data-entity="env.main.del${id}"]`).click(), first);
+    await page.waitForTimeout(250);
+    check('a notice is dismissed, the keyboard lands on the next', !(await ev(id => decklab.notices().list.some(n => n.id === id), first)) && (await focused()) === `env.main.del${second}`, String(await focused()));
+    // « Ne pas déranger »: no toast, the centre keeps counting
+    await ev(() => document.querySelector('[data-entity="env.main.dnd"]').click());
+    await page.waitForTimeout(150);
+    const c1 = await count();
+    await ev(() => decklab.notify({ app: 'mail', title: 'Courrier', body: 'Silence.' }, { out: 'main' }));
+    await page.waitForTimeout(250);
+    check('« Ne pas déranger »: no toast, the notice is kept, the module says it', await ev(() => decklab.prefs.dnd && !decklab.scene().entities['toast.main']) && (await count()) === c1 + 1 && /ne pas déranger$/.test((await mod()).name));
+    await ev(() => document.querySelector('[data-entity="env.main.dnd"]').click());
+    await page.waitForTimeout(150);
+    await ev(() => document.querySelector('[data-entity="env.main.clear"]').click());
+    await page.waitForTimeout(250);
+    check('« Tout effacer » empties the centre; the keyboard stays in it', (await count()) === 0 && (await mod()).name === 'Notifications, aucune' && (await mod()).badge === '' && (await focused()) === 'env.main.dnd', String(await focused()));
+    await live('centre vidé');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    // Réglages › Notifications: « Ne pas déranger », the toasts, their duration, a test
+    await ev(() => decklab.openSettings('card.main.module.settings'));
+    await page.waitForTimeout(400);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.notifications"]').click());
+    await page.waitForTimeout(150);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.notifytest"]').click());
+    await page.waitForTimeout(300);
+    check('the Notifications page sends a test notice', await ev(() => !!decklab.scene().entities['toast.main'] && decklab.notices().list.length === 1));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.toasts"]').click());
+    await page.waitForTimeout(150);
+    check('« Afficher les toasts » off takes the toast away and disables its duration', await ev(() => !decklab.prefs.toasts && !decklab.scene().entities['toast.main'] && document.querySelector('[data-entity="panel.main.settings.toastMs"]').disabled));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.toasts"]').click());
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
+    await page.waitForTimeout(200);
+    await ev(() => decklab.setPref('toastMs', 4200));
+  }
+
   // ---- tranche 8g: the shortcut table, its drift and the signed block ----
   {
     await ev(() => document.querySelector('[data-entity="card.main.module.settings"]').click());
@@ -994,9 +1070,11 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
         ['group', () => { const w = pick(Object.keys(decklab.wm.windows).filter(id => decklab.wm.windows[id].ws !== 'stash')); if (w) decklab.wm.focus = w; const k = pick(['g', 'g', '`']); key(k, { altKey: true, shiftKey: r() < 0.3 }); return `${w} Alt+${k}`; }],
         ['resize', () => { const k = pick(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']); key(k, { altKey: true, ctrlKey: true }); return k; }],
         ['appstack', () => { key(' ', { ctrlKey: true }); return 'Ctrl+Space'; }],
+        ['notify', () => { const out = pick(['main', 'side']); decklab.notify({ app: pick(['mail', 'chat', null]), title: 'Fuzz', body: 'pas ' + log.length }, { out }); return out; }],
+        ['centre', () => { decklab.openCentre(pick(['main', 'side'])); return 'centre'; }],
         ['chord', () => { const b = pick(decklab.controls().reg.binds); const code = /^[A-Z]$/.test(b.key) ? 'Key' + b.key : /^\d$/.test(b.key) ? 'Digit' + b.key : { Left: 'ArrowLeft', Right: 'ArrowRight', Up: 'ArrowUp', Down: 'ArrowDown', grave: 'Backquote', Return: 'Enter', BackSpace: 'Backspace', Page_Up: 'PageUp', Page_Down: 'PageDown', comma: 'Comma', period: 'Period', equal: 'Equal', minus: 'Minus' }[b.key] || b.key; if (here() > 8 && b.action.startsWith('launch.')) return 'skip'; key(b.key, { code, altKey: true, ctrlKey: b.mods.includes('CTRL'), shiftKey: b.mods.includes('SHIFT') }); return `${b.action}`; }],
         ['act', () => { const c = pick(Object.values(decklab.scene().entities).filter(e => e.kind === 'card')); if (!c) return 'none'; const a = here() > 8 ? 'stash' : pick(['open', 'new', 'stash', 'stash']); decklab.act(c.id, a); return `${c.id} ${a}`; }],
-        ['pref', () => { const [k, v] = pick([['barReveal', 'hover'], ['barReveal', 'always'], ['barPanels', 'perModule'], ['barPanels', 'envelope'], ['barPanelOpen', 'click'], ['cursorScope', 'all']]); decklab.setPref(k, v); return `${k}=${v}`; }],
+        ['pref', () => { const [k, v] = pick([['barReveal', 'hover'], ['barReveal', 'always'], ['barPanels', 'perModule'], ['barPanels', 'envelope'], ['barPanelOpen', 'click'], ['cursorScope', 'all'], ['dnd', true], ['dnd', false], ['dnd', false]]); decklab.setPref(k, v); return `${k}=${v}`; }],
       ];
       for (let i = 0; i < 400; i++) {
         const [name, fn] = pick(ops);
@@ -1010,7 +1088,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
       // close what the fuzz left open, back to the QA's settings
       for (let i = 0; i < 6; i++) key('Escape');
       await frame();
-      decklab.setPref('barReveal', 'always'); decklab.setPref('barPanels', 'envelope'); decklab.setPref('barPanelOpen', 'click');
+      decklab.setPref('barReveal', 'always'); decklab.setPref('barPanels', 'envelope'); decklab.setPref('barPanelOpen', 'click'); decklab.setPref('dnd', false);
       return { fails, steps: log.length, kinds: [...new Set(log.map(l => l.split(' ')[0]))].join(',') };
     }, +(process.env.QA_FUZZ_SEED || 2026));
     check('400 random user steps keep the scene, the wm, the hand and the focus valid', !res.fails.length, res.fails[0] || `${res.steps} steps: ${res.kinds}`);

@@ -61,15 +61,16 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 #lock .lk{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 #lock .big{font:600 3rem/1.05 var(--sans)}
 #lock button{margin-top:8px;min-height:36px;padding:0 14px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:600 var(--t-s) var(--sans);box-shadow:inset 0 0 0 1px var(--primary);cursor:pointer}
-#notice{position:fixed;left:50%;bottom:32px;translate:-50% 0;z-index:70;padding:10px 16px;border-radius:var(--r-control);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary);font:var(--t-s) var(--sans);color:var(--ink)}
-#notice[hidden]{display:none}
+/* the live region that says a new notification (the toast is its face) */
+#notice{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .envelope .tabs{display:flex;gap:4px;flex:none}
 .envelope .tab{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink-2);font:500 var(--t-s) var(--sans);white-space:nowrap;cursor:pointer}
 .envelope .tab[aria-selected=true]{background:var(--surface-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--primary)}
 .envelope .tab .ti,.envelope .eb .ti{width:18px;height:18px;flex:none}
-.envelope .panel{display:flex;flex-direction:column;gap:2px;min-height:0}
+/* the envelope's tabpanel: its own class (the Réglages' .panel is absolute) */
+.envelope .epanel{display:flex;flex-direction:column;gap:2px;min-height:0}
 .envelope .eb{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer}
 .envelope .eb[aria-pressed=true]{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary)}
 .envelope .tab:hover,.envelope .tab:focus-visible,.envelope .eb:hover,.envelope .eb:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
@@ -208,6 +209,18 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .panel .recnote{margin:0 0 6px;font:var(--t-s) var(--sans);color:var(--primary)}
 .panel .conf.blk{max-width:56ch}
+.toast{position:absolute;pointer-events:auto;box-sizing:border-box;display:flex;gap:10px;align-items:flex-start;max-width:320px;color:var(--ink);font:var(--t-s) var(--sans);cursor:pointer;overflow:hidden}
+.toast .tx,.envelope .nn .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.toast .tx b,.envelope .nn .tx b{font:600 var(--t-s) var(--sans)}
+.toast .tx small,.envelope .nn .tx small{font:var(--t-s) var(--sans);color:var(--ink-2)}
+.ti-app{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:8px;background:var(--app);color:#16162a}
+.ti-app .ti{width:18px;height:18px}
+.envelope .nlist{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.envelope .nn{display:flex;gap:10px;align-items:center;min-width:300px;padding:6px 4px 6px 8px;border-radius:var(--r-control);background:var(--surface-2)}
+.envelope .nn .tx{flex:1}
+.envelope .nn time{font:var(--t-xs) ui-monospace,monospace;color:var(--ink-2)}
+.bar .module{position:relative}
+.bar .badge{position:absolute;right:2px;top:2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--primary);color:var(--on-primary);font:700 10px/16px var(--sans);text-align:center}
 .panel .about{display:flex;gap:12px;align-items:center;margin-bottom:8px}
 .panel .about .ti{width:32px;height:32px}
 .panel .about span{display:flex;flex-direction:column}
@@ -221,7 +234,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <header class="top"><h1>decklabv3</h1><span id="ro" aria-live="off"></span></header>
   <main id="stage"><div id="holder"></div><svg id="holdRing" viewBox="0 0 44 44" aria-hidden="true"><circle class="b" cx="22" cy="22" r="19"/><circle class="p" cx="22" cy="22" r="19" transform="rotate(-90 22 22)"/></svg></main>
   <div id="lock" role="dialog" aria-modal="true" aria-label="Session verrouillée" hidden></div>
-  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <div id="notice" role="status" aria-live="polite"></div>
 </div>
 <script>
 /*__CODE__*/

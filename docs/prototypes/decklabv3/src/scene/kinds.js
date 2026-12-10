@@ -16,6 +16,9 @@ export const KINDS = Object.freeze({
   envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // holds a tablist and its tabpanel
   panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
   appstack: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['deck'] },
+  // a toast: a new notification, out of the Bar's rail for a while; it is no
+  // keyboard surface (the notification centre keeps it, and a live region says it)
+  toast:    { role: null,       region: 'notice',   minTarget: 0,  within: null, attachedTo: ['bar'] },
   window:   { role: null,       region: 'windows',  minTarget: 0,  within: null },
 });
 

@@ -224,7 +224,7 @@ export function createStore(scene = emptyScene()) {
       store.scene = next;
       store.revision++;
       if (changed) store.topologyRevision++;
-      store.log.push({ type: intent.type, cls, topology: changed });
+      store.log.push({ type: intent.type, cls, topology: changed, id: intent.id ?? intent.entity?.id ?? null });
       return { ok: true, cls, topology: changed };
     },
     // The frame of an output, recomputed only after a topology revision.

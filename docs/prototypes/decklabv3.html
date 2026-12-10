@@ -61,15 +61,16 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 #lock .lk{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 #lock .big{font:600 3rem/1.05 var(--sans)}
 #lock button{margin-top:8px;min-height:36px;padding:0 14px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:600 var(--t-s) var(--sans);box-shadow:inset 0 0 0 1px var(--primary);cursor:pointer}
-#notice{position:fixed;left:50%;bottom:32px;translate:-50% 0;z-index:70;padding:10px 16px;border-radius:var(--r-control);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary);font:var(--t-s) var(--sans);color:var(--ink)}
-#notice[hidden]{display:none}
+/* the live region that says a new notification (the toast is its face) */
+#notice{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .envelope .tabs{display:flex;gap:4px;flex:none}
 .envelope .tab{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink-2);font:500 var(--t-s) var(--sans);white-space:nowrap;cursor:pointer}
 .envelope .tab[aria-selected=true]{background:var(--surface-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--primary)}
 .envelope .tab .ti,.envelope .eb .ti{width:18px;height:18px;flex:none}
-.envelope .panel{display:flex;flex-direction:column;gap:2px;min-height:0}
+/* the envelope's tabpanel: its own class (the Réglages' .panel is absolute) */
+.envelope .epanel{display:flex;flex-direction:column;gap:2px;min-height:0}
 .envelope .eb{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer}
 .envelope .eb[aria-pressed=true]{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary)}
 .envelope .tab:hover,.envelope .tab:focus-visible,.envelope .eb:hover,.envelope .eb:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
@@ -208,6 +209,18 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .panel .recnote{margin:0 0 6px;font:var(--t-s) var(--sans);color:var(--primary)}
 .panel .conf.blk{max-width:56ch}
+.toast{position:absolute;pointer-events:auto;box-sizing:border-box;display:flex;gap:10px;align-items:flex-start;max-width:320px;color:var(--ink);font:var(--t-s) var(--sans);cursor:pointer;overflow:hidden}
+.toast .tx,.envelope .nn .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.toast .tx b,.envelope .nn .tx b{font:600 var(--t-s) var(--sans)}
+.toast .tx small,.envelope .nn .tx small{font:var(--t-s) var(--sans);color:var(--ink-2)}
+.ti-app{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:8px;background:var(--app);color:#16162a}
+.ti-app .ti{width:18px;height:18px}
+.envelope .nlist{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.envelope .nn{display:flex;gap:10px;align-items:center;min-width:300px;padding:6px 4px 6px 8px;border-radius:var(--r-control);background:var(--surface-2)}
+.envelope .nn .tx{flex:1}
+.envelope .nn time{font:var(--t-xs) ui-monospace,monospace;color:var(--ink-2)}
+.bar .module{position:relative}
+.bar .badge{position:absolute;right:2px;top:2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--primary);color:var(--on-primary);font:700 10px/16px var(--sans);text-align:center}
 .panel .about{display:flex;gap:12px;align-items:center;margin-bottom:8px}
 .panel .about .ti{width:32px;height:32px}
 .panel .about span{display:flex;flex-direction:column}
@@ -221,10 +234,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <header class="top"><h1>decklabv3</h1><span id="ro" aria-live="off"></span></header>
   <main id="stage"><div id="holder"></div><svg id="holdRing" viewBox="0 0 44 44" aria-hidden="true"><circle class="b" cx="22" cy="22" r="19"/><circle class="p" cx="22" cy="22" r="19" transform="rotate(-90 22 22)"/></svg></main>
   <div id="lock" role="dialog" aria-modal="true" aria-label="Session verrouillée" hidden></div>
-  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <div id="notice" role="status" aria-live="polite"></div>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -246,6 +259,9 @@ const KINDS = Object.freeze({
   envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // holds a tablist and its tabpanel
   panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
   appstack: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['deck'] },
+  // a toast: a new notification, out of the Bar's rail for a while; it is no
+  // keyboard surface (the notification centre keeps it, and a live region says it)
+  toast:    { role: null,       region: 'notice',   minTarget: 0,  within: null, attachedTo: ['bar'] },
   window:   { role: null,       region: 'windows',  minTarget: 0,  within: null },
 });
 
@@ -653,7 +669,7 @@ function createStore(scene = emptyScene()) {
       store.scene = next;
       store.revision++;
       if (changed) store.topologyRevision++;
-      store.log.push({ type: intent.type, cls, topology: changed });
+      store.log.push({ type: intent.type, cls, topology: changed, id: intent.id ?? intent.entity?.id ?? null });
       return { ok: true, cls, topology: changed };
     },
     // The frame of an output, recomputed only after a topology revision.
@@ -2063,6 +2079,25 @@ const EN = {
   ' à droite': ' right',
   ' en haut': ' up',
   ' en bas': ' down',
+  // notifications
+  'Tout effacer': 'Clear all',
+  'Effacer la notification': 'Dismiss the notification',
+  'Les notifications restent dans le centre, sans toast.': 'Notifications stay in the centre, without a toast.',
+  'Afficher les toasts': 'Show toasts',
+  'Durée d’un toast': 'Toast duration',
+  'Le pointeur posé dessus le retient.': 'The pointer resting on it holds it.',
+  'Envoyer une notification d’essai': 'Send a test notification',
+  'Simulé dans le labo': 'Simulated in the lab',
+  'Aussi dans votre hyprland.conf : voir les écarts.': 'Also in your hyprland.conf: see the drift.',
+  'Armée partout': 'Armed everywhere',
+  'Armée sur cet écran': 'Armed on this screen',
+  'Désarmée partout': 'Disarmed everywhere',
+  'Désarmée sur cet écran': 'Disarmed on this screen',
+  'Fenêtre fermée': 'Window closed',
+  'Bienvenue dans le labo.': 'Welcome to the lab.',
+  'Une notification d’essai.': 'A test notification.',
+  ', ne pas déranger': ', do not disturb',
+  'aucune': 'none',
   // accessibility state
   'armée': 'armed', 'propre à cet écran': 'local to this screen', 'rangée': 'stashed',
   'en cours': 'running', 'épinglée': 'pinned', ' dans la pile': ' in the pile',
@@ -2107,7 +2142,7 @@ const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layo
 const appColor = app => (APPS.find(a => a[0] === app) || [, , '#a9a9b3'])[2];
 const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
-const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système']];
+const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système'], ['notifs', 'Notifications']];
 
 function seed(store, wm) {
   const d = intent => { const r = store.dispatch(intent); if (!r.ok) throw new Error(r.errors.join('; ')); };
@@ -2116,7 +2151,7 @@ function seed(store, wm) {
   for (const out of ['main', 'side']) {
     d({ type: 'entity.add', entity: { id: `bar.${out}`, kind: 'bar', output: out, reserves: true, label: 'Bar' } });
     MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i,
-      ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : {}) } }));
+      ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : m === 'notifs' ? { state: { count: 0, dnd: false } } : {}) } }));
     d({ type: 'entity.add', entity: { id: `deck.${out}`, kind: 'deck', output: out, edge: 'bottom', label: 'Deck' } });
   }
   // J10: the common hand shows on every output; a card may also belong to one
@@ -2655,6 +2690,10 @@ function accessibleName(e) {
     if (s.power) parts.push(s.power);
     return tr(parts.join(', '));
   }
+  if (e.kind === 'module' && e.module === 'notifs') {
+    const n = e.state?.count || 0;
+    return tr(`${e.label}, ${n ? `${n} ${n > 1 ? 'notifications' : 'notification'}` : 'aucune'}${e.state?.dnd ? ', ne pas déranger' : ''}`);
+  }
   if (e.kind === 'module' && e.module === 'clock' && e.title) return tr(`${e.label}, ${e.title}`);
   return tr(e.label || e.title || e.id);
 }
@@ -2693,6 +2732,7 @@ __m['render/bar.js'] = (() => {
 const { icon } = __m['icons.js'];
 const { blockContributor } = __m['topology/profile.js'];
 const { getLang } = __m['render/i18n.js'];
+const { appIcon, appColor } = __m['render/seed.js'];
 
 const ENVELOPE_TABS = [
   ['session', 'Session', () => icon('cube')],
@@ -2706,7 +2746,7 @@ const ENVELOPE_PAD = 12;
 const btn = (id, label, ic, extra = '') => `<button type="button" class="eb" data-entity="${id}" tabindex="-1" ${extra}>${ic}<span>${label}</span></button>`;
 
 // The envelope's content: a tablist and the panel of the current tab.
-function envelopeHTML(env, { wm, scene, output, prefs }) {
+function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
   const tabs = prefs.barPanels === 'envelope' ? `<div class="tabs" role="tablist" aria-label="Panneaux de la Bar">${ENVELOPE_TABS.map(([k, label, ic]) =>
     `<button type="button" class="tab" role="tab" tabindex="-1" id="${env.id}.tab.${k}" data-entity="${env.id}.tab.${k}" data-tab="${k}" aria-selected="${env.tab === k}" aria-controls="${env.id}.panel">${ic()}<span>${label}</span></button>`).join('')}</div>` : '';
   const id = s => `${env.id}.${s}`;
@@ -2739,28 +2779,58 @@ function envelopeHTML(env, { wm, scene, output, prefs }) {
     body = sw('wifi', st.wifi ? `Wi-Fi · ${st.wifi}` : 'Wi-Fi', !!st.wifi, icon('wifi')) + sw('bt', 'Bluetooth', st.bt, icon('bluetooth'))
       + `<div class="vol">${icon('volume')}<span class="lbl">Volume</span>${ib('voldown', 'Baisser le volume', icon('minus'))}<span class="val" aria-live="polite">${st.volume} %</span>${ib('volup', 'Monter le volume', icon('plus'))}</div>`;
   } else {
-    body = `<p class="empty">Aucune notification</p>`;
+    // the notification centre: « Ne pas déranger », clear all, the list (newest first)
+    const list = notices?.list || [], loc = getLang() === 'en' ? 'en-GB' : 'fr-FR';
+    body = `<button type="button" class="eb sw" role="switch" aria-checked="${!!prefs.dnd}" data-entity="${id('dnd')}" data-action="notifs.dnd" tabindex="-1">${prefs.dnd ? icon('bell-off') : icon('bell')}<span>Ne pas déranger</span><i aria-hidden="true"></i></button>`
+      + (list.length ? btn(id('clear'), 'Tout effacer', icon('trash'), 'data-action="notifs.clear"') + `<ul class="nlist" aria-label="Notifications">${list.map(n =>
+        `<li class="nn">${noticeMark(n)}<span class="tx" id="${id('n' + n.id)}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}</span><time>${new Date(n.at).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</time>`
+        + `<button type="button" class="eb ib" data-entity="${id('del' + n.id)}" data-action="notifs.del.${n.id}" tabindex="-1" aria-label="Effacer la notification" aria-describedby="${id('n' + n.id)}">${icon('x')}</button></li>`).join('')}</ul>`
+        : `<p class="empty">Aucune notification</p>`);
   }
-  return `${tabs}<div class="panel" role="tabpanel" id="${env.id}.panel" aria-label="${ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''}">${body}</div>`;
+  return `${tabs}<div class="epanel" role="tabpanel" id="${env.id}.panel" aria-label="${ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''}">${body}</div>`;
 }
 
 // The rail side's contributors: the revealed band (depth d over the whole
-// side) and the envelope, which starts in the frame's corner (flush: it meets
-// the next side squarely) and stands `depth` deep.
-function railContributors({ len, d, envelope }) {
+// side), the envelope, which starts in the frame's corner (flush: it meets
+// the next side squarely) and stands `depth` deep, and a toast, a free block
+// toward the other end of the side (TOAST_END from it), after the envelope
+// when the two would meet.
+const TOAST_END = 48, TOAST_GAP = 40;
+function railContributors({ len, d, envelope, toast }) {
   const list = [], flush = { a: d, b: d };
   if (d > 0.01) list.push({ lo: 0, hi: len, H: () => d });
-  let box = null;
+  let box = null, toastBox = null, envB = -Infinity;
   if (envelope) {
     const pad = ENVELOPE_PAD, alongLen = envelope.along + 2 * pad, depth = envelope.across + 2 * pad;
     const b = Math.min(len - 8, alongLen);
     list.push(blockContributor({ a: -40, b, top: d + depth, rc: 10 }));
     flush.a = d + depth;
     box = { a: pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
+    envB = b;
   }
-  return { list, flush, box };
+  if (toast) {
+    const pad = ENVELOPE_PAD, alongLen = toast.along + 2 * pad, depth = toast.across + 2 * pad;
+    let a = len - TOAST_END - alongLen;
+    if (a < envB + TOAST_GAP) a = envB + TOAST_GAP;
+    const b = a + alongLen;
+    // no room on this side: the toast is not drawn (the centre keeps it)
+    if (b <= len - 8) {
+      list.push(blockContributor({ a, b, top: d + depth, rc: 10 }));
+      toastBox = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
+    }
+  }
+  return { list, flush, box, toastBox };
 }
-return { ENVELOPE_TABS, ENVELOPE_PAD, envelopeHTML, railContributors };
+
+// A toast's face: the app's mark (or the notice's icon), its title and body.
+function toastHTML(n) {
+  return `${noticeMark(n)}<span class="tx"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}</span>`;
+}
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const noticeMark = n => `<span class="ti-app" aria-hidden="true" style="--app:${n.app ? appColor(n.app) : 'var(--primary)'}">${(n.icon && NOTICE_ICONS[n.icon]?.()) || (n.app ? appIcon(n.app) : icon('bell'))}</span>`;
+// the icons a notice may name (literal, for the build's icon check)
+const NOTICE_ICONS = { power: () => icon('power'), keyboard: () => icon('keyboard'), cards: () => icon('cards'), 'arrow-down-to-arc': () => icon('arrow-down-to-arc'), bell: () => icon('bell') };
+return { ENVELOPE_TABS, ENVELOPE_PAD, envelopeHTML, TOAST_END, railContributors, toastHTML, NOTICE_ICONS };
 })();
 
 /* ===== render/deck-layout.js ===== */
@@ -3452,7 +3522,11 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
   } else if (page === 'bluetooth') {
     body = row('Bluetooth', sw('status.bt', st.bt, 'state')) + building(page);
   } else if (page === 'notifications') {
-    body = row('Ne pas déranger', sw('status.dnd', st.dnd, 'state')) + building(page);
+    body = row('Ne pas déranger', sw('dnd', prefs.dnd), 'Les notifications restent dans le centre, sans toast.')
+      + row('Afficher les toasts', sw('toasts', prefs.toasts, 'pref', prefs.dnd))
+      + row('Durée d’un toast', rng('toastMs', prefs.toastMs, 2000, 10000, 200, ' ms', 'pref', prefs.dnd || !prefs.toasts), 'Le pointeur posé dessus le retient.')
+      + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifytest" data-notifytest>Envoyer une notification d’essai</button></div>`
+      + building(page);
   } else if (page === 'lang') {
     body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
       + `<p class="note">La région et la disposition du clavier viendront avec le shell.</p>`;
@@ -3600,7 +3674,7 @@ const { negotiate } = __m['topology/negotiate.js'];
 const { accessibleName, accessibleDescription } = __m['a11y/a11y.js'];
 const { icon } = __m['icons.js'];
 const { isHorizontal, toRail } = __m['topology/rail.js'];
-const { envelopeHTML, railContributors, ENVELOPE_PAD } = __m['render/bar.js'];
+const { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD } = __m['render/bar.js'];
 const { deckTargets, deckGeometry, cardAt } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
 const { APPS, appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
@@ -3616,7 +3690,7 @@ const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouv
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null } = {}) {
+function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -3646,6 +3720,13 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     if (desc) node.setAttribute('aria-description', desc); else node.removeAttribute('aria-description');
     node.dataset.entity = e.id; node.dataset.kind = e.kind;
   };
+  // the Notifications module: the bell (crossed out under « Ne pas déranger ») and the count
+  const notifsFace = (n, m) => {
+    const st = m.state || {}, sig = `${st.count || 0}|${!!st.dnd}`;
+    if (n.dataset.sig === sig) return;
+    n.dataset.sig = sig;
+    n.innerHTML = (st.dnd ? icon('bell-off') : icon('bell')) + (st.count ? `<b class="badge" aria-hidden="true">${st.count > 99 ? '99+' : st.count}</b>` : '');
+  };
   const nodes = new Map();
   const nodeFor = (e, parent, tag = 'button') => {
     let n = nodes.get(e.id);
@@ -3663,7 +3744,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       v.topoAt = -1;   // the names and the surfaces are rebuilt, not cached
       for (const [id, n] of nodes) {
         const k = store.scene.entities[id]?.kind;
-        if (k === 'sheet' || k === 'envelope' || k === 'panel' || k === 'appstack') { n.remove(); nodes.delete(id); }
+        if (k === 'sheet' || k === 'envelope' || k === 'panel' || k === 'appstack' || k === 'toast') { n.remove(); nodes.delete(id); }
       }
     }
     if (v.topoAt === store.topologyRevision && v.topo) return v.topo;
@@ -3683,7 +3764,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       for (const m of entitiesOf('module', barE.id)) {
         const n = nodeFor(m, bar);
         n.dataset.module = m.module;
-        if (!n.firstChild && MODULE_ICONS[m.module]) n.innerHTML = MODULE_ICONS[m.module]();
+        if (m.module === 'notifs') notifsFace(n, m);
+        else if (!n.firstChild && MODULE_ICONS[m.module]) n.innerHTML = MODULE_ICONS[m.module]();
       }
     }
     // the cards (their order) and the Deck's side frame
@@ -3724,6 +3806,17 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.setAttribute('aria-label', tr('Panneaux de la Bar'));
       if (n.dataset.tab !== env.tab || n.dataset.panels !== prefs.barPanels) renderEnvelope(env, n);
     }
+    // a toast out of the rail: a new notification's face, measured once; the
+    // live region says it, the face is not read twice
+    const toasts = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'toast');
+    for (const t of toasts) {
+      let n = nodes.get(t.id);
+      if (!n) { n = el('div', 'toast'); surfaces.append(n); nodes.set(t.id, n); }
+      project(n, t);
+      n.setAttribute('aria-hidden', 'true');
+      const N = notices(), notice = N && N.list.find(x => x.id === t.notice);
+      if (notice && n.dataset.nid !== String(notice.id) + getLang()) { n.dataset.nid = String(notice.id) + getLang(); n.innerHTML = tr(toastHTML(notice)); }
+    }
     // a panel out of the Deck (DECK-PANEL-01): the Réglages, a dialog
     const panels = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'panel');
     for (const p of panels) {
@@ -3745,7 +3838,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
-    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, panels, appstacks, barE, w, h, side: deckE?.edge || 'bottom' };
+    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, toasts, panels, appstacks, barE, w, h, side: deckE?.edge || 'bottom' };
     v.topoAt = store.topologyRevision;
     return v.topo;
   }
@@ -3756,7 +3849,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // names and descriptions follow paint transactions too (a state changed)
     if (v.paintAt !== store.revision) {
       v.paintAt = store.revision;
-      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); }
+      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); if (e?.module === 'notifs') notifsFace(n, e); }
       // a panel's page is paint: its size was measured over every page
       // (read from the scene now: the topology's copy predates the change)
       for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
@@ -3809,7 +3902,9 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const env = T.envelopes[0];
     const d = T.fr.reservations.some(r => r.id === T.barE?.id) ? 0 : show * Math.max(0, T.t - (T.Frail.len ? T.fr.insets[T.rail] : 0));
     const horizR = isHorizontal(T.rail);
-    const rc = railContributors({ len: T.Frail.len, d, envelope: env?.size && { along: horizR ? env.size.w : env.size.h, across: horizR ? env.size.h : env.size.w } });
+    const toast = T.toasts[0];
+    const along = s => s && { along: horizR ? s.w : s.h, across: horizR ? s.h : s.w };
+    const rc = railContributors({ len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size) });
     let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
     if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
     const profiles = {};
@@ -3852,7 +3947,12 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const [x0, y0] = toScreen(T.Frail, rc.box.a, rc.box.top), [x1, y1] = toScreen(T.Frail, rc.box.b, rc.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
     } else if (envNode) envNode.style.visibility = 'hidden';
-    v.last = { geo, prof, blocks, railProf, railBox: rc.box, env };
+    const toastNode = toast && nodes.get(toast.id);
+    if (toastNode && rc.toastBox) {
+      const [x0, y0] = toScreen(T.Frail, rc.toastBox.a, rc.toastBox.top), [x1, y1] = toScreen(T.Frail, rc.toastBox.b, rc.toastBox.bottom);
+      Object.assign(toastNode.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
+    } else if (toastNode) toastNode.style.visibility = 'hidden';
+    v.last = { geo, prof, blocks, railProf, railBox: rc.box, toastBox: rc.toastBox, env };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -3912,10 +4012,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     }
     let target;
     if (prefs.barReveal === 'always') target = 1;
-    else if (near || focusIn || (env && prefs.barPanelOpen === 'click')) { v.leaveAt = null; target = 1; }
+    // an envelope opened on purpose (the centre from a toast or a shortcut) is held like a click's
+    else if (near || focusIn || (env && (prefs.barPanelOpen === 'click' || env.held))) { v.leaveAt = null; target = 1; }
     else { v.leaveAt ??= now; target = now - v.leaveAt < prefs.barHideMs ? Math.round(v.barShow) : 0; }
     // a hover-opened envelope closes once the pointer has been away long enough
-    if (env && prefs.barPanelOpen === 'hover' && !near && !focusIn && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
+    if (env && prefs.barPanelOpen === 'hover' && !env.held && !near && !focusIn && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
     // the dwell on a module opens its panel, or switches the envelope to it
     if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
       v.overActed = true;
@@ -3934,7 +4035,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   const openEnvelope = tab => ({ type: 'entity.add', entity: { id: `env.${outputId}`, kind: 'envelope', output: outputId, attachedTo: `bar.${outputId}`, returnTo: `mod.${outputId}.${tab}`, tab, openedAt: store.revision } });
   function renderEnvelope(env, n = nodes.get(env.id)) {
     if (!n) return;
-    n.innerHTML = tr(envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs }));
+    n.innerHTML = tr(envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs, notices: notices() }));
     n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
   }
   // the Réglages: a nav and a page; the page changes, the size does not
@@ -3993,6 +4094,16 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const safe = { w: (horiz ? hole.w - 16 : hole.w * 0.5) - 2 * ENVELOPE_PAD, h: (horiz ? hole.h * 0.6 : hole.h - 16) - 2 * ENVELOPE_PAD };
       const g = negotiate(intrinsic, safe, { mode: 'scroll' });
       out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
+    }
+    for (const ts of T.toasts) {
+      if (ts.size) continue;
+      const n = nodes.get(ts.id);
+      const prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
+      // scrollWidth rounds a fractional width down: one pixel more, or the text wraps
+      const intrinsic = { w: Math.ceil(n.scrollWidth) + 1, h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      out.push({ type: 'entity.set', id: ts.id, patch: { size: intrinsic } });
     }
     for (const p of T.panels) if (!p.size) out.push(measurePanel(p, T));
     // the AppStack: its list is measured at open, and again when the hand
@@ -4120,6 +4231,9 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     if (v.last?.railProf) {
       rows.push({ name: `${outputId}: contour régulier côté Bar`, errors: regularityErrors(v.last.railProf.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
       if (v.last.railBox) cut.push(...containErrors(v.last.railProf.v, v.last.railBox));
+      if (v.last.toastBox) cut.push(...containErrors(v.last.railProf.v, v.last.toastBox));
+      const tn = v.topo?.toasts[0] && nodes.get(v.topo.toasts[0].id);
+      if (tn && v.last.toastBox && (tn.scrollHeight > tn.clientHeight + 1 || tn.scrollWidth > tn.clientWidth + 1)) cut.push(`${tn.dataset.entity}: contenu coupé (${tn.scrollWidth}×${tn.scrollHeight} dans ${tn.clientWidth}×${tn.clientHeight})`);
       const en = v.last.env && nodes.get(v.last.env.id);
       if (en && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
     }
@@ -4273,6 +4387,51 @@ function resizeFloat(f, edges, dx, dy, { minW = 200, minH = 140 } = {}) {
 return { borderAt, edgeCursor, resizeFloat };
 })();
 
+/* ===== notify/notify.js ===== */
+__m['notify/notify.js'] = (() => {
+// The notifications: one list, newest first, kept by the notification
+// centre (the Bar's Notifications panel); a toast is how a new one shows, for
+// a while, unless « Ne pas déranger » is on. Pure.
+
+const MAX_NOTICES = 50;
+const createNotices = () => ({ list: [], seq: 0 });
+
+// A notice: { id, app (an app id or null), title, body, icon (a Tabler name or
+// null: the app's), at (ms) }. The oldest go past MAX_NOTICES.
+function addNotice(N, { app = null, title, body = '', icon = null, at = Date.now() }) {
+  const n = { id: ++N.seq, app, title: String(title), body: String(body), icon, at };
+  N.list.unshift(n);
+  if (N.list.length > MAX_NOTICES) N.list.length = MAX_NOTICES;
+  return n;
+}
+function dismissNotice(N, id) {
+  const i = N.list.findIndex(n => n.id === id);
+  if (i < 0) return false;
+  N.list.splice(i, 1);
+  return true;
+}
+const clearNotices = N => { N.list.length = 0; };
+const noticeById = (N, id) => N.list.find(n => n.id === id) || null;
+// a new notice shows as a toast unless « Ne pas déranger » or the toasts are off
+const toastShows = ({ dnd, toasts }) => !dnd && toasts !== false;
+
+function noticeErrors(N) {
+  const e = [], seen = new Set();
+  if (N.list.length > MAX_NOTICES) e.push(`${N.list.length} notices kept (at most ${MAX_NOTICES})`);
+  let prev = Infinity;
+  for (const n of N.list) {
+    if (seen.has(n.id)) e.push(`notice ${n.id} twice`);
+    seen.add(n.id);
+    if (!(n.id < prev)) e.push(`notice ${n.id} out of order`);
+    prev = n.id;
+    if (!n.title) e.push(`notice ${n.id} has no title`);
+    if (n.id > N.seq) e.push(`notice ${n.id} beyond the sequence`);
+  }
+  return e;
+}
+return { MAX_NOTICES, createNotices, addNotice, dismissNotice, clearNotices, noticeById, toastShows, noticeErrors };
+})();
+
 /* ===== render/main.js ===== */
 __m['render/main.js'] = (() => {
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
@@ -4293,6 +4452,7 @@ const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
 const { DECK } = __m['render/deck-layout.js'];
 const { setLang, getLang, tr } = __m['render/i18n.js'];
+const { createNotices, addNotice, dismissNotice, clearNotices, toastShows, noticeErrors } = __m['notify/notify.js'];
 
 // the lab remembers its language, as it remembers its layout
 const SAVED_LANG = (() => { try { return localStorage.getItem('decklabv3.lang') === 'en' ? 'en' : 'fr'; } catch (e) { return 'fr'; } })();
@@ -4329,7 +4489,7 @@ const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: 
 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
-let locked = false, noticeTimer = 0;
+let locked = false;
 const lockEl = document.getElementById('lock'), noticeEl = document.getElementById('notice');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = defaultContracts();
@@ -4342,6 +4502,8 @@ const prefs = {
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,
   // a window's border resizes it (Hyprland's resize_on_border)
   resizeOnBorder: true,
+  // notifications: « Ne pas déranger » silences the toasts, never the centre
+  dnd: false, toasts: true, toastMs: 4200,
   lang: SAVED_LANG,
 };
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
@@ -4361,10 +4523,11 @@ function saveCtl() { try { localStorage.setItem(CTL_KEY, JSON.stringify({ reg: c
 function syncCtl() { const r = syncBlock(ctl.reg, ctl.conf, wmConfig()); if (r.written) { ctl.conf = r.conf; saveCtl(); } }
 syncCtl();
 const emit = intents => apply(intents);
+const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }) }));
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices }));
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
   for (const v of views) {
@@ -4391,7 +4554,7 @@ function repaintPanels() {
     if (had && document.querySelector(`#holder [data-entity="${CSS.escape(had)}"]`)) focusEntity(had);
   }
 }
-function setPref(k, val) { prefs[k] = val; applyPrefs(); if (k === 'resizeOnBorder') syncCtl(); }
+function setPref(k, val) { prefs[k] = val; applyPrefs(); if (k === 'resizeOnBorder') syncCtl(); if (k === 'dnd' || k === 'toasts') { if (!toastShows(prefs)) dropToasts(); syncNotifs(); } }
 // the language is semantics: every surface is re-rendered and re-measured
 function applyLang(value) {
   const l = value === 'en' ? 'en' : 'fr';
@@ -4400,10 +4563,11 @@ function applyLang(value) {
   try { localStorage.setItem('decklabv3.lang', l); } catch (e) {}
   store.dispatch({ type: 'lang.set', lang: l });
   for (const e of Object.values(store.scene.entities)) {
-    if ((e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel' || e.kind === 'appstack') && e.size)
+    if ((e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel' || e.kind === 'appstack' || e.kind === 'toast') && e.size)
       store.dispatch({ type: 'entity.set', id: e.id, patch: { size: null } });
   }
   for (const v of views) v.langAt = null;
+  noticeEl.textContent = '';
   afterTopology();
   readout();
 }
@@ -4462,18 +4626,68 @@ function setLocked(on) {
   lockEl.querySelector('#unlock').onclick = () => setLocked(false);
   lockEl.querySelector('#unlock').focus();
 }
-function sessionNotice(text) {
-  noticeEl.textContent = text;
-  noticeEl.hidden = false;
-  clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => { noticeEl.hidden = true; }, 1800);
+// ---- notifications: one list (notify.js), the centre in the Bar's envelope,
+// a toast out of the rail of the output the keyboard is on ----
+// A notice's text is the French text: it is translated where it is drawn, so
+// a language change reaches the notices already kept.
+const frName = app => APPS.find(a => a[0] === app)?.[1] || app;
+const toastTimers = {};
+let liveTimer = 0;
+function notify(n, { toast = true, out = kbOut } = {}) {
+  const notice = addNotice(notices, n);
+  syncNotifs();
+  if (toast && toastShows(prefs)) {
+    showToast(out, notice);
+    // one live region says it; the toast's face is not read twice
+    // said once, then emptied (the region is no place to keep text)
+    noticeEl.textContent = tr(notice.body ? `${notice.title} — ${notice.body}` : notice.title);
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { noticeEl.textContent = ''; }, 3000);
+  }
+  return notice;
 }
+function showToast(out, notice) {
+  const id = `toast.${out}`;
+  if (store.scene.entities[id]) apply([{ type: 'entity.set', id, patch: { notice: notice.id, label: notice.title, size: null } }]);
+  else apply([{ type: 'entity.add', entity: { id, kind: 'toast', output: out, attachedTo: `bar.${out}`, notice: notice.id, label: notice.title, openedAt: store.revision } }]);
+  armToast(out);
+}
+// a toast leaves after toastMs; the pointer over it holds it
+function armToast(out, ms = prefs.toastMs) {
+  clearTimeout(toastTimers[out]);
+  toastTimers[out] = setTimeout(() => dropToast(out), ms);
+}
+function dropToast(out) {
+  clearTimeout(toastTimers[out]);
+  if (store.scene.entities[`toast.${out}`]) apply([{ type: 'entity.remove', id: `toast.${out}` }]);
+}
+const dropToasts = () => Object.keys(store.scene.outputs).forEach(dropToast);
+// the list changed: the modules' count (a paint), the centre drawn and measured again
+function syncNotifs() {
+  for (const m of Object.values(store.scene.entities)) {
+    if (m.kind !== 'module' || m.module !== 'notifs') continue;
+    const st = { count: notices.list.length, dnd: !!prefs.dnd };
+    if (m.state?.count !== st.count || m.state?.dnd !== st.dnd) store.dispatch({ type: 'entity.set', id: m.id, patch: { state: st } });
+  }
+  for (const e of Object.values(store.scene.entities)) {
+    if (e.kind !== 'envelope' || e.tab !== 'notifs') continue;
+    viewOf(e.output)?.renderEnvelope(e);
+    apply([{ type: 'entity.set', id: e.id, patch: { size: null } }]);
+  }
+  // a toast whose notice left the list leaves with it
+  for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast' && !notices.list.some(x => x.id === t.notice)) dropToast(t.output);
+}
+document.getElementById('holder').addEventListener('pointerover', ev => { const t = ev.target.closest('.toast'); if (t) clearTimeout(toastTimers[store.scene.entities[t.dataset.entity]?.output]); });
+document.getElementById('holder').addEventListener('pointerout', ev => {
+  const t = ev.target.closest('.toast');
+  if (t && !t.contains(ev.relatedTarget)) { const e = store.scene.entities[t.dataset.entity]; if (e) armToast(e.output, 1500); }
+});
 function sessionAct(k) {
   const env = Object.values(store.scene.entities).find(e => e.kind === 'envelope' && e.output === kbOut);
   if (env) apply([{ type: 'entity.remove', id: env.id }]);
   if (k === 'lock') { setLocked(true); return; }
   const label = { sleep: 'Veille', logout: 'Fermer la session', reboot: 'Redémarrer', off: 'Éteindre' }[k] || k;
-  sessionNotice(tr(`${label} · simulé dans le labo`));
+  notify({ icon: 'power', title: label, body: 'Simulé dans le labo' });
 }
 
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
@@ -4587,6 +4801,8 @@ function onClick(n) {
     return;
   }
   if (e?.kind === 'card') { act(e.id, 'open'); return; }
+  // a toast opens the notification centre on its output
+  if (e?.kind === 'toast') { openCentre(e.output); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
   // a Bar module opens the envelope on its tab (or switches it, or closes it)
   if (e?.kind === 'module') {
@@ -5091,8 +5307,9 @@ document.getElementById('holder').addEventListener('contextmenu', ev => {
 function envelopeAct(envId, n) {
   const env = store.scene.entities[envId], v = viewOf(env.output);
   if (n.dataset.tab) { if (n.dataset.tab !== env.tab) apply([{ type: 'entity.set', id: envId, patch: { tab: n.dataset.tab, size: null } }]); focusEntity(`${envId}.tab.${n.dataset.tab}`); return; }
-  const [group, what] = (n.dataset.action || '').split('.');
+  const [group, what, arg] = (n.dataset.action || '').split('.');
   if (group === 'session') { sessionAct(what); return; }
+  if (group === 'notifs') { centreAct(envId, what, +arg); return; }
   if (group === 'ws') {
     const out = store.scene.outputs[env.output];
     apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: +what } } }]);
@@ -5106,6 +5323,31 @@ function envelopeAct(envId, n) {
   } else return;
   v.renderEnvelope(store.scene.entities[envId]);
   focusEntity(n.dataset.entity);
+}
+
+// the notification centre: the envelope on its Notifications tab
+function openCentre(out) {
+  dropToast(out);
+  const env = store.scene.entities[`env.${out}`];
+  if (!env) { const add = viewOf(out).openEnvelope('notifs'); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
+  else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null } }]);
+  return `env.${out}`;
+}
+function centreAct(envId, what, id) {
+  const ids = () => [...document.querySelectorAll(`#holder [data-entity^="${CSS.escape(envId)}.del"]`)].map(n => n.dataset.entity);
+  let back = `${envId}.${what}`;
+  if (what === 'dnd') setPref('dnd', !prefs.dnd);
+  else if (what === 'clear') { clearNotices(notices); syncNotifs(); back = `${envId}.dnd`; }
+  else if (what === 'del') {
+    const list = ids(), i = list.indexOf(`${envId}.del${id}`);
+    dismissNotice(notices, id);
+    syncNotifs();
+    const left = ids();
+    back = left[Math.min(Math.max(i, 0), left.length - 1)] || `${envId}.dnd`;
+  }
+  const env = store.scene.entities[envId];
+  if (env) viewOf(env.output).renderEnvelope(env);
+  focusEntity(back);
 }
 
 // ---- the AppStack: the apps not in this Deck's hand ----
@@ -5124,6 +5366,7 @@ function appstackAct(id, n) {
   const app = n.dataset.arm || n.dataset.armlocal;
   if (!app) return;
   apply([{ type: 'hand.arm', app, label: appName(app), scope: n.dataset.arm ? 'common' : 'local', output: a.output }]);
+  notify({ app, title: frName(app), body: n.dataset.arm ? 'Armée partout' : 'Armée sur cet écran' });
   // the row left the list: the stack keeps a focusable control
   focusEntity(`${id}.close`);
 }
@@ -5156,6 +5399,7 @@ function panelAct(n) {
   }
   if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined) return;
   if (n.dataset.ctl) { ctlAct(pid, n); return; }
+  if (n.dataset.notifytest !== undefined) { notify({ app: 'mail', title: 'Courrier', body: 'Une notification d’essai.' }); focusEntity(n.dataset.entity); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
   setting(p, n.dataset, val);
@@ -5218,7 +5462,7 @@ function act(hostId, action) {
   // a card armed in this same tick has no node yet: project the scene first
   v.topology();
   if (host.kind === 'card') {
-    if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); return; }
+    if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); notify({ app: host.app, title: frName(host.app), body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' }); return; }
     const mine = Object.values(wm.windows).filter(w => w.app === host.app && w.ws === ws);
     if (action === 'pin') { store.dispatch({ type: 'entity.set', id: host.id, patch: { state: { ...(host.state || {}), pinned: !host.state?.pinned } } }); return; }
     if (action === 'stash') {
@@ -5316,7 +5560,15 @@ const LAB = {
     focusEntity(`${id}.nav.${lastPage}`);
     return true;
   },
-  'wm.killactive': onWin((id, out, A) => closeWindow(wm, id, A)),
+  'notifications.toggle': () => {
+    const env = store.scene.entities[`env.${kbOut}`];
+    if (env && env.tab === 'notifs') { apply([{ type: 'entity.remove', id: env.id }]); focusEntity(`mod.${kbOut}.notifs`); return true; }
+    openCentre(kbOut);
+    focusEntity(`env.${kbOut}.dnd`);
+    return true;
+  },
+  'notifications.dnd': () => { setPref('dnd', !prefs.dnd); return true; },
+  'wm.killactive': onWin((id, out, A) => { const app = wm.windows[id].app; closeWindow(wm, id, A); notify({ app, title: frName(app), body: 'Fenêtre fermée' }); }),
   'wm.togglefloating': onWin((id, out, A) => toggleFloating(wm, id, A)),
   'wm.pin': onWin(id => togglePin(wm, id)),
   'wm.center': onWin((id, out, A) => centerWindow(wm, id, A)),
@@ -5426,7 +5678,7 @@ function recordKey(ev) {
   if (b) Object.assign(b, { mods: ch.mods, key: ch.key });
   else reg.binds.push({ mods: ch.mods, key: ch.key, action: rec.action, origin: 'owned' });
   syncCtl();
-  if (taken.length) sessionNotice(tr(`${chordLabel(ch.mods, ch.key)} est aussi dans votre hyprland.conf : voir les écarts.`));
+  if (taken.length) notify({ icon: 'keyboard', title: chordLabel(ch.mods, ch.key), body: 'Aussi dans votre hyprland.conf : voir les écarts.' });
   done();
 }
 
@@ -5458,7 +5710,7 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  modelChecks, controls: () => ctl, ctlSync: syncCtl,
+  modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
@@ -5475,9 +5727,21 @@ function modelChecks() {
     { name: 'aucune transaction mal classée', errors: store.violations.map(x => `${x.type} déclaré ${x.cls}`) },
     { name: 'wm cohérent', errors: checkInvariants(wm, localArea('main')) },
     { name: 'main commune et cartes locales (J10)', errors: handErrors(store.scene) },
+    { name: 'notifications cohérentes', errors: notifErrors() },
     { name: 'table des raccourcis cohérente', errors: [...registryErrors(ctl.reg), ...(readBlock(ctl.conf).found ? [] : ['the block is gone'])] },
     { name: 'le focus est quelque part de réel', errors: lost },
   ];
+}
+
+function notifErrors() {
+  const e = noticeErrors(notices);
+  for (const t of Object.values(store.scene.entities).filter(x => x.kind === 'toast')) {
+    if (!notices.list.some(n => n.id === t.notice)) e.push(`${t.id}: its notice is gone`);
+    if (!toastShows(prefs)) e.push(`${t.id}: out under « Ne pas déranger »`);
+  }
+  for (const m of Object.values(store.scene.entities).filter(x => x.kind === 'module' && x.module === 'notifs'))
+    if (m.state?.count !== notices.list.length) e.push(`${m.id}: count ${m.state?.count}, list ${notices.list.length}`);
+  return e;
 }
 
 // the layout is saved when it changes, so a reload finds it (the v2's memory)
@@ -5495,6 +5759,7 @@ addEventListener('beforeunload', saveLayout);
 // build every view before the first measure: the clock's size must be known
 // at load, not discovered a second later
 applyPrefs();
+notify({ app: 'chat', title: '#gnosix', body: 'Bienvenue dans le labo.' }, { toast: false });
 fit();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(loop);
