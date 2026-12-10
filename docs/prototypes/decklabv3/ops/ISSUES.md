@@ -15,7 +15,7 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-003** | I3 | AppStack, Contrôles et Réglages ne se ferment pas sur un clic sur le bureau | bogue | OBSERVÉ | OBSERVÉ | 8i | done (8i) |
 | **DL-004** | I4 | Retirer le trait séparateur entre les jetons et les cartes d'application | refonte | OBSERVÉ | ABSENT | 8l | done (8l) |
 | **DL-005** | I5 | Revoir l'habillage de simulation ; une seule sortie par défaut | refonte | OBSERVÉ | OBSERVÉ | 8k | open |
-| **DL-006** | I6 | Refonte des composants : boutons, bordures, puces, interrupteurs, glissières | refonte | OBSERVÉ | OBSERVÉ | 8r | open |
+| **DL-006** | I6 | Refonte des composants : boutons, bordures, puces, interrupteurs, glissières | refonte | OBSERVÉ | OBSERVÉ | 8r | done (8r) |
 | **DL-007** | I7 | Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar | manque | OBSERVÉ | OBSERVÉ | 8j | done (8j) |
 | **DL-008** | I8 | Le retuilage doit se voir avant que la carte touche le sol | bogue | OBSERVÉ | OBSERVÉ | 8m | done (8m) |
 | **DL-009** | — | Textes « Attend : » périmés dans les Réglages | dette | ABSENT | OBSERVÉ | 8t | open |
@@ -107,7 +107,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-006 — Refonte des composants : boutons, bordures, puces, interrupteurs, glissières
 
-**Signalement :** I6. **Type :** refonte. **Statut :** open. **Tranche :** 8r. **Issue :** #50.
+**Signalement :** I6. **Type :** refonte. **Statut :** done (8r, revue visuelle acceptée le 2026-12-10). **Tranche :** 8r. **Issue :** #50.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -119,7 +119,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Une direction visuelle choisie ; les composants ne tirent que des jetons ; les paires de contraste, les cibles 24/32 px et la cohérence des rayons sont mesurées ; aucune transition CSS.
 
-**Implémentation 8r (2026-12-10, QUALIFIÉE par les tests locaux).** La langue générale « Matière et congé » creuse le segmenté et l'interrupteur, relève le bouton primaire, façonne les puces en grains et remplace le contour de focus par un congé lumineux. Fenêtres, Mouvements et Contrôles prennent la voix Instrument. Anthracite + Orange Signal ; rayons 6/6/20 px ; toutes les couleurs et courbures fixes passent par `tokens.js`. Mesures : 149 tests Node, 920/920, 919/919, 920/920 ; polices résolues dans Chromium ; `check_ops` vert. **Revue humaine de perception** sur les captures `85-controls.png` et `84-rule-calc.png` encore attendue avant fermeture.
+**Implémentation 8r (2026-12-10, QUALIFIÉE et revue visuellement acceptée par l'opérateur).** La langue générale « Matière et congé » creuse le segmenté et l'interrupteur, relève le bouton primaire, façonne les puces en grains et remplace le contour de focus par un congé lumineux. Fenêtres, Mouvements et Contrôles prennent la voix Instrument. Anthracite + Orange Signal ; rayons 6/6/20 px ; toutes les couleurs et courbures fixes passent par `tokens.js`. Mesures : 149 tests Node, 920/920, 919/919, 920/920 ; polices résolues dans Chromium ; `check_ops` vert. Captures revues : `85-controls.png` et `84-rule-calc.png`.
 
 ### DL-007 — Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar
 

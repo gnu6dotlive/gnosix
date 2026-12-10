@@ -136,7 +136,7 @@
     "cause_text": "Interrupteur 34×20 à pastille, segmenté à fond plein et sélection pilule, bouton primaire plein, glissière native `accent-color` : une grammaire proche de Material 3. caelestia ajoute StateLayer, radiusMorph et Material Symbols. gnosix.ds demande Anthracite/Shell White + Orange/Vert/Bleu, Space Grotesk, une seule autorité de courbure, pas de trait de shell indépendant.",
     "acceptance": "Une direction visuelle choisie ; les composants ne tirent que des jetons ; les paires de contraste, les cibles 24/32 px et la cohérence des rayons sont mesurées ; aucune transition CSS.",
     "tranche": "8r",
-    "status": "open",
+    "status": "done",
     "github": 50
   },
   {

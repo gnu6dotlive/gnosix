@@ -1,6 +1,6 @@
 # decklabv3 — STATUS
 
-**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** checkpoint local 8r, en revue (non poussé). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** checkpoint local 8r, revue visuelle acceptée (non poussé). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
 **Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
 **Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
 
@@ -25,7 +25,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après la refonte des c
 - **Le Deck** : main commune et cartes locales, traversées de cartes et de fenêtres, cache, fiche,
   J10 (`CAP-03`, `CAP-05`, `CAP-06`, `CAP-07`).
 - **Les modules (8j)** : déplacement et réordonnancement Deck↔Bar ; place gardée par sortie et restaurable depuis Réglages › Deck (`CAP-10`).
-- **Les composants (8r, en revue visuelle)** : « Matière et congé » dans les Réglages ; « Instrument » sur Fenêtres, Mouvements et Contrôles ; jetons Anthracite/Orange Signal, contrastes mesurés, focus creusé et cibles 32 px. Le code et la QA sont verts ; la revue de perception sur captures reste à ratifier avant la clôture de `DL-006`.
+- **Les composants (8r, accepté)** : « Matière et congé » dans les Réglages ; « Instrument » sur Fenêtres, Mouvements et Contrôles ; jetons Anthracite/Orange Signal, contrastes mesurés, focus creusé et cibles 32 px. Le code, la QA et la revue de perception sur captures sont validés ; `DL-006` est terminé dans le registre local.
 - **La Bar** : révélation au survol, enveloppe, panneaux par module, notifications, toast
   (`CAP-11`, `CAP-12`, `CAP-20`).
 - **Les Réglages** : 5 catégories, 23 pages, contrôles sémantiques, pages qui agissent ou qui disent
@@ -47,7 +47,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après la refonte des c
 | ~~Pas de fermeture au clic extérieur~~ fermé en 8i | `DL-003` | v2 seulement (gelée) |
 | ~~Trait séparateur dans le Deck~~ v3 : espace ou sillon (8l) | `DL-004` | v2 seulement (gelée) |
 | Habillage de simulation (8s) ; une seule sortie par défaut : faite en 8k | `DL-005` | v2 et v3 |
-| Refonte des composants (8r, revue de perception en attente) | `DL-006` | v2 et v3 |
+| ~~Refonte des composants~~ acceptée en 8r | `DL-006` | v2 seulement (gelée) |
 | ~~Modules entre Deck et Bar~~ faits en 8j : deux types, conversion, sans anneau | `DL-007` | v2 seulement (gelée) |
 | ~~Retuilage après le lancer~~ fermé en 8m : motion de 140 ms finie avant l'atterrissage | `DL-008` | v2 seulement (gelée) |
 | Textes d'attente : corrigés en 8l ; le contrôle automatique reste pour 8t | `DL-009` | v3 |

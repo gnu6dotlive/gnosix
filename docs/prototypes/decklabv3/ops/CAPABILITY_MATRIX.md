@@ -53,13 +53,8 @@ production : c'est un contrat borné, exercé ici.
 
 ## Les cinq écarts qui comptent
 
-1. **Le focus et la fermeture** (`DL-002`, `DL-003`) : c'est le seul défaut qui rend le labo
-   désagréable au quotidien, et il contredit le shell sur le clic extérieur.
-2. **Les modules Deck↔Bar** (`DL-007`) : le modèle de la scène ne permet pas encore ce que l'opérateur
-   décrit ; c'est une tranche de conception, pas un correctif.
-3. **Les composants** (`DL-006`) : 8r remplace la grammaire Material 3 / caelestia dans le labo ;
-   le code est qualifié, la revue de perception reste à ratifier.
-4. **Le défaut « une sortie »** (`DL-005`) : il touche la graine, la QA et la page Affichage ; il est
-   petit mais traverse tout.
-5. **La confusion v2/v3** (`DL-015`, `DL-019`) : elle a déjà coûté des captures et des remarques sur le
-   mauvais labo ; elle se règle par une décision d'opérateur, pas par du code.
+1. **L'habillage de simulation** (`DL-005`) : le nombre de sorties est corrigé, le choix d'habillage reste ouvert.
+2. **AppStack** (`DL-010`) : recherche, catégories et modes de la v2 ne sont pas encore simulés.
+3. **Contrôles** (`DL-011`) : macros, commandes et recherche manquent encore.
+4. **Notifications** (`DL-012`) : règles par application, actions et groupement restent à faire.
+5. **La revue visuelle automatisée** (`DL-018`) : pas de comparaison d'images ni d'instantané d'arbre d'accessibilité.
