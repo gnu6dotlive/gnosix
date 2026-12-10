@@ -4,13 +4,18 @@
 import { KINDS } from '../scene/kinds.js';
 import { layoutWorkspace } from '../wm/wm.js';
 import { holePoints, materialPath, holeOutline, sideFrame, toScreen, toSide, screenRotation } from '../topology/material.js';
-import { sideProfile, cardsContributor, regularityErrors, marginErrors } from '../topology/profile.js';
+import { sideProfile, cardsContributor, blockContributor, regularityErrors, marginErrors, containErrors } from '../topology/profile.js';
+import { negotiate } from '../topology/negotiate.js';
+import { accessibleName, accessibleDescription } from '../a11y/a11y.js';
+import { icon } from '../icons.js';
 import { isHorizontal } from '../topology/rail.js';
 import { deckTargets, deckGeometry, cardAt } from './deck-layout.js';
 import { approach } from './ease.js';
 import { appColor, appName, appIcon, MODULE_ICONS } from './seed.js';
 
-export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18 };
+export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10 };
+// A card's sheet: its actions (the labels are the menu items' names).
+export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouvelle fenêtre', () => icon('plus')], ['pin', 'Épingler au Deck', () => icon('pin')], ['stash', 'Ranger dans la cache', () => icon('archive')]];
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
@@ -22,8 +27,8 @@ export function createView(store, wm, outputId, host) {
   const mat = document.createElementNS(NS, 'path'); mat.setAttribute('fill-rule', 'evenodd'); mat.setAttribute('class', 'mat');
   const edge = document.createElementNS(NS, 'path'); edge.setAttribute('class', 'edge');
   svg.append(mat, edge);
-  const bar = el('div', 'bar'), deck = el('div', 'deck');
-  root.append(wins, svg, bar, deck);
+  const bar = el('div', 'bar'), deck = el('div', 'deck'), surfaces = el('div', 'surfaces');
+  root.append(wins, svg, bar, deck, surfaces);
   host.append(root);
   v.root = root;
 
@@ -34,7 +39,9 @@ export function createView(store, wm, outputId, host) {
   const project = (node, e) => {
     const k = KINDS[e.kind];
     if (k.role) node.setAttribute('role', k.role); else node.removeAttribute('role');
-    node.setAttribute('aria-label', e.label || e.title || e.id);
+    node.setAttribute('aria-label', accessibleName(e));
+    const desc = accessibleDescription(e);
+    if (desc) node.setAttribute('aria-description', desc); else node.removeAttribute('aria-description');
     node.dataset.entity = e.id; node.dataset.kind = e.kind;
   };
   const nodes = new Map();
@@ -80,10 +87,22 @@ export function createView(store, wm, outputId, host) {
       nm.style.display = '';
       n.dataset.nameW = Math.ceil(nm.scrollWidth) + 8;
     }
+    // the sheets: a menu of items, measured once when it opens (its size is a
+    // topology input: the shape grows around it)
+    const sheets = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'sheet');
+    for (const sh of sheets) {
+      let n = nodes.get(sh.id);
+      if (!n) {
+        n = el('div', 'sheet'); surfaces.append(n); nodes.set(sh.id, n);
+        n.innerHTML = SHEET_ITEMS.map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic()}<span>${label}</span></button>`).join('');
+      }
+      project(n, sh);
+      n.setAttribute('aria-label', `Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`);
+    }
     for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
-    v.topo = { out, fr, R, F, cards, w, h, side: deckE?.edge || 'bottom' };
+    v.topo = { out, fr, R, F, cards, sheets, w, h, side: deckE?.edge || 'bottom' };
     v.topoAt = store.topologyRevision;
     return v.topo;
   }
@@ -93,6 +112,7 @@ export function createView(store, wm, outputId, host) {
     const T = topology();
     const ids = T.cards.map(c => c.id);
     const targets = deckTargets(ids.length, T.F.len, v.hover);
+    v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
       const cur = v.states.get(id) || { ...targets[i] };
       const nxt = { s: approach(cur.s, targets[i].s, dt, 70, reduced), rot: approach(cur.rot, targets[i].rot, dt, 90, reduced), lift: approach(cur.lift, targets[i].lift, dt, 70, reduced) };
@@ -101,7 +121,18 @@ export function createView(store, wm, outputId, host) {
     });
     const geo = deckGeometry(states, T.F.len);
     const t0 = performance.now();
-    const prof = sideProfile([cardsContributor(geo, SHAPE.margin)], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
+    // a sheet stands on the Deck above its card: its content box, then its block
+    const blocks = [];
+    for (const sh of T.sheets) {
+      const i = ids.indexOf(sh.attachedTo), c = geo[i];
+      if (!c || !sh.size) continue;
+      const pad = SHAPE.sheetPad, w = sh.size.w + 2 * pad;
+      const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, c.u - w / 2)), b = a + w;
+      const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
+      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + sh.size.h };
+      blocks.push({ sh, a, b, top: box.top + pad, box });
+    }
+    const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     const pts = holePoints(T.R, SHAPE.holeRadius, prof ? { [T.side]: prof } : {});
     v.profileMs.push(performance.now() - t0); if (v.profileMs.length > 120) v.profileMs.shift();
     mat.setAttribute('d', materialPath(T.w, T.h, pts));
@@ -114,7 +145,12 @@ export function createView(store, wm, outputId, host) {
       n.style.borderRadius = c.r + 'px';
       n.querySelector('.nm').style.display = 2 * c.a >= +n.dataset.nameW ? '' : 'none';
     });
-    v.last = { geo, prof };
+    for (const k of blocks) {
+      const n = nodes.get(k.sh.id);
+      const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
+      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
+    }
+    v.last = { geo, prof, blocks };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -131,6 +167,29 @@ export function createView(store, wm, outputId, host) {
       Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
     }
     for (const n of [...wins.children]) if (!seen.has(n.dataset.win)) n.remove();
+  }
+
+  // measure a sheet's content once it is in the page, and negotiate its size
+  // inside the safe region (columns, then scroll; never clipped)
+  function measure() {
+    const T = topology(), out = [];
+    for (const sh of T.sheets) {
+      if (sh.size) continue;
+      const n = nodes.get(sh.id);
+      const prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', columnCount: 1 });
+      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      const safe = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.sheetPad, h: (T.R.y1 - T.R.y0) * 0.6 };
+      const g = negotiate(intrinsic, safe);
+      out.push({ type: 'entity.set', id: sh.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode, columns: g.columns } });
+    }
+    return out;
+  }
+  function items() {
+    const m = {};
+    for (const sh of topology().sheets) m[sh.id] = SHEET_ITEMS.map(([k]) => `${sh.id}.${k}`);
+    return m;
   }
 
   // pointer → the side's frame → the hover wave (local state: a motion)
@@ -159,8 +218,16 @@ export function createView(store, wm, outputId, host) {
       const need = KINDS[store.scene.entities[id]?.kind]?.minTarget || 0;
       if (need && (n.offsetWidth < need || n.offsetHeight < need)) small.push(`${id}: ${n.offsetWidth}×${n.offsetHeight} < ${need}`);
     }
+    for (const n of surfaces.querySelectorAll('[role=menuitem]')) if (n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
     rows.push({ name: `${outputId}: cibles à leur taille minimale`, errors: small });
+    const cut = [];
+    for (const k of v.last?.blocks || []) {
+      cut.push(...containErrors(v.last.prof.v, { a: k.box.a, b: k.box.b, top: k.box.top }));
+      const n = nodes.get(k.sh.id);
+      if (n && k.sh.fit !== 'scroll' && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)) cut.push(`${k.sh.id}: contenu coupé (${n.scrollWidth}×${n.scrollHeight} dans ${n.clientWidth}×${n.clientHeight})`);
+    }
+    rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
   }
-  return Object.assign(v, { frame, topology, checks });
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes });
 }

@@ -8,11 +8,8 @@
 /* decklabv3 — the scene engine projected. Tokens are the single grammar (decision D4):
    radii r-card / r-control / r-surface, text 11 / 12.5 / 14 / 16, one selection style.
    No CSS transitions (decision D5): every movement goes through the motion code. */
-:root{color-scheme:dark;
-  --bg:#0b0b0e;--surface:#131317;--surface-2:#1c1c22;--line:rgba(255,255,255,.08);
-  --ink:#e5e1e7;--ink-2:#bdb9c6;--primary:#c2c1ff;--tertiary:#f5b2e0;--ivory:#f3efe4;
-  --r-card:5px;--r-control:8px;--r-surface:18px;
-  --t-xs:11px;--t-s:12.5px;--t-m:14px;--t-l:16px;
+:root{color-scheme:dark;--line:rgba(255,255,255,.08);
+  /* colours, radii and the text scale are set from src/render/tokens.js */
   --sans:"Space Grotesk","Noto Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--t-m)/1.45 var(--sans)}
@@ -27,9 +24,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .material .mat{fill:var(--surface);fill-opacity:.94}
 .material .edge{fill:none;stroke:rgba(255,255,255,.10);stroke-width:1}
 .wins{position:absolute;inset:0}
-.win{position:absolute;border-radius:10px;background:#1a1a20;border:2px solid #3a3942;overflow:hidden}
+.win{position:absolute;border-radius:10px;background:var(--win);border:2px solid #3a3942;overflow:hidden}
 .win.active{border-color:var(--primary)}
-.win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#202027;font-size:var(--t-s);color:var(--ink-2)}
+.win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);font-size:var(--t-s);color:var(--ink-2)}
 .win .dot{width:10px;height:10px;border-radius:50%;background:var(--app)}
 .bar{position:absolute;display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:10px 0}
 .bar .module{min-width:40px;min-height:40px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:500 var(--t-s) var(--sans);padding:0 6px;cursor:pointer}
@@ -41,7 +38,12 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .deck .card .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
 .deck .card .pip .ti{width:70%;height:70%}
-.deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:#3b3830;white-space:nowrap}
+.deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
+.surfaces{position:absolute;inset:0;pointer-events:none}
+.sheet{position:absolute;pointer-events:auto;column-gap:12px}
+.sheet .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
+.sheet .mi .ti{width:18px;height:18px;flex:none}
+.sheet .mi:hover,.sheet .mi:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
 </style>
 </head>
 <body>
@@ -50,7 +52,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <main id="stage"><div id="holder"></div></main>
 </div>
 <script>
-globalThis.__ICONS = {"app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18"};
+globalThis.__ICONS = {"app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -1422,7 +1424,8 @@ function seed(store, wm) {
   d({ type: 'output.add', output: { id: 'side', desc: 'Moniteur portrait', rect: { x: 1968, y: -420, w: 1080, h: 1920 }, rail: 'right', ws: 2 } });
   for (const out of ['main', 'side']) {
     d({ type: 'entity.add', entity: { id: `bar.${out}`, kind: 'bar', output: out, reserves: true, label: 'Bar' } });
-    MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i } }));
+    MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i,
+      ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : {}) } }));
     d({ type: 'entity.add', entity: { id: `deck.${out}`, kind: 'deck', output: out, edge: 'bottom', label: 'Deck' } });
   }
   const hands = { main: ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings'], side: ['chat', 'music', 'terminal'] };
@@ -1678,7 +1681,7 @@ __m['topology/profile.js'] = (() => {
 // A regular profile is one both operations leave unchanged: that is the check.
 // Nothing is placed "by hand" between two tiers any more.
 
-const { inflatedTop, inflatedSpan } = __m['topology/material.js'];
+const { inflatedTop, inflatedSpan, cardDistance } = __m['topology/material.js'];
 
 // A profile sampled over [u0, u0 + step * (n - 1)]; outside it, v = 0 (the frame).
 // Each sample is the highest value over its cell (five probes), so a steep or
@@ -1803,7 +1806,12 @@ function marginErrors(p, cards, m, eps = 0.75) {
     for (let u = a; u <= b; u += p.step / 2) {
       const need = inflatedTop(card, m, u);
       const slope = Math.abs(inflatedTop(card, m, u + p.step) - inflatedTop(card, m, u - p.step));
-      if (need > -Infinity && valueAt(p, u) < need - eps - (Number.isFinite(slope) ? slope : 0)) { errors.push(`margin broken over a card at u=${u.toFixed(1)}`); break; }
+      if (!(need > -Infinity) || valueAt(p, u) >= need - eps - (Number.isFinite(slope) ? slope : 0)) continue;
+      // at the very ends of a card its flank is vertical: there the margin is
+      // the true distance from the contour to the card, not a vertical gap
+      if (Math.min(u - a, b - u) < p.step && cardDistance(card, u, valueAt(p, u)) >= m - eps) continue;
+      errors.push(`margin broken over a card at u=${u.toFixed(1)}`);
+      break;
     }
   }
   return errors;
@@ -1817,6 +1825,155 @@ function containErrors(p, box, pad = 0, eps = 0.75) {
   return [];
 }
 return { sample, valueAt, dilate, erode, close, open, regularize, sideProfile, cardsContributor, blockContributor, regularityErrors, marginErrors, containErrors };
+})();
+
+/* ===== topology/negotiate.js ===== */
+__m['topology/negotiate.js'] = (() => {
+// Space negotiation for a surface (review v3 · 02, priority 1; decision D3).
+// The renderer measures the content's intrinsic size; the topology grants a
+// size inside the output's safe region. Content is never clipped: when one
+// column is too tall it flows into columns, and only when columns cannot fit
+// either does the surface scroll. The mode is a per-surface setting.
+
+function negotiate(intrinsic, safe, { mode = 'columns', gap = 12, minColumn = 0 } = {}) {
+  const w = Math.max(intrinsic.w, minColumn), h = intrinsic.h;
+  if (w <= safe.w && h <= safe.h) return { w, h, mode: 'fit', columns: 1 };
+  if (mode === 'columns' && w <= safe.w) {
+    for (let n = 2; n * w + (n - 1) * gap <= safe.w; n++) {
+      if (Math.ceil(h / n) <= safe.h) return { w: n * w + (n - 1) * gap, h: Math.ceil(h / n), mode: 'columns', columns: n };
+    }
+  }
+  return { w: Math.min(w, safe.w), h: Math.min(h, safe.h), mode: 'scroll', columns: 1, overflow: { x: w > safe.w, y: h > safe.h } };
+}
+return { negotiate };
+})();
+
+/* ===== a11y/a11y.js ===== */
+__m['a11y/a11y.js'] = (() => {
+// Accessibility from the model (review v3 · 03): one keyboard order, from the
+// topology; Escape on a stack of surfaces per output; names composed from the
+// entity's state; contrast measured on the design tokens. Pure: the view only
+// applies what this returns.
+
+const { KINDS } = __m['scene/kinds.js'];
+const { isHorizontal } = __m['topology/rail.js'];
+
+// Regions in Tab order: the open surface first (it is where the action is),
+// then the Bar, the Deck, the windows. Within a region the arrows move.
+const REGION_ORDER = ['surface', 'bar', 'deck', 'windows'];
+const SURFACE_KINDS = Object.keys(KINDS).filter(k => KINDS[k].region === 'surface');
+
+const sorted = list => list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+
+// The surfaces open on an output, bottom to top (the order they opened in).
+function surfaceStack(scene, output) {
+  return Object.values(scene.entities)
+    .filter(e => e.output === output && SURFACE_KINDS.includes(e.kind))
+    .sort((a, b) => (a.openedAt ?? 0) - (b.openedAt ?? 0) || a.id.localeCompare(b.id));
+}
+
+// The focusable items of each region of an output, and the axis its arrows use.
+function regions(scene, output, { items = {} } = {}) {
+  const out = scene.outputs[output];
+  const ents = Object.values(scene.entities).filter(e => e.output === output);
+  const bar = ents.find(e => e.kind === 'bar'), deck = ents.find(e => e.kind === 'deck');
+  const top = surfaceStack(scene, output).at(-1);
+  const list = {
+    surface: top ? (items[top.id] || []) : [],
+    bar: bar ? sorted(ents.filter(e => e.within === bar.id)).map(e => e.id) : [],
+    deck: deck ? sorted(ents.filter(e => e.within === deck.id)).map(e => e.id) : [],
+    windows: items.windows || [],
+  };
+  const axis = {
+    surface: 'vertical',
+    bar: out && isHorizontal(out.rail) ? 'horizontal' : 'vertical',
+    deck: deck && (deck.edge === 'left' || deck.edge === 'right') ? 'vertical' : 'horizontal',
+    windows: 'both',
+  };
+  return REGION_ORDER.filter(r => list[r].length).map(r => ({ region: r, items: list[r], axis: axis[r], owner: r === 'surface' ? top.id : null }));
+}
+
+const KEYS = {
+  vertical: { ArrowDown: 1, ArrowUp: -1 },
+  horizontal: { ArrowRight: 1, ArrowLeft: -1 },
+  both: { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 },
+};
+
+// One key on the keyboard model. state: { region, index, memory: { region: index } }.
+// Returns { state, focus (entity id or null), intents (to dispatch) }.
+function key(scene, output, state, k, opts = {}) {
+  const regs = regions(scene, output, opts);
+  const memory = { ...(state.memory || {}) };
+  let ri = regs.findIndex(r => r.region === state.region);
+  const res = (region, index, intents = []) => {
+    const r = regs.find(x => x.region === region);
+    if (!r) return { state: { region: null, index: 0, memory }, focus: null, intents };
+    const i = Math.max(0, Math.min(r.items.length - 1, index));
+    memory[region] = i;
+    return { state: { region, index: i, memory }, focus: r.items[i], intents };
+  };
+  if (k === 'Tab' || k === 'Shift+Tab') {
+    if (!regs.length) return { state, focus: null, intents: [] };
+    const d = k === 'Tab' ? 1 : -1;
+    const next = regs[ri < 0 ? (d > 0 ? 0 : regs.length - 1) : (ri + d + regs.length) % regs.length];
+    return res(next.region, memory[next.region] ?? 0);
+  }
+  if (k === 'Escape') {
+    const top = surfaceStack(scene, output).at(-1);
+    if (top) {
+      // close the top surface, and give the focus back to what it came out of
+      const back = top.attachedTo;
+      const host = regs.find(r => r.items.includes(back));
+      const after = host ? res(host.region, host.items.indexOf(back), [{ type: 'entity.remove', id: top.id }]) : { state: { region: null, index: 0, memory }, focus: null, intents: [{ type: 'entity.remove', id: top.id }] };
+      after.focus = back || null;
+      return after;
+    }
+    return { state: { region: null, index: 0, memory }, focus: null, intents: [] };
+  }
+  if (ri < 0) return { state, focus: null, intents: [] };
+  const r = regs[ri], d = KEYS[r.axis][k];
+  if (d) return res(r.region, (state.index + d + r.items.length) % r.items.length);
+  if (k === 'Home') return res(r.region, 0);
+  if (k === 'End') return res(r.region, r.items.length - 1);
+  return { state, focus: r.items[state.index], intents: [] };
+}
+
+// ---- names -------------------------------------------------------------------
+// The accessible name of an entity, composed from its state (R2, R3).
+function accessibleName(e) {
+  if (e.kind === 'module' && e.module === 'status' && e.state) {
+    const s = e.state, parts = [];
+    if (s.wifi !== undefined) parts.push(s.wifi ? `Wi-Fi ${s.wifi}` : 'Wi-Fi coupé');
+    if (s.bt !== undefined) parts.push(s.bt ? 'Bluetooth activé' : 'Bluetooth coupé');
+    if (s.volume !== undefined) parts.push(s.muted ? 'son coupé' : `volume ${s.volume} %`);
+    if (s.power) parts.push(s.power);
+    return parts.join(', ');
+  }
+  if (e.kind === 'module' && e.module === 'clock' && e.title) return `${e.label}, ${e.title}`;
+  return e.label || e.title || e.id;
+}
+function accessibleDescription(e) {
+  const s = e.state || {}, parts = [];
+  if (s.armed) parts.push('armée');
+  if (s.local) parts.push('propre à cet écran');
+  if (s.stashed) parts.push('rangée');
+  if (s.count > 1) parts.push(`${s.count} dans la pile`);
+  if (s.running) parts.push('en cours');
+  return parts.join(', ');
+}
+
+// ---- contrast (WCAG 2.1) ---------------------------------------------------
+const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+function luminance(hex) {
+  const h = hex.replace('#', ''), n = h.length === 3 ? h.split('').map(x => x + x).join('') : h;
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(n.slice(i, i + 2), 16));
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+function contrast(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+return { REGION_ORDER, surfaceStack, regions, key, accessibleName, accessibleDescription, luminance, contrast };
 })();
 
 /* ===== render/deck-layout.js ===== */
@@ -1885,13 +2042,18 @@ __m['render/view.js'] = (() => {
 const { KINDS } = __m['scene/kinds.js'];
 const { layoutWorkspace } = __m['wm/wm.js'];
 const { holePoints, materialPath, holeOutline, sideFrame, toScreen, toSide, screenRotation } = __m['topology/material.js'];
-const { sideProfile, cardsContributor, regularityErrors, marginErrors } = __m['topology/profile.js'];
+const { sideProfile, cardsContributor, blockContributor, regularityErrors, marginErrors, containErrors } = __m['topology/profile.js'];
+const { negotiate } = __m['topology/negotiate.js'];
+const { accessibleName, accessibleDescription } = __m['a11y/a11y.js'];
+const { icon } = __m['icons.js'];
 const { isHorizontal } = __m['topology/rail.js'];
 const { deckTargets, deckGeometry, cardAt } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
 const { appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
 
-const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18 };
+const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10 };
+// A card's sheet: its actions (the labels are the menu items' names).
+const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouvelle fenêtre', () => icon('plus')], ['pin', 'Épingler au Deck', () => icon('pin')], ['stash', 'Ranger dans la cache', () => icon('archive')]];
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
@@ -1903,8 +2065,8 @@ function createView(store, wm, outputId, host) {
   const mat = document.createElementNS(NS, 'path'); mat.setAttribute('fill-rule', 'evenodd'); mat.setAttribute('class', 'mat');
   const edge = document.createElementNS(NS, 'path'); edge.setAttribute('class', 'edge');
   svg.append(mat, edge);
-  const bar = el('div', 'bar'), deck = el('div', 'deck');
-  root.append(wins, svg, bar, deck);
+  const bar = el('div', 'bar'), deck = el('div', 'deck'), surfaces = el('div', 'surfaces');
+  root.append(wins, svg, bar, deck, surfaces);
   host.append(root);
   v.root = root;
 
@@ -1915,7 +2077,9 @@ function createView(store, wm, outputId, host) {
   const project = (node, e) => {
     const k = KINDS[e.kind];
     if (k.role) node.setAttribute('role', k.role); else node.removeAttribute('role');
-    node.setAttribute('aria-label', e.label || e.title || e.id);
+    node.setAttribute('aria-label', accessibleName(e));
+    const desc = accessibleDescription(e);
+    if (desc) node.setAttribute('aria-description', desc); else node.removeAttribute('aria-description');
     node.dataset.entity = e.id; node.dataset.kind = e.kind;
   };
   const nodes = new Map();
@@ -1961,10 +2125,22 @@ function createView(store, wm, outputId, host) {
       nm.style.display = '';
       n.dataset.nameW = Math.ceil(nm.scrollWidth) + 8;
     }
+    // the sheets: a menu of items, measured once when it opens (its size is a
+    // topology input: the shape grows around it)
+    const sheets = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'sheet');
+    for (const sh of sheets) {
+      let n = nodes.get(sh.id);
+      if (!n) {
+        n = el('div', 'sheet'); surfaces.append(n); nodes.set(sh.id, n);
+        n.innerHTML = SHEET_ITEMS.map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic()}<span>${label}</span></button>`).join('');
+      }
+      project(n, sh);
+      n.setAttribute('aria-label', `Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`);
+    }
     for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
-    v.topo = { out, fr, R, F, cards, w, h, side: deckE?.edge || 'bottom' };
+    v.topo = { out, fr, R, F, cards, sheets, w, h, side: deckE?.edge || 'bottom' };
     v.topoAt = store.topologyRevision;
     return v.topo;
   }
@@ -1974,6 +2150,7 @@ function createView(store, wm, outputId, host) {
     const T = topology();
     const ids = T.cards.map(c => c.id);
     const targets = deckTargets(ids.length, T.F.len, v.hover);
+    v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
       const cur = v.states.get(id) || { ...targets[i] };
       const nxt = { s: approach(cur.s, targets[i].s, dt, 70, reduced), rot: approach(cur.rot, targets[i].rot, dt, 90, reduced), lift: approach(cur.lift, targets[i].lift, dt, 70, reduced) };
@@ -1982,7 +2159,18 @@ function createView(store, wm, outputId, host) {
     });
     const geo = deckGeometry(states, T.F.len);
     const t0 = performance.now();
-    const prof = sideProfile([cardsContributor(geo, SHAPE.margin)], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
+    // a sheet stands on the Deck above its card: its content box, then its block
+    const blocks = [];
+    for (const sh of T.sheets) {
+      const i = ids.indexOf(sh.attachedTo), c = geo[i];
+      if (!c || !sh.size) continue;
+      const pad = SHAPE.sheetPad, w = sh.size.w + 2 * pad;
+      const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, c.u - w / 2)), b = a + w;
+      const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
+      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + sh.size.h };
+      blocks.push({ sh, a, b, top: box.top + pad, box });
+    }
+    const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     const pts = holePoints(T.R, SHAPE.holeRadius, prof ? { [T.side]: prof } : {});
     v.profileMs.push(performance.now() - t0); if (v.profileMs.length > 120) v.profileMs.shift();
     mat.setAttribute('d', materialPath(T.w, T.h, pts));
@@ -1995,7 +2183,12 @@ function createView(store, wm, outputId, host) {
       n.style.borderRadius = c.r + 'px';
       n.querySelector('.nm').style.display = 2 * c.a >= +n.dataset.nameW ? '' : 'none';
     });
-    v.last = { geo, prof };
+    for (const k of blocks) {
+      const n = nodes.get(k.sh.id);
+      const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
+      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
+    }
+    v.last = { geo, prof, blocks };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -2012,6 +2205,29 @@ function createView(store, wm, outputId, host) {
       Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
     }
     for (const n of [...wins.children]) if (!seen.has(n.dataset.win)) n.remove();
+  }
+
+  // measure a sheet's content once it is in the page, and negotiate its size
+  // inside the safe region (columns, then scroll; never clipped)
+  function measure() {
+    const T = topology(), out = [];
+    for (const sh of T.sheets) {
+      if (sh.size) continue;
+      const n = nodes.get(sh.id);
+      const prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', columnCount: 1 });
+      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      const safe = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.sheetPad, h: (T.R.y1 - T.R.y0) * 0.6 };
+      const g = negotiate(intrinsic, safe);
+      out.push({ type: 'entity.set', id: sh.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode, columns: g.columns } });
+    }
+    return out;
+  }
+  function items() {
+    const m = {};
+    for (const sh of topology().sheets) m[sh.id] = SHEET_ITEMS.map(([k]) => `${sh.id}.${k}`);
+    return m;
   }
 
   // pointer → the side's frame → the hover wave (local state: a motion)
@@ -2040,12 +2256,47 @@ function createView(store, wm, outputId, host) {
       const need = KINDS[store.scene.entities[id]?.kind]?.minTarget || 0;
       if (need && (n.offsetWidth < need || n.offsetHeight < need)) small.push(`${id}: ${n.offsetWidth}×${n.offsetHeight} < ${need}`);
     }
+    for (const n of surfaces.querySelectorAll('[role=menuitem]')) if (n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
     rows.push({ name: `${outputId}: cibles à leur taille minimale`, errors: small });
+    const cut = [];
+    for (const k of v.last?.blocks || []) {
+      cut.push(...containErrors(v.last.prof.v, { a: k.box.a, b: k.box.b, top: k.box.top }));
+      const n = nodes.get(k.sh.id);
+      if (n && k.sh.fit !== 'scroll' && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)) cut.push(`${k.sh.id}: contenu coupé (${n.scrollWidth}×${n.scrollHeight} dans ${n.clientWidth}×${n.clientHeight})`);
+    }
+    rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
   }
-  return Object.assign(v, { frame, topology, checks });
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes });
 }
-return { SHAPE, createView };
+return { SHAPE, SHEET_ITEMS, createView };
+})();
+
+/* ===== render/tokens.js ===== */
+__m['render/tokens.js'] = (() => {
+// The design tokens: the single grammar of decision D4. The page sets them as
+// CSS variables at start, so the contrast checks run on the very values drawn.
+const TOKENS = Object.freeze({
+  bg: '#0b0b0e', surface: '#131317', 'surface-2': '#1c1c22', 'win-bar': '#202027', win: '#1a1a20',
+  ink: '#e5e1e7', 'ink-2': '#bdb9c6', primary: '#c2c1ff', tertiary: '#f5b2e0', ivory: '#f3efe4', 'card-ink': '#3b3830',
+  'r-card': '5px', 'r-control': '8px', 'r-surface': '18px',
+  't-xs': '11px', 't-s': '12.5px', 't-m': '14px', 't-l': '16px',
+});
+// What text sits on what, and the ratio it needs (4.5 text, 3 non-text UI).
+const CONTRAST_PAIRS = [
+  ['ink', 'surface', 4.5, 'texte des surfaces'],
+  ['ink-2', 'surface', 4.5, 'texte secondaire des surfaces'],
+  ['ink-2', 'surface-2', 4.5, 'texte secondaire sur une sélection'],
+  ['ink-2', 'win-bar', 4.5, 'titre de fenêtre'],
+  ['ink', 'surface-2', 4.5, 'entrée de menu survolée'],
+  ['card-ink', 'ivory', 4.5, 'nom sur une carte'],
+  ['primary', 'surface', 3, 'anneau de focus sur la matière'],
+  ['primary', 'win', 3, 'bordure active'],
+];
+function applyTokens(root) {
+  for (const [k, v] of Object.entries(TOKENS)) root.style.setProperty('--' + k, v);
+}
+return { TOKENS, CONTRAST_PAIRS, applyTokens };
 })();
 
 /* ===== render/main.js ===== */
@@ -2057,6 +2308,10 @@ const { createStore, sceneErrors } = __m['tx/tx.js'];
 const { createWM, exportLayout } = __m['wm/wm.js'];
 const { seed } = __m['render/seed.js'];
 const { createView } = __m['render/view.js'];
+const { key: a11yKey, surfaceStack, regions } = __m['a11y/a11y.js'];
+const { applyTokens } = __m['render/tokens.js'];
+
+applyTokens(document.documentElement);
 
 const store = createStore();
 const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
@@ -2097,6 +2352,62 @@ function clock() {
   }
 }
 
+// ---- the keyboard: one model (a11y.js), applied here ----
+// The output the keyboard works on: the last one the pointer entered.
+let kbOut = 'main';
+const kb = {};  // output → keyboard state
+for (const v of views) { kb[v.id] = { region: null, index: 0 }; v.root.addEventListener('pointerenter', () => { kbOut = v.id; }); }
+function focusEntity(id) {
+  for (const n of document.querySelectorAll('#holder [data-entity]')) if (n.tabIndex === 0 && n.dataset.entity !== id) n.tabIndex = -1;
+  const n = id && document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`);
+  if (n) { n.tabIndex = 0; n.focus(); }
+}
+function apply(intents) { for (const i of intents) store.dispatch(i); afterTopology(); }
+const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
+document.addEventListener('keydown', ev => {
+  if (!KEYS.has(ev.key)) return;
+  const v = views.find(x => x.id === kbOut);
+  // the keyboard state follows the element that really has the focus (a click
+  // may have moved it): its region and index come from the same model
+  const cur = document.activeElement?.dataset?.entity;
+  if (cur) {
+    const reg = regions(store.scene, v.id, { items: v.items() }).find(r => r.items.includes(cur));
+    if (reg) kb[v.id] = { ...kb[v.id], region: reg.region, index: reg.items.indexOf(cur) };
+  }
+  const k = ev.key === 'Tab' && ev.shiftKey ? 'Shift+Tab' : ev.key;
+  const r = a11yKey(store.scene, v.id, kb[v.id], k, { items: v.items() });
+  ev.preventDefault();
+  kb[v.id] = r.state;
+  apply(r.intents);
+  focusEntity(r.focus);
+});
+
+// clicks: a card opens its sheet (one per output), a menu item acts and closes it
+function openSheet(cardId) {
+  const card = store.scene.entities[cardId];
+  const open = surfaceStack(store.scene, card.output).filter(e => e.kind === 'sheet');
+  const same = open.some(e => e.attachedTo === cardId);
+  apply(open.map(e => ({ type: 'entity.remove', id: e.id })));
+  if (!same) apply([{ type: 'entity.add', entity: { id: `sheet.${cardId}`, kind: 'sheet', output: card.output, attachedTo: cardId, openedAt: store.revision, label: 'Actions' } }]);
+}
+document.getElementById('holder').addEventListener('click', ev => {
+  const n = ev.target.closest('[data-entity]');
+  if (!n) return;
+  const e = store.scene.entities[n.dataset.entity];
+  if (e?.kind === 'card') { openSheet(e.id); return; }
+  if (n.getAttribute('role') === 'menuitem') {
+    const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
+    apply([{ type: 'entity.remove', id: sheet }]);
+    if (back) focusEntity(back);
+  }
+});
+
+// after a topology change, the views measure what is new (a sheet's content)
+function afterTopology() {
+  for (const v of views) v.topology();
+  for (const v of views) for (const i of v.measure()) store.dispatch(i);
+}
+
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(64, now - last); last = now;
@@ -2131,11 +2442,13 @@ window.decklab = {
     return { revisions: store.topologyRevision - before, ms: performance.now() - t0 };
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
+  keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
+  openSheet,
 };
 
 // build every view before the first measure: the clock's size must be known
 // at load, not discovered a second later
-for (const v of views) v.topology();
+afterTopology();
 fit();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(loop);

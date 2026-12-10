@@ -102,3 +102,13 @@ test('nothing rises outside the contributors: the frame stays flat beyond the fe
   for (let u = side.lo; u < lo; u += 0.5) assert.equal(side.H(u), 0, 'flat at u=' + u);
   for (let u = hi; u <= side.hi; u += 0.5) assert.equal(side.H(u), 0, 'flat at u=' + u);
 });
+
+test('the margin check still catches a contour that cuts under a card', () => {
+  const cards = row();
+  const flat = PR.sample(() => 20, 0, 1000);
+  assert.ok(PR.marginErrors(flat, cards, M).length === cards.length, 'every card is reported');
+  // and a contour lowered by 3 px under the margin is caught too
+  const side = PR.sideProfile([PR.cardsContributor(cards, M)], { fillet: FILLET, round: ROUND });
+  const low = { ...side.v, v: side.v.v.map(x => Math.max(0, x - 3)) };
+  assert.ok(PR.marginErrors(low, cards, M).length > 0);
+});

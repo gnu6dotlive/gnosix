@@ -76,6 +76,58 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   const cost = await ev(() => decklab.profileMs());
   check('the one shape costs under 4 ms a frame per output', Object.values(cost).every(c => c.avg < 4), JSON.stringify(Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, +v.avg.toFixed(2)]))));
 
+  // ---- tranche 6: the keyboard, the sheet, Escape, names, tokens ----
+  await page.mouse.move(400, 300);
+  const focused = () => ev(() => document.activeElement?.dataset?.entity || null);
+  await page.keyboard.press('Tab');
+  check('Tab enters the Bar on its first module', (await focused()) === 'mod.main.session', String(await focused()));
+  await page.keyboard.press('ArrowDown');
+  check('an arrow moves along the vertical Bar', (await focused()) === 'mod.main.workspaces', String(await focused()));
+  await page.keyboard.press('Tab');
+  check('Tab moves on to the Deck', (await focused()) === 'card.main.1', String(await focused()));
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  check('arrows move along the Deck', (await focused()) === 'card.main.3', String(await focused()));
+  await page.keyboard.press('Shift+Tab');
+  check('Shift+Tab goes back to where the Bar was left', (await focused()) === 'mod.main.workspaces', String(await focused()));
+  check('the status module has a composed name', await ev(() => document.querySelector('[data-entity="mod.main.status"]').getAttribute('aria-label') === 'Wi-Fi gnu6-lab, Bluetooth activé, volume 62 %, secteur'));
+
+  // U3: a sheet opened with the mouse while the keyboard is elsewhere closes on Escape
+  const t5 = await ev(() => decklab.store.topologyRevision);
+  await page.locator('[data-entity="card.main.5"]').click();
+  await page.waitForTimeout(450);
+  check('a click opens the card sheet as a menu', await ev(() => document.querySelector('[data-entity="sheet.card.main.5"]')?.getAttribute('role') === 'menu'));
+  check('its items are menu items, named', await ev(() => [...document.querySelectorAll('.sheet .mi')].every(n => n.getAttribute('role') === 'menuitem' && n.textContent.trim())));
+  check('the sheet was measured once: opening and sizing are topology', (await ev(() => decklab.store.topologyRevision)) === t5 + 2);
+  await live('sheet open');
+  await shot('05-sheet');
+  await ev(() => document.querySelector('[data-entity="card.main.2"]').focus());
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  check('Escape closes the sheet even with the keyboard on another card', await ev(() => !document.querySelector('.sheet')));
+  check('the focus goes back to the sheet card', (await focused()) === 'card.main.5', String(await focused()));
+  // the keyboard opens it too, and Tab reaches it first
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Tab');
+  check('Tab reaches the open sheet', (await focused()) === 'sheet.card.main.5.open', String(await focused()));
+  await page.keyboard.press('ArrowDown');
+  check('arrows move in the menu', (await focused()) === 'sheet.card.main.5.new', String(await focused()));
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(200);
+  check('an item acts, closes the sheet and returns the focus', await ev(() => !document.querySelector('.sheet')) && (await focused()) === 'card.main.5');
+
+  // tokens drawn are the tokens checked, and nothing moves by CSS transition
+  check('the CSS variables are the tokens', await ev(() => getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() === '#131317'));
+  check('no CSS transition anywhere', await ev(() => [...document.querySelectorAll('*')].every(n => getComputedStyle(n).transitionDuration.split(',').every(d => parseFloat(d) === 0))));
+
+  // reduced motion: the wave lands at once
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const c3 = await page.locator('[data-entity="card.main.3"]').boundingBox();
+  await page.mouse.move(c3.x + c3.width / 2, c3.y + c3.height / 2);
+  await page.waitForTimeout(60);
+  check('reduced motion: every card is on its target in one frame', await ev(() => { const v = decklab.views[0]; return [...v.states].every(([id, s]) => { const t = v.targets.get(id); return t && s.s === t.s && s.lift === t.lift && s.rot === t.rot; }) && [...v.states.values()].some(s => s.s > 1.2); }));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   const failed = results.filter(r => !r.ok).length;

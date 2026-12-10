@@ -5,6 +5,10 @@ import { createStore, sceneErrors } from '../tx/tx.js';
 import { createWM, exportLayout } from '../wm/wm.js';
 import { seed } from './seed.js';
 import { createView } from './view.js';
+import { key as a11yKey, surfaceStack, regions } from '../a11y/a11y.js';
+import { applyTokens } from './tokens.js';
+
+applyTokens(document.documentElement);
 
 const store = createStore();
 const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
@@ -45,6 +49,62 @@ function clock() {
   }
 }
 
+// ---- the keyboard: one model (a11y.js), applied here ----
+// The output the keyboard works on: the last one the pointer entered.
+let kbOut = 'main';
+const kb = {};  // output → keyboard state
+for (const v of views) { kb[v.id] = { region: null, index: 0 }; v.root.addEventListener('pointerenter', () => { kbOut = v.id; }); }
+function focusEntity(id) {
+  for (const n of document.querySelectorAll('#holder [data-entity]')) if (n.tabIndex === 0 && n.dataset.entity !== id) n.tabIndex = -1;
+  const n = id && document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`);
+  if (n) { n.tabIndex = 0; n.focus(); }
+}
+function apply(intents) { for (const i of intents) store.dispatch(i); afterTopology(); }
+const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
+document.addEventListener('keydown', ev => {
+  if (!KEYS.has(ev.key)) return;
+  const v = views.find(x => x.id === kbOut);
+  // the keyboard state follows the element that really has the focus (a click
+  // may have moved it): its region and index come from the same model
+  const cur = document.activeElement?.dataset?.entity;
+  if (cur) {
+    const reg = regions(store.scene, v.id, { items: v.items() }).find(r => r.items.includes(cur));
+    if (reg) kb[v.id] = { ...kb[v.id], region: reg.region, index: reg.items.indexOf(cur) };
+  }
+  const k = ev.key === 'Tab' && ev.shiftKey ? 'Shift+Tab' : ev.key;
+  const r = a11yKey(store.scene, v.id, kb[v.id], k, { items: v.items() });
+  ev.preventDefault();
+  kb[v.id] = r.state;
+  apply(r.intents);
+  focusEntity(r.focus);
+});
+
+// clicks: a card opens its sheet (one per output), a menu item acts and closes it
+function openSheet(cardId) {
+  const card = store.scene.entities[cardId];
+  const open = surfaceStack(store.scene, card.output).filter(e => e.kind === 'sheet');
+  const same = open.some(e => e.attachedTo === cardId);
+  apply(open.map(e => ({ type: 'entity.remove', id: e.id })));
+  if (!same) apply([{ type: 'entity.add', entity: { id: `sheet.${cardId}`, kind: 'sheet', output: card.output, attachedTo: cardId, openedAt: store.revision, label: 'Actions' } }]);
+}
+document.getElementById('holder').addEventListener('click', ev => {
+  const n = ev.target.closest('[data-entity]');
+  if (!n) return;
+  const e = store.scene.entities[n.dataset.entity];
+  if (e?.kind === 'card') { openSheet(e.id); return; }
+  if (n.getAttribute('role') === 'menuitem') {
+    const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
+    apply([{ type: 'entity.remove', id: sheet }]);
+    if (back) focusEntity(back);
+  }
+});
+
+// after a topology change, the views measure what is new (a sheet's content)
+function afterTopology() {
+  for (const v of views) v.topology();
+  for (const v of views) for (const i of v.measure()) store.dispatch(i);
+}
+
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(64, now - last); last = now;
@@ -79,11 +139,13 @@ window.decklab = {
     return { revisions: store.topologyRevision - before, ms: performance.now() - t0 };
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
+  keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
+  openSheet,
 };
 
 // build every view before the first measure: the clock's size must be known
 // at load, not discovered a second later
-for (const v of views) v.topology();
+afterTopology();
 fit();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(loop);

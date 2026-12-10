@@ -7,7 +7,7 @@
 // A regular profile is one both operations leave unchanged: that is the check.
 // Nothing is placed "by hand" between two tiers any more.
 
-import { inflatedTop, inflatedSpan } from './material.js';
+import { inflatedTop, inflatedSpan, cardDistance } from './material.js';
 
 // A profile sampled over [u0, u0 + step * (n - 1)]; outside it, v = 0 (the frame).
 // Each sample is the highest value over its cell (five probes), so a steep or
@@ -132,7 +132,12 @@ export function marginErrors(p, cards, m, eps = 0.75) {
     for (let u = a; u <= b; u += p.step / 2) {
       const need = inflatedTop(card, m, u);
       const slope = Math.abs(inflatedTop(card, m, u + p.step) - inflatedTop(card, m, u - p.step));
-      if (need > -Infinity && valueAt(p, u) < need - eps - (Number.isFinite(slope) ? slope : 0)) { errors.push(`margin broken over a card at u=${u.toFixed(1)}`); break; }
+      if (!(need > -Infinity) || valueAt(p, u) >= need - eps - (Number.isFinite(slope) ? slope : 0)) continue;
+      // at the very ends of a card its flank is vertical: there the margin is
+      // the true distance from the contour to the card, not a vertical gap
+      if (Math.min(u - a, b - u) < p.step && cardDistance(card, u, valueAt(p, u)) >= m - eps) continue;
+      errors.push(`margin broken over a card at u=${u.toFixed(1)}`);
+      break;
     }
   }
   return errors;

@@ -8,11 +8,8 @@
 /* decklabv3 — the scene engine projected. Tokens are the single grammar (decision D4):
    radii r-card / r-control / r-surface, text 11 / 12.5 / 14 / 16, one selection style.
    No CSS transitions (decision D5): every movement goes through the motion code. */
-:root{color-scheme:dark;
-  --bg:#0b0b0e;--surface:#131317;--surface-2:#1c1c22;--line:rgba(255,255,255,.08);
-  --ink:#e5e1e7;--ink-2:#bdb9c6;--primary:#c2c1ff;--tertiary:#f5b2e0;--ivory:#f3efe4;
-  --r-card:5px;--r-control:8px;--r-surface:18px;
-  --t-xs:11px;--t-s:12.5px;--t-m:14px;--t-l:16px;
+:root{color-scheme:dark;--line:rgba(255,255,255,.08);
+  /* colours, radii and the text scale are set from src/render/tokens.js */
   --sans:"Space Grotesk","Noto Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--t-m)/1.45 var(--sans)}
@@ -27,9 +24,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .material .mat{fill:var(--surface);fill-opacity:.94}
 .material .edge{fill:none;stroke:rgba(255,255,255,.10);stroke-width:1}
 .wins{position:absolute;inset:0}
-.win{position:absolute;border-radius:10px;background:#1a1a20;border:2px solid #3a3942;overflow:hidden}
+.win{position:absolute;border-radius:10px;background:var(--win);border:2px solid #3a3942;overflow:hidden}
 .win.active{border-color:var(--primary)}
-.win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#202027;font-size:var(--t-s);color:var(--ink-2)}
+.win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);font-size:var(--t-s);color:var(--ink-2)}
 .win .dot{width:10px;height:10px;border-radius:50%;background:var(--app)}
 .bar{position:absolute;display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:10px 0}
 .bar .module{min-width:40px;min-height:40px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:500 var(--t-s) var(--sans);padding:0 6px;cursor:pointer}
@@ -41,7 +38,12 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .deck .card .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
 .deck .card .pip .ti{width:70%;height:70%}
-.deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:#3b3830;white-space:nowrap}
+.deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
+.surfaces{position:absolute;inset:0;pointer-events:none}
+.sheet{position:absolute;pointer-events:auto;column-gap:12px}
+.sheet .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
+.sheet .mi .ti{width:18px;height:18px;flex:none}
+.sheet .mi:hover,.sheet .mi:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
 </style>
 </head>
 <body>

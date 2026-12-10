@@ -20,7 +20,8 @@ a pure scene engine, with a renderer that only projects it.
 | `build.py` | one offline page (`../decklabv3.html`); every module keeps its own scope; imports resolved at build time; unknown names, cycles and unknown icons stop the build | tranche 4 |
 | `qa/run.cjs` | browser QA: roles, live shape checks while hovering, the 1000-title bench, the rail move, the cost of the shape | tranche 4 |
 | `src/motion/motion.js` | motion contracts, hardened: duplicates refused, `held.window` and `held.card` distinct, the face as a continuous phase (a takeover keeps rect, rotation, face and turn, and lands flat), flights holding their entity and output ids, carried by translation, starting from the drawn rect. The views play them from tranche 7 (cards opening windows, the stash) | tranche 5 |
-| `src/a11y/` | — | tranche 6 |
+| `src/a11y/a11y.js` | the keyboard model from the topology (Tab between regions — open surface, Bar, Deck, windows — arrows along each region's axis, Home/End, memory per region), Escape on a surface stack per output with the focus given back, names composed from the state, WCAG contrast | tranche 6 |
+| `src/render/tokens.js` | the design tokens (colours, radii, text scale) set as CSS variables at start, and the contrast pairs checked on them | tranche 6 |
 
 ```
 node --test tests/          # the engine, in node

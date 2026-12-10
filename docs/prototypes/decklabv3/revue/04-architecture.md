@@ -177,7 +177,7 @@ B garde l'**ontologie** d'in.gnu6 sans en prendre la **dépendance**. Les noms e
 3. [x] `topology/profile` unique avec ses contrôles (palier, courbure, marge, contenu contenu).
 4. [x] `render/dom` minimal par sortie (cadre, Bar, Deck, fenêtres) et mesure du contenu.
 5. [x] `motion` durci (registre, reprise complète) et vols par entité.
-6. [ ] `a11y` (rôles, régions, Échap, pile de surfaces) avec contrôles automatiques : rôles, cibles ≥ 24 px, contraste des jetons.
+6. [x] `a11y` (rôles, régions, Échap, pile de surfaces) avec contrôles automatiques : rôles, cibles ≥ 24 px, contraste des jetons.
 7. [ ] Parité fonctionnelle : la cache, les cartes locales, l'enveloppe, les Réglages et les traversées. La QA de la v2 est rejouée comme suite de parité.
 8. [ ] Le carnet de parité Gnosix (panneaux remplis, dictée, AppStack v2…) sur la base v3.
 
@@ -209,4 +209,17 @@ Le coût mesuré est sous 8 ms par côté pour 14 cartes et une extrusion, sur 1
 - **Défaut 01 · 6.** La face est une phase continue φ : 0° pour la première face, 180° pour la seconde, de chant à 90°. Une reprise part du rectangle, de la rotation et de la phase en cours, puis atterrit à plat sur la face que montre sa cible. Le test le vérifie à 20, 45, 55, 70 et 95 % du vol.
 - **Défaut 01 · 5.** Un vol tient l'identifiant de son entité et de sa sortie. `carryFlight` le traduit dans l'espace de l'autre sortie sans lire aucune globale.
 - **Défaut 01 · 8.** `drawnRect` part de la taille dessinée, l'échelle comprise, centrée sur l'élément.
+
+## Tranche 6 : l'accessibilité vient du modèle
+
+- **R1 · les rôles.** Ils sont projetés depuis le type d'entité : Bar et Deck en `toolbar`, modules et cartes en `button`, fiche en `menu` avec ses `menuitem`. La vue n'en décide aucun.
+- **U2 · un seul ordre clavier.** Tab passe d'une région à l'autre (surface ouverte, Bar, Deck, fenêtres), et les flèches se déplacent à l'intérieur selon l'axe de la région. Une Bar verticale ignore gauche et droite ; une Bar en haut les utilise. Chaque région se souvient de sa place.
+- **U3 · Échap.** Une fiche ouverte à la souris, avec le clavier sur une autre carte, se ferme avec Échap. Le focus revient à la carte de la fiche. C'est vérifié dans le navigateur.
+- **R2 et R3 · les noms.** Le nom du module d'état est composé : « Wi-Fi gnu6-lab, Bluetooth activé, volume 62 % ». Les cartes portent leur état dans `aria-description`.
+- **U1 · les cibles.** Modules et cartes ont au moins 32 px, les lignes de menu au moins 24 px. Le contrôle tourne à chaque passage de la QA.
+- **P2 · le contraste.** Les jetons sont la seule source des couleurs, posés en variables CSS au démarrage. Huit paires texte/fond (4,5:1) et interface (3:1) sont vérifiées dans node.
+- **Mouvement réduit.** Il n'y a aucune transition CSS : la QA le vérifie sur tous les éléments. La vague se pose en une image.
+- **La première surface de la v3.** La fiche d'une carte est mesurée, négociée (elle s'ajuste, puis passe en colonnes, puis défile) et extrudée dans la forme unique. La QA vérifie qu'elle contient son contenu. Ouvrir la fiche et la mesurer font exactement deux révisions de topologie.
+
+Reste ouvert : la bordure de la fenêtre active transparaît légèrement à travers la matière, opaque à 94 % (critique 02, 🟢). Cela relève du rendu de la matière (flou, opacité), qui viendra avec la parité.
 
