@@ -90,8 +90,9 @@ export function cardsContributor(cards, m) {
 }
 // A flat-topped extrusion [a, b] reaching `top` (sheet, panel, envelope,
 // popover), its top corners rounded by rc. Contract of every contributor: it is
-// already round at the shape's `round` radius (rc >= round), so the
-// regularisation never has to cut into it.
+// already round at the shape's `round` radius, with a sampling step to spare
+// (rc >= round + step), so neither the regularisation nor the check, which
+// see it through the samples, find a corner sharper than `round`.
 export function blockContributor({ a, b, top, rc }) {
   const r = Math.max(0, Math.min(rc, (b - a) / 2, top));
   return {

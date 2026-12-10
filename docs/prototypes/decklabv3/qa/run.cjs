@@ -27,6 +27,24 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   };
 
   check('two outputs are drawn', (await page.locator('.out').count()) === 2);
+  // the matter covers the frame and the Deck only: inside the hole, the pixels
+  // are the same with the matter shown or hidden
+  {
+    const r = await page.locator('[data-out=main] .win').first().boundingBox();
+    const clip = { x: r.x + 20, y: r.y + 4, width: 120, height: 40 };
+    const a = await page.screenshot({ clip });
+    await ev(() => document.querySelectorAll('.matter').forEach(n => { n.style.visibility = 'hidden'; }));
+    const b2 = await page.screenshot({ clip });
+    await ev(() => document.querySelectorAll('.matter').forEach(n => { n.style.visibility = ''; }));
+    check('the matter leaves the hole untouched', a.equals(b2));
+    const fr = await page.locator('[data-out=main]').boundingBox();
+    const edge = { x: fr.x + 1, y: fr.y + fr.height / 2, width: 3, height: 20 };
+    const c1 = await page.screenshot({ clip: edge });
+    await ev(() => document.querySelectorAll('.matter').forEach(n => { n.style.visibility = 'hidden'; }));
+    const c2 = await page.screenshot({ clip: edge });
+    await ev(() => document.querySelectorAll('.matter').forEach(n => { n.style.visibility = ''; }));
+    check('the matter is drawn on the frame', !c1.equals(c2));
+  }
   check('every Bar module and card carries the role of its kind', await ev(() =>
     [...document.querySelectorAll('[data-kind=module],[data-kind=card]')].every(n => n.getAttribute('role') === 'button' && n.getAttribute('aria-label'))));
   check('the Bar and the Deck are toolbars', await ev(() =>
@@ -127,6 +145,44 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.waitForTimeout(60);
   check('reduced motion: every card is on its target in one frame', await ev(() => { const v = decklab.views[0]; return [...v.states].every(([id, s]) => { const t = v.targets.get(id); return t && s.s === t.s && s.lift === t.lift && s.rot === t.rot; }) && [...v.states.values()].some(s => s.s > 1.2); }));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // ---- tranche 7a: actions fly by contract; the stash is a paint ----
+  await page.mouse.move(400, 300);
+  const winsOn1 = () => ev(() => Object.values(decklab.wm.windows).filter(w => w.ws === 1).map(w => w.app).sort().join());
+  const topo = () => ev(() => decklab.store.topologyRevision);
+  const ws1Before = await winsOn1();
+  await ev(() => decklab.act('card.main.2', 'stash'));
+  await page.waitForTimeout(120);
+  check('stash: a window folds towards the stash, mid-air', await ev(() => decklab.flights().some(f => f.output === 'main' && !f.done)));
+  await shot('06-stash-flight');
+  await page.waitForTimeout(500);
+  check('stash: the terminal left workspace 1', (await winsOn1()) === ws1Before.split(',').filter(a => a !== 'terminal').join(), await winsOn1());
+  check('stash: the pile shows one window', await ev(() => decklab.scene().entities['stash.main'].state.count === 1 && document.querySelector('[data-entity="stash.main"]').getAttribute('aria-label') === 'Cache'));
+  const tBefore = await topo();
+  await ev(() => decklab.act('card.main.3', 'stash'));
+  await page.waitForTimeout(500);
+  check('stashing is a paint: no topology revision', (await topo()) === tBefore);
+  check('the stash pile keeps its count inside the card', await ev(() => { const n = document.querySelector('[data-entity="stash.main"]'), c = n.querySelector('.count'); const a = n.getBoundingClientRect(), b = c.getBoundingClientRect(); return c.textContent === '2' && b.left >= a.left && b.right <= a.right && b.top >= a.top && b.bottom <= a.bottom; }));
+  await live('two windows stashed');
+  await page.locator('[data-entity="stash.main"]').click();
+  await page.waitForTimeout(400);
+  check('the stash sheet lists the folded windows', await ev(() => [...document.querySelectorAll('.sheet .mi')].map(n => n.textContent.trim()).join('|') === 'Ressortir Terminal|Ressortir Code'));
+  await live('stash sheet open');
+  await shot('07-stash-sheet');
+  await page.locator('.sheet .mi').first().click();
+  await page.waitForTimeout(120);
+  check('drawing back flies a window out of the stash', await ev(() => decklab.flights().some(f => f.key === 'w2')));
+  await page.waitForTimeout(500);
+  check('the terminal is back on workspace 1, the code window still folded', (await winsOn1()) === ws1Before.split(',').filter(a => a !== 'code').join(), await winsOn1());
+  check('the stash holds one window again', await ev(() => decklab.scene().entities['stash.main'].state.count === 1));
+  // a card opens its app: a flight from the card to the new window, which shows on landing
+  await ev(() => decklab.act('card.main.4', 'open'));
+  await page.waitForTimeout(150);
+  check('open: the new window is hidden while the card flies', await ev(() => { const id = Object.values(decklab.wm.windows).find(w => w.app === 'browser').id; return document.querySelector(`[data-win="${id}"]`)?.style.visibility === 'hidden'; }));
+  await shot('08-open-flight');
+  await page.waitForTimeout(500);
+  check('open: the window shows once the card has landed', await ev(() => { const id = Object.values(decklab.wm.windows).find(w => w.app === 'browser').id; return document.querySelector(`[data-win="${id}"]`)?.style.visibility === '' && !decklab.flights().length; }));
+  await live('after the flights');
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

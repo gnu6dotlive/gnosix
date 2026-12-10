@@ -59,7 +59,7 @@ test('a tier narrower than a fillet is filled, never left as a notch', () => {
 test('an extrusion and the cards make one shape that contains the extrusion content', () => {
   const cards = row();
   const sheet = { a: 180, b: 420, top: 260 };
-  const side = PR.sideProfile([PR.cardsContributor(cards, M), PR.blockContributor({ ...sheet, rc: ROUND })], { fillet: FILLET, round: ROUND });
+  const side = PR.sideProfile([PR.cardsContributor(cards, M), PR.blockContributor({ ...sheet, rc: ROUND + 2 })], { fillet: FILLET, round: ROUND });
   assert.deepEqual(PR.regularityErrors(side.v, { fillet: FILLET, round: ROUND }), []);
   // the content box inside the sheet (inset by the round radius) is contained
   assert.deepEqual(PR.containErrors(side.v, { a: sheet.a + ROUND, b: sheet.b - ROUND, top: sheet.top - ROUND }), []);
@@ -111,4 +111,13 @@ test('the margin check still catches a contour that cuts under a card', () => {
   const side = PR.sideProfile([PR.cardsContributor(cards, M)], { fillet: FILLET, round: ROUND });
   const low = { ...side.v, v: side.v.v.map(x => Math.max(0, x - 3)) };
   assert.ok(PR.marginErrors(low, cards, M).length > 0);
+});
+
+test('blocks anywhere on the grid stay regular when rounder than the check by a step', () => {
+  const cards = row();
+  for (let k = 0; k < 24; k++) {
+    const a = 150 + k * 13.37, sheet = { a, b: a + 211.3, top: 230 + k };
+    const side = PR.sideProfile([PR.cardsContributor(cards, M), PR.blockContributor({ ...sheet, rc: ROUND + 2 })], { fillet: FILLET, round: ROUND });
+    assert.deepEqual(PR.regularityErrors(side.v, { fillet: FILLET, round: ROUND }), [], 'at a=' + a.toFixed(2));
+  }
 });

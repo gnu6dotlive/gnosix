@@ -19,9 +19,12 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 #ro{font:var(--t-xs) var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stage{position:relative;overflow:hidden;display:grid;place-items:center;padding:16px}
 #holder{position:relative}
-.out{position:absolute;transform-origin:0 0;overflow:hidden;border-radius:6px;background:linear-gradient(160deg,#2a2440,#16202c 60%,#101418);user-select:none}
+.out{position:absolute;transform-origin:0 0;overflow:hidden;border-radius:6px;--wallpaper:linear-gradient(160deg,#2a2440,#16202c 60%,#101418);background:var(--wallpaper);user-select:none}
 .material{position:absolute;inset:0;pointer-events:none}
-.material .mat{fill:var(--surface);fill-opacity:.94}
+.matter{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.matter .wp{position:absolute;inset:-60px;background:var(--wallpaper);filter:blur(22px) saturate(1.2)}
+.matter .tint{position:absolute;inset:0;background:color-mix(in srgb,var(--surface) 84%,transparent)}
+.material .mat{fill:none}
 .material .edge{fill:none;stroke:rgba(255,255,255,.10);stroke-width:1}
 .wins{position:absolute;inset:0}
 .win{position:absolute;border-radius:10px;background:var(--win);border:2px solid #3a3942;overflow:hidden}
@@ -40,6 +43,22 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card .pip .ti{width:70%;height:70%}
 .deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
 .surfaces{position:absolute;inset:0;pointer-events:none}
+.flights{position:absolute;inset:0;pointer-events:none;perspective:1200px}
+.flight{position:absolute;left:0;top:0;transform-origin:50% 50%;transform-style:preserve-3d}
+.flight .mf{position:absolute;left:0;top:0;transform-origin:0 0;backface-visibility:hidden}
+.flight .mf>*{position:relative;width:100%;height:100%}
+.card.fc{display:grid;place-items:center;border:1px solid #8a8578;background:var(--ivory);border-radius:var(--r-card)}
+.card.fc .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
+.card.fc .pip .ti{width:70%;height:70%}
+.card.fc .nm{display:none}
+.win.fw{position:relative;border-color:var(--primary)}
+.deck .stash{position:absolute;left:0;top:0;transform-origin:50% 50%;pointer-events:auto;border:1px dashed #8a8578;background:color-mix(in srgb,var(--ivory) 85%,var(--surface));padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:0 3px 0 -1px #d9d3c4,0 6px 0 -2px #bfb8a6}
+.deck .stash.empty{box-shadow:none}
+.deck .stash .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
+.deck .stash.empty .pip{color:var(--card-ink)}
+.deck .stash .pip .ti{width:70%;height:70%}
+.deck .stash .count{position:absolute;bottom:4px;right:6px;font:600 var(--t-xs) var(--sans);color:var(--card-ink)}
+.deck .stash:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .sheet{position:absolute;pointer-events:auto;column-gap:12px}
 .sheet .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
 .sheet .mi .ti{width:18px;height:18px;flex:none}
@@ -1383,6 +1402,184 @@ function checkInvariants(wm, area) {
 return { WS_COUNT, SPECIAL, STASH, ORIENTATIONS, newWindowId, newGroupId, WM_DEFAULTS, createWM, cloneWM, contains, slotRects, layoutWorkspace, slotWindow, slotOfWin, slotsOf, tiledIds, currentWs, openWindow, closeWindow, focusWindow, switchWorkspace, toggleSpecial, moveToWorkspace, LAYOUT_VERSION, LAYOUT_SCHEMA, exportLayout, layoutErrors, importLayout, moveWindowTo, snapshotLayout, restoreLayout, toggleFloating, togglePin, togglePseudo, centerWindow, moveActive, toggleFullscreen, toggleSplit, swapSplit, swapWindows, stashWindow, drawWindow, stashList, reorderStash, layoutMsg, toggleGroup, changeGroupActive, moveIntoGroup, moveOutOfGroup, resizeTiled, dropHint, openHint, windowInDirection, cycleWindow, focusLast, workspacesInUse, checkInvariants };
 })();
 
+/* ===== motion/motion.js ===== */
+__m['motion/motion.js'] = (() => {
+// Motion contracts, hardened (review v3 · 01, defects 4, 5, 6, 8).
+//
+// A contract declares one movement between two places by its two ends: path,
+// face change, duration, reduced-motion behaviour. It never fades. v3 changes:
+//  - the registry refuses a second contract for the same ends (v2 silently
+//    replaced one: a held window dropped in the void flipped instead of folding);
+//    settings go through overrides, never through a redefinition;
+//  - a held window and a held card are two places (held.window, held.card);
+//  - the face is a continuous phase φ (0° = first face up, 180° = second face
+//    up, edge-on at 90°): a takeover keeps the rect, φ and the face, and always
+//    lands flat;
+//  - a flight holds its entity and output ids, never a global: carrying it to
+//    another output is a translation of its own state;
+//  - a flight starts from the rect as drawn (scale included).
+// Pure: no DOM.
+
+const PLACES = Object.freeze([
+  'desktop.window', 'deck.hand.card', 'deck.stash.card', 'deck.module.token',
+  'appstack.card', 'bar.ws', 'discard', 'surface.panel', 'held.card', 'held.window',
+]);
+const TURNS = ['none', 'flipX', 'flipY', 'fold'];
+const PATHS = ['straight', 'arc'];
+const EASES = {
+  linear: p => p,
+  standard: p => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2),
+  out: p => 1 - Math.pow(1 - p, 3),
+  in: p => p * p * p,
+};
+const BASE = { path: 'straight', arc: 0, turn: 'none', turnAt: 0.5, dur: 300, ease: 'standard', reduced: 'snap', props: ['x', 'y', 'w', 'h', 'rot', 'turn'] };
+const ALLOWED_PROPS = new Set(['x', 'y', 'w', 'h', 'rot', 'turn', 'clip', 'scale']);
+
+const placeOk = p => p === '*' || PLACES.includes(p) || (p.endsWith('.*') && PLACES.some(x => x.startsWith(p.slice(0, -1))));
+const contractKey = (from, to) => `${from}->${to}`;
+
+function checkContract(c) {
+  const bad = [];
+  if (!c || typeof c !== 'object') return ['not an object'];
+  if (!c.from || !c.to) bad.push('needs from and to');
+  else { if (!placeOk(c.from)) bad.push(`place "${c.from}" unknown`); if (!placeOk(c.to)) bad.push(`place "${c.to}" unknown`); }
+  if (!(c.dur > 0)) bad.push('dur must be > 0');
+  if (!TURNS.includes(c.turn)) bad.push(`turn "${c.turn}" unknown`);
+  if (!PATHS.includes(c.path)) bad.push(`path "${c.path}" unknown`);
+  if (!(c.turnAt > 0 && c.turnAt < 1)) bad.push('turnAt must be in (0, 1)');
+  if (!EASES[c.ease]) bad.push(`ease "${c.ease}" unknown`);
+  if (!['snap', 'short'].includes(c.reduced)) bad.push(`reduced "${c.reduced}" unknown`);
+  for (const p of c.props || []) if (!ALLOWED_PROPS.has(p)) bad.push(`prop "${p}" is not a transition (no fades)`);
+  return bad;
+}
+
+const createRegistry = () => ({ contracts: new Map() });
+
+// Declare a contract. A broken one, or a second one for the same ends, throws
+// when it is written, not when it plays.
+function defineContract(reg, spec) {
+  const c = Object.freeze({ ...BASE, ...spec });
+  const bad = checkContract(c);
+  const key = contractKey(c.from, c.to);
+  if (reg.contracts.has(key)) bad.push('already declared (use overrides to change it)');
+  if (bad.length) throw new Error(`motion contract ${key}: ${bad.join('; ')}`);
+  reg.contracts.set(key, c);
+  return c;
+}
+
+const matches = (pattern, place) => pattern === '*' || pattern === place || (pattern.endsWith('.*') && place.startsWith(pattern.slice(0, -1)));
+const specificity = p => (p === '*' ? 0 : p.endsWith('.*') ? p.split('.').length : 100);
+
+// The most specific contract wins; the operator's overrides (per key) are laid
+// on top, and refused whole if they break it.
+function resolveContract(reg, from, to, overrides = {}) {
+  let best = null, score = -1;
+  for (const c of reg.contracts.values()) {
+    if (!matches(c.from, from) || !matches(c.to, to)) continue;
+    const s = specificity(c.from) + specificity(c.to);
+    if (s > score) { best = c; score = s; }
+  }
+  if (!best) return null;
+  const o = overrides[contractKey(best.from, best.to)];
+  if (!o) return best;
+  const c = { ...best, ...o, from: best.from, to: best.to };
+  return checkContract(c).length ? best : c;
+}
+
+function reducedContract(c) {
+  if (c.reduced === 'snap') return null;
+  return { ...c, dur: Math.max(60, c.dur / 3), turn: 'none', path: 'straight', arc: 0 };
+}
+
+// ---- flights -----------------------------------------------------------------
+const mix = (a, b, t) => a + (b - a) * t;
+const centre = r => [r.x + r.w / 2, r.y + r.h / 2];
+
+// The rect of an element as drawn: its layout size scaled about its centre
+// (defect 8: centring the unscaled size made the flight start off the card).
+function drawnRect(cx, cy, w, h, scale = 1, rot = 0) {
+  return { x: cx - w * scale / 2, y: cy - h * scale / 2, w: w * scale, h: h * scale, rot };
+}
+
+// The face at phase φ: which face is up and the visible turn angle (−90..90).
+function faceAt(phi) {
+  return phi < 90 ? { face: 0, turn: phi } : { face: 1, turn: phi - 180 };
+}
+
+// A flight: one object, from a pose to a target that may move (to() is read
+// every step). `phi0` is where its face starts, `phi1` where it lands
+// (0 or 180, flat). `entity` and `output` are ids: the flight's own references.
+function createFlight(c, { from, to, entity, output, t0 = 0, phi0 = 0, phi1 }) {
+  if (phi1 === undefined) phi1 = c.turn === 'none' ? (phi0 < 90 ? 0 : 180) : (phi0 < 90 ? 180 : 0);
+  return { c, src: { ...from }, to, entity, output, t0, phi0, phi1, last: { ...from, phi: phi0 } };
+}
+
+// The flight's pose at time t: rect, rotation, phase, visible face and turn.
+function stepFlight(F, t) {
+  const p = Math.min(1, Math.max(0, (t - F.t0) / F.c.dur));
+  const e = EASES[F.c.ease](p);
+  const to = (typeof F.to === 'function' ? F.to() : F.to) || F.lastTo || F.src;
+  F.lastTo = to;
+  const [fx, fy] = centre(F.src), [tx, ty] = centre(to);
+  let cx = mix(fx, tx, e), cy = mix(fy, ty, e);
+  if (F.c.path === 'arc' && F.c.arc) {
+    const dx = tx - fx, dy = ty - fy, len = Math.hypot(dx, dy) || 1, bow = Math.sin(Math.PI * e) * F.c.arc;
+    cx += (-dy / len) * bow; cy += (dx / len) * bow;
+  }
+  const w = mix(F.src.w, to.w, e), h = mix(F.src.h, to.h, e);
+  const rot = mix(F.src.rot || 0, to.rot || 0, e);
+  // the phase follows the contract's turnAt when it is a whole turn, linearly otherwise
+  let phi;
+  if (F.phi0 === 0 && F.phi1 === 180) phi = e < F.c.turnAt ? 90 * e / F.c.turnAt : 90 + 90 * (e - F.c.turnAt) / (1 - F.c.turnAt);
+  else if (F.phi0 === 180 && F.phi1 === 0) phi = e < 1 - F.c.turnAt ? 180 - 90 * e / (1 - F.c.turnAt) : 90 - 90 * (e - (1 - F.c.turnAt)) / F.c.turnAt;
+  else phi = mix(F.phi0, F.phi1, e);
+  const { face, turn } = faceAt(phi);
+  F.last = { x: cx - w / 2, y: cy - h / 2, w, h, rot, phi, face, turn, p, done: p >= 1 };
+  return F.last;
+}
+
+// A new flight for the same object takes over from where the old one is: its
+// rect, its rotation and its face phase. It lands flat on the face its target
+// shows (`landFace`: 0 the first face, 1 the second).
+function takeover(old, c, { to, t, landFace }) {
+  const at = old.last;
+  return createFlight(c, {
+    from: { x: at.x, y: at.y, w: at.w, h: at.h, rot: at.rot }, to,
+    entity: old.entity, output: old.output, t0: t,
+    phi0: at.phi ?? old.phi0, phi1: landFace === undefined ? undefined : landFace ? 180 : 0,
+  });
+}
+
+// Carry a flight to another output: its own pose and target move by the
+// outputs' offset (dx, dy); no global is read.
+function carryFlight(F, output, dx, dy) {
+  const shift = r => r && { ...r, x: r.x - dx, y: r.y - dy };
+  const to = F.to;
+  return {
+    ...F, output,
+    src: shift(F.src), last: shift(F.last), lastTo: shift(F.lastTo),
+    to: typeof to === 'function' ? () => shift(to()) : shift(to),
+  };
+}
+
+// The shell's default contracts.
+function defaultContracts(reg = createRegistry()) {
+  defineContract(reg, { from: 'desktop.window', to: 'deck.stash.card', turn: 'fold', turnAt: 0.55, dur: 340, path: 'arc', arc: 40 });
+  defineContract(reg, { from: 'deck.stash.card', to: 'desktop.window', turn: 'fold', turnAt: 0.45, dur: 340, path: 'arc', arc: -40 });
+  defineContract(reg, { from: 'desktop.window', to: 'held.window', turn: 'fold', turnAt: 0.5, dur: 260, ease: 'out' });
+  defineContract(reg, { from: 'held.window', to: 'desktop.window', turn: 'fold', turnAt: 0.5, dur: 300 });
+  defineContract(reg, { from: 'held.window', to: 'deck.stash.card', dur: 260, ease: 'out', props: ['x', 'y', 'w', 'h', 'rot'] });
+  defineContract(reg, { from: 'deck.*', to: 'desktop.window', turn: 'flipY', turnAt: 0.45, dur: 320 });
+  defineContract(reg, { from: 'appstack.card', to: 'desktop.window', turn: 'flipY', turnAt: 0.45, dur: 320 });
+  defineContract(reg, { from: 'held.card', to: 'desktop.window', turn: 'flipY', turnAt: 0.45, dur: 300 });
+  defineContract(reg, { from: 'held.card', to: 'bar.ws', dur: 260, path: 'arc', arc: 30, ease: 'in', props: ['x', 'y', 'w', 'h', 'rot'] });
+  defineContract(reg, { from: 'held.card', to: 'deck.*', dur: 240, ease: 'out', props: ['x', 'y', 'w', 'h', 'rot'] });
+  defineContract(reg, { from: '*', to: '*', dur: 260, props: ['x', 'y', 'w', 'h', 'rot'] });
+  return reg;
+}
+return { PLACES, TURNS, PATHS, EASES, contractKey, checkContract, createRegistry, defineContract, resolveContract, reducedContract, drawnRect, faceAt, createFlight, stepFlight, takeover, carryFlight, defaultContracts };
+})();
+
 /* ===== icons.js ===== */
 __m['icons.js'] = (() => {
 // Tabler outline icons (the only icon set: gnos-icons). The build inlines every
@@ -1431,6 +1628,7 @@ function seed(store, wm) {
   const hands = { main: ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings'], side: ['chat', 'music', 'terminal'] };
   for (const [out, apps] of Object.entries(hands))
     apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app) } }));
+  d({ type: 'entity.add', entity: { id: 'stash.main', kind: 'stash', output: 'main', within: 'deck.main', order: 100, label: 'Cache', state: { count: 0 } } });
   for (const app of ['files', 'terminal', 'code']) openWindow(wm, app);
   for (const app of ['chat', 'music']) openWindow(wm, app, { ws: 2 });
   focusWindow(wm, 'w1');
@@ -1764,8 +1962,9 @@ function cardsContributor(cards, m) {
 }
 // A flat-topped extrusion [a, b] reaching `top` (sheet, panel, envelope,
 // popover), its top corners rounded by rc. Contract of every contributor: it is
-// already round at the shape's `round` radius (rc >= round), so the
-// regularisation never has to cut into it.
+// already round at the shape's `round` radius, with a sampling step to spare
+// (rc >= round + step), so neither the regularisation nor the check, which
+// see it through the samples, find a corner sharper than `round`.
 function blockContributor({ a, b, top, rc }) {
   const r = Math.max(0, Math.min(rc, (b - a) / 2, top));
   return {
@@ -1959,6 +2158,7 @@ function accessibleDescription(e) {
   if (s.stashed) parts.push('rangée');
   if (s.count > 1) parts.push(`${s.count} dans la pile`);
   if (s.running) parts.push('en cours');
+  if (s.pinned) parts.push('épinglée');
   return parts.join(', ');
 }
 
@@ -2034,6 +2234,68 @@ function approach(cur, target, dt, tau, reduced = false) {
 return { approach };
 })();
 
+/* ===== render/flights.js ===== */
+__m['render/flights.js'] = (() => {
+// The flight runtime of one output: it plays the contracts of motion/motion.js.
+// One object, one flight (by key); a new flight for the same key takes over
+// from the old one's pose and face. The faces are drawn at their natural size
+// and scaled, so content never reflows mid-air. Nothing here decides a path or
+// a duration: the contract does.
+const { resolveContract, reducedContract, createFlight, stepFlight, takeover } = __m['motion/motion.js'];
+
+function createFlights(layer, reg, { overrides = () => ({}), reduced = () => false } = {}) {
+  const live = new Map();
+  const contractFor = (from, to) => {
+    const c = resolveContract(reg, from, to, overrides());
+    return c && (reduced() ? reducedContract(c) : c);
+  };
+  function end(F, landed) {
+    F.el.remove();
+    if (live.get(F.key) === F) live.delete(F.key);
+    F.hide?.(false);
+    if (landed) F.land?.();
+  }
+  // play(key, from, to, { source, target, faces: [[html, w, h], [html, w, h]], landFace, hide(on), land(), entity, output })
+  function play(key, from, to, o) {
+    const c = contractFor(from, to);
+    const old = live.get(key);
+    if (!c) { if (old) end(old, false); o.land?.(); return null; }
+    const now = performance.now();
+    let flight;
+    if (old) { flight = takeover(old.flight, c, { to: o.target, t: now, landFace: o.landFace }); end(old, false); }
+    else flight = createFlight(c, { from: o.source, to: o.target, entity: o.entity, output: o.output, t0: now, phi1: c.turn === 'none' ? 0 : 180 });
+    const el = document.createElement('div');
+    el.className = 'flight';
+    el.setAttribute('aria-hidden', 'true');
+    const [fa, fb] = old ? old.faces : o.faces;
+    el.innerHTML = `<div class="mf">${fa[0]}</div><div class="mf">${(fb || fa)[0]}</div>`;
+    layer.append(el);
+    const F = { key, flight, el, faces: [fa, fb || fa], hide: o.hide, land: o.land, axis: c.turn === 'flipY' ? 'rotateY' : 'rotateX' };
+    F.hide?.(true);
+    live.set(key, F);
+    draw(F, now);
+    return F;
+  }
+  function draw(F, now) {
+    const s = stepFlight(F.flight, now);
+    F.el.style.width = s.w + 'px'; F.el.style.height = s.h + 'px';
+    F.el.style.transform = `translate(${s.x}px, ${s.y}px) rotate(${s.rot}deg) ${F.axis}(${s.turn}deg)`;
+    const [a, b] = F.el.children;
+    for (const [node, [, w, h], on] of [[a, F.faces[0], s.face === 0], [b, F.faces[1], s.face === 1]]) {
+      node.style.width = w + 'px'; node.style.height = h + 'px';
+      node.style.transform = `scale(${s.w / w}, ${s.h / h})`;
+      node.style.display = on ? 'block' : 'none';
+    }
+    return s;
+  }
+  function frame(now) {
+    for (const F of [...live.values()]) if (draw(F, now).done) end(F, true);
+  }
+  return { play, frame, live };
+}
+return { createFlights };
+})();
+
 /* ===== render/view.js ===== */
 __m['render/view.js'] = (() => {
 // One output's view: it projects the scene (store), the windows (wm) and the
@@ -2050,6 +2312,9 @@ const { isHorizontal } = __m['topology/rail.js'];
 const { deckTargets, deckGeometry, cardAt } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
 const { appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
+const { createFlights } = __m['render/flights.js'];
+const { drawnRect } = __m['motion/motion.js'];
+const { stashList } = __m['wm/wm.js'];
 
 const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10 };
 // A card's sheet: its actions (the labels are the menu items' names).
@@ -2057,16 +2322,21 @@ const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouv
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-function createView(store, wm, outputId, host) {
-  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null };
+function createView(store, wm, outputId, host, { motion, overrides, reduced } = {}) {
+  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null, hidden: new Set(), rects: {} };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'material');
   const mat = document.createElementNS(NS, 'path'); mat.setAttribute('fill-rule', 'evenodd'); mat.setAttribute('class', 'mat');
   const edge = document.createElementNS(NS, 'path'); edge.setAttribute('class', 'edge');
   svg.append(mat, edge);
-  const bar = el('div', 'bar'), deck = el('div', 'deck'), surfaces = el('div', 'surfaces');
-  root.append(wins, svg, bar, deck, surfaces);
+  const bar = el('div', 'bar'), deck = el('div', 'deck'), surfaces = el('div', 'surfaces'), flightLayer = el('div', 'flights');
+  // the matter: the wallpaper blurred and tinted, cut by the same path as the
+  // outline (as v2; no backdrop-filter, whose clip a scaled output loses)
+  const matter = el('div', 'matter');
+  matter.innerHTML = '<div class="wp"></div><div class="tint"></div>';
+  root.append(wins, matter, svg, bar, deck, surfaces, flightLayer);
+  v.flights = createFlights(flightLayer, motion, { overrides, reduced });
   host.append(root);
   v.root = root;
 
@@ -2113,8 +2383,12 @@ function createView(store, wm, outputId, host) {
       }
     }
     // the cards (their order) and the Deck's side frame
-    const cards = deckE ? entitiesOf('card', deckE.id) : [];
-    for (const c of cards) {
+    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
+    for (const c of cards.filter(x => x.kind === 'stash')) {
+      const n = nodeFor(c, deck);
+      if (!n.firstChild) n.innerHTML = `<span class="pip" aria-hidden="true"></span><span class="count" aria-hidden="true"></span>`;
+    }
+    for (const c of cards.filter(x => x.kind === 'card')) {
       const n = nodeFor(c, deck);
       if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(c.app)}</span><span class="nm" aria-hidden="true"></span>`; }
       n.style.setProperty('--app', appColor(c.app));
@@ -2132,7 +2406,7 @@ function createView(store, wm, outputId, host) {
       let n = nodes.get(sh.id);
       if (!n) {
         n = el('div', 'sheet'); surfaces.append(n); nodes.set(sh.id, n);
-        n.innerHTML = SHEET_ITEMS.map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic()}<span>${label}</span></button>`).join('');
+        n.innerHTML = sheetItems(sh).map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`).join('');
       }
       project(n, sh);
       n.setAttribute('aria-label', `Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`);
@@ -2170,10 +2444,12 @@ function createView(store, wm, outputId, host) {
       const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + sh.size.h };
       blocks.push({ sh, a, b, top: box.top + pad, box });
     }
-    const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
+    const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     const pts = holePoints(T.R, SHAPE.holeRadius, prof ? { [T.side]: prof } : {});
     v.profileMs.push(performance.now() - t0); if (v.profileMs.length > 120) v.profileMs.shift();
-    mat.setAttribute('d', materialPath(T.w, T.h, pts));
+    const path = materialPath(T.w, T.h, pts);
+    mat.setAttribute('d', path);
+    matter.style.clipPath = `path(evenodd, "${path}")`;
     edge.setAttribute('d', holeOutline(pts));
     geo.forEach((c, i) => {
       const n = nodes.get(ids[i]);
@@ -2181,8 +2457,18 @@ function createView(store, wm, outputId, host) {
       n.style.width = 2 * c.a + 'px'; n.style.height = 2 * c.b + 'px';
       n.style.transform = `translate(${x - c.a}px, ${y - c.b}px) rotate(${rot}deg)`;
       n.style.borderRadius = c.r + 'px';
-      n.querySelector('.nm').style.display = 2 * c.a >= +n.dataset.nameW ? '' : 'none';
+      const nm = n.querySelector('.nm');
+      if (nm) nm.style.display = 2 * c.a >= +n.dataset.nameW ? '' : 'none';
     });
+    // the stash pile: the top window's mark and the count, inside the card
+    for (const c of T.cards.filter(x => x.kind === 'stash')) {
+      const n = nodes.get(c.id), e = store.scene.entities[c.id], st = e.state || {};
+      n.style.setProperty('--app', st.top ? appColor(st.top) : 'transparent');
+      n.classList.toggle('empty', !st.count);
+      const pip = n.querySelector('.pip');
+      if (pip.dataset.top !== (st.top || '')) { pip.dataset.top = st.top || ''; pip.innerHTML = st.top ? appIcon(st.top) : icon('archive'); }
+      n.querySelector('.count').textContent = st.count > 1 ? st.count : '';
+    }
     for (const k of blocks) {
       const n = nodes.get(k.sh.id);
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
@@ -2196,15 +2482,19 @@ function createView(store, wm, outputId, host) {
     for (const [id, r] of Object.entries(rects)) {
       if (!r) continue;
       seen.add(id);
+      v.rects[id] = r;
       let n = wins.querySelector(`[data-win="${id}"]`);
       if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"><span class="dot"></span><span class="tt"></span></div>'; wins.append(n); }
       const w = wm.windows[id];
       n.querySelector('.tt').textContent = !w.title || w.title === w.app ? appName(w.app) : w.title;
       n.style.setProperty('--app', appColor(w.app));
       n.classList.toggle('active', wm.focus === id);
+      n.style.visibility = v.hidden.has(id) ? 'hidden' : '';
       Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
     }
     for (const n of [...wins.children]) if (!seen.has(n.dataset.win)) n.remove();
+    for (const id of Object.keys(v.rects)) if (!seen.has(id)) delete v.rects[id];
+    v.flights.frame(performance.now());
   }
 
   // measure a sheet's content once it is in the page, and negotiate its size
@@ -2224,11 +2514,28 @@ function createView(store, wm, outputId, host) {
     }
     return out;
   }
+  // a card's sheet holds its actions; the stash's sheet, its folded windows
+  function sheetItems(sh) {
+    const host = store.scene.entities[sh.attachedTo];
+    if (host?.kind === 'stash') {
+      const list = stashList(wm);
+      return list.length ? list.map(id => [`draw.${id}`, `Ressortir ${appName(wm.windows[id].app)}`, appIcon(wm.windows[id].app)]) : [['none', 'La cache est vide', icon('archive')]];
+    }
+    return SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
+  }
   function items() {
     const m = {};
-    for (const sh of topology().sheets) m[sh.id] = SHEET_ITEMS.map(([k]) => `${sh.id}.${k}`);
+    for (const sh of topology().sheets) m[sh.id] = [...(nodes.get(sh.id)?.querySelectorAll('.mi') || [])].map(n => n.dataset.entity);
     return m;
   }
+  // rects in the output's space, for the flights: as drawn (scale included)
+  v.winRect = id => v.rects[id] && { ...v.rects[id], rot: 0 };
+  v.cardRect = id => {
+    const T = v.topo, i = T?.cards.findIndex(c => c.id === id), c = i >= 0 && v.last?.geo[i];
+    if (!c) return null;
+    const [x, y] = toScreen(T.F, c.u, c.v);
+    return drawnRect(x, y, 2 * c.a, 2 * c.b, 1, screenRotation(T.F, c.th));
+  };
 
   // pointer → the side's frame → the hover wave (local state: a motion)
   root.addEventListener('pointermove', ev => {
@@ -2305,7 +2612,9 @@ __m['render/main.js'] = (() => {
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 const { createStore, sceneErrors } = __m['tx/tx.js'];
-const { createWM, exportLayout } = __m['wm/wm.js'];
+const { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList } = __m['wm/wm.js'];
+const { defaultContracts } = __m['motion/motion.js'];
+const { appName, appIcon } = __m['render/seed.js'];
 const { seed } = __m['render/seed.js'];
 const { createView } = __m['render/view.js'];
 const { key: a11yKey, surfaceStack, regions } = __m['a11y/a11y.js'];
@@ -2318,8 +2627,10 @@ const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
 seed(store, wm);
 
 const holder = document.getElementById('holder');
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const motion = defaultContracts();
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches }));
+const viewOf = out => views.find(v => v.id === out);
 
 // place the outputs as they are arranged, scaled to the stage
 function fit() {
@@ -2395,12 +2706,65 @@ document.getElementById('holder').addEventListener('click', ev => {
   if (!n) return;
   const e = store.scene.entities[n.dataset.entity];
   if (e?.kind === 'card') { openSheet(e.id); return; }
+  if (e?.kind === 'stash') { openSheet(e.id); return; }
   if (n.getAttribute('role') === 'menuitem') {
     const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
+    const action = n.dataset.action;
     apply([{ type: 'entity.remove', id: sheet }]);
+    act(back, action);
     if (back) focusEntity(back);
   }
 });
+
+// ---- actions: the wm changes, the stash entity repaints, a contract flies ----
+const faceOfCard = (v, id) => { const n = v.nodes.get(id); return [`<div class="card fc" style="--app:${n.style.getPropertyValue('--app')}">${n.innerHTML}</div>`, n.offsetWidth, n.offsetHeight]; };
+const faceOfWindow = (wid, r) => [`<div class="win fw" style="--app:${getComputedStyle(document.documentElement).getPropertyValue('--primary')}"><div class="tb"><span class="dot"></span><span class="tt">${appName(wm.windows[wid].app)}</span></div></div>`, Math.max(1, r.w), Math.max(1, r.h)];
+function syncStash() {
+  const list = stashList(wm), e = store.scene.entities['stash.main'];
+  if (!e) return;
+  const top = list.length ? wm.windows[list.at(-1)].app : null;
+  store.dispatch({ type: 'entity.set', id: 'stash.main', patch: { state: { count: list.length, top } } });
+}
+function act(hostId, action) {
+  const host = store.scene.entities[hostId];
+  if (!host) return;
+  const v = viewOf(host.output), out = store.scene.outputs[host.output], ws = out.ws.active;
+  if (host.kind === 'card') {
+    const mine = Object.values(wm.windows).filter(w => w.app === host.app && w.ws === ws);
+    if (action === 'pin') { store.dispatch({ type: 'entity.set', id: host.id, patch: { state: { ...(host.state || {}), pinned: !host.state?.pinned } } }); return; }
+    if (action === 'stash') {
+      const w = mine.find(x => x.id === wm.focus) || mine[0];
+      if (!w) return;
+      const from = v.winRect(w.id);
+      stashWindow(wm, w.id);
+      syncStash();
+      if (from) v.flights.play(w.id, 'desktop.window', 'deck.stash.card', {
+        source: from, target: () => v.cardRect('stash.main'), faces: [faceOfWindow(w.id, from), faceOfCard(v, 'stash.main')],
+        entity: w.id, output: v.id,
+      });
+      return;
+    }
+    // open: the app's window here, or a new one; new: always a new one
+    let id = action === 'open' && mine[0]?.id;
+    if (!id) id = openWindow(wm, host.app, { ws });
+    focusWindow(wm, id);
+    const from = v.cardRect(host.id);
+    v.flights.play(id, 'deck.hand.card', 'desktop.window', {
+      source: from, target: () => v.winRect(id), faces: [faceOfCard(v, host.id), faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
+      hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
+    });
+    return;
+  }
+  if (host.kind === 'stash' && action.startsWith('draw.')) {
+    const id = action.slice(5), from = v.cardRect(host.id);
+    drawWindow(wm, id, ws);
+    syncStash();
+    v.flights.play(id, 'deck.stash.card', 'desktop.window', {
+      source: from, target: () => v.winRect(id), faces: [faceOfCard(v, host.id), faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
+      hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
+    });
+  }
+}
 
 // after a topology change, the views measure what is new (a sheet's content)
 function afterTopology() {
@@ -2443,7 +2807,8 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  openSheet,
+  openSheet, act,
+  flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };
 
 // build every view before the first measure: the clock's size must be known

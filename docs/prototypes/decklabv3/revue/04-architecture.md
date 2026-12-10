@@ -223,3 +223,10 @@ Le coût mesuré est sous 8 ms par côté pour 14 cartes et une extrusion, sur 1
 
 Reste ouvert : la bordure de la fenêtre active transparaît légèrement à travers la matière, opaque à 94 % (critique 02, 🟢). Cela relève du rendu de la matière (flou, opacité), qui viendra avec la parité.
 
+## Tranche 7a : la matière, les vols, la cache
+
+- **La matière.** C'est le fond d'écran flouté et teinté, découpé par le chemin du contour, comme dans la v2. Une première version avec `backdrop-filter` couvrait tout l'écran, parce que la découpe se perd sous une sortie mise à l'échelle. La QA ne l'avait pas vu : elle compare désormais les pixels du trou, matière affichée ou masquée.
+- **Les actions de la fiche volent par contrat.** « Ouvrir » et « Nouvelle fenêtre » font voler la carte vers la fenêtre (`deck.hand.card → desktop.window`, retournement), et la fenêtre reste cachée jusqu'à l'atterrissage. « Ranger » replie la fenêtre dans la cache (`desktop.window → deck.stash.card`). La fiche de la cache liste les fenêtres repliées, et « Ressortir » les fait revenir.
+- **Ranger est un paint.** Le nombre et la carte du dessus sont l'état de l'entité cache. Aucune révision de topologie n'a lieu, ce que la QA vérifie.
+- **Le contrat des contributeurs.** Un coin de bloc doit avoir un rayon au moins égal au rayon d'arrondi plus un pas d'échantillon. Le test le vérifie sur 24 positions de bloc.
+

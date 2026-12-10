@@ -2,7 +2,9 @@
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 import { createStore, sceneErrors } from '../tx/tx.js';
-import { createWM, exportLayout } from '../wm/wm.js';
+import { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList } from '../wm/wm.js';
+import { defaultContracts } from '../motion/motion.js';
+import { appName, appIcon } from './seed.js';
 import { seed } from './seed.js';
 import { createView } from './view.js';
 import { key as a11yKey, surfaceStack, regions } from '../a11y/a11y.js';
@@ -15,8 +17,10 @@ const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
 seed(store, wm);
 
 const holder = document.getElementById('holder');
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const motion = defaultContracts();
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches }));
+const viewOf = out => views.find(v => v.id === out);
 
 // place the outputs as they are arranged, scaled to the stage
 function fit() {
@@ -92,12 +96,65 @@ document.getElementById('holder').addEventListener('click', ev => {
   if (!n) return;
   const e = store.scene.entities[n.dataset.entity];
   if (e?.kind === 'card') { openSheet(e.id); return; }
+  if (e?.kind === 'stash') { openSheet(e.id); return; }
   if (n.getAttribute('role') === 'menuitem') {
     const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
+    const action = n.dataset.action;
     apply([{ type: 'entity.remove', id: sheet }]);
+    act(back, action);
     if (back) focusEntity(back);
   }
 });
+
+// ---- actions: the wm changes, the stash entity repaints, a contract flies ----
+const faceOfCard = (v, id) => { const n = v.nodes.get(id); return [`<div class="card fc" style="--app:${n.style.getPropertyValue('--app')}">${n.innerHTML}</div>`, n.offsetWidth, n.offsetHeight]; };
+const faceOfWindow = (wid, r) => [`<div class="win fw" style="--app:${getComputedStyle(document.documentElement).getPropertyValue('--primary')}"><div class="tb"><span class="dot"></span><span class="tt">${appName(wm.windows[wid].app)}</span></div></div>`, Math.max(1, r.w), Math.max(1, r.h)];
+function syncStash() {
+  const list = stashList(wm), e = store.scene.entities['stash.main'];
+  if (!e) return;
+  const top = list.length ? wm.windows[list.at(-1)].app : null;
+  store.dispatch({ type: 'entity.set', id: 'stash.main', patch: { state: { count: list.length, top } } });
+}
+function act(hostId, action) {
+  const host = store.scene.entities[hostId];
+  if (!host) return;
+  const v = viewOf(host.output), out = store.scene.outputs[host.output], ws = out.ws.active;
+  if (host.kind === 'card') {
+    const mine = Object.values(wm.windows).filter(w => w.app === host.app && w.ws === ws);
+    if (action === 'pin') { store.dispatch({ type: 'entity.set', id: host.id, patch: { state: { ...(host.state || {}), pinned: !host.state?.pinned } } }); return; }
+    if (action === 'stash') {
+      const w = mine.find(x => x.id === wm.focus) || mine[0];
+      if (!w) return;
+      const from = v.winRect(w.id);
+      stashWindow(wm, w.id);
+      syncStash();
+      if (from) v.flights.play(w.id, 'desktop.window', 'deck.stash.card', {
+        source: from, target: () => v.cardRect('stash.main'), faces: [faceOfWindow(w.id, from), faceOfCard(v, 'stash.main')],
+        entity: w.id, output: v.id,
+      });
+      return;
+    }
+    // open: the app's window here, or a new one; new: always a new one
+    let id = action === 'open' && mine[0]?.id;
+    if (!id) id = openWindow(wm, host.app, { ws });
+    focusWindow(wm, id);
+    const from = v.cardRect(host.id);
+    v.flights.play(id, 'deck.hand.card', 'desktop.window', {
+      source: from, target: () => v.winRect(id), faces: [faceOfCard(v, host.id), faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
+      hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
+    });
+    return;
+  }
+  if (host.kind === 'stash' && action.startsWith('draw.')) {
+    const id = action.slice(5), from = v.cardRect(host.id);
+    drawWindow(wm, id, ws);
+    syncStash();
+    v.flights.play(id, 'deck.stash.card', 'desktop.window', {
+      source: from, target: () => v.winRect(id), faces: [faceOfCard(v, host.id), faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
+      hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
+    });
+  }
+}
 
 // after a topology change, the views measure what is new (a sheet's content)
 function afterTopology() {
@@ -140,7 +197,8 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  openSheet,
+  openSheet, act,
+  flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };
 
 // build every view before the first measure: the clock's size must be known

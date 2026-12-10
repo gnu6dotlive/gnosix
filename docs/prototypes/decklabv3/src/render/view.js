@@ -12,6 +12,9 @@ import { isHorizontal } from '../topology/rail.js';
 import { deckTargets, deckGeometry, cardAt } from './deck-layout.js';
 import { approach } from './ease.js';
 import { appColor, appName, appIcon, MODULE_ICONS } from './seed.js';
+import { createFlights } from './flights.js';
+import { drawnRect } from '../motion/motion.js';
+import { stashList } from '../wm/wm.js';
 
 export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10 };
 // A card's sheet: its actions (the labels are the menu items' names).
@@ -19,16 +22,21 @@ export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new'
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function createView(store, wm, outputId, host) {
-  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null };
+export function createView(store, wm, outputId, host, { motion, overrides, reduced } = {}) {
+  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null, hidden: new Set(), rects: {} };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'material');
   const mat = document.createElementNS(NS, 'path'); mat.setAttribute('fill-rule', 'evenodd'); mat.setAttribute('class', 'mat');
   const edge = document.createElementNS(NS, 'path'); edge.setAttribute('class', 'edge');
   svg.append(mat, edge);
-  const bar = el('div', 'bar'), deck = el('div', 'deck'), surfaces = el('div', 'surfaces');
-  root.append(wins, svg, bar, deck, surfaces);
+  const bar = el('div', 'bar'), deck = el('div', 'deck'), surfaces = el('div', 'surfaces'), flightLayer = el('div', 'flights');
+  // the matter: the wallpaper blurred and tinted, cut by the same path as the
+  // outline (as v2; no backdrop-filter, whose clip a scaled output loses)
+  const matter = el('div', 'matter');
+  matter.innerHTML = '<div class="wp"></div><div class="tint"></div>';
+  root.append(wins, matter, svg, bar, deck, surfaces, flightLayer);
+  v.flights = createFlights(flightLayer, motion, { overrides, reduced });
   host.append(root);
   v.root = root;
 
@@ -75,8 +83,12 @@ export function createView(store, wm, outputId, host) {
       }
     }
     // the cards (their order) and the Deck's side frame
-    const cards = deckE ? entitiesOf('card', deckE.id) : [];
-    for (const c of cards) {
+    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
+    for (const c of cards.filter(x => x.kind === 'stash')) {
+      const n = nodeFor(c, deck);
+      if (!n.firstChild) n.innerHTML = `<span class="pip" aria-hidden="true"></span><span class="count" aria-hidden="true"></span>`;
+    }
+    for (const c of cards.filter(x => x.kind === 'card')) {
       const n = nodeFor(c, deck);
       if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(c.app)}</span><span class="nm" aria-hidden="true"></span>`; }
       n.style.setProperty('--app', appColor(c.app));
@@ -94,7 +106,7 @@ export function createView(store, wm, outputId, host) {
       let n = nodes.get(sh.id);
       if (!n) {
         n = el('div', 'sheet'); surfaces.append(n); nodes.set(sh.id, n);
-        n.innerHTML = SHEET_ITEMS.map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic()}<span>${label}</span></button>`).join('');
+        n.innerHTML = sheetItems(sh).map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`).join('');
       }
       project(n, sh);
       n.setAttribute('aria-label', `Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`);
@@ -132,10 +144,12 @@ export function createView(store, wm, outputId, host) {
       const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + sh.size.h };
       blocks.push({ sh, a, b, top: box.top + pad, box });
     }
-    const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
+    const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     const pts = holePoints(T.R, SHAPE.holeRadius, prof ? { [T.side]: prof } : {});
     v.profileMs.push(performance.now() - t0); if (v.profileMs.length > 120) v.profileMs.shift();
-    mat.setAttribute('d', materialPath(T.w, T.h, pts));
+    const path = materialPath(T.w, T.h, pts);
+    mat.setAttribute('d', path);
+    matter.style.clipPath = `path(evenodd, "${path}")`;
     edge.setAttribute('d', holeOutline(pts));
     geo.forEach((c, i) => {
       const n = nodes.get(ids[i]);
@@ -143,8 +157,18 @@ export function createView(store, wm, outputId, host) {
       n.style.width = 2 * c.a + 'px'; n.style.height = 2 * c.b + 'px';
       n.style.transform = `translate(${x - c.a}px, ${y - c.b}px) rotate(${rot}deg)`;
       n.style.borderRadius = c.r + 'px';
-      n.querySelector('.nm').style.display = 2 * c.a >= +n.dataset.nameW ? '' : 'none';
+      const nm = n.querySelector('.nm');
+      if (nm) nm.style.display = 2 * c.a >= +n.dataset.nameW ? '' : 'none';
     });
+    // the stash pile: the top window's mark and the count, inside the card
+    for (const c of T.cards.filter(x => x.kind === 'stash')) {
+      const n = nodes.get(c.id), e = store.scene.entities[c.id], st = e.state || {};
+      n.style.setProperty('--app', st.top ? appColor(st.top) : 'transparent');
+      n.classList.toggle('empty', !st.count);
+      const pip = n.querySelector('.pip');
+      if (pip.dataset.top !== (st.top || '')) { pip.dataset.top = st.top || ''; pip.innerHTML = st.top ? appIcon(st.top) : icon('archive'); }
+      n.querySelector('.count').textContent = st.count > 1 ? st.count : '';
+    }
     for (const k of blocks) {
       const n = nodes.get(k.sh.id);
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
@@ -158,15 +182,19 @@ export function createView(store, wm, outputId, host) {
     for (const [id, r] of Object.entries(rects)) {
       if (!r) continue;
       seen.add(id);
+      v.rects[id] = r;
       let n = wins.querySelector(`[data-win="${id}"]`);
       if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"><span class="dot"></span><span class="tt"></span></div>'; wins.append(n); }
       const w = wm.windows[id];
       n.querySelector('.tt').textContent = !w.title || w.title === w.app ? appName(w.app) : w.title;
       n.style.setProperty('--app', appColor(w.app));
       n.classList.toggle('active', wm.focus === id);
+      n.style.visibility = v.hidden.has(id) ? 'hidden' : '';
       Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
     }
     for (const n of [...wins.children]) if (!seen.has(n.dataset.win)) n.remove();
+    for (const id of Object.keys(v.rects)) if (!seen.has(id)) delete v.rects[id];
+    v.flights.frame(performance.now());
   }
 
   // measure a sheet's content once it is in the page, and negotiate its size
@@ -186,11 +214,28 @@ export function createView(store, wm, outputId, host) {
     }
     return out;
   }
+  // a card's sheet holds its actions; the stash's sheet, its folded windows
+  function sheetItems(sh) {
+    const host = store.scene.entities[sh.attachedTo];
+    if (host?.kind === 'stash') {
+      const list = stashList(wm);
+      return list.length ? list.map(id => [`draw.${id}`, `Ressortir ${appName(wm.windows[id].app)}`, appIcon(wm.windows[id].app)]) : [['none', 'La cache est vide', icon('archive')]];
+    }
+    return SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
+  }
   function items() {
     const m = {};
-    for (const sh of topology().sheets) m[sh.id] = SHEET_ITEMS.map(([k]) => `${sh.id}.${k}`);
+    for (const sh of topology().sheets) m[sh.id] = [...(nodes.get(sh.id)?.querySelectorAll('.mi') || [])].map(n => n.dataset.entity);
     return m;
   }
+  // rects in the output's space, for the flights: as drawn (scale included)
+  v.winRect = id => v.rects[id] && { ...v.rects[id], rot: 0 };
+  v.cardRect = id => {
+    const T = v.topo, i = T?.cards.findIndex(c => c.id === id), c = i >= 0 && v.last?.geo[i];
+    if (!c) return null;
+    const [x, y] = toScreen(T.F, c.u, c.v);
+    return drawnRect(x, y, 2 * c.a, 2 * c.b, 1, screenRotation(T.F, c.th));
+  };
 
   // pointer → the side's frame → the hover wave (local state: a motion)
   root.addEventListener('pointermove', ev => {

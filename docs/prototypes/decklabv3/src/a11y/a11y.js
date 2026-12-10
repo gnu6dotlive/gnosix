@@ -107,6 +107,7 @@ export function accessibleDescription(e) {
   if (s.stashed) parts.push('rangée');
   if (s.count > 1) parts.push(`${s.count} dans la pile`);
   if (s.running) parts.push('en cours');
+  if (s.pinned) parts.push('épinglée');
   return parts.join(', ');
 }
 
