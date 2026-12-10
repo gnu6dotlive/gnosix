@@ -410,6 +410,43 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await shot('73-carried');
   await live('the hand after a traversal');
 
+  // ---- tranche 7e: a window carried between outputs ----
+  {
+    const side = await ev(() => { const r = document.querySelector('[data-out="side"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.4 }; });
+    const box = await page.locator('[data-out="main"] .win').first().boundingBox();
+    const id = await ev(() => document.querySelector('[data-out="main"] .win')?.dataset.win);
+    const sideWs = await ev(() => decklab.scene().outputs.side.ws.active);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
+    await page.keyboard.down('Alt'); await page.mouse.down();
+    await page.mouse.move(side.x, side.y, { steps: 20 }); await page.waitForTimeout(220);
+    const carried = await ev(i => ({ ws: decklab.wm.windows[i].ws, side: !!document.querySelector(`[data-out="side"] .win[data-win="${i}"]`), main: !!document.querySelector(`[data-out="main"] .win[data-win="${i}"]`) }), id);
+    check('a window carried crosses to the other output and is drawn there',
+      carried.ws === sideWs && carried.side && !carried.main, JSON.stringify({ id, sideWs, ...carried }));
+    await page.mouse.up(); await page.keyboard.up('Alt'); await page.waitForTimeout(220);
+    check('dropped there, it joins that output\'s workspace', (await ev(i => decklab.wm.windows[i].ws, id)) === sideWs);
+  }
+  {
+    // carried and cancelled: every layout it passed through comes back exactly
+    const state = () => ev(() => JSON.stringify({
+      ws: Object.fromEntries(Object.keys(decklab.wm.ws).map(k => [k, decklab.wm.ws[k]])),
+      wins: Object.fromEntries(Object.entries(decklab.wm.windows).map(([id, w]) => [id, { ws: w.ws, float: w.float, floating: w.floating, group: w.group }])),
+    }));
+    const side = await ev(() => { const r = document.querySelector('[data-out="side"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.4 }; });
+    const id = await ev(() => Object.keys(decklab.wm.windows).find(i => decklab.wm.windows[i].ws === decklab.scene().outputs.main.ws.active));
+    const box = await page.locator(`[data-out="main"] .win[data-win="${id}"]`).boundingBox();
+    const before = await state();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
+    await page.keyboard.down('Alt'); await page.mouse.down();
+    await page.mouse.move(side.x, side.y, { steps: 20 }); await page.waitForTimeout(200);
+    const crossing = await ev(i => decklab.wm.windows[i].ws, id);
+    await page.keyboard.press('Escape');
+    await page.mouse.up(); await page.keyboard.up('Alt'); await page.waitForTimeout(250);
+    check('Escape puts a carried window and every layout back exactly',
+      crossing !== (await ev(() => decklab.scene().outputs.main.ws.active)) && (await state()) === before, JSON.stringify({ id, crossing }));
+  }
+  await shot('74-window-carried');
+  await live('the window after a traversal');
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   const failed = results.filter(r => !r.ok).length;

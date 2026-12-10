@@ -24,7 +24,7 @@ export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new'
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {} } = {}) {
+export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -236,6 +236,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
+    // a window being carried follows the pointer in the output it is in; the
+    // layout underneath already shows where it would land (live reflow)
+    const wd = windowDrag();
+    if (wd && wd.id && wd.out === outputId && rects[wd.id]) rects[wd.id] = { ...rects[wd.id], x: wd.x - wd.gx * wd.rw, y: wd.y - wd.gy * wd.rh, w: wd.rw, h: wd.rh };
     const seen = new Set();
     for (const [id, r] of Object.entries(rects)) {
       if (!r) continue;
@@ -247,6 +251,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.querySelector('.tt').textContent = !w.title || w.title === w.app ? appName(w.app) : w.title;
       n.style.setProperty('--app', appColor(w.app));
       n.classList.toggle('active', wm.focus === id);
+      n.style.zIndex = wd && wd.id === id ? 40 : '';
       n.style.visibility = v.hidden.has(id) ? 'hidden' : '';
       Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
     }

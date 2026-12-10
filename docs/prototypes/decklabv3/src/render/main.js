@@ -2,7 +2,7 @@
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 import { createStore, sceneErrors } from '../tx/tx.js';
-import { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList } from '../wm/wm.js';
+import { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { appName, appIcon } from './seed.js';
 import { seed } from './seed.js';
@@ -27,7 +27,9 @@ const prefs = {
   barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
 };
 const emit = intents => apply(intents);
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit }));
+// the window being carried, if any: read by every view (the one it is in draws it)
+let winDrag = null;
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag }));
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
   for (const v of views) {
@@ -95,7 +97,8 @@ function focusEntity(id) {
 function apply(intents) { for (const i of intents) store.dispatch(i); afterTopology(); }
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
-  // a carried card returns home before Escape means anything else
+  // a carried card or window returns home before Escape means anything else
+  if (ev.key === 'Escape' && winDrag) { ev.preventDefault(); cancelWindowDrag(); return; }
   if (ev.key === 'Escape' && drag) { ev.preventDefault(); finishDrag(null, true); return; }
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
@@ -212,7 +215,12 @@ function targetAt(cx, cy) {
 }
 
 document.getElementById('holder').addEventListener('pointerdown', ev => {
-  if (ev.button !== 0 || drag) return;
+  if (ev.button !== 0 || drag || winDrag) return;
+  // Alt is the lab's Super: a window moves, and crosses outputs, under it
+  if (ev.altKey) {
+    const win = ev.target.closest('.win');
+    if (win) { startWindowDrag(win.dataset.win, win.closest('.out').dataset.out, ev); return; }
+  }
   const n = ev.target.closest('.deck .card');
   if (!n || n.dataset.kind !== 'card') return;
   const e = store.scene.entities[n.dataset.entity], v = e && viewOf(e.output), T = v?.topology();
@@ -251,6 +259,7 @@ function moveClone(x, y) {
   if (drag?.clone) drag.clone.style.transform = `translate(${x - drag.off[0]}px, ${y - drag.off[1]}px)`;
 }
 addEventListener('pointermove', ev => {
+  if (winDrag) { moveWindowDrag(ev); return; }
   if (!drag) return;
   const o = outputAt(ev.clientX, ev.clientY);
   // leaving the home Deck by enough turns a reorder into a grab (the same rule
@@ -275,8 +284,14 @@ addEventListener('pointermove', ev => {
   }
   if (drag.g.phase !== 'pressed') suppressUntil = performance.now() + 400;
 });
-addEventListener('pointerup', ev => { if (drag) finishDrag(ev, false); });
-addEventListener('pointercancel', ev => { if (drag) finishDrag(ev, true); });
+addEventListener('pointerup', ev => {
+  if (winDrag) { endWindowDrag(); return; }
+  if (drag) finishDrag(ev, false);
+});
+addEventListener('pointercancel', ev => {
+  if (winDrag) { cancelWindowDrag(); return; }
+  if (drag) finishDrag(ev, true);
+});
 
 function finishDrag(ev, cancelled) {
   const d = drag;
@@ -324,6 +339,66 @@ function launchAt(d, t, r) {
     hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
   });
 }
+
+// ---- a window carried between outputs (Alt+drag, the lab's Super) ----
+// The window joins the workspace the target output shows; the layout follows
+// the pointer (live reflow), and Escape or a right click puts every layout it
+// passed through back, exactly.
+function localOf(outId, cx, cy) {
+  const v = viewOf(outId), T = v?.topology();
+  if (!T) return null;
+  const r = v.root.getBoundingClientRect(), k = r.width / T.w;
+  return { x: (cx - r.left) / k, y: (cy - r.top) / k };
+}
+function startWindowDrag(id, outId, ev) {
+  const v = viewOf(outId), w = wm.windows[id], r = v?.winRect(id);
+  const p = localOf(outId, ev.clientX, ev.clientY);
+  if (!w || !r || !p) return;
+  winDrag = { id, out: outId, homeWs: w.ws, ws: w.ws, snap: snapshotLayout(wm, w.ws), visits: {},
+    gx: (p.x - r.x) / r.w, gy: (p.y - r.y) / r.h, rw: r.w, rh: r.h, x: p.x, y: p.y, hint: null, hintKey: null };
+  focusWindow(wm, id);
+  kbOut = outId;
+  ev.preventDefault();
+}
+function moveWindowDrag(ev) {
+  const d = winDrag, w = wm.windows[d.id];
+  if (!w) { winDrag = null; return; }
+  const out = outputAt(ev.clientX, ev.clientY) || d.out;
+  if (out !== d.out) {
+    // crossing: the window joins the workspace that output shows; that
+    // workspace's layout is kept before it joins, for the cancel path
+    const ws = store.scene.outputs[out].ws.active;
+    if (d.visits[ws] == null && String(ws) !== String(d.homeWs)) d.visits[ws] = snapshotLayout(wm, ws);
+    moveToWorkspace(wm, d.id, ws, false);
+    d.out = out; d.ws = ws; d.hint = null; d.hintKey = null; kbOut = out;
+  }
+  const p = localOf(d.out, ev.clientX, ev.clientY);
+  if (!p) return;
+  d.x = p.x; d.y = p.y;
+  if (w.floating) {
+    w.float = { x: p.x - d.gx * d.rw, y: p.y - d.gy * d.rh, w: d.rw, h: d.rh };
+    return;
+  }
+  const v = viewOf(d.out), T = v.topology(), o = store.scene.outputs[d.out], area = T.fr.workArea;
+  const local = { x: area.x - o.rect.x, y: area.y - o.rect.y, w: area.w, h: area.h };
+  const h = dropHint(wm, d.ws, local, p.x, p.y, d.id, 0), key = JSON.stringify(h.hint);
+  if (key !== d.hintKey) { d.hintKey = key; d.hint = h; moveWindowTo(wm, d.id, d.ws, h.hint); }
+}
+function endWindowDrag() {
+  // the live reflow applied the last target; there is nothing left to commit
+  winDrag = null;
+}
+function cancelWindowDrag() {
+  const d = winDrag;
+  if (!d) return false;
+  winDrag = null;
+  const w = wm.windows[d.id];
+  if (w && String(w.ws) !== String(d.homeWs)) moveToWorkspace(wm, d.id, d.homeWs, false);
+  for (const [ws, snap] of Object.entries(d.visits)) restoreLayout(wm, isNaN(+ws) ? ws : +ws, snap);
+  restoreLayout(wm, d.homeWs, d.snap);
+  return true;
+}
+document.getElementById('holder').addEventListener('contextmenu', ev => { if (winDrag) { ev.preventDefault(); cancelWindowDrag(); } });
 
 // the envelope: a tab switches the content (a remeasure: topology); a panel
 // control acts on the wm or repaints a module's state (paint)

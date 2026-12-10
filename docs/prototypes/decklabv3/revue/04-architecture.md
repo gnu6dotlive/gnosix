@@ -272,3 +272,12 @@ Reste ouvert : la bordure de la fenêtre active transparaît légèrement à tra
 - **Vérification :** 102 tests node, QA 279/279 (19 assertions neuves : main commune et locale, réordonnancement, ordre commun suivi, traversée d'une carte locale en une transaction, lancement sur le bureau, annulation).
 
 Reste ouvert pour la fin de la 7 : une **fenêtre** portée d'une sortie à l'autre (Alt+glisser, avec annulation exacte des dispositions traversées), l'armement et le désarmement d'une carte locale depuis une pile d'applications, et la reprise de la QA de la v2 comme suite de parité.
+
+## Tranche 7e : la traversée d'une fenêtre entre sorties
+
+- **Alt+glisser** (le Super du labo) saisit une fenêtre ; elle suit le pointeur à sa taille saisie, au-dessus des autres, pendant que la disposition sous elle montre déjà où elle tomberait (reflow live : `dropHint`, puis `moveWindowTo` à chaque changement de cible). Aucune globale échangée : la vue de la sortie où la fenêtre est dessine l'override.
+- **La traversée est un déplacement de fenêtre, pas de scène.** En entrant dans l'autre sortie, la fenêtre rejoint l'espace de travail que cette sortie montre (`moveToWorkspace`). La disposition de cet espace est photographiée **avant** qu'elle n'y entre, pour l'annulation.
+- **Échap ou clic droit annule** : la fenêtre revient à son espace d'origine et chaque disposition traversée est restaurée. Mesuré : une fenêtre portée de `main` (espace 1) vers `side` (espace 2) puis annulée redonne un état complet identique — arbres, ordres, flottantes, groupes et espaces.
+- **Flottantes.** Une fenêtre flottante suit le pointeur par son rectangle ; au passage d'une sortie, ses coordonnées changent de repère avec celles du pointeur.
+- **Ce qui n'est pas encore porté de la v2 :** le maintien simple qui transforme une fenêtre en carte dans la main, et le clic droit qui range cette carte dans la cache. La 7e couvre la traversée de la fenêtre elle-même.
+- **Vérification :** 102 tests node, QA 292/292 (traversée dessinée dans l'autre sortie, dépôt dans son espace, annulation exacte, contrôles de forme après coup).
