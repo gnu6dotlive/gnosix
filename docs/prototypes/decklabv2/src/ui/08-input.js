@@ -40,7 +40,9 @@ function onPointerDown(ev) {
     ev.preventDefault();
     const w = S.wm.windows[wid], r = drawnRects[wid];
     focusWin(wid);
-    if (ev.button === 0) drag = { kind: 'win-move', id: wid, gx: (x - r.x) / r.w, gy: (y - r.y) / r.h, rw: r.w, rh: r.h, floating: w.floating, ox: w.float?.x, oy: w.float?.y, x0: x, y0: y, snap: snapshotLayout(S.wm, w.ws), hintKey: null };
+    // Super+left: held still, a timer ring turns the window into a card in the
+    // hand (07d-winhold); moved first, it is the plain move (bindm movewindow)
+    if (ev.button === 0) startWinHold(wid, x, y, ev);
     // Super+right: a brief click (under the drag threshold) folds the window into
     // the stash (bindc); a drag past the threshold resizes (bindm). Decision J9.
     else if (ev.button === 2) drag = { kind: 'win-resize', id: wid, lx: x, ly: y, x0: x, y0: y, super: true, moved: false };
@@ -130,6 +132,7 @@ function onPointerUp(ev) {
 }
 
 function dragMove(x, y) {
+  if (drag.kind === 'win-hold') { winHoldMoved(x, y); return; }
   const w = S.wm.windows[drag.id];
   if (!w) { drag = null; return; }
   if (drag.kind === 'win-move') {
@@ -162,6 +165,8 @@ function dragMove(x, y) {
   }
 }
 function dragEnd() {
+  // released before the ring was full: a Super+click, the focus is already given
+  if (drag.kind === 'win-hold') { $('#holdRing').style.display = 'none'; drag = null; return; }
   const w = S.wm.windows[drag.id];
   if (w && (drag.overPocket || (drag.kind === 'win-resize' && drag.super && !drag.moved))) { const id = drag.id; drag = null; stashWin(id); return; }
   if (w && drag.kind === 'win-move' && !w.floating && drag.hint) {
@@ -190,7 +195,7 @@ function onKeyDown(ev) {
   if (keyboardGestureKey(ev)) return;
   if (ev.key === 'Escape' && gesture) { cancelGesture(); return; }
   // Escape also cancels a window move, from the same snapshot as the right click
-  if (ev.key === 'Escape' && drag) { if (cancelWinDrag()) { ev.preventDefault(); return; } }
+  if (ev.key === 'Escape' && drag) { if (drag.kind === 'win-hold') { $('#holdRing').style.display = 'none'; drag = null; ev.preventDefault(); return; } if (cancelWinDrag()) { ev.preventDefault(); return; } }
   // Escape closes a context menu from wherever the keyboard is, and gives it back (J5)
   if (ev.key === 'Escape' && EXT.deck.kind === 'sheet') { ev.preventDefault(); closeSheet(true); return; }
   const key = keyName(ev), mods = modsFromEvent(ev);

@@ -578,6 +578,8 @@ function reverseFlight(c, p, from, to) {
 function defaultContracts(reg = createRegistry()) {
   defineContract(reg, { from: 'desktop.window', to: 'deck.stash.card', turn: 'fold', turnAt: .55, dur: 340, path: 'arc', arc: 40, ease: 'standard' });
   defineContract(reg, { from: 'deck.stash.card', to: 'desktop.window', turn: 'fold', turnAt: .45, dur: 340, path: 'arc', arc: -40, ease: 'standard' });
+  defineContract(reg, { from: 'desktop.window', to: 'held.card', turn: 'fold', turnAt: .5, dur: 260, ease: 'out' });
+  defineContract(reg, { from: 'held.card', to: 'desktop.window', turn: 'fold', turnAt: .5, dur: 300, ease: 'standard' });
   defineContract(reg, { from: 'deck.*', to: 'desktop.window', turn: 'flipY', turnAt: .45, dur: 320, ease: 'standard' });
   defineContract(reg, { from: 'appstack.card', to: 'desktop.window', turn: 'flipY', turnAt: .45, dur: 320 });
   defineContract(reg, { from: 'held.card', to: 'desktop.window', turn: 'flipY', turnAt: .45, dur: 300 });
@@ -1339,7 +1341,12 @@ function toggleFloating(wm, id, area) {
   if (w.floating && !w.float) {
     const r = rects[id] || { x: area.x + area.w / 4, y: area.y + area.h / 4, w: area.w / 2, h: area.h / 2 };
     const ww = Math.max(320, r.w * 0.8), hh = Math.max(220, r.h * 0.8);
-    w.float = { x: r.x + (r.w - ww) / 2, y: r.y + (r.h - hh) / 2, w: ww, h: hh };
+    // centred on its tile, but kept on screen (a small tile near an edge would
+    // push a minimum-size float out of the area)
+    const fw = Math.min(ww, area.w), fh = Math.min(hh, area.h);
+    const fx = Math.min(Math.max(r.x + (r.w - fw) / 2, area.x), area.x + area.w - fw);
+    const fy = Math.min(Math.max(r.y + (r.h - fh) / 2, area.y), area.y + area.h - fh);
+    w.float = { x: fx, y: fy, w: fw, h: fh };
   }
   attach(wm, id, null);
   focusWindow(wm, id);
@@ -2232,6 +2239,7 @@ const D = {
   'p.stashForm.hint.spines': ['Des tranches de couleur qui s’élargissent en cartes au survol', 'Coloured spines that widen into cards on hover'],
   'p.stashForm.hint.row': ['Toutes les cartes côte à côte', 'Every card side by side'],
   'p.stashCap': ['Piles au plus', 'Piles at most'], 'p.stashBadge': ['Pastille du nombre', 'Count badge'], 'p.stashSpreadHover': ['S’étale au survol', 'Spreads on hover'], 'p.stashSpreadHover.hint': ['Sinon la cache garde sa forme ; le clavier la parcourt quand même', 'Otherwise the stash keeps its form; the keyboard still walks it'],
+  'p.winHoldMs': ['Super+maintien : fenêtre → carte', 'Super+hold: window → card'], 'p.winHoldMs.hint': ['Le temps de l’anneau ; bouger avant = déplacer', 'The ring’s time; moving first = move'],
   'layout.reset': ['Disposition de départ', 'Starting layout'], 'layout.resetBtn': ['Revenir au départ', 'Start over'], 'layout.resetHint': ['Oublie la disposition mémorisée et rouvre les fenêtres du départ', 'Forgets the remembered layout and reopens the starting windows'], 'layout.resetBody': ['Les fenêtres du départ sont rouvertes', 'The starting windows are open again'], 'grp.deck': ['Jeu', 'Deck'], 'act.wm.stash': ['Ranger la fenêtre dans la cache', 'Stash the window'], 'act.deck.drawLast': ['Sortir la dernière fenêtre rangée', 'Draw the last stashed window'],
   'p.moduleForm': ['Forme des modules', 'Module form'], 'p.moduleForm.hint': ['« selon la place » choisit jetons ou menu', '“by room” picks tokens or a menu'],
   'o.moduleForm.tokens': ['jetons', 'tokens'], 'o.moduleForm.cards': ['cartes', 'cards'], 'o.moduleForm.menu': ['bouton + menu', 'button + menu'], 'o.moduleForm.context': ['selon la place', 'by room'],
@@ -2393,7 +2401,7 @@ const D = {
   'chk.margin': ['Marge matière ≥ m', 'Material margin ≥ m'], 'chk.wm': ['Tuiles : ni chevauchement ni perte', 'Tiles: no overlap, nothing lost'], 'chk.wmOk': ['{n} fenêtres cohérentes', '{n} windows consistent'],
   'chk.focusVisible': ['La fenêtre focalisée est visible', 'The focused window is visible'], 'chk.noFocus': ['aucune fenêtre', 'no window'],
   'chk.keyboardNode': ['Le clavier est sur un élément réel', 'The keyboard is on a real node'], 'chk.by.kb': ['clavier', 'keyboard'], 'chk.by.ptr': ['curseur', 'cursor'],
-  'chk.reach': ['Toutes les fenêtres atteignables aux flèches', 'Every window reachable by arrows'], 'chk.reachOk': ['{n} atteintes', '{n} reached'],
+  'chk.reach': ['Toutes les fenêtres atteignables aux flèches', 'Every window reachable by arrows'], 'chk.reachOk': ['{n} atteintes', '{n} reached'], 'chk.reachStacked': ['{ids} : superposées, par clic ou cyclenext', '{ids}: overlapping, by click or cyclenext'],
   'chk.landing': ['Dépôt = aperçu', 'Drop = preview'], 'chk.noDrop': ['pas encore de dépôt', 'no drop yet'],
   'chk.block': ['Bloc Gnosix signé intact', 'Signed Gnosix block intact'], 'chk.handEdited': ['édité à la main', 'edited by hand'], 'chk.noBlock': ['absent', 'missing'],
   'chk.config': ['Le bloc dit ce que disent les options', 'The block says what the options say'], 'chk.configOk': ['{n} lignes d’options', '{n} option lines'], 'chk.configPending': ['écriture en attente', 'write pending'],
@@ -2431,7 +2439,7 @@ const DEFAULTS = {
   deckEdge: 'auto', hides: false, reserveDeck: false, cardForm: 'playing', cardFace: 'ivory', cardSize: 48,
   composition: 'row', moduleForm: 'tokens', stashForm: 'pile', stashCap: 4, stashBadge: true, stashSpreadHover: true, motion: {}, arc: .6, maxRot: 9, centerLift: 12, magnify: 1.5, reach: 2.5, tempo: 1, tab: 26,
   // card gesture
-  holdMs: 180, slop: 6, breakout: 60, discardDwellMs: 700, tilt: .6, flightMs: 460, flip: true,
+  holdMs: 180, winHoldMs: 520, slop: 6, breakout: 60, discardDwellMs: 700, tilt: .6, flightMs: 460, flip: true,
   // windows (Hyprland)
   // (the Hyprland options themselves are in 00b-wmopts.js: one table drives them)
   activeA: '#c2c1ff', activeB: '#f5b2e0', gradAngle: 45, inactiveBorder: '#3a3942',
@@ -2931,7 +2939,7 @@ function itemsWithGesture(items) {
     if (i < 0) return out;
     if (showsToken(G)) { out[i] = { ...out[i], key: 'token:' + key, kind: 'token', of: out[i] }; return out; }
     out.splice(i, 1);
-  }
+  } else if (G.source.pile === 'desktop') out = out.filter(x => x.key !== key); // a window held as a card is in the hand, not yet in the pocket
   if (tgt && tgt.kind === 'deck') {
     const grp = out.filter(x => x.group === tgt.group && x.kind !== 'pocket');
     const anchor = grp[tgt.index];
@@ -3977,7 +3985,7 @@ function windowsSettingsHTML() {
   if (g === 'decoration') rows += srow(t('p.activeBorder'), `<span class="colors"><input type="color" data-p="activeA" value="${P.activeA}"><input type="color" data-p="activeB" value="${P.activeB}"><input type="color" data-p="inactiveBorder" value="${P.inactiveBorder}"></span>`, t('p.activeBorder.hint'));
   if (g === 'focus') rows += srow(t('p.cursorScope'), seg('cursorScope', [['all', t('o.cursorScope.all')], ['windows', t('o.cursorScope.windows')]]), t('p.cursorScope.hint'))
     + srow(t('p.retakePx'), rng('retakePx', 0, 80, 1, ' px'), t('p.retakePx.hint')) + srow(t('p.fieldHold'), sw('fieldHold', P.fieldHold), t('p.fieldHold.hint'));
-  if (g === 'general') rows += srow(t('layout.reset'), `<button class="btn" id="resetLayout" data-fk="set:resetLayout">${ico('layout-board', 14)} ${esc(t('layout.resetBtn'))}</button>`, t('layout.resetHint'));
+  if (g === 'general') rows += srow(t('p.winHoldMs'), rng('winHoldMs', 250, 1200, 10, ' ms'), t('p.winHoldMs.hint')) + srow(t('layout.reset'), `<button class="btn" id="resetLayout" data-fk="set:resetLayout">${ico('layout-board', 14)} ${esc(t('layout.resetBtn'))}</button>`, t('layout.resetHint'));
   if (g === 'master' && P.layout !== 'master') rows = `<p class="note">${esc(t('wg.masterInactive'))}</p>` + rows;
   if (g === 'dwindle' && P.layout !== 'dwindle') rows = `<p class="note">${esc(t('wg.dwindleInactive'))}</p>` + rows;
   return sub + rows;
@@ -4669,6 +4677,7 @@ function finishGesture(done) {
   const src = done.source, info = cardInfo(src), res = done.result;
   grabExitSlot = null;
   closeSurface('discard');
+  if (finishWindowCard(done)) { gesture = null; held.shown = false; rerenderKind('appstack'); return; }
   if (res.kind === 'click') {
     gesture = null; held.shown = false;
     activateCardItem(src.item, src.pile, false, !!done.shift);
@@ -4772,6 +4781,8 @@ function heldFrame(dt) {
     held.sc.t = G.phase === 'reorder' ? 1.05 : tgt?.kind === 'desktop' ? .9 : tgt?.kind === 'discard' ? .8 : 1.14;
     held.sc.step(dt, 500, .8, P.reduced);
     el.style.display = 'block';
+    // while the window is still folding into it, the flight is the card
+    el.style.visibility = held.hidden ? 'hidden' : '';
     el.style.transform = `translate(${held.x.v - held.cw / 2}px,${held.y.v - held.ch / 2}px) rotate(${held.rot.v}deg) scale(${held.sc.v})`;
     el.classList.toggle('over-discard', tgt?.kind === 'discard');
     el.classList.toggle('armed', !!G.armed);
@@ -5055,6 +5066,96 @@ function tileFace(app, r) {
 }
 
 
+/* ===== ui/07d-winhold.js ===== */
+/* ---------- Super+hold on a window: it becomes a card in the hand ----------
+   Super+press without moving fills a timer ring around the pointer; moving
+   first is the plain Super+drag move (bindm movewindow). Once the ring is full
+   the window folds into its card under the pointer (contract
+   desktop.window -> held.card) and is held like any card: dropped in the Deck
+   it stays stashed, on a tile it is drawn there (exact preview), on a Bar
+   workspace it goes there, on the discard (held) it closes; released on
+   nothing, or Escape, it unfolds back exactly where it was. */
+
+let winHeld = null;   // { id, ws, snap } while a window is held as a card
+
+function startWinHold(id, x, y, ev) {
+  drag = { kind: 'win-hold', id, x0: x, y0: y, t0: now(), ev: { shiftKey: ev.shiftKey } };
+}
+// Called every frame: the ring, then the grab when it is full.
+function winHoldTick() {
+  if (!drag || drag.kind !== 'win-hold') return;
+  const ring = $('#holdRing'), p = clamp((now() - drag.t0) / P.winHoldMs, 0, 1);
+  if (p > .08) {
+    ring.style.display = 'block';
+    ring.style.transform = `translate(${pointer[0] - 22}px,${pointer[1] - 22}px)`;
+    ring.querySelector('.p').style.strokeDashoffset = (119.4 * (1 - p)).toFixed(1);
+  }
+  if (p >= 1) { ring.style.display = 'none'; grabWindowAsCard(drag.id); }
+}
+// Moved before the ring is full: it was a move, not a hold.
+function winHoldMoved(x, y) {
+  if (Math.hypot(x - drag.x0, y - drag.y0) < P.slop) return false;
+  const id = drag.id, w = S.wm.windows[id], r = drawnRects[id];
+  $('#holdRing').style.display = 'none';
+  if (!w || !r) { drag = null; return true; }
+  drag = { kind: 'win-move', id, gx: (drag.x0 - r.x) / r.w, gy: (drag.y0 - r.y) / r.h, rw: r.w, rh: r.h, floating: w.floating, ox: w.float?.x, oy: w.float?.y, x0: drag.x0, y0: drag.y0, snap: snapshotLayout(S.wm, w.ws), hintKey: null };
+  dragMove(x, y);
+  return true;
+}
+
+function grabWindowAsCard(id) {
+  const w = S.wm.windows[id], from = drawnRects[id] ? { ...drawnRects[id] } : null;
+  drag = null;
+  if (!w || !from) return;
+  winHeld = { id, ws: w.ws, snap: snapshotLayout(S.wm, w.ws) };
+  // the window leaves its tile now (the mosaic closes the gap) and is the card in the hand
+  stashWindow(S.wm, id);
+  const item = { key: 'stash:' + id, kind: 'folded', win: id, app: w.app, group: 'stash' };
+  const [x, y] = pointer;
+  gesture = { ...press({ pile: 'desktop', group: 'stash', key: item.key, item }, x, y, now()), phase: 'grabbed', grabDx: 0, grabDy: 0, shift: false, fromWindow: true };
+  held.x.snapTo(x); held.y.snapTo(y); held.rot.snapTo(0); held.sc.snapTo(1);
+  onGrab();
+  const [cw, ch] = itemDims(item);
+  play('desktop.window', 'held.card', {
+    key: 'win:' + id, source: from,
+    target: () => ({ x: held.x.v - cw / 2, y: held.y.v - ch / 2, w: cw, h: ch, rot: held.rot.v }),
+    faces: { from: windowFace(w, from), to: cardFace(item, [cw, ch]) },
+    hold: on => { held.hidden = on; },
+  });
+  renderBarSoon();
+}
+
+// The held window's drop. Returns true when it handled it.
+function finishWindowCard(done) {
+  if (!winHeld || done.source.pile !== 'desktop') return false;
+  const { id, ws, snap } = winHeld, res = done.result, tgt = res.target;
+  winHeld = null;
+  const back = () => { if (drawWindow(S.wm, id, ws, null, true)) restoreLayout(S.wm, ws, snap); setKeyboard('win:' + id); };
+  const fromHeld = { x: held.x.v - held.cw / 2, y: held.y.v - held.ch / 2, w: held.cw * held.sc.v, h: held.ch * held.sc.v, rot: held.rot.v };
+  if (res.kind === 'cancel' || !tgt) {
+    // released on nothing: it unfolds back where it was
+    const w = S.wm.windows[id], A = ensureWinEl(w), item = { key: 'stash:' + id, kind: 'folded', win: id, app: w.app };
+    back();
+    const target = () => layoutWorkspace(S.wm, ws, winArea())[id];
+    play('held.card', 'desktop.window', { key: 'win:' + id, source: fromHeld, target, faces: { from: cardFace(item, [held.cw, held.ch]), to: windowFace(w, target() || fromHeld) }, hold: on => { A.hidden = on; } });
+    return true;
+  }
+  if (tgt.kind === 'deck' || tgt.kind === 'appstack') {
+    // into the Deck: it stays stashed, its card settles in the pocket
+    const w = S.wm.windows[id], item = { key: 'stash:' + id, kind: 'folded', win: id, app: w.app };
+    const key = 'stash:' + id;
+    play('held.card', 'deck.stash.card', { key: 'win:' + id, source: fromHeld, target: () => foldedCardRect(id), faces: { from: cardFace(item, [held.cw, held.ch]), to: cardFace(item, [held.cw, held.ch]) }, hold: on => (on ? foldFlying.add(key) : foldFlying.delete(key)) });
+    return true;
+  }
+  const info = cardInfo(done.source);
+  const act = resolveDrop(info, { pile: 'desktop', group: 'stash' }, tgt, {}, cardPrefs(), done.armed);
+  if (act.action === 'draw') { drawFolded(id, act.ws, act.hint, { silent: act.silent }); if (tgt.rect) recordLanding('card', tgt.rect, id, act.ws); }
+  else if (act.action === 'close-instance') { closeWindow(S.wm, id); notify(null, t('drop.instanceClosed'), appName(APP[info.app]), 'trash'); }
+  else back();
+  return true;
+}
+
+
 /* ===== ui/08-input.js ===== */
 /* ---------- input routing: nothing captures the pointer ---------- */
 
@@ -5098,7 +5199,9 @@ function onPointerDown(ev) {
     ev.preventDefault();
     const w = S.wm.windows[wid], r = drawnRects[wid];
     focusWin(wid);
-    if (ev.button === 0) drag = { kind: 'win-move', id: wid, gx: (x - r.x) / r.w, gy: (y - r.y) / r.h, rw: r.w, rh: r.h, floating: w.floating, ox: w.float?.x, oy: w.float?.y, x0: x, y0: y, snap: snapshotLayout(S.wm, w.ws), hintKey: null };
+    // Super+left: held still, a timer ring turns the window into a card in the
+    // hand (07d-winhold); moved first, it is the plain move (bindm movewindow)
+    if (ev.button === 0) startWinHold(wid, x, y, ev);
     // Super+right: a brief click (under the drag threshold) folds the window into
     // the stash (bindc); a drag past the threshold resizes (bindm). Decision J9.
     else if (ev.button === 2) drag = { kind: 'win-resize', id: wid, lx: x, ly: y, x0: x, y0: y, super: true, moved: false };
@@ -5188,6 +5291,7 @@ function onPointerUp(ev) {
 }
 
 function dragMove(x, y) {
+  if (drag.kind === 'win-hold') { winHoldMoved(x, y); return; }
   const w = S.wm.windows[drag.id];
   if (!w) { drag = null; return; }
   if (drag.kind === 'win-move') {
@@ -5220,6 +5324,8 @@ function dragMove(x, y) {
   }
 }
 function dragEnd() {
+  // released before the ring was full: a Super+click, the focus is already given
+  if (drag.kind === 'win-hold') { $('#holdRing').style.display = 'none'; drag = null; return; }
   const w = S.wm.windows[drag.id];
   if (w && (drag.overPocket || (drag.kind === 'win-resize' && drag.super && !drag.moved))) { const id = drag.id; drag = null; stashWin(id); return; }
   if (w && drag.kind === 'win-move' && !w.floating && drag.hint) {
@@ -5248,7 +5354,7 @@ function onKeyDown(ev) {
   if (keyboardGestureKey(ev)) return;
   if (ev.key === 'Escape' && gesture) { cancelGesture(); return; }
   // Escape also cancels a window move, from the same snapshot as the right click
-  if (ev.key === 'Escape' && drag) { if (cancelWinDrag()) { ev.preventDefault(); return; } }
+  if (ev.key === 'Escape' && drag) { if (drag.kind === 'win-hold') { $('#holdRing').style.display = 'none'; drag = null; ev.preventDefault(); return; } if (cancelWinDrag()) { ev.preventDefault(); return; } }
   // Escape closes a context menu from wherever the keyboard is, and gives it back (J5)
   if (ev.key === 'Escape' && EXT.deck.kind === 'sheet') { ev.preventDefault(); closeSheet(true); return; }
   const key = keyName(ev), mods = modsFromEvent(ev);
@@ -5425,6 +5531,7 @@ function frame() {
   placeSurface('discard', g.F, prof.blocks.find(b => b.slot === 'discard'), g.de);
   placeSurface('bar', g.BF, barProf ? barProf.blocks[0] : null, P.barEdge);
   heldFrame(dt);
+  winHoldTick();
   motionFrame();
   renderToasts();
   guidesFrame(g, L, prof);
@@ -5539,7 +5646,13 @@ function runChecks() {
     const start = wins.includes(currentNodeId()) ? currentNodeId() : wins[0], seen = new Set([start]), q = [start];
     while (q.length) { const n = q.shift(); for (const d of ['l', 'r', 'u', 'd']) { const m = neighbour(nodes, n, d); if (m && !seen.has(m)) { seen.add(m); q.push(m); } } }
     const lost = wins.filter(w => !seen.has(w));
-    add('reach', !lost.length, lost.length ? lost.join(', ') : t('chk.reachOk', { n: wins.length }));
+    // As in Hyprland, movefocus walks windows that sit side by side: a window
+    // that overlaps another (a float over a tile) is reached by click or by
+    // cyclenext. That is a warning; a lost window clear of every other is a fault.
+    const rectOf = id => nodes.find(n => n.id === id).rect;
+    const overlaps = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
+    const real = lost.filter(id => !wins.some(o => o !== id && overlaps(rectOf(o), rectOf(id))));
+    add('reach', !lost.length, real.length ? real.join(', ') : lost.length ? t('chk.reachStacked', { ids: lost.join(', ') }) : t('chk.reachOk', { n: wins.length }), !real.length);
   }
   // 6. the last drop landed where its preview said
   add('landing', !lastLanding || lastLanding.ok, lastLanding ? `${lastLanding.via} · ${lastLanding.ok ? '=' : '≠'}` : t('chk.noDrop'));

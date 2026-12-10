@@ -521,7 +521,12 @@ export function toggleFloating(wm, id, area) {
   if (w.floating && !w.float) {
     const r = rects[id] || { x: area.x + area.w / 4, y: area.y + area.h / 4, w: area.w / 2, h: area.h / 2 };
     const ww = Math.max(320, r.w * 0.8), hh = Math.max(220, r.h * 0.8);
-    w.float = { x: r.x + (r.w - ww) / 2, y: r.y + (r.h - hh) / 2, w: ww, h: hh };
+    // centred on its tile, but kept on screen (a small tile near an edge would
+    // push a minimum-size float out of the area)
+    const fw = Math.min(ww, area.w), fh = Math.min(hh, area.h);
+    const fx = Math.min(Math.max(r.x + (r.w - fw) / 2, area.x), area.x + area.w - fw);
+    const fy = Math.min(Math.max(r.y + (r.h - fh) / 2, area.y), area.y + area.h - fh);
+    w.float = { x: fx, y: fy, w: fw, h: fh };
   }
   attach(wm, id, null);
   focusWindow(wm, id);

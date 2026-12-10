@@ -123,6 +123,7 @@ function frame() {
   placeSurface('discard', g.F, prof.blocks.find(b => b.slot === 'discard'), g.de);
   placeSurface('bar', g.BF, barProf ? barProf.blocks[0] : null, P.barEdge);
   heldFrame(dt);
+  winHoldTick();
   motionFrame();
   renderToasts();
   guidesFrame(g, L, prof);

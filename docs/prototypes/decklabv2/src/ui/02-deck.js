@@ -85,7 +85,7 @@ function itemsWithGesture(items) {
     if (i < 0) return out;
     if (showsToken(G)) { out[i] = { ...out[i], key: 'token:' + key, kind: 'token', of: out[i] }; return out; }
     out.splice(i, 1);
-  }
+  } else if (G.source.pile === 'desktop') out = out.filter(x => x.key !== key); // a window held as a card is in the hand, not yet in the pocket
   if (tgt && tgt.kind === 'deck') {
     const grp = out.filter(x => x.group === tgt.group && x.kind !== 'pocket');
     const anchor = grp[tgt.index];

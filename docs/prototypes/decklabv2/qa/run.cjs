@@ -620,6 +620,42 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   const afterReload = await ev(() => ({ order: JSON.stringify(decklab.S.wm.ws[3].order || []), n: Object.keys(decklab.S.wm.windows).length, active: decklab.S.wm.active }));
   check('every workspace keeps its layout across a reload', afterReload.order === beforeReload.order && afterReload.n === beforeReload.n && afterReload.active === beforeReload.active, JSON.stringify({ beforeReload, afterReload }));
 
+  /* ---------- Super+hold: a window becomes a card in the hand ---------- */
+  await ev(() => decklab.resetLayout());
+  await wait(700);
+  let HR = await rects();
+  const hk = Object.keys(HR).sort((a, b) => HR[a].x - HR[b].x || HR[a].y - HR[b].y);
+  const hid = hk[0], hr0 = HR[hid];
+  await move(...centre(hr0));
+  await page.keyboard.down('Alt');
+  await page.mouse.down();
+  await wait(260);
+  const ring = await ev(() => getComputedStyle(document.querySelector('#holdRing')).display);
+  await shot('95-winhold-ring');
+  await wait(450);
+  const grabbed = await ev(id => ({ g: decklab.gesture?.phase, from: decklab.gesture?.source?.pile, ws: decklab.S.wm.windows[id]?.ws }), hid);
+  await shot('96-winhold-card');
+  check('Super+hold fills a timer ring, then the window is a card in the hand', ring === 'block' && grabbed.g === 'grabbed' && grabbed.from === 'desktop' && grabbed.ws === 'stash', JSON.stringify({ ring, ...grabbed }));
+  // released on nothing (Escape): it unfolds back exactly where it was
+  await page.keyboard.up('Alt');
+  await page.keyboard.press('Escape');
+  await wait(800);
+  HR = await rects();
+  const backOk = HR[hid] && Math.abs(HR[hid].x - hr0.x) < 2 && Math.abs(HR[hid].y - hr0.y) < 2 && Math.abs(HR[hid].w - hr0.w) < 2;
+  await page.mouse.up();
+  check('Escape gives the window back its exact place', backOk, JSON.stringify({ before: hr0, after: HR[hid] }));
+  // held again, dropped in the pocket: it stays stashed
+  await move(...centre(HR[hid]));
+  await page.keyboard.down('Alt'); await page.mouse.down(); await wait(750); await page.keyboard.up('Alt');
+  const pk = await boxOf('#deck .card');
+  await page.mouse.move(pk.x + pk.width / 2, pk.y + pk.height / 2, { steps: 8 });
+  await wait(200);
+  await page.mouse.up();
+  await wait(800);
+  const st = await ev(id => ({ ws: decklab.S.wm.windows[id]?.ws, card: !!document.querySelector(`#deck [data-key="stash:${id}"]`) }), hid);
+  check('dropped in the Deck, the held window stays in the stash', st.ws === 'stash' && st.card, JSON.stringify(st));
+  await liveChecks('window held as a card');
+
   /* ---------- motion contracts and stash forms ---------- */
   await ev(() => decklab.resetLayout());
   await wait(600);

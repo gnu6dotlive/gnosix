@@ -591,3 +591,23 @@ Réglages fins : la pastille du nombre, et l'étalement au survol (désactivable
 Autre ajout : **« Revenir au départ »** dans Réglages › Fenêtres › Général oublie la disposition mémorisée et rouvre les fenêtres de départ.
 
 Vérification : `node --test` 90/90, `qa/run.cjs` 91/91 (5 nouvelles assertions : retour au départ, vol interrompu repris sur place, aucune opacité, largeur par forme, contrôles en direct).
+
+### Tour 5 (suite) — `reach`, une fenêtre en main par Super+maintien
+
+**Le contrôle `reach` (constat ouvert depuis le tour 4).** Sondage sur 4000 dispositions aléatoires :
+- tuiles seules : 0 fenêtre perdue ;
+- avec des fenêtres flottantes : 1645 fenêtres perdues, et **toutes** chevauchent une autre fenêtre.
+
+Comme dans Hyprland, `movefocus` parcourt les fenêtres côte à côte ; une fenêtre flottante posée sur une tuile s'atteint au clic ou par cyclenext. Le contrôle signale donc ce cas en **avertissement** (« superposées, par clic ou cyclenext »). Il reste en **échec** pour une fenêtre perdue qui ne chevauche aucune autre. Un défaut annexe est corrigé : `toggleFloating` centrait une fenêtre flottante de taille minimale sur une petite tuile près du bord, ce qui la faisait sortir de l'écran ; elle est maintenant ramenée dans la zone (test ajouté). Si l'on veut que les flèches atteignent aussi les fenêtres flottantes, ce sera une décision Gnosix : un `movefocus` propre, au-delà de Hyprland.
+
+**Super+maintien sur une fenêtre** (opérateur : « clic maintenu → anneau minuteur → la fenêtre devient une appcard saisie par le curseur » ; déclencheur décidé : **Super+maintien, partout**).
+- Super+clic maintenu sans bouger remplit l'anneau (`winHoldMs`, 520 ms, réglable dans Fenêtres › Général). Bouger avant la fin donne le déplacement normal (`bindm movewindow`), comme pour Super+clic droit bref ou glissé.
+- Quand l'anneau est plein, la fenêtre quitte sa tuile (la mosaïque se referme) et se plie en carte sous le curseur. Ce sont les contrats `desktop.window → held.card` et `held.card → desktop.window`.
+- Déposer la carte :
+  - dans le jeu : elle reste rangée, et sa carte se pose dans la poche ;
+  - sur une tuile : elle s'y place, avec l'aperçu exact ;
+  - sur un espace de la Bar : elle y est envoyée ;
+  - sur la défausse (en maintenant) : elle est fermée ;
+  - sur rien, ou avec Échap : elle se déplie à sa place exacte (instantané de la disposition).
+
+Vérification : `node --test` 91/91, `qa/run.cjs` 95/95 (anneau puis carte, Échap qui rend la place exacte, dépôt dans le jeu).

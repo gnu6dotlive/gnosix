@@ -46,7 +46,13 @@ function runChecks() {
     const start = wins.includes(currentNodeId()) ? currentNodeId() : wins[0], seen = new Set([start]), q = [start];
     while (q.length) { const n = q.shift(); for (const d of ['l', 'r', 'u', 'd']) { const m = neighbour(nodes, n, d); if (m && !seen.has(m)) { seen.add(m); q.push(m); } } }
     const lost = wins.filter(w => !seen.has(w));
-    add('reach', !lost.length, lost.length ? lost.join(', ') : t('chk.reachOk', { n: wins.length }));
+    // As in Hyprland, movefocus walks windows that sit side by side: a window
+    // that overlaps another (a float over a tile) is reached by click or by
+    // cyclenext. That is a warning; a lost window clear of every other is a fault.
+    const rectOf = id => nodes.find(n => n.id === id).rect;
+    const overlaps = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
+    const real = lost.filter(id => !wins.some(o => o !== id && overlaps(rectOf(o), rectOf(id))));
+    add('reach', !lost.length, real.length ? real.join(', ') : lost.length ? t('chk.reachStacked', { ids: lost.join(', ') }) : t('chk.reachOk', { n: wins.length }), !real.length);
   }
   // 6. the last drop landed where its preview said
   add('landing', !lastLanding || lastLanding.ok, lastLanding ? `${lastLanding.via} · ${lastLanding.ok ? '=' : '≠'}` : t('chk.noDrop'));

@@ -20,7 +20,7 @@ const DEFAULTS = {
   deckEdge: 'auto', hides: false, reserveDeck: false, cardForm: 'playing', cardFace: 'ivory', cardSize: 48,
   composition: 'row', moduleForm: 'tokens', stashForm: 'pile', stashCap: 4, stashBadge: true, stashSpreadHover: true, motion: {}, arc: .6, maxRot: 9, centerLift: 12, magnify: 1.5, reach: 2.5, tempo: 1, tab: 26,
   // card gesture
-  holdMs: 180, slop: 6, breakout: 60, discardDwellMs: 700, tilt: .6, flightMs: 460, flip: true,
+  holdMs: 180, winHoldMs: 520, slop: 6, breakout: 60, discardDwellMs: 700, tilt: .6, flightMs: 460, flip: true,
   // windows (Hyprland)
   // (the Hyprland options themselves are in 00b-wmopts.js: one table drives them)
   activeA: '#c2c1ff', activeB: '#f5b2e0', gradAngle: 45, inactiveBorder: '#3a3942',

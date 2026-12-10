@@ -365,7 +365,7 @@ function windowsSettingsHTML() {
   if (g === 'decoration') rows += srow(t('p.activeBorder'), `<span class="colors"><input type="color" data-p="activeA" value="${P.activeA}"><input type="color" data-p="activeB" value="${P.activeB}"><input type="color" data-p="inactiveBorder" value="${P.inactiveBorder}"></span>`, t('p.activeBorder.hint'));
   if (g === 'focus') rows += srow(t('p.cursorScope'), seg('cursorScope', [['all', t('o.cursorScope.all')], ['windows', t('o.cursorScope.windows')]]), t('p.cursorScope.hint'))
     + srow(t('p.retakePx'), rng('retakePx', 0, 80, 1, ' px'), t('p.retakePx.hint')) + srow(t('p.fieldHold'), sw('fieldHold', P.fieldHold), t('p.fieldHold.hint'));
-  if (g === 'general') rows += srow(t('layout.reset'), `<button class="btn" id="resetLayout" data-fk="set:resetLayout">${ico('layout-board', 14)} ${esc(t('layout.resetBtn'))}</button>`, t('layout.resetHint'));
+  if (g === 'general') rows += srow(t('p.winHoldMs'), rng('winHoldMs', 250, 1200, 10, ' ms'), t('p.winHoldMs.hint')) + srow(t('layout.reset'), `<button class="btn" id="resetLayout" data-fk="set:resetLayout">${ico('layout-board', 14)} ${esc(t('layout.resetBtn'))}</button>`, t('layout.resetHint'));
   if (g === 'master' && P.layout !== 'master') rows = `<p class="note">${esc(t('wg.masterInactive'))}</p>` + rows;
   if (g === 'dwindle' && P.layout !== 'dwindle') rows = `<p class="note">${esc(t('wg.dwindleInactive'))}</p>` + rows;
   return sub + rows;

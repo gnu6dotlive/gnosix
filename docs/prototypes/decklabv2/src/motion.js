@@ -139,6 +139,8 @@ export function reverseFlight(c, p, from, to) {
 export function defaultContracts(reg = createRegistry()) {
   defineContract(reg, { from: 'desktop.window', to: 'deck.stash.card', turn: 'fold', turnAt: .55, dur: 340, path: 'arc', arc: 40, ease: 'standard' });
   defineContract(reg, { from: 'deck.stash.card', to: 'desktop.window', turn: 'fold', turnAt: .45, dur: 340, path: 'arc', arc: -40, ease: 'standard' });
+  defineContract(reg, { from: 'desktop.window', to: 'held.card', turn: 'fold', turnAt: .5, dur: 260, ease: 'out' });
+  defineContract(reg, { from: 'held.card', to: 'desktop.window', turn: 'fold', turnAt: .5, dur: 300, ease: 'standard' });
   defineContract(reg, { from: 'deck.*', to: 'desktop.window', turn: 'flipY', turnAt: .45, dur: 320, ease: 'standard' });
   defineContract(reg, { from: 'appstack.card', to: 'desktop.window', turn: 'flipY', turnAt: .45, dur: 320 });
   defineContract(reg, { from: 'held.card', to: 'desktop.window', turn: 'flipY', turnAt: .45, dur: 300 });

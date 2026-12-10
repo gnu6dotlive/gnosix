@@ -143,6 +143,7 @@ function finishGesture(done) {
   const src = done.source, info = cardInfo(src), res = done.result;
   grabExitSlot = null;
   closeSurface('discard');
+  if (finishWindowCard(done)) { gesture = null; held.shown = false; rerenderKind('appstack'); return; }
   if (res.kind === 'click') {
     gesture = null; held.shown = false;
     activateCardItem(src.item, src.pile, false, !!done.shift);
@@ -246,6 +247,8 @@ function heldFrame(dt) {
     held.sc.t = G.phase === 'reorder' ? 1.05 : tgt?.kind === 'desktop' ? .9 : tgt?.kind === 'discard' ? .8 : 1.14;
     held.sc.step(dt, 500, .8, P.reduced);
     el.style.display = 'block';
+    // while the window is still folding into it, the flight is the card
+    el.style.visibility = held.hidden ? 'hidden' : '';
     el.style.transform = `translate(${held.x.v - held.cw / 2}px,${held.y.v - held.ch / 2}px) rotate(${held.rot.v}deg) scale(${held.sc.v})`;
     el.classList.toggle('over-discard', tgt?.kind === 'discard');
     el.classList.toggle('armed', !!G.armed);

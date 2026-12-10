@@ -192,3 +192,16 @@ test('a grouped window keeps its tab across the round-trip', () => {
   assert.equal(JSON.stringify(W.exportLayout(back)), text);
   assert.ok(Object.keys(back.groups).length >= 1, 'the group survived');
 });
+
+// A float made from a small tile near an edge stays on screen.
+test('toggleFloating keeps the float inside the area', () => {
+  W.resetIds();
+  const wm = W.createWM({ layout: 'dwindle' });
+  for (let i = 0; i < 9; i++) W.openWindow(wm, 'files');
+  for (const id of W.tiledIds(wm, 1)) {
+    W.toggleFloating(wm, id, AREA);
+    const f = wm.windows[id].float;
+    assert.ok(f.x >= AREA.x - .5 && f.y >= AREA.y - .5 && f.x + f.w <= AREA.x + AREA.w + .5 && f.y + f.h <= AREA.y + AREA.h + .5, `${id} ${JSON.stringify(f)}`);
+    W.toggleFloating(wm, id, AREA);
+  }
+});
