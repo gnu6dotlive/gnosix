@@ -27,6 +27,21 @@ function logoFrame(dt) {
 // every output's Bar redraws (the others' flags wait in their state)
 const renderBarSoon = () => { barDirty = true; for (const o of OUTS) if (o !== OUT && o.bag) o.bag.barDirty = true; };
 
+// BAR-03A: a Bar shown on hover comes out when the cursor reaches its edge
+// (the frame's strip is the sensor while it hides, the Bar itself once out),
+// stays out while one of its popovers, Settings, the keyboard or a dragged
+// card holds it, and goes back after barHideMs without any of them.
+let barLeaveAt = 0;
+function barRevealFrame(dt, t0) {
+  if (P.barReveal !== 'hover') { barShow.snapTo(1); return; }
+  const e = P.barEdge, reach = barShow.v > .5 ? P.barThick + 6 : Math.max(P.frame, 3);
+  const d = !pointer ? Infinity : e === 'left' ? pointer[0] : e === 'right' ? W - pointer[0] : e === 'top' ? pointer[1] : H - pointer[1];
+  const held = d <= reach || !!EXT.bar.kind || surfaceOpen('settings') || S.focus.keyboard?.startsWith('bar:') || S.focus.keyboard?.startsWith('surf:bar') || (gesture && gesture.phase === 'grabbed' && gesture.target?.kind === 'workspace');
+  if (held) { barShow.t = 1; barLeaveAt = t0 + P.barHideMs; } else if (t0 > barLeaveAt) barShow.t = 0;
+  barShow.step(dt, 420 * P.tempo * P.tempo, .9, P.reduced);
+  const off = (1 - barOut()) * P.barThick, dir = e === 'left' || e === 'top' ? -1 : 1;
+  $('#bar').style.transform = off < .05 ? '' : e === 'left' || e === 'right' ? `translateX(${dir * off}px)` : `translateY(${dir * off}px)`;
+}
 function barGeometry() {
   const e = P.barEdge, v = e === 'left' || e === 'right', th = P.barThick;
   return { e, v, style: v ? { left: (e === 'left' ? 0 : W - th) + 'px', top: '0px', width: th + 'px', height: H + 'px' } : { top: (e === 'top' ? 0 : H - th) + 'px', left: '0px', height: th + 'px', width: W + 'px' } };

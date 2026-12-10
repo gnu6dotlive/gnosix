@@ -151,6 +151,12 @@ function finishGesture(done) {
     return;
   }
   if (res.kind === 'reorder') { applyDeckMove(src, done.reorderTarget); gesture = null; held.shown = false; return; }
+  // a card of one output's hand dropped in another output's Deck (J10 across outputs)
+  if (done.home && done.home !== S.screen && src.pile === 'deck' && (src.item.kind === 'app' || src.item.kind === 'joker') && res.target?.kind === 'deck') {
+    gesture = null; held.shown = false;
+    carryHandCard(src.key, done.home, res.target.index ?? handView().length);
+    return;
+  }
   if (res.kind === 'cancel') { flyBack(src); gesture = null; return; }
   const tgt = res.target;
   const act = resolveDrop(info, { ...src, group: deckGroupFor(src, info) }, tgt, { shift: done.shift }, cardPrefs(), done.armed);

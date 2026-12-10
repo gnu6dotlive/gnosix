@@ -43,6 +43,7 @@ function frame() {
 }
 
 function frameOutput(t0, dt) {
+  barRevealFrame(dt, t0);
   const g = frameGeo(), k = 260 * P.tempo * P.tempo;
   windowsFrame(dt);
   renderBar();
@@ -192,6 +193,6 @@ function guidesFrame(g, L, prof) {
 }
 
 function readout(g, L) {
-  const ins = g.ins, k = S.focus.keyboard || '—';
+  const ins = frameGeo(true).ins, k = S.focus.keyboard || '—';
   $('#readout').textContent = `reserved [${ins.left},${ins.top},${ins.right},${ins.bottom}] · ${P.layout} · ${OUTS.length > 1 ? OUT.id + ' ' : ''}ws ${S.wm.special ? 'S' : S.wm.active} · ${t('ro.kb')} ${k} · ${t('ro.gesture')} ${gesture ? gesture.phase : '—'}`;
 }

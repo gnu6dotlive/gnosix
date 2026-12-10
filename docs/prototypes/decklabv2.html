@@ -2224,7 +2224,7 @@ const D = {
   'as.hint': ['Clic : lancer · maintenir : saisir la carte, la déposer sur une tuile ou un espace (lancer) ou dans la main (armer)', 'Click: launch · hold: grab the card, drop it on a tile or a workspace (launch) or in the hand (arm)'],
   'sheet.new': ['Nouvelle fenêtre', 'New window'], 'sheet.newSpecial': ['Nouvelle fenêtre dans l’espace spécial', 'New window in the special workspace'],
   'sheet.closeAll': ['Fermer les fenêtres', 'Close the windows'], 'sheet.moduleForm': ['Forme des modules', 'Module form'],
-  'arm.arm': ['Armer dans le jeu', 'Arm in the Deck'], 'arm.disarm': ['Désarmer', 'Disarm'], 'arm.armed': ['Armée dans le jeu', 'Armed in the Deck'], 'arm.disarmed': ['Désarmée', 'Disarmed'], 'arm.isArmed': ['Armée dans la main', 'Armed in the hand'], 'arm.armHere': ['Armer sur cet écran', 'Arm on this screen'], 'arm.armedHere': ['Armée sur cet écran', 'Armed on this screen'], 'arm.onThisScreen': ['sur cet écran', 'on this screen'],
+  'arm.arm': ['Armer dans le jeu', 'Arm in the Deck'], 'arm.disarm': ['Désarmer', 'Disarm'], 'arm.armed': ['Armée dans le jeu', 'Armed in the Deck'], 'arm.disarmed': ['Désarmée', 'Disarmed'], 'arm.isArmed': ['Armée dans la main', 'Armed in the hand'], 'arm.armHere': ['Armer sur cet écran', 'Arm on this screen'], 'arm.armedHere': ['Armée sur cet écran', 'Armed on this screen'], 'arm.onThisScreen': ['sur cet écran', 'on this screen'], 'arm.movedHere': ['Déplacée sur cet écran', 'Moved to this screen'],
   'arm.mode.join': ['Un clic rejoint l’instance', 'A click joins the instance'], 'arm.mode.launch': ['Un clic lance une instance', 'A click launches an instance'], 'arm.mode.join.short': ['rejoindre', 'join'], 'arm.mode.launch.short': ['lancer', 'launch'],
   'stash.drawHere': ['Sortir ici', 'Draw here'], 'stash.drawHome': ['Sortir sur l’espace {ws}', 'Draw on workspace {ws}'], 'stash.close': ['Fermer l’instance', 'Close the instance'],
   'mod.menu': ['Modules', 'Modules'],
@@ -2338,6 +2338,8 @@ const D = {
   'p.pol_sheetMs': ['Délai de la fiche (ms)', 'Sheet delay (ms)'], 'p.pol_bar': ['Menus de la Bar', 'Bar menus'], 'p.pol_barMs': ['Grâce des menus (ms)', 'Menu grace (ms)'],
   'p.pol_tab': ['Étiquette de nom', 'Name tab'], 'p.asCloseOnLaunch': ['L’AppStack se ferme au lancement', 'The AppStack closes on launch'], 'p.closeOnGrab': ['Fermer les surfaces quand une carte est saisie', 'Close surfaces when a card is grabbed'], 'p.closeOnGrab.hint': ['Sauf celle de la carte saisie : elle se ferme quand le curseur en sort.', 'Except the grabbed card’s own surface: it closes when the pointer leaves it.'],
   'p.barEdge': ['Bord de la Bar', 'Bar edge'], 'p.barThick': ['Épaisseur de la Bar (px)', 'Bar thickness (px)'], 'p.frame': ['Épaisseur du cadre (px)', 'Frame thickness (px)'], 'p.rounding': ['Arrondi du cadre (px)', 'Frame rounding (px)'],
+  'p.barReveal': ['Afficher la Bar', 'Show the Bar'], 'o.barReveal.hover': ['au survol de son bord', 'on hover of its edge'], 'o.barReveal.always': ['toujours', 'always'],
+  'p.barRevealReserves': ['Sortie, elle réserve sa place', 'When out, it reserves its space'], 'p.barHideMs': ['Délai avant de se cacher (ms)', 'Delay before hiding (ms)'],
   'p.screen2': ['Second écran', 'Second screen'], 'o.screen2.off': ['aucun', 'none'], 'o.screen2.portrait': ['portrait 1080×1920', 'portrait 1080×1920'], 'o.screen2.landscape': ['paysage 1920×1080', 'landscape 1920×1080'], 'o.screen2.qhd': ['paysage 2560×1440', 'landscape 2560×1440'],
   'p.screen2Side': ['Côté du second écran', 'Second screen side'], 'o.screen2Side.right': ['à droite', 'on the right'], 'o.screen2Side.left': ['à gauche', 'on the left'],
   'p.lang': ['Langue', 'Language'], 'p.labMod': ['Super dans le labo', 'Super in the lab'], 'p.reduced': ['Mouvement réduit', 'Reduced motion'], 'p.guides': ['Guides de géométrie', 'Geometry guides'],
@@ -2446,6 +2448,9 @@ const DEFAULTS = {
   lang: 'fr',
   // frame and Bar
   barEdge: 'left', barThick: 44, frame: 10, rounding: 25,
+  // BAR-03A, as the shell ships it: the Bar hides and comes out when the cursor
+  // reaches its edge, over the windows unless it reserves its space
+  barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
   // material (P1: inflated envelope)
   margin: 6, smooth: 8, pad: 10, shoulder: 24, tint: 'graphite', opacity: .82, blur: 22, edgeLight: .5, heat: false,
   // Deck
@@ -2499,9 +2504,15 @@ function deckEdge() {
   if (e === P.barEdge) e = OPP[P.barEdge];
   return e;
 }
-function frameGeo() {
+// How far the Bar is out (0 hidden … 1 out). Always out unless shown on hover.
+let barShow = new Spring(0);   // one per output
+const barOut = () => (P.barReveal === 'hover' ? clamp(barShow.v, 0, 1) : 1);
+// forWindows: the area the windows tile in. A Bar shown on hover overlays them
+// (nothing reserved) unless it reserves its space, then it reserves at once.
+function frameGeo(forWindows = false) {
   const ins = { left: P.frame, top: P.frame, right: P.frame, bottom: P.frame };
-  ins[P.barEdge] = P.barThick;
+  const out = !forWindows ? barOut() : P.barReveal !== 'hover' ? 1 : P.barRevealReserves && barShow.t > .5 ? 1 : 0;
+  ins[P.barEdge] = P.frame + (P.barThick - P.frame) * out;
   const R = { x0: ins.left, y0: ins.top, x1: W - ins.right, y1: H - ins.bottom };
   const r = Math.min(P.rounding, (R.x1 - R.x0) / 2, (R.y1 - R.y0) / 2);
   const de = deckEdge();
@@ -2645,7 +2656,7 @@ function syncConfigSoon() {
 /* ---------- windows: Hyprland's side of the desktop ---------- */
 
 function winArea() {
-  const g = frameGeo(), R = g.R;
+  const g = frameGeo(true), R = g.R;
   const a = { x: R.x0, y: R.y0, w: R.x1 - R.x0, h: R.y1 - R.y0 };
   if (P.reserveDeck) {
     const [, ch] = cardDims(), d = P.pad * 2 + (g.vert ? cardDims()[0] : ch);
@@ -4120,6 +4131,21 @@ function logoFrame(dt) {
 // every output's Bar redraws (the others' flags wait in their state)
 const renderBarSoon = () => { barDirty = true; for (const o of OUTS) if (o !== OUT && o.bag) o.bag.barDirty = true; };
 
+// BAR-03A: a Bar shown on hover comes out when the cursor reaches its edge
+// (the frame's strip is the sensor while it hides, the Bar itself once out),
+// stays out while one of its popovers, Settings, the keyboard or a dragged
+// card holds it, and goes back after barHideMs without any of them.
+let barLeaveAt = 0;
+function barRevealFrame(dt, t0) {
+  if (P.barReveal !== 'hover') { barShow.snapTo(1); return; }
+  const e = P.barEdge, reach = barShow.v > .5 ? P.barThick + 6 : Math.max(P.frame, 3);
+  const d = !pointer ? Infinity : e === 'left' ? pointer[0] : e === 'right' ? W - pointer[0] : e === 'top' ? pointer[1] : H - pointer[1];
+  const held = d <= reach || !!EXT.bar.kind || surfaceOpen('settings') || S.focus.keyboard?.startsWith('bar:') || S.focus.keyboard?.startsWith('surf:bar') || (gesture && gesture.phase === 'grabbed' && gesture.target?.kind === 'workspace');
+  if (held) { barShow.t = 1; barLeaveAt = t0 + P.barHideMs; } else if (t0 > barLeaveAt) barShow.t = 0;
+  barShow.step(dt, 420 * P.tempo * P.tempo, .9, P.reduced);
+  const off = (1 - barOut()) * P.barThick, dir = e === 'left' || e === 'top' ? -1 : 1;
+  $('#bar').style.transform = off < .05 ? '' : e === 'left' || e === 'right' ? `translateX(${dir * off}px)` : `translateY(${dir * off}px)`;
+}
 function barGeometry() {
   const e = P.barEdge, v = e === 'left' || e === 'right', th = P.barThick;
   return { e, v, style: v ? { left: (e === 'left' ? 0 : W - th) + 'px', top: '0px', width: th + 'px', height: H + 'px' } : { top: (e === 'top' ? 0 : H - th) + 'px', left: '0px', height: th + 'px', width: W + 'px' } };
@@ -4709,6 +4735,12 @@ function finishGesture(done) {
     return;
   }
   if (res.kind === 'reorder') { applyDeckMove(src, done.reorderTarget); gesture = null; held.shown = false; return; }
+  // a card of one output's hand dropped in another output's Deck (J10 across outputs)
+  if (done.home && done.home !== S.screen && src.pile === 'deck' && (src.item.kind === 'app' || src.item.kind === 'joker') && res.target?.kind === 'deck') {
+    gesture = null; held.shown = false;
+    carryHandCard(src.key, done.home, res.target.index ?? handView().length);
+    return;
+  }
   if (res.kind === 'cancel') { flyBack(src); gesture = null; return; }
   const tgt = res.target;
   const act = resolveDrop(info, { ...src, group: deckGroupFor(src, info) }, tgt, { shift: done.shift }, cardPrefs(), done.armed);
@@ -4959,6 +4991,19 @@ function placeHandKey(key, at) {
     S.handLocal[S.screen] = rest;
   }
   return true;
+}
+// A card carried from another output's Deck into this one. A common card is
+// already here (it only takes its place); a card local to the other output
+// moves here, local to this one.
+function carryHandCard(key, home, at) {
+  if (S.hand.includes(key)) { placeHandKey(key, at); return; }
+  S.handLocal[home] = (S.handLocal[home] || []).filter(k => k !== key);
+  // the other output's keyboard may rest on the card that left
+  const o = outputById(home);
+  if (o) withOutput(o, () => { if (S.focus.keyboard === 'deck:' + key) setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null); });
+  if (!handLocalList().includes(key)) S.handLocal[S.screen] = withLocalArm(handLocalList(), key);
+  placeHandKey(key, at);
+  notify(null, t('arm.movedHere'), armLabel(key), 'map-pin');
 }
 const armLabel = key => key.startsWith('joker:') ? macroName(key.slice(6)) : appName(APP[key]);
 function setArmMode(key, mode) { S.armMode[key] = mode; }
@@ -5388,7 +5433,10 @@ function dragEnd() {
 function cancelWinDrag() {
   if (!drag || drag.kind !== 'win-move') return false;
   const w = S.wm.windows[drag.id];
-  if (w && drag.snap) restoreLayout(S.wm, w.ws, drag.snap);
+  // carried to another output: back to its workspace, every layout it passed through restored
+  if (w && drag.homeWs != null && w.ws !== drag.homeWs) moveToWorkspace(S.wm, drag.id, drag.homeWs, false);
+  for (const [ws, snap] of Object.entries(drag.visits || {})) restoreLayout(S.wm, isNaN(+ws) ? ws : +ws, snap);
+  if (w && drag.snap) restoreLayout(S.wm, drag.homeWs ?? w.ws, drag.snap);
   drag = null;
   return true;
 }
@@ -5498,6 +5546,7 @@ function frame() {
 }
 
 function frameOutput(t0, dt) {
+  barRevealFrame(dt, t0);
   const g = frameGeo(), k = 260 * P.tempo * P.tempo;
   windowsFrame(dt);
   renderBar();
@@ -5647,7 +5696,7 @@ function guidesFrame(g, L, prof) {
 }
 
 function readout(g, L) {
-  const ins = g.ins, k = S.focus.keyboard || '—';
+  const ins = frameGeo(true).ins, k = S.focus.keyboard || '—';
   $('#readout').textContent = `reserved [${ins.left},${ins.top},${ins.right},${ins.bottom}] · ${P.layout} · ${OUTS.length > 1 ? OUT.id + ' ' : ''}ws ${S.wm.special ? 'S' : S.wm.active} · ${t('ro.kb')} ${k} · ${t('ro.gesture')} ${gesture ? gesture.phase : '—'}`;
 }
 
@@ -5770,7 +5819,7 @@ const SCHEMA = [
     ['pol_sheetMs', 'range', 500, 8000, 250], ['pol_bar', 'select', ['persist', 'leave', 'idle', 'outside']], ['pol_barMs', 'range', 0, 1500, 50],
     ['pol_tab', 'select', ['leave', 'persist']], ['asCloseOnLaunch', 'toggle'],
   ]],
-  ['frame', [['barEdge', 'select', ['left', 'top', 'right', 'bottom']], ['barThick', 'range', 32, 64, 1], ['frame', 'range', 0, 24, 1], ['rounding', 'range', 0, 48, 1], ['cornerSnap', 'toggle'], ['cornerSnapPx', 'range', 0, 120, 2], ['logoAnim', 'select', ['lid', 'spin', 'none']]]],
+  ['frame', [['barEdge', 'select', ['left', 'top', 'right', 'bottom']], ['barReveal', 'select', ['hover', 'always']], ['barRevealReserves', 'toggle'], ['barHideMs', 'range', 0, 2000, 50], ['barThick', 'range', 32, 64, 1], ['frame', 'range', 0, 24, 1], ['rounding', 'range', 0, 48, 1], ['cornerSnap', 'toggle'], ['cornerSnapPx', 'range', 0, 120, 2], ['logoAnim', 'select', ['lid', 'spin', 'none']]]],
   ['lab', [['screen2', 'select', ['off', 'portrait', 'landscape', 'qhd']], ['screen2Side', 'select', ['right', 'left']], ['lang', 'select', ['fr', 'en']], ['labMod', 'select', ['ALT', 'CTRL+ALT', 'LATCH']], ['reduced', 'toggle'], ['guides', 'toggle']]],
 ];
 DEFAULTS.asCloseOnLaunch = true;
@@ -5902,15 +5951,15 @@ function outputsMemory() {
 }
 
 function bagOf() {
-  return { pointer, winAnim, wsOff, wsFade, specialFade, lastActiveWs, drawnRects, deckSig, lastFrame, clipStr, drag, gesture, grabExitSlot, held, prev, winHeld, motionFlights, motionLoose, barSig, barDirty, logoS, EXT, dk, W, H, focus: S.focus };
+  return { pointer, winAnim, wsOff, wsFade, specialFade, lastActiveWs, drawnRects, deckSig, lastFrame, clipStr, drag, gesture, grabExitSlot, held, prev, winHeld, motionFlights, motionLoose, barSig, barDirty, logoS, barShow, barLeaveAt, EXT, dk, W, H, focus: S.focus };
 }
 function loadBag(b) {
-  ({ pointer, winAnim, wsOff, wsFade, specialFade, lastActiveWs, drawnRects, deckSig, lastFrame, clipStr, drag, gesture, grabExitSlot, held, prev, winHeld, motionFlights, motionLoose, barSig, barDirty, logoS, EXT, dk, W, H } = b);
+  ({ pointer, winAnim, wsOff, wsFade, specialFade, lastActiveWs, drawnRects, deckSig, lastFrame, clipStr, drag, gesture, grabExitSlot, held, prev, winHeld, motionFlights, motionLoose, barSig, barDirty, logoS, barShow, barLeaveAt, EXT, dk, W, H } = b);
   S.focus = b.focus;
 }
 function freshBag(w, h, active) {
   const [off, fade] = wsSprings(active);
-  return { pointer: null, winAnim: new Map(), wsOff: off, wsFade: fade, specialFade: new Spring(0), lastActiveWs: active, drawnRects: {}, deckSig: '', lastFrame: null, clipStr: '', drag: null, gesture: null, grabExitSlot: null, held: newHeld(), prev: newPrev(), winHeld: null, motionFlights: new Map(), motionLoose: [], barSig: '', barDirty: true, logoS: new Spring(0), EXT: {}, dk: newDk(), W: w, H: h, focus: newFocus() };
+  return { pointer: null, winAnim: new Map(), wsOff: off, wsFade: fade, specialFade: new Spring(0), lastActiveWs: active, drawnRects: {}, deckSig: '', lastFrame: null, clipStr: '', drag: null, gesture: null, grabExitSlot: null, held: newHeld(), prev: newPrev(), winHeld: null, motionFlights: new Map(), motionLoose: [], barSig: '', barDirty: true, logoS: new Spring(0), barShow: new Spring(0), barLeaveAt: 0, EXT: {}, dk: newDk(), W: w, H: h, focus: newFocus() };
 }
 
 // Its workspace state lives in the WM while it is drawn, in o.ws otherwise.
@@ -6046,11 +6095,52 @@ function bindOutput(o) {
 // A gesture or a window drag holds the pointer on its output until it ends.
 const busy = () => !!(gesture || drag);
 function onWindowPointerMove(ev) {
-  if (!busy()) {
-    const o = outputAt(ev.clientX, ev.clientY);
-    if (o && o !== FOCUSED) focusOutput(o);
-  }
+  const o = outputAt(ev.clientX, ev.clientY);
+  if (o && o !== FOCUSED) { if (!busy()) focusOutput(o); else carryTo(o); }
   onOutput(FOCUSED, () => onPointerMove(ev));
+}
+
+/* ---------- step 2: what the pointer carries crosses to the other output ----------
+   A grabbed card (from a Deck, the AppStack, or a window held as a card) and a
+   window being moved follow the pointer onto the other output, where every
+   target is that output's own: its Deck, its tiles, its Bar. Each output
+   counts from its own corner, so the carried coordinates change frame. A
+   press not yet grabbed, a reorder inside a Deck, and a resize stay home. */
+function carryTo(o) {
+  const g = gesture, d = drag;
+  if (g && g.phase !== 'grabbed') return false;
+  if (d && d.kind !== 'win-move') return false;
+  if (!g && !d) return false;
+  const from = OUT, dx = from.x - o.x, dy = from.y - o.y;
+  const h = held, wh = winHeld;
+  // the origin lets go: its held card hides, its Deck closes the gap, its discard goes
+  gesture = null; drag = null; winHeld = null; grabExitSlot = null; held = newHeld();
+  closeSurface('discard');
+  focusOutput(o);
+  if (g) {
+    gesture = { ...g, x: g.x + dx, y: g.y + dy, x0: g.x0 + dx, y0: g.y0 + dy, source: { ...g.source, el: null }, target: null, home: g.home || from.id };
+    for (const k of ['x', 'y']) { const sp = h[k], by = k === 'x' ? dx : dy; sp.v += by; sp.t += by; }
+    h.shown = false;           // drawn again in this output's #held
+    held = h;
+    winHeld = wh;
+    onGrab();
+  }
+  if (d) carryWindowMove(d, dx, dy);
+  return true;
+}
+
+// A window moved across outputs joins the workspace the new output shows; the
+// layouts it passed through are kept, so a cancel puts every one of them back.
+function carryWindowMove(d, dx, dy) {
+  const w = S.wm.windows[d.id];
+  if (!w) return;
+  const ws = S.wm.active;
+  const visits = { ...(d.visits || {}) };
+  if (d.homeWs == null) d.homeWs = w.ws;
+  if (visits[ws] == null && ws !== d.homeWs) visits[ws] = snapshotLayout(S.wm, ws);
+  if (w.floating) { w.float.x += dx; w.float.y += dy; }
+  moveToWorkspace(S.wm, d.id, ws, true);
+  drag = { ...d, visits, x0: d.x0 + dx, y0: d.y0 + dy, ox: d.ox != null ? d.ox + dx : d.ox, oy: d.oy != null ? d.oy + dy : d.oy, hint: null, hintKey: null, carried: true };
 }
 
 

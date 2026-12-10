@@ -1,7 +1,7 @@
 /* ---------- windows: Hyprland's side of the desktop ---------- */
 
 function winArea() {
-  const g = frameGeo(), R = g.R;
+  const g = frameGeo(true), R = g.R;
   const a = { x: R.x0, y: R.y0, w: R.x1 - R.x0, h: R.y1 - R.y0 };
   if (P.reserveDeck) {
     const [, ch] = cardDims(), d = P.pad * 2 + (g.vert ? cardDims()[0] : ch);

@@ -29,15 +29,15 @@ function outputsMemory() {
 }
 
 function bagOf() {
-  return { pointer, winAnim, wsOff, wsFade, specialFade, lastActiveWs, drawnRects, deckSig, lastFrame, clipStr, drag, gesture, grabExitSlot, held, prev, winHeld, motionFlights, motionLoose, barSig, barDirty, logoS, EXT, dk, W, H, focus: S.focus };
+  return { pointer, winAnim, wsOff, wsFade, specialFade, lastActiveWs, drawnRects, deckSig, lastFrame, clipStr, drag, gesture, grabExitSlot, held, prev, winHeld, motionFlights, motionLoose, barSig, barDirty, logoS, barShow, barLeaveAt, EXT, dk, W, H, focus: S.focus };
 }
 function loadBag(b) {
-  ({ pointer, winAnim, wsOff, wsFade, specialFade, lastActiveWs, drawnRects, deckSig, lastFrame, clipStr, drag, gesture, grabExitSlot, held, prev, winHeld, motionFlights, motionLoose, barSig, barDirty, logoS, EXT, dk, W, H } = b);
+  ({ pointer, winAnim, wsOff, wsFade, specialFade, lastActiveWs, drawnRects, deckSig, lastFrame, clipStr, drag, gesture, grabExitSlot, held, prev, winHeld, motionFlights, motionLoose, barSig, barDirty, logoS, barShow, barLeaveAt, EXT, dk, W, H } = b);
   S.focus = b.focus;
 }
 function freshBag(w, h, active) {
   const [off, fade] = wsSprings(active);
-  return { pointer: null, winAnim: new Map(), wsOff: off, wsFade: fade, specialFade: new Spring(0), lastActiveWs: active, drawnRects: {}, deckSig: '', lastFrame: null, clipStr: '', drag: null, gesture: null, grabExitSlot: null, held: newHeld(), prev: newPrev(), winHeld: null, motionFlights: new Map(), motionLoose: [], barSig: '', barDirty: true, logoS: new Spring(0), EXT: {}, dk: newDk(), W: w, H: h, focus: newFocus() };
+  return { pointer: null, winAnim: new Map(), wsOff: off, wsFade: fade, specialFade: new Spring(0), lastActiveWs: active, drawnRects: {}, deckSig: '', lastFrame: null, clipStr: '', drag: null, gesture: null, grabExitSlot: null, held: newHeld(), prev: newPrev(), winHeld: null, motionFlights: new Map(), motionLoose: [], barSig: '', barDirty: true, logoS: new Spring(0), barShow: new Spring(0), barLeaveAt: 0, EXT: {}, dk: newDk(), W: w, H: h, focus: newFocus() };
 }
 
 // Its workspace state lives in the WM while it is drawn, in o.ws otherwise.
@@ -173,9 +173,50 @@ function bindOutput(o) {
 // A gesture or a window drag holds the pointer on its output until it ends.
 const busy = () => !!(gesture || drag);
 function onWindowPointerMove(ev) {
-  if (!busy()) {
-    const o = outputAt(ev.clientX, ev.clientY);
-    if (o && o !== FOCUSED) focusOutput(o);
-  }
+  const o = outputAt(ev.clientX, ev.clientY);
+  if (o && o !== FOCUSED) { if (!busy()) focusOutput(o); else carryTo(o); }
   onOutput(FOCUSED, () => onPointerMove(ev));
+}
+
+/* ---------- step 2: what the pointer carries crosses to the other output ----------
+   A grabbed card (from a Deck, the AppStack, or a window held as a card) and a
+   window being moved follow the pointer onto the other output, where every
+   target is that output's own: its Deck, its tiles, its Bar. Each output
+   counts from its own corner, so the carried coordinates change frame. A
+   press not yet grabbed, a reorder inside a Deck, and a resize stay home. */
+function carryTo(o) {
+  const g = gesture, d = drag;
+  if (g && g.phase !== 'grabbed') return false;
+  if (d && d.kind !== 'win-move') return false;
+  if (!g && !d) return false;
+  const from = OUT, dx = from.x - o.x, dy = from.y - o.y;
+  const h = held, wh = winHeld;
+  // the origin lets go: its held card hides, its Deck closes the gap, its discard goes
+  gesture = null; drag = null; winHeld = null; grabExitSlot = null; held = newHeld();
+  closeSurface('discard');
+  focusOutput(o);
+  if (g) {
+    gesture = { ...g, x: g.x + dx, y: g.y + dy, x0: g.x0 + dx, y0: g.y0 + dy, source: { ...g.source, el: null }, target: null, home: g.home || from.id };
+    for (const k of ['x', 'y']) { const sp = h[k], by = k === 'x' ? dx : dy; sp.v += by; sp.t += by; }
+    h.shown = false;           // drawn again in this output's #held
+    held = h;
+    winHeld = wh;
+    onGrab();
+  }
+  if (d) carryWindowMove(d, dx, dy);
+  return true;
+}
+
+// A window moved across outputs joins the workspace the new output shows; the
+// layouts it passed through are kept, so a cancel puts every one of them back.
+function carryWindowMove(d, dx, dy) {
+  const w = S.wm.windows[d.id];
+  if (!w) return;
+  const ws = S.wm.active;
+  const visits = { ...(d.visits || {}) };
+  if (d.homeWs == null) d.homeWs = w.ws;
+  if (visits[ws] == null && ws !== d.homeWs) visits[ws] = snapshotLayout(S.wm, ws);
+  if (w.floating) { w.float.x += dx; w.float.y += dy; }
+  moveToWorkspace(S.wm, d.id, ws, true);
+  drag = { ...d, visits, x0: d.x0 + dx, y0: d.y0 + dy, ox: d.ox != null ? d.ox + dx : d.ox, oy: d.oy != null ? d.oy + dy : d.oy, hint: null, hintKey: null, carried: true };
 }

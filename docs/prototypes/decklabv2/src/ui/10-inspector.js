@@ -26,7 +26,7 @@ const SCHEMA = [
     ['pol_sheetMs', 'range', 500, 8000, 250], ['pol_bar', 'select', ['persist', 'leave', 'idle', 'outside']], ['pol_barMs', 'range', 0, 1500, 50],
     ['pol_tab', 'select', ['leave', 'persist']], ['asCloseOnLaunch', 'toggle'],
   ]],
-  ['frame', [['barEdge', 'select', ['left', 'top', 'right', 'bottom']], ['barThick', 'range', 32, 64, 1], ['frame', 'range', 0, 24, 1], ['rounding', 'range', 0, 48, 1], ['cornerSnap', 'toggle'], ['cornerSnapPx', 'range', 0, 120, 2], ['logoAnim', 'select', ['lid', 'spin', 'none']]]],
+  ['frame', [['barEdge', 'select', ['left', 'top', 'right', 'bottom']], ['barReveal', 'select', ['hover', 'always']], ['barRevealReserves', 'toggle'], ['barHideMs', 'range', 0, 2000, 50], ['barThick', 'range', 32, 64, 1], ['frame', 'range', 0, 24, 1], ['rounding', 'range', 0, 48, 1], ['cornerSnap', 'toggle'], ['cornerSnapPx', 'range', 0, 120, 2], ['logoAnim', 'select', ['lid', 'spin', 'none']]]],
   ['lab', [['screen2', 'select', ['off', 'portrait', 'landscape', 'qhd']], ['screen2Side', 'select', ['right', 'left']], ['lang', 'select', ['fr', 'en']], ['labMod', 'select', ['ALT', 'CTRL+ALT', 'LATCH']], ['reduced', 'toggle'], ['guides', 'toggle']]],
 ];
 DEFAULTS.asCloseOnLaunch = true;

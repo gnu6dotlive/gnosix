@@ -61,6 +61,19 @@ function placeHandKey(key, at) {
   }
   return true;
 }
+// A card carried from another output's Deck into this one. A common card is
+// already here (it only takes its place); a card local to the other output
+// moves here, local to this one.
+function carryHandCard(key, home, at) {
+  if (S.hand.includes(key)) { placeHandKey(key, at); return; }
+  S.handLocal[home] = (S.handLocal[home] || []).filter(k => k !== key);
+  // the other output's keyboard may rest on the card that left
+  const o = outputById(home);
+  if (o) withOutput(o, () => { if (S.focus.keyboard === 'deck:' + key) setKeyboard(S.wm.focus ? 'win:' + S.wm.focus : null); });
+  if (!handLocalList().includes(key)) S.handLocal[S.screen] = withLocalArm(handLocalList(), key);
+  placeHandKey(key, at);
+  notify(null, t('arm.movedHere'), armLabel(key), 'map-pin');
+}
 const armLabel = key => key.startsWith('joker:') ? macroName(key.slice(6)) : appName(APP[key]);
 function setArmMode(key, mode) { S.armMode[key] = mode; }
 

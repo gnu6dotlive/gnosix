@@ -25,6 +25,9 @@ const DEFAULTS = {
   lang: 'fr',
   // frame and Bar
   barEdge: 'left', barThick: 44, frame: 10, rounding: 25,
+  // BAR-03A, as the shell ships it: the Bar hides and comes out when the cursor
+  // reaches its edge, over the windows unless it reserves its space
+  barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
   // material (P1: inflated envelope)
   margin: 6, smooth: 8, pad: 10, shoulder: 24, tint: 'graphite', opacity: .82, blur: 22, edgeLight: .5, heat: false,
   // Deck
@@ -78,9 +81,15 @@ function deckEdge() {
   if (e === P.barEdge) e = OPP[P.barEdge];
   return e;
 }
-function frameGeo() {
+// How far the Bar is out (0 hidden … 1 out). Always out unless shown on hover.
+let barShow = new Spring(0);   // one per output
+const barOut = () => (P.barReveal === 'hover' ? clamp(barShow.v, 0, 1) : 1);
+// forWindows: the area the windows tile in. A Bar shown on hover overlays them
+// (nothing reserved) unless it reserves its space, then it reserves at once.
+function frameGeo(forWindows = false) {
   const ins = { left: P.frame, top: P.frame, right: P.frame, bottom: P.frame };
-  ins[P.barEdge] = P.barThick;
+  const out = !forWindows ? barOut() : P.barReveal !== 'hover' ? 1 : P.barRevealReserves && barShow.t > .5 ? 1 : 0;
+  ins[P.barEdge] = P.frame + (P.barThick - P.frame) * out;
   const R = { x0: ins.left, y0: ins.top, x1: W - ins.right, y1: H - ins.bottom };
   const r = Math.min(P.rounding, (R.x1 - R.x0) / 2, (R.y1 - R.y0) / 2);
   const de = deckEdge();

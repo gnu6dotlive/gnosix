@@ -182,7 +182,10 @@ function dragEnd() {
 function cancelWinDrag() {
   if (!drag || drag.kind !== 'win-move') return false;
   const w = S.wm.windows[drag.id];
-  if (w && drag.snap) restoreLayout(S.wm, w.ws, drag.snap);
+  // carried to another output: back to its workspace, every layout it passed through restored
+  if (w && drag.homeWs != null && w.ws !== drag.homeWs) moveToWorkspace(S.wm, drag.id, drag.homeWs, false);
+  for (const [ws, snap] of Object.entries(drag.visits || {})) restoreLayout(S.wm, isNaN(+ws) ? ws : +ws, snap);
+  if (w && drag.snap) restoreLayout(S.wm, drag.homeWs ?? w.ws, drag.snap);
   drag = null;
   return true;
 }

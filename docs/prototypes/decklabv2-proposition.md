@@ -655,3 +655,22 @@ Vérification : `node --test` 91/91, `qa/run.cjs` 106/106. Les nouvelles asserti
 - « aucun », qui laisse une seule sortie.
 
 La QA existante passe telle quelle avec la seconde sortie présente.
+
+### Tour 7 — traverser d'un écran à l'autre (étape 2), la Bar au survol
+
+**Étape 2, faite.** Ce que le pointeur porte passe sur l'autre sortie, et toutes les cibles y deviennent celles de cette sortie (son Deck, ses tuiles, sa Bar). Les coordonnées changent de repère, puisque chaque sortie compte depuis son propre coin.
+- **Une carte saisie** traverse, qu'elle vienne du Deck, de l'AppStack ou d'une fenêtre tenue comme carte. Lâchée sur le bureau de l'autre sortie, elle lance l'application sur son espace.
+- **Une carte locale lâchée dans le Deck de l'autre sortie** y devient locale et quitte l'écran d'origine (J10). Une carte commune ne fait qu'y prendre sa place.
+- **Une fenêtre déplacée** (Super+glisser) rejoint l'espace que montre l'autre sortie, avec la remise en mosaïque en direct. Échap ou clic droit la ramène chez elle, et chaque disposition traversée est rétablie à l'identique.
+- **Ce qui reste sur sa sortie :** un appui pas encore saisi, un réordonnancement dans un Deck, un redimensionnement.
+
+**La Bar affichée au survol, par défaut (BAR-03A, comme le livre le shell).**
+- Elle se cache en ne laissant que le cadre, et sort quand le curseur atteint son bord. Le capteur est la bande du cadre tant qu'elle est cachée, puis la Bar elle-même une fois sortie.
+- Elle passe par-dessus les fenêtres, sauf si le réglage « Sortie, elle réserve sa place » est actif. Dans ce cas, la mosaïque réserve sa place d'un coup, à la sortie.
+- Elle reste sortie tant qu'un de ses popovers, les Réglages, le clavier ou une carte tirée vers un espace la retient.
+- Elle repart après `barHideMs` (450 ms).
+- Chaque sortie a sa propre Bar. Les réglages sont dans l'inspecteur, section Cadre.
+
+Parité avec le shell : relevé et plan dans `decklabv2-parite-gnosix.md`.
+
+Vérification : `node --test` 91/91, `qa/run.cjs` 115/115.

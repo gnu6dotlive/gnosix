@@ -25,7 +25,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   // clear once per run: a reload inside the run must find the saved layout
-  await page.addInitScript(() => { if (!sessionStorage.getItem('__qa')) { localStorage.clear(); sessionStorage.setItem('__qa', '1'); } });
+  await page.addInitScript(() => { if (!sessionStorage.getItem('__qa')) { localStorage.clear(); sessionStorage.setItem('__qa', '1'); localStorage.setItem('decklabv2', JSON.stringify({ barReveal: 'always' })); } });
   await page.goto(PAGE);
   await page.waitForTimeout(900);
   const box = await page.locator('#screen').first().boundingBox();
@@ -507,6 +507,73 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   check('a workspace shown elsewhere focuses its output, not a copy', outs1.find(o => o.id === 'main').focused && outs1.find(o => o.id === 'side').ws === side0.ws, JSON.stringify(outs1));
   await liveChecks('two-outputs');
   await ev(id => decklab.onOutput('side', () => decklab.disarm(id)), loc);
+  /* ---------- step 2: carried across outputs ---------- */
+  const sB = await page.locator('[data-out="side"]').boundingBox();
+  const sideAt = [sB.x + sB.width / 2, sB.y + sB.height * .4];
+  const grabFrom = async sel => {
+    const c = await boxOf(sel);
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 3 }); await page.mouse.down(); await wait(300);
+    await page.mouse.move(c.x + c.width / 2, c.y - 80, { steps: 6 }); await wait(200);
+  };
+  const filesBefore = await ev(() => Object.values(decklab.S.wm.windows).filter(w => w.app === 'files').length);
+  await grabFrom('[data-out="main"] #deck [data-key="files"]');
+  await page.mouse.move(...sideAt, { steps: 20 }); await wait(400);
+  const midC = await ev(() => ({ o: decklab.outputs().find(o => o.focused).id, t: decklab.gesture?.target?.kind }));
+  await shot('88-card-carried');
+  await page.mouse.up(); await wait(900);
+  const filesOnSide = await ev(ws => Object.values(decklab.S.wm.windows).filter(w => w.app === 'files' && w.ws === ws).length, side0.ws);
+  check('a card carried to the other output targets its desktop and launches there', midC.o === 'side' && midC.t === 'desktop' && filesOnSide >= 1 && (await ev(() => Object.values(decklab.S.wm.windows).filter(w => w.app === 'files').length)) === filesBefore + 1, JSON.stringify({ midC, filesOnSide }));
+  const mv = await ev(() => { const id = Object.keys(decklab.APP).find(k => !decklab.isArmed(k, 'main') && !decklab.isArmed(k, 'side')); decklab.onOutput('side', () => decklab.armLocal(id)); return id; });
+  await wait(600);
+  await grabFrom(`[data-out="side"] #deck [data-key="${mv}"]`);
+  const ff = await boxOf('[data-out="main"] #deck [data-key="firefox"]');
+  await page.mouse.move(ff.x + ff.width, ff.y + ff.height / 2, { steps: 25 }); await wait(500);
+  await page.mouse.up(); await wait(600);
+  const moved = await ev(id => ({ main: (decklab.S.handLocal.main || []).includes(id), side: (decklab.S.handLocal.side || []).includes(id) }), mv);
+  check('a local card carried into the other Deck becomes local there', moved.main && !moved.side, JSON.stringify({ mv, moved }));
+  await ev(id => decklab.onOutput('main', () => decklab.disarm(id)), mv);
+  // Super+drag a window across, then Escape: it goes home, every layout as it was
+  const superDragTo = async (id, to) => {
+    const r = await boxOf(`[data-out="main"] .win[data-win="${id}"]`);
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 });
+    await page.keyboard.down('Alt'); await page.mouse.down();
+    await page.mouse.move(r.x + r.width / 2 + 30, r.y + r.height / 2, { steps: 4 });
+    await page.mouse.move(...to, { steps: 25 }); await wait(400);
+  };
+  await page.mouse.move(...at(960, 540), { steps: 4 }); await wait(200);
+  const mainWs = (await ev(() => decklab.outputs()))[0].ws;
+  const mainOrder = await ev(ws => JSON.stringify({ ...decklab.S.wm.ws[ws], lastFocus: null }), mainWs);
+  const victim = await ev(ws => Object.values(decklab.S.wm.windows).find(w => w.ws === ws && !w.floating).id, mainWs);
+  await superDragTo(victim, sideAt);
+  const carried = await ev(id => decklab.S.wm.windows[id].ws, victim);
+  await page.keyboard.press('Escape'); await page.mouse.up(); await page.keyboard.up('Alt'); await wait(400);
+  const back = await ev(([id, ws]) => ({ ws: decklab.S.wm.windows[id].ws, order: JSON.stringify({ ...decklab.S.wm.ws[ws], lastFocus: null }) }), [victim, mainWs]);
+  check("a window carried across and cancelled goes home exactly", carried === side0.ws && back.ws === mainWs && back.order === mainOrder, JSON.stringify({ carried, back: back.ws }));
+  await page.mouse.move(...at(960, 540), { steps: 4 }); await wait(200);
+  await superDragTo(victim, sideAt);
+  await page.mouse.up(); await page.keyboard.up('Alt'); await wait(500);
+  check('a window carried across and dropped joins that output\'s workspace', (await ev(id => decklab.S.wm.windows[id].ws, victim)) === side0.ws);
+  await shot('89-window-carried');
+  await liveChecks('carried');
+  /* ---------- BAR-03A: the Bar shown on hover (the shell's default) ---------- */
+  await ev(() => decklab.setP('barReveal', 'hover'));
+  await page.mouse.move(...at(960, 540), { steps: 4 }); await wait(1100);
+  const barT = () => ev(() => document.querySelector('[data-out="main"] #bar').style.transform);
+  const winX = () => ev(() => Math.min(...Object.values(decklab.onOutput('main', () => decklab.rects)).map(r => r.x)));
+  const barHid = await barT(), x0w = await winX();
+  await page.mouse.move(...at(3, 540), { steps: 4 }); await wait(700);
+  const outT = await barT(), x1w = await winX();
+  check('the Bar hides and comes out at its edge, over the windows', /translateX\(-/.test(barHid) && outT === '' && Math.abs(x1w - x0w) < 1, JSON.stringify({ barHid, outT, x0w, x1w }));
+  await page.mouse.move(...at(960, 540), { steps: 4 }); await wait(1100);
+  await ev(() => decklab.setP('barRevealReserves', true));
+  await page.mouse.move(...at(3, 540), { steps: 4 }); await wait(900);
+  const x2w = await winX();
+  check('a Bar set to reserve pushes the windows aside while out', x2w > x0w + 20, JSON.stringify({ x0w, x2w }));
+  await shot('90-bar-hover');
+  await page.mouse.move(...at(960, 540), { steps: 4 }); await wait(1100);
+  check('back in, it reserves nothing', Math.abs((await winX()) - x0w) < 1);
+  await ev(() => { decklab.setP('barRevealReserves', false); decklab.setP('barReveal', 'always'); });
+  await liveChecks('bar-hover');
   await ev(() => decklab.setP('screen2', 'landscape'));
   await wait(300);
   const outs2 = await ev(() => decklab.outputs());
