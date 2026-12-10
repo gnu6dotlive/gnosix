@@ -44,6 +44,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 
 .deck .card .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
 .deck .card .pip .ti{width:70%;height:70%}
+/* a card in launch mode carries a small + (8q, the v2's mode mark) */
+.deck .card .mode{position:absolute;top:4px;right:4px;width:14px;height:14px;border-radius:var(--r-dot);background:var(--primary);color:var(--surface);display:none;place-items:center}
+.deck .card.launch .mode{display:grid}
+.deck .card .mode .ti{width:10px;height:10px;stroke-width:2.6}
 .deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
 .draglayer{position:fixed;inset:0;pointer-events:none;z-index:40}
 .held{position:fixed;left:0;top:0;transform-origin:50% 50%;pointer-events:none;border:1px solid var(--edge-warm);background:var(--ivory);display:grid;place-items:center;box-shadow:var(--shadow-held);cursor:grabbing}
@@ -106,6 +110,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .sheet{position:absolute;pointer-events:auto;column-gap:12px}
 .sheet .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
 .sheet .mi .ti{width:18px;height:18px;flex:none}
+/* a mode of the card (8q): a radio item, its state a filled dot */
+.sheet .mi.radio::after{content:'';flex:none;margin-left:auto;width:8px;height:8px;border-radius:var(--r-dot);box-shadow:inset 0 0 0 1.5px var(--edge-warm)}
+.sheet .mi.radio[aria-checked=true]::after{background:var(--primary);box-shadow:none}
 
 .panel{position:absolute;pointer-events:auto;display:grid;column-gap:16px;color:var(--ink);font:var(--t-m) var(--sans)}
 .panel .setnav{min-height:0}

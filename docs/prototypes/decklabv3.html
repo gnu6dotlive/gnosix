@@ -44,6 +44,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 
 .deck .card .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
 .deck .card .pip .ti{width:70%;height:70%}
+/* a card in launch mode carries a small + (8q, the v2's mode mark) */
+.deck .card .mode{position:absolute;top:4px;right:4px;width:14px;height:14px;border-radius:var(--r-dot);background:var(--primary);color:var(--surface);display:none;place-items:center}
+.deck .card.launch .mode{display:grid}
+.deck .card .mode .ti{width:10px;height:10px;stroke-width:2.6}
 .deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
 .draglayer{position:fixed;inset:0;pointer-events:none;z-index:40}
 .held{position:fixed;left:0;top:0;transform-origin:50% 50%;pointer-events:none;border:1px solid var(--edge-warm);background:var(--ivory);display:grid;place-items:center;box-shadow:var(--shadow-held);cursor:grabbing}
@@ -106,6 +110,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .sheet{position:absolute;pointer-events:auto;column-gap:12px}
 .sheet .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
 .sheet .mi .ti{width:18px;height:18px;flex:none}
+/* a mode of the card (8q): a radio item, its state a filled dot */
+.sheet .mi.radio::after{content:'';flex:none;margin-left:auto;width:8px;height:8px;border-radius:var(--r-dot);box-shadow:inset 0 0 0 1.5px var(--edge-warm)}
+.sheet .mi.radio[aria-checked=true]::after{background:var(--primary);box-shadow:none}
 
 .panel{position:absolute;pointer-events:auto;display:grid;column-gap:16px;color:var(--ink);font:var(--t-m) var(--sans)}
 .panel .setnav{min-height:0}
@@ -313,7 +320,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <div id="notice" role="status" aria-live="polite"></div>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","chevron-down":"M6 9l6 6l6 -6","chevron-right":"M9 6l6 6l-6 6","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-back-up":"M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","chevron-down":"M6 9l6 6l6 -6","chevron-right":"M9 6l6 6l-6 6","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","copy-plus":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1 M11 14h6 M14 11v6","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -556,6 +563,8 @@ const withEntity = (s, e) => ({ ...s, entities: { ...s.entities, [e.id]: e } });
 const MODULE_KINDS = ['module', 'deckmodule'];
 // a Deck's modules sit after its hand and before its cache
 const DECKMODULE_ORDER = 90;
+// the cache's piles follow the module cards (8q)
+const STASH_ORDER = 100;
 // (the AppStack's Deck card keeps its seed id, card.<out>.module.apps)
 const moduleId = (out, m, kind) => kind === 'module' ? `mod.${out}.${m}` : `card.${out}.module.${m === 'appstack' ? 'apps' : m}`;
 // a module of an output, wherever it is (the Bar or the Deck)
@@ -679,9 +688,12 @@ const INTENTS = {
       if (cards().some(e => e.app === i.app && e.scope === 'common')) return { ...s, entities };
     } else if (cards().some(e => e.app === i.app && e.output === i.output && e.scope !== 'common')) return s;
     if (cards().some(e => e.app === i.app && e.scope === 'common')) return s;
+    // the card's mode (join or launch, 8q) belongs to the app: a new card of
+    // an app already in a hand takes it
+    const mode = Object.values(s.entities).find(e => e.kind === 'card' && e.app === i.app && e.state?.mode)?.state.mode;
     for (const o of targets) {
       const id = `card.${o}.app.${i.app}`;
-      if (!entities[id]) entities[id] = { id, kind: 'card', output: o, within: deckOf(o), app: i.app, label, scope: i.scope, order: 1e9 };
+      if (!entities[id]) entities[id] = { id, kind: 'card', output: o, within: deckOf(o), app: i.app, label, scope: i.scope, order: 1e9, ...(mode ? { state: { mode } } : {}) };
     }
     // renumber every Deck: the common cards first, the local ones after
     for (const o of outs) {
@@ -763,6 +775,23 @@ const INTENTS = {
     list.splice(Math.max(0, Math.min(list.length, i.at ?? list.length)), 0, next);
     renumber(entities, list, to);
     return { ...s, entities, focus: s.focus === e.id ? id : s.focus };
+  } },
+  // the cache's piles on a Deck (8q, Q-15): a change of the set of piles is
+  // a topology (a card comes or goes); a count or a top card is a paint
+  // (entity.set state). The piles take the place of the cache's cards, in
+  // order after the module cards; a sheet of a pile that went goes with it.
+  'stash.piles': { cls: 'topology', apply: (s, i) => {
+    const deck = Object.values(s.entities).find(e => e.kind === 'deck' && e.output === i.output);
+    if (!deck || !Array.isArray(i.piles) || !i.piles.length) return s;
+    const entities = { ...s.entities }, keep = new Set(i.piles.map(p => p.id)), base = STASH_ORDER;
+    const old = Object.values(s.entities).filter(e => e.kind === 'stash' && e.within === deck.id);
+    for (const e of old) if (!keep.has(e.id)) delete entities[e.id];
+    for (const e of Object.values(entities)) if (e.kind === 'sheet' && s.entities[e.attachedTo]?.kind === 'stash' && !entities[e.attachedTo]) delete entities[e.id];
+    i.piles.forEach((p, k) => {
+      const was = s.entities[p.id];
+      entities[p.id] = { ...(was || {}), id: p.id, kind: 'stash', output: i.output, within: deck.id, order: base + k, label: 'Cache', title: p.title ?? null, state: p.state || { count: 0 } };
+    });
+    return { ...s, entities, focus: entities[s.focus] ? s.focus : null };
   } },
   'focus.set': { cls: 'paint', apply: (s, i) => ({ ...s, focus: i.id }) },
   'lang.set': { cls: 'semantics', apply: (s, i) => ({ ...s, lang: i.lang }) },
@@ -858,7 +887,7 @@ function moduleErrors(s) {
   return errors;
 }
 
-return { CLASSES, emptyScene, topologyKey, DECKMODULE_ORDER, moduleId, moduleEntity, moduleLayout, restoreModules, INTENTS, sceneErrors, handErrors, createStore, moduleErrors };
+return { CLASSES, emptyScene, topologyKey, DECKMODULE_ORDER, STASH_ORDER, moduleId, moduleEntity, moduleLayout, restoreModules, INTENTS, sceneErrors, handErrors, createStore, moduleErrors };
 })();
 
 /* ===== scene/ids.js ===== */
@@ -2191,6 +2220,11 @@ const EN = {
   'Lignes écrites dans hyprland.conf': 'Lines written in hyprland.conf', 'Redimensionner au bord': 'Resize on border',
   'Au clavier : Alt+Ctrl+flèches.': 'From the keyboard: Alt+Ctrl+arrows.',
   'Ouvrir': 'Open', 'Nouvelle fenêtre': 'New window', 'Épingler au Deck': 'Pin to the Deck',
+  'Un clic rejoint l’instance': 'A click joins the instance', 'Un clic lance une instance': 'A click launches an instance',
+  'Forme de la cache': 'Stash form', 'Un paquet': 'One pack', 'Une pile par app': 'One pile per app', 'Piles au plus': 'Piles at most',
+  'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.': 'One pack, or one pile per app, capped: the rest in the last one, “+”. Each pile has its own sheet.',
+  'Une pile par app seulement.': 'One pile per app only.',
+  'Autres': 'Others',
   'Ranger dans la cache': 'Put in the stash', 'Désarmer partout': 'Disarm everywhere', 'Désarmer': 'Disarm',
   'Actions de ': 'Actions for ', 'La cache est vide': 'The stash is empty', 'Ressortir ': 'Take out ',
   'Fermer': 'Close', 'Fermer les Réglages': 'Close Settings',
@@ -2364,7 +2398,7 @@ const EN = {
   'Pour y glisser une carte de la main et la désarmer.': 'To carry a hand card into it and disarm it.',
   'Un champ rempli garde le clavier': 'A filled field keeps the keyboard',
   'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.': 'The cursor does not take it back; a click or Escape frees it.',
-  'le bord du Deck, la forme de ses cartes et celle de la cache.': 'the Deck’s edge, the shape of its cards and of the cache.',
+  'le bord du Deck et la forme de ses cartes.': 'the Deck’s edge and the shape of its cards.',
   'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.': 'how surfaces coexist; today, a click outside closes them all.',
   'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.': 'The windows already there slide into place before the card touches down; the retile always ends 40 ms before the landing. 0: a jump.',
   'Le pointeur posé dessus le retient.': 'The pointer resting on it holds it.',
@@ -3042,6 +3076,8 @@ function accessibleName(e) {
     return tr(`${e.label}, ${n ? `${n} ${n > 1 ? 'notifications' : 'notification'}` : 'aucune'}${e.state?.dnd ? ', ne pas déranger' : ''}`);
   }
   if (mod && e.module === 'clock' && e.title) return tr(`${e.label}, ${e.title}`);
+  // a pile of the cache names its app, or « Autres » (8q)
+  if (e.kind === 'stash' && e.title) return tr(`${e.label}, ${e.title}`);
   return tr(e.label || e.title || e.id);
 }
 function accessibleDescription(e) {
@@ -4130,7 +4166,7 @@ const WAITS = {
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
-  deck: 'le bord du Deck, la forme de ses cartes et celle de la cache.',
+  deck: 'le bord du Deck et la forme de ses cartes.',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'le maintien, la saisie et le dépôt des cartes.',
   dictation: 'la bulle simulée et ses trois formes.',
@@ -4171,6 +4207,9 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
   } else if (page === 'deck') {
     body = row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
+      + `<h3 class="grp">Cache</h3>`
+      + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app']]), 'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.')
+      + row('Piles au plus', rng('stashCap', prefs.stashCap, 2, 8, 1, '', 'pref', prefs.stashForm !== 'perApp'), 'Une pile par app seulement.')
       + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.')
       + building(page);
   } else if (page === 'display') {
@@ -4467,7 +4506,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const n = nodeFor(c, deck);
       // a Bar module moved into the Deck has no app: its face is the module's
       const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : appIcon(c.app);
-      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>`; }
+      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>${c.kind === 'card' ? `<span class="mode" aria-hidden="true">${icon('plus')}</span>` : ''}`; }
       n.style.setProperty('--app', appColor(c.app));
       const nm = n.querySelector('.nm');
       nm.textContent = c.app ? appName(c.app) : tr(c.label);
@@ -4483,7 +4522,10 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       let n = nodes.get(sh.id);
       if (!n) {
         n = el('div', 'sheet'); surfaces.append(n); nodes.set(sh.id, n);
-        n.innerHTML = tr(sheetItems(sh).map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`).join(''));
+        // a mode is a radio item: it keeps the sheet open (8q, J1)
+        n.innerHTML = tr(sheetItems(sh).map(([k, label, ic, checked]) => checked === undefined
+          ? `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`
+          : `<button type="button" class="mi radio" role="menuitemradio" aria-checked="${checked}" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`).join(''));
       }
       project(n, sh);
       n.setAttribute('aria-label', tr(`Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`));
@@ -4547,7 +4589,9 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // names and descriptions follow paint transactions too (a state changed)
     if (v.paintAt !== store.revision) {
       v.paintAt = store.revision;
-      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); if (e?.module === 'notifs') notifsFace(n, e); }
+      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); if (e?.module === 'notifs') notifsFace(n, e); if (e?.kind === 'card') n.classList.toggle('launch', e.state?.mode === 'launch'); }
+      // a card's mode, in its open sheet (a paint: the items keep their size)
+      for (const sh of T.sheets) { const n = nodes.get(sh.id), host = store.scene.entities[sh.attachedTo]; if (n && host?.kind === 'card') for (const r of n.querySelectorAll('.mi.radio')) r.setAttribute('aria-checked', String((host.state?.mode || 'join') === r.dataset.action.slice(5))); }
       // a panel's page is paint: its size was measured over every page
       // (read from the scene now: the topology's copy predates the change)
       for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
@@ -4934,11 +4978,19 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   function sheetItems(sh) {
     const host = store.scene.entities[sh.attachedTo];
     if (host?.kind === 'stash') {
-      const list = stashList(wm);
+      // a pile lists its own windows (8q): all of them, its app's, or « + »'s
+      // (the apps no other pile of this Deck holds)
+      const pile = host.state?.pile, others = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'stash' && e.within === host.within && e.state?.pile && e.state.pile !== '+').map(e => e.state.pile));
+      const list = stashList(wm).filter(id => !pile || (pile === '+' ? !others.has(wm.windows[id].app) : wm.windows[id].app === pile));
       return list.length ? list.map(id => [`draw.${id}`, `Ressortir ${appName(wm.windows[id].app)}`, appIcon(wm.windows[id].app)]) : [['none', 'La cache est vide', icon('archive')]];
     }
     const items = SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
-    if (host?.kind === 'card' && host.scope) items.push(['disarm', host.scope === 'common' ? 'Désarmer partout' : 'Désarmer', icon('archive')]);
+    // an armed card's mode (J1): two radio items, the sheet stays open
+    if (host?.kind === 'card' && host.scope) {
+      const mode = host.state?.mode || 'join';
+      items.push(['mode.join', 'Un clic rejoint l’instance', icon('arrow-back-up'), mode === 'join'], ['mode.launch', 'Un clic lance une instance', icon('copy-plus'), mode === 'launch']);
+      items.push(['disarm', host.scope === 'common' ? 'Désarmer partout' : 'Désarmer', icon('archive')]);
+    }
     return items;
   }
   function items() {
@@ -5135,6 +5187,48 @@ function resizeFloat(f, edges, dx, dy, { minW = 200, minH = 140 } = {}) {
 return { borderAt, edgeCursor, resizeFloat };
 })();
 
+/* ===== scene/stash.js ===== */
+__m['scene/stash.js'] = (() => {
+// The cache's piles, pure (tranche 8q, Q-15).
+//
+// Ported from the v2, not reinvented (`v2:src/ui/02-deck.js` `stashItems`):
+//   pile    one pack, always one card wide (the v3 until 8q)
+//   perApp  one pile per app, in the order of their first fold, capped at
+//           `cap` piles: past the cap, the last pile is « + » and holds the rest
+// The v2's other forms (sleeve, spines, row) are not ported (Q-15). A pile is a
+// card of the Deck; the windows it holds are listed by its own sheet.
+
+const STASH_FORMS = ['pile', 'perApp'];
+const STASH_CAP = { min: 2, max: 8, def: 4 };
+
+// items: [{ id, app }] in fold order (the last folded last). Returns the piles
+// [{ key, ids, top, count }] in Deck order; key is 'all', an app, or '+'.
+// An empty cache is one empty pile: the card that says it is empty, and where
+// a window card is dropped.
+function stashPiles(items, form = 'pile', cap = STASH_CAP.def) {
+  if (form !== 'perApp' || !items.length) return [pileOf('all', items)];
+  const c = Math.max(STASH_CAP.min, Math.min(STASH_CAP.max, Math.round(+cap) || STASH_CAP.def));
+  const apps = [...new Set(items.map(o => o.app))];
+  const keep = apps.length > c ? apps.slice(0, Math.max(1, c - 1)) : apps;
+  const piles = keep.map(a => pileOf(a, items.filter(o => o.app === a)));
+  const rest = items.filter(o => !keep.includes(o.app));
+  if (rest.length) piles.push(pileOf('+', rest));
+  return piles;
+}
+function pileOf(key, list) {
+  return { key, ids: list.map(o => o.id), top: list.length ? list[list.length - 1].app : null, count: list.length };
+}
+
+// A pile's entity id on an output: the one pack keeps the cache's id.
+const pileId = (output, key) => key === 'all' ? `stash.${output}` : `stash.${output}.${key === '+' ? 'more' : key}`;
+
+// The pile that holds (or would hold) an app's window.
+function pileFor(piles, app) {
+  return piles.find(p => p.key === app) || piles.find(p => p.key === '+' || p.key === 'all') || piles[0] || null;
+}
+return { STASH_FORMS, STASH_CAP, stashPiles, pileId, pileFor };
+})();
+
 /* ===== render/main.js ===== */
 __m['render/main.js'] = (() => {
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
@@ -5155,6 +5249,7 @@ const { withMode, fieldIntent } = __m['appstack/search.js'];
 const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
 const { DECK } = __m['render/deck-layout.js'];
+const { stashPiles, pileId, pileFor, STASH_CAP } = __m['scene/stash.js'];
 const { setLang, getLang, tr } = __m['render/i18n.js'];
 const { createNotices, addNotice, dismissNotice, clearNotices, noticeErrors, admit, toastable, invokeAction, dismissGroup, noticeById } = __m['notify/notify.js'];
 
@@ -5225,6 +5320,9 @@ const prefs = {
   // 8p, the shell's: a rule per application (show, silent, off; none is
   // show), and a critical passes « Ne pas déranger » unless this is off
   notifRules: {}, critThroughDnd: true,
+  // 8q, the v2's: the cache's form (one pack, or one pile per app capped at
+  // stashCap piles, the rest in « + »), Q-15
+  stashForm: 'pile', stashCap: STASH_CAP.def,
   // a launch's retile: the windows already there slide to their new tiles,
   // in place before the card lands (Q-09 A); 0 is a jump
   retileMs: 140,
@@ -5292,6 +5390,7 @@ function repaintPanels() {
 function setPref(k, val) {
   prefs[k] = val; applyPrefs();
   if (k === 'resizeOnBorder') syncCtl();
+  if (k === 'stashForm' || k === 'stashCap') syncStash();
   // a toast that may no longer show leaves (a critical may stay through « Ne pas déranger »)
   if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') {
     for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast') { const n = noticeById(notices, t.notice); if (!n || !toastable(prefs, n)) dropToast(t.output); }
@@ -5555,7 +5654,7 @@ function openSheet(cardId) {
   apply(open.map(e => ({ type: 'entity.remove', id: e.id })));
   if (!same) apply([{ type: 'entity.add', entity: { id: `sheet.${cardId}`, kind: 'sheet', output: card.output, attachedTo: cardId, openedAt: store.revision, label: 'Actions' } }]);
 }
-let suppressUntil = 0;
+let suppressUntil = 0, clickShift = false;
 document.getElementById('holder').addEventListener('click', ev => {
   // a press that lifted the card was not a click
   if (performance.now() < suppressUntil) return;
@@ -5564,7 +5663,9 @@ document.getElementById('holder').addEventListener('click', ev => {
   // opened from the keyboard (a click with no pointer), a surface takes the
   // focus on its first item (the menu-button pattern); from the mouse it does not
   const before = new Set(Object.keys(store.scene.entities));
+  clickShift = ev.shiftKey;
   onClick(n);
+  clickShift = false;
   if (ev.detail === 0) {
     const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel' || e.kind === 'appstack'));
     if (opened) {
@@ -5594,7 +5695,8 @@ function onClick(n) {
     else apply([{ type: 'entity.remove', id: env.id }]);
     return;
   }
-  if (e?.kind === 'card') { act(e.id, 'open'); return; }
+  // a card's click follows its mode; Shift launches (J1)
+  if (e?.kind === 'card') { act(e.id, clickShift ? 'new' : 'open'); return; }
   // a toast opens the notification centre on its output
   if (e?.kind === 'toast') { openCentre(e.output); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
@@ -5611,12 +5713,21 @@ function onClick(n) {
   const envId = n.closest('.envelope')?.dataset.entity;
   if (envId) { envelopeAct(envId, n); return; }
   if (n.closest('.panel')) { panelAct(n); return; }
+  // a card's mode: the sheet stays open, the item says it (J1)
+  if (n.getAttribute('role') === 'menuitemradio') {
+    const back = store.scene.entities[store.scene.entities[n.closest('.sheet')?.dataset.entity]?.attachedTo];
+    if (back?.kind === 'card') setCardMode(back.app, n.dataset.action.slice(5));
+    return;
+  }
   if (n.getAttribute('role') === 'menuitem') {
     const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
     const action = n.dataset.action;
     apply([{ type: 'entity.remove', id: sheet }]);
+    const wasStash = store.scene.entities[back]?.kind === 'stash';
     act(back, action);
     if (back && store.scene.entities[back]) focusEntity(back);
+    // a pile that went with its last window: the focus stays in the cache (8q)
+    else if (wasStash) { const pile = Object.values(store.scene.entities).find(e => e.kind === 'stash'); if (pile) focusEntity(pile.id); }
   }
 }
 
@@ -5688,8 +5799,9 @@ function deckTarget(outId, cx, cy) {
   const geo = v.last?.geo || [];
   const hand = T.cards.filter(c => c.kind === 'card');
   const list = hand.map(c => ({ id: c.id, u: geo[T.cards.indexOf(c)]?.u ?? 0 }));
-  const stash = T.cards.find(c => c.kind === 'stash'), sg = stash && geo[T.cards.indexOf(stash)];
-  const group = sg && Math.abs(u - sg.u) <= sg.a && vv >= sg.v - sg.b && vv <= sg.v + sg.b ? 'stash' : 'hand';
+  // the cache: any of its piles (8q)
+  const inStash = T.cards.some((c, k) => { const g = c.kind === 'stash' && geo[k]; return g && Math.abs(u - g.u) <= g.a && vv >= g.v - g.b && vv <= g.v + g.b; });
+  const group = inStash ? 'stash' : 'hand';
   return { kind: 'deck', group, output: outId, index: slotAt(list, u, drag?.id) };
 }
 function targetAt(cx, cy) {
@@ -6156,11 +6268,13 @@ function moveWindowCard(cx, cy) {
   d.target = out ? (deckTarget(out, cx, cy) || { kind: 'desktop', output: out, ws: store.scene.outputs[out].ws.active }) : null;
 }
 function settleWindowCard(d) {
-  const out = d.target?.output || d.out, v = viewOf(out), stashId = `stash.${out}`;
+  const out = d.target?.output || d.out, v = viewOf(out);
   const from = cloneRectIn(out, d.x, d.y);
   d.clone.remove();
   syncStash();
-  if (v && from && store.scene.entities[stashId]) {
+  const stashId = stashFor(d.app);
+  if (v && from && store.scene.entities[stashId]?.output === out) {
+    v.topology();
     const face = [cardFaceHTML(d.app), DECK.ta, DECK.na];
     v.flights.play('win:' + d.id, 'held.card', 'deck.stash.card', {
       source: from, target: () => v.cardRect(stashId), faces: [face, face], entity: d.id, output: v.id,
@@ -6600,7 +6714,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) prefs[n.dataset.pref] = +n.value;
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
 });
@@ -6612,11 +6726,58 @@ document.getElementById('holder').addEventListener('change', ev => {
 // ---- actions: the wm changes, the stash entity repaints, a contract flies ----
 const faceOfCard = (v, id) => { const n = v.nodes.get(id); return [`<div class="card fc" style="--app:${n.style.getPropertyValue('--app')}">${n.innerHTML}</div>`, n.offsetWidth, n.offsetHeight]; };
 const faceOfWindow = (wid, r) => [`<div class="win fw" style="--app:${getComputedStyle(document.documentElement).getPropertyValue('--primary')}"><div class="tb"><span class="dot"></span><span class="tt">${appName(wm.windows[wid].app)}</span></div></div>`, Math.max(1, r.w), Math.max(1, r.h)];
+// The cache's piles (8q, Q-15): « Un paquet » or « Une pile par app ». The
+// cache is one for all and lives on one output's Deck (its home). A change of
+// the set of piles is a topology (stash.piles); a count or a top, a paint.
+const stashHome = () => Object.values(store.scene.entities).find(e => e.kind === 'stash')?.output;
+const currentPiles = () => stashPiles(stashList(wm).map(id => ({ id, app: wm.windows[id].app })), prefs.stashForm, prefs.stashCap);
+// the pile an app's window folds into (or is in), on the home Deck
+function stashFor(app) {
+  const out = stashHome();
+  return out ? pileId(out, pileFor(currentPiles(), app).key) : null;
+}
 function syncStash() {
-  const list = stashList(wm), e = store.scene.entities['stash.main'];
-  if (!e) return;
-  const top = list.length ? wm.windows[list.at(-1)].app : null;
-  store.dispatch({ type: 'entity.set', id: 'stash.main', patch: { state: { count: list.length, top } } });
+  const out = stashHome();
+  if (!out) return;
+  const piles = currentPiles().map(p => ({
+    id: pileId(out, p.key), title: p.key === 'all' ? null : p.key === '+' ? 'Autres' : frName(p.key),
+    state: p.key === 'all' ? { count: p.count, top: p.top } : { count: p.count, top: p.top, pile: p.key },
+  }));
+  const have = Object.values(store.scene.entities).filter(e => e.kind === 'stash' && e.output === out).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(e => e.id);
+  if (have.join() !== piles.map(p => p.id).join()) { apply([{ type: 'stash.piles', output: out, piles }]); return; }
+  for (const p of piles) {
+    const e = store.scene.entities[p.id];
+    if (JSON.stringify(e.state) !== JSON.stringify(p.state) || (e.title ?? null) !== p.title) store.dispatch({ type: 'entity.set', id: p.id, patch: { state: p.state, title: p.title } });
+  }
+}
+// the cache's cards are its piles, in order, with their counts (8q)
+function stashErrors() {
+  const out = stashHome();
+  if (!out) return [];
+  const want = currentPiles(), have = Object.values(store.scene.entities).filter(e => e.kind === 'stash' && e.output === out).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (have.map(e => e.id).join() !== want.map(p => pileId(out, p.key)).join()) return [`piles ${have.map(e => e.id).join()} ≠ ${want.map(p => pileId(out, p.key)).join()}`];
+  return want.flatMap((p, k) => have[k].state?.count === p.count && (have[k].state?.top ?? null) === p.top ? [] : [`${have[k].id}: ${have[k].state?.count} ≠ ${p.count}`]);
+}
+// A card's mode (8q, the v2's J1): join (the default) or launch. It belongs
+// to the app: every card of the app carries it (a paint).
+const cardMode = app => Object.values(store.scene.entities).find(e => e.kind === 'card' && e.app === app && e.state?.mode)?.state.mode || 'join';
+function setCardMode(app, mode) {
+  for (const e of Object.values(store.scene.entities)) if (e.kind === 'card' && e.app === app) store.dispatch({ type: 'entity.set', id: e.id, patch: { state: { ...(e.state || {}), mode } } });
+}
+// A click on a card (J1): launch makes a new window; join takes the app's
+// window on this workspace, else its latest anywhere, else one from the cache
+// (drawn here), else a new one; on an app already focused, its next window.
+// The hand knows nothing of what runs: this is read from the wm at the click.
+function joinTarget(app, ws) {
+  const live = wm.history.map(id => wm.windows[id]).filter(w => w && w.app === app && w.ws !== 'stash');
+  for (const w of Object.values(wm.windows)) if (w.app === app && w.ws !== 'stash' && !live.includes(w)) live.push(w);
+  if (live.length) {
+    const cur = wm.focus && wm.windows[wm.focus]?.app === app;
+    const here = live.filter(w => w.ws === ws);
+    return { kind: 'window', id: (cur && live.length > 1 ? live[live.length - 1] : here[0] || live[0]).id };
+  }
+  const st = stashList(wm).filter(id => wm.windows[id].app === app);
+  return st.length ? { kind: 'cache', id: st.at(-1) } : null;
 }
 function act(hostId, action) {
   const host = store.scene.entities[hostId];
@@ -6637,12 +6798,13 @@ function act(hostId, action) {
       // the stash is one for all and lives on one output's Deck: from another
       // output the fold is played where the stash is, from the window's place
       // in that output's frame (it enters by the edge they share)
-      const sv = viewOf(store.scene.entities['stash.main']?.output);
+      const pile = stashFor(w.app), sv = viewOf(store.scene.entities[pile]?.output);
       if (from && sv) {
         const a = store.scene.outputs[v.id].rect, b = store.scene.outputs[sv.id].rect;
         const src = { ...from, x: from.x + a.x - b.x, y: from.y + a.y - b.y };
+        sv.topology();
         sv.flights.play(w.id, 'desktop.window', 'deck.stash.card', {
-          source: src, target: () => sv.cardRect('stash.main'), faces: [faceOfWindow(w.id, from), faceOfCard(sv, 'stash.main')],
+          source: src, target: () => sv.cardRect(pile), faces: [faceOfWindow(w.id, from), faceOfCard(sv, pile)],
           entity: w.id, output: sv.id,
         });
       }
@@ -6650,9 +6812,20 @@ function act(hostId, action) {
     }
     // the Réglages card opens its panel (the shell's Settings surface), not a window
     if (action === 'open' && host.app === 'settings') { openSettings(host.id); return; }
-    // open: the app's window here, or a new one; new: always a new one
-    let id = action === 'open' && mine[0]?.id;
-    if (!id) { v.startRetile('deck.hand.card'); id = openWindow(wm, host.app, { ws }); }
+    // open follows the card's mode (join or launch; Shift launches); new: always a new window
+    const join = action === 'open' && cardMode(host.app) === 'join' && joinTarget(host.app, ws);
+    if (join?.kind === 'window') {
+      const w = wm.windows[join.id];
+      // a window on another workspace or output: the wm goes there (no flight)
+      focusWindow(wm, join.id);
+      const o = Object.values(store.scene.outputs).find(x => x.ws.active === w.ws);
+      if (w.ws !== ws && !o && typeof w.ws === 'number') { const cur = store.scene.outputs[host.output].ws; apply([{ type: 'output.set', id: host.output, patch: { ws: { ...cur, previous: cur.active, active: w.ws } } }]); }
+      saveLayout();
+      return;
+    }
+    if (join?.kind === 'cache') { drawFromCache(join.id, v, ws); return; }
+    v.startRetile('deck.hand.card');
+    const id = openWindow(wm, host.app, { ws });
     focusWindow(wm, id);
     const from = v.cardRect(host.id);
     v.flights.play(id, 'deck.hand.card', 'desktop.window', {
@@ -6661,16 +6834,21 @@ function act(hostId, action) {
     });
     return;
   }
-  if (host.kind === 'stash' && action.startsWith('draw.')) {
-    const id = action.slice(5), from = v.cardRect(host.id);
-    v.startRetile('deck.stash.card');
-    drawWindow(wm, id, ws);
-    syncStash();
-    v.flights.play(id, 'deck.stash.card', 'desktop.window', {
-      source: from, target: () => v.winRect(id), faces: [faceOfCard(v, host.id), faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
-      hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
-    });
-  }
+  if (host.kind === 'stash' && action.startsWith('draw.')) drawFromCache(action.slice(5), v, ws, host.id);
+}
+// a window drawn out of the cache onto a workspace of v's output: it flies
+// from its pile (read before the draw: the pile may go with its last window)
+function drawFromCache(id, v, ws, pile = stashFor(wm.windows[id].app)) {
+  const sv = viewOf(store.scene.entities[pile]?.output) || v, from = sv.cardRect(pile), face = faceOfCard(sv, pile);
+  const b = store.scene.outputs[sv.id].rect, a = store.scene.outputs[v.id].rect;
+  v.startRetile('deck.stash.card');
+  drawWindow(wm, id, ws);
+  syncStash();
+  v.flights.play(id, 'deck.stash.card', 'desktop.window', {
+    source: from && { ...from, x: from.x + b.x - a.x, y: from.y + b.y - a.y }, target: () => v.winRect(id), faces: [face, faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
+    hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
+  });
+  saveLayout();
 }
 
 // after a topology change, the views measure what is new (a sheet's content)
@@ -6878,7 +7056,7 @@ window.decklab = {
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
   focusBy: () => focusBy,
-  closeWindow: id => { closeWindow(wm, id); saveLayout(); },
+  closeWindow: id => { closeWindow(wm, id); syncStash(); saveLayout(); },
   setOutput,
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
@@ -6899,6 +7077,7 @@ function modelChecks() {
     { name: 'main commune et cartes locales (J10)', errors: handErrors(store.scene) },
     { name: 'modules : une fois chacun, dans la Bar ou le Deck', errors: moduleErrors(store.scene) },
     { name: 'notifications cohérentes', errors: notifErrors() },
+    { name: 'cache : ses piles suivent sa forme (8q)', errors: stashErrors() },
     { name: 'table des raccourcis cohérente', errors: [...registryErrors(ctl.reg), ...(readBlock(ctl.conf).found ? [] : ['the block is gone'])] },
     { name: 'le focus est quelque part de réel', errors: lost },
   ];

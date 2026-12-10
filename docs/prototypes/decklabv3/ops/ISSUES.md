@@ -22,8 +22,8 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-010** | — | AppStack : recherche, catégories, modes de la v2 | manque | OBSERVÉ | QUALIFIÉ | 8n | done (8n) |
 | **DL-011** | — | Contrôles : macros, commandes et recherche de la v2 | manque | OBSERVÉ | ABSENT | 8o | open |
 | **DL-012** | — | Notifications : règles par application, actions, groupement | manque | ABSENT | QUALIFIÉ | 8p | done (8p) |
-| **DL-013** | — | Formes de cache de la v2 | manque | OBSERVÉ | ABSENT | 8q | open |
-| **DL-014** | — | Modes de carte : rejoindre ou lancer | manque | OBSERVÉ | PARTIEL | 8q | open |
+| **DL-013** | — | Formes de cache de la v2 | manque | OBSERVÉ | ABSENT | 8q | done |
+| **DL-014** | — | Modes de carte : rejoindre ou lancer | manque | OBSERVÉ | PARTIEL | 8q | done |
 | **DL-015** | — | Deux labos, deux titres, un seul servi : la confusion est possible | dette | OBSERVÉ | OBSERVÉ | 8k | done (8k) |
 | **DL-016** | — | Le nombre de contrôles de la QA dépend de la graine | dette | ABSENT | OBSERVÉ | 8t | open |
 | **DL-017** | — | Pas de script de CI locale ni de conteneur figé | dette | ABSENT | OBSERVÉ | 8t | open |
@@ -213,7 +213,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-013 — Formes de cache de la v2
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8q. **Issue :** #57.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** done (8q). **Tranche :** 8q. **Issue :** #57.
 
 **Versions :** v2 OBSERVÉ · v3 ABSENT.
 
@@ -225,9 +225,11 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Choisir les formes à porter (au moins `pile` et `perApp`), les exposer dans Réglages › Deck, les mesurer et les couvrir par la QA.
 
+**Implémentation 8q (2026-12-10, QUALIFIÉE).** `Q-15` : « Un paquet » ou « Une pile par app », chaque pile avec sa fiche ; `sleeve`, `spines`, `row` non portés. `v3:src/scene/stash.js:17` (`stashPiles`, la logique de `stashItems` de la v2) ; la transaction topologique `stash.piles` (`v3:src/tx/tx.js:255`) ; `syncStash` et `stashFor` (`v3:src/render/main.js:1502`) ; la fiche d'une pile (`v3:src/render/view.js:593`) ; le contrôle vivant « cache : ses piles suivent sa forme ». `tests/stash.test.js` et la QA « tranche 8q » (S1–S8).
+
 ### DL-014 — Modes de carte : rejoindre ou lancer
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8q. **Issue :** #58.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** done (8q). **Tranche :** 8q. **Issue :** #58.
 
 **Versions :** v2 OBSERVÉ · v3 PARTIEL.
 
@@ -238,6 +240,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 **Références.** `v2:src/ui/06-actions.js:1` · `v3:src/render/main.js:357`.
 
 **Critère d'acceptation.** Un mode par carte (ou une règle par application) décide rejoindre/lancer ; la fiche et le clic gauche le suivent ; la QA couvre les deux.
+
+**Implémentation 8q (2026-12-10, QUALIFIÉE).** La décision J1 de la v2, telle quelle : le mode appartient à l'app (toutes ses cartes, repris à l'armement), rejoindre par défaut, Maj+clic lance. `joinTarget` (`v3:src/render/main.js:1538`) suit l'ordre de `joinOrLaunch` ; la fiche montre deux éléments radio qui la gardent ouverte (`v3:src/render/view.js:143`) ; la marque « + » d'une carte en mode lancer. QA « tranche 8q » (C1–C4).
 
 ### DL-015 — Deux labos, deux titres, un seul servi : la confusion est possible
 

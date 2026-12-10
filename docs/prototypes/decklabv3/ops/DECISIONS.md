@@ -34,6 +34,7 @@ recommandation marquée. Elles sont ordonnées pour être tranchées **une par u
 | 2026-12-10 | Q-11 : A — AppStack, puis notifications, puis cache et modes de carte, puis macros. | questionnaire de l'opérateur |
 | 2026-12-10 | Q-13 : l'AppStack ne montre que « armée » par défaut ; un réglage ajoute « ouverte » (la marque du shell, DECK-02 A04). Le Deck ne montre jamais ce qui tourne. | question de l'opérateur, tranche 8n |
 | 2026-12-10 | Q-14 : un appui sur une carte de la main garde l'AppStack ouvert, pour y glisser la carte et la désarmer (geste v2). C'est un réglage (« Un appui sur la main le garde ouvert »), activé par défaut ; ailleurs, Q-02 reste entière. | écart v2/Q-02 trouvé en 8n |
+| 2026-12-10 | Q-15 : la cache a deux formes, un réglage « Forme de la cache » : « Un paquet » (défaut) ou « Une pile par app » (une carte par app, plafonnée par « Piles au plus », le reste dans « + »), chaque pile avec sa fiche. Un changement de piles est une topologie. Pas de poche qui s'étale ; `sleeve`, `spines` et `row` de la v2 ne sont pas portés. | question de l'opérateur, tranche 8q |
 | 2026-12-10 | Q-12 : B — servir la v3 sur `deck.lab.local` et publier les `DL` en issues tout de suite. | questionnaire de l'opérateur |
 
 ---

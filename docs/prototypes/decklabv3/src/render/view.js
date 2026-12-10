@@ -121,7 +121,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const n = nodeFor(c, deck);
       // a Bar module moved into the Deck has no app: its face is the module's
       const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : appIcon(c.app);
-      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>`; }
+      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>${c.kind === 'card' ? `<span class="mode" aria-hidden="true">${icon('plus')}</span>` : ''}`; }
       n.style.setProperty('--app', appColor(c.app));
       const nm = n.querySelector('.nm');
       nm.textContent = c.app ? appName(c.app) : tr(c.label);
@@ -137,7 +137,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       let n = nodes.get(sh.id);
       if (!n) {
         n = el('div', 'sheet'); surfaces.append(n); nodes.set(sh.id, n);
-        n.innerHTML = tr(sheetItems(sh).map(([k, label, ic]) => `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`).join(''));
+        // a mode is a radio item: it keeps the sheet open (8q, J1)
+        n.innerHTML = tr(sheetItems(sh).map(([k, label, ic, checked]) => checked === undefined
+          ? `<button type="button" class="mi" role="menuitem" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`
+          : `<button type="button" class="mi radio" role="menuitemradio" aria-checked="${checked}" tabindex="-1" data-entity="${sh.id}.${k}" data-action="${k}">${ic}<span>${label}</span></button>`).join(''));
       }
       project(n, sh);
       n.setAttribute('aria-label', tr(`Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`));
@@ -201,7 +204,9 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // names and descriptions follow paint transactions too (a state changed)
     if (v.paintAt !== store.revision) {
       v.paintAt = store.revision;
-      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); if (e?.module === 'notifs') notifsFace(n, e); }
+      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); if (e?.module === 'notifs') notifsFace(n, e); if (e?.kind === 'card') n.classList.toggle('launch', e.state?.mode === 'launch'); }
+      // a card's mode, in its open sheet (a paint: the items keep their size)
+      for (const sh of T.sheets) { const n = nodes.get(sh.id), host = store.scene.entities[sh.attachedTo]; if (n && host?.kind === 'card') for (const r of n.querySelectorAll('.mi.radio')) r.setAttribute('aria-checked', String((host.state?.mode || 'join') === r.dataset.action.slice(5))); }
       // a panel's page is paint: its size was measured over every page
       // (read from the scene now: the topology's copy predates the change)
       for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
@@ -588,11 +593,19 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   function sheetItems(sh) {
     const host = store.scene.entities[sh.attachedTo];
     if (host?.kind === 'stash') {
-      const list = stashList(wm);
+      // a pile lists its own windows (8q): all of them, its app's, or « + »'s
+      // (the apps no other pile of this Deck holds)
+      const pile = host.state?.pile, others = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'stash' && e.within === host.within && e.state?.pile && e.state.pile !== '+').map(e => e.state.pile));
+      const list = stashList(wm).filter(id => !pile || (pile === '+' ? !others.has(wm.windows[id].app) : wm.windows[id].app === pile));
       return list.length ? list.map(id => [`draw.${id}`, `Ressortir ${appName(wm.windows[id].app)}`, appIcon(wm.windows[id].app)]) : [['none', 'La cache est vide', icon('archive')]];
     }
     const items = SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
-    if (host?.kind === 'card' && host.scope) items.push(['disarm', host.scope === 'common' ? 'Désarmer partout' : 'Désarmer', icon('archive')]);
+    // an armed card's mode (J1): two radio items, the sheet stays open
+    if (host?.kind === 'card' && host.scope) {
+      const mode = host.state?.mode || 'join';
+      items.push(['mode.join', 'Un clic rejoint l’instance', icon('arrow-back-up'), mode === 'join'], ['mode.launch', 'Un clic lance une instance', icon('copy-plus'), mode === 'launch']);
+      items.push(['disarm', host.scope === 'common' ? 'Désarmer partout' : 'Désarmer', icon('archive')]);
+    }
     return items;
   }
   function items() {

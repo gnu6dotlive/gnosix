@@ -1,6 +1,6 @@
 # decklabv3 — STATUS
 
-**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8p (notifications), sur la forge. **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8q (formes de cache, modes de carte), sur la forge. **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
 **Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
 **Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
 
@@ -8,15 +8,15 @@
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
-| Construction | page de **408 KiB**, **30 modules**, **56 icônes** | `python3 build.py` |
-| Tests node | **163 / 163**, dans 21 fichiers | `node --test tests/` |
-| QA navigateur, graine 2026 | **1085 / 1085** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
-| QA navigateur, graines 7 et 99 | **1084 / 1084** | idem |
+| Construction | page de **421 KiB**, **31 modules**, **58 icônes** | `python3 build.py` |
+| Tests node | **169 / 169**, dans 22 fichiers | `node --test tests/` |
+| QA navigateur, graine 2026 | **1229 / 1229** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graines 7 et 99 | **1229 / 1229** | idem |
 
 Le total de la QA varie d'une unité selon la graine : `live()` ajoute un contrôle par ligne de
 `decklab.checks()`, et une ligne de profil de rail peut manquer quand une Bar est entièrement cachée
 à la fin du fuzz. Aucun contrôle n'échoue. C'est consigné comme `DL-016` (HYPOTHÈSE sur la cause
-exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après les notifications (8p) ; ils sont à refaire à chaque tranche.
+exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après la cache et les cartes (8q) ; ils sont à refaire à chaque tranche.
 
 ## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
 
@@ -27,6 +27,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après les notification
 - **Les modules (8j)** : déplacement et réordonnancement Deck↔Bar ; place gardée par sortie et restaurable depuis Réglages › Deck (`CAP-10`).
 - **Les composants (8r, accepté)** : « Matière et congé » dans les Réglages ; « Instrument » sur Fenêtres, Mouvements et Contrôles ; jetons Anthracite/Orange Signal, contrastes mesurés, focus creusé et cibles 32 px. Le code, la QA et la revue de perception sur captures sont validés ; `DL-006` est terminé dans le registre local.
 - **L'AppStack (8n)** : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (`Q-13`) (`CAP-08`).
+- **La cache et les cartes (8q)**, d'après la v2 : « Un paquet » ou « Une pile par app », chaque pile avec sa fiche (`Q-15`) ; le mode de carte rejoindre/lancer, Maj+clic lance (`CAP-04`, `CAP-07`).
 - **Les notifications (8p)**, d'après le shell : une règle par application, la critique qui passe « Ne pas déranger », les actions, le centre groupé par application (`CAP-20`).
 - **La Bar** : révélation au survol, enveloppe, panneaux par module, notifications, toast
   (`CAP-11`, `CAP-12`, `CAP-20`).
@@ -56,8 +57,8 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après les notification
 | ~~AppStack : recherche et catégories~~ fait en 8n ; désarmer en glissant dedans : Q-14 | `DL-010` | — |
 | Contrôles : macros et commandes | `DL-011` | v2 seulement |
 | ~~Notifications : règles par application~~ faites en 8p (d'après le shell ; la v2 ne les avait pas) | `DL-012` | — |
-| Formes de cache | `DL-013` | v2 seulement |
-| Modes de carte (rejoindre/lancer) | `DL-014` | v2, partiel en v3 |
+| ~~Formes de cache~~ faites en 8q : paquet ou pile par app (`Q-15`) | `DL-013` | — |
+| ~~Modes de carte (rejoindre/lancer)~~ faits en 8q (J1 de la v2) | `DL-014` | — |
 | ~~Deux labos, deux titres~~ v3 quotidienne, v2 marquée archive (8k) | `DL-015` | — |
 | Total de QA dépendant de la graine | `DL-016` | v3 |
 | Pas de CI locale ni de conteneur | `DL-017` | v3 |

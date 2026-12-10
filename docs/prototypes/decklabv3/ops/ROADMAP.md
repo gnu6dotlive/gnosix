@@ -263,7 +263,10 @@ revendiquer plus que sa simulation.
 
 ## 8q — Formes de cache, modes de carte
 
-**Décidé (2026-12-10).** Q-11 A — troisième.
+**Décidé (2026-12-10).** Q-11 A — troisième. La forme de la cache : `Q-15`.
+
+**Fait (2026-12-10).** C1–C4 et S1–S8 tenus et prouvés par la QA « tranche 8q » et `tests/stash.test.js` ;
+`DL-013` et `DL-014` done.
 
 **Objectif.** Porter les formes de cache utiles (`pile`, `perApp`) et le mode de carte
 (rejoindre/lancer).
@@ -272,6 +275,33 @@ revendiquer plus que sa simulation.
 
 **Critères d'acceptation.** Les formes sont un réglage, mesurées ; le mode de carte est visible dans
 la fiche et le clic gauche ; la QA couvre les deux.
+
+**Les faits (OBSERVÉ 2026-12-10).** La référence est la v2 : le shell n'a pas de cache. La v2 a cinq
+formes (`pile`, `perApp`, `sleeve`, `spines`, `row` ; `v2:src/ui/02-deck.js:37-60`), `stashCap` 2–8
+(défaut 4) et le mode de carte J1 (`v2:src/ui/06-actions.js:241-258`, la fiche
+`v2:src/ui/03-surfaces.js:240-252`, le gestionnaire de cartes `v2:src/ui/04-panels.js:153`).
+
+**Parité à tenir — les modes de carte (C1–C4, décision J1 de la v2).**
+
+| | Invariant | Source |
+|---|---|---|
+| C1 | Un clic sur une carte suit son mode. **Lancer** : une nouvelle fenêtre. **Rejoindre** (défaut) : la fenêtre de l'app sur cet espace, sinon la plus récente ailleurs, sinon une tirée de la cache (ici), sinon une nouvelle ; sur l'app déjà au focus, sa fenêtre suivante. Maj+clic lance toujours. | `joinOrLaunch` |
+| C2 | Le mode appartient à l'app (la v2 le range par app) : toutes ses cartes le portent, une carte armée à nouveau le reprend. Il est une peinture. Une carte en mode lancer porte une petite marque « + ». | `S.armMode`, `02-deck.js:308` |
+| C3 | La fiche d'une carte armée montre le mode : deux éléments radio (« Un clic rejoint l'instance », « Un clic lance une instance ») ; les choisir garde la fiche ouverte. | `03-surfaces.js:248-249` |
+| C4 | La main ne sait rien de ce qui tourne : pas de liste d'instances dans la fiche ; le mode se lit dans le wm au clic seulement. | J1 |
+
+**Parité à tenir — la cache (S1–S8, `Q-15`).**
+
+| | Invariant | Source |
+|---|---|---|
+| S1 | Deux formes, un réglage dans Réglages › Deck : « Un paquet » (défaut, la v3 d'avant 8q) et « Une pile par app ». Les trois autres formes de la v2 ne sont pas portées (`Q-15`). | `STASH_FORMS` |
+| S2 | Un paquet : une carte, toutes les fenêtres rangées ; sa face est la dernière rangée ; vide, la carte dit que la cache est vide. | v3 7a |
+| S3 | Une pile par app : les apps dans l'ordre de leur premier rangement ; au-delà de « Piles au plus » (2–8, défaut 4), `cap − 1` piles d'app puis « + » qui tient le reste. | `stashItems` |
+| S4 | Un changement de l'ensemble des piles est une topologie (`stash.piles`) ; un compte ou une face, une peinture. Une fiche d'une pile qui part part avec elle. Le pli vole vers sa propre pile. | `Q-15`, N12 |
+| S5 | Chaque pile a sa fiche, qui liste ses fenêtres ; celle de « + », les apps qu'aucune autre pile ne tient. Pas de poche qui s'étale. | `Q-15` |
+| S6 | « Piles au plus » n'agit qu'avec une pile par app : ailleurs il est désactivé, non caché (la page est mesurée une fois). | v3 8b |
+| S7 | Une pile a un nom accessible : « Cache, <app> » ou « Cache, Autres » ; son compte est sa description. | 8r |
+| S8 | Ce que 7a et 8h ont fixé reste : ranger, ressortir, le dépôt d'une carte-fenêtre sur la cache, la mémoire au rechargement. Les piles restent après les cartes-modules. | 7a, 8j |
 
 **Risques.** Les formes de cache touchent le dessin de la poche et la mesure ; commencer par `pile`
 et `perApp`.

@@ -16,6 +16,7 @@ import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
 import { DECK } from './deck-layout.js';
+import { stashPiles, pileId, pileFor, STASH_CAP } from '../scene/stash.js';
 import { setLang, getLang, tr } from './i18n.js';
 import { createNotices, addNotice, dismissNotice, clearNotices, noticeErrors, admit, toastable, invokeAction, dismissGroup, noticeById } from '../notify/notify.js';
 
@@ -86,6 +87,9 @@ const prefs = {
   // 8p, the shell's: a rule per application (show, silent, off; none is
   // show), and a critical passes « Ne pas déranger » unless this is off
   notifRules: {}, critThroughDnd: true,
+  // 8q, the v2's: the cache's form (one pack, or one pile per app capped at
+  // stashCap piles, the rest in « + »), Q-15
+  stashForm: 'pile', stashCap: STASH_CAP.def,
   // a launch's retile: the windows already there slide to their new tiles,
   // in place before the card lands (Q-09 A); 0 is a jump
   retileMs: 140,
@@ -153,6 +157,7 @@ function repaintPanels() {
 function setPref(k, val) {
   prefs[k] = val; applyPrefs();
   if (k === 'resizeOnBorder') syncCtl();
+  if (k === 'stashForm' || k === 'stashCap') syncStash();
   // a toast that may no longer show leaves (a critical may stay through « Ne pas déranger »)
   if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') {
     for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast') { const n = noticeById(notices, t.notice); if (!n || !toastable(prefs, n)) dropToast(t.output); }
@@ -416,7 +421,7 @@ function openSheet(cardId) {
   apply(open.map(e => ({ type: 'entity.remove', id: e.id })));
   if (!same) apply([{ type: 'entity.add', entity: { id: `sheet.${cardId}`, kind: 'sheet', output: card.output, attachedTo: cardId, openedAt: store.revision, label: 'Actions' } }]);
 }
-let suppressUntil = 0;
+let suppressUntil = 0, clickShift = false;
 document.getElementById('holder').addEventListener('click', ev => {
   // a press that lifted the card was not a click
   if (performance.now() < suppressUntil) return;
@@ -425,7 +430,9 @@ document.getElementById('holder').addEventListener('click', ev => {
   // opened from the keyboard (a click with no pointer), a surface takes the
   // focus on its first item (the menu-button pattern); from the mouse it does not
   const before = new Set(Object.keys(store.scene.entities));
+  clickShift = ev.shiftKey;
   onClick(n);
+  clickShift = false;
   if (ev.detail === 0) {
     const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel' || e.kind === 'appstack'));
     if (opened) {
@@ -455,7 +462,8 @@ function onClick(n) {
     else apply([{ type: 'entity.remove', id: env.id }]);
     return;
   }
-  if (e?.kind === 'card') { act(e.id, 'open'); return; }
+  // a card's click follows its mode; Shift launches (J1)
+  if (e?.kind === 'card') { act(e.id, clickShift ? 'new' : 'open'); return; }
   // a toast opens the notification centre on its output
   if (e?.kind === 'toast') { openCentre(e.output); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
@@ -472,12 +480,21 @@ function onClick(n) {
   const envId = n.closest('.envelope')?.dataset.entity;
   if (envId) { envelopeAct(envId, n); return; }
   if (n.closest('.panel')) { panelAct(n); return; }
+  // a card's mode: the sheet stays open, the item says it (J1)
+  if (n.getAttribute('role') === 'menuitemradio') {
+    const back = store.scene.entities[store.scene.entities[n.closest('.sheet')?.dataset.entity]?.attachedTo];
+    if (back?.kind === 'card') setCardMode(back.app, n.dataset.action.slice(5));
+    return;
+  }
   if (n.getAttribute('role') === 'menuitem') {
     const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
     const action = n.dataset.action;
     apply([{ type: 'entity.remove', id: sheet }]);
+    const wasStash = store.scene.entities[back]?.kind === 'stash';
     act(back, action);
     if (back && store.scene.entities[back]) focusEntity(back);
+    // a pile that went with its last window: the focus stays in the cache (8q)
+    else if (wasStash) { const pile = Object.values(store.scene.entities).find(e => e.kind === 'stash'); if (pile) focusEntity(pile.id); }
   }
 }
 
@@ -549,8 +566,9 @@ function deckTarget(outId, cx, cy) {
   const geo = v.last?.geo || [];
   const hand = T.cards.filter(c => c.kind === 'card');
   const list = hand.map(c => ({ id: c.id, u: geo[T.cards.indexOf(c)]?.u ?? 0 }));
-  const stash = T.cards.find(c => c.kind === 'stash'), sg = stash && geo[T.cards.indexOf(stash)];
-  const group = sg && Math.abs(u - sg.u) <= sg.a && vv >= sg.v - sg.b && vv <= sg.v + sg.b ? 'stash' : 'hand';
+  // the cache: any of its piles (8q)
+  const inStash = T.cards.some((c, k) => { const g = c.kind === 'stash' && geo[k]; return g && Math.abs(u - g.u) <= g.a && vv >= g.v - g.b && vv <= g.v + g.b; });
+  const group = inStash ? 'stash' : 'hand';
   return { kind: 'deck', group, output: outId, index: slotAt(list, u, drag?.id) };
 }
 function targetAt(cx, cy) {
@@ -1017,11 +1035,13 @@ function moveWindowCard(cx, cy) {
   d.target = out ? (deckTarget(out, cx, cy) || { kind: 'desktop', output: out, ws: store.scene.outputs[out].ws.active }) : null;
 }
 function settleWindowCard(d) {
-  const out = d.target?.output || d.out, v = viewOf(out), stashId = `stash.${out}`;
+  const out = d.target?.output || d.out, v = viewOf(out);
   const from = cloneRectIn(out, d.x, d.y);
   d.clone.remove();
   syncStash();
-  if (v && from && store.scene.entities[stashId]) {
+  const stashId = stashFor(d.app);
+  if (v && from && store.scene.entities[stashId]?.output === out) {
+    v.topology();
     const face = [cardFaceHTML(d.app), DECK.ta, DECK.na];
     v.flights.play('win:' + d.id, 'held.card', 'deck.stash.card', {
       source: from, target: () => v.cardRect(stashId), faces: [face, face], entity: d.id, output: v.id,
@@ -1461,7 +1481,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) prefs[n.dataset.pref] = +n.value;
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
 });
@@ -1473,11 +1493,58 @@ document.getElementById('holder').addEventListener('change', ev => {
 // ---- actions: the wm changes, the stash entity repaints, a contract flies ----
 const faceOfCard = (v, id) => { const n = v.nodes.get(id); return [`<div class="card fc" style="--app:${n.style.getPropertyValue('--app')}">${n.innerHTML}</div>`, n.offsetWidth, n.offsetHeight]; };
 const faceOfWindow = (wid, r) => [`<div class="win fw" style="--app:${getComputedStyle(document.documentElement).getPropertyValue('--primary')}"><div class="tb"><span class="dot"></span><span class="tt">${appName(wm.windows[wid].app)}</span></div></div>`, Math.max(1, r.w), Math.max(1, r.h)];
+// The cache's piles (8q, Q-15): « Un paquet » or « Une pile par app ». The
+// cache is one for all and lives on one output's Deck (its home). A change of
+// the set of piles is a topology (stash.piles); a count or a top, a paint.
+const stashHome = () => Object.values(store.scene.entities).find(e => e.kind === 'stash')?.output;
+const currentPiles = () => stashPiles(stashList(wm).map(id => ({ id, app: wm.windows[id].app })), prefs.stashForm, prefs.stashCap);
+// the pile an app's window folds into (or is in), on the home Deck
+function stashFor(app) {
+  const out = stashHome();
+  return out ? pileId(out, pileFor(currentPiles(), app).key) : null;
+}
 function syncStash() {
-  const list = stashList(wm), e = store.scene.entities['stash.main'];
-  if (!e) return;
-  const top = list.length ? wm.windows[list.at(-1)].app : null;
-  store.dispatch({ type: 'entity.set', id: 'stash.main', patch: { state: { count: list.length, top } } });
+  const out = stashHome();
+  if (!out) return;
+  const piles = currentPiles().map(p => ({
+    id: pileId(out, p.key), title: p.key === 'all' ? null : p.key === '+' ? 'Autres' : frName(p.key),
+    state: p.key === 'all' ? { count: p.count, top: p.top } : { count: p.count, top: p.top, pile: p.key },
+  }));
+  const have = Object.values(store.scene.entities).filter(e => e.kind === 'stash' && e.output === out).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(e => e.id);
+  if (have.join() !== piles.map(p => p.id).join()) { apply([{ type: 'stash.piles', output: out, piles }]); return; }
+  for (const p of piles) {
+    const e = store.scene.entities[p.id];
+    if (JSON.stringify(e.state) !== JSON.stringify(p.state) || (e.title ?? null) !== p.title) store.dispatch({ type: 'entity.set', id: p.id, patch: { state: p.state, title: p.title } });
+  }
+}
+// the cache's cards are its piles, in order, with their counts (8q)
+function stashErrors() {
+  const out = stashHome();
+  if (!out) return [];
+  const want = currentPiles(), have = Object.values(store.scene.entities).filter(e => e.kind === 'stash' && e.output === out).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (have.map(e => e.id).join() !== want.map(p => pileId(out, p.key)).join()) return [`piles ${have.map(e => e.id).join()} ≠ ${want.map(p => pileId(out, p.key)).join()}`];
+  return want.flatMap((p, k) => have[k].state?.count === p.count && (have[k].state?.top ?? null) === p.top ? [] : [`${have[k].id}: ${have[k].state?.count} ≠ ${p.count}`]);
+}
+// A card's mode (8q, the v2's J1): join (the default) or launch. It belongs
+// to the app: every card of the app carries it (a paint).
+const cardMode = app => Object.values(store.scene.entities).find(e => e.kind === 'card' && e.app === app && e.state?.mode)?.state.mode || 'join';
+function setCardMode(app, mode) {
+  for (const e of Object.values(store.scene.entities)) if (e.kind === 'card' && e.app === app) store.dispatch({ type: 'entity.set', id: e.id, patch: { state: { ...(e.state || {}), mode } } });
+}
+// A click on a card (J1): launch makes a new window; join takes the app's
+// window on this workspace, else its latest anywhere, else one from the cache
+// (drawn here), else a new one; on an app already focused, its next window.
+// The hand knows nothing of what runs: this is read from the wm at the click.
+function joinTarget(app, ws) {
+  const live = wm.history.map(id => wm.windows[id]).filter(w => w && w.app === app && w.ws !== 'stash');
+  for (const w of Object.values(wm.windows)) if (w.app === app && w.ws !== 'stash' && !live.includes(w)) live.push(w);
+  if (live.length) {
+    const cur = wm.focus && wm.windows[wm.focus]?.app === app;
+    const here = live.filter(w => w.ws === ws);
+    return { kind: 'window', id: (cur && live.length > 1 ? live[live.length - 1] : here[0] || live[0]).id };
+  }
+  const st = stashList(wm).filter(id => wm.windows[id].app === app);
+  return st.length ? { kind: 'cache', id: st.at(-1) } : null;
 }
 function act(hostId, action) {
   const host = store.scene.entities[hostId];
@@ -1498,12 +1565,13 @@ function act(hostId, action) {
       // the stash is one for all and lives on one output's Deck: from another
       // output the fold is played where the stash is, from the window's place
       // in that output's frame (it enters by the edge they share)
-      const sv = viewOf(store.scene.entities['stash.main']?.output);
+      const pile = stashFor(w.app), sv = viewOf(store.scene.entities[pile]?.output);
       if (from && sv) {
         const a = store.scene.outputs[v.id].rect, b = store.scene.outputs[sv.id].rect;
         const src = { ...from, x: from.x + a.x - b.x, y: from.y + a.y - b.y };
+        sv.topology();
         sv.flights.play(w.id, 'desktop.window', 'deck.stash.card', {
-          source: src, target: () => sv.cardRect('stash.main'), faces: [faceOfWindow(w.id, from), faceOfCard(sv, 'stash.main')],
+          source: src, target: () => sv.cardRect(pile), faces: [faceOfWindow(w.id, from), faceOfCard(sv, pile)],
           entity: w.id, output: sv.id,
         });
       }
@@ -1511,9 +1579,20 @@ function act(hostId, action) {
     }
     // the Réglages card opens its panel (the shell's Settings surface), not a window
     if (action === 'open' && host.app === 'settings') { openSettings(host.id); return; }
-    // open: the app's window here, or a new one; new: always a new one
-    let id = action === 'open' && mine[0]?.id;
-    if (!id) { v.startRetile('deck.hand.card'); id = openWindow(wm, host.app, { ws }); }
+    // open follows the card's mode (join or launch; Shift launches); new: always a new window
+    const join = action === 'open' && cardMode(host.app) === 'join' && joinTarget(host.app, ws);
+    if (join?.kind === 'window') {
+      const w = wm.windows[join.id];
+      // a window on another workspace or output: the wm goes there (no flight)
+      focusWindow(wm, join.id);
+      const o = Object.values(store.scene.outputs).find(x => x.ws.active === w.ws);
+      if (w.ws !== ws && !o && typeof w.ws === 'number') { const cur = store.scene.outputs[host.output].ws; apply([{ type: 'output.set', id: host.output, patch: { ws: { ...cur, previous: cur.active, active: w.ws } } }]); }
+      saveLayout();
+      return;
+    }
+    if (join?.kind === 'cache') { drawFromCache(join.id, v, ws); return; }
+    v.startRetile('deck.hand.card');
+    const id = openWindow(wm, host.app, { ws });
     focusWindow(wm, id);
     const from = v.cardRect(host.id);
     v.flights.play(id, 'deck.hand.card', 'desktop.window', {
@@ -1522,16 +1601,21 @@ function act(hostId, action) {
     });
     return;
   }
-  if (host.kind === 'stash' && action.startsWith('draw.')) {
-    const id = action.slice(5), from = v.cardRect(host.id);
-    v.startRetile('deck.stash.card');
-    drawWindow(wm, id, ws);
-    syncStash();
-    v.flights.play(id, 'deck.stash.card', 'desktop.window', {
-      source: from, target: () => v.winRect(id), faces: [faceOfCard(v, host.id), faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
-      hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
-    });
-  }
+  if (host.kind === 'stash' && action.startsWith('draw.')) drawFromCache(action.slice(5), v, ws, host.id);
+}
+// a window drawn out of the cache onto a workspace of v's output: it flies
+// from its pile (read before the draw: the pile may go with its last window)
+function drawFromCache(id, v, ws, pile = stashFor(wm.windows[id].app)) {
+  const sv = viewOf(store.scene.entities[pile]?.output) || v, from = sv.cardRect(pile), face = faceOfCard(sv, pile);
+  const b = store.scene.outputs[sv.id].rect, a = store.scene.outputs[v.id].rect;
+  v.startRetile('deck.stash.card');
+  drawWindow(wm, id, ws);
+  syncStash();
+  v.flights.play(id, 'deck.stash.card', 'desktop.window', {
+    source: from && { ...from, x: from.x + b.x - a.x, y: from.y + b.y - a.y }, target: () => v.winRect(id), faces: [face, faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
+    hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
+  });
+  saveLayout();
 }
 
 // after a topology change, the views measure what is new (a sheet's content)
@@ -1739,7 +1823,7 @@ window.decklab = {
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
   focusBy: () => focusBy,
-  closeWindow: id => { closeWindow(wm, id); saveLayout(); },
+  closeWindow: id => { closeWindow(wm, id); syncStash(); saveLayout(); },
   setOutput,
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
@@ -1760,6 +1844,7 @@ function modelChecks() {
     { name: 'main commune et cartes locales (J10)', errors: handErrors(store.scene) },
     { name: 'modules : une fois chacun, dans la Bar ou le Deck', errors: moduleErrors(store.scene) },
     { name: 'notifications cohérentes', errors: notifErrors() },
+    { name: 'cache : ses piles suivent sa forme (8q)', errors: stashErrors() },
     { name: 'table des raccourcis cohérente', errors: [...registryErrors(ctl.reg), ...(readBlock(ctl.conf).found ? [] : ['the block is gone'])] },
     { name: 'le focus est quelque part de réel', errors: lost },
   ];

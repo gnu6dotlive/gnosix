@@ -296,7 +296,7 @@
     "cause_text": "La cache de la v3 est une seule carte empilée avec un compte ; le dessin de la poche existe déjà.",
     "acceptance": "Choisir les formes à porter (au moins `pile` et `perApp`), les exposer dans Réglages › Deck, les mesurer et les couvrir par la QA.",
     "tranche": "8q",
-    "status": "open",
+    "status": "done",
     "github": 57
   },
   {
@@ -318,7 +318,7 @@
     "cause_text": "`act` ouvre toujours ; il ne choisit pas entre rejoindre une fenêtre existante et en créer une.",
     "acceptance": "Un mode par carte (ou une règle par application) décide rejoindre/lancer ; la fiche et le clic gauche le suivent ; la QA couvre les deux.",
     "tranche": "8q",
-    "status": "open",
+    "status": "done",
     "github": 58
   },
   {

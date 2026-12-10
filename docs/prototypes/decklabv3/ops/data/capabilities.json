@@ -66,17 +66,22 @@
     "id": "CAP-04",
     "name": "Formes de cache (pile, perApp, sleeve, spines, row)",
     "v2": "yes",
-    "v3": "no",
+    "v3": "partial",
     "shell": "not-claimed",
     "proof": {
-      "tests": [],
-      "qa": [],
+      "tests": [
+        "tests/stash.test.js"
+      ],
+      "qa": [
+        "tranche 8q"
+      ],
       "refs": [
         "v2:src/ui/02-deck.js:44",
-        "v3:src/render/view.js:264"
+        "v3:src/scene/stash.js:17",
+        "v3:src/tx/tx.js:255"
       ]
     },
-    "note": "La v3 n'a que la pile ; le cran de la poche est dessiné, mais les cinq formes de la v2 manquent."
+    "note": "La v3 (8q, `Q-15`) : « Un paquet » ou « Une pile par app » (plafonnée, le reste dans « + »), chaque pile avec sa fiche ; un changement de piles est une topologie. `sleeve`, `spines` et `row` ne sont pas portés, par décision. Le shell n'a pas de cache."
   },
   {
     "id": "CAP-05",
@@ -121,24 +126,27 @@
   },
   {
     "id": "CAP-07",
-    "name": "J10 : armer et désarmer la main",
+    "name": "J10 : armer et désarmer la main ; J1 : rejoindre ou lancer",
     "v2": "yes",
     "v3": "yes",
     "shell": "qualified",
     "proof": {
       "tests": [
-        "tests/tx.test.js"
+        "tests/tx.test.js",
+        "tests/stash.test.js"
       ],
       "qa": [
         "AppStack",
-        "désarmer"
+        "désarmer",
+        "tranche 8q"
       ],
       "refs": [
         "v3:src/render/main.js:918",
+        "v3:src/render/main.js:1538",
         "v3:src/tx/tx.js:1"
       ]
     },
-    "note": "Portées commune et locale, désarmement selon la portée."
+    "note": "Portées commune et locale, désarmement selon la portée. Depuis 8q, le mode de carte de la v2 (J1) : rejoindre par défaut, lancer, Maj+clic lance ; deux éléments radio dans la fiche."
   },
   {
     "id": "CAP-08",

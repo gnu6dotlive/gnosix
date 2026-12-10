@@ -125,7 +125,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.locator('[data-entity="card.main.5"]').click({ button: 'right' });
   await page.waitForTimeout(450);
   check('a right click opens the card sheet as a menu', await ev(() => document.querySelector('[data-entity="sheet.card.main.5"]')?.getAttribute('role') === 'menu'));
-  check('its items are menu items, named', await ev(() => [...document.querySelectorAll('.sheet .mi')].every(n => n.getAttribute('role') === 'menuitem' && n.textContent.trim())));
+  check('its items are menu items, named', await ev(() => [...document.querySelectorAll('.sheet .mi')].every(n => ['menuitem', 'menuitemradio'].includes(n.getAttribute('role')) && n.textContent.trim())));
   check('the sheet was measured once: opening and sizing are topology', (await ev(() => decklab.store.topologyRevision)) === t5 + 2 + open5, `open before: ${open5}`);
   await live('sheet open');
   await shot('05-sheet');
@@ -765,7 +765,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   {
     const mainWs = await ev(() => decklab.scene().outputs.main.ws.active);
     const id = await ev(ws => Object.keys(decklab.wm.windows).length && Object.values(decklab.scene().entities)
-      .find(e => e.kind === 'card' && e.output === 'main' && !Object.values(decklab.wm.windows).some(w => w.app === e.app && w.ws === ws))?.id, mainWs);
+      .find(e => e.kind === 'card' && e.output === 'main' && e.app !== 'settings' && !Object.values(decklab.wm.windows).some(w => w.app === e.app))?.id, mainWs);
     const before = await ev(() => Object.keys(decklab.wm.windows).length);
     const box = await page.locator(`[data-entity="${id}"]`).boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -852,7 +852,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     const b = await page.locator('[data-entity="card.main.2"]').boundingBox();
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await page.waitForTimeout(300);
-    check('the sheet is English', await ev(() => [...document.querySelectorAll('.sheet .mi')].map(n => n.textContent).join() === 'Open,New window,Pin to the Deck,Put in the stash,Disarm everywhere'));
+    check('the sheet is English', await ev(() => [...document.querySelectorAll('.sheet .mi')].map(n => n.textContent).join() === 'Open,New window,Pin to the Deck,Put in the stash,A click joins the instance,A click launches an instance,Disarm everywhere'));
     await page.keyboard.press('Escape'); await page.waitForTimeout(150);
     const ma = await page.locator('[data-entity="card.main.module.apps"]').boundingBox();
     await page.mouse.click(ma.x + ma.width / 2, ma.y + ma.height / 2); await page.waitForTimeout(350);
@@ -1442,6 +1442,116 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
     await page.waitForTimeout(200);
     await ev(() => decklab.setPref('toastMs', 4200));
+  }
+
+  // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----
+  {
+    const T = () => ev(() => decklab.store.topologyRevision);
+    const wins = app => ev(a => Object.values(decklab.wm.windows).filter(w => w.app === a && w.ws !== 'stash').map(w => w.id), app);
+    const piles = () => ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'stash').sort((a, b) => a.order - b.order).map(e => [e.id, e.state?.count ?? 0]));
+    const card = 'card.main.6', app = await ev(c => decklab.scene().entities[c].app, card);
+    // a clean start: no window of this app, anywhere
+    await ev(a => { for (const w of Object.values(decklab.wm.windows)) if (w.app === a) decklab.closeWindow(w.id); }, app);
+    // C3: the sheet of an armed card shows its mode, two radio items, join checked
+    await page.locator(`[data-entity="${card}"]`).click({ button: 'right' }); await page.waitForTimeout(350);
+    const radios = () => ev(c => [...document.querySelectorAll(`[data-entity="sheet.${c}"] [role=menuitemradio]`)].map(n => n.dataset.action + ':' + n.getAttribute('aria-checked')), card);
+    check('8q C3: the sheet shows the mode, two radio items, « rejoint » checked by default', JSON.stringify(await radios()) === '["mode.join:true","mode.launch:false"]', JSON.stringify(await radios()));
+    const t0 = await T();
+    await page.locator(`[data-entity="sheet.${card}.mode.launch"]`).click(); await page.waitForTimeout(250);
+    check('8q C3: choosing a mode keeps the sheet open, the item says it', JSON.stringify(await radios()) === '["mode.join:false","mode.launch:true"]' && await ev(c => !!document.querySelector(`[data-entity="sheet.${c}"]`), card));
+    check('8q C2: the mode is a paint (no topology)', (await T()) === t0);
+    check('8q C2: a card in launch mode carries its mark', await ev(c => { const m = document.querySelector(`[data-entity="${c}"] .mode`); return !!m && getComputedStyle(m).display !== 'none'; }, card));
+    await shot('8q-card-mode-sheet');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+    // C1: launch: every click a new window
+    await page.locator(`[data-entity="${card}"]`).click(); await page.waitForTimeout(450);
+    await page.locator(`[data-entity="${card}"]`).click(); await page.waitForTimeout(450);
+    check('8q C1: in launch mode, each click launches a window', (await wins(app)).length === 2, JSON.stringify(await wins(app)));
+    // C1: join: a click takes the window already here, no new one
+    await page.locator(`[data-entity="${card}"]`).click({ button: 'right' }); await page.waitForTimeout(350);
+    await page.locator(`[data-entity="sheet.${card}.mode.join"]`).click(); await page.waitForTimeout(200);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+    check('8q C2: back to join, the mark goes', await ev(c => getComputedStyle(document.querySelector(`[data-entity="${c}"] .mode`)).display === 'none', card));
+    await ev(() => { const w = Object.values(decklab.wm.windows).find(x => x.app === 'files' && x.ws !== 'stash'); if (w) decklab.wm.focus = w.id; });
+    const focus0 = await ev(() => decklab.wm.focus);
+    await page.locator(`[data-entity="${card}"]`).click(); await page.waitForTimeout(400);
+    const [a1, f1] = await ev(a => [Object.values(decklab.wm.windows).filter(w => w.app === a).length, decklab.wm.focus], app);
+    check('8q C1: in join mode, a click joins the window: no new one, it takes the focus', a1 === 2 && f1 !== focus0 && await ev(f => decklab.wm.windows[f].app, f1) === app, JSON.stringify({ a1, f1 }));
+    await page.locator(`[data-entity="${card}"]`).click(); await page.waitForTimeout(400);
+    const f2 = await ev(() => decklab.wm.focus);
+    check('8q C1: again on the joined app: its next window', f2 !== f1 && await ev(f => decklab.wm.windows[f].app, f2) === app, JSON.stringify({ f1, f2 }));
+    await page.locator(`[data-entity="${card}"]`).click({ modifiers: ['Shift'] }); await page.waitForTimeout(450);
+    check('8q C1: Shift launches, whatever the mode', (await wins(app)).length === 3);
+    // C1: join draws a window out of the cache when none runs
+    await ev(a => { const ids = Object.values(decklab.wm.windows).filter(w => w.app === a).map(w => w.id); ids.slice(1).forEach(i => decklab.closeWindow(i)); }, app);
+    const only = (await wins(app))[0];
+    await ev(i => { decklab.wm.focus = i; }, only);
+    await ev(c => decklab.act(c, 'stash'), card); await page.waitForTimeout(400);
+    check('8q C1: (setup) the app\'s only window is in the cache', (await wins(app)).length === 0 && await ev(i => decklab.wm.stash.includes(i), only));
+    await page.locator(`[data-entity="${card}"]`).click(); await page.waitForTimeout(450);
+    check('8q C1: join with nothing running draws it out of the cache, here', await ev(([i, ws]) => decklab.wm.windows[i].ws === ws && !decklab.wm.stash.includes(i), [only, await ev(() => decklab.scene().outputs.main.ws.active)]));
+    await live('8q: card modes');
+
+    // S1–S7: the cache's forms. Two apps in the cache, then the form changes.
+    for (const w of Object.values(await ev(() => decklab.wm.windows))) if (w.ws === 'stash') await ev(i => decklab.closeWindow(i), w.id);
+    const ws = await ev(() => decklab.scene().outputs.main.ws.active);
+    await ev(() => decklab.setPref('stashForm', 'pile'));
+    const opened = [];
+    for (const c of ['card.main.1', 'card.main.2', 'card.main.1', 'card.main.3']) {
+      await page.locator(`[data-entity="${c}"]`).click({ modifiers: ['Shift'] }); await page.waitForTimeout(350);
+      opened.push(await ev(() => decklab.wm.focus));
+    }
+    for (const id of opened) { await ev(i => { decklab.wm.focus = i; }, id); await ev(i => decklab.act(Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.output === 'main' && e.app === decklab.wm.windows[i].app).id, 'stash'), id); await page.waitForTimeout(250); }
+    check('8q S2: « Un paquet »: one pile holds the four', JSON.stringify(await piles()) === '[["stash.main",4]]', JSON.stringify(await piles()));
+    // the setting, in Réglages › Deck
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(400);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.deck"]').click()); await page.waitForTimeout(200);
+    check('8q S6: Réglages › Deck: « Forme de la cache », « Piles au plus » off for one pack', await ev(() => document.querySelector('[data-entity="panel.main.settings.stashForm.pile"]')?.getAttribute('aria-checked') === 'true'
+      && document.querySelector('[data-entity="panel.main.settings.stashCap"]')?.disabled === true));
+    const t1 = await T();
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.stashForm.perApp"]').click()); await page.waitForTimeout(350);
+    check('8q S3: « Une pile par app »: a pile per app, in the order of first fold', JSON.stringify(await piles()) === '[["stash.main.files",2],["stash.main.terminal",1],["stash.main.code",1]]', JSON.stringify(await piles()));
+    check('8q S4: a change of piles is a topology', (await T()) > t1);
+    check('8q S6: « Piles au plus » is live for piles per app', await ev(() => document.querySelector('[data-entity="panel.main.settings.stashCap"]')?.disabled === false));
+    await shot('8q-settings-perapp');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    await live('8q: piles per app');
+    await shot('8q-piles');
+    check('8q S7: a pile is named by its app', await ev(() => document.querySelector('[data-entity="stash.main.terminal"]').getAttribute('aria-label') === 'Cache, Terminal'), await ev(() => document.querySelector('[data-entity="stash.main.terminal"]').getAttribute('aria-label')));
+    // S5: each pile has its sheet, its own windows
+    await page.locator('[data-entity="stash.main.files"]').click(); await page.waitForTimeout(350);
+    const items = await ev(() => [...document.querySelectorAll('[data-entity="sheet.stash.main.files"] .mi')].map(n => n.textContent.trim()));
+    check('8q S5: a pile\'s sheet lists its own windows', JSON.stringify(items) === '["Ressortir Fichiers","Ressortir Fichiers"]', JSON.stringify(items));
+    await shot('8q-pile-sheet');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    // S4: a fold into an existing pile is a paint
+    await page.locator('[data-entity="card.main.2"]').click({ modifiers: ['Shift'] }); await page.waitForTimeout(350);
+    const t2 = await T();
+    await ev(() => decklab.act('card.main.2', 'stash')); await page.waitForTimeout(250);
+    check('8q S4: a fold into an existing pile is a paint, the count follows', (await T()) === t2 && JSON.stringify(await piles()) === '[["stash.main.files",2],["stash.main.terminal",2],["stash.main.code",1]]', JSON.stringify(await piles()));
+    check('8q S4: the fold flies to its own pile', await ev(() => decklab.flights().some(f => f.output === 'main')));
+    // S3: the cap: past it, « + » holds the rest
+    await ev(() => decklab.setPref('stashCap', 2)); await page.waitForTimeout(250);
+    check('8q S3: past the cap, the last pile is « + »', JSON.stringify(await piles()) === '[["stash.main.files",2],["stash.main.more",3]]', JSON.stringify(await piles()));
+    check('8q S7: « + » is named « Autres »', await ev(() => document.querySelector('[data-entity="stash.main.more"]').getAttribute('aria-label') === 'Cache, Autres'));
+    await page.locator('[data-entity="stash.main.more"]').click(); await page.waitForTimeout(350);
+    const more = await ev(() => [...document.querySelectorAll('[data-entity="sheet.stash.main.more"] .mi')].map(n => n.textContent.trim()).sort());
+    check('8q S5: « + »\'s sheet lists the apps no other pile holds', JSON.stringify(more) === '["Ressortir Code","Ressortir Terminal","Ressortir Terminal"]', JSON.stringify(more));
+    // drawing the last of a pile takes the pile away (a topology), its sheet with it
+    await ev(() => decklab.setPref('stashCap', 4)); await page.waitForTimeout(250);
+    check('8q S4: a changed cap is a change of piles; the open sheet of a pile that went closes', !(await ev(() => !!decklab.scene().entities['sheet.stash.main.more'])));
+    await page.locator('[data-entity="stash.main.code"]').click(); await page.waitForTimeout(350);
+    await page.locator('[data-entity^="sheet.stash.main.code.draw."]').first().click(); await page.waitForTimeout(450);
+    check('8q S4: the last window drawn, its pile goes', JSON.stringify(await piles()) === '[["stash.main.files",2],["stash.main.terminal",2]]', JSON.stringify(await piles()));
+    check('8q S4: … and the window is back here', await ev(ws => Object.values(decklab.wm.windows).some(w => w.app === 'code' && w.ws === ws), ws));
+    await live('8q: draw from a pile');
+    // back to one pack: one card, every window; the setting is kept as asked
+    await ev(() => decklab.setPref('stashForm', 'pile')); await page.waitForTimeout(250);
+    check('8q S2: back to « Un paquet »: one pile, the four', JSON.stringify(await piles()) === '[["stash.main",4]]', JSON.stringify(await piles()));
+    await live('8q: one pack again');
+    // the cache is emptied for what follows
+    for (const w of Object.values(await ev(() => decklab.wm.windows))) if (w.ws === 'stash') await ev(i => { decklab.closeWindow(i); }, w.id);
+    check('8q: the cache is empty again', JSON.stringify(await piles()) === '[["stash.main",0]]', JSON.stringify(await piles()));
   }
 
   // ---- tranche 8p: rules per application, urgency, actions, groups (the shell's, P1–P9) ----

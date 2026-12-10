@@ -551,6 +551,15 @@ Ferme `DL-012` (#56). La référence est le shell, pas la v2 : la v2 dit elle-m�
 - **Les actions.** Sur le toast et dans le centre. Dans le labo, « Ouvrir » amène l'application (sa fenêtre, ou une nouvelle) ; les autres clés n'ont pas d'effet simulé. La page Notifications le dit : le shell reçoit `org.freedesktop.Notifications`, le labo simule.
 - **Réglages › Notifications.** « Les alertes critiques passent » (actif seulement sous « Ne pas déranger »), un essai d'alerte critique, et une règle par application en groupe radio.
 
+## Tranche 8q : les formes de cache et les modes de carte
+
+Ferme `DL-013` (#57) et `DL-014` (#58). La référence est la v2 (le shell n'a pas de cache). La parité est dans `ROADMAP.md` (C1–C4, S1–S8) ; la forme de la cache est la décision `Q-15` de l'opérateur.
+
+- **Le mode de carte (J1).** Porté tel quel : rejoindre par défaut, lancer, Maj+clic lance ; l'ordre de `joinOrLaunch` (la fenêtre ici, la plus récente ailleurs, une de la cache tirée ici, une nouvelle ; la suivante si l'app a déjà le focus). Le mode appartient à l'app, comme dans la v2 : toutes ses cartes le portent (une peinture), une carte armée à nouveau le reprend (`hand.arm`). La fiche d'une carte armée le montre en deux éléments `menuitemradio` qui la gardent ouverte ; une carte en mode lancer porte une petite marque « + ». La main ne sait rien de ce qui tourne : le wm n'est lu qu'au clic.
+- **La cache en piles.** `stashPiles` (pur) reprend `stashItems` de la v2 pour `pile` et `perApp`. Chaque pile est une entité `stash` du Deck (`stash.main` pour le paquet, `stash.main.<app>` et `stash.main.more` sinon). Un changement de l'ensemble des piles est une seule transaction topologique, `stash.piles`, qui garde les piles après les cartes-modules et emporte la fiche d'une pile partie ; un compte ou une face reste une peinture. Le pli vole vers la pile de son app, le tirage part de sa pile.
+- **Ce qui ne change pas.** Le paquet reste le défaut et garde l'id `stash.main` : 7a, 7f, 7h et le fuzz passent sans retouche. Trois contrôles anciens sont ajustés parce que le comportement a changé à dessein : la fiche a des éléments radio, sa version anglaise a deux éléments de plus, et le clic gauche « ouvre son app » est éprouvé sur une app sans fenêtre (en mode rejoindre, une fenêtre existante est rejointe).
+- **Un contrôle vivant de plus.** « cache : ses piles suivent sa forme » compare les cartes de la cache aux piles calculées (ordre, comptes, faces).
+
 ## Tranche 8r : les contrôles sont une forme de la matière
 
 Décision Q-08 A + C local : « Matière et congé » pour les Réglages ; « Instrument » pour Fenêtres, Mouvements et Contrôles ; palette Anthracite + Orange Signal. Les rayons retenus sont 6/6/20 px pour carte, contrôle et surface.
