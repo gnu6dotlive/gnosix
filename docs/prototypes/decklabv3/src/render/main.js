@@ -118,6 +118,17 @@ document.addEventListener('keydown', ev => {
     if (id) focusEntity(`${id}.close`);
     return;
   }
+  // the keyboard's context menu (Shift+F10 or the ContextMenu key), as a right click
+  if (ev.key === 'ContextMenu' || (ev.shiftKey && ev.key === 'F10')) {
+    const id = document.activeElement?.dataset?.entity, e = store.scene.entities[id];
+    if (e && (e.kind === 'card' || e.kind === 'stash')) {
+      ev.preventDefault();
+      openSheet(e.id);
+      const first = viewOf(e.output).items()[`sheet.${e.id}`]?.[0];
+      if (first) focusEntity(first);
+      return;
+    }
+  }
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
@@ -168,7 +179,7 @@ document.getElementById('holder').addEventListener('click', ev => {
   const before = new Set(Object.keys(store.scene.entities));
   onClick(n);
   if (ev.detail === 0) {
-    const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel'));
+    const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel' || e.kind === 'appstack'));
     if (opened) {
       const v = viewOf(opened.output), first = v.items()[opened.id]?.[0];
       if (first) { kb[v.id] = { ...kb[v.id], region: 'surface', index: 0 }; focusEntity(first); }
@@ -179,7 +190,13 @@ function onClick(n) {
   const as = n.closest('.appstack');
   if (as) { appstackAct(as.dataset.entity, n); return; }
   const e = store.scene.entities[n.dataset.entity];
-  if (e?.kind === 'card') { openSheet(e.id); return; }
+  // the Deck's module cards open their surface; an app card opens its app
+  if (e?.kind === 'deckmodule') {
+    if (e.module === 'settings') openSettings(e.id);
+    else if (e.module === 'appstack') toggleAppStack(e.output);
+    return;
+  }
+  if (e?.kind === 'card') { act(e.id, 'open'); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
   // a Bar module opens the envelope on its tab (or switches it, or closes it)
   if (e?.kind === 'module') {
@@ -562,10 +579,11 @@ document.getElementById('holder').addEventListener('contextmenu', ev => {
 // its own right click, which puts it in the cache)
 document.getElementById('holder').addEventListener('contextmenu', ev => {
   if (winDrag || winCard) return;
-  const n = ev.target.closest('.deck .card, .deck .stash');
-  if (!n) return;
+  const n = ev.target.closest('[data-entity]');
+  const e = n && store.scene.entities[n.dataset.entity];
+  if (!e || (e.kind !== 'card' && e.kind !== 'stash')) return;
   ev.preventDefault();
-  openSheet(n.dataset.entity);
+  openSheet(e.id);
 });
 
 // the envelope: a tab switches the content (a remeasure: topology); a panel

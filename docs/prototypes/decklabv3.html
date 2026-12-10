@@ -186,6 +186,7 @@ const KINDS = Object.freeze({
   module:   { role: 'button',   region: 'bar',      minTarget: 32, within: 'bar' },
   deck:     { role: 'toolbar',  region: 'deck',     minTarget: 0,  within: null },
   card:     { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
+  deckmodule: { role: 'button', region: 'deck',     minTarget: 32, within: 'deck' },
   stash:    { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
   sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash'] },
   envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // holds a tablist and its tabpanel
@@ -1801,7 +1802,7 @@ const APPS = [
   ['music', 'Musique', '#f7768e', () => icon('music')], ['chat', 'Discussion', '#2ac3de', () => icon('message-circle')],
   ['settings', 'Réglages', '#e0af68', () => icon('settings')], ['photos', 'Photos', '#f5c2e7', () => icon('photo')],
   ['notes', 'Notes', '#a6e3a1', () => icon('note')], ['mail', 'Courrier', '#89b4fa', () => icon('mail')],
-  ['calc', 'Calculatrice', '#fab387', () => icon('calculator')],
+  ['calc', 'Calculatrice', '#fab387', () => icon('calculator')], ['appstack', 'Applications', '#c2c1ff', () => icon('apps')],
 ];
 const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
@@ -1823,10 +1824,16 @@ function seed(store, wm) {
   }
   // J10: the common hand shows on every output; a card may also belong to one
   // output only (Photos is local to the portrait screen in this lab)
-  const common = ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings'];
+  const common = ['files', 'terminal', 'code', 'browser', 'music', 'chat'];
   const hands = { main: common, side: [...common, 'photos'] };
   for (const [out, apps] of Object.entries(hands))
     apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app), scope: common.includes(app) ? 'common' : 'local' } }));
+  // the Deck's module cards, as in the shell (DECK-MOD-01A/B): they sit at the
+  // end of the row, open their surface on a click, and are never armed cards
+  for (const out of ['main', 'side']) {
+    d({ type: 'entity.add', entity: { id: `card.${out}.module.settings`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'settings', module: 'settings', order: 90, label: 'Réglages' } });
+    d({ type: 'entity.add', entity: { id: `card.${out}.module.apps`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'appstack', module: 'appstack', order: 91, label: 'Applications' } });
+  }
   d({ type: 'entity.add', entity: { id: 'stash.main', kind: 'stash', output: 'main', within: 'deck.main', order: 100, label: 'Cache', state: { count: 0 } } });
   for (const app of ['files', 'terminal', 'code']) openWindow(wm, app);
   for (const app of ['chat', 'music']) openWindow(wm, app, { ws: 2 });
@@ -2757,7 +2764,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   const nodes = new Map();
   const nodeFor = (e, parent, tag = 'button') => {
     let n = nodes.get(e.id);
-    if (!n) { n = el(tag, e.kind); n.type = 'button'; parent.append(n); nodes.set(e.id, n); }
+    if (!n) { n = el(tag, e.kind === 'deckmodule' ? 'card deckmodule' : e.kind); n.type = 'button'; parent.append(n); nodes.set(e.id, n); }
     project(n, e);
     return n;
   };
@@ -2785,12 +2792,12 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       }
     }
     // the cards (their order) and the Deck's side frame
-    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
+    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('deckmodule', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
     for (const c of cards.filter(x => x.kind === 'stash')) {
       const n = nodeFor(c, deck);
       if (!n.firstChild) n.innerHTML = `<span class="pip" aria-hidden="true"></span><span class="count" aria-hidden="true"></span>`;
     }
-    for (const c of cards.filter(x => x.kind === 'card')) {
+    for (const c of cards.filter(x => x.kind === 'card' || x.kind === 'deckmodule')) {
       const n = nodeFor(c, deck);
       if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(c.app)}</span><span class="nm" aria-hidden="true"></span>`; }
       n.style.setProperty('--app', appColor(c.app));
@@ -2854,7 +2861,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // names and descriptions follow paint transactions too (a state changed)
     if (v.paintAt !== store.revision) {
       v.paintAt = store.revision;
-      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash')) project(n, e); }
+      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); }
       // a panel's page is paint: its size was measured over every page
       // (read from the scene now: the topology's copy predates the change)
       for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
@@ -3129,7 +3136,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   }
   function renderAppStack(a, n) {
     const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
-    const rows = APPS.filter(([app]) => !armed.has(app));
+    const rows = APPS.filter(([app]) => app !== 'appstack' && app !== 'settings' && !armed.has(app));
     n.innerHTML = `<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`
       + (rows.length
         ? `<div class="aslist">${rows.map(([app, label, color, ic]) => `<div class="asrow"><span class="asi" style="--app:${color}">${ic()}</span><span class="asn">${label}</span><span class="asb"><button type="button" tabindex="-1" data-entity="${a.id}.arm.${app}" data-arm="${app}">Armer partout</button><button type="button" tabindex="-1" data-entity="${a.id}.armlocal.${app}" data-armlocal="${app}">Armer ici</button></span></div>`).join('')}</div>`
@@ -3439,6 +3446,17 @@ document.addEventListener('keydown', ev => {
     if (id) focusEntity(`${id}.close`);
     return;
   }
+  // the keyboard's context menu (Shift+F10 or the ContextMenu key), as a right click
+  if (ev.key === 'ContextMenu' || (ev.shiftKey && ev.key === 'F10')) {
+    const id = document.activeElement?.dataset?.entity, e = store.scene.entities[id];
+    if (e && (e.kind === 'card' || e.kind === 'stash')) {
+      ev.preventDefault();
+      openSheet(e.id);
+      const first = viewOf(e.output).items()[`sheet.${e.id}`]?.[0];
+      if (first) focusEntity(first);
+      return;
+    }
+  }
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
@@ -3489,7 +3507,7 @@ document.getElementById('holder').addEventListener('click', ev => {
   const before = new Set(Object.keys(store.scene.entities));
   onClick(n);
   if (ev.detail === 0) {
-    const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel'));
+    const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel' || e.kind === 'appstack'));
     if (opened) {
       const v = viewOf(opened.output), first = v.items()[opened.id]?.[0];
       if (first) { kb[v.id] = { ...kb[v.id], region: 'surface', index: 0 }; focusEntity(first); }
@@ -3500,7 +3518,13 @@ function onClick(n) {
   const as = n.closest('.appstack');
   if (as) { appstackAct(as.dataset.entity, n); return; }
   const e = store.scene.entities[n.dataset.entity];
-  if (e?.kind === 'card') { openSheet(e.id); return; }
+  // the Deck's module cards open their surface; an app card opens its app
+  if (e?.kind === 'deckmodule') {
+    if (e.module === 'settings') openSettings(e.id);
+    else if (e.module === 'appstack') toggleAppStack(e.output);
+    return;
+  }
+  if (e?.kind === 'card') { act(e.id, 'open'); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
   // a Bar module opens the envelope on its tab (or switches it, or closes it)
   if (e?.kind === 'module') {
@@ -3883,10 +3907,11 @@ document.getElementById('holder').addEventListener('contextmenu', ev => {
 // its own right click, which puts it in the cache)
 document.getElementById('holder').addEventListener('contextmenu', ev => {
   if (winDrag || winCard) return;
-  const n = ev.target.closest('.deck .card, .deck .stash');
-  if (!n) return;
+  const n = ev.target.closest('[data-entity]');
+  const e = n && store.scene.entities[n.dataset.entity];
+  if (!e || (e.kind !== 'card' && e.kind !== 'stash')) return;
   ev.preventDefault();
-  openSheet(n.dataset.entity);
+  openSheet(e.id);
 });
 
 // the envelope: a tab switches the content (a remeasure: topology); a panel

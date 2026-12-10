@@ -69,7 +69,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   check('the hovered card shows its name whole', await ev(() => document.querySelector('[data-entity="card.main.2"] .nm').style.display !== 'none'));
   check('the hover wave is a motion: no topology revision', (await ev(() => decklab.store.topologyRevision)) === before);
   await shot('02-hover-second-card');
-  for (const i of [1, 4, 7]) {
+  for (const i of [1, 4, 6]) {
     const c = await page.locator(`[data-entity="card.main.${i}"]`).boundingBox();
     await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 4 });
     await page.waitForTimeout(400);
@@ -114,9 +114,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
 
   // U3: a sheet opened with the mouse while the keyboard is elsewhere closes on Escape
   const t5 = await ev(() => decklab.store.topologyRevision);
-  await page.locator('[data-entity="card.main.5"]').click();
+  await page.locator('[data-entity="card.main.5"]').click({ button: 'right' });
   await page.waitForTimeout(450);
-  check('a click opens the card sheet as a menu', await ev(() => document.querySelector('[data-entity="sheet.card.main.5"]')?.getAttribute('role') === 'menu'));
+  check('a right click opens the card sheet as a menu', await ev(() => document.querySelector('[data-entity="sheet.card.main.5"]')?.getAttribute('role') === 'menu'));
   check('its items are menu items, named', await ev(() => [...document.querySelectorAll('.sheet .mi')].every(n => n.getAttribute('role') === 'menuitem' && n.textContent.trim())));
   check('the sheet was measured once: opening and sizing are topology', (await ev(() => decklab.store.topologyRevision)) === t5 + 2);
   await live('sheet open');
@@ -126,8 +126,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.waitForTimeout(200);
   check('Escape closes the sheet even with the keyboard on another card', await ev(() => !document.querySelector('.sheet')));
   check('the focus goes back to the sheet card', (await focused()) === 'card.main.5', String(await focused()));
-  // the keyboard opens it too, and Tab reaches it first
-  await page.keyboard.press('Enter');
+  // the keyboard opens it too (Shift+F10), and Tab reaches it first
+  await page.keyboard.press('Shift+F10');
   await page.waitForTimeout(300);
   check('a sheet opened from the keyboard takes the focus on its first item', (await focused()) === 'sheet.card.main.5.open', String(await focused()));
   await page.keyboard.press('ArrowDown');
@@ -263,15 +263,13 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   // ---- tranche 7c: the Réglages, a panel out of the Deck ----
   await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); });
   const w0 = await ev(() => Object.keys(decklab.wm.windows).length);
-  await ev(() => document.querySelector('[data-entity="card.main.7"]').click());
-  await page.waitForTimeout(200);
-  await ev(() => document.querySelector('[data-entity="sheet.card.main.7.open"]').click());
-  await page.waitForTimeout(400);
+  await ev(() => document.querySelector('[data-entity="card.main.module.settings"]').click());
+  await page.waitForTimeout(450);
   const P = 'panel.main.settings';
   const panel = () => ev(id => decklab.scene().entities[id], P);
   {
     const p = await panel();
-    check('the Réglages card opens a panel out of the Deck, not a window', !!p && p.attachedTo === 'deck.main' && p.anchor === 'card.main.7' && (await ev(() => Object.keys(decklab.wm.windows).length)) === w0);
+    check('the Réglages module card opens a panel out of the Deck, not a window', !!p && p.attachedTo === 'deck.main' && p.anchor === 'card.main.module.settings' && (await ev(() => Object.keys(decklab.wm.windows).length)) === w0);
     check('the panel was measured and negotiated at open', !!p?.size && !!p.layout && ['fit', 'columns', 'scroll'].includes(p.fit), JSON.stringify(p?.layout));
     check('it is a dialog named by its heading', await ev(id => { const n = document.querySelector(`[data-entity="${id}"]`); return n.getAttribute('role') === 'dialog' && document.getElementById(n.getAttribute('aria-labelledby'))?.textContent === 'Réglages'; }, P));
     check('5 categories, 23 pages in the nav', await ev(id => document.querySelectorAll(`[data-entity="${id}"] .setnav h3`).length === 5 && document.querySelectorAll(`[data-entity="${id}"] .setnav [data-page]`).length === 23, P));
@@ -319,11 +317,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await ev(id => document.querySelector(`[data-entity="${id}.nav.audio"]`).focus(), P);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(150);
-  check('Escape closes the Réglages and returns to their card', !(await panel()) && (await focused()) === 'card.main.7', String(await focused()));
+  check('Escape closes the Réglages and returns to their card', !(await panel()) && (await focused()) === 'card.main.module.settings', String(await focused()));
   // opened from the keyboard: the focus enters the panel; arrows walk it; a radio group moves its choice
-  await ev(() => document.querySelector('[data-entity="card.main.7"]').focus());
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(250);
+  await ev(() => document.querySelector('[data-entity="card.main.module.settings"]').focus());
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
   check('from the keyboard, the panel takes the focus on its first item', (await focused()) === `${P}.close`, String(await focused()));
@@ -340,7 +336,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.waitForTimeout(150);
   check('the close button closes the Réglages', !(await panel()));
   // the portrait output: the same panel, negotiated for its own frame
-  await ev(() => decklab.openSettings('card.side.1'));
+  await ev(() => decklab.openSettings('card.side.module.settings'));
   await page.waitForTimeout(400);
   await shot('72-settings-side');
   await live('Réglages sur la sortie portrait');
@@ -373,15 +369,15 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   }
   // a local card carried into the other Deck becomes local there
   {
-    const p = await grab('[data-entity="card.side.8"]');
+    const p = await grab('[data-entity="card.side.7"]');
     const t = await boxOf('[data-entity="card.main.4"]');
     await page.mouse.move(t.x, t.y, { steps: 20 }); await page.waitForTimeout(120);
     await page.mouse.up(); await page.waitForTimeout(300);
-    const e = await ev(() => decklab.scene().entities['card.side.8']);
+    const e = await ev(() => decklab.scene().entities['card.side.7']);
     check('a local card dropped on the other Deck crosses there, in one transaction',
       e && e.output === 'main' && e.within === 'deck.main' && e.scope === 'local', JSON.stringify(e));
     check('it is drawn in the new Deck and gone from the old one',
-      await ev(() => !!document.querySelector('[data-out="main"] [data-entity="card.side.8"]') && !document.querySelector('[data-out="side"] [data-entity="card.side.8"]')));
+      await ev(() => !!document.querySelector('[data-out="main"] [data-entity="card.side.7"]') && !document.querySelector('[data-out="side"] [data-entity="card.side.7"]')));
   }
   // a card dropped on the desktop launches there, on that output's workspace
   {
@@ -507,7 +503,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
         armed: Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === 'main').map(e => e.app) };
     });
     const catalog = await ev(() => decklab.apps().map(a => a.id));
-    const unarmed = catalog.filter(id => !st.armed.includes(id));
+    const unarmed = catalog.filter(id => id !== 'appstack' && id !== 'settings' && !st.armed.includes(id));
     check('the AppStack is a dialog of the apps this Deck does not hold',
       st.role === 'dialog' && !!st.size && JSON.stringify([...st.rows].sort()) === JSON.stringify([...unarmed].sort()), JSON.stringify({ rows: st.rows, unarmed }));
     const rev = await ev(() => decklab.store.topologyRevision);
@@ -536,7 +532,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(320);
     check('a card sheet disarms it, and a common card leaves every Deck',
       hasDisarm && (await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'notes').length)) === 0);
-    await ev(() => decklab.openSheet('card.side.8'));
+    await ev(() => decklab.openSheet('card.side.7'));
     await page.waitForTimeout(220);
     await ev(() => document.querySelector('.sheet [data-action="disarm"]').click());
     await page.waitForTimeout(350);
@@ -559,6 +555,28 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.keyboard.press('Escape');
     await page.waitForTimeout(150);
     check('Escape closes it', await ev(() => !document.querySelector('.sheet')));
+  }
+
+  // ---- the Deck's clicks: an app card opens its app, a module card its surface ----
+  {
+    const mainWs = await ev(() => decklab.scene().outputs.main.ws.active);
+    const id = await ev(ws => Object.keys(decklab.wm.windows).length && Object.values(decklab.scene().entities)
+      .find(e => e.kind === 'card' && e.output === 'main' && !Object.values(decklab.wm.windows).some(w => w.app === e.app && w.ws === ws))?.id, mainWs);
+    const before = await ev(() => Object.keys(decklab.wm.windows).length);
+    const box = await page.locator(`[data-entity="${id}"]`).boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(450);
+    const opened = await ev(([i, n]) => ({ count: Object.keys(decklab.wm.windows).length, sheet: !!document.querySelector('.sheet'), app: decklab.scene().entities[i].app }), [id, before]);
+    check('a left click on a card opens its app, not its sheet', opened.count === before + 1 && !opened.sheet, JSON.stringify({ id, ...opened }));
+    const mb = await page.locator('[data-entity="card.main.module.apps"]').boundingBox();
+    await page.mouse.click(mb.x + mb.width / 2, mb.y + mb.height / 2);
+    await page.waitForTimeout(400);
+    check('a left click on the Apps module card opens the AppStack', await ev(() => !!decklab.scene().entities['appstack.main'] && !!document.querySelector('[data-entity="appstack.main"]')));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    await page.mouse.click(mb.x + mb.width / 2, mb.y + mb.height / 2, { button: 'right' });
+    await page.waitForTimeout(250);
+    check('a module card has no sheet: its right click does nothing', await ev(() => !document.querySelector('.sheet')));
   }
 
   // ---- tranche 7h: the layout survives a reload ----

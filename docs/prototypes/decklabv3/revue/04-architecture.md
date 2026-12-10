@@ -310,3 +310,16 @@ Première brique de la parité avec la v2 : la mémoire de disposition.
 - **La cache suit** : après l'import, le compte et la carte du dessus de la pile sont recalculés depuis le wm (`syncStash`), donc la cache restaurée s'affiche sans attendre un changement.
 - **Mesuré :** une fenêtre rangée, `localStorage` écrit, rechargement → 5 fenêtres, arbres et ordres identiques (à `focus` et `previous` près), cache `count 1`, `top files`, contrôles verts.
 - **Vérification :** 105 tests node, QA 326/326 (disposition identique après rechargement, cache comprise).
+
+## Tranche 7j : le clic ouvre, les cartes-modules du Deck (décisions)
+
+Trois décisions de l'opérateur, dont deux appliquées ici.
+
+- **Clic gauche d'une carte = son action principale** : ouvrir ou rejoindre l'application (pour la carte Réglages, ouvrir le panneau). La fiche passe au **clic droit**, et au clavier à **Maj+F10** ou la touche Menu. Un clic gauche n'ouvre plus la fiche.
+- **Les cartes-modules du Deck** (DECK-MOD-01A/B du shell) : chaque sortie porte une carte **Réglages** et une carte **Applications** à la fin de la rangée, avant la cache. Un clic ouvre leur surface — le panneau du Deck pour les Réglages, l'AppStack pour Applications. Ce ne sont pas des cartes de la main : ni armables, ni désarmables, ni glissables, et leur clic droit n'ouvre pas de fiche. Un nouveau type d'entité, `deckmodule`, les distingue des cartes.
+- **La main perd l'application Réglages** : la main commune est les six applications (Fichiers, Terminal, Code, Navigateur, Musique, Discussion), la portrait garde Photos en local. L'AppStack exclut les deux entrées de module.
+- **Ctrl+Espace reste** un raccourci pour l'AppStack ; les cartes-modules sont le chemin visible.
+- **Mesuré :** un clic gauche sur une carte dont l'application n'est pas ouverte sur l'espace crée sa fenêtre (pas de fiche), un clic sur la carte Applications ouvre l'AppStack, un clic sur la carte Réglages ouvre `panel.main.settings` ancré à cette carte, et le clic droit d'une carte-module n'ouvre rien.
+- **Vérification :** 105 tests node, QA 331/331.
+
+Reste la troisième décision : le **focus au pointeur** (curseur d'abord, réglable), traitée dans la tranche suivante.

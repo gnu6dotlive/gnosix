@@ -57,7 +57,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   const nodes = new Map();
   const nodeFor = (e, parent, tag = 'button') => {
     let n = nodes.get(e.id);
-    if (!n) { n = el(tag, e.kind); n.type = 'button'; parent.append(n); nodes.set(e.id, n); }
+    if (!n) { n = el(tag, e.kind === 'deckmodule' ? 'card deckmodule' : e.kind); n.type = 'button'; parent.append(n); nodes.set(e.id, n); }
     project(n, e);
     return n;
   };
@@ -85,12 +85,12 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       }
     }
     // the cards (their order) and the Deck's side frame
-    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
+    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('deckmodule', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
     for (const c of cards.filter(x => x.kind === 'stash')) {
       const n = nodeFor(c, deck);
       if (!n.firstChild) n.innerHTML = `<span class="pip" aria-hidden="true"></span><span class="count" aria-hidden="true"></span>`;
     }
-    for (const c of cards.filter(x => x.kind === 'card')) {
+    for (const c of cards.filter(x => x.kind === 'card' || x.kind === 'deckmodule')) {
       const n = nodeFor(c, deck);
       if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(c.app)}</span><span class="nm" aria-hidden="true"></span>`; }
       n.style.setProperty('--app', appColor(c.app));
@@ -154,7 +154,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // names and descriptions follow paint transactions too (a state changed)
     if (v.paintAt !== store.revision) {
       v.paintAt = store.revision;
-      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash')) project(n, e); }
+      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash' || e.kind === 'deckmodule')) project(n, e); }
       // a panel's page is paint: its size was measured over every page
       // (read from the scene now: the topology's copy predates the change)
       for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
@@ -429,7 +429,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   }
   function renderAppStack(a, n) {
     const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
-    const rows = APPS.filter(([app]) => !armed.has(app));
+    const rows = APPS.filter(([app]) => app !== 'appstack' && app !== 'settings' && !armed.has(app));
     n.innerHTML = `<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`
       + (rows.length
         ? `<div class="aslist">${rows.map(([app, label, color, ic]) => `<div class="asrow"><span class="asi" style="--app:${color}">${ic()}</span><span class="asn">${label}</span><span class="asb"><button type="button" tabindex="-1" data-entity="${a.id}.arm.${app}" data-arm="${app}">Armer partout</button><button type="button" tabindex="-1" data-entity="${a.id}.armlocal.${app}" data-armlocal="${app}">Armer ici</button></span></div>`).join('')}</div>`

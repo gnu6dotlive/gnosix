@@ -9,7 +9,7 @@ export const APPS = [
   ['music', 'Musique', '#f7768e', () => icon('music')], ['chat', 'Discussion', '#2ac3de', () => icon('message-circle')],
   ['settings', 'Réglages', '#e0af68', () => icon('settings')], ['photos', 'Photos', '#f5c2e7', () => icon('photo')],
   ['notes', 'Notes', '#a6e3a1', () => icon('note')], ['mail', 'Courrier', '#89b4fa', () => icon('mail')],
-  ['calc', 'Calculatrice', '#fab387', () => icon('calculator')],
+  ['calc', 'Calculatrice', '#fab387', () => icon('calculator')], ['appstack', 'Applications', '#c2c1ff', () => icon('apps')],
 ];
 export const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
@@ -31,10 +31,16 @@ export function seed(store, wm) {
   }
   // J10: the common hand shows on every output; a card may also belong to one
   // output only (Photos is local to the portrait screen in this lab)
-  const common = ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings'];
+  const common = ['files', 'terminal', 'code', 'browser', 'music', 'chat'];
   const hands = { main: common, side: [...common, 'photos'] };
   for (const [out, apps] of Object.entries(hands))
     apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app), scope: common.includes(app) ? 'common' : 'local' } }));
+  // the Deck's module cards, as in the shell (DECK-MOD-01A/B): they sit at the
+  // end of the row, open their surface on a click, and are never armed cards
+  for (const out of ['main', 'side']) {
+    d({ type: 'entity.add', entity: { id: `card.${out}.module.settings`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'settings', module: 'settings', order: 90, label: 'Réglages' } });
+    d({ type: 'entity.add', entity: { id: `card.${out}.module.apps`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'appstack', module: 'appstack', order: 91, label: 'Applications' } });
+  }
   d({ type: 'entity.add', entity: { id: 'stash.main', kind: 'stash', output: 'main', within: 'deck.main', order: 100, label: 'Cache', state: { count: 0 } } });
   for (const app of ['files', 'terminal', 'code']) openWindow(wm, app);
   for (const app of ['chat', 'music']) openWindow(wm, app, { ws: 2 });
