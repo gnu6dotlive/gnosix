@@ -300,3 +300,13 @@ La 7f ferme le reste ouvert de la 7e : le maintien simple et le clic droit pour 
 - **Désarmer suit la portée de la carte.** La fiche d'une carte gagne « Désarmer partout » (commune) ou « Désarmer » (locale). Une commune quitte toutes les sorties ; une locale ne quitte que la sienne. `hand.disarm` retire aussi la fiche et le panneau qui s'y rattachaient.
 - **Mesuré :** sur la sortie principale, la pile liste `photos, notes, mail, calc` ; « Armer partout » sur Notes crée une carte sur les deux sorties en une révision ; « Armer ici » sur Courrier ne la crée que sur la principale ; la pile de la portrait liste alors `photos, mail, calc` ; désarmer Notes retire les deux cartes ; désarmer Photos (locale) ne retire que la principale et la portrait la réinscrit dans sa pile.
 - **Vérification :** 105 tests node, QA 324/324 (pile par sortie, armement commun/local en une transaction, désarmement selon la portée, fermeture).
+
+## Tranche 7h : la disposition survit au rechargement
+
+Première brique de la parité avec la v2 : la mémoire de disposition.
+
+- **Au chargement**, le labo lit `decklabv3.layout` et applique l'instantané par `importLayout`, qui le vérifie **entier** : une référence cassée, un espace inconnu, une fenêtre en double le font refuser en bloc, et le seed reprend. Un instantané corrompu est retiré du stockage.
+- **À chaque changement**, la disposition est comparée à la dernière écrite et sauvegardée (400 ms), plus une dernière écriture sur `beforeunload`. Aucun événement n'a besoin de la déclencher : la mémoire ne dépend pas d'une liste d'actions à maintenir.
+- **La cache suit** : après l'import, le compte et la carte du dessus de la pile sont recalculés depuis le wm (`syncStash`), donc la cache restaurée s'affiche sans attendre un changement.
+- **Mesuré :** une fenêtre rangée, `localStorage` écrit, rechargement → 5 fenêtres, arbres et ordres identiques (à `focus` et `previous` près), cache `count 1`, `top files`, contrôles verts.
+- **Vérification :** 105 tests node, QA 326/326 (disposition identique après rechargement, cache comprise).

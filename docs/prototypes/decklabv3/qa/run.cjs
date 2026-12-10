@@ -550,6 +550,20 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await shot('76-appstack');
   await live('the AppStack');
 
+  // ---- tranche 7h: the layout survives a reload ----
+  {
+    await page.waitForTimeout(900);
+    const norm = s => { const o = JSON.parse(JSON.stringify(s)); o.focus = null; o.previous = o.active; return JSON.stringify(o); };
+    const before = norm(await ev(() => decklab.layout()));
+    const stashBefore = await ev(() => decklab.scene().entities['stash.main']?.state);
+    await page.reload();
+    await page.waitForTimeout(1000);
+    const after = norm(await ev(() => decklab.layout()));
+    const stashAfter = await ev(() => decklab.scene().entities['stash.main']?.state);
+    check('every workspace keeps its layout across a reload', before === after, JSON.stringify({ before: before.length, after: after.length }));
+    check('the cache keeps its count and top card across a reload', JSON.stringify(stashBefore) === JSON.stringify(stashAfter), JSON.stringify({ stashBefore, stashAfter }));
+  }
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   const failed = results.filter(r => !r.ok).length;

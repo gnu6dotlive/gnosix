@@ -2,7 +2,7 @@
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 import { createStore, sceneErrors } from '../tx/tx.js';
-import { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint } from '../wm/wm.js';
+import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { APPS, appName, appIcon, appColor } from './seed.js';
 import { seed } from './seed.js';
@@ -18,6 +18,13 @@ applyTokens(document.documentElement);
 const store = createStore();
 const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
 seed(store, wm);
+// the lab remembers its layout, as the shell does: a stored snapshot is data,
+// checked whole before it is applied; a bad one is dropped and the seed stays
+const LAYOUT_KEY = 'decklabv3.layout';
+try {
+  const raw = localStorage.getItem(LAYOUT_KEY);
+  if (raw && !importLayout(wm, JSON.parse(raw))) localStorage.removeItem(LAYOUT_KEY);
+} catch (e) { localStorage.removeItem(LAYOUT_KEY); }
 
 const holder = document.getElementById('holder');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -737,6 +744,18 @@ window.decklab = {
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };
+
+// the layout is saved when it changes, so a reload finds it (the v2's memory)
+syncStash();
+let savedLayout = JSON.stringify(exportLayout(wm));
+function saveLayout() {
+  const now = JSON.stringify(exportLayout(wm));
+  if (now === savedLayout) return;
+  savedLayout = now;
+  try { localStorage.setItem(LAYOUT_KEY, now); } catch (e) {}
+}
+setInterval(saveLayout, 400);
+addEventListener('beforeunload', saveLayout);
 
 // build every view before the first measure: the clock's size must be known
 // at load, not discovered a second later
