@@ -174,7 +174,7 @@ B garde l'**ontologie** d'in.gnu6 sans en prendre la **dépendance**. Les noms e
 
 1. [x] `scene` + `wm` + instantané (schéma, aller-retour, identifiants dérivés). Tests node portés depuis `tests/`, plus les défauts 01 · 1, 2, 3, 7 et 9 en tests de régression.
 2. [x] `topology/outputs` + réservations TOPO-01 + `tx` avec `topologyRevision`. Test des 1 000 titres.
-3. [ ] `topology/profile` unique avec ses contrôles (palier, courbure, marge, contenu contenu).
+3. [x] `topology/profile` unique avec ses contrôles (palier, courbure, marge, contenu contenu).
 4. [ ] `render/dom` minimal par sortie (cadre, Bar, Deck, fenêtres) et mesure du contenu.
 5. [ ] `motion` durci (registre, reprise complète) et vols par entité.
 6. [ ] `a11y` (rôles, régions, Échap, pile de surfaces) avec contrôles automatiques : rôles, cibles ≥ 24 px, contraste des jetons.
@@ -182,3 +182,16 @@ B garde l'**ontologie** d'in.gnu6 sans en prendre la **dépendance**. Les noms e
 8. [ ] Le carnet de parité Gnosix (panneaux remplis, dictée, AppStack v2…) sur la base v3.
 
 La v2 reste figée dans `docs/prototypes/decklabv2*` comme référence jusqu'à la fin de la tranche 7.
+
+## Tranche 3 : ce que mesure le contrôle
+
+![v2 contre v3](img/profile-compare.png)
+
+Le même rang de cartes, survolé sur la deuxième, est passé au contrôle de régularité :
+- la **v2** (`smax` k = 8, congés aux pieds seulement) présente une encoche de **13,3 px** à droite de la carte survolée. C'est la marche relevée par la critique 02 ;
+- la **v3** passe le contrôle : fermeture au rayon 24, ouverture au rayon 8, et la marge de 6 px est tenue au-dessus de chaque carte.
+
+Le contrôle de régularité est la définition même de la contrainte de courbure. Un profil est régulier si la fermeture et l'ouverture le laissent inchangé, à un pas d'échantillon près. Il ne reste alors aucun palier plus étroit qu'un congé, aucun coin concave sous le rayon du congé, aucun coin convexe sous le rayon d'arrondi.
+
+Le coût mesuré est sous 8 ms par côté pour 14 cartes et une extrusion, sur 1 900 px (test de budget). Il reste à le mesurer dans le navigateur avec deux sorties, en tranche 4.
+
