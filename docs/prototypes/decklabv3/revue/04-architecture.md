@@ -172,8 +172,8 @@ B garde l'**ontologie** d'in.gnu6 sans en prendre la **dépendance**. Les noms e
 
 ## Tranches
 
-1. [ ] `scene` + `wm` + instantané (schéma, aller-retour, identifiants dérivés). Tests node portés depuis `tests/`, plus les défauts 01 · 1, 2, 3, 7 et 9 en tests de régression.
-2. [ ] `topology/outputs` + réservations TOPO-01 + `tx` avec `topologyRevision`. Test des 1 000 titres.
+1. [x] `scene` + `wm` + instantané (schéma, aller-retour, identifiants dérivés). Tests node portés depuis `tests/`, plus les défauts 01 · 1, 2, 3, 7 et 9 en tests de régression.
+2. [x] `topology/outputs` + réservations TOPO-01 + `tx` avec `topologyRevision`. Test des 1 000 titres.
 3. [ ] `topology/profile` unique avec ses contrôles (palier, courbure, marge, contenu contenu).
 4. [ ] `render/dom` minimal par sortie (cadre, Bar, Deck, fenêtres) et mesure du contenu.
 5. [ ] `motion` durci (registre, reprise complète) et vols par entité.

@@ -7,7 +7,11 @@ a pure scene engine, with a renderer that only projects it.
 |---|---|---|
 | `src/scene/` | ids derived from the state, schema checks for stored state | tranche 1 |
 | `src/wm/` | the Hyprland model, taken from v2 and hardened: no module counters; a whole, checked snapshot (v2 of the layout format) | tranche 1 |
-| `src/topology/`, `src/tx/`, `src/motion/`, `src/a11y/`, `src/render/`, `src/lab/` | — | tranches 2 to 7 |
+| `src/scene/kinds.js` | entity kinds in in.gnu6's vocabulary: role, keyboard region, minimal target, containment (`within`), attachment (`attachedTo`); paint-only fields | tranche 2 |
+| `src/topology/rail.js` | TOPO-01, a port of `rail_topology.rs` (`RailSide`, insets, rail space, `Relocation`); the Rust tests are translated in `tests/rail.test.js` | tranche 2 |
+| `src/topology/outputs.js` | an output is a value; reservations declared by entities, resolved per output into insets, work area and drawer edge | tranche 2 |
+| `src/tx/tx.js` | intents → (scene′, class); `topologyRevision` moves only when a topological input changes; misdeclared intents are recorded as violations; a scene that breaks containment is refused whole | tranche 2 |
+| `src/topology/profile`, `src/motion/`, `src/a11y/`, `src/render/`, `src/lab/` | — | tranches 3 to 7 |
 
 ```
 node --test tests/
