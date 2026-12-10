@@ -24,11 +24,11 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-012** | — | Notifications : règles par application, actions, groupement | manque | OBSERVÉ | ABSENT | 8p | open |
 | **DL-013** | — | Formes de cache de la v2 | manque | OBSERVÉ | ABSENT | 8q | open |
 | **DL-014** | — | Modes de carte : rejoindre ou lancer | manque | OBSERVÉ | PARTIEL | 8q | open |
-| **DL-015** | — | Deux labos, deux titres, un seul servi : la confusion est possible | dette | OBSERVÉ | OBSERVÉ | 8k | open |
+| **DL-015** | — | Deux labos, deux titres, un seul servi : la confusion est possible | dette | OBSERVÉ | OBSERVÉ | 8k | done (8k) |
 | **DL-016** | — | Le nombre de contrôles de la QA dépend de la graine | dette | ABSENT | OBSERVÉ | 8t | open |
 | **DL-017** | — | Pas de script de CI locale ni de conteneur figé | dette | ABSENT | OBSERVÉ | 8t | open |
 | **DL-018** | — | Pas de comparaison visuelle ni d'instantané de l'arbre d'accessibilité | dette | ABSENT | OBSERVÉ | 8t | open |
-| **DL-019** | — | La v3 n'est pas servie ; `deck.lab.local` sert encore la v2 | dette | OBSERVÉ | OBSERVÉ | 8k | open |
+| **DL-019** | — | La v3 n'est pas servie ; `deck.lab.local` sert encore la v2 | dette | OBSERVÉ | OBSERVÉ | 8k | done (8k) |
 ## Les signalements, un par un
 
 Chaque entrée donne : la reproduction (page et geste), la cause avec sa classe et ses références, le
@@ -233,7 +233,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-015 — Deux labos, deux titres, un seul servi : la confusion est possible
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8k. **Issue :** #59.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** done (8k). **Tranche :** 8k. **Issue :** #59.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -289,7 +289,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-019 — La v3 n'est pas servie ; `deck.lab.local` sert encore la v2
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8k. **Issue :** #63.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** done (8k). **Tranche :** 8k. **Issue :** #63.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 

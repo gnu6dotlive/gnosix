@@ -30,6 +30,11 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     for (const row of await ev(() => decklab.checks())) check(`${label}: ${row.name}`, !row.errors.length, row.errors.slice(0, 2).join('; '));
   };
 
+  // Q-05 A: one output at start; the QA switches the portrait one on (the rest
+  // of the run is about two outputs, the section 8k switches it off and on)
+  check('one output at start (Q-05 A)', (await page.locator('.out').count()) === 1 && await ev(() => Object.keys(decklab.scene().outputs).join() === 'main'));
+  await ev(() => decklab.setOutput('side', true));
+  await page.waitForTimeout(400);
   check('two outputs are drawn', (await page.locator('.out').count()) === 2);
   // the matter covers the frame and the Deck only: inside the hole, the pixels
   // are the same with the matter shown or hidden
@@ -882,6 +887,30 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await live('règle retirée');
     await ev(s => { const n = document.querySelector(s); n.value = 6; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); }, q('gapsIn'));
     await ev(s => document.querySelector(s).click(), q('close'));
+    await page.waitForTimeout(200);
+  }
+
+  // ---- tranche 8k: one output by default; the portrait one switched from the Réglages ----
+  {
+    await ev(() => decklab.openSettings('card.main.module.settings'));
+    await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.display"]').click());
+    await page.waitForTimeout(150);
+    const sw = () => ev(() => document.querySelector('[data-entity="panel.main.settings.side"]')?.getAttribute('aria-checked'));
+    check('Réglages › Affichage has a switch for the portrait monitor, on', (await sw()) === 'true');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.side"]').click());
+    await page.waitForTimeout(500);
+    const off = await ev(() => ({ outs: Object.keys(decklab.scene().outputs).join(), views: document.querySelectorAll('.out').length, side: Object.values(decklab.scene().entities).filter(e => e.output === 'side').length, kb: decklab.keyboard().output, mons: document.querySelectorAll('.panel .monmap .mon').length, ws2: Object.values(decklab.wm.windows).filter(w => w.ws === 2).length, saved: localStorage.getItem('decklabv3.outputs') }));
+    check('switched off: the output, its view and its entities go; its windows stay on their workspace', off.outs === 'main' && off.views === 1 && off.side === 0 && off.kb === 'main' && off.mons === 1 && off.ws2 > 0 && off.saved === 'main', JSON.stringify(off));
+    await live('une sortie');
+    await shot('90-one-output');
+    check('the switch says off; the focus stays in the Réglages', (await sw()) === 'false' && /^panel\.main\.settings\./.test(await focused()), String(await focused()));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.side"]').click());
+    await page.waitForTimeout(600);
+    const on = await ev(() => { const hand = o => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === o && e.scope === 'common').sort((a, b) => a.order - b.order).map(e => e.app).join(); return { outs: Object.keys(decklab.scene().outputs).join(), views: document.querySelectorAll('.out').length, same: hand('main') === hand('side'), saved: localStorage.getItem('decklabv3.outputs') }; });
+    check('switched on again: the portrait output comes back with main\'s common hand', on.outs === 'main,side' && on.views === 2 && on.same && on.saved === 'main,side', JSON.stringify(on));
+    await live('deux sorties de nouveau');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
     await page.waitForTimeout(200);
   }
 

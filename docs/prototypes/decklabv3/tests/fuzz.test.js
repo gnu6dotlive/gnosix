@@ -14,7 +14,7 @@ function rng(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 101390
 for (const SEED of [7, 99, 2026]) test(`2 000 random intents keep the scene, the hand and the keyboard valid (seed ${SEED})`, () => {
   const r = rng(SEED), pick = a => a[Math.floor(r() * a.length)];
   const st = createStore(), wm = createWM();
-  seed(st, wm);
+  seed(st, wm, { outputs: ['main', 'side'] });
   const outs = Object.keys(st.scene.outputs);
   const apps = APPS.map(a => a[0]).filter(a => a !== 'settings' && a !== 'appstack');
   const of = kind => Object.values(st.scene.entities).filter(e => e.kind === kind);

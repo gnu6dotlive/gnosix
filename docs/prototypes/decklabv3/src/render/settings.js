@@ -84,6 +84,7 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     const k = Math.min(360 / (x1 - x0), 170 / (y1 - y0));
     body = `<div class="monmap" role="img" aria-label="Disposition des sorties : ${outs.map(o => `${o.desc} ${o.rect.w}×${o.rect.h}`).join(', ')}" style="width:${(x1 - x0) * k}px;height:${(y1 - y0) * k}px">${outs.map(o =>
       `<div class="mon${o.id === output ? ' on' : ''}" style="left:${(o.rect.x - x0) * k}px;top:${(o.rect.y - y0) * k}px;width:${o.rect.w * k}px;height:${o.rect.h * k}px"><b>${o.desc}</b><small>${o.rect.w}×${o.rect.h} · espace ${o.ws.active}</small></div>`).join('')}</div>`
+      + row('Moniteur portrait', sw('side', !!scene.outputs.side, 'outputs', output === 'side'), 'Une seule sortie au démarrage ; la portrait s’allume ici, avec sa Bar et son Deck.')
       + building(page);
   } else if (page === 'audio') {
     body = row('Volume', rng('status.volume', st.volume, 0, 100, 1, ' %', 'state')) + row('Muet', sw('status.muted', st.muted, 'state')) + building(page);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>decklabv2</title>
+<title>decklabv2 · archive</title>
 <meta name="description" content="A working browser lab of the Gnosix desktop: the shell material as the inflated envelope of the Deck's playing cards, a full Bar with its modules and popovers, a simulated Hyprland (dwindle and master tiling, workspaces, special workspace, floating, fullscreen, keybinds, Super-drag), one focus graph for windows and shell, cards that are held, grabbed, dropped and executed onto tiles, and a control manager for shortcuts, macros (jokers), shell actions and the signed Hyprland block with drift read-back. French and English.">
 <style>
 /* VOICE work: a lab the operator drives, to decide Deck, cards, focus and controls before the GPUI scene
@@ -20,6 +20,9 @@ button{cursor:pointer}
 .app{height:100%;display:grid;grid-template-rows:48px minmax(0,1fr)}
 .top{display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line)}
 .top h1{font-size:16px;margin:0;font-weight:650}
+/* the v2 is the frozen archive (Q-01 A, 2026-12-10): the daily lab is decklabv3 */
+.top .archive{flex:none;padding:3px 9px;border-radius:6px;background:#3a2a12;color:#f5c27a;font:600 12px var(--sans, sans-serif);text-decoration:none}
+.top .archive:hover,.top .archive:focus-visible{outline:2px solid #f5c27a;outline-offset:1px}
 .top .sub{color:var(--muted);font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .top .ro{font:12px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
 #superBtn{border:1px solid var(--line);background:#1c1c22;border-radius:9px;padding:5px 10px;font:12px var(--mono)}
@@ -383,6 +386,7 @@ pre#json{font:11.5px/1.45 var(--mono);color:var(--muted);background:#0e0e12;bord
 <div class="app">
   <header class="top">
     <h1>decklabv2</h1>
+    <a class="archive" href="decklabv3.html" lang="fr">Archive gelée — le labo quotidien est decklabv3</a>
     <span class="sub" data-t="ui.sub"></span>
     <button id="superBtn" title=""></button>
     <span class="ro" id="readout"></span>

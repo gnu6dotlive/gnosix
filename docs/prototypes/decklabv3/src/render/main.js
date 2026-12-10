@@ -5,7 +5,7 @@ import { createStore, sceneErrors, handErrors } from '../tx/tx.js';
 import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { APPS, appName, appIcon, appColor } from './seed.js';
-import { seed } from './seed.js';
+import { seed, addOutput } from './seed.js';
 import { createView, SHAPE } from './view.js';
 import { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
 import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF } from '../controls/controls.js';
@@ -27,7 +27,10 @@ applyTokens(document.documentElement);
 
 const store = createStore();
 const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
-seed(store, wm);
+// the outputs switched on (Q-05 A: main only by default), remembered
+const OUT_KEY = 'decklabv3.outputs';
+const SAVED_SIDE = (() => { try { return localStorage.getItem(OUT_KEY) === 'main,side'; } catch (e) { return false; } })();
+seed(store, wm, { outputs: SAVED_SIDE ? ['main', 'side'] : ['main'] });
 store.dispatch({ type: 'lang.set', lang: SAVED_LANG });
 // the lab remembers its layout, as the shell does: a stored snapshot is data,
 // checked whole before it is applied; a bad one is dropped and the seed stays
@@ -97,7 +100,9 @@ const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture }));
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture });
+// one view per output switched on; an output switched on or off adds or drops its view
+const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
 function gesture() { return !!(drag || winDrag || winCard || winHold || winResize); }
 // a setting that changes a reservation is a topology transaction on the bars
@@ -140,6 +145,30 @@ function applyLang(value) {
 }
 const viewOf = out => views.find(v => v.id === out);
 
+// ---- an output switched on or off (Q-05 A), as a monitor plugged or not ----
+// On: the output, its Bar, its Deck and its hand (main's common hand, in its
+// order) come in one go, and get their view. Off: what is open on it closes,
+// the output and its entities go (one transaction), its view goes; its
+// workspace's windows stay in the wm, reachable from the other output.
+function setOutput(id, on) {
+  if (id === 'main' || !!store.scene.outputs[id] === !!on || gesture()) return false;
+  if (on) {
+    if (!addOutput(store, id)) return false;
+    const v = makeView(id); views.push(v); wireView(v);
+  } else {
+    dropToast(id);
+    // the view goes first: no frame may draw an output that is gone
+    const i = views.findIndex(v => v.id === id), lost = views[i]?.root.contains(document.activeElement);
+    views[i].root.remove(); views.splice(i, 1); delete kb[id];
+    apply([{ type: 'output.remove', id }]);
+    if (kbOut === id) kbOut = 'main';
+    if (lost) focusEntity('mod.main.session');
+  }
+  try { localStorage.setItem(OUT_KEY, Object.keys(store.scene.outputs).join(',')); } catch (e) {}
+  fit(); afterTopology(); syncNotifs(); repaintPanels(); readout();
+  return true;
+}
+
 // place the outputs as they are arranged, scaled to the stage
 function fit() {
   const outs = Object.values(store.scene.outputs);
@@ -175,7 +204,8 @@ function clock() {
 // The output the keyboard works on: the last one the pointer entered.
 let kbOut = 'main';
 const kb = {};  // output → keyboard state
-for (const v of views) { kb[v.id] = { region: null, index: 0 }; v.root.addEventListener('pointerenter', () => { if (!surfaceFocus()) kbOut = v.id; }); }
+const wireView = v => { kb[v.id] = { region: null, index: 0 }; v.root.addEventListener('pointerenter', () => { if (!surfaceFocus()) kbOut = v.id; }); };
+views.forEach(wireView);
 // the output of the open surface that has the focus, if one has it: while it
 // does, the keyboard stays on that output, the pointer may wander (C4)
 function surfaceFocus() {
@@ -1010,6 +1040,7 @@ function panelAct(n) {
 // (paint), the wm's layout, or the shape's own radii
 function setting(p, ds, val, repaint = true) {
   if (ds.pref === 'lang') { applyLang(val); return; }
+  if (ds.outputs) { setOutput(ds.outputs, val === true || val === 'true'); return; }
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
   else if (ds.state) {
@@ -1315,6 +1346,7 @@ window.decklab = {
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
   focusBy: () => focusBy,
   closeWindow: id => { closeWindow(wm, id); saveLayout(); },
+  setOutput,
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,

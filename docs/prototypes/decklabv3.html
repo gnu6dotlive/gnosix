@@ -2101,6 +2101,7 @@ const EN = {
   'Afficher les toasts': 'Show toasts',
   'Durée d’un toast': 'Toast duration',
   'Retuilage au lancement': 'Retile on launch',
+  'Une seule sortie au démarrage ; la portrait s’allume ici, avec sa Bar et son Deck.': 'One output at start; the portrait one is switched on here, with its Bar and its Deck.',
   'Entre les groupes': 'Between the groups', 'Un espace': 'A space', 'Un sillon': 'A groove',
   'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.': 'Between the hand, the module cards and the cache: a space, or a groove in the matter. Never a line.',
   'la région et la disposition du clavier.': 'the region and the keyboard layout.',
@@ -2145,8 +2146,9 @@ return { getLang, setLang, tr };
 
 /* ===== render/seed.js ===== */
 __m['render/seed.js'] = (() => {
-// The lab's starting desktop: two outputs side by side (v2's default "portrait
-// on the right"), a Bar on each, a Deck on each, windows on their workspaces.
+// The lab's starting desktop: one output (Q-05 A), its Bar, its Deck, windows
+// on their workspaces; the portrait output on the right (v2's default) is
+// switched on from the Réglages.
 const { openWindow, focusWindow } = __m['wm/wm.js'];
 const { icon } = __m['icons.js'];
 const { tr } = __m['render/i18n.js'];
@@ -2167,34 +2169,53 @@ const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
 const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système'], ['notifs', 'Notifications']];
 
-function seed(store, wm) {
-  const d = intent => { const r = store.dispatch(intent); if (!r.ok) throw new Error(r.errors.join('; ')); };
-  d({ type: 'output.add', output: { id: 'main', desc: 'Moniteur principal', rect: { x: 0, y: 0, w: 1920, h: 1080 }, rail: 'left', ws: 1 } });
-  d({ type: 'output.add', output: { id: 'side', desc: 'Moniteur portrait', rect: { x: 1968, y: -420, w: 1080, h: 1920 }, rail: 'right', ws: 2 } });
-  for (const out of ['main', 'side']) {
-    d({ type: 'entity.add', entity: { id: `bar.${out}`, kind: 'bar', output: out, reserves: true, label: 'Bar' } });
-    MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i,
-      ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : m === 'notifs' ? { state: { count: 0, dnd: false } } : {}) } }));
-    d({ type: 'entity.add', entity: { id: `deck.${out}`, kind: 'deck', output: out, edge: 'bottom', label: 'Deck' } });
-  }
-  // J10: the common hand shows on every output; a card may also belong to one
-  // output only (Photos is local to the portrait screen in this lab)
-  const common = ['files', 'terminal', 'code', 'browser', 'music', 'chat'];
-  const hands = { main: common, side: [...common, 'photos'] };
-  for (const [out, apps] of Object.entries(hands))
-    apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app), scope: common.includes(app) ? 'common' : 'local' } }));
+// The outputs the lab knows. Only `main` starts on (Q-05 A): the portrait
+// output is switched on in Réglages › Affichage, as a monitor is plugged in.
+const OUTPUT_SPECS = {
+  main: { id: 'main', desc: 'Moniteur principal', rect: { x: 0, y: 0, w: 1920, h: 1080 }, rail: 'left', ws: 1 },
+  side: { id: 'side', desc: 'Moniteur portrait', rect: { x: 1968, y: -420, w: 1080, h: 1920 }, rail: 'right', ws: 2 },
+};
+// J10: the common hand shows on every output; a card may also belong to one
+// output only (Photos is local to the portrait screen in this lab)
+const COMMON = ['files', 'terminal', 'code', 'browser', 'music', 'chat'];
+const LOCAL = { side: ['photos'] };
+
+// One output with its Bar, its modules, its Deck, its hand (the common apps
+// given, in their order, then its local ones) and its module cards.
+function seedOutput(d, out, common) {
+  d({ type: 'output.add', output: OUTPUT_SPECS[out] });
+  d({ type: 'entity.add', entity: { id: `bar.${out}`, kind: 'bar', output: out, reserves: true, label: 'Bar' } });
+  MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i,
+    ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : m === 'notifs' ? { state: { count: 0, dnd: false } } : {}) } }));
+  d({ type: 'entity.add', entity: { id: `deck.${out}`, kind: 'deck', output: out, edge: 'bottom', label: 'Deck' } });
+  const apps = [...common, ...(LOCAL[out] || [])];
+  apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app), scope: common.includes(app) ? 'common' : 'local' } }));
   // the Deck's module cards, as in the shell (DECK-MOD-01A/B): they sit at the
   // end of the row, open their surface on a click, and are never armed cards
-  for (const out of ['main', 'side']) {
-    d({ type: 'entity.add', entity: { id: `card.${out}.module.settings`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'settings', module: 'settings', order: 90, label: 'Réglages' } });
-    d({ type: 'entity.add', entity: { id: `card.${out}.module.apps`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'appstack', module: 'appstack', order: 91, label: 'Applications' } });
-  }
+  d({ type: 'entity.add', entity: { id: `card.${out}.module.settings`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'settings', module: 'settings', order: 90, label: 'Réglages' } });
+  d({ type: 'entity.add', entity: { id: `card.${out}.module.apps`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'appstack', module: 'appstack', order: 91, label: 'Applications' } });
+}
+const dispatcher = store => intent => { const r = store.dispatch(intent); if (!r.ok) throw new Error(r.errors.join('; ')); };
+
+function seed(store, wm, { outputs = ['main'] } = {}) {
+  const d = dispatcher(store);
+  for (const out of ['main', ...outputs.filter(o => o !== 'main' && OUTPUT_SPECS[o])]) seedOutput(d, out, COMMON);
   d({ type: 'entity.add', entity: { id: 'stash.main', kind: 'stash', output: 'main', within: 'deck.main', order: 100, label: 'Cache', state: { count: 0 } } });
   for (const app of ['files', 'terminal', 'code']) openWindow(wm, app);
   for (const app of ['chat', 'music']) openWindow(wm, app, { ws: 2 });
   focusWindow(wm, 'w1');
 }
-return { APPS, appIcon, MODULE_ICONS, appColor, appName, seed };
+
+// An output switched on later: its common hand is main's, in main's order
+// (armed cards included), so the one common hand holds (J10).
+function addOutput(store, out) {
+  if (!OUTPUT_SPECS[out] || store.scene.outputs[out]) return false;
+  const common = Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === 'main' && e.scope === 'common')
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(e => e.app);
+  seedOutput(dispatcher(store), out, common);
+  return true;
+}
+return { APPS, appIcon, MODULE_ICONS, appColor, appName, OUTPUT_SPECS, seed, addOutput };
 })();
 
 /* ===== topology/material.js ===== */
@@ -3582,6 +3603,7 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
     const k = Math.min(360 / (x1 - x0), 170 / (y1 - y0));
     body = `<div class="monmap" role="img" aria-label="Disposition des sorties : ${outs.map(o => `${o.desc} ${o.rect.w}×${o.rect.h}`).join(', ')}" style="width:${(x1 - x0) * k}px;height:${(y1 - y0) * k}px">${outs.map(o =>
       `<div class="mon${o.id === output ? ' on' : ''}" style="left:${(o.rect.x - x0) * k}px;top:${(o.rect.y - y0) * k}px;width:${o.rect.w * k}px;height:${o.rect.h * k}px"><b>${o.desc}</b><small>${o.rect.w}×${o.rect.h} · espace ${o.ws.active}</small></div>`).join('')}</div>`
+      + row('Moniteur portrait', sw('side', !!scene.outputs.side, 'outputs', output === 'side'), 'Une seule sortie au démarrage ; la portrait s’allume ici, avec sa Bar et son Deck.')
       + building(page);
   } else if (page === 'audio') {
     body = row('Volume', rng('status.volume', st.volume, 0, 100, 1, ' %', 'state')) + row('Muet', sw('status.muted', st.muted, 'state')) + building(page);
@@ -4536,7 +4558,7 @@ const { createStore, sceneErrors, handErrors } = __m['tx/tx.js'];
 const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } = __m['wm/wm.js'];
 const { defaultContracts } = __m['motion/motion.js'];
 const { APPS, appName, appIcon, appColor } = __m['render/seed.js'];
-const { seed } = __m['render/seed.js'];
+const { seed, addOutput } = __m['render/seed.js'];
 const { createView, SHAPE } = __m['render/view.js'];
 const { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } = __m['wm/hyprconf.js'];
 const { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF } = __m['controls/controls.js'];
@@ -4558,7 +4580,10 @@ applyTokens(document.documentElement);
 
 const store = createStore();
 const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
-seed(store, wm);
+// the outputs switched on (Q-05 A: main only by default), remembered
+const OUT_KEY = 'decklabv3.outputs';
+const SAVED_SIDE = (() => { try { return localStorage.getItem(OUT_KEY) === 'main,side'; } catch (e) { return false; } })();
+seed(store, wm, { outputs: SAVED_SIDE ? ['main', 'side'] : ['main'] });
 store.dispatch({ type: 'lang.set', lang: SAVED_LANG });
 // the lab remembers its layout, as the shell does: a stored snapshot is data,
 // checked whole before it is applied; a bad one is dropped and the seed stays
@@ -4628,7 +4653,9 @@ const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture }));
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture });
+// one view per output switched on; an output switched on or off adds or drops its view
+const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
 function gesture() { return !!(drag || winDrag || winCard || winHold || winResize); }
 // a setting that changes a reservation is a topology transaction on the bars
@@ -4671,6 +4698,30 @@ function applyLang(value) {
 }
 const viewOf = out => views.find(v => v.id === out);
 
+// ---- an output switched on or off (Q-05 A), as a monitor plugged or not ----
+// On: the output, its Bar, its Deck and its hand (main's common hand, in its
+// order) come in one go, and get their view. Off: what is open on it closes,
+// the output and its entities go (one transaction), its view goes; its
+// workspace's windows stay in the wm, reachable from the other output.
+function setOutput(id, on) {
+  if (id === 'main' || !!store.scene.outputs[id] === !!on || gesture()) return false;
+  if (on) {
+    if (!addOutput(store, id)) return false;
+    const v = makeView(id); views.push(v); wireView(v);
+  } else {
+    dropToast(id);
+    // the view goes first: no frame may draw an output that is gone
+    const i = views.findIndex(v => v.id === id), lost = views[i]?.root.contains(document.activeElement);
+    views[i].root.remove(); views.splice(i, 1); delete kb[id];
+    apply([{ type: 'output.remove', id }]);
+    if (kbOut === id) kbOut = 'main';
+    if (lost) focusEntity('mod.main.session');
+  }
+  try { localStorage.setItem(OUT_KEY, Object.keys(store.scene.outputs).join(',')); } catch (e) {}
+  fit(); afterTopology(); syncNotifs(); repaintPanels(); readout();
+  return true;
+}
+
 // place the outputs as they are arranged, scaled to the stage
 function fit() {
   const outs = Object.values(store.scene.outputs);
@@ -4706,7 +4757,8 @@ function clock() {
 // The output the keyboard works on: the last one the pointer entered.
 let kbOut = 'main';
 const kb = {};  // output → keyboard state
-for (const v of views) { kb[v.id] = { region: null, index: 0 }; v.root.addEventListener('pointerenter', () => { if (!surfaceFocus()) kbOut = v.id; }); }
+const wireView = v => { kb[v.id] = { region: null, index: 0 }; v.root.addEventListener('pointerenter', () => { if (!surfaceFocus()) kbOut = v.id; }); };
+views.forEach(wireView);
 // the output of the open surface that has the focus, if one has it: while it
 // does, the keyboard stays on that output, the pointer may wander (C4)
 function surfaceFocus() {
@@ -5541,6 +5593,7 @@ function panelAct(n) {
 // (paint), the wm's layout, or the shape's own radii
 function setting(p, ds, val, repaint = true) {
   if (ds.pref === 'lang') { applyLang(val); return; }
+  if (ds.outputs) { setOutput(ds.outputs, val === true || val === 'true'); return; }
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
   else if (ds.state) {
@@ -5846,6 +5899,7 @@ window.decklab = {
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
   focusBy: () => focusBy,
   closeWindow: id => { closeWindow(wm, id); saveLayout(); },
+  setOutput,
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,

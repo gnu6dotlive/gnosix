@@ -177,6 +177,7 @@ const EN = {
   'Afficher les toasts': 'Show toasts',
   'Durée d’un toast': 'Toast duration',
   'Retuilage au lancement': 'Retile on launch',
+  'Une seule sortie au démarrage ; la portrait s’allume ici, avec sa Bar et son Deck.': 'One output at start; the portrait one is switched on here, with its Bar and its Deck.',
   'Entre les groupes': 'Between the groups', 'Un espace': 'A space', 'Un sillon': 'A groove',
   'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.': 'Between the hand, the module cards and the cache: a space, or a groove in the matter. Never a line.',
   'la région et la disposition du clavier.': 'the region and the keyboard layout.',

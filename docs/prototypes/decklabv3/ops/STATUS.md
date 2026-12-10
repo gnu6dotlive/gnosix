@@ -45,7 +45,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à
 | ~~Surface au survol qui ne se ferme pas~~ fermé en 8i | `DL-002` | v2 seulement (gelée) |
 | ~~Pas de fermeture au clic extérieur~~ fermé en 8i | `DL-003` | v2 seulement (gelée) |
 | ~~Trait séparateur dans le Deck~~ v3 : espace ou sillon (8l) | `DL-004` | v2 seulement (gelée) |
-| Habillage de simulation, une seule sortie par défaut | `DL-005` | v2 et v3 |
+| Habillage de simulation (8s) ; une seule sortie par défaut : faite en 8k | `DL-005` | v2 et v3 |
 | Refonte des composants | `DL-006` | v2 et v3 |
 | Modules entre Deck et Bar, sans anneau | `DL-007` | v2 partiel, v3 absent |
 | ~~Retuilage après le lancer~~ fermé en 8m : motion de 140 ms finie avant l'atterrissage | `DL-008` | v2 seulement (gelée) |
@@ -55,11 +55,11 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à
 | Notifications : règles par application | `DL-012` | v2 et shell, absent en v3 |
 | Formes de cache | `DL-013` | v2 seulement |
 | Modes de carte (rejoindre/lancer) | `DL-014` | v2, partiel en v3 |
-| Deux labos, deux titres, un seul servi | `DL-015` | v2 et v3 |
+| ~~Deux labos, deux titres~~ v3 quotidienne, v2 marquée archive (8k) | `DL-015` | — |
 | Total de QA dépendant de la graine | `DL-016` | v3 |
 | Pas de CI locale ni de conteneur | `DL-017` | v3 |
 | Pas de baseline visuelle ni ARIA | `DL-018` | v3 |
-| `deck.lab.local` sert la v3 depuis le 2026-12-10 ; contrôle de pile et bandeau archive v2 à faire | `DL-019` | 8k |
+| ~~v3 non servie~~ `deck.lab.local` sert la v3, `labctl verify` le contrôle (8k) | `DL-019` | — |
 
 ## Limites connues, à ne pas promouvoir
 

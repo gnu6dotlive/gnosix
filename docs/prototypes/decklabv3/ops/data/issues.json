@@ -338,7 +338,7 @@
     "cause_text": "Les deux pages se ressemblent ; le titre est le seul marqueur. La v2 est gelée (D6) mais reste la référence servie.",
     "acceptance": "Un seul labo quotidien, nommé et annoncé ; l'autre est marqué archive (titre, bandeau, lien) ; la QA ou le déploiement ne peut plus confondre les deux.",
     "tranche": "8k",
-    "status": "open",
+    "status": "done",
     "github": 59
   },
   {
@@ -421,7 +421,7 @@
     "cause_text": "Le déploiement n'a pas été repointé vers la v3 ; c'est une décision d'opérateur, pas un défaut du labo.",
     "acceptance": "Décider le labo servi ; si la v3, la pile sert `decklabv3.html`, le titre et le lien le disent, et un contrôle de la pile le vérifie.",
     "tranche": "8k",
-    "status": "open",
+    "status": "done",
     "github": 63
   }
 ]
