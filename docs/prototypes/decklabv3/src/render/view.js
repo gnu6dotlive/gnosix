@@ -167,7 +167,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       project(n, t);
       n.setAttribute('aria-hidden', 'true');
       const N = notices(), notice = N && N.list.find(x => x.id === t.notice);
-      if (notice && n.dataset.nid !== String(notice.id) + getLang()) { n.dataset.nid = String(notice.id) + getLang(); n.innerHTML = tr(toastHTML(notice)); }
+      if (notice && n.dataset.nid !== String(notice.id) + getLang()) { n.dataset.nid = String(notice.id) + getLang(); n.innerHTML = tr(toastHTML(notice, t.id)); }
     }
     // a panel out of the Deck (DECK-PANEL-01): the Réglages, a dialog
     const panels = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'panel');

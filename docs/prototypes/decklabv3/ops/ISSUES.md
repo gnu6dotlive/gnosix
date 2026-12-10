@@ -21,7 +21,7 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-009** | — | Textes « Attend : » périmés dans les Réglages | dette | ABSENT | OBSERVÉ | 8t | open |
 | **DL-010** | — | AppStack : recherche, catégories, modes de la v2 | manque | OBSERVÉ | QUALIFIÉ | 8n | done (8n) |
 | **DL-011** | — | Contrôles : macros, commandes et recherche de la v2 | manque | OBSERVÉ | ABSENT | 8o | open |
-| **DL-012** | — | Notifications : règles par application, actions, groupement | manque | OBSERVÉ | ABSENT | 8p | open |
+| **DL-012** | — | Notifications : règles par application, actions, groupement | manque | ABSENT | QUALIFIÉ | 8p | done (8p) |
 | **DL-013** | — | Formes de cache de la v2 | manque | OBSERVÉ | ABSENT | 8q | open |
 | **DL-014** | — | Modes de carte : rejoindre ou lancer | manque | OBSERVÉ | PARTIEL | 8q | open |
 | **DL-015** | — | Deux labos, deux titres, un seul servi : la confusion est possible | dette | OBSERVÉ | OBSERVÉ | 8k | done (8k) |
@@ -197,17 +197,19 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-012 — Notifications : règles par application, actions, groupement
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8p. **Issue :** #56.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** done (8p). **Tranche :** 8p. **Issue :** #56.
 
-**Versions :** v2 OBSERVÉ · v3 ABSENT.
+**Versions :** v2 ABSENT (corrigé le 2026-12-10 : la v2 dit elle-même « Attend : les règles par application », `v2:src/i18n.js:150`) · v3 QUALIFIÉ (8p) · shell QUALIFIÉ.
 
-**Reproduction.** Le centre de la v3 n'a que « Ne pas déranger », « Tout effacer » et une liste ; la v2 et le shell ont des règles par application.
+**Reproduction.** Le centre de la v3 n'a que « Ne pas déranger », « Tout effacer » et une liste ; le shell a des règles par application (la v2, non).
 
 **Cause (QUALIFIÉ).** `notify.js` gère une liste unique ; les préférences par application et les actions dans une notification ne sont pas modélisées.
 
 **Références.** `v3:src/notify/notify.js:1` · `v3:src/render/bar.js:55`.
 
 **Critère d'acceptation.** Règles par application (afficher, silencieux, toast), actions et groupement ; le shell reste la référence (STATUS : service `org.freedesktop.Notifications`).
+
+**Implémentation 8p (2026-12-10, QUALIFIÉE).** La parité est écrite avant le code (`ROADMAP.md`, P1–P9), d'après le shell (`gnos-notifications`), puisque la v2 n'a rien de cela. `v3:src/notify/notify.js` : `admit`, `toastable`, `pairActions`, `invokeAction`, `groupNotices`, `dismissGroup` ; le centre groupé dans `bar.js`, les actions sur le toast, la page Réglages › Notifications. `tests/notify-rules.test.js` reprend les cas du shell ; la QA « tranche 8p » couvre chaque invariant.
 
 ### DL-013 — Formes de cache de la v2
 

@@ -1444,6 +1444,91 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => decklab.setPref('toastMs', 4200));
   }
 
+  // ---- tranche 8p: rules per application, urgency, actions, groups (the shell's, P1–P9) ----
+  {
+    const toast = () => ev(() => decklab.scene().entities['toast.main']?.notice ?? null);
+    const has = title => ev(t => decklab.notices().list.some(n => n.title === t), title);
+    const send = n => ev(n => decklab.notify(n, { out: 'main' }), n);
+    await ev(() => decklab.setPref('toastMs', 6000));
+    // P1: a rule per application, set in Réglages › Notifications
+    await ev(() => decklab.openSettings('card.main.module.settings'));
+    await page.waitForTimeout(400);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.notifications"]').click());
+    await page.waitForTimeout(150);
+    const rows = await ev(() => [...document.querySelectorAll('[data-nrule]')].filter(n => n.getAttribute('aria-checked') === 'true').map(n => n.dataset.value));
+    check('8p P1: every application has a rule, « Afficher » by default', rows.length === 10 && rows.every(v => v === 'show'), JSON.stringify(rows));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nr-mail.silent"]').click());
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nr-chat.off"]').click());
+    await page.waitForTimeout(150);
+    check('8p P1: the rules are set from the page (radio groups)', await ev(() => decklab.prefs.notifRules.mail === 'silent' && decklab.prefs.notifRules.chat === 'off'
+      && document.querySelector('[data-entity="panel.main.settings.nr-mail.silent"]').getAttribute('aria-checked') === 'true'));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nr-music.show"]').focus());
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100);
+    check('8p P1: the arrows change a rule (the radio pattern)', await ev(() => decklab.prefs.notifRules.music === 'silent'));
+    await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(100);
+    await shot('8p-rules');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
+    await page.waitForTimeout(200);
+    await ev(() => decklab.store.dispatch({ type: 'entity.remove', id: 'toast.main' }));
+    const n0 = await ev(() => decklab.notices().list.length);
+    await send({ app: 'mail', title: 'Courrier silencieux', body: 'x' }); await page.waitForTimeout(200);
+    check('8p P1: a silent application: kept in the centre, no toast', (await has('Courrier silencieux')) && (await toast()) === null);
+    await send({ app: 'chat', title: 'Discussion coupée', body: 'x', urgency: 'critical' }); await page.waitForTimeout(200);
+    check('8p P1: an application turned off: nothing kept, even critical', !(await has('Discussion coupée')) && (await toast()) === null && (await ev(() => decklab.notices().list.length)) === n0 + 1);
+    await send({ app: 'files', title: 'Fichiers montrés', body: 'x' }); await page.waitForTimeout(250);
+    check('8p P1: an application with no rule shows its toast', (await toast()) === await ev(() => decklab.notices().list[0].id));
+    // P2: « Ne pas déranger » lets a critical through, unless that is off
+    await ev(() => decklab.setPref('dnd', true)); await page.waitForTimeout(150);
+    check('8p P2: « Ne pas déranger » takes a normal toast away', (await toast()) === null);
+    await send({ title: 'Batterie faible', body: 'Branchez le secteur.', icon: 'power', urgency: 'critical' }); await page.waitForTimeout(250);
+    check('8p P2: a critical shows its toast through « Ne pas déranger »', (await toast()) === await ev(() => decklab.notices().list[0].id));
+    await live('8p: critical through');
+    await ev(() => decklab.setPref('critThroughDnd', false)); await page.waitForTimeout(150);
+    check('8p P2: « Les alertes critiques passent » off: the critical toast leaves', (await toast()) === null);
+    await send({ title: 'Batterie très faible', urgency: 'critical' }); await page.waitForTimeout(200);
+    check('8p P2: … and the next critical has none', (await toast()) === null && (await has('Batterie très faible')));
+    await ev(() => { decklab.setPref('critThroughDnd', true); decklab.setPref('dnd', false); });
+    // P3 + P5: actions on the toast; « open » brings the application, the notice closes
+    await send({ app: 'notes', title: 'Note partagée', body: 'Lisez-la.', actions: [['open', 'Ouvrir'], ['later', 'Plus tard'], ['open', 'Doublon']] });
+    await page.waitForTimeout(300);
+    const acts = await ev(() => [...document.querySelectorAll('[data-entity="toast.main"] [data-nact]')].map(n => n.textContent));
+    check('8p P5/P3: the toast shows the actions, a repeated key dropped', JSON.stringify(acts) === '["Ouvrir","Plus tard"]', JSON.stringify(acts));
+    await shot('8p-toast-actions');
+    const w0 = await ev(() => Object.keys(decklab.wm.windows));
+    await page.locator('[data-entity="toast.main"] [data-nact$=":open"]').click(); await page.waitForTimeout(400);
+    check('8p P3: « Ouvrir » brings its application; the notice closes, the toast with it', await ev(() => decklab.wm.windows[decklab.wm.focus]?.app === 'notes') && !(await has('Note partagée')) && (await toast()) === null);
+    await send({ app: 'music', title: 'Lecture', body: 'Morceau 1', actions: [['next', 'Suivant']], resident: true }); await page.waitForTimeout(300);
+    await page.locator('[data-entity="toast.main"] [data-nact$=":next"]').click(); await page.waitForTimeout(300);
+    check('8p P3: a resident notice stays after its action', await has('Lecture'));
+    await ev(ids => { for (const id of Object.keys(decklab.wm.windows)) if (!ids.includes(id)) decklab.closeWindow(id); }, w0);
+    // P4: the centre, grouped by application
+    await ev(() => { for (let i = 1; i <= 5; i++) decklab.notify({ app: 'browser', title: 'Téléchargement ' + i, body: 'fini', actions: [['open', 'Ouvrir']] }, { toast: false }); });
+    await ev(() => decklab.openCentre('main')); await page.waitForTimeout(400);
+    const groups = await ev(() => [...document.querySelectorAll('[data-entity="env.main"] .ngroup')].map(g => [g.querySelector('.gt span').textContent, g.querySelectorAll('.nn').length, g.querySelector('.gt').getAttribute('aria-expanded'), g.querySelectorAll('[data-nact]').length]));
+    check('8p P4: groups by application, newest first; a folded one previews three, without actions', groups[0][0] === 'Navigateur' && groups[0][1] === 3 && groups[0][2] === 'false' && groups[0][3] === 0 && groups.every(g => g[1] <= 3), JSON.stringify(groups));
+    check('8p P4: one group per application', new Set(groups.map(g => g[0])).size === groups.length && groups.some(g => g[0] === 'Système'));
+    await ev(() => document.querySelector('[data-entity="env.main.group.browser"]').click()); await page.waitForTimeout(400);
+    const open = await ev(() => { const g = document.querySelector('[data-entity="env.main"] .ngroup'); return [g.querySelectorAll('.nn').length, g.querySelector('.gt').getAttribute('aria-expanded'), g.querySelectorAll('[data-nact]').length]; });
+    check('8p P4: unfolded, the group lists every notice with its actions', open[0] === 5 && open[1] === 'true' && open[2] === 5, JSON.stringify(open));
+    check('8p P7: unfolding is measured again: the centre holds its content', await ev(() => { const e = document.querySelector('[data-entity="env.main"]').getBoundingClientRect(), p = document.querySelector('[data-entity="env.main"] .epanel').getBoundingClientRect(); return p.bottom <= e.bottom + 0.5; }) && (await focused()) === 'env.main.group.browser', String(await focused()));
+    await live('8p: centre unfolded');
+    await shot('8p-centre');
+    await ev(() => document.querySelector('[data-entity="env.main"] [data-nact$=":open"]').click()); await page.waitForTimeout(400);
+    check('8p P3: an action in the centre closes its notice', (await ev(() => decklab.notices().list.filter(n => n.app === 'browser').length)) === 4);
+    await ev(ids => { for (const id of Object.keys(decklab.wm.windows)) if (!ids.includes(id)) decklab.closeWindow(id); }, w0);
+    if (!(await ev(() => decklab.scene().entities['env.main']?.tab === 'notifs'))) { await ev(() => decklab.openCentre('main')); await page.waitForTimeout(300); }
+    await ev(() => document.querySelector('[data-entity="env.main.gclose.browser"]').click()); await page.waitForTimeout(300);
+    check('8p P4: a group closes at once', (await ev(() => decklab.notices().list.filter(n => n.app === 'browser').length)) === 0 && (await ev(() => !document.querySelector('[data-entity="env.main.group.browser"]'))));
+    await live('8p: group closed');
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    if (!(await ev(() => decklab.scene().entities['env.main']?.tab === 'notifs'))) { await ev(() => decklab.openCentre('main')); await page.waitForTimeout(300); }
+    check('8p P9: the centre’s groups are English', await ev(() => [...document.querySelectorAll('[data-entity="env.main"] .gt span:first-of-type')].map(n => n.textContent).includes('System')));
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape');
+    await ev(() => { decklab.setPref('notifRules', {}); decklab.setPref('toastMs', 4200); });
+    await page.waitForTimeout(200);
+  }
+
   // ---- tranche 8g: the shortcut table, its drift and the signed block ----
   {
     await ev(() => document.querySelector('[data-entity="card.main.module.settings"]').click());

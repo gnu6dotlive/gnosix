@@ -375,22 +375,25 @@
   },
   {
     "id": "CAP-20",
-    "name": "Notifications : centre, toast, Ne pas déranger",
-    "v2": "yes",
-    "v3": "partial",
+    "name": "Notifications : centre, toast, Ne pas déranger, règles par application",
+    "v2": "partial",
+    "v3": "yes",
     "shell": "proven",
     "proof": {
       "tests": [
-        "tests/notify.test.js"
+        "tests/notify.test.js",
+        "tests/notify-rules.test.js"
       ],
       "qa": [
-        "notifications"
+        "notifications",
+        "tranche 8p"
       ],
       "refs": [
-        "v3:src/notify/notify.js:1"
+        "v3:src/notify/notify.js:1",
+        "v3:src/render/bar.js:60"
       ]
     },
-    "note": "Le shell est le service de notification de la session ; la v3 en simule le centre ; règles par application absentes (DL-012)."
+    "note": "Le shell est le service de notification de la session ; la v3 en simule le centre (8h) et, depuis 8p, les règles du shell : une par application (Afficher, Silencieuse, Coupée), la critique qui passe « Ne pas déranger », les actions (sur le toast et dans le centre ; une résidente reste), le centre groupé par application (trois en aperçu, dépliable, fermable). La v2 n'a ni règles, ni actions, ni groupes."
   },
   {
     "id": "CAP-21",

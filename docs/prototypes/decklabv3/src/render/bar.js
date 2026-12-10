@@ -8,7 +8,8 @@ import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
 import { blockContributor } from '../topology/profile.js';
 import { getLang } from './i18n.js';
-import { appIcon, appColor } from './seed.js';
+import { appIcon, appColor, appName } from './seed.js';
+import { groupNotices, PREVIEW } from '../notify/notify.js';
 
 // the modules that open a panel in the envelope, and the panel's name
 export const ENVELOPE_TABS = [
@@ -56,12 +57,22 @@ export function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
     body = sw('wifi', st.wifi ? `Wi-Fi · ${st.wifi}` : 'Wi-Fi', !!st.wifi, icon('wifi')) + sw('bt', 'Bluetooth', st.bt, icon('bluetooth'))
       + `<div class="vol">${icon('volume')}<span class="lbl">Volume</span>${ib('voldown', 'Baisser le volume', icon('minus'))}<span class="val" aria-live="polite">${st.volume} %</span>${ib('volup', 'Monter le volume', icon('plus'))}</div>`;
   } else {
-    // the notification centre: « Ne pas déranger », clear all, the list (newest first)
-    const list = notices?.list || [], loc = getLang() === 'en' ? 'en-GB' : 'fr-FR';
+    // the notification centre (8p, the shell's N15): « Ne pas déranger »,
+    // clear all, then the groups by application; a folded group previews its
+    // newest three, an unfolded one lists all with their actions
+    const list = notices?.list || [], loc = getLang() === 'en' ? 'en-GB' : 'fr-FR', open = new Set(env.state?.open || []);
+    const entry = (n, acts) => `<li class="nn${n.urgency === 'critical' ? ' crit' : ''}">${noticeMark(n)}<span class="tx" id="${id('n' + n.id)}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}`
+      + (acts && n.actions.length ? `<span class="nacts">${n.actions.map(a => `<button type="button" class="eb na" data-entity="${id('a' + n.id + '.' + a.key)}" data-nact="${n.id}:${a.key}" tabindex="-1">${esc(a.label)}</button>`).join('')}</span>` : '')
+      + `</span><time>${new Date(n.at).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</time>`
+      + `<button type="button" class="eb ib" data-entity="${id('del' + n.id)}" data-action="notifs.del.${n.id}" tabindex="-1" aria-label="Effacer la notification" aria-describedby="${id('n' + n.id)}">${icon('x')}</button></li>`;
+    const group = g => {
+      const key = g.app || '_', unfolded = open.has(key), name = g.app ? appName(g.app) : 'Système', shown = unfolded ? g.entries : g.entries.slice(0, PREVIEW);
+      return `<li class="ngroup${unfolded ? ' open' : ''}"><div class="ghead"><button type="button" class="eb gt" data-entity="${id('group.' + key)}" data-action="notifs.group.${key}" aria-expanded="${unfolded}" tabindex="-1">${unfolded ? icon('chevron-down') : icon('chevron-right')}<span>${name}</span><span class="gc">${g.entries.length}</span></button>`
+        + `<button type="button" class="eb ib" data-entity="${id('gclose.' + key)}" data-action="notifs.gclose.${key}" tabindex="-1" aria-label="Effacer les notifications de ${name}">${icon('trash')}</button></div>`
+        + `<ul class="nlist" aria-label="${name}">${shown.map(n => entry(n, unfolded)).join('')}</ul>${!unfolded && g.entries.length > PREVIEW ? `<p class="more">+${g.entries.length - PREVIEW}</p>` : ''}</li>`;
+    };
     body = `<button type="button" class="eb sw" role="switch" aria-checked="${!!prefs.dnd}" data-entity="${id('dnd')}" data-action="notifs.dnd" tabindex="-1">${prefs.dnd ? icon('bell-off') : icon('bell')}<span>Ne pas déranger</span><i aria-hidden="true"></i></button>`
-      + (list.length ? btn(id('clear'), 'Tout effacer', icon('trash'), 'data-action="notifs.clear"') + `<ul class="nlist" aria-label="Notifications">${list.map(n =>
-        `<li class="nn">${noticeMark(n)}<span class="tx" id="${id('n' + n.id)}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}</span><time>${new Date(n.at).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</time>`
-        + `<button type="button" class="eb ib" data-entity="${id('del' + n.id)}" data-action="notifs.del.${n.id}" tabindex="-1" aria-label="Effacer la notification" aria-describedby="${id('n' + n.id)}">${icon('x')}</button></li>`).join('')}</ul>`
+      + (list.length ? btn(id('clear'), 'Tout effacer', icon('trash'), 'data-action="notifs.clear"') + `<ul class="ngroups" aria-label="Notifications">${groupNotices(list).map(group).join('')}</ul>`
         : `<p class="empty">Aucune notification</p>`);
   }
   return `<div class="epanel" id="${env.id}.panel">${body}</div>`;
@@ -100,8 +111,10 @@ export function railContributors({ len, d, envelope, toast }) {
 }
 
 // A toast's face: the app's mark (or the notice's icon), its title and body.
-export function toastHTML(n) {
-  return `${noticeMark(n)}<span class="tx"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}</span>`;
+export function toastHTML(n, tid = 'toast') {
+  // its actions too (P5, the shell's toast card)
+  const acts = (n.actions || []).length ? `<span class="nacts">${n.actions.map(a => `<button type="button" class="eb na" data-entity="${tid}.a${n.id}.${a.key}" data-nact="${n.id}:${a.key}" tabindex="-1">${esc(a.label)}</button>`).join('')}</span>` : '';
+  return `${noticeMark(n)}<span class="tx"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}${acts}</span>`;
 }
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const noticeMark = n => `<span class="ti-app" aria-hidden="true" style="--app:${n.app ? appColor(n.app) : 'var(--primary)'}">${(n.icon && NOTICE_ICONS[n.icon]?.()) || (n.app ? appIcon(n.app) : icon('bell'))}</span>`;

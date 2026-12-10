@@ -541,6 +541,16 @@ Demande de l'opérateur : ne régresser ni sur la v2 ni sur les décisions du sh
 - **Réglages.** Système › Applications : fermer après un lancement, marquer les ouvertes, montrer ou cacher chaque application (N11). Shell › Comportement : « Un champ rempli garde le clavier ».
 - **L'écart trouvé, tranché (`Q-14`).** En v2, glisser une carte de la main *dans* l'AppStack la désarmait ; en v3, l'appui hors d'une surface le fermait (`Q-02` A) avant que le geste commence. Décision de l'opérateur : un réglage, activé par défaut. Un appui sur une carte de la main laisse l'AppStack de sa sortie ouvert (seul filtre posé sur `lightDismiss`), et l'AppStack ouvert est une cible du port (`targetAt`) qui désarme.
 
+## Tranche 8p : les notifications du shell
+
+Ferme `DL-012` (#56). La référence est le shell, pas la v2 : la v2 dit elle-même « Attend : les règles par application » (`v2:src/i18n.js:150`) ; `DL-012` portait « v2 OBSERVÉ » à tort, c'est corrigé. La parité est écrite d'abord (`ROADMAP.md`, P1–P9), et rien de ce que 8h a fixé ne change.
+
+- **Le moteur, pur.** `notify.js` reprend `gnos-notifications` : `ruleOf` et `admit` (Afficher, Silencieuse, Coupée ; une app sans règle, ou une notice du labo, est affichée), `toastable` (le `toast_through` du shell, plus le « Afficher les toasts » du labo), `pairActions` (clé vide ou répétée ignorée), `invokeAction` (ferme sauf résidente, N06), `groupNotices` et `dismissGroup` (N15). `tests/notify-rules.test.js` reprend les cas du test du shell.
+- **À l'arrivée.** `notify()` demande d'abord la règle : une application coupée ne garde rien, une silencieuse ne fait pas de toast. Changer « Ne pas déranger », une règle ou « Les alertes critiques passent » retire les toasts qui ne peuvent plus se montrer, et seulement eux ; le contrôle vivant vérifie qu'aucun toast ne survit à sa règle.
+- **Le centre groupé.** Un groupe par application, dans l'ordre de leur plus récente ; replié, trois en aperçu sans actions ; déplié, toutes avec leurs actions ; une corbeille ferme le groupe. Déplier est un état de l'enveloppe : redessinée d'abord, puis mesurée (sinon le contenu est coupé, ce que le contrôle vivant a montré à l'essai).
+- **Les actions.** Sur le toast et dans le centre. Dans le labo, « Ouvrir » amène l'application (sa fenêtre, ou une nouvelle) ; les autres clés n'ont pas d'effet simulé. La page Notifications le dit : le shell reçoit `org.freedesktop.Notifications`, le labo simule.
+- **Réglages › Notifications.** « Les alertes critiques passent » (actif seulement sous « Ne pas déranger »), un essai d'alerte critique, et une règle par application en groupe radio.
+
 ## Tranche 8r : les contrôles sont une forme de la matière
 
 Décision Q-08 A + C local : « Matière et congé » pour les Réglages ; « Instrument » pour Fenêtres, Mouvements et Contrôles ; palette Anthracite + Orange Signal. Les rayons retenus sont 6/6/20 px pour carte, contrôle et surface.

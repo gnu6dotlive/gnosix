@@ -243,6 +243,18 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .envelope .nn{display:flex;gap:10px;align-items:center;min-width:300px;padding:6px 4px 6px 8px;border-radius:var(--r-control);background:var(--surface-2)}
 .envelope .nn .tx{flex:1}
 .envelope .nn time{font:var(--t-xs) ui-monospace,monospace;color:var(--ink-2)}
+.envelope .ngroups{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.envelope .ghead{display:flex;align-items:center;gap:4px}
+.envelope .gt{flex:1;display:flex;align-items:center;gap:8px;min-height:32px;padding:0 8px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:600 var(--t-s) var(--sans);cursor:pointer;text-align:left}
+.envelope .gt .ti{width:16px;height:16px}
+.envelope .gt span:first-of-type{flex:1}
+.envelope .gc{font:600 var(--t-xs) var(--sans);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.envelope .nn.crit{box-shadow:inset 3px 0 0 var(--alert)}
+.envelope .more{margin:2px 0 0 12px;font:var(--t-xs) var(--sans);color:var(--ink-2)}
+.toast .nacts,.envelope .nacts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.toast .na,.envelope .na{min-height:28px;padding:0 10px;border:0;border-radius:var(--r-control);background:var(--well);color:var(--ink);font:500 var(--t-xs) var(--sans);cursor:pointer;box-shadow:inset 0 0 0 1px var(--well-edge)}
+.toast .na:hover,.envelope .na:hover,.envelope .gt:hover{box-shadow:inset 0 -1px 0 var(--edge-light)}
+.toast .na:focus-visible,.envelope .na:focus-visible,.envelope .gt:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
 .bar .module{position:relative}
 .bar .badge{position:absolute;right:2px;top:2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:var(--r-badge);background:var(--primary);color:var(--on-primary);font:700 10px/16px var(--sans);text-align:center}
 .panel .about{display:flex;gap:12px;align-items:center;margin-bottom:8px}
@@ -301,7 +313,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <div id="notice" role="status" aria-live="polite"></div>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","chevron-down":"M6 9l6 6l6 -6","chevron-right":"M9 6l6 6l-6 6","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -2341,6 +2353,14 @@ const EN = {
   'La marque « armée » est toujours là ; celle-ci s’y ajoute. Le Deck ne montre jamais ce qui tourne.': 'The “armed” mark is always there; this one adds to it. The Deck never shows what is running.',
   'Montrées dans l’AppStack': 'Shown in the AppStack',
   'Un appui sur la main le garde ouvert': 'A press on the hand keeps it open',
+  // notifications (8p)
+  'le vrai service : le shell reçoit org.freedesktop.Notifications ; ici, le labo simule ses notifications.': 'the real service: the shell receives org.freedesktop.Notifications; here the lab simulates its notifications.',
+  'Les alertes critiques passent': 'Critical alerts get through', 'Une alerte critique montre son toast malgré « Ne pas déranger ».': 'A critical alert shows its toast despite “Do not disturb”.',
+  'Envoyer une alerte critique': 'Send a critical alert', 'Par application': 'By application',
+  'Silencieuse : pas de toast, gardée dans le centre. Coupée : pas gardée du tout.': 'Silent: no toast, kept in the centre. Off: not kept at all.',
+  'Afficher': 'Show', 'Silencieuse': 'Silent', 'Coupée': 'Off',
+  'Effacer les notifications de ': 'Clear the notifications of ', 'Batterie faible': 'Battery low', 'Branchez le secteur.': 'Plug in the power.',
+  'Plus tard': 'Later',
   'Pour y glisser une carte de la main et la désarmer.': 'To carry a hand card into it and disarm it.',
   'Un champ rempli garde le clavier': 'A filled field keeps the keyboard',
   'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.': 'The cursor does not take it back; a click or Escape frees it.',
@@ -3049,6 +3069,121 @@ function contrast(a, b) {
 return { REGION_ORDER, surfaceStack, openersOf, lightDismiss, regions, key, accessibleName, accessibleDescription, luminance, contrast };
 })();
 
+/* ===== notify/notify.js ===== */
+__m['notify/notify.js'] = (() => {
+// The notifications: one list, newest first, kept by the notification
+// centre (the Bar's Notifications panel); a toast is how a new one shows, for
+// a while, unless « Ne pas déranger » is on. Pure.
+//
+// 8p, from the shell (`gnos-notifications`, not the v2, which has none of
+// it): a rule per application (prefs.rs `AppRule`), the urgency and the
+// critical that passes « Ne pas déranger » (`toast_through`), actions that
+// close the notification unless it is resident (store.rs N06), and the
+// centre grouped by application (notification_centre.rs N15).
+
+const MAX_NOTICES = 50;
+const createNotices = () => ({ list: [], seq: 0 });
+
+const URGENCIES = ['low', 'normal', 'critical'];
+const RULES = ['show', 'silent', 'off'];
+// the shell's grouping: a folded group previews its three newest
+const PREVIEW = 3;
+
+// Actions as the wire sends them, paired: an empty or repeated key is dropped
+// (the first wins); so is a key with no label.
+function pairActions(list = []) {
+  const out = [];
+  for (const a of list) {
+    const [key, label] = Array.isArray(a) ? a : [a?.key, a?.label];
+    if (!key || label == null || out.some(x => x.key === key)) continue;
+    out.push({ key: String(key), label: String(label) });
+  }
+  return out;
+}
+
+// A notice: { id, app (an app id or null), title, body, icon (a Tabler name or
+// null: the app's), at (ms), urgency, actions, resident }. The oldest go past
+// MAX_NOTICES.
+function addNotice(N, { app = null, title, body = '', icon = null, at = Date.now(), urgency = 'normal', actions = [], resident = false }) {
+  const n = { id: ++N.seq, app, title: String(title), body: String(body), icon, at,
+    urgency: URGENCIES.includes(urgency) ? urgency : 'normal', actions: pairActions(actions), resident: !!resident };
+  N.list.unshift(n);
+  if (N.list.length > MAX_NOTICES) N.list.length = MAX_NOTICES;
+  return n;
+}
+function dismissNotice(N, id) {
+  const i = N.list.findIndex(n => n.id === id);
+  if (i < 0) return false;
+  N.list.splice(i, 1);
+  return true;
+}
+const clearNotices = N => { N.list.length = 0; };
+const noticeById = (N, id) => N.list.find(n => n.id === id) || null;
+// a new notice shows as a toast unless « Ne pas déranger » or the toasts are off
+const toastShows = ({ dnd, toasts }) => !dnd && toasts !== false;
+
+// An application's rule; an application with no rule (or a notice of the lab
+// itself, app null) is shown.
+const ruleOf = (prefs, app) => (app && RULES.includes(prefs.notifRules?.[app]) ? prefs.notifRules[app] : 'show');
+// What happens to a notice as it arrives: kept (in the centre), and toasted.
+// Off: not kept. Silent: kept, no toast. Show: a toast unless the toasts are
+// off, or « Ne pas déranger » is on and it is not a critical that may pass.
+function admit(prefs, n) {
+  const rule = ruleOf(prefs, n.app);
+  if (rule === 'off') return { keep: false, toast: false, rule };
+  return { keep: true, toast: rule === 'show' && toastable(prefs, n), rule };
+}
+const toastable = (prefs, n) => ruleOf(prefs, n.app) === 'show' && prefs.toasts !== false
+  && (!prefs.dnd || (prefs.critThroughDnd !== false && n.urgency === 'critical'));
+
+// An action invoked: the notice closes unless it is resident. null: no such
+// notice or action.
+function invokeAction(N, id, key) {
+  const n = noticeById(N, id);
+  if (!n || !n.actions.some(a => a.key === key)) return null;
+  const closed = !n.resident && dismissNotice(N, id);
+  return { id, key, app: n.app, closed };
+}
+// every notice of one application (a group closed at once)
+function dismissGroup(N, app) {
+  const keep = N.list.filter(n => (n.app || null) !== (app || null)), gone = N.list.length - keep.length;
+  N.list.splice(0, N.list.length, ...keep);
+  return gone;
+}
+// The centre's groups: by application, in the order their newest notice came
+// (newest first); each newest first, its highest urgency.
+function groupNotices(list) {
+  const groups = [];
+  for (const n of list) {
+    const key = n.app || null;
+    let g = groups.find(x => x.app === key);
+    if (!g) groups.push(g = { app: key, entries: [], urgency: 'low' });
+    g.entries.push(n);
+    if (URGENCIES.indexOf(n.urgency) > URGENCIES.indexOf(g.urgency)) g.urgency = n.urgency;
+  }
+  return groups;
+}
+
+function noticeErrors(N) {
+  const e = [], seen = new Set();
+  if (N.list.length > MAX_NOTICES) e.push(`${N.list.length} notices kept (at most ${MAX_NOTICES})`);
+  let prev = Infinity;
+  for (const n of N.list) {
+    if (seen.has(n.id)) e.push(`notice ${n.id} twice`);
+    seen.add(n.id);
+    if (!(n.id < prev)) e.push(`notice ${n.id} out of order`);
+    prev = n.id;
+    if (!n.title) e.push(`notice ${n.id} has no title`);
+    if (n.id > N.seq) e.push(`notice ${n.id} beyond the sequence`);
+    if (!URGENCIES.includes(n.urgency)) e.push(`notice ${n.id}: urgency ${n.urgency}`);
+    const keys = (n.actions || []).map(a => a.key);
+    if (keys.some(k => !k) || new Set(keys).size !== keys.length) e.push(`notice ${n.id}: actions ${keys.join()}`);
+  }
+  return e;
+}
+return { MAX_NOTICES, createNotices, URGENCIES, RULES, PREVIEW, pairActions, addNotice, dismissNotice, clearNotices, noticeById, toastShows, ruleOf, admit, toastable, invokeAction, dismissGroup, groupNotices, noticeErrors };
+})();
+
 /* ===== render/bar.js ===== */
 __m['render/bar.js'] = (() => {
 // The Bar: its reveal on hover (BAR-03A), its envelope of module panels
@@ -3061,7 +3196,8 @@ const { moduleEntity } = __m['tx/tx.js'];
 const { icon } = __m['icons.js'];
 const { blockContributor } = __m['topology/profile.js'];
 const { getLang } = __m['render/i18n.js'];
-const { appIcon, appColor } = __m['render/seed.js'];
+const { appIcon, appColor, appName } = __m['render/seed.js'];
+const { groupNotices, PREVIEW } = __m['notify/notify.js'];
 
 // the modules that open a panel in the envelope, and the panel's name
 const ENVELOPE_TABS = [
@@ -3109,12 +3245,22 @@ function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
     body = sw('wifi', st.wifi ? `Wi-Fi · ${st.wifi}` : 'Wi-Fi', !!st.wifi, icon('wifi')) + sw('bt', 'Bluetooth', st.bt, icon('bluetooth'))
       + `<div class="vol">${icon('volume')}<span class="lbl">Volume</span>${ib('voldown', 'Baisser le volume', icon('minus'))}<span class="val" aria-live="polite">${st.volume} %</span>${ib('volup', 'Monter le volume', icon('plus'))}</div>`;
   } else {
-    // the notification centre: « Ne pas déranger », clear all, the list (newest first)
-    const list = notices?.list || [], loc = getLang() === 'en' ? 'en-GB' : 'fr-FR';
+    // the notification centre (8p, the shell's N15): « Ne pas déranger »,
+    // clear all, then the groups by application; a folded group previews its
+    // newest three, an unfolded one lists all with their actions
+    const list = notices?.list || [], loc = getLang() === 'en' ? 'en-GB' : 'fr-FR', open = new Set(env.state?.open || []);
+    const entry = (n, acts) => `<li class="nn${n.urgency === 'critical' ? ' crit' : ''}">${noticeMark(n)}<span class="tx" id="${id('n' + n.id)}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}`
+      + (acts && n.actions.length ? `<span class="nacts">${n.actions.map(a => `<button type="button" class="eb na" data-entity="${id('a' + n.id + '.' + a.key)}" data-nact="${n.id}:${a.key}" tabindex="-1">${esc(a.label)}</button>`).join('')}</span>` : '')
+      + `</span><time>${new Date(n.at).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</time>`
+      + `<button type="button" class="eb ib" data-entity="${id('del' + n.id)}" data-action="notifs.del.${n.id}" tabindex="-1" aria-label="Effacer la notification" aria-describedby="${id('n' + n.id)}">${icon('x')}</button></li>`;
+    const group = g => {
+      const key = g.app || '_', unfolded = open.has(key), name = g.app ? appName(g.app) : 'Système', shown = unfolded ? g.entries : g.entries.slice(0, PREVIEW);
+      return `<li class="ngroup${unfolded ? ' open' : ''}"><div class="ghead"><button type="button" class="eb gt" data-entity="${id('group.' + key)}" data-action="notifs.group.${key}" aria-expanded="${unfolded}" tabindex="-1">${unfolded ? icon('chevron-down') : icon('chevron-right')}<span>${name}</span><span class="gc">${g.entries.length}</span></button>`
+        + `<button type="button" class="eb ib" data-entity="${id('gclose.' + key)}" data-action="notifs.gclose.${key}" tabindex="-1" aria-label="Effacer les notifications de ${name}">${icon('trash')}</button></div>`
+        + `<ul class="nlist" aria-label="${name}">${shown.map(n => entry(n, unfolded)).join('')}</ul>${!unfolded && g.entries.length > PREVIEW ? `<p class="more">+${g.entries.length - PREVIEW}</p>` : ''}</li>`;
+    };
     body = `<button type="button" class="eb sw" role="switch" aria-checked="${!!prefs.dnd}" data-entity="${id('dnd')}" data-action="notifs.dnd" tabindex="-1">${prefs.dnd ? icon('bell-off') : icon('bell')}<span>Ne pas déranger</span><i aria-hidden="true"></i></button>`
-      + (list.length ? btn(id('clear'), 'Tout effacer', icon('trash'), 'data-action="notifs.clear"') + `<ul class="nlist" aria-label="Notifications">${list.map(n =>
-        `<li class="nn">${noticeMark(n)}<span class="tx" id="${id('n' + n.id)}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}</span><time>${new Date(n.at).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</time>`
-        + `<button type="button" class="eb ib" data-entity="${id('del' + n.id)}" data-action="notifs.del.${n.id}" tabindex="-1" aria-label="Effacer la notification" aria-describedby="${id('n' + n.id)}">${icon('x')}</button></li>`).join('')}</ul>`
+      + (list.length ? btn(id('clear'), 'Tout effacer', icon('trash'), 'data-action="notifs.clear"') + `<ul class="ngroups" aria-label="Notifications">${groupNotices(list).map(group).join('')}</ul>`
         : `<p class="empty">Aucune notification</p>`);
   }
   return `<div class="epanel" id="${env.id}.panel">${body}</div>`;
@@ -3153,8 +3299,10 @@ function railContributors({ len, d, envelope, toast }) {
 }
 
 // A toast's face: the app's mark (or the notice's icon), its title and body.
-function toastHTML(n) {
-  return `${noticeMark(n)}<span class="tx"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}</span>`;
+function toastHTML(n, tid = 'toast') {
+  // its actions too (P5, the shell's toast card)
+  const acts = (n.actions || []).length ? `<span class="nacts">${n.actions.map(a => `<button type="button" class="eb na" data-entity="${tid}.a${n.id}.${a.key}" data-nact="${n.id}:${a.key}" tabindex="-1">${esc(a.label)}</button>`).join('')}</span>` : '';
+  return `${noticeMark(n)}<span class="tx"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}${acts}</span>`;
 }
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const noticeMark = n => `<span class="ti-app" aria-hidden="true" style="--app:${n.app ? appColor(n.app) : 'var(--primary)'}">${(n.icon && NOTICE_ICONS[n.icon]?.()) || (n.app ? appIcon(n.app) : icon('bell'))}</span>`;
@@ -3991,7 +4139,7 @@ const WAITS = {
   network: 'la liste des réseaux simulés et leur connexion.',
   bluetooth: 'les appareils simulés et leur appairage.',
   audio: 'les sorties et entrées audio simulées.',
-  notifications: 'les règles par application.',
+  notifications: 'le vrai service : le shell reçoit org.freedesktop.Notifications ; ici, le labo simule ses notifications.',
 };
 
 let P = 'set', uid = 0;
@@ -4044,7 +4192,10 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
     body = row('Ne pas déranger', sw('dnd', prefs.dnd), 'Les notifications restent dans le centre, sans toast.')
       + row('Afficher les toasts', sw('toasts', prefs.toasts, 'pref', prefs.dnd))
       + row('Durée d’un toast', rng('toastMs', prefs.toastMs, 2000, 10000, 200, ' ms', 'pref', prefs.dnd || !prefs.toasts), 'Le pointeur posé dessus le retient.')
-      + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifytest" data-notifytest>Envoyer une notification d’essai</button></div>`
+      + row('Les alertes critiques passent', sw('critThroughDnd', prefs.critThroughDnd, 'pref', !prefs.dnd), 'Une alerte critique montre son toast malgré « Ne pas déranger ».')
+      + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifytest" data-notifytest>Envoyer une notification d’essai</button><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifycrit" data-notifytest="critical">Envoyer une alerte critique</button></div>`
+      + `<h3 class="grp">Par application</h3><p class="note">Silencieuse : pas de toast, gardée dans le centre. Coupée : pas gardée du tout.</p>`
+      + catalogApps().map(a => row(appName(a), seg(`nr-${a}`, (prefs.notifRules || {})[a] || 'show', [['show', 'Afficher'], ['silent', 'Silencieuse'], ['off', 'Coupée']], 'nrule'))).join('')
       + building(page);
   } else if (page === 'lang') {
     body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
@@ -4362,7 +4513,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       project(n, t);
       n.setAttribute('aria-hidden', 'true');
       const N = notices(), notice = N && N.list.find(x => x.id === t.notice);
-      if (notice && n.dataset.nid !== String(notice.id) + getLang()) { n.dataset.nid = String(notice.id) + getLang(); n.innerHTML = tr(toastHTML(notice)); }
+      if (notice && n.dataset.nid !== String(notice.id) + getLang()) { n.dataset.nid = String(notice.id) + getLang(); n.innerHTML = tr(toastHTML(notice, t.id)); }
     }
     // a panel out of the Deck (DECK-PANEL-01): the Réglages, a dialog
     const panels = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'panel');
@@ -4984,51 +5135,6 @@ function resizeFloat(f, edges, dx, dy, { minW = 200, minH = 140 } = {}) {
 return { borderAt, edgeCursor, resizeFloat };
 })();
 
-/* ===== notify/notify.js ===== */
-__m['notify/notify.js'] = (() => {
-// The notifications: one list, newest first, kept by the notification
-// centre (the Bar's Notifications panel); a toast is how a new one shows, for
-// a while, unless « Ne pas déranger » is on. Pure.
-
-const MAX_NOTICES = 50;
-const createNotices = () => ({ list: [], seq: 0 });
-
-// A notice: { id, app (an app id or null), title, body, icon (a Tabler name or
-// null: the app's), at (ms) }. The oldest go past MAX_NOTICES.
-function addNotice(N, { app = null, title, body = '', icon = null, at = Date.now() }) {
-  const n = { id: ++N.seq, app, title: String(title), body: String(body), icon, at };
-  N.list.unshift(n);
-  if (N.list.length > MAX_NOTICES) N.list.length = MAX_NOTICES;
-  return n;
-}
-function dismissNotice(N, id) {
-  const i = N.list.findIndex(n => n.id === id);
-  if (i < 0) return false;
-  N.list.splice(i, 1);
-  return true;
-}
-const clearNotices = N => { N.list.length = 0; };
-const noticeById = (N, id) => N.list.find(n => n.id === id) || null;
-// a new notice shows as a toast unless « Ne pas déranger » or the toasts are off
-const toastShows = ({ dnd, toasts }) => !dnd && toasts !== false;
-
-function noticeErrors(N) {
-  const e = [], seen = new Set();
-  if (N.list.length > MAX_NOTICES) e.push(`${N.list.length} notices kept (at most ${MAX_NOTICES})`);
-  let prev = Infinity;
-  for (const n of N.list) {
-    if (seen.has(n.id)) e.push(`notice ${n.id} twice`);
-    seen.add(n.id);
-    if (!(n.id < prev)) e.push(`notice ${n.id} out of order`);
-    prev = n.id;
-    if (!n.title) e.push(`notice ${n.id} has no title`);
-    if (n.id > N.seq) e.push(`notice ${n.id} beyond the sequence`);
-  }
-  return e;
-}
-return { MAX_NOTICES, createNotices, addNotice, dismissNotice, clearNotices, noticeById, toastShows, noticeErrors };
-})();
-
 /* ===== render/main.js ===== */
 __m['render/main.js'] = (() => {
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
@@ -5050,7 +5156,7 @@ const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
 const { DECK } = __m['render/deck-layout.js'];
 const { setLang, getLang, tr } = __m['render/i18n.js'];
-const { createNotices, addNotice, dismissNotice, clearNotices, toastShows, noticeErrors } = __m['notify/notify.js'];
+const { createNotices, addNotice, dismissNotice, clearNotices, noticeErrors, admit, toastable, invokeAction, dismissGroup, noticeById } = __m['notify/notify.js'];
 
 // the lab remembers its language, as it remembers its layout
 const SAVED_LANG = (() => { try { return localStorage.getItem('decklabv3.lang') === 'en' ? 'en' : 'fr'; } catch (e) { return 'fr'; } })();
@@ -5116,6 +5222,9 @@ const prefs = {
   resizeOnBorder: true,
   // notifications: « Ne pas déranger » silences the toasts, never the centre
   dnd: false, toasts: true, toastMs: 4200,
+  // 8p, the shell's: a rule per application (show, silent, off; none is
+  // show), and a critical passes « Ne pas déranger » unless this is off
+  notifRules: {}, critThroughDnd: true,
   // a launch's retile: the windows already there slide to their new tiles,
   // in place before the card lands (Q-09 A); 0 is a jump
   retileMs: 140,
@@ -5180,7 +5289,15 @@ function repaintPanels() {
     if (had && document.querySelector(`#holder [data-entity="${CSS.escape(had)}"]`)) focusEntity(had);
   }
 }
-function setPref(k, val) { prefs[k] = val; applyPrefs(); if (k === 'resizeOnBorder') syncCtl(); if (k === 'dnd' || k === 'toasts') { if (!toastShows(prefs)) dropToasts(); syncNotifs(); } }
+function setPref(k, val) {
+  prefs[k] = val; applyPrefs();
+  if (k === 'resizeOnBorder') syncCtl();
+  // a toast that may no longer show leaves (a critical may stay through « Ne pas déranger »)
+  if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') {
+    for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast') { const n = noticeById(notices, t.notice); if (!n || !toastable(prefs, n)) dropToast(t.output); }
+    syncNotifs();
+  }
+}
 // the language is semantics: every surface is re-rendered and re-measured
 function applyLang(value) {
   const l = value === 'en' ? 'en' : 'fr';
@@ -5293,9 +5410,12 @@ const frName = app => APPS.find(a => a[0] === app)?.[1] || app;
 const toastTimers = {};
 let liveTimer = 0;
 function notify(n, { toast = true, out = kbOut } = {}) {
+  // the application's rule first: off keeps nothing, silent keeps no toast
+  const how = admit(prefs, { app: n.app ?? null, urgency: n.urgency || 'normal' });
+  if (!how.keep) return null;
   const notice = addNotice(notices, n);
   syncNotifs();
-  if (toast && toastShows(prefs)) {
+  if (toast && how.toast) {
     showToast(out, notice);
     // one live region says it; the toast's face is not read twice
     // said once, then emptied (the region is no place to keep text)
@@ -5454,6 +5574,8 @@ document.getElementById('holder').addEventListener('click', ev => {
   }
 });
 function onClick(n) {
+  // a notification's action, in the centre or on a toast (P3, P5)
+  if (n.dataset.nact) { noticeAction(n); return; }
   const as = n.closest('.appstack');
   if (as) { appstackAct(as.dataset.entity, n); return; }
   const e = store.scene.entities[n.dataset.entity];
@@ -6108,7 +6230,7 @@ function envelopeAct(envId, n) {
   const env = store.scene.entities[envId], v = viewOf(env.output);
   const [group, what, arg] = (n.dataset.action || '').split('.');
   if (group === 'session') { sessionAct(what); return; }
-  if (group === 'notifs') { centreAct(envId, what, +arg); return; }
+  if (group === 'notifs') { centreAct(envId, what, arg); return; }
   if (group === 'ws') {
     const out = store.scene.outputs[env.output];
     apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: +what } } }]);
@@ -6132,11 +6254,21 @@ function openCentre(out) {
   else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null, returnTo: moduleEntity(store.scene, env.output, 'notifs')?.id } }]);
   return `env.${out}`;
 }
-function centreAct(envId, what, id) {
+function centreAct(envId, what, arg) {
+  const id = +arg;
   const ids = () => [...document.querySelectorAll(`#holder [data-entity^="${CSS.escape(envId)}.del"]`)].map(n => n.dataset.entity);
   let back = `${envId}.${what}`;
   if (what === 'dnd') setPref('dnd', !prefs.dnd);
   else if (what === 'clear') { clearNotices(notices); syncNotifs(); back = `${envId}.dnd`; }
+  // a group (P4): unfolded or folded (its shape changes: measured again), or
+  // closed at once
+  else if (what === 'group' || what === 'gclose') {
+    const env = store.scene.entities[envId], key = arg === '_' ? null : arg, open = new Set(env?.state?.open || []);
+    if (what === 'group') { open.has(arg) ? open.delete(arg) : open.add(arg); back = `${envId}.group.${arg}`; }
+    else { dismissGroup(notices, key); open.delete(arg); syncNotifs(); back = `${envId}.dnd`; }
+    // drawn with its new state first, then measured (the shape follows the content)
+    if (env) { store.dispatch({ type: 'entity.set', id: envId, patch: { state: { ...env.state, open: [...open] } } }); viewOf(env.output).renderEnvelope(store.scene.entities[envId]); apply([{ type: 'entity.set', id: envId, patch: { size: null } }]); }
+  }
   else if (what === 'del') {
     const list = ids(), i = list.indexOf(`${envId}.del${id}`);
     dismissNotice(notices, id);
@@ -6147,6 +6279,23 @@ function centreAct(envId, what, id) {
   const env = store.scene.entities[envId];
   if (env) viewOf(env.output).renderEnvelope(env);
   focusEntity(back);
+}
+
+// An action invoked (P3): the notice closes unless it is resident. In the
+// lab, « open » brings its application (focused, or a new window); the other
+// keys only answer the application, which the lab does not run.
+function noticeAction(n) {
+  const [nid, key] = n.dataset.nact.split(':'), out = n.closest('.out')?.dataset.out || kbOut;
+  const r = invokeAction(notices, +nid, key);
+  if (!r) return;
+  if (key === 'open' && r.app) {
+    const ws = store.scene.outputs[out].ws.active, w = Object.values(wm.windows).find(x => x.app === r.app && x.ws === ws);
+    focusWindow(wm, w ? w.id : openWindow(wm, r.app, { ws }));
+    saveLayout();
+  }
+  syncNotifs();
+  const env = store.scene.entities[`env.${out}`];
+  if (env?.tab === 'notifs') { apply([{ type: 'entity.set', id: env.id, patch: { size: null } }]); focusEntity(`${env.id}.dnd`); }
 }
 
 // ---- the AppStack (8n): every app of the catalogue, as cards ----
@@ -6403,7 +6552,14 @@ function panelAct(n) {
     focusEntity(n.dataset.entity);
     return;
   }
-  if (n.dataset.notifytest !== undefined) { notify({ app: 'mail', title: 'Courrier', body: 'Une notification d’essai.' }); focusEntity(n.dataset.entity); return; }
+  if (n.dataset.notifytest !== undefined) {
+    notify(n.dataset.notifytest === 'critical'
+      ? { title: 'Batterie faible', body: 'Branchez le secteur.', icon: 'power', urgency: 'critical' }
+      : { app: 'mail', title: 'Courrier', body: 'Une notification d’essai.', actions: [['open', 'Ouvrir'], ['later', 'Plus tard']] });
+    focusEntity(n.dataset.entity); return;
+  }
+  // a rule for one application (P1)
+  if (n.dataset.nrule) { setPref('notifRules', { ...prefs.notifRules, [n.dataset.nrule.slice(3)]: n.dataset.value }); focusEntity(n.dataset.entity); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
   setting(p, n.dataset, val);
@@ -6752,7 +6908,8 @@ function notifErrors() {
   const e = noticeErrors(notices);
   for (const t of Object.values(store.scene.entities).filter(x => x.kind === 'toast')) {
     if (!notices.list.some(n => n.id === t.notice)) e.push(`${t.id}: its notice is gone`);
-    if (!toastShows(prefs)) e.push(`${t.id}: out under « Ne pas déranger »`);
+    const n = noticeById(notices, t.notice);
+    if (n && !toastable(prefs, n)) e.push(`${t.id}: a toast that may not show (rule, « Ne pas déranger »)`);
   }
   for (const m of Object.values(store.scene.entities).filter(x => (x.kind === 'module' || x.kind === 'deckmodule') && x.module === 'notifs'))
     if (m.state?.count !== notices.list.length) e.push(`${m.id}: count ${m.state?.count}, list ${notices.list.length}`);

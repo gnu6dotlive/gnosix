@@ -47,7 +47,7 @@ const WAITS = {
   network: 'la liste des réseaux simulés et leur connexion.',
   bluetooth: 'les appareils simulés et leur appairage.',
   audio: 'les sorties et entrées audio simulées.',
-  notifications: 'les règles par application.',
+  notifications: 'le vrai service : le shell reçoit org.freedesktop.Notifications ; ici, le labo simule ses notifications.',
 };
 
 let P = 'set', uid = 0;
@@ -100,7 +100,10 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = row('Ne pas déranger', sw('dnd', prefs.dnd), 'Les notifications restent dans le centre, sans toast.')
       + row('Afficher les toasts', sw('toasts', prefs.toasts, 'pref', prefs.dnd))
       + row('Durée d’un toast', rng('toastMs', prefs.toastMs, 2000, 10000, 200, ' ms', 'pref', prefs.dnd || !prefs.toasts), 'Le pointeur posé dessus le retient.')
-      + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifytest" data-notifytest>Envoyer une notification d’essai</button></div>`
+      + row('Les alertes critiques passent', sw('critThroughDnd', prefs.critThroughDnd, 'pref', !prefs.dnd), 'Une alerte critique montre son toast malgré « Ne pas déranger ».')
+      + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifytest" data-notifytest>Envoyer une notification d’essai</button><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifycrit" data-notifytest="critical">Envoyer une alerte critique</button></div>`
+      + `<h3 class="grp">Par application</h3><p class="note">Silencieuse : pas de toast, gardée dans le centre. Coupée : pas gardée du tout.</p>`
+      + catalogApps().map(a => row(appName(a), seg(`nr-${a}`, (prefs.notifRules || {})[a] || 'show', [['show', 'Afficher'], ['silent', 'Silencieuse'], ['off', 'Coupée']], 'nrule'))).join('')
       + building(page);
   } else if (page === 'lang') {
     body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')

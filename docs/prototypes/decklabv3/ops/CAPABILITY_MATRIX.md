@@ -33,7 +33,7 @@ production : c'est un contrat borné, exercé ici.
 | **CAP-17** | Redimensionnement au bord | ✅ | ✅ | non revendiqué | tests `tests/resize.test.js`<br>QA « redimensionnement »<br>`v3:src/gesture/resize.js:1` · `v3:src/render/main.js:696` | Bande de 5 px dedans, 6 px dans l'interstice ; Échap ou clic droit rendent la disposition. |
 | **CAP-18** | Options du wm et règles par application | ✅ | ✅ | non revendiqué | tests `tests/hyprconf.test.js`, `tests/wm-options.test.js`<br>QA « règles »<br>`v3:src/wm/hyprconf.js:1` | Une seule table ; les règles sont des données vérifiées ; la page écrit les lignes de hyprland.conf. |
 | **CAP-19** | Table des raccourcis et bloc signé | ✅ | ◐ | non revendiqué | tests `tests/controls.test.js`<br>QA « raccourcis »<br>`v3:src/controls/controls.js:1` | 55 actions sur 76 agissent dans le labo ; macros et commandes de la v2 absentes (DL-011). |
-| **CAP-20** | Notifications : centre, toast, Ne pas déranger | ✅ | ◐ | PROVEN | tests `tests/notify.test.js`<br>QA « notifications »<br>`v3:src/notify/notify.js:1` | Le shell est le service de notification de la session ; la v3 en simule le centre ; règles par application absentes (DL-012). |
+| **CAP-20** | Notifications : centre, toast, Ne pas déranger, règles par application | ◐ | ✅ | PROVEN | tests `tests/notify.test.js`, `tests/notify-rules.test.js`<br>QA « notifications », « tranche 8p »<br>`v3:src/notify/notify.js:1` · `v3:src/render/bar.js:60` | Le shell est le service de notification de la session ; la v3 en simule le centre (8h) et, depuis 8p, les règles du shell : une par application (Afficher, Silencieuse, Coupée), la critique qui passe « Ne pas déranger », les actions (sur le toast et dans le centre ; une résidente reste), le centre groupé par application (trois en aperçu, dépliable, fermable). La v2 n'a ni règles, ni actions, ni groupes. |
 | **CAP-21** | Deux sorties et traversées | ✅ | ✅ | PROVEN | tests `tests/tx.test.js`, `tests/wm.test.js`<br>QA « deux sorties »<br>`v3:src/render/seed.js:25` | Par sortie : Bar, Deck, surfaces, vols. Le défaut « une sortie » est DL-005. |
 | **CAP-22** | Français et anglais, entiers | ✅ | ✅ | PROVEN | QA « langue »<br>`v3:src/render/i18n.js:1` | Le texte français est la clé ; la QA balaie les 23 pages et les noms accessibles. |
 | **CAP-23** | Disposition retenue au rechargement | ✅ | ✅ | QUALIFIED | QA « mémoire »<br>`v3:src/render/main.js:34` | `localStorage`, import vérifié entier, cache resynchronisée. |
@@ -54,7 +54,7 @@ production : c'est un contrat borné, exercé ici.
 ## Les cinq écarts qui comptent
 
 1. **L'habillage de simulation** (`DL-005`) : le nombre de sorties est corrigé, le choix d'habillage reste ouvert.
-2. **AppStack** (`DL-010`) : recherche, catégories et modes de la v2 ne sont pas encore simulés.
+2. ~~**AppStack** (`DL-010`)~~ : fait en 8n.
 3. **Contrôles** (`DL-011`) : macros, commandes et recherche manquent encore.
-4. **Notifications** (`DL-012`) : règles par application, actions et groupement restent à faire.
+4. ~~**Notifications** (`DL-012`)~~ : fait en 8p, d'après le shell.
 5. **La revue visuelle automatisée** (`DL-018`) : pas de comparaison d'images ni d'instantané d'arbre d'accessibilité.

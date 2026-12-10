@@ -17,7 +17,7 @@ import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
 import { DECK } from './deck-layout.js';
 import { setLang, getLang, tr } from './i18n.js';
-import { createNotices, addNotice, dismissNotice, clearNotices, toastShows, noticeErrors } from '../notify/notify.js';
+import { createNotices, addNotice, dismissNotice, clearNotices, noticeErrors, admit, toastable, invokeAction, dismissGroup, noticeById } from '../notify/notify.js';
 
 // the lab remembers its language, as it remembers its layout
 const SAVED_LANG = (() => { try { return localStorage.getItem('decklabv3.lang') === 'en' ? 'en' : 'fr'; } catch (e) { return 'fr'; } })();
@@ -83,6 +83,9 @@ const prefs = {
   resizeOnBorder: true,
   // notifications: « Ne pas déranger » silences the toasts, never the centre
   dnd: false, toasts: true, toastMs: 4200,
+  // 8p, the shell's: a rule per application (show, silent, off; none is
+  // show), and a critical passes « Ne pas déranger » unless this is off
+  notifRules: {}, critThroughDnd: true,
   // a launch's retile: the windows already there slide to their new tiles,
   // in place before the card lands (Q-09 A); 0 is a jump
   retileMs: 140,
@@ -147,7 +150,15 @@ function repaintPanels() {
     if (had && document.querySelector(`#holder [data-entity="${CSS.escape(had)}"]`)) focusEntity(had);
   }
 }
-function setPref(k, val) { prefs[k] = val; applyPrefs(); if (k === 'resizeOnBorder') syncCtl(); if (k === 'dnd' || k === 'toasts') { if (!toastShows(prefs)) dropToasts(); syncNotifs(); } }
+function setPref(k, val) {
+  prefs[k] = val; applyPrefs();
+  if (k === 'resizeOnBorder') syncCtl();
+  // a toast that may no longer show leaves (a critical may stay through « Ne pas déranger »)
+  if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') {
+    for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast') { const n = noticeById(notices, t.notice); if (!n || !toastable(prefs, n)) dropToast(t.output); }
+    syncNotifs();
+  }
+}
 // the language is semantics: every surface is re-rendered and re-measured
 function applyLang(value) {
   const l = value === 'en' ? 'en' : 'fr';
@@ -260,9 +271,12 @@ const frName = app => APPS.find(a => a[0] === app)?.[1] || app;
 const toastTimers = {};
 let liveTimer = 0;
 function notify(n, { toast = true, out = kbOut } = {}) {
+  // the application's rule first: off keeps nothing, silent keeps no toast
+  const how = admit(prefs, { app: n.app ?? null, urgency: n.urgency || 'normal' });
+  if (!how.keep) return null;
   const notice = addNotice(notices, n);
   syncNotifs();
-  if (toast && toastShows(prefs)) {
+  if (toast && how.toast) {
     showToast(out, notice);
     // one live region says it; the toast's face is not read twice
     // said once, then emptied (the region is no place to keep text)
@@ -421,6 +435,8 @@ document.getElementById('holder').addEventListener('click', ev => {
   }
 });
 function onClick(n) {
+  // a notification's action, in the centre or on a toast (P3, P5)
+  if (n.dataset.nact) { noticeAction(n); return; }
   const as = n.closest('.appstack');
   if (as) { appstackAct(as.dataset.entity, n); return; }
   const e = store.scene.entities[n.dataset.entity];
@@ -1075,7 +1091,7 @@ function envelopeAct(envId, n) {
   const env = store.scene.entities[envId], v = viewOf(env.output);
   const [group, what, arg] = (n.dataset.action || '').split('.');
   if (group === 'session') { sessionAct(what); return; }
-  if (group === 'notifs') { centreAct(envId, what, +arg); return; }
+  if (group === 'notifs') { centreAct(envId, what, arg); return; }
   if (group === 'ws') {
     const out = store.scene.outputs[env.output];
     apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: +what } } }]);
@@ -1099,11 +1115,21 @@ function openCentre(out) {
   else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null, returnTo: moduleEntity(store.scene, env.output, 'notifs')?.id } }]);
   return `env.${out}`;
 }
-function centreAct(envId, what, id) {
+function centreAct(envId, what, arg) {
+  const id = +arg;
   const ids = () => [...document.querySelectorAll(`#holder [data-entity^="${CSS.escape(envId)}.del"]`)].map(n => n.dataset.entity);
   let back = `${envId}.${what}`;
   if (what === 'dnd') setPref('dnd', !prefs.dnd);
   else if (what === 'clear') { clearNotices(notices); syncNotifs(); back = `${envId}.dnd`; }
+  // a group (P4): unfolded or folded (its shape changes: measured again), or
+  // closed at once
+  else if (what === 'group' || what === 'gclose') {
+    const env = store.scene.entities[envId], key = arg === '_' ? null : arg, open = new Set(env?.state?.open || []);
+    if (what === 'group') { open.has(arg) ? open.delete(arg) : open.add(arg); back = `${envId}.group.${arg}`; }
+    else { dismissGroup(notices, key); open.delete(arg); syncNotifs(); back = `${envId}.dnd`; }
+    // drawn with its new state first, then measured (the shape follows the content)
+    if (env) { store.dispatch({ type: 'entity.set', id: envId, patch: { state: { ...env.state, open: [...open] } } }); viewOf(env.output).renderEnvelope(store.scene.entities[envId]); apply([{ type: 'entity.set', id: envId, patch: { size: null } }]); }
+  }
   else if (what === 'del') {
     const list = ids(), i = list.indexOf(`${envId}.del${id}`);
     dismissNotice(notices, id);
@@ -1114,6 +1140,23 @@ function centreAct(envId, what, id) {
   const env = store.scene.entities[envId];
   if (env) viewOf(env.output).renderEnvelope(env);
   focusEntity(back);
+}
+
+// An action invoked (P3): the notice closes unless it is resident. In the
+// lab, « open » brings its application (focused, or a new window); the other
+// keys only answer the application, which the lab does not run.
+function noticeAction(n) {
+  const [nid, key] = n.dataset.nact.split(':'), out = n.closest('.out')?.dataset.out || kbOut;
+  const r = invokeAction(notices, +nid, key);
+  if (!r) return;
+  if (key === 'open' && r.app) {
+    const ws = store.scene.outputs[out].ws.active, w = Object.values(wm.windows).find(x => x.app === r.app && x.ws === ws);
+    focusWindow(wm, w ? w.id : openWindow(wm, r.app, { ws }));
+    saveLayout();
+  }
+  syncNotifs();
+  const env = store.scene.entities[`env.${out}`];
+  if (env?.tab === 'notifs') { apply([{ type: 'entity.set', id: env.id, patch: { size: null } }]); focusEntity(`${env.id}.dnd`); }
 }
 
 // ---- the AppStack (8n): every app of the catalogue, as cards ----
@@ -1370,7 +1413,14 @@ function panelAct(n) {
     focusEntity(n.dataset.entity);
     return;
   }
-  if (n.dataset.notifytest !== undefined) { notify({ app: 'mail', title: 'Courrier', body: 'Une notification d’essai.' }); focusEntity(n.dataset.entity); return; }
+  if (n.dataset.notifytest !== undefined) {
+    notify(n.dataset.notifytest === 'critical'
+      ? { title: 'Batterie faible', body: 'Branchez le secteur.', icon: 'power', urgency: 'critical' }
+      : { app: 'mail', title: 'Courrier', body: 'Une notification d’essai.', actions: [['open', 'Ouvrir'], ['later', 'Plus tard']] });
+    focusEntity(n.dataset.entity); return;
+  }
+  // a rule for one application (P1)
+  if (n.dataset.nrule) { setPref('notifRules', { ...prefs.notifRules, [n.dataset.nrule.slice(3)]: n.dataset.value }); focusEntity(n.dataset.entity); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
   setting(p, n.dataset, val);
@@ -1719,7 +1769,8 @@ function notifErrors() {
   const e = noticeErrors(notices);
   for (const t of Object.values(store.scene.entities).filter(x => x.kind === 'toast')) {
     if (!notices.list.some(n => n.id === t.notice)) e.push(`${t.id}: its notice is gone`);
-    if (!toastShows(prefs)) e.push(`${t.id}: out under « Ne pas déranger »`);
+    const n = noticeById(notices, t.notice);
+    if (n && !toastable(prefs, n)) e.push(`${t.id}: a toast that may not show (rule, « Ne pas déranger »)`);
   }
   for (const m of Object.values(store.scene.entities).filter(x => (x.kind === 'module' || x.kind === 'deckmodule') && x.module === 'notifs'))
     if (m.state?.count !== notices.list.length) e.push(`${m.id}: count ${m.state?.count}, list ${notices.list.length}`);

@@ -261,19 +261,20 @@
     "type": "manque",
     "found_by": "audit",
     "versions": {
-      "v2": "observed",
-      "v3": "absent"
+      "v2": "absent",
+      "v3": "qualified"
     },
     "reproduction": "Le centre de la v3 n'a que « Ne pas déranger », « Tout effacer » et une liste ; la v2 et le shell ont des règles par application.",
     "cause": "qualified",
     "refs": [
       "v3:src/notify/notify.js:1",
-      "v3:src/render/bar.js:55"
+      "v3:src/render/bar.js:60",
+      "v2:src/i18n.js:150"
     ],
     "cause_text": "`notify.js` gère une liste unique ; les préférences par application et les actions dans une notification ne sont pas modélisées.",
     "acceptance": "Règles par application (afficher, silencieux, toast), actions et groupement ; le shell reste la référence (STATUS : service `org.freedesktop.Notifications`).",
     "tranche": "8p",
-    "status": "open",
+    "status": "done",
     "github": 56
   },
   {

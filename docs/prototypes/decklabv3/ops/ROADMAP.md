@@ -227,6 +227,8 @@ produire une ligne Hyprland invalide.
 
 **Décidé (2026-12-10).** Q-11 A — deuxième.
 
+**Fait (2026-12-10).** P1–P9 tenus et prouvés par la QA « tranche 8p » ; `DL-012` done. La v2 n'avait pas ces règles : DL-012 est corrigé (v2 ABSENT).
+
 **Objectif.** Rapprocher le centre de la v3 du service du shell : règles par application, actions,
 groupement.
 
@@ -234,6 +236,25 @@ groupement.
 
 **Critères d'acceptation.** Une règle par application (afficher, silencieux, toast) ; des actions dans
 une notification ; le groupement ; la QA couvre le centre et le toast.
+
+**La référence est le shell, pas la v2** (OBSERVÉ 2026-12-10). La v2 n'a que la liste, « Ne pas
+déranger », « Tout effacer » et la suppression ; sa page dit « Attend : les règles par application »
+(`v2:src/i18n.js:150`). La v3 a déjà tout cela depuis 8h. Le shell : `crates/gnos-notifications`
+(`prefs.rs`, `store.rs`, `model.rs`) et `crates/gnos-ux-gpui/src/notification_centre.rs`.
+
+**Parité à tenir (P1–P9).**
+
+| | Invariant | Source |
+|---|---|---|
+| P1 | Une règle par application : **Afficher** (défaut, et pour une app sans règle), **Silencieuse** (pas de toast, gardée dans le centre), **Coupée** (pas gardée du tout). | `prefs.rs` `AppRule` |
+| P2 | L'urgence (basse, normale, critique) ; une critique passe « Ne pas déranger » si « Les alertes critiques passent » est actif (défaut : actif). Une règle autre qu'Afficher n'a jamais de toast, même critique. | `prefs.rs` `toast_through` |
+| P3 | Des actions dans une notification (clé, libellé ; clé vide ou répétée ignorée). Les invoquer ferme la notification, sauf si elle est résidente. | `model.rs` `pair_actions`, `store.rs` N06 |
+| P4 | Le centre est groupé par application, dans l'ordre de première apparition des plus récentes. Un groupe replié montre ses trois plus récentes ; déplié, toutes avec leurs actions. Un groupe se ferme d'un coup. | `notification_centre.rs` N15, N16 |
+| P5 | Les actions sont aussi sur le toast. | `notification_toasts.rs` |
+| P6 | Ce que 8h a fixé reste : le centre est l'onglet Notifications de la Bar ; un toast est une entité de la forme, tenu sous le pointeur ; « Ne pas déranger », « Afficher les toasts », « Durée d'un toast » ; la suppression d'une notification ; le compte sur la cloche. | 8h |
+| P7 | Déplier un groupe change la forme : c'est une remesure ; le reste (compte, règle) est une peinture. | N12 de 8n |
+| P8 | Le labo ne revendique pas le service : la page dit que le shell reçoit `org.freedesktop.Notifications` et que le labo simule. | risque ci-dessous |
+| P9 | Tout est en français et en anglais ; les cibles et les noms accessibles suivent (`aria-expanded` sur un groupe). | 8b, 8r |
 
 **Risques.** Le shell est le service réel (`org.freedesktop.Notifications`) ; le labo ne doit pas
 revendiquer plus que sa simulation.
