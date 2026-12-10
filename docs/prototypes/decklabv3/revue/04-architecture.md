@@ -230,3 +230,13 @@ Reste ouvert : la bordure de la fenêtre active transparaît légèrement à tra
 - **Ranger est un paint.** Le nombre et la carte du dessus sont l'état de l'entité cache. Aucune révision de topologie n'a lieu, ce que la QA vérifie.
 - **Le contrat des contributeurs.** Un coin de bloc doit avoir un rayon au moins égal au rayon d'arrondi plus un pas d'échantillon. Le test le vérifie sur 24 positions de bloc.
 
+## Tranche 7b : la Bar au survol et son enveloppe
+
+- **Le dévoilement est une motion, pas une réservation.** Il entre dans la forme comme une bande sur le côté du rail, et la fenêtre de travail ne bouge pas. Une révision de topologie a lieu seulement quand le réglage change (Bar toujours affichée ou réservante).
+- **L'enveloppe part du coin du cadre** et le rejoint sans congé, comme dans la v2, que la critique 02 avait retenue. Elle est mesurée à son contenu : changer d'onglet est une transaction de topologie, basculer un commutateur est un paint.
+- **Ouverture.** Elle s'ouvre après un temps de survol (180 ms) ou au clic, selon le réglage. Le mode « un panneau par module » retire les onglets.
+- **Fermeture.** Elle se ferme quand le pointeur s'éloigne. Seul un focus **clavier** la retient : un focus laissé par un clic ne doit pas épingler la Bar.
+- **Clavier.** Tab dans la Bar cachée la révèle. Ouvrir au clavier met le focus sur le premier élément (schéma du bouton de menu). Échap rend le focus au module qui avait ouvert l'enveloppe.
+- **Les noms suivent le paint.** Le module d'état se renomme quand le Wi-Fi est coupé.
+- **Les icônes.** Une icône nommée par une variable n'était pas intégrée à l'assemblage, et manquait sans bruit (Bluetooth, session). Le build refuse désormais un appel `icon(` qui n'est pas littéral, et une icône inconnue est une erreur de page.
+

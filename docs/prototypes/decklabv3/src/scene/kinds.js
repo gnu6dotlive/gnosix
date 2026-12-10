@@ -12,7 +12,7 @@ export const KINDS = Object.freeze({
   card:     { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
   stash:    { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
   sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash'] },
-  envelope: { role: 'tablist',  region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] },
+  envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // holds a tablist and its tabpanel
   panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
   window:   { role: null,       region: 'windows',  minTarget: 0,  within: null },
 });

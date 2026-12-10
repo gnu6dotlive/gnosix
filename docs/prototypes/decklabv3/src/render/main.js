@@ -19,7 +19,23 @@ seed(store, wm);
 const holder = document.getElementById('holder');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = defaultContracts();
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches }));
+// the lab's settings (the Réglages page will edit them: tranche 7c)
+const prefs = {
+  barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
+  barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
+};
+const emit = intents => apply(intents);
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit }));
+// a setting that changes a reservation is a topology transaction on the bars
+function applyPrefs() {
+  for (const v of views) {
+    const id = `bar.${v.id}`, reserves = prefs.barReveal === 'always' || prefs.barRevealReserves;
+    if (store.scene.entities[id] && store.scene.entities[id].reserves !== reserves) store.dispatch({ type: 'entity.set', id, patch: { reserves } });
+  }
+  for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') views.find(v => v.id === e.output)?.renderEnvelope(e);
+  afterTopology();
+}
+function setPref(k, val) { prefs[k] = val; applyPrefs(); }
 const viewOf = out => views.find(v => v.id === out);
 
 // place the outputs as they are arranged, scaled to the stage
@@ -61,7 +77,7 @@ for (const v of views) { kb[v.id] = { region: null, index: 0 }; v.root.addEventL
 function focusEntity(id) {
   for (const n of document.querySelectorAll('#holder [data-entity]')) if (n.tabIndex === 0 && n.dataset.entity !== id) n.tabIndex = -1;
   const n = id && document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`);
-  if (n) { n.tabIndex = 0; n.focus(); }
+  if (n) { n.closest('[inert]')?.removeAttribute('inert'); n.tabIndex = 0; n.focus(); }
 }
 function apply(intents) { for (const i of intents) store.dispatch(i); afterTopology(); }
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
@@ -72,16 +88,19 @@ document.addEventListener('keydown', ev => {
   // may have moved it): its region and index come from the same model
   const cur = document.activeElement?.dataset?.entity;
   if (cur) {
-    const reg = regions(store.scene, v.id, { items: v.items() }).find(r => r.items.includes(cur));
+    const reg = regions(store.scene, v.id, { items: v.items(), axes: axesOf(v.id) }).find(r => r.items.includes(cur));
     if (reg) kb[v.id] = { ...kb[v.id], region: reg.region, index: reg.items.indexOf(cur) };
   }
   const k = ev.key === 'Tab' && ev.shiftKey ? 'Shift+Tab' : ev.key;
-  const r = a11yKey(store.scene, v.id, kb[v.id], k, { items: v.items() });
+  const r = a11yKey(store.scene, v.id, kb[v.id], k, { items: v.items(), axes: axesOf(v.id) });
   ev.preventDefault();
   kb[v.id] = r.state;
   apply(r.intents);
   focusEntity(r.focus);
 });
+
+// the envelope's arrows go every way (tabs in a row, panel items in a column)
+const axesOf = out => Object.fromEntries(Object.values(store.scene.entities).filter(e => e.output === out && e.kind === 'envelope').map(e => [e.id, 'both']));
 
 // clicks: a card opens its sheet (one per output), a menu item acts and closes it
 function openSheet(cardId) {
@@ -94,9 +113,32 @@ function openSheet(cardId) {
 document.getElementById('holder').addEventListener('click', ev => {
   const n = ev.target.closest('[data-entity]');
   if (!n) return;
+  // opened from the keyboard (a click with no pointer), a surface takes the
+  // focus on its first item (the menu-button pattern); from the mouse it does not
+  const before = new Set(Object.keys(store.scene.entities));
+  onClick(n);
+  if (ev.detail === 0) {
+    const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope'));
+    if (opened) {
+      const v = viewOf(opened.output), first = v.items()[opened.id]?.[0];
+      if (first) { kb[v.id] = { ...kb[v.id], region: 'surface', index: 0 }; focusEntity(first); }
+    }
+  }
+});
+function onClick(n) {
   const e = store.scene.entities[n.dataset.entity];
   if (e?.kind === 'card') { openSheet(e.id); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
+  // a Bar module opens the envelope on its tab (or switches it, or closes it)
+  if (e?.kind === 'module') {
+    const v = viewOf(e.output), env = store.scene.entities[`env.${e.output}`];
+    if (!env) apply([v.openEnvelope(e.module)]);
+    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null } }]);
+    else apply([{ type: 'entity.remove', id: env.id }]);
+    return;
+  }
+  const envId = n.closest('.envelope')?.dataset.entity;
+  if (envId) { envelopeAct(envId, n); return; }
   if (n.getAttribute('role') === 'menuitem') {
     const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
     const action = n.dataset.action;
@@ -104,7 +146,28 @@ document.getElementById('holder').addEventListener('click', ev => {
     act(back, action);
     if (back) focusEntity(back);
   }
-});
+}
+
+// the envelope: a tab switches the content (a remeasure: topology); a panel
+// control acts on the wm or repaints a module's state (paint)
+function envelopeAct(envId, n) {
+  const env = store.scene.entities[envId], v = viewOf(env.output);
+  if (n.dataset.tab) { if (n.dataset.tab !== env.tab) apply([{ type: 'entity.set', id: envId, patch: { tab: n.dataset.tab, size: null } }]); focusEntity(`${envId}.tab.${n.dataset.tab}`); return; }
+  const [group, what] = (n.dataset.action || '').split('.');
+  if (group === 'ws') {
+    const out = store.scene.outputs[env.output];
+    apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: +what } } }]);
+  } else if (group === 'status') {
+    const id = `mod.${env.output}.status`, st = { ...store.scene.entities[id].state };
+    if (what === 'wifi') st.wifi = st.wifi ? null : 'gnu6-lab';
+    if (what === 'bt') st.bt = !st.bt;
+    if (what === 'voldown') st.volume = Math.max(0, st.volume - 5);
+    if (what === 'volup') st.volume = Math.min(100, st.volume + 5);
+    store.dispatch({ type: 'entity.set', id, patch: { state: st } });
+  } else return;
+  v.renderEnvelope(store.scene.entities[envId]);
+  focusEntity(n.dataset.entity);
+}
 
 // ---- actions: the wm changes, the stash entity repaints, a contract flies ----
 const faceOfCard = (v, id) => { const n = v.nodes.get(id); return [`<div class="card fc" style="--app:${n.style.getPropertyValue('--app')}">${n.innerHTML}</div>`, n.offsetWidth, n.offsetHeight]; };
@@ -197,13 +260,14 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  openSheet, act,
+  openSheet, act, prefs, setPref,
+  barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };
 
 // build every view before the first measure: the clock's size must be known
 // at load, not discovered a second later
-afterTopology();
+applyPrefs();
 fit();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(loop);

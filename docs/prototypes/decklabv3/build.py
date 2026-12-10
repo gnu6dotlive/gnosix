@@ -89,7 +89,12 @@ def main() -> int:
             icons[cols[0]] = cols[3]
     named = set()
     for rel in order:
-        named |= set(re.findall(r"icon\('([a-z0-9-]+)'\)", "\n".join(mods[rel][0])))
+        text = "\n".join(mods[rel][0])
+        named |= set(re.findall(r"icon\('([a-z0-9-]+)'\)", text))
+        # a name passed through a variable would never be inlined
+        for call in re.findall(r"\bicon\(([^)]*)\)", text):
+            if rel != "icons.js" and not re.fullmatch(r"'[a-z0-9-]+'", call.strip()):
+                sys.exit(f"{rel}: icon({call}) — name icons literally, so the build can inline them")
     unknown = sorted(n for n in named if n not in icons)
     if unknown:
         sys.exit("unknown Tabler icons: " + ", ".join(unknown))

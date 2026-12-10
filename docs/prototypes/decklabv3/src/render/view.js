@@ -8,7 +8,8 @@ import { sideProfile, cardsContributor, blockContributor, regularityErrors, marg
 import { negotiate } from '../topology/negotiate.js';
 import { accessibleName, accessibleDescription } from '../a11y/a11y.js';
 import { icon } from '../icons.js';
-import { isHorizontal } from '../topology/rail.js';
+import { isHorizontal, toRail } from '../topology/rail.js';
+import { envelopeHTML, railContributors, ENVELOPE_PAD } from './bar.js';
 import { deckTargets, deckGeometry, cardAt } from './deck-layout.js';
 import { approach } from './ease.js';
 import { appColor, appName, appIcon, MODULE_ICONS } from './seed.js';
@@ -22,8 +23,8 @@ export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new'
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function createView(store, wm, outputId, host, { motion, overrides, reduced } = {}) {
-  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null, hidden: new Set(), rects: {} };
+export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {} } = {}) {
+  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'material');
@@ -111,10 +112,19 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       project(n, sh);
       n.setAttribute('aria-label', `Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`);
     }
+    // the Bar's envelope: its tabs and the current tab's panel
+    const envelopes = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'envelope');
+    for (const env of envelopes) {
+      let n = nodes.get(env.id);
+      if (!n) { n = el('div', 'envelope'); surfaces.append(n); nodes.set(env.id, n); }
+      project(n, env);
+      n.setAttribute('aria-label', 'Panneaux de la Bar');
+      if (n.dataset.tab !== env.tab || n.dataset.panels !== prefs.barPanels) renderEnvelope(env, n);
+    }
     for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
-    v.topo = { out, fr, R, F, cards, sheets, w, h, side: deckE?.edge || 'bottom' };
+    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, barE, w, h, side: deckE?.edge || 'bottom' };
     v.topoAt = store.topologyRevision;
     return v.topo;
   }
@@ -122,6 +132,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   // ---- every frame: motion (the hover wave) and the shape that follows it ----
   function frame(dt, reduced) {
     const T = topology();
+    // names and descriptions follow paint transactions too (a state changed)
+    if (v.paintAt !== store.revision) {
+      v.paintAt = store.revision;
+      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash')) project(n, e); }
+    }
     const ids = T.cards.map(c => c.id);
     const targets = deckTargets(ids.length, T.F.len, v.hover);
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
@@ -145,7 +160,19 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       blocks.push({ sh, a, b, top: box.top + pad, box });
     }
     const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
-    const pts = holePoints(T.R, SHAPE.holeRadius, prof ? { [T.side]: prof } : {});
+    // the Bar: revealed by a motion; its band and its envelope are the rail
+    // side of the one shape
+    const show = barFrame(T, dt, reduced);
+    const env = T.envelopes[0];
+    const d = T.fr.reservations.some(r => r.id === T.barE?.id) ? 0 : show * Math.max(0, T.t - (T.Frail.len ? T.fr.insets[T.rail] : 0));
+    const horizR = isHorizontal(T.rail);
+    const rc = railContributors({ len: T.Frail.len, d, envelope: env?.size && { along: horizR ? env.size.w : env.size.h, across: horizR ? env.size.h : env.size.w } });
+    let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
+    if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
+    const profiles = {};
+    if (prof) profiles[T.side] = prof;
+    if (railProf && T.rail !== T.side) profiles[T.rail] = railProf;
+    const pts = holePoints(T.R, SHAPE.holeRadius, profiles);
     v.profileMs.push(performance.now() - t0); if (v.profileMs.length > 120) v.profileMs.shift();
     const path = materialPath(T.w, T.h, pts);
     mat.setAttribute('d', path);
@@ -174,7 +201,13 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
     }
-    v.last = { geo, prof, blocks };
+    const envNode = env && nodes.get(env.id);
+    if (envNode && rc.box) {
+      const n = envNode;
+      const [x0, y0] = toScreen(T.Frail, rc.box.a, rc.box.top), [x1, y1] = toScreen(T.Frail, rc.box.b, rc.box.bottom);
+      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
+    } else if (envNode) envNode.style.visibility = 'hidden';
+    v.last = { geo, prof, blocks, railProf, railBox: rc.box, env };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -197,6 +230,57 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     v.flights.frame(performance.now());
   }
 
+  // The Bar's reveal (BAR-03A): shown while the pointer is on its edge or in
+  // it or in its envelope, while the keyboard is in it, or always; it hides
+  // barHideMs after the pointer leaves. Its panels open on a hover dwell.
+  function barFrame(T, dt, reduced) {
+    const now = performance.now(), env = T.envelopes[0], envNode = env && nodes.get(env.id);
+    // only a keyboard focus pins the Bar: a focus left by a click does not
+    const ae = document.activeElement, kbFocus = !!ae && ae.matches(':focus-visible');
+    const focusIn = kbFocus && (bar.contains(ae) || !!envNode?.contains(ae));
+    let near = false;
+    if (v.pointer) {
+      const [across] = toRail(T.rail, v.pointer.x, v.pointer.y, [T.w, T.h]);
+      near = across <= (v.barShow > 0.5 ? T.t : 4);
+      if (!near && envNode && envNode.style.visibility !== 'hidden') {
+        const r = envNode.getBoundingClientRect(), o = root.getBoundingClientRect(), k = o.width / T.w;
+        const x = (r.left - o.left) / k, y = (r.top - o.top) / k, pad = ENVELOPE_PAD + 4;
+        near = v.pointer.x >= x - pad && v.pointer.x <= x + r.width / k + pad && v.pointer.y >= y - pad && v.pointer.y <= y + r.height / k + pad;
+      }
+    }
+    let target;
+    if (prefs.barReveal === 'always') target = 1;
+    else if (near || focusIn || (env && prefs.barPanelOpen === 'click')) { v.leaveAt = null; target = 1; }
+    else { v.leaveAt ??= now; target = now - v.leaveAt < prefs.barHideMs ? Math.round(v.barShow) : 0; }
+    // a hover-opened envelope closes once the pointer has been away long enough
+    if (env && prefs.barPanelOpen === 'hover' && !near && !focusIn && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
+    // the dwell on a module opens its panel, or switches the envelope to it
+    if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
+      v.overActed = true;
+      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null } }] : []) : [openEnvelope(v.overModule)]);
+    }
+    v.barShow = approach(v.barShow, target, dt, 55, reduced);
+    if (Math.abs(v.barShow - target) < 1e-3) v.barShow = target;
+    const off = (1 - v.barShow) * T.t;
+    const tr = { left: `translateX(${-off}px)`, right: `translateX(${off}px)`, top: `translateY(${-off}px)`, bottom: `translateY(${off}px)` }[T.rail];
+    bar.style.transform = off > 0.01 ? tr : '';
+    bar.toggleAttribute('inert', v.barShow < 0.05 && !focusIn);
+    return v.barShow;
+  }
+  // the envelope comes out of the Bar; Escape gives the focus back to the
+  // module that opened it
+  const openEnvelope = tab => ({ type: 'entity.add', entity: { id: `env.${outputId}`, kind: 'envelope', output: outputId, attachedTo: `bar.${outputId}`, returnTo: `mod.${outputId}.${tab}`, tab, openedAt: store.revision } });
+  function renderEnvelope(env, n = nodes.get(env.id)) {
+    if (!n) return;
+    n.innerHTML = envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs });
+    n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
+  }
+  bar.addEventListener('pointerover', ev => {
+    const m = ev.target.closest('[data-module]')?.dataset.module;
+    if (m && m !== v.overModule) { v.overModule = m; v.overSince = performance.now(); v.overActed = false; }
+  });
+  bar.addEventListener('pointerleave', () => { v.overModule = null; });
+
   // measure a sheet's content once it is in the page, and negotiate its size
   // inside the safe region (columns, then scroll; never clipped)
   function measure() {
@@ -212,6 +296,18 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const g = negotiate(intrinsic, safe);
       out.push({ type: 'entity.set', id: sh.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode, columns: g.columns } });
     }
+    for (const env of T.envelopes) {
+      if (env.size) continue;
+      const n = nodes.get(env.id);
+      const prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
+      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      const horiz = isHorizontal(T.rail), hole = { w: T.R.x1 - T.R.x0, h: T.R.y1 - T.R.y0 };
+      const safe = { w: (horiz ? hole.w - 16 : hole.w * 0.5) - 2 * ENVELOPE_PAD, h: (horiz ? hole.h * 0.6 : hole.h - 16) - 2 * ENVELOPE_PAD };
+      const g = negotiate(intrinsic, safe, { mode: 'scroll' });
+      out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
+    }
     return out;
   }
   // a card's sheet holds its actions; the stash's sheet, its folded windows
@@ -226,6 +322,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   function items() {
     const m = {};
     for (const sh of topology().sheets) m[sh.id] = [...(nodes.get(sh.id)?.querySelectorAll('.mi') || [])].map(n => n.dataset.entity);
+    for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
     return m;
   }
   // rects in the output's space, for the flights: as drawn (scale included)
@@ -242,13 +339,14 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const T = v.topo; if (!T) return;
     const r = root.getBoundingClientRect(), k = r.width / T.w;
     const x = (ev.clientX - r.left) / k, y = (ev.clientY - r.top) / k;
+    v.pointer = { x, y };
     const [u, vv] = toSide(T.F, x, y);
     // over a card, or in the band just above the row (wider once hovering, so
     // the wave does not flicker at its top edge)
     const band = v.hover == null ? 100 : 150;
     v.hover = v.last && (cardAt(v.last.geo, u, vv) >= 0 || (vv >= -20 && vv < band)) ? u : null;
   });
-  root.addEventListener('pointerleave', () => { v.hover = null; });
+  root.addEventListener('pointerleave', () => { v.hover = null; v.pointer = null; });
 
   // live checks on what is on screen now
   function checks() {
@@ -271,8 +369,15 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const n = nodes.get(k.sh.id);
       if (n && k.sh.fit !== 'scroll' && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)) cut.push(`${k.sh.id}: contenu coupé (${n.scrollWidth}×${n.scrollHeight} dans ${n.clientWidth}×${n.clientHeight})`);
     }
+    if (v.last?.railProf) {
+      rows.push({ name: `${outputId}: contour régulier côté Bar`, errors: regularityErrors(v.last.railProf.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
+      if (v.last.railBox) cut.push(...containErrors(v.last.railProf.v, v.last.railBox));
+      const en = v.last.env && nodes.get(v.last.env.id);
+      if (en && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
+    }
+    for (const n of surfaces.querySelectorAll('.envelope [data-entity]')) if (n.offsetHeight && n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
     rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
   }
-  return Object.assign(v, { frame, topology, checks, measure, items, nodes });
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope });
 }

@@ -21,7 +21,8 @@ export function surfaceStack(scene, output) {
 }
 
 // The focusable items of each region of an output, and the axis its arrows use.
-export function regions(scene, output, { items = {} } = {}) {
+export function regions(scene, output, opts = {}) {
+  const items = opts.items || {};
   const out = scene.outputs[output];
   const ents = Object.values(scene.entities).filter(e => e.output === output);
   const bar = ents.find(e => e.kind === 'bar'), deck = ents.find(e => e.kind === 'deck');
@@ -33,7 +34,7 @@ export function regions(scene, output, { items = {} } = {}) {
     windows: items.windows || [],
   };
   const axis = {
-    surface: 'vertical',
+    surface: (top && opts.axes?.[top.id]) || 'vertical',
     bar: out && isHorizontal(out.rail) ? 'horizontal' : 'vertical',
     deck: deck && (deck.edge === 'left' || deck.edge === 'right') ? 'vertical' : 'horizontal',
     windows: 'both',
@@ -70,7 +71,7 @@ export function key(scene, output, state, k, opts = {}) {
     const top = surfaceStack(scene, output).at(-1);
     if (top) {
       // close the top surface, and give the focus back to what it came out of
-      const back = top.attachedTo;
+      const back = (top.returnTo && scene.entities[top.returnTo]) ? top.returnTo : top.attachedTo;
       const host = regs.find(r => r.items.includes(back));
       const after = host ? res(host.region, host.items.indexOf(back), [{ type: 'entity.remove', id: top.id }]) : { state: { region: null, index: 0, memory }, focus: null, intents: [{ type: 'entity.remove', id: top.id }] };
       after.focus = back || null;
@@ -91,7 +92,7 @@ export function key(scene, output, state, k, opts = {}) {
 export function accessibleName(e) {
   if (e.kind === 'module' && e.module === 'status' && e.state) {
     const s = e.state, parts = [];
-    if (s.wifi !== undefined) parts.push(s.wifi ? `Wi-Fi ${s.wifi}` : 'Wi-Fi coupé');
+    if ('wifi' in s) parts.push(s.wifi ? `Wi-Fi ${s.wifi}` : 'Wi-Fi coupé');
     if (s.bt !== undefined) parts.push(s.bt ? 'Bluetooth activé' : 'Bluetooth coupé');
     if (s.volume !== undefined) parts.push(s.muted ? 'son coupé' : `volume ${s.volume} %`);
     if (s.power) parts.push(s.power);

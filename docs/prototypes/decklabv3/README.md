@@ -22,6 +22,7 @@ a pure scene engine, with a renderer that only projects it.
 | `src/motion/motion.js` | motion contracts, hardened: duplicates refused, `held.window` and `held.card` distinct, the face as a continuous phase (a takeover keeps rect, rotation, face and turn, and lands flat), flights holding their entity and output ids, carried by translation, starting from the drawn rect. The views play them from tranche 7 (cards opening windows, the stash) | tranche 5 |
 | `src/a11y/a11y.js` | the keyboard model from the topology (Tab between regions — open surface, Bar, Deck, windows — arrows along each region's axis, Home/End, memory per region), Escape on a surface stack per output with the focus given back, names composed from the state, WCAG contrast | tranche 6 |
 | `src/render/flights.js` | the flight runtime of an output: plays the contracts (one object, one flight; takeover by key), faces scaled from their natural size | tranche 7a |
+| `src/render/bar.js` | the Bar on hover (a motion: a band on the rail side of the one shape, never a reservation) and its envelope (decision B; tabs per module, panels for session, workspaces, calendar, quick settings, notifications), flush with the frame's corner | tranche 7b |
 | `src/render/tokens.js` | the design tokens (colours, radii, text scale) set as CSS variables at start, and the contrast pairs checked on them | tranche 6 |
 
 ```

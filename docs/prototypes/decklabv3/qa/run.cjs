@@ -21,6 +21,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.goto(PAGE);
   await page.waitForTimeout(600);
   const ev = (fn, arg) => page.evaluate(fn, arg);
+  // the earlier sections assume a Bar always shown, panels on click (as v2's QA)
+  await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); });
+  await page.waitForTimeout(300);
   const shot = n => page.screenshot({ path: `${OUT}/${n}.png` });
   const live = async label => {
     for (const row of await ev(() => decklab.checks())) check(`${label}: ${row.name}`, !row.errors.length, row.errors.slice(0, 2).join('; '));
@@ -126,8 +129,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   // the keyboard opens it too, and Tab reaches it first
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
-  await page.keyboard.press('Tab');
-  check('Tab reaches the open sheet', (await focused()) === 'sheet.card.main.5.open', String(await focused()));
+  check('a sheet opened from the keyboard takes the focus on its first item', (await focused()) === 'sheet.card.main.5.open', String(await focused()));
   await page.keyboard.press('ArrowDown');
   check('arrows move in the menu', (await focused()) === 'sheet.card.main.5.new', String(await focused()));
   await page.keyboard.press('Enter');
@@ -183,6 +185,80 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.waitForTimeout(500);
   check('open: the window shows once the card has landed', await ev(() => { const id = Object.values(decklab.wm.windows).find(w => w.app === 'browser').id; return document.querySelector(`[data-win="${id}"]`)?.style.visibility === '' && !decklab.flights().length; }));
   await live('after the flights');
+
+  // ---- tranche 7b: the Bar on hover, its envelope ----
+  await page.mouse.move(700, 450);
+  const tHover = await topo();
+  await ev(() => { decklab.setPref('barReveal', 'hover'); decklab.setPref('barPanelOpen', 'hover'); });
+  check('a hover Bar stops reserving: one topology revision per output with a Bar', (await topo()) === tHover + 2);
+  await page.waitForTimeout(700);
+  check('away from the edge the Bar is hidden', (await ev(() => decklab.barShow('main'))) === 0);
+  await live('Bar hidden');
+  await shot('09-bar-hidden');
+  const ob = await page.locator('[data-out=main]').boundingBox(), kk = ob.width / 1920;
+  await page.mouse.move(ob.x + 1, ob.y + ob.height * 0.45, { steps: 3 });
+  await page.waitForTimeout(450);
+  check('the edge reveals the Bar', (await ev(() => decklab.barShow('main'))) === 1);
+  check('revealing is a motion: no topology revision', (await topo()) === tHover + 2);
+  await live('Bar revealed');
+  const clockBox = await page.locator('[data-entity="mod.main.clock"]').boundingBox();
+  await page.mouse.move(clockBox.x + clockBox.width / 2, clockBox.y + clockBox.height / 2, { steps: 3 });
+  await page.waitForTimeout(450);
+  check('a dwell on the clock opens the envelope on its tab', await ev(() => { const e = decklab.scene().entities['env.main']; return e && e.tab === 'clock' && document.querySelector('[data-entity="env.main"]').getAttribute('role') === 'dialog'; }));
+  check('the envelope holds a tablist, the current tab selected', await ev(() => { const n = document.querySelector('[data-entity="env.main"]'); return n.querySelectorAll('[role=tab]').length === 5 && n.querySelector('[role=tab][aria-selected=true]').dataset.tab === 'clock' && !!n.querySelector('[role=tabpanel] [role=grid]'); }));
+  await live('envelope on the clock');
+  await shot('10-envelope-clock');
+  const statusBox = await page.locator('[data-entity="mod.main.status"]').boundingBox();
+  await page.mouse.move(statusBox.x + statusBox.width / 2, statusBox.y + statusBox.height / 2, { steps: 3 });
+  await page.waitForTimeout(450);
+  check('a dwell on another module switches the envelope', await ev(() => decklab.scene().entities['env.main']?.tab === 'status' && document.querySelectorAll('[data-entity="env.main"] [role=switch]').length === 2));
+  await live('envelope on the status');
+  await shot('11-envelope-status');
+  const tSw = await topo();
+  await page.locator('[data-entity="env.main.wifi"]').click();
+  await page.waitForTimeout(100);
+  check('the Wi-Fi switch turns off', await ev(() => document.querySelector('[data-entity="env.main.wifi"]').getAttribute('aria-checked') === 'false'));
+  check('the status module is renamed from its state', await ev(() => document.querySelector('[data-entity="mod.main.status"]').getAttribute('aria-label').startsWith('Wi-Fi coupé')));
+  check('a switch is a paint: no topology revision', (await topo()) === tSw);
+  await page.locator('[data-entity="env.main.wifi"]').click();
+  // leaving closes the hover-opened envelope, then the Bar hides
+  await page.mouse.move(ob.x + ob.width * 0.5, ob.y + ob.height * 0.4, { steps: 3 });
+  await page.waitForTimeout(1200);
+  check('leaving closes the envelope and hides the Bar', await ev(() => !decklab.scene().entities['env.main'] && decklab.barShow('main') === 0));
+  // the keyboard reveals it
+  await ev(() => document.activeElement?.blur());
+  await ev(() => { document.querySelector('[data-out=main]').dispatchEvent(new PointerEvent('pointerenter')); });
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(400);
+  const barFocus = await focused();
+  check('Tab into the hidden Bar reveals it, where the Bar was left', /^mod\.main\./.test(barFocus) && (await ev(() => decklab.barShow('main'))) === 1, String(barFocus));
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  check('an envelope opened from the keyboard takes the focus on its first tab', (await focused()) === 'env.main.tab.session', String(await focused()));
+  await page.keyboard.press('ArrowRight');
+  check('arrows move along the tabs', (await focused()) === 'env.main.tab.workspaces', String(await focused()));
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(250);
+  check('Enter on a tab switches the panel', await ev(() => decklab.scene().entities['env.main'].tab === 'workspaces'));
+  await live('envelope from the keyboard');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  check('Escape closes the envelope and returns to the module', await ev(() => !decklab.scene().entities['env.main']) && (await focused()) === 'mod.main.session', String(await focused()));
+  // click mode, and the workspaces panel acts
+  await ev(() => decklab.setPref('barPanelOpen', 'click'));
+  await ev(() => document.querySelector('[data-entity="mod.main.workspaces"]').click());
+  await page.waitForTimeout(300);
+  await ev(() => document.querySelector('[data-entity="env.main.ws2"]').click());
+  await page.waitForTimeout(200);
+  check('the workspaces panel switches the output to workspace 2', await ev(() => decklab.scene().outputs.main.ws.active === 2 && document.querySelector('[data-entity="env.main.ws2"]').getAttribute('aria-pressed') === 'true'));
+  await ev(() => document.querySelector('[data-entity="env.main.ws1"]').click());
+  // one panel per module: no tabs
+  await ev(() => decklab.setPref('barPanels', 'perModule'));
+  await page.waitForTimeout(200);
+  check('per-module panels have no tabs', await ev(() => !document.querySelector('[data-entity="env.main"] [role=tablist]')));
+  await ev(() => decklab.setPref('barPanels', 'envelope'));
+  await page.keyboard.press('Escape');
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();

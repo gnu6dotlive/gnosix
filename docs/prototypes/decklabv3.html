@@ -43,6 +43,32 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card .pip .ti{width:70%;height:70%}
 .deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
 .surfaces{position:absolute;inset:0;pointer-events:none}
+.envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.envelope .tabs{display:flex;gap:4px;flex:none}
+.envelope .tab{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink-2);font:500 var(--t-s) var(--sans);white-space:nowrap;cursor:pointer}
+.envelope .tab[aria-selected=true]{background:var(--surface-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--primary)}
+.envelope .tab .ti,.envelope .eb .ti{width:18px;height:18px;flex:none}
+.envelope .panel{display:flex;flex-direction:column;gap:2px;min-height:0}
+.envelope .eb{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer}
+.envelope .eb[aria-pressed=true]{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary)}
+.envelope .tab:hover,.envelope .tab:focus-visible,.envelope .eb:hover,.envelope .eb:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
+.envelope .sw i{margin-left:auto;width:34px;height:20px;border-radius:10px;background:#3a3942;position:relative;flex:none}
+.envelope .sw i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--ink-2)}
+.envelope .sw[aria-checked=true] i{background:var(--primary)}
+.envelope .sw[aria-checked=true] i::after{left:17px;background:var(--on-primary)}
+.envelope .vol{display:flex;align-items:center;gap:6px}
+.envelope .vol .val{min-width:48px;text-align:center;font:600 var(--t-m) var(--sans)}
+.envelope .vol{padding:0 0 0 10px}
+.envelope .vol>.ti{width:18px;height:18px}
+.envelope .vol .lbl{margin:0 auto 0 4px}
+.envelope .ib{width:32px;justify-content:center;padding:0}
+.envelope .date{margin:0 4px 6px;font:600 var(--t-l) var(--sans);text-transform:capitalize}
+.envelope .cal{display:grid;gap:2px;font:var(--t-s) var(--sans)}
+.envelope .cal [role=row]{display:grid;grid-template-columns:repeat(7,32px);gap:2px}
+.envelope .cal span{height:28px;display:grid;place-items:center;border-radius:var(--r-control);color:var(--ink)}
+.envelope .cal .dow span{color:var(--ink-2)}
+.envelope .cal .today{background:var(--primary);color:var(--on-primary);font-weight:600}
+.envelope .empty{margin:8px 4px;color:var(--ink-2)}
 .flights{position:absolute;inset:0;pointer-events:none;perspective:1200px}
 .flight{position:absolute;left:0;top:0;transform-origin:50% 50%;transform-style:preserve-3d}
 .flight .mf{position:absolute;left:0;top:0;transform-origin:0 0;backface-visibility:hidden}
@@ -71,7 +97,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <main id="stage"><div id="holder"></div></main>
 </div>
 <script>
-globalThis.__ICONS = {"app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -89,7 +115,7 @@ const KINDS = Object.freeze({
   card:     { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
   stash:    { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
   sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash'] },
-  envelope: { role: 'tablist',  region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] },
+  envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // holds a tablist and its tabpanel
   panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
   window:   { role: null,       region: 'windows',  minTarget: 0,  within: null },
 });
@@ -1588,7 +1614,11 @@ __m['icons.js'] = (() => {
 const ICONS = globalThis.__ICONS || {};
 function icon(name) {
   const d = ICONS[name];
-  if (!d) return '';
+  if (!d) {
+    // in the page every name is inlined by the build; a miss is a bug
+    if (globalThis.__ICONS) console.error(`unknown icon ${name}`);
+    return '';
+  }
   return `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 }
 return { ICONS, icon };
@@ -2072,7 +2102,8 @@ function surfaceStack(scene, output) {
 }
 
 // The focusable items of each region of an output, and the axis its arrows use.
-function regions(scene, output, { items = {} } = {}) {
+function regions(scene, output, opts = {}) {
+  const items = opts.items || {};
   const out = scene.outputs[output];
   const ents = Object.values(scene.entities).filter(e => e.output === output);
   const bar = ents.find(e => e.kind === 'bar'), deck = ents.find(e => e.kind === 'deck');
@@ -2084,7 +2115,7 @@ function regions(scene, output, { items = {} } = {}) {
     windows: items.windows || [],
   };
   const axis = {
-    surface: 'vertical',
+    surface: (top && opts.axes?.[top.id]) || 'vertical',
     bar: out && isHorizontal(out.rail) ? 'horizontal' : 'vertical',
     deck: deck && (deck.edge === 'left' || deck.edge === 'right') ? 'vertical' : 'horizontal',
     windows: 'both',
@@ -2121,7 +2152,7 @@ function key(scene, output, state, k, opts = {}) {
     const top = surfaceStack(scene, output).at(-1);
     if (top) {
       // close the top surface, and give the focus back to what it came out of
-      const back = top.attachedTo;
+      const back = (top.returnTo && scene.entities[top.returnTo]) ? top.returnTo : top.attachedTo;
       const host = regs.find(r => r.items.includes(back));
       const after = host ? res(host.region, host.items.indexOf(back), [{ type: 'entity.remove', id: top.id }]) : { state: { region: null, index: 0, memory }, focus: null, intents: [{ type: 'entity.remove', id: top.id }] };
       after.focus = back || null;
@@ -2142,7 +2173,7 @@ function key(scene, output, state, k, opts = {}) {
 function accessibleName(e) {
   if (e.kind === 'module' && e.module === 'status' && e.state) {
     const s = e.state, parts = [];
-    if (s.wifi !== undefined) parts.push(s.wifi ? `Wi-Fi ${s.wifi}` : 'Wi-Fi coupé');
+    if ('wifi' in s) parts.push(s.wifi ? `Wi-Fi ${s.wifi}` : 'Wi-Fi coupé');
     if (s.bt !== undefined) parts.push(s.bt ? 'Bluetooth activé' : 'Bluetooth coupé');
     if (s.volume !== undefined) parts.push(s.muted ? 'son coupé' : `volume ${s.volume} %`);
     if (s.power) parts.push(s.power);
@@ -2174,6 +2205,84 @@ function contrast(a, b) {
   return (x + 0.05) / (y + 0.05);
 }
 return { REGION_ORDER, surfaceStack, regions, key, accessibleName, accessibleDescription, luminance, contrast };
+})();
+
+/* ===== render/bar.js ===== */
+__m['render/bar.js'] = (() => {
+// The Bar: its reveal on hover (BAR-03A), its envelope of module panels
+// (decision B: one envelope whose content changes; tabs per module), and its
+// part of the one shape. The reveal is a motion: it moves the matter through a
+// band on the rail's side of the profile, never through a reservation (which
+// would be a topology transaction every frame).
+const { icon } = __m['icons.js'];
+const { blockContributor } = __m['topology/profile.js'];
+
+const ENVELOPE_TABS = [
+  ['session', 'Session', () => icon('cube')],
+  ['workspaces', 'Espaces', () => icon('layout-grid')],
+  ['clock', 'Agenda', () => icon('calendar')],
+  ['status', 'Réglages rapides', () => icon('adjustments')],
+  ['notifs', 'Notifications', () => icon('bell')],
+];
+const ENVELOPE_PAD = 12;
+
+const btn = (id, label, ic, extra = '') => `<button type="button" class="eb" data-entity="${id}" tabindex="-1" ${extra}>${ic}<span>${label}</span></button>`;
+
+// The envelope's content: a tablist and the panel of the current tab.
+function envelopeHTML(env, { wm, scene, output, prefs }) {
+  const tabs = prefs.barPanels === 'envelope' ? `<div class="tabs" role="tablist" aria-label="Panneaux de la Bar">${ENVELOPE_TABS.map(([k, label, ic]) =>
+    `<button type="button" class="tab" role="tab" tabindex="-1" id="${env.id}.tab.${k}" data-entity="${env.id}.tab.${k}" data-tab="${k}" aria-selected="${env.tab === k}" aria-controls="${env.id}.panel">${ic()}<span>${label}</span></button>`).join('')}</div>` : '';
+  const id = s => `${env.id}.${s}`;
+  let body = '';
+  if (env.tab === 'session') {
+    body = [['lock', 'Verrouiller', icon('lock')], ['sleep', 'Veille', icon('moon')], ['logout', 'Fermer la session', icon('logout')], ['reboot', 'Redémarrer', icon('refresh')], ['off', 'Éteindre', icon('power')]]
+      .map(([k, label, ic]) => btn(id(k), label, ic, `data-action="session.${k}"`)).join('');
+  } else if (env.tab === 'workspaces') {
+    const out = scene.outputs[output];
+    body = [1, 2, 3, 4, 5].map(n => {
+      const count = Object.values(wm.windows).filter(w => w.ws === n).length;
+      const label = `Espace ${n} · ${count ? count + (count > 1 ? ' fenêtres' : ' fenêtre') : 'vide'}`;
+      return btn(id('ws' + n), label, icon('layout-grid'), `data-action="ws.${n}" aria-pressed="${out.ws.active === n}"`);
+    }).join('');
+  } else if (env.tab === 'clock') {
+    const d = new Date(), y = d.getFullYear(), m = d.getMonth();
+    const first = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < first; i++) cells.push('<span role="gridcell"></span>');
+    for (let k = 1; k <= days; k++) cells.push(`<span role="gridcell"${k === d.getDate() ? ' aria-current="date" class="today"' : ''}>${k}</span>`);
+    const rows = [];
+    for (let i = 0; i < cells.length; i += 7) rows.push(`<div role="row">${cells.slice(i, i + 7).join('')}</div>`);
+    body = `<p class="date">${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      <div class="cal" role="grid" aria-label="${d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}"><div role="row" class="dow">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span role="columnheader">${x}</span>`).join('')}</div>${rows.join('')}</div>`;
+  } else if (env.tab === 'status') {
+    const st = scene.entities[`mod.${output}.status`]?.state || {};
+    const sw = (k, label, on, ic) => `<button type="button" class="eb sw" role="switch" aria-checked="${!!on}" data-entity="${id(k)}" data-action="status.${k}" tabindex="-1">${ic}<span>${label}</span><i aria-hidden="true"></i></button>`;
+    const ib = (k, label, ic) => `<button type="button" class="eb ib" data-entity="${id(k)}" data-action="status.${k}" tabindex="-1" aria-label="${label}">${ic}</button>`;
+    body = sw('wifi', st.wifi ? `Wi-Fi · ${st.wifi}` : 'Wi-Fi', !!st.wifi, icon('wifi')) + sw('bt', 'Bluetooth', st.bt, icon('bluetooth'))
+      + `<div class="vol">${icon('volume')}<span class="lbl">Volume</span>${ib('voldown', 'Baisser le volume', icon('minus'))}<span class="val" aria-live="polite">${st.volume} %</span>${ib('volup', 'Monter le volume', icon('plus'))}</div>`;
+  } else {
+    body = `<p class="empty">Aucune notification</p>`;
+  }
+  return `${tabs}<div class="panel" role="tabpanel" id="${env.id}.panel" aria-label="${ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''}">${body}</div>`;
+}
+
+// The rail side's contributors: the revealed band (depth d over the whole
+// side) and the envelope, which starts in the frame's corner (flush: it meets
+// the next side squarely) and stands `depth` deep.
+function railContributors({ len, d, envelope }) {
+  const list = [], flush = { a: d, b: d };
+  if (d > 0.01) list.push({ lo: 0, hi: len, H: () => d });
+  let box = null;
+  if (envelope) {
+    const pad = ENVELOPE_PAD, alongLen = envelope.along + 2 * pad, depth = envelope.across + 2 * pad;
+    const b = Math.min(len - 8, alongLen);
+    list.push(blockContributor({ a: -40, b, top: d + depth, rc: 10 }));
+    flush.a = d + depth;
+    box = { a: pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
+  }
+  return { list, flush, box };
+}
+return { ENVELOPE_TABS, ENVELOPE_PAD, envelopeHTML, railContributors };
 })();
 
 /* ===== render/deck-layout.js ===== */
@@ -2308,7 +2417,8 @@ const { sideProfile, cardsContributor, blockContributor, regularityErrors, margi
 const { negotiate } = __m['topology/negotiate.js'];
 const { accessibleName, accessibleDescription } = __m['a11y/a11y.js'];
 const { icon } = __m['icons.js'];
-const { isHorizontal } = __m['topology/rail.js'];
+const { isHorizontal, toRail } = __m['topology/rail.js'];
+const { envelopeHTML, railContributors, ENVELOPE_PAD } = __m['render/bar.js'];
 const { deckTargets, deckGeometry, cardAt } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
 const { appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
@@ -2322,8 +2432,8 @@ const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouv
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-function createView(store, wm, outputId, host, { motion, overrides, reduced } = {}) {
-  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null, hidden: new Set(), rects: {} };
+function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {} } = {}) {
+  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'material');
@@ -2411,10 +2521,19 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced } = 
       project(n, sh);
       n.setAttribute('aria-label', `Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`);
     }
+    // the Bar's envelope: its tabs and the current tab's panel
+    const envelopes = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'envelope');
+    for (const env of envelopes) {
+      let n = nodes.get(env.id);
+      if (!n) { n = el('div', 'envelope'); surfaces.append(n); nodes.set(env.id, n); }
+      project(n, env);
+      n.setAttribute('aria-label', 'Panneaux de la Bar');
+      if (n.dataset.tab !== env.tab || n.dataset.panels !== prefs.barPanels) renderEnvelope(env, n);
+    }
     for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
-    v.topo = { out, fr, R, F, cards, sheets, w, h, side: deckE?.edge || 'bottom' };
+    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, barE, w, h, side: deckE?.edge || 'bottom' };
     v.topoAt = store.topologyRevision;
     return v.topo;
   }
@@ -2422,6 +2541,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced } = 
   // ---- every frame: motion (the hover wave) and the shape that follows it ----
   function frame(dt, reduced) {
     const T = topology();
+    // names and descriptions follow paint transactions too (a state changed)
+    if (v.paintAt !== store.revision) {
+      v.paintAt = store.revision;
+      for (const [id, n] of nodes) { const e = store.scene.entities[id]; if (e && (e.kind === 'module' || e.kind === 'card' || e.kind === 'stash')) project(n, e); }
+    }
     const ids = T.cards.map(c => c.id);
     const targets = deckTargets(ids.length, T.F.len, v.hover);
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
@@ -2445,7 +2569,19 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced } = 
       blocks.push({ sh, a, b, top: box.top + pad, box });
     }
     const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
-    const pts = holePoints(T.R, SHAPE.holeRadius, prof ? { [T.side]: prof } : {});
+    // the Bar: revealed by a motion; its band and its envelope are the rail
+    // side of the one shape
+    const show = barFrame(T, dt, reduced);
+    const env = T.envelopes[0];
+    const d = T.fr.reservations.some(r => r.id === T.barE?.id) ? 0 : show * Math.max(0, T.t - (T.Frail.len ? T.fr.insets[T.rail] : 0));
+    const horizR = isHorizontal(T.rail);
+    const rc = railContributors({ len: T.Frail.len, d, envelope: env?.size && { along: horizR ? env.size.w : env.size.h, across: horizR ? env.size.h : env.size.w } });
+    let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
+    if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
+    const profiles = {};
+    if (prof) profiles[T.side] = prof;
+    if (railProf && T.rail !== T.side) profiles[T.rail] = railProf;
+    const pts = holePoints(T.R, SHAPE.holeRadius, profiles);
     v.profileMs.push(performance.now() - t0); if (v.profileMs.length > 120) v.profileMs.shift();
     const path = materialPath(T.w, T.h, pts);
     mat.setAttribute('d', path);
@@ -2474,7 +2610,13 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced } = 
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
     }
-    v.last = { geo, prof, blocks };
+    const envNode = env && nodes.get(env.id);
+    if (envNode && rc.box) {
+      const n = envNode;
+      const [x0, y0] = toScreen(T.Frail, rc.box.a, rc.box.top), [x1, y1] = toScreen(T.Frail, rc.box.b, rc.box.bottom);
+      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
+    } else if (envNode) envNode.style.visibility = 'hidden';
+    v.last = { geo, prof, blocks, railProf, railBox: rc.box, env };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -2497,6 +2639,57 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced } = 
     v.flights.frame(performance.now());
   }
 
+  // The Bar's reveal (BAR-03A): shown while the pointer is on its edge or in
+  // it or in its envelope, while the keyboard is in it, or always; it hides
+  // barHideMs after the pointer leaves. Its panels open on a hover dwell.
+  function barFrame(T, dt, reduced) {
+    const now = performance.now(), env = T.envelopes[0], envNode = env && nodes.get(env.id);
+    // only a keyboard focus pins the Bar: a focus left by a click does not
+    const ae = document.activeElement, kbFocus = !!ae && ae.matches(':focus-visible');
+    const focusIn = kbFocus && (bar.contains(ae) || !!envNode?.contains(ae));
+    let near = false;
+    if (v.pointer) {
+      const [across] = toRail(T.rail, v.pointer.x, v.pointer.y, [T.w, T.h]);
+      near = across <= (v.barShow > 0.5 ? T.t : 4);
+      if (!near && envNode && envNode.style.visibility !== 'hidden') {
+        const r = envNode.getBoundingClientRect(), o = root.getBoundingClientRect(), k = o.width / T.w;
+        const x = (r.left - o.left) / k, y = (r.top - o.top) / k, pad = ENVELOPE_PAD + 4;
+        near = v.pointer.x >= x - pad && v.pointer.x <= x + r.width / k + pad && v.pointer.y >= y - pad && v.pointer.y <= y + r.height / k + pad;
+      }
+    }
+    let target;
+    if (prefs.barReveal === 'always') target = 1;
+    else if (near || focusIn || (env && prefs.barPanelOpen === 'click')) { v.leaveAt = null; target = 1; }
+    else { v.leaveAt ??= now; target = now - v.leaveAt < prefs.barHideMs ? Math.round(v.barShow) : 0; }
+    // a hover-opened envelope closes once the pointer has been away long enough
+    if (env && prefs.barPanelOpen === 'hover' && !near && !focusIn && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
+    // the dwell on a module opens its panel, or switches the envelope to it
+    if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
+      v.overActed = true;
+      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null } }] : []) : [openEnvelope(v.overModule)]);
+    }
+    v.barShow = approach(v.barShow, target, dt, 55, reduced);
+    if (Math.abs(v.barShow - target) < 1e-3) v.barShow = target;
+    const off = (1 - v.barShow) * T.t;
+    const tr = { left: `translateX(${-off}px)`, right: `translateX(${off}px)`, top: `translateY(${-off}px)`, bottom: `translateY(${off}px)` }[T.rail];
+    bar.style.transform = off > 0.01 ? tr : '';
+    bar.toggleAttribute('inert', v.barShow < 0.05 && !focusIn);
+    return v.barShow;
+  }
+  // the envelope comes out of the Bar; Escape gives the focus back to the
+  // module that opened it
+  const openEnvelope = tab => ({ type: 'entity.add', entity: { id: `env.${outputId}`, kind: 'envelope', output: outputId, attachedTo: `bar.${outputId}`, returnTo: `mod.${outputId}.${tab}`, tab, openedAt: store.revision } });
+  function renderEnvelope(env, n = nodes.get(env.id)) {
+    if (!n) return;
+    n.innerHTML = envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs });
+    n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
+  }
+  bar.addEventListener('pointerover', ev => {
+    const m = ev.target.closest('[data-module]')?.dataset.module;
+    if (m && m !== v.overModule) { v.overModule = m; v.overSince = performance.now(); v.overActed = false; }
+  });
+  bar.addEventListener('pointerleave', () => { v.overModule = null; });
+
   // measure a sheet's content once it is in the page, and negotiate its size
   // inside the safe region (columns, then scroll; never clipped)
   function measure() {
@@ -2512,6 +2705,18 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced } = 
       const g = negotiate(intrinsic, safe);
       out.push({ type: 'entity.set', id: sh.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode, columns: g.columns } });
     }
+    for (const env of T.envelopes) {
+      if (env.size) continue;
+      const n = nodes.get(env.id);
+      const prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
+      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      const horiz = isHorizontal(T.rail), hole = { w: T.R.x1 - T.R.x0, h: T.R.y1 - T.R.y0 };
+      const safe = { w: (horiz ? hole.w - 16 : hole.w * 0.5) - 2 * ENVELOPE_PAD, h: (horiz ? hole.h * 0.6 : hole.h - 16) - 2 * ENVELOPE_PAD };
+      const g = negotiate(intrinsic, safe, { mode: 'scroll' });
+      out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
+    }
     return out;
   }
   // a card's sheet holds its actions; the stash's sheet, its folded windows
@@ -2526,6 +2731,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced } = 
   function items() {
     const m = {};
     for (const sh of topology().sheets) m[sh.id] = [...(nodes.get(sh.id)?.querySelectorAll('.mi') || [])].map(n => n.dataset.entity);
+    for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
     return m;
   }
   // rects in the output's space, for the flights: as drawn (scale included)
@@ -2542,13 +2748,14 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced } = 
     const T = v.topo; if (!T) return;
     const r = root.getBoundingClientRect(), k = r.width / T.w;
     const x = (ev.clientX - r.left) / k, y = (ev.clientY - r.top) / k;
+    v.pointer = { x, y };
     const [u, vv] = toSide(T.F, x, y);
     // over a card, or in the band just above the row (wider once hovering, so
     // the wave does not flicker at its top edge)
     const band = v.hover == null ? 100 : 150;
     v.hover = v.last && (cardAt(v.last.geo, u, vv) >= 0 || (vv >= -20 && vv < band)) ? u : null;
   });
-  root.addEventListener('pointerleave', () => { v.hover = null; });
+  root.addEventListener('pointerleave', () => { v.hover = null; v.pointer = null; });
 
   // live checks on what is on screen now
   function checks() {
@@ -2571,10 +2778,17 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced } = 
       const n = nodes.get(k.sh.id);
       if (n && k.sh.fit !== 'scroll' && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)) cut.push(`${k.sh.id}: contenu coupé (${n.scrollWidth}×${n.scrollHeight} dans ${n.clientWidth}×${n.clientHeight})`);
     }
+    if (v.last?.railProf) {
+      rows.push({ name: `${outputId}: contour régulier côté Bar`, errors: regularityErrors(v.last.railProf.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
+      if (v.last.railBox) cut.push(...containErrors(v.last.railProf.v, v.last.railBox));
+      const en = v.last.env && nodes.get(v.last.env.id);
+      if (en && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
+    }
+    for (const n of surfaces.querySelectorAll('.envelope [data-entity]')) if (n.offsetHeight && n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
     rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
   }
-  return Object.assign(v, { frame, topology, checks, measure, items, nodes });
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope });
 }
 return { SHAPE, SHEET_ITEMS, createView };
 })();
@@ -2585,7 +2799,7 @@ __m['render/tokens.js'] = (() => {
 // CSS variables at start, so the contrast checks run on the very values drawn.
 const TOKENS = Object.freeze({
   bg: '#0b0b0e', surface: '#131317', 'surface-2': '#1c1c22', 'win-bar': '#202027', win: '#1a1a20',
-  ink: '#e5e1e7', 'ink-2': '#bdb9c6', primary: '#c2c1ff', tertiary: '#f5b2e0', ivory: '#f3efe4', 'card-ink': '#3b3830',
+  ink: '#e5e1e7', 'ink-2': '#bdb9c6', primary: '#c2c1ff', tertiary: '#f5b2e0', ivory: '#f3efe4', 'card-ink': '#3b3830', 'on-primary': '#16162a',
   'r-card': '5px', 'r-control': '8px', 'r-surface': '18px',
   't-xs': '11px', 't-s': '12.5px', 't-m': '14px', 't-l': '16px',
 });
@@ -2597,6 +2811,7 @@ const CONTRAST_PAIRS = [
   ['ink-2', 'win-bar', 4.5, 'titre de fenêtre'],
   ['ink', 'surface-2', 4.5, 'entrée de menu survolée'],
   ['card-ink', 'ivory', 4.5, 'nom sur une carte'],
+  ['on-primary', 'primary', 4.5, 'texte sur la couleur primaire (jour courant, commutateur)'],
   ['primary', 'surface', 3, 'anneau de focus sur la matière'],
   ['primary', 'win', 3, 'bordure active'],
 ];
@@ -2629,7 +2844,23 @@ seed(store, wm);
 const holder = document.getElementById('holder');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = defaultContracts();
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches }));
+// the lab's settings (the Réglages page will edit them: tranche 7c)
+const prefs = {
+  barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
+  barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
+};
+const emit = intents => apply(intents);
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit }));
+// a setting that changes a reservation is a topology transaction on the bars
+function applyPrefs() {
+  for (const v of views) {
+    const id = `bar.${v.id}`, reserves = prefs.barReveal === 'always' || prefs.barRevealReserves;
+    if (store.scene.entities[id] && store.scene.entities[id].reserves !== reserves) store.dispatch({ type: 'entity.set', id, patch: { reserves } });
+  }
+  for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') views.find(v => v.id === e.output)?.renderEnvelope(e);
+  afterTopology();
+}
+function setPref(k, val) { prefs[k] = val; applyPrefs(); }
 const viewOf = out => views.find(v => v.id === out);
 
 // place the outputs as they are arranged, scaled to the stage
@@ -2671,7 +2902,7 @@ for (const v of views) { kb[v.id] = { region: null, index: 0 }; v.root.addEventL
 function focusEntity(id) {
   for (const n of document.querySelectorAll('#holder [data-entity]')) if (n.tabIndex === 0 && n.dataset.entity !== id) n.tabIndex = -1;
   const n = id && document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`);
-  if (n) { n.tabIndex = 0; n.focus(); }
+  if (n) { n.closest('[inert]')?.removeAttribute('inert'); n.tabIndex = 0; n.focus(); }
 }
 function apply(intents) { for (const i of intents) store.dispatch(i); afterTopology(); }
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
@@ -2682,16 +2913,19 @@ document.addEventListener('keydown', ev => {
   // may have moved it): its region and index come from the same model
   const cur = document.activeElement?.dataset?.entity;
   if (cur) {
-    const reg = regions(store.scene, v.id, { items: v.items() }).find(r => r.items.includes(cur));
+    const reg = regions(store.scene, v.id, { items: v.items(), axes: axesOf(v.id) }).find(r => r.items.includes(cur));
     if (reg) kb[v.id] = { ...kb[v.id], region: reg.region, index: reg.items.indexOf(cur) };
   }
   const k = ev.key === 'Tab' && ev.shiftKey ? 'Shift+Tab' : ev.key;
-  const r = a11yKey(store.scene, v.id, kb[v.id], k, { items: v.items() });
+  const r = a11yKey(store.scene, v.id, kb[v.id], k, { items: v.items(), axes: axesOf(v.id) });
   ev.preventDefault();
   kb[v.id] = r.state;
   apply(r.intents);
   focusEntity(r.focus);
 });
+
+// the envelope's arrows go every way (tabs in a row, panel items in a column)
+const axesOf = out => Object.fromEntries(Object.values(store.scene.entities).filter(e => e.output === out && e.kind === 'envelope').map(e => [e.id, 'both']));
 
 // clicks: a card opens its sheet (one per output), a menu item acts and closes it
 function openSheet(cardId) {
@@ -2704,9 +2938,32 @@ function openSheet(cardId) {
 document.getElementById('holder').addEventListener('click', ev => {
   const n = ev.target.closest('[data-entity]');
   if (!n) return;
+  // opened from the keyboard (a click with no pointer), a surface takes the
+  // focus on its first item (the menu-button pattern); from the mouse it does not
+  const before = new Set(Object.keys(store.scene.entities));
+  onClick(n);
+  if (ev.detail === 0) {
+    const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope'));
+    if (opened) {
+      const v = viewOf(opened.output), first = v.items()[opened.id]?.[0];
+      if (first) { kb[v.id] = { ...kb[v.id], region: 'surface', index: 0 }; focusEntity(first); }
+    }
+  }
+});
+function onClick(n) {
   const e = store.scene.entities[n.dataset.entity];
   if (e?.kind === 'card') { openSheet(e.id); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
+  // a Bar module opens the envelope on its tab (or switches it, or closes it)
+  if (e?.kind === 'module') {
+    const v = viewOf(e.output), env = store.scene.entities[`env.${e.output}`];
+    if (!env) apply([v.openEnvelope(e.module)]);
+    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null } }]);
+    else apply([{ type: 'entity.remove', id: env.id }]);
+    return;
+  }
+  const envId = n.closest('.envelope')?.dataset.entity;
+  if (envId) { envelopeAct(envId, n); return; }
   if (n.getAttribute('role') === 'menuitem') {
     const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
     const action = n.dataset.action;
@@ -2714,7 +2971,28 @@ document.getElementById('holder').addEventListener('click', ev => {
     act(back, action);
     if (back) focusEntity(back);
   }
-});
+}
+
+// the envelope: a tab switches the content (a remeasure: topology); a panel
+// control acts on the wm or repaints a module's state (paint)
+function envelopeAct(envId, n) {
+  const env = store.scene.entities[envId], v = viewOf(env.output);
+  if (n.dataset.tab) { if (n.dataset.tab !== env.tab) apply([{ type: 'entity.set', id: envId, patch: { tab: n.dataset.tab, size: null } }]); focusEntity(`${envId}.tab.${n.dataset.tab}`); return; }
+  const [group, what] = (n.dataset.action || '').split('.');
+  if (group === 'ws') {
+    const out = store.scene.outputs[env.output];
+    apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: +what } } }]);
+  } else if (group === 'status') {
+    const id = `mod.${env.output}.status`, st = { ...store.scene.entities[id].state };
+    if (what === 'wifi') st.wifi = st.wifi ? null : 'gnu6-lab';
+    if (what === 'bt') st.bt = !st.bt;
+    if (what === 'voldown') st.volume = Math.max(0, st.volume - 5);
+    if (what === 'volup') st.volume = Math.min(100, st.volume + 5);
+    store.dispatch({ type: 'entity.set', id, patch: { state: st } });
+  } else return;
+  v.renderEnvelope(store.scene.entities[envId]);
+  focusEntity(n.dataset.entity);
+}
 
 // ---- actions: the wm changes, the stash entity repaints, a contract flies ----
 const faceOfCard = (v, id) => { const n = v.nodes.get(id); return [`<div class="card fc" style="--app:${n.style.getPropertyValue('--app')}">${n.innerHTML}</div>`, n.offsetWidth, n.offsetHeight]; };
@@ -2807,13 +3085,14 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  openSheet, act,
+  openSheet, act, prefs, setPref,
+  barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };
 
 // build every view before the first measure: the clock's size must be known
 // at load, not discovered a second later
-afterTopology();
+applyPrefs();
 fit();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(loop);
