@@ -16,7 +16,7 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-004** | I4 | Retirer le trait séparateur entre les jetons et les cartes d'application | refonte | OBSERVÉ | ABSENT | 8l | done (8l) |
 | **DL-005** | I5 | Revoir l'habillage de simulation ; une seule sortie par défaut | refonte | OBSERVÉ | OBSERVÉ | 8k | open |
 | **DL-006** | I6 | Refonte des composants : boutons, bordures, puces, interrupteurs, glissières | refonte | OBSERVÉ | OBSERVÉ | 8r | open |
-| **DL-007** | I7 | Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar | manque | OBSERVÉ | OBSERVÉ | 8j | open |
+| **DL-007** | I7 | Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar | manque | OBSERVÉ | OBSERVÉ | 8j | done (8j) |
 | **DL-008** | I8 | Le retuilage doit se voir avant que la carte touche le sol | bogue | OBSERVÉ | OBSERVÉ | 8m | done (8m) |
 | **DL-009** | — | Textes « Attend : » périmés dans les Réglages | dette | ABSENT | OBSERVÉ | 8t | open |
 | **DL-010** | — | AppStack : recherche, catégories, modes de la v2 | manque | OBSERVÉ | ABSENT | 8n | open |
@@ -121,7 +121,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-007 — Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar
 
-**Signalement :** I7. **Type :** manque. **Statut :** open. **Tranche :** 8j. **Issue :** #51.
+**Signalement :** I7. **Type :** manque. **Statut :** done (8j). **Tranche :** 8j. **Issue :** #51.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -132,6 +132,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 **Références.** `v2:src/ui/07-gesture.js:54` · `v2:src/ui/07-gesture.js:102` · `v2:src/ui/03-surfaces.js:209` · `v3:src/render/main.js:479` · `v3:src/scene/kinds.js:7`.
 
 **Critère d'acceptation.** Décider le modèle (un type `module` à contenant Deck|Bar, ou deux types avec une transaction de déplacement). Les modules se déplacent et se réordonnent sans anneau ; seul l'anneau des cartes/fenêtres reste ; Deck→Bar et retour sont une transaction ; la scène, `KINDS`, `tx`, la QA et le shell (DECK-MOD-01) suivent.
+
+**Fait (2026-12-10, 8j).** `Q-07` B : deux types et `module.convert` ; `module.place` réordonne ; le geste porte le module dès le jeu de clic, sans anneau ; QA « tranche 8j » et `tests/modules.test.js`.
 
 ### DL-008 — Le retuilage doit se voir avant que la carte touche le sol
 

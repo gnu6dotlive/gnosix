@@ -1,7 +1,7 @@
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
-import { createStore, sceneErrors, handErrors } from '../tx/tx.js';
+import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity } from '../tx/tx.js';
 import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { APPS, appName, appIcon, appColor } from './seed.js';
@@ -104,7 +104,7 @@ const makeView = id => createView(store, wm, id, holder, { motion, overrides: ()
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
-function gesture() { return !!(drag || winDrag || winCard || winHold || winResize); }
+function gesture() { return !!(drag || mdrag || winDrag || winCard || winHold || winResize); }
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
   for (const v of views) {
@@ -162,7 +162,7 @@ function setOutput(id, on) {
     views[i].root.remove(); views.splice(i, 1); delete kb[id];
     apply([{ type: 'output.remove', id }]);
     if (kbOut === id) kbOut = 'main';
-    if (lost) focusEntity('mod.main.session');
+    if (lost) focusEntity(moduleEntity(store.scene, 'main', 'session')?.id);
   }
   try { localStorage.setItem(OUT_KEY, Object.keys(store.scene.outputs).join(',')); } catch (e) {}
   fit(); afterTopology(); syncNotifs(); repaintPanels(); readout();
@@ -223,7 +223,7 @@ function setLocked(on) {
   locked = on;
   holder.toggleAttribute('inert', on);
   lockEl.hidden = !on;
-  if (!on) { lockEl.innerHTML = ''; focusEntity(`mod.${kbOut}.session`); return; }
+  if (!on) { lockEl.innerHTML = ''; focusEntity(moduleEntity(store.scene, kbOut, 'session')?.id); return; }
   const d = new Date(), loc = getLang() === 'en' ? 'en-GB' : 'fr-FR';
   lockEl.setAttribute('aria-label', tr('Session verrouillée'));
   lockEl.innerHTML = tr(`<div class="lk"><div class="big">${d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</div><div>${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })}</div><button type="button" id="unlock">Déverrouiller</button></div>`);
@@ -269,7 +269,7 @@ const dropToasts = () => Object.keys(store.scene.outputs).forEach(dropToast);
 // the list changed: the modules' count (a paint), the centre drawn and measured again
 function syncNotifs() {
   for (const m of Object.values(store.scene.entities)) {
-    if (m.kind !== 'module' || m.module !== 'notifs') continue;
+    if ((m.kind !== 'module' && m.kind !== 'deckmodule') || m.module !== 'notifs') continue;
     const st = { count: notices.list.length, dnd: !!prefs.dnd };
     if (m.state?.count !== st.count || m.state?.dnd !== st.dnd) store.dispatch({ type: 'entity.set', id: m.id, patch: { state: st } });
   }
@@ -305,6 +305,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && winCard) { ev.preventDefault(); const d = winCard; winCard = null; returnWindowCard(d); return; }
   if (ev.key === 'Escape' && winDrag) { ev.preventDefault(); cancelWindowDrag(); return; }
   if (ev.key === 'Escape' && drag) { ev.preventDefault(); finishDrag(null, true); return; }
+  if (ev.key === 'Escape' && mdrag) { ev.preventDefault(); finishModuleDrag(null, true); return; }
   // the shell's Super+Space: the AppStack of the output the keyboard is on
   if (ev.ctrlKey && ev.code === 'Space' && !ev.repeat) {
     ev.preventDefault();
@@ -401,9 +402,18 @@ function onClick(n) {
   if (as) { appstackAct(as.dataset.entity, n); return; }
   const e = store.scene.entities[n.dataset.entity];
   // the Deck's module cards open their surface; an app card opens its app
-  if (e?.kind === 'deckmodule') {
+  // a module, in the Deck or the Bar (8j): the Réglages open their panel, the
+  // AppStack toggles; a module with a panel opens the envelope on it
+  if ((e?.kind === 'deckmodule' || e?.kind === 'module') && (e.module === 'settings' || e.module === 'appstack')) {
     if (e.module === 'settings') openSettings(e.id);
-    else if (e.module === 'appstack') toggleAppStack(e.output);
+    else toggleAppStack(e.output);
+    return;
+  }
+  if (e?.kind === 'deckmodule') {
+    const env = store.scene.entities[`env.${e.output}`], v = viewOf(e.output);
+    if (!env) { const add = v.openEnvelope(e.module, e.id); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
+    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true, returnTo: e.id } }]);
+    else apply([{ type: 'entity.remove', id: env.id }]);
     return;
   }
   if (e?.kind === 'card') { act(e.id, 'open'); return; }
@@ -453,7 +463,7 @@ function hoverNode(ev) {
 function pointerFocus(ev) {
   lastPointer = { x: ev.clientX, y: ev.clientY };
   borderCursor(ev);
-  if (drag || winDrag || winCard || winHold || winResize || prefs.cursorScope === 'none') return;
+  if (drag || mdrag || winDrag || winCard || winHold || winResize || prefs.cursorScope === 'none') return;
   const n = hoverNode(ev);
   if (!n || (prefs.cursorScope === 'windows' && n.kind !== 'window')) return;
   // a surface that has the focus keeps it from the other output (C4)
@@ -529,7 +539,7 @@ document.getElementById('holder').addEventListener('pointerdown', ev => {
 }, true);
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   focusBy = 'ptr'; pin = null;
-  if (ev.button !== 0 || drag || winDrag || winHold || winCard || winResize) return;
+  if (ev.button !== 0 || drag || mdrag || winDrag || winHold || winCard || winResize) return;
   // a window's border resizes it (before the hold and the drag: the band
   // reaches into the gap, where no window would catch the press)
   if (!ev.altKey && startWindowResize(ev)) return;
@@ -544,6 +554,9 @@ document.getElementById('holder').addEventListener('pointerdown', ev => {
   // a window pressed and held still becomes a card in the hand
   const win = ev.target.closest('.win');
   if (win) { startWindowHold(win.dataset.win, win.closest('.out').dataset.out, ev); return; }
+  // a module (the Bar's or the Deck's) moves straight away, without the ring
+  const mn = ev.target.closest('.deck .card[data-kind=deckmodule], .bar .module');
+  if (mn) { startModuleDrag(mn, ev); return; }
   const n = ev.target.closest('.deck .card');
   if (!n || n.dataset.kind !== 'card') return;
   const e = store.scene.entities[n.dataset.entity], v = e && viewOf(e.output), T = v?.topology();
@@ -589,6 +602,7 @@ addEventListener('pointermove', ev => {
     return;
   }
   if (winDrag) { moveWindowDrag(ev); return; }
+  if (mdrag) { moveModuleDrag(ev); return; }
   if (!drag) return;
   const o = outputAt(ev.clientX, ev.clientY);
   // leaving the home Deck by enough turns a reorder into a grab (the same rule
@@ -618,6 +632,7 @@ addEventListener('pointerup', ev => {
   if (winCard) { dropWindowCard(); return; }
   if (winHold) { cancelWindowHold(); return; }
   if (winDrag) { endWindowDrag(); return; }
+  if (mdrag) { finishModuleDrag(ev, false); return; }
   if (drag) finishDrag(ev, false);
 });
 addEventListener('pointercancel', ev => {
@@ -625,6 +640,7 @@ addEventListener('pointercancel', ev => {
   if (winCard) { const d = winCard; winCard = null; returnWindowCard(d); return; }
   if (winHold) { cancelWindowHold(); return; }
   if (winDrag) { cancelWindowDrag(); return; }
+  if (mdrag) { finishModuleDrag(ev, true); return; }
   if (drag) finishDrag(ev, true);
 });
 
@@ -657,6 +673,74 @@ function finishDrag(ev, cancelled) {
     launchAt(d, t, rect);
   }
 }
+// ---- a module moved (8j, Q-07 B): Bar <-> Deck, no ring ----
+// Two kinds, one module: in the Bar it is a 'module', in the Deck a
+// 'deckmodule'. A press that travels past the slop picks it up at once (the
+// hold ring is the cards' and the windows'); the drop on the same container
+// reorders it (module.place), on the other converts it (module.convert),
+// anywhere else puts it back. A module stays on its output.
+let mdrag = null;
+function startModuleDrag(n, ev) {
+  const e = store.scene.entities[n.dataset.entity];
+  if (!e) return;
+  const r = n.getBoundingClientRect();
+  mdrag = { id: e.id, out: e.output, node: n, x0: ev.clientX, y0: ev.clientY, off: [ev.clientX - r.left, ev.clientY - r.top], clone: null, target: null };
+}
+function moduleTarget(d, cx, cy) {
+  const v = viewOf(d.out), T = v?.topology();
+  if (!T) return null;
+  // the Bar by its own rectangle (revealed, it may stand out of the output's;
+  // between two modules the point may be over no element of the output)
+  const barN = v.root.querySelector('.bar'), br = barN?.getBoundingClientRect();
+  if (br && br.width && cx >= br.left && cx <= br.right && cy >= br.top && cy <= br.bottom) {
+    const horiz = br.width >= br.height, p = horiz ? cx : cy;
+    const centres = [...barN.querySelectorAll('.module')].filter(m => m.dataset.entity !== d.id && store.scene.entities[m.dataset.entity])
+      .map(m => { const r = m.getBoundingClientRect(); return horiz ? r.left + r.width / 2 : r.top + r.height / 2; });
+    return { kind: 'bar', index: centres.filter(c => c < p).length };
+  }
+  const r = v.root.getBoundingClientRect(), k = r.width / T.w;
+  if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) return null;
+  const [u, vv] = toSide(T.F, (cx - r.left) / k, (cy - r.top) / k);
+  if (u < -20 || u > T.F.len + 20 || vv < -20 || vv > 130) return null;
+  const geo = v.last?.geo || [];
+  const list = T.cards.filter(c => c.kind === 'deckmodule').map(c => ({ id: c.id, u: geo[T.cards.indexOf(c)]?.u ?? 0 }));
+  return { kind: 'deck', index: slotAt(list, u, d.id) };
+}
+function moveModuleDrag(ev) {
+  const d = mdrag;
+  if (!d.clone) {
+    if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) <= DRAG.slop) return;
+    const n = d.node, r = n.getBoundingClientRect(), c = document.createElement('div');
+    c.className = 'held mheld';
+    c.style.setProperty('--app', n.style.getPropertyValue('--app'));
+    c.style.borderRadius = getComputedStyle(n).borderRadius;
+    c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
+    c.innerHTML = n.innerHTML;
+    dragLayer.append(c);
+    d.clone = c;
+    n.style.visibility = 'hidden';
+  }
+  d.clone.style.transform = `translate(${ev.clientX - d.off[0]}px, ${ev.clientY - d.off[1]}px)`;
+  d.target = moduleTarget(d, ev.clientX, ev.clientY);
+  suppressUntil = performance.now() + 400;
+}
+function finishModuleDrag(ev, cancelled) {
+  const d = mdrag;
+  if (!d) return;
+  mdrag = null;
+  d.clone?.remove();
+  if (d.node.isConnected) d.node.style.visibility = '';
+  if (!d.clone) return;                    // a click: the click handler acts
+  suppressUntil = performance.now() + 400;
+  const t = !cancelled && ev ? moduleTarget(d, ev.clientX, ev.clientY) : null;
+  const e = store.scene.entities[d.id];
+  if (!t || !e) return;
+  const same = (t.kind === 'bar') === (e.kind === 'module');
+  if (same) { if (t.index !== modIndex(e)) apply([{ type: 'module.place', id: e.id, at: t.index }]); }
+  else apply([{ type: 'module.convert', id: e.id, to: t.kind, at: t.index }]);
+}
+const modIndex = e => Object.values(store.scene.entities).filter(x => x.kind === e.kind && x.within === e.within).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).findIndex(x => x.id === e.id);
+
 // dropped on the desktop: the card launches its app on that output's
 // workspace, and flies there from where the hand let it go
 function launchAt(d, t, r) {
@@ -946,7 +1030,7 @@ function envelopeAct(envId, n) {
     const out = store.scene.outputs[env.output];
     apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: +what } } }]);
   } else if (group === 'status') {
-    const id = `mod.${env.output}.status`, st = { ...store.scene.entities[id].state };
+    const id = moduleEntity(store.scene, env.output, 'status').id, st = { ...store.scene.entities[id].state };
     if (what === 'wifi') st.wifi = st.wifi ? null : 'gnu6-lab';
     if (what === 'bt') st.bt = !st.bt;
     if (what === 'voldown') st.volume = Math.max(0, st.volume - 5);
@@ -962,7 +1046,7 @@ function openCentre(out) {
   dropToast(out);
   const env = store.scene.entities[`env.${out}`];
   if (!env) { const add = viewOf(out).openEnvelope('notifs'); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
-  else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null, returnTo: `mod.${env.output}.notifs` } }]);
+  else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null, returnTo: moduleEntity(store.scene, env.output, 'notifs')?.id } }]);
   return `env.${out}`;
 }
 function centreAct(envId, what, id) {
@@ -1044,7 +1128,7 @@ function setting(p, ds, val, repaint = true) {
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
   else if (ds.state) {
-    const [mod, k] = ds.state.split('.'), id = `mod.${p.output}.${mod}`, st = { ...store.scene.entities[id].state };
+    const [mod, k] = ds.state.split('.'), id = moduleEntity(store.scene, p.output, mod).id, st = { ...store.scene.entities[id].state };
     st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
     store.dispatch({ type: 'entity.set', id, patch: { state: st } });
     for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
@@ -1196,7 +1280,7 @@ const LAB = {
   },
   'notifications.toggle': () => {
     const env = store.scene.entities[`env.${kbOut}`];
-    if (env && env.tab === 'notifs') { apply([{ type: 'entity.remove', id: env.id }]); focusEntity(`mod.${kbOut}.notifs`); return true; }
+    if (env && env.tab === 'notifs') { apply([{ type: 'entity.remove', id: env.id }]); focusEntity(moduleEntity(store.scene, kbOut, 'notifs')?.id); return true; }
     openCentre(kbOut);
     focusEntity(`env.${kbOut}.dnd`);
     return true;
@@ -1323,6 +1407,7 @@ function readout() {
 }
 
 window.decklab = {
+  moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); return true; },
   store, wm, views,
   scene: () => store.scene,
   layout: () => exportLayout(wm),
@@ -1364,6 +1449,7 @@ function modelChecks() {
     { name: 'aucune transaction mal classée', errors: store.violations.map(x => `${x.type} déclaré ${x.cls}`) },
     { name: 'wm cohérent', errors: checkInvariants(wm, localArea('main')) },
     { name: 'main commune et cartes locales (J10)', errors: handErrors(store.scene) },
+    { name: 'modules : une fois chacun, dans la Bar ou le Deck', errors: moduleErrors(store.scene) },
     { name: 'notifications cohérentes', errors: notifErrors() },
     { name: 'table des raccourcis cohérente', errors: [...registryErrors(ctl.reg), ...(readBlock(ctl.conf).found ? [] : ['the block is gone'])] },
     { name: 'le focus est quelque part de réel', errors: lost },
@@ -1376,7 +1462,7 @@ function notifErrors() {
     if (!notices.list.some(n => n.id === t.notice)) e.push(`${t.id}: its notice is gone`);
     if (!toastShows(prefs)) e.push(`${t.id}: out under « Ne pas déranger »`);
   }
-  for (const m of Object.values(store.scene.entities).filter(x => x.kind === 'module' && x.module === 'notifs'))
+  for (const m of Object.values(store.scene.entities).filter(x => (x.kind === 'module' || x.kind === 'deckmodule') && x.module === 'notifs'))
     if (m.state?.count !== notices.list.length) e.push(`${m.id}: count ${m.state?.count}, list ${notices.list.length}`);
   return e;
 }

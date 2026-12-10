@@ -29,8 +29,9 @@ export function surfaceStack(scene, output) {
 // out of, the Bar's modules for the envelope, the AppStack's Deck card.
 export function openersOf(scene, s) {
   const all = Object.values(scene.entities);
-  if (s.kind === 'envelope') return all.filter(e => e.kind === 'module' && e.output === s.output).map(e => e.id);
-  if (s.kind === 'appstack') return all.filter(e => e.kind === 'deckmodule' && e.module === 'appstack' && e.output === s.output).map(e => e.id);
+  // (a module moved into the Deck opens the envelope too: it is its returnTo)
+  if (s.kind === 'envelope') return [...all.filter(e => e.kind === 'module' && e.output === s.output).map(e => e.id), s.returnTo].filter(Boolean);
+  if (s.kind === 'appstack') return all.filter(e => (e.kind === 'deckmodule' || e.kind === 'module') && e.module === 'appstack' && e.output === s.output).map(e => e.id);
   if (s.kind === 'sheet') return [s.attachedTo];
   return [s.anchor, s.returnTo].filter(Boolean);
 }
@@ -115,7 +116,8 @@ export function key(scene, output, state, k, opts = {}) {
 // ---- names -------------------------------------------------------------------
 // The accessible name of an entity, composed from its state (R2, R3).
 export function accessibleName(e) {
-  if (e.kind === 'module' && e.module === 'status' && e.state) {
+  const mod = e.kind === 'module' || e.kind === 'deckmodule';
+  if (mod && e.module === 'status' && e.state) {
     const s = e.state, parts = [];
     if ('wifi' in s) parts.push(s.wifi ? `Wi-Fi ${s.wifi}` : 'Wi-Fi coupé');
     if (s.bt !== undefined) parts.push(s.bt ? 'Bluetooth activé' : 'Bluetooth coupé');
@@ -123,11 +125,11 @@ export function accessibleName(e) {
     if (s.power) parts.push(s.power);
     return tr(parts.join(', '));
   }
-  if (e.kind === 'module' && e.module === 'notifs') {
+  if (mod && e.module === 'notifs') {
     const n = e.state?.count || 0;
     return tr(`${e.label}, ${n ? `${n} ${n > 1 ? 'notifications' : 'notification'}` : 'aucune'}${e.state?.dnd ? ', ne pas déranger' : ''}`);
   }
-  if (e.kind === 'module' && e.module === 'clock' && e.title) return tr(`${e.label}, ${e.title}`);
+  if (mod && e.module === 'clock' && e.title) return tr(`${e.label}, ${e.title}`);
   return tr(e.label || e.title || e.id);
 }
 export function accessibleDescription(e) {

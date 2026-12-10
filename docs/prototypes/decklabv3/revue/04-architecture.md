@@ -506,3 +506,24 @@ Décisions de l'opérateur : `Q-01` A (la v3 est le labo quotidien), `Q-05` A (u
 - **La pile le vérifie.** `deck.lab.local` sert `decklabv3.html` depuis le 2026-12-10. Le manifeste `lab-decklab` déclare `expect: "<title>decklabv3</title>"`, et `labctl verify` lit la page et échoue si une autre build est servie (dépôt `lab-orchestration`).
 - **QA paramétrée.** Elle vérifie qu'une seule sortie est là au démarrage, puis allume la portrait pour le reste du tour. La section « tranche 8k » l'éteint et la rallume depuis les Réglages : sortie, vue, entités, clavier, fenêtres gardées, choix retenu, main commune identique, contrôles vivants. Le fuzz node garde deux sorties ; un test couvre la graine et `addOutput`.
 
+## Tranche 8j : les modules entre le Deck et la Bar
+
+Décision de l'opérateur : `Q-07` B (deux types et une transaction de conversion). Ferme `DL-007` (#51).
+
+- **Deux types, un module.** Dans la Bar, un module est une entité `module` (`mod.<sortie>.<module>`) ; dans le Deck, une `deckmodule` (`card.<sortie>.module.<module>`). Chaque module existe une fois par sortie, dans l'un ou l'autre. `moduleEntity(scène, sortie, module)` le trouve où qu'il soit : la cloche, l'état, la session et les clics passent par elle, jamais par un identifiant écrit en dur.
+- **Deux transactions.** `module.place` le réordonne dans son contenant. `module.convert` crée l'entité de l'autre type, avec son module, son nom et son état, à l'indice demandé. Elle réécrit ce qui la désignait (`returnTo`, `anchor`, `attachedTo`, le focus) et renumérote les deux contenants. Les deux sont de classe topologie. `moduleErrors` est un contrôle vivant : une fois chacun, des ordres 0..n-1 dans la Bar et à partir de 90 dans le Deck, sous la cache.
+- **Le geste, sans l'anneau.** Une pression sur un module de la Bar ou sur une carte-module le porte dès qu'elle dépasse le jeu de clic (`DRAG.slop`) : un clone suit le pointeur, le module est masqué, le clic est supprimé. Il n'y a ni maintien ni anneau ; ceux-ci restent aux cartes et aux fenêtres. La cible se lit sur la sortie du module seulement. La Bar se lit par son propre rectangle, car révélée elle déborde de la sortie : l'indice vient des centres des modules le long de son axe. Le Deck se lit par sa bande (`toSide`) : l'indice est celui des cartes-modules. Lâché dans le même contenant, le module se réordonne ; dans l'autre, il est converti ; ailleurs, il revient. Échap et `pointercancel` annulent.
+- **Ce qu'il fait une fois déplacé.**
+  - Réglages et Applications dans la Bar ouvrent leur panneau et leur AppStack.
+  - Un module de Bar dans le Deck (l'horloge, l'état…) prend une face Tabler (`MODULE_FACES`). Son clic ouvre l'enveloppe sur son module, tenue, et y revient (`returnTo` = la carte).
+  - Le survol de la Bar n'ouvre l'enveloppe que pour les modules qui en ont une.
+- **Non persistant.** Comme l'ordre de la main, la place des modules n'est pas gardée d'une session à l'autre ; elle le sera avec la configuration du shell (DECK-MOD-01).
+- **QA.** La section « tranche 8j » couvre :
+  - réordonner dans le Deck, sans ouvrir les Réglages ;
+  - Réglages vers la Bar et retour ;
+  - l'horloge vers le Deck, puis son enveloppe ;
+  - Échap pendant le port ;
+  - un lâcher sur le bureau ;
+  - la remise en ordre.
+
+  Les contrôles vivants restent verts à chaque étape. `tests/modules.test.js` couvre la graine, `place`, `convert` dans les deux sens (état et ancre suivent) et les refus.

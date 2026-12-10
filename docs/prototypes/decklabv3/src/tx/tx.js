@@ -31,6 +31,18 @@ export function topologyKey(scene) {
 
 const withEntity = (s, e) => ({ ...s, entities: { ...s.entities, [e.id]: e } });
 
+// ---- modules (8j) ----
+const MODULE_KINDS = ['module', 'deckmodule'];
+// a Deck's modules sit after its hand and before its cache
+export const DECKMODULE_ORDER = 90;
+// (the AppStack's Deck card keeps its seed id, card.<out>.module.apps)
+export const moduleId = (out, m, kind) => kind === 'module' ? `mod.${out}.${m}` : `card.${out}.module.${m === 'appstack' ? 'apps' : m}`;
+// a module of an output, wherever it is (the Bar or the Deck)
+export const moduleEntity = (scene, out, m) => Object.values(scene.entities).find(e => MODULE_KINDS.includes(e.kind) && e.output === out && e.module === m) || null;
+const modulesIn = (entities, within, kind) => Object.values(entities).filter(x => x.kind === kind && x.within === within)
+  .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+const renumber = (entities, list, kind) => list.forEach((x, k) => { entities[x.id] = { ...entities[x.id], order: (kind === 'deckmodule' ? DECKMODULE_ORDER : 0) + k }; });
+
 // Each intent: its class (or a function of the intent), and its reducer.
 export const INTENTS = {
   'output.add': { cls: 'topology', apply: (s, i) => ({ ...s, outputs: { ...s.outputs, [i.output.id]: createOutput(i.output) } }) },
@@ -165,6 +177,45 @@ export const INTENTS = {
     for (const id of moving) entities[id] = { ...entities[id], output: i.to };
     return { ...s, entities };
   } },
+  // ---- the Gnosix modules, between the Bar and the Deck (Q-07 B, 8j) ----
+  // Two kinds: a Bar module (`module`, within the Bar) and a Deck module
+  // (`deckmodule`, within the Deck, after the hand). A module moves and
+  // reorders inside its container (module.place), and passes from one to the
+  // other by a conversion (module.convert): the entity of the other kind takes
+  // its place, with its module, label and state; what pointed at it (a
+  // surface's opener, the focus) follows. Never the hold ring: that is the
+  // cards' and the windows'.
+  'module.place': { cls: 'topology', apply: (s, i) => {
+    const e = s.entities[i.id];
+    if (!e || !MODULE_KINDS.includes(e.kind)) return s;
+    const entities = { ...s.entities };
+    const list = modulesIn(entities, e.within, e.kind).filter(x => x.id !== e.id);
+    list.splice(Math.max(0, Math.min(list.length, i.at ?? list.length)), 0, e);
+    renumber(entities, list, e.kind);
+    return { ...s, entities };
+  } },
+  'module.convert': { cls: 'topology', apply: (s, i) => {
+    const e = s.entities[i.id], to = i.to === 'bar' ? 'module' : i.to === 'deck' ? 'deckmodule' : null;
+    if (!e || !MODULE_KINDS.includes(e.kind) || !to || to === e.kind) return s;
+    const host = Object.values(s.entities).find(x => x.kind === (to === 'module' ? 'bar' : 'deck') && x.output === e.output);
+    if (!host) return s;
+    const id = moduleId(e.output, e.module, to);
+    const next = { id, kind: to, output: e.output, within: host.id, module: e.module, label: e.label, ...(e.state ? { state: e.state } : {}), ...(e.app ? { app: e.app } : {}) };
+    const entities = {};
+    for (const [k, x] of Object.entries(s.entities)) {
+      if (k === e.id) continue;
+      const r = { ...x };
+      for (const f of ['returnTo', 'anchor', 'attachedTo']) if (r[f] === e.id) r[f] = id;
+      entities[k] = r;
+    }
+    entities[id] = next;
+    const from = modulesIn(entities, e.within, e.kind);
+    renumber(entities, from, e.kind);
+    const list = modulesIn(entities, host.id, to).filter(x => x.id !== id);
+    list.splice(Math.max(0, Math.min(list.length, i.at ?? list.length)), 0, next);
+    renumber(entities, list, to);
+    return { ...s, entities, focus: s.focus === e.id ? id : s.focus };
+  } },
   'focus.set': { cls: 'paint', apply: (s, i) => ({ ...s, focus: i.id }) },
   'lang.set': { cls: 'semantics', apply: (s, i) => ({ ...s, lang: i.lang }) },
 };
@@ -236,3 +287,26 @@ export function createStore(scene = emptyScene()) {
   };
   return store;
 }
+
+// The modules' invariants (8j): a module is on one output once, in its Bar or
+// its Deck, never both; a Bar's modules are ordered 0..n-1, a Deck's from
+// DECKMODULE_ORDER, below its cache.
+export function moduleErrors(s) {
+  const errors = [], seen = new Map();
+  for (const e of Object.values(s.entities)) {
+    if (!MODULE_KINDS.includes(e.kind)) continue;
+    const k = `${e.output}:${e.module}`;
+    if (seen.has(k)) errors.push(`${k}: twice (${seen.get(k)}, ${e.id})`);
+    seen.set(k, e.id);
+    if (e.id !== moduleId(e.output, e.module, e.kind)) errors.push(`${e.id}: not the id of a ${e.kind} ${e.module}`);
+  }
+  for (const c of Object.values(s.entities).filter(e => e.kind === 'bar' || e.kind === 'deck')) {
+    const kind = c.kind === 'bar' ? 'module' : 'deckmodule', base = kind === 'module' ? 0 : DECKMODULE_ORDER;
+    const orders = modulesIn(s.entities, c.id, kind).map(x => x.order);
+    if (orders.some((o, k) => o !== base + k)) errors.push(`${c.id}: module orders ${orders.join(',')}`);
+    const stash = Object.values(s.entities).find(e => e.kind === 'stash' && e.within === c.id);
+    if (stash && orders.some(o => o >= stash.order)) errors.push(`${c.id}: a module after the cache`);
+  }
+  return errors;
+}
+

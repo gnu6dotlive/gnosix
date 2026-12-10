@@ -160,7 +160,7 @@
     "cause_text": "En v2, tout objet saisi ouvre la défausse (anneau) et `targetAt` renvoie `null` pour un module hors du Deck : il ne peut que se réordonner. En v3, `pointerdown` exige `.deck .card` avec `data-kind=\"card\"` ; `deckmodule` est exclu, et les types `module` (`within: bar`) et `deckmodule` (`within: deck`) ne partagent pas de contenant.",
     "acceptance": "Décider le modèle (un type `module` à contenant Deck|Bar, ou deux types avec une transaction de déplacement). Les modules se déplacent et se réordonnent sans anneau ; seul l'anneau des cartes/fenêtres reste ; Deck→Bar et retour sont une transaction ; la scène, `KINDS`, `tx`, la QA et le shell (DECK-MOD-01) suivent.",
     "tranche": "8j",
-    "status": "open",
+    "status": "done",
     "github": 51
   },
   {

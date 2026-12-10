@@ -52,6 +52,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .held .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
 .held .pip .ti{width:70%;height:70%}
 .held .nm{display:none}
+.held.mheld{background:var(--surface-2);color:var(--ink);border-color:var(--outline)}
 #holdRing{position:fixed;left:0;top:0;width:44px;height:44px;z-index:60;pointer-events:none;display:none;transform:translate(-50%,-50%)}
 #holdRing circle{fill:none;stroke-width:3}
 #holdRing .b{stroke:rgba(255,255,255,.2)}
@@ -234,7 +235,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <div id="notice" role="status" aria-live="polite"></div>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -473,6 +474,18 @@ function topologyKey(scene) {
 
 const withEntity = (s, e) => ({ ...s, entities: { ...s.entities, [e.id]: e } });
 
+// ---- modules (8j) ----
+const MODULE_KINDS = ['module', 'deckmodule'];
+// a Deck's modules sit after its hand and before its cache
+const DECKMODULE_ORDER = 90;
+// (the AppStack's Deck card keeps its seed id, card.<out>.module.apps)
+const moduleId = (out, m, kind) => kind === 'module' ? `mod.${out}.${m}` : `card.${out}.module.${m === 'appstack' ? 'apps' : m}`;
+// a module of an output, wherever it is (the Bar or the Deck)
+const moduleEntity = (scene, out, m) => Object.values(scene.entities).find(e => MODULE_KINDS.includes(e.kind) && e.output === out && e.module === m) || null;
+const modulesIn = (entities, within, kind) => Object.values(entities).filter(x => x.kind === kind && x.within === within)
+  .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+const renumber = (entities, list, kind) => list.forEach((x, k) => { entities[x.id] = { ...entities[x.id], order: (kind === 'deckmodule' ? DECKMODULE_ORDER : 0) + k }; });
+
 // Each intent: its class (or a function of the intent), and its reducer.
 const INTENTS = {
   'output.add': { cls: 'topology', apply: (s, i) => ({ ...s, outputs: { ...s.outputs, [i.output.id]: createOutput(i.output) } }) },
@@ -607,6 +620,45 @@ const INTENTS = {
     for (const id of moving) entities[id] = { ...entities[id], output: i.to };
     return { ...s, entities };
   } },
+  // ---- the Gnosix modules, between the Bar and the Deck (Q-07 B, 8j) ----
+  // Two kinds: a Bar module (`module`, within the Bar) and a Deck module
+  // (`deckmodule`, within the Deck, after the hand). A module moves and
+  // reorders inside its container (module.place), and passes from one to the
+  // other by a conversion (module.convert): the entity of the other kind takes
+  // its place, with its module, label and state; what pointed at it (a
+  // surface's opener, the focus) follows. Never the hold ring: that is the
+  // cards' and the windows'.
+  'module.place': { cls: 'topology', apply: (s, i) => {
+    const e = s.entities[i.id];
+    if (!e || !MODULE_KINDS.includes(e.kind)) return s;
+    const entities = { ...s.entities };
+    const list = modulesIn(entities, e.within, e.kind).filter(x => x.id !== e.id);
+    list.splice(Math.max(0, Math.min(list.length, i.at ?? list.length)), 0, e);
+    renumber(entities, list, e.kind);
+    return { ...s, entities };
+  } },
+  'module.convert': { cls: 'topology', apply: (s, i) => {
+    const e = s.entities[i.id], to = i.to === 'bar' ? 'module' : i.to === 'deck' ? 'deckmodule' : null;
+    if (!e || !MODULE_KINDS.includes(e.kind) || !to || to === e.kind) return s;
+    const host = Object.values(s.entities).find(x => x.kind === (to === 'module' ? 'bar' : 'deck') && x.output === e.output);
+    if (!host) return s;
+    const id = moduleId(e.output, e.module, to);
+    const next = { id, kind: to, output: e.output, within: host.id, module: e.module, label: e.label, ...(e.state ? { state: e.state } : {}), ...(e.app ? { app: e.app } : {}) };
+    const entities = {};
+    for (const [k, x] of Object.entries(s.entities)) {
+      if (k === e.id) continue;
+      const r = { ...x };
+      for (const f of ['returnTo', 'anchor', 'attachedTo']) if (r[f] === e.id) r[f] = id;
+      entities[k] = r;
+    }
+    entities[id] = next;
+    const from = modulesIn(entities, e.within, e.kind);
+    renumber(entities, from, e.kind);
+    const list = modulesIn(entities, host.id, to).filter(x => x.id !== id);
+    list.splice(Math.max(0, Math.min(list.length, i.at ?? list.length)), 0, next);
+    renumber(entities, list, to);
+    return { ...s, entities, focus: s.focus === e.id ? id : s.focus };
+  } },
   'focus.set': { cls: 'paint', apply: (s, i) => ({ ...s, focus: i.id }) },
   'lang.set': { cls: 'semantics', apply: (s, i) => ({ ...s, lang: i.lang }) },
 };
@@ -678,7 +730,30 @@ function createStore(scene = emptyScene()) {
   };
   return store;
 }
-return { CLASSES, emptyScene, topologyKey, INTENTS, sceneErrors, handErrors, createStore };
+
+// The modules' invariants (8j): a module is on one output once, in its Bar or
+// its Deck, never both; a Bar's modules are ordered 0..n-1, a Deck's from
+// DECKMODULE_ORDER, below its cache.
+function moduleErrors(s) {
+  const errors = [], seen = new Map();
+  for (const e of Object.values(s.entities)) {
+    if (!MODULE_KINDS.includes(e.kind)) continue;
+    const k = `${e.output}:${e.module}`;
+    if (seen.has(k)) errors.push(`${k}: twice (${seen.get(k)}, ${e.id})`);
+    seen.set(k, e.id);
+    if (e.id !== moduleId(e.output, e.module, e.kind)) errors.push(`${e.id}: not the id of a ${e.kind} ${e.module}`);
+  }
+  for (const c of Object.values(s.entities).filter(e => e.kind === 'bar' || e.kind === 'deck')) {
+    const kind = c.kind === 'bar' ? 'module' : 'deckmodule', base = kind === 'module' ? 0 : DECKMODULE_ORDER;
+    const orders = modulesIn(s.entities, c.id, kind).map(x => x.order);
+    if (orders.some((o, k) => o !== base + k)) errors.push(`${c.id}: module orders ${orders.join(',')}`);
+    const stash = Object.values(s.entities).find(e => e.kind === 'stash' && e.within === c.id);
+    if (stash && orders.some(o => o >= stash.order)) errors.push(`${c.id}: a module after the cache`);
+  }
+  return errors;
+}
+
+return { CLASSES, emptyScene, topologyKey, DECKMODULE_ORDER, moduleId, moduleEntity, INTENTS, sceneErrors, handErrors, createStore, moduleErrors };
 })();
 
 /* ===== scene/ids.js ===== */
@@ -2163,7 +2238,9 @@ const APPS = [
 ];
 const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
-const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi') };
+const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
+// a module's face as a Deck card (8j: any module may sit in the Deck)
+const MODULE_FACES = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
 const appColor = app => (APPS.find(a => a[0] === app) || [, , '#a9a9b3'])[2];
 const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
@@ -2215,7 +2292,7 @@ function addOutput(store, out) {
   seedOutput(dispatcher(store), out, common);
   return true;
 }
-return { APPS, appIcon, MODULE_ICONS, appColor, appName, OUTPUT_SPECS, seed, addOutput };
+return { APPS, appIcon, MODULE_ICONS, MODULE_FACES, appColor, appName, OUTPUT_SPECS, seed, addOutput };
 })();
 
 /* ===== topology/material.js ===== */
@@ -2662,8 +2739,9 @@ function surfaceStack(scene, output) {
 // out of, the Bar's modules for the envelope, the AppStack's Deck card.
 function openersOf(scene, s) {
   const all = Object.values(scene.entities);
-  if (s.kind === 'envelope') return all.filter(e => e.kind === 'module' && e.output === s.output).map(e => e.id);
-  if (s.kind === 'appstack') return all.filter(e => e.kind === 'deckmodule' && e.module === 'appstack' && e.output === s.output).map(e => e.id);
+  // (a module moved into the Deck opens the envelope too: it is its returnTo)
+  if (s.kind === 'envelope') return [...all.filter(e => e.kind === 'module' && e.output === s.output).map(e => e.id), s.returnTo].filter(Boolean);
+  if (s.kind === 'appstack') return all.filter(e => (e.kind === 'deckmodule' || e.kind === 'module') && e.module === 'appstack' && e.output === s.output).map(e => e.id);
   if (s.kind === 'sheet') return [s.attachedTo];
   return [s.anchor, s.returnTo].filter(Boolean);
 }
@@ -2748,7 +2826,8 @@ function key(scene, output, state, k, opts = {}) {
 // ---- names -------------------------------------------------------------------
 // The accessible name of an entity, composed from its state (R2, R3).
 function accessibleName(e) {
-  if (e.kind === 'module' && e.module === 'status' && e.state) {
+  const mod = e.kind === 'module' || e.kind === 'deckmodule';
+  if (mod && e.module === 'status' && e.state) {
     const s = e.state, parts = [];
     if ('wifi' in s) parts.push(s.wifi ? `Wi-Fi ${s.wifi}` : 'Wi-Fi coupé');
     if (s.bt !== undefined) parts.push(s.bt ? 'Bluetooth activé' : 'Bluetooth coupé');
@@ -2756,11 +2835,11 @@ function accessibleName(e) {
     if (s.power) parts.push(s.power);
     return tr(parts.join(', '));
   }
-  if (e.kind === 'module' && e.module === 'notifs') {
+  if (mod && e.module === 'notifs') {
     const n = e.state?.count || 0;
     return tr(`${e.label}, ${n ? `${n} ${n > 1 ? 'notifications' : 'notification'}` : 'aucune'}${e.state?.dnd ? ', ne pas déranger' : ''}`);
   }
-  if (e.kind === 'module' && e.module === 'clock' && e.title) return tr(`${e.label}, ${e.title}`);
+  if (mod && e.module === 'clock' && e.title) return tr(`${e.label}, ${e.title}`);
   return tr(e.label || e.title || e.id);
 }
 function accessibleDescription(e) {
@@ -2796,6 +2875,7 @@ __m['render/bar.js'] = (() => {
 // part of the one shape. The reveal is a motion: it moves the matter through a
 // band on the rail's side of the profile, never through a reservation (which
 // would be a topology transaction every frame).
+const { moduleEntity } = __m['tx/tx.js'];
 const { icon } = __m['icons.js'];
 const { blockContributor } = __m['topology/profile.js'];
 const { getLang } = __m['render/i18n.js'];
@@ -2841,7 +2921,7 @@ function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
     body = `<p class="date">${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       <div class="cal" role="grid" aria-label="${d.toLocaleDateString(loc, { month: 'long', year: 'numeric' })}"><div role="row" class="dow">${dow.map(x => `<span role="columnheader">${x}</span>`).join('')}</div>${rows.join('')}</div>`;
   } else if (env.tab === 'status') {
-    const st = scene.entities[`mod.${output}.status`]?.state || {};
+    const st = moduleEntity(scene, output, 'status')?.state || {};
     const sw = (k, label, on, ic) => `<button type="button" class="eb sw" role="switch" aria-checked="${!!on}" data-entity="${id(k)}" data-action="status.${k}" tabindex="-1">${ic}<span>${label}</span><i aria-hidden="true"></i></button>`;
     const ib = (k, label, ic) => `<button type="button" class="eb ib" data-entity="${id(k)}" data-action="status.${k}" tabindex="-1" aria-label="${label}">${ic}</button>`;
     body = sw('wifi', st.wifi ? `Wi-Fi · ${st.wifi}` : 'Wi-Fi', !!st.wifi, icon('wifi')) + sw('bt', 'Bluetooth', st.bt, icon('bluetooth'))
@@ -3521,6 +3601,7 @@ __m['render/settings.js'] = (() => {
 // plus the lab's own pages. A page acts on what v3 simulates; the others say
 // they are under construction and name what they wait for (D02). Controls are
 // semantic: radio groups, switches, labelled ranges.
+const { moduleEntity } = __m['tx/tx.js'];
 const { icon } = __m['icons.js'];
 const { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } = __m['wm/hyprconf.js'];
 const { APPS, appName } = __m['render/seed.js'];
@@ -3583,7 +3664,7 @@ const building = page => `<div class="building">${icon('tools')}<span><b>Page en
 
 function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, controls }) {
   P = pid; uid = 0;
-  const out = scene.outputs[output], st = scene.entities[`mod.${output}.status`]?.state || {};
+  const out = scene.outputs[output], st = moduleEntity(scene, output, 'status')?.state || {};
   let body = '';
   if (page === 'bar') {
     body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))
@@ -3768,9 +3849,10 @@ const { isHorizontal, toRail } = __m['topology/rail.js'];
 const { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } = __m['render/bar.js'];
 const { deckTargets, deckGeometry, cardAt, groupGaps, DECK } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
-const { APPS, appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
+const { APPS, appColor, appName, appIcon, MODULE_ICONS, MODULE_FACES } = __m['render/seed.js'];
 const { createFlights } = __m['render/flights.js'];
 const { resolveContract, retileDuration, retileRect } = __m['motion/motion.js'];
+const { moduleEntity } = __m['tx/tx.js'];
 const { drawnRect } = __m['motion/motion.js'];
 const { stashList } = __m['wm/wm.js'];
 const { settingsHTML, pageHTML, PAGES } = __m['render/settings.js'];
@@ -3853,12 +3935,15 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     if (barE) {
       project(bar, barE);
       Object.assign(bar.style, { left: railR[0] + 'px', top: railR[1] + 'px', width: railR[2] + 'px', height: railR[3] + 'px', flexDirection: horiz ? 'row' : 'column' });
-      for (const m of entitiesOf('module', barE.id)) {
+      entitiesOf('module', barE.id).forEach((m, k) => {
         const n = nodeFor(m, bar);
         n.dataset.module = m.module;
+        // the Bar's order is the scene's (a module moved, 8j): a flex order,
+        // so no node moves in the DOM and the focus stays where it is
+        n.style.order = k;
         if (m.module === 'notifs') notifsFace(n, m);
         else if (!n.firstChild && MODULE_ICONS[m.module]) n.innerHTML = MODULE_ICONS[m.module]();
-      }
+      });
     }
     // the cards (their order) and the Deck's side frame
     const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('deckmodule', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
@@ -3868,10 +3953,12 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     }
     for (const c of cards.filter(x => x.kind === 'card' || x.kind === 'deckmodule')) {
       const n = nodeFor(c, deck);
-      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(c.app)}</span><span class="nm" aria-hidden="true"></span>`; }
+      // a Bar module moved into the Deck has no app: its face is the module's
+      const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : appIcon(c.app);
+      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>`; }
       n.style.setProperty('--app', appColor(c.app));
       const nm = n.querySelector('.nm');
-      nm.textContent = appName(c.app);
+      nm.textContent = c.app ? appName(c.app) : tr(c.label);
       // the name's own width, measured once per topology: shown only where the
       // card is wide enough to hold it whole (never an ellipsis)
       nm.style.display = '';
@@ -4128,7 +4215,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // the dwell on a module opens its panel, or switches the envelope to it
     if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
       v.overActed = true;
-      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: `mod.${outputId}.${v.overModule}` } }] : []) : [openEnvelope(v.overModule)]);
+      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: moduleEntity(store.scene, outputId, v.overModule)?.id } }] : []) : [openEnvelope(v.overModule)]);
     }
     v.barShow = approach(v.barShow, target, dt, 55, reduced);
     if (Math.abs(v.barShow - target) < 1e-3) v.barShow = target;
@@ -4140,7 +4227,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   }
   // the envelope comes out of the Bar; Escape gives the focus back to the
   // module that opened it
-  const openEnvelope = tab => ({ type: 'entity.add', entity: { id: `env.${outputId}`, kind: 'envelope', output: outputId, attachedTo: `bar.${outputId}`, returnTo: `mod.${outputId}.${tab}`, tab, openedAt: store.revision } });
+  const openEnvelope = (tab, from = moduleEntity(store.scene, outputId, tab)?.id) => ({ type: 'entity.add', entity: { id: `env.${outputId}`, kind: 'envelope', output: outputId, attachedTo: `bar.${outputId}`, returnTo: from, tab, openedAt: store.revision } });
   function renderEnvelope(env, n = nodes.get(env.id)) {
     if (!n) return;
     n.innerHTML = tr(envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs, notices: notices() }));
@@ -4171,7 +4258,10 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     pg.style.overflowY = L.page.scroll ? 'auto' : 'hidden';
   }
   bar.addEventListener('pointerover', ev => {
+    // only a module with a panel in the envelope opens it on a dwell (the
+    // Réglages and the AppStack, moved into the Bar, open on a click)
     const m = ev.target.closest('[data-module]')?.dataset.module;
+    if (m && !ENVELOPE_TABS.some(t => t[0] === m)) { v.overModule = null; return; }
     if (m && m !== v.overModule) { v.overModule = m; v.overSince = performance.now(); v.overActed = false; }
   });
   bar.addEventListener('pointerleave', () => { v.overModule = null; });
@@ -4554,7 +4644,7 @@ __m['render/main.js'] = (() => {
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
-const { createStore, sceneErrors, handErrors } = __m['tx/tx.js'];
+const { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity } = __m['tx/tx.js'];
 const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } = __m['wm/wm.js'];
 const { defaultContracts } = __m['motion/motion.js'];
 const { APPS, appName, appIcon, appColor } = __m['render/seed.js'];
@@ -4657,7 +4747,7 @@ const makeView = id => createView(store, wm, id, holder, { motion, overrides: ()
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
-function gesture() { return !!(drag || winDrag || winCard || winHold || winResize); }
+function gesture() { return !!(drag || mdrag || winDrag || winCard || winHold || winResize); }
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
   for (const v of views) {
@@ -4715,7 +4805,7 @@ function setOutput(id, on) {
     views[i].root.remove(); views.splice(i, 1); delete kb[id];
     apply([{ type: 'output.remove', id }]);
     if (kbOut === id) kbOut = 'main';
-    if (lost) focusEntity('mod.main.session');
+    if (lost) focusEntity(moduleEntity(store.scene, 'main', 'session')?.id);
   }
   try { localStorage.setItem(OUT_KEY, Object.keys(store.scene.outputs).join(',')); } catch (e) {}
   fit(); afterTopology(); syncNotifs(); repaintPanels(); readout();
@@ -4776,7 +4866,7 @@ function setLocked(on) {
   locked = on;
   holder.toggleAttribute('inert', on);
   lockEl.hidden = !on;
-  if (!on) { lockEl.innerHTML = ''; focusEntity(`mod.${kbOut}.session`); return; }
+  if (!on) { lockEl.innerHTML = ''; focusEntity(moduleEntity(store.scene, kbOut, 'session')?.id); return; }
   const d = new Date(), loc = getLang() === 'en' ? 'en-GB' : 'fr-FR';
   lockEl.setAttribute('aria-label', tr('Session verrouillée'));
   lockEl.innerHTML = tr(`<div class="lk"><div class="big">${d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</div><div>${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })}</div><button type="button" id="unlock">Déverrouiller</button></div>`);
@@ -4822,7 +4912,7 @@ const dropToasts = () => Object.keys(store.scene.outputs).forEach(dropToast);
 // the list changed: the modules' count (a paint), the centre drawn and measured again
 function syncNotifs() {
   for (const m of Object.values(store.scene.entities)) {
-    if (m.kind !== 'module' || m.module !== 'notifs') continue;
+    if ((m.kind !== 'module' && m.kind !== 'deckmodule') || m.module !== 'notifs') continue;
     const st = { count: notices.list.length, dnd: !!prefs.dnd };
     if (m.state?.count !== st.count || m.state?.dnd !== st.dnd) store.dispatch({ type: 'entity.set', id: m.id, patch: { state: st } });
   }
@@ -4858,6 +4948,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && winCard) { ev.preventDefault(); const d = winCard; winCard = null; returnWindowCard(d); return; }
   if (ev.key === 'Escape' && winDrag) { ev.preventDefault(); cancelWindowDrag(); return; }
   if (ev.key === 'Escape' && drag) { ev.preventDefault(); finishDrag(null, true); return; }
+  if (ev.key === 'Escape' && mdrag) { ev.preventDefault(); finishModuleDrag(null, true); return; }
   // the shell's Super+Space: the AppStack of the output the keyboard is on
   if (ev.ctrlKey && ev.code === 'Space' && !ev.repeat) {
     ev.preventDefault();
@@ -4954,9 +5045,18 @@ function onClick(n) {
   if (as) { appstackAct(as.dataset.entity, n); return; }
   const e = store.scene.entities[n.dataset.entity];
   // the Deck's module cards open their surface; an app card opens its app
-  if (e?.kind === 'deckmodule') {
+  // a module, in the Deck or the Bar (8j): the Réglages open their panel, the
+  // AppStack toggles; a module with a panel opens the envelope on it
+  if ((e?.kind === 'deckmodule' || e?.kind === 'module') && (e.module === 'settings' || e.module === 'appstack')) {
     if (e.module === 'settings') openSettings(e.id);
-    else if (e.module === 'appstack') toggleAppStack(e.output);
+    else toggleAppStack(e.output);
+    return;
+  }
+  if (e?.kind === 'deckmodule') {
+    const env = store.scene.entities[`env.${e.output}`], v = viewOf(e.output);
+    if (!env) { const add = v.openEnvelope(e.module, e.id); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
+    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true, returnTo: e.id } }]);
+    else apply([{ type: 'entity.remove', id: env.id }]);
     return;
   }
   if (e?.kind === 'card') { act(e.id, 'open'); return; }
@@ -5006,7 +5106,7 @@ function hoverNode(ev) {
 function pointerFocus(ev) {
   lastPointer = { x: ev.clientX, y: ev.clientY };
   borderCursor(ev);
-  if (drag || winDrag || winCard || winHold || winResize || prefs.cursorScope === 'none') return;
+  if (drag || mdrag || winDrag || winCard || winHold || winResize || prefs.cursorScope === 'none') return;
   const n = hoverNode(ev);
   if (!n || (prefs.cursorScope === 'windows' && n.kind !== 'window')) return;
   // a surface that has the focus keeps it from the other output (C4)
@@ -5082,7 +5182,7 @@ document.getElementById('holder').addEventListener('pointerdown', ev => {
 }, true);
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   focusBy = 'ptr'; pin = null;
-  if (ev.button !== 0 || drag || winDrag || winHold || winCard || winResize) return;
+  if (ev.button !== 0 || drag || mdrag || winDrag || winHold || winCard || winResize) return;
   // a window's border resizes it (before the hold and the drag: the band
   // reaches into the gap, where no window would catch the press)
   if (!ev.altKey && startWindowResize(ev)) return;
@@ -5097,6 +5197,9 @@ document.getElementById('holder').addEventListener('pointerdown', ev => {
   // a window pressed and held still becomes a card in the hand
   const win = ev.target.closest('.win');
   if (win) { startWindowHold(win.dataset.win, win.closest('.out').dataset.out, ev); return; }
+  // a module (the Bar's or the Deck's) moves straight away, without the ring
+  const mn = ev.target.closest('.deck .card[data-kind=deckmodule], .bar .module');
+  if (mn) { startModuleDrag(mn, ev); return; }
   const n = ev.target.closest('.deck .card');
   if (!n || n.dataset.kind !== 'card') return;
   const e = store.scene.entities[n.dataset.entity], v = e && viewOf(e.output), T = v?.topology();
@@ -5142,6 +5245,7 @@ addEventListener('pointermove', ev => {
     return;
   }
   if (winDrag) { moveWindowDrag(ev); return; }
+  if (mdrag) { moveModuleDrag(ev); return; }
   if (!drag) return;
   const o = outputAt(ev.clientX, ev.clientY);
   // leaving the home Deck by enough turns a reorder into a grab (the same rule
@@ -5171,6 +5275,7 @@ addEventListener('pointerup', ev => {
   if (winCard) { dropWindowCard(); return; }
   if (winHold) { cancelWindowHold(); return; }
   if (winDrag) { endWindowDrag(); return; }
+  if (mdrag) { finishModuleDrag(ev, false); return; }
   if (drag) finishDrag(ev, false);
 });
 addEventListener('pointercancel', ev => {
@@ -5178,6 +5283,7 @@ addEventListener('pointercancel', ev => {
   if (winCard) { const d = winCard; winCard = null; returnWindowCard(d); return; }
   if (winHold) { cancelWindowHold(); return; }
   if (winDrag) { cancelWindowDrag(); return; }
+  if (mdrag) { finishModuleDrag(ev, true); return; }
   if (drag) finishDrag(ev, true);
 });
 
@@ -5210,6 +5316,74 @@ function finishDrag(ev, cancelled) {
     launchAt(d, t, rect);
   }
 }
+// ---- a module moved (8j, Q-07 B): Bar <-> Deck, no ring ----
+// Two kinds, one module: in the Bar it is a 'module', in the Deck a
+// 'deckmodule'. A press that travels past the slop picks it up at once (the
+// hold ring is the cards' and the windows'); the drop on the same container
+// reorders it (module.place), on the other converts it (module.convert),
+// anywhere else puts it back. A module stays on its output.
+let mdrag = null;
+function startModuleDrag(n, ev) {
+  const e = store.scene.entities[n.dataset.entity];
+  if (!e) return;
+  const r = n.getBoundingClientRect();
+  mdrag = { id: e.id, out: e.output, node: n, x0: ev.clientX, y0: ev.clientY, off: [ev.clientX - r.left, ev.clientY - r.top], clone: null, target: null };
+}
+function moduleTarget(d, cx, cy) {
+  const v = viewOf(d.out), T = v?.topology();
+  if (!T) return null;
+  // the Bar by its own rectangle (revealed, it may stand out of the output's;
+  // between two modules the point may be over no element of the output)
+  const barN = v.root.querySelector('.bar'), br = barN?.getBoundingClientRect();
+  if (br && br.width && cx >= br.left && cx <= br.right && cy >= br.top && cy <= br.bottom) {
+    const horiz = br.width >= br.height, p = horiz ? cx : cy;
+    const centres = [...barN.querySelectorAll('.module')].filter(m => m.dataset.entity !== d.id && store.scene.entities[m.dataset.entity])
+      .map(m => { const r = m.getBoundingClientRect(); return horiz ? r.left + r.width / 2 : r.top + r.height / 2; });
+    return { kind: 'bar', index: centres.filter(c => c < p).length };
+  }
+  const r = v.root.getBoundingClientRect(), k = r.width / T.w;
+  if (cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) return null;
+  const [u, vv] = toSide(T.F, (cx - r.left) / k, (cy - r.top) / k);
+  if (u < -20 || u > T.F.len + 20 || vv < -20 || vv > 130) return null;
+  const geo = v.last?.geo || [];
+  const list = T.cards.filter(c => c.kind === 'deckmodule').map(c => ({ id: c.id, u: geo[T.cards.indexOf(c)]?.u ?? 0 }));
+  return { kind: 'deck', index: slotAt(list, u, d.id) };
+}
+function moveModuleDrag(ev) {
+  const d = mdrag;
+  if (!d.clone) {
+    if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) <= DRAG.slop) return;
+    const n = d.node, r = n.getBoundingClientRect(), c = document.createElement('div');
+    c.className = 'held mheld';
+    c.style.setProperty('--app', n.style.getPropertyValue('--app'));
+    c.style.borderRadius = getComputedStyle(n).borderRadius;
+    c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
+    c.innerHTML = n.innerHTML;
+    dragLayer.append(c);
+    d.clone = c;
+    n.style.visibility = 'hidden';
+  }
+  d.clone.style.transform = `translate(${ev.clientX - d.off[0]}px, ${ev.clientY - d.off[1]}px)`;
+  d.target = moduleTarget(d, ev.clientX, ev.clientY);
+  suppressUntil = performance.now() + 400;
+}
+function finishModuleDrag(ev, cancelled) {
+  const d = mdrag;
+  if (!d) return;
+  mdrag = null;
+  d.clone?.remove();
+  if (d.node.isConnected) d.node.style.visibility = '';
+  if (!d.clone) return;                    // a click: the click handler acts
+  suppressUntil = performance.now() + 400;
+  const t = !cancelled && ev ? moduleTarget(d, ev.clientX, ev.clientY) : null;
+  const e = store.scene.entities[d.id];
+  if (!t || !e) return;
+  const same = (t.kind === 'bar') === (e.kind === 'module');
+  if (same) { if (t.index !== modIndex(e)) apply([{ type: 'module.place', id: e.id, at: t.index }]); }
+  else apply([{ type: 'module.convert', id: e.id, to: t.kind, at: t.index }]);
+}
+const modIndex = e => Object.values(store.scene.entities).filter(x => x.kind === e.kind && x.within === e.within).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).findIndex(x => x.id === e.id);
+
 // dropped on the desktop: the card launches its app on that output's
 // workspace, and flies there from where the hand let it go
 function launchAt(d, t, r) {
@@ -5499,7 +5673,7 @@ function envelopeAct(envId, n) {
     const out = store.scene.outputs[env.output];
     apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: +what } } }]);
   } else if (group === 'status') {
-    const id = `mod.${env.output}.status`, st = { ...store.scene.entities[id].state };
+    const id = moduleEntity(store.scene, env.output, 'status').id, st = { ...store.scene.entities[id].state };
     if (what === 'wifi') st.wifi = st.wifi ? null : 'gnu6-lab';
     if (what === 'bt') st.bt = !st.bt;
     if (what === 'voldown') st.volume = Math.max(0, st.volume - 5);
@@ -5515,7 +5689,7 @@ function openCentre(out) {
   dropToast(out);
   const env = store.scene.entities[`env.${out}`];
   if (!env) { const add = viewOf(out).openEnvelope('notifs'); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
-  else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null, returnTo: `mod.${env.output}.notifs` } }]);
+  else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null, returnTo: moduleEntity(store.scene, env.output, 'notifs')?.id } }]);
   return `env.${out}`;
 }
 function centreAct(envId, what, id) {
@@ -5597,7 +5771,7 @@ function setting(p, ds, val, repaint = true) {
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
   else if (ds.state) {
-    const [mod, k] = ds.state.split('.'), id = `mod.${p.output}.${mod}`, st = { ...store.scene.entities[id].state };
+    const [mod, k] = ds.state.split('.'), id = moduleEntity(store.scene, p.output, mod).id, st = { ...store.scene.entities[id].state };
     st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
     store.dispatch({ type: 'entity.set', id, patch: { state: st } });
     for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
@@ -5749,7 +5923,7 @@ const LAB = {
   },
   'notifications.toggle': () => {
     const env = store.scene.entities[`env.${kbOut}`];
-    if (env && env.tab === 'notifs') { apply([{ type: 'entity.remove', id: env.id }]); focusEntity(`mod.${kbOut}.notifs`); return true; }
+    if (env && env.tab === 'notifs') { apply([{ type: 'entity.remove', id: env.id }]); focusEntity(moduleEntity(store.scene, kbOut, 'notifs')?.id); return true; }
     openCentre(kbOut);
     focusEntity(`env.${kbOut}.dnd`);
     return true;
@@ -5876,6 +6050,7 @@ function readout() {
 }
 
 window.decklab = {
+  moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); return true; },
   store, wm, views,
   scene: () => store.scene,
   layout: () => exportLayout(wm),
@@ -5917,6 +6092,7 @@ function modelChecks() {
     { name: 'aucune transaction mal classée', errors: store.violations.map(x => `${x.type} déclaré ${x.cls}`) },
     { name: 'wm cohérent', errors: checkInvariants(wm, localArea('main')) },
     { name: 'main commune et cartes locales (J10)', errors: handErrors(store.scene) },
+    { name: 'modules : une fois chacun, dans la Bar ou le Deck', errors: moduleErrors(store.scene) },
     { name: 'notifications cohérentes', errors: notifErrors() },
     { name: 'table des raccourcis cohérente', errors: [...registryErrors(ctl.reg), ...(readBlock(ctl.conf).found ? [] : ['the block is gone'])] },
     { name: 'le focus est quelque part de réel', errors: lost },
@@ -5929,7 +6105,7 @@ function notifErrors() {
     if (!notices.list.some(n => n.id === t.notice)) e.push(`${t.id}: its notice is gone`);
     if (!toastShows(prefs)) e.push(`${t.id}: out under « Ne pas déranger »`);
   }
-  for (const m of Object.values(store.scene.entities).filter(x => x.kind === 'module' && x.module === 'notifs'))
+  for (const m of Object.values(store.scene.entities).filter(x => (x.kind === 'module' || x.kind === 'deckmodule') && x.module === 'notifs'))
     if (m.state?.count !== notices.list.length) e.push(`${m.id}: count ${m.state?.count}, list ${notices.list.length}`);
   return e;
 }

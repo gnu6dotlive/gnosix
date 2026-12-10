@@ -12,9 +12,10 @@ import { isHorizontal, toRail } from '../topology/rail.js';
 import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } from './bar.js';
 import { deckTargets, deckGeometry, cardAt, groupGaps, DECK } from './deck-layout.js';
 import { approach } from './ease.js';
-import { APPS, appColor, appName, appIcon, MODULE_ICONS } from './seed.js';
+import { APPS, appColor, appName, appIcon, MODULE_ICONS, MODULE_FACES } from './seed.js';
 import { createFlights } from './flights.js';
 import { resolveContract, retileDuration, retileRect } from '../motion/motion.js';
+import { moduleEntity } from '../tx/tx.js';
 import { drawnRect } from '../motion/motion.js';
 import { stashList } from '../wm/wm.js';
 import { settingsHTML, pageHTML, PAGES } from './settings.js';
@@ -97,12 +98,15 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     if (barE) {
       project(bar, barE);
       Object.assign(bar.style, { left: railR[0] + 'px', top: railR[1] + 'px', width: railR[2] + 'px', height: railR[3] + 'px', flexDirection: horiz ? 'row' : 'column' });
-      for (const m of entitiesOf('module', barE.id)) {
+      entitiesOf('module', barE.id).forEach((m, k) => {
         const n = nodeFor(m, bar);
         n.dataset.module = m.module;
+        // the Bar's order is the scene's (a module moved, 8j): a flex order,
+        // so no node moves in the DOM and the focus stays where it is
+        n.style.order = k;
         if (m.module === 'notifs') notifsFace(n, m);
         else if (!n.firstChild && MODULE_ICONS[m.module]) n.innerHTML = MODULE_ICONS[m.module]();
-      }
+      });
     }
     // the cards (their order) and the Deck's side frame
     const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('deckmodule', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
@@ -112,10 +116,12 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     }
     for (const c of cards.filter(x => x.kind === 'card' || x.kind === 'deckmodule')) {
       const n = nodeFor(c, deck);
-      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(c.app)}</span><span class="nm" aria-hidden="true"></span>`; }
+      // a Bar module moved into the Deck has no app: its face is the module's
+      const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : appIcon(c.app);
+      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>`; }
       n.style.setProperty('--app', appColor(c.app));
       const nm = n.querySelector('.nm');
-      nm.textContent = appName(c.app);
+      nm.textContent = c.app ? appName(c.app) : tr(c.label);
       // the name's own width, measured once per topology: shown only where the
       // card is wide enough to hold it whole (never an ellipsis)
       nm.style.display = '';
@@ -372,7 +378,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // the dwell on a module opens its panel, or switches the envelope to it
     if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
       v.overActed = true;
-      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: `mod.${outputId}.${v.overModule}` } }] : []) : [openEnvelope(v.overModule)]);
+      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: moduleEntity(store.scene, outputId, v.overModule)?.id } }] : []) : [openEnvelope(v.overModule)]);
     }
     v.barShow = approach(v.barShow, target, dt, 55, reduced);
     if (Math.abs(v.barShow - target) < 1e-3) v.barShow = target;
@@ -384,7 +390,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   }
   // the envelope comes out of the Bar; Escape gives the focus back to the
   // module that opened it
-  const openEnvelope = tab => ({ type: 'entity.add', entity: { id: `env.${outputId}`, kind: 'envelope', output: outputId, attachedTo: `bar.${outputId}`, returnTo: `mod.${outputId}.${tab}`, tab, openedAt: store.revision } });
+  const openEnvelope = (tab, from = moduleEntity(store.scene, outputId, tab)?.id) => ({ type: 'entity.add', entity: { id: `env.${outputId}`, kind: 'envelope', output: outputId, attachedTo: `bar.${outputId}`, returnTo: from, tab, openedAt: store.revision } });
   function renderEnvelope(env, n = nodes.get(env.id)) {
     if (!n) return;
     n.innerHTML = tr(envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs, notices: notices() }));
@@ -415,7 +421,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     pg.style.overflowY = L.page.scroll ? 'auto' : 'hidden';
   }
   bar.addEventListener('pointerover', ev => {
+    // only a module with a panel in the envelope opens it on a dwell (the
+    // Réglages and the AppStack, moved into the Bar, open on a click)
     const m = ev.target.closest('[data-module]')?.dataset.module;
+    if (m && !ENVELOPE_TABS.some(t => t[0] === m)) { v.overModule = null; return; }
     if (m && m !== v.overModule) { v.overModule = m; v.overSince = performance.now(); v.overActed = false; }
   });
   bar.addEventListener('pointerleave', () => { v.overModule = null; });

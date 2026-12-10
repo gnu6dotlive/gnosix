@@ -47,7 +47,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à
 | ~~Trait séparateur dans le Deck~~ v3 : espace ou sillon (8l) | `DL-004` | v2 seulement (gelée) |
 | Habillage de simulation (8s) ; une seule sortie par défaut : faite en 8k | `DL-005` | v2 et v3 |
 | Refonte des composants | `DL-006` | v2 et v3 |
-| Modules entre Deck et Bar, sans anneau | `DL-007` | v2 partiel, v3 absent |
+| ~~Modules entre Deck et Bar~~ faits en 8j : deux types, conversion, sans anneau | `DL-007` | v2 seulement (gelée) |
 | ~~Retuilage après le lancer~~ fermé en 8m : motion de 140 ms finie avant l'atterrissage | `DL-008` | v2 seulement (gelée) |
 | Textes d'attente : corrigés en 8l ; le contrôle automatique reste pour 8t | `DL-009` | v3 |
 | AppStack : recherche et catégories | `DL-010` | v2 seulement |
@@ -95,7 +95,7 @@ l'activation d'espace et le cycle de session (`shell:docs/status/STATUS.md:26` �
 3. **Les notifications.** Le shell est le service `org.freedesktop.Notifications`, avec des règles par
    application ; la v3 simule une liste et un toast (`DL-012`).
 4. **Les modules du Deck.** Le shell a trois cartes-modules (AppStack, Réglages, micro) et un ordre
-   durable ; la v3 a deux cartes-modules, sans micro, et pas de déplacement Deck↔Bar (`DL-007`).
+   durable ; la v3 a deux cartes-modules, sans micro ; depuis 8j, les modules passent du Deck à la Bar et se réordonnent (`DL-007`), sans ordre durable.
 5. **La dictée, le fond d'écran, les modules de bureau** ne sont pas dans la v3.
 
 ## Frontière des affirmations

@@ -2,6 +2,7 @@
 // plus the lab's own pages. A page acts on what v3 simulates; the others say
 // they are under construction and name what they wait for (D02). Controls are
 // semantic: radio groups, switches, labelled ranges.
+import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
 import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
 import { APPS, appName } from './seed.js';
@@ -64,7 +65,7 @@ const building = page => `<div class="building">${icon('tools')}<span><b>Page en
 
 export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, controls }) {
   P = pid; uid = 0;
-  const out = scene.outputs[output], st = scene.entities[`mod.${output}.status`]?.state || {};
+  const out = scene.outputs[output], st = moduleEntity(scene, output, 'status')?.state || {};
   let body = '';
   if (page === 'bar') {
     body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))

@@ -15,7 +15,9 @@ export const APPS = [
 ];
 export const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
-export const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi') };
+export const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
+// a module's face as a Deck card (8j: any module may sit in the Deck)
+export const MODULE_FACES = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
 export const appColor = app => (APPS.find(a => a[0] === app) || [, , '#a9a9b3'])[2];
 export const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 

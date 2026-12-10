@@ -973,6 +973,87 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(200);
   }
 
+  // ---- tranche 8j: the modules between the Deck and the Bar (Q-07 B) ----
+  {
+    const reveal = await ev(() => { const r = decklab.prefs.barReveal; decklab.setPref('barReveal', 'always'); return r; });
+    await page.mouse.move(700, 300);
+    await page.waitForTimeout(300);
+    const mods = () => ev(() => { const s = decklab.scene(), of = k => Object.values(s.entities).filter(e => e.kind === k && e.output === 'main').sort((a, b) => a.order - b.order).map(e => e.module).join(); return { bar: of('module'), deck: of('deckmodule') }; });
+    const box = async sel => { const b = await page.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height }; };
+    // a press, a short move past the slop (no wait: no hold), a carry, a drop
+    const carry = async (from, to) => {
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 10, from.y - 10, { steps: 2 });
+      const up = await ev(() => ({ clone: document.querySelectorAll('.draglayer .mheld').length, hidden: [...document.querySelectorAll('#holder [data-entity]')].filter(n => n.style.visibility === 'hidden').length }));
+      await page.mouse.move(to.x, to.y, { steps: 8 });
+      up.at = await ev(([x, y]) => { const n = document.elementFromPoint(x, y); return [x | 0, y | 0, n?.className?.baseVal ?? n?.className, n?.closest('.out')?.dataset.out]; }, [to.x, to.y]);
+      await page.mouse.up();
+      await page.waitForTimeout(450);
+      return up;
+    };
+    const ok = async () => ev(() => decklab.modelChecks().every(c => !c.errors.length));
+    const m0 = await mods();
+    check('seed: Réglages and Applications in the Deck, the others in the Bar', m0.deck === 'settings,appstack' && !m0.bar.includes('settings'), JSON.stringify(m0));
+    // reorder inside the Deck
+    const st = await box('[data-entity="card.main.module.settings"]'), ap = await box('[data-entity="card.main.module.apps"]');
+    const horiz = Math.abs(ap.x - st.x) > Math.abs(ap.y - st.y);
+    const up = await carry(st, horiz ? { x: ap.x + ap.w * 0.7, y: ap.y } : { x: ap.x, y: ap.y + ap.h * 0.7 });
+    check('a module is picked up past the slop at once: a clone, its card hidden, no hold', up.clone === 1 && up.hidden === 1, JSON.stringify(up));
+    const m1 = await mods();
+    check('dropped in the Deck: the module cards reorder (module.place)', m1.deck === 'appstack,settings' && await ok(), JSON.stringify(m1));
+    check('the drop was not a click: no Réglages opened', await ev(() => !Object.keys(decklab.scene().entities).some(id => id.startsWith('panel.'))));
+    // the Deck to the Bar: converted, between the Bar's first two modules
+    const b0 = await box('[data-entity="mod.main.session"]'), bar = await ev(() => { const r = document.querySelector('[data-out=main] .bar').getBoundingClientRect(); return { horiz: r.width >= r.height }; });
+    const b1 = await box('#holder [data-out=main] .bar .module:nth-of-type(2)');
+    const between = bar.horiz ? { x: (b0.x + b1.x) / 2, y: b0.y } : { x: b0.x, y: (b0.y + b1.y) / 2 };
+    const c2 = await carry(await box('[data-entity="card.main.module.settings"]'), between);
+    const m2 = await mods();
+    check('Réglages dropped on the Bar: a Bar module now, second in it (module.convert)', m2.bar.split(',')[1] === 'settings' && m2.deck === 'appstack' && await ok(), JSON.stringify({ m2, c2, b0, b1 }));
+    await live('réglages dans la bar');
+    await shot('94-module-in-bar');
+    await page.locator('[data-entity="mod.main.settings"]').click();
+    await page.waitForTimeout(350);
+    check('its click opens the Réglages, anchored on the Bar module', await ev(() => Object.values(decklab.scene().entities).some(e => e.kind === 'panel' && (e.anchor === 'mod.main.settings' || e.returnTo === 'mod.main.settings'))));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
+    await page.waitForTimeout(250);
+    // and back to the Deck, first among the module cards
+    const ap2 = await box('[data-entity="card.main.module.apps"]');
+    await carry(await box('[data-entity="mod.main.settings"]'), horiz ? { x: ap2.x - ap2.w * 0.7, y: ap2.y } : { x: ap2.x, y: ap2.y - ap2.h * 0.7 });
+    const m3 = await mods();
+    check('back to the Deck: a module card again, before Applications', m3.deck === 'settings,appstack' && !m3.bar.includes('settings') && await ok(), JSON.stringify(m3));
+    // a Bar module into the Deck: the clock, and its click opens its envelope
+    const ap3 = await box('[data-entity="card.main.module.apps"]');
+    await carry(await box('[data-entity="mod.main.clock"]'), horiz ? { x: ap3.x + ap3.w * 0.7, y: ap3.y } : { x: ap3.x, y: ap3.y + ap3.h * 0.7 });
+    const m4 = await mods();
+    check('the clock dropped in the Deck: a module card after Applications', m4.deck === 'settings,appstack,clock' && !m4.bar.includes('clock') && await ok(), JSON.stringify(m4));
+    await live('horloge dans le deck');
+    await shot('95-clock-in-deck');
+    await page.locator('[data-entity="card.main.module.clock"]').click();
+    await page.waitForTimeout(400);
+    check('its card opens the clock\'s envelope, held, returning to the card', await ev(() => Object.values(decklab.scene().entities).some(e => e.kind === 'envelope' && e.output === 'main' && e.tab === 'clock' && e.held && e.returnTo === 'card.main.module.clock')));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+    // Escape during a carry puts it back; a drop on the desktop does nothing
+    const ck = await box('[data-entity="card.main.module.clock"]');
+    await page.mouse.move(ck.x, ck.y); await page.mouse.down(); await page.mouse.move(ck.x + 40, ck.y - 200, { steps: 6 });
+    await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(300);
+    check('Escape during a carry: nothing moves, no clone left', JSON.stringify(await mods()) === JSON.stringify(m4) && await ev(() => !document.querySelector('.draglayer .mheld')));
+    const ob = await page.locator('[data-out=main]').boundingBox();
+    await carry(ck, { x: ob.x + ob.width * 0.5, y: ob.y + ob.height * 0.4 });
+    check('dropped on the desktop: the module goes back to its place', JSON.stringify(await mods()) === JSON.stringify(m4));
+    // the clock back to the Bar, at its end (the seed's place)
+    await ev(() => decklab.moduleDrop('card.main.module.clock', 'bar', 99));
+    await page.waitForTimeout(300);
+    const m5 = await mods();
+    check('the clock back in the Bar, and the Bar and the Deck as seeded', m5.bar.split(',').sort().join() === m0.bar.split(',').sort().join() && m5.deck === m0.deck && await ok(), JSON.stringify(m5));
+    await ev(at => decklab.moduleDrop('mod.main.clock', 'bar', at), m0.bar.split(',').indexOf('clock'));
+    await page.waitForTimeout(300);
+    check('the Bar\'s order restored', (await mods()).bar === m0.bar);
+    await ev(r => decklab.setPref('barReveal', r), reveal);
+    await page.waitForTimeout(300);
+  }
+
   // ---- tranche 8i: focus and dismissal — one authority (Q-02 A, Q-03 A) ----
   {
     const ents = () => ev(() => Object.keys(decklab.scene().entities).filter(id => /^(sheet|env|panel|appstack)\./.test(id)).sort().join());
