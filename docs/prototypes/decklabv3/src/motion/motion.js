@@ -161,6 +161,7 @@ export function defaultContracts(reg = createRegistry()) {
   defineContract(reg, { from: 'desktop.window', to: 'deck.stash.card', turn: 'fold', turnAt: 0.55, dur: 340, path: 'arc', arc: 40 });
   defineContract(reg, { from: 'deck.stash.card', to: 'desktop.window', turn: 'fold', turnAt: 0.45, dur: 340, path: 'arc', arc: -40 });
   defineContract(reg, { from: 'desktop.window', to: 'held.window', turn: 'fold', turnAt: 0.5, dur: 260, ease: 'out' });
+  defineContract(reg, { from: 'desktop.window', to: 'held.card', turn: 'fold', turnAt: 0.5, dur: 260, ease: 'out' });
   defineContract(reg, { from: 'held.window', to: 'desktop.window', turn: 'fold', turnAt: 0.5, dur: 300 });
   defineContract(reg, { from: 'held.window', to: 'deck.stash.card', dur: 260, ease: 'out', props: ['x', 'y', 'w', 'h', 'rot'] });
   defineContract(reg, { from: 'deck.*', to: 'desktop.window', turn: 'flipY', turnAt: 0.45, dur: 320 });

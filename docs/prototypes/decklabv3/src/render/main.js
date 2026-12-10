@@ -4,13 +4,14 @@
 import { createStore, sceneErrors } from '../tx/tx.js';
 import { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
-import { appName, appIcon } from './seed.js';
+import { appName, appIcon, appColor } from './seed.js';
 import { seed } from './seed.js';
 import { createView, SHAPE } from './view.js';
 import { key as a11yKey, surfaceStack, regions } from '../a11y/a11y.js';
 import { applyTokens } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
 import { toSide } from '../topology/material.js';
+import { DECK } from './deck-layout.js';
 
 applyTokens(document.documentElement);
 
@@ -28,7 +29,8 @@ const prefs = {
 };
 const emit = intents => apply(intents);
 // the window being carried, if any: read by every view (the one it is in draws it)
-let winDrag = null;
+let winDrag = null, winHold = null, winCard = null;
+const WIN_HOLD_MS = 480;
 const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag }));
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
@@ -98,6 +100,8 @@ function apply(intents) { for (const i of intents) store.dispatch(i); afterTopol
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
   // a carried card or window returns home before Escape means anything else
+  if (ev.key === 'Escape' && winHold) { ev.preventDefault(); cancelWindowHold(); return; }
+  if (ev.key === 'Escape' && winCard) { ev.preventDefault(); const d = winCard; winCard = null; returnWindowCard(d); return; }
   if (ev.key === 'Escape' && winDrag) { ev.preventDefault(); cancelWindowDrag(); return; }
   if (ev.key === 'Escape' && drag) { ev.preventDefault(); finishDrag(null, true); return; }
   if (!KEYS.has(ev.key)) return;
@@ -215,12 +219,15 @@ function targetAt(cx, cy) {
 }
 
 document.getElementById('holder').addEventListener('pointerdown', ev => {
-  if (ev.button !== 0 || drag || winDrag) return;
+  if (ev.button !== 0 || drag || winDrag || winHold || winCard) return;
   // Alt is the lab's Super: a window moves, and crosses outputs, under it
   if (ev.altKey) {
     const win = ev.target.closest('.win');
     if (win) { startWindowDrag(win.dataset.win, win.closest('.out').dataset.out, ev); return; }
   }
+  // a window pressed and held still becomes a card in the hand
+  const win = ev.target.closest('.win');
+  if (win) { startWindowHold(win.dataset.win, win.closest('.out').dataset.out, ev); return; }
   const n = ev.target.closest('.deck .card');
   if (!n || n.dataset.kind !== 'card') return;
   const e = store.scene.entities[n.dataset.entity], v = e && viewOf(e.output), T = v?.topology();
@@ -259,6 +266,11 @@ function moveClone(x, y) {
   if (drag?.clone) drag.clone.style.transform = `translate(${x - drag.off[0]}px, ${y - drag.off[1]}px)`;
 }
 addEventListener('pointermove', ev => {
+  if (winCard) { moveWindowCard(ev.clientX, ev.clientY); return; }
+  if (winHold) {
+    if (Math.hypot(ev.clientX - winHold.x0, ev.clientY - winHold.y0) > 6) cancelWindowHold();
+    return;
+  }
   if (winDrag) { moveWindowDrag(ev); return; }
   if (!drag) return;
   const o = outputAt(ev.clientX, ev.clientY);
@@ -285,10 +297,14 @@ addEventListener('pointermove', ev => {
   if (drag.g.phase !== 'pressed') suppressUntil = performance.now() + 400;
 });
 addEventListener('pointerup', ev => {
+  if (winCard) { dropWindowCard(); return; }
+  if (winHold) { cancelWindowHold(); return; }
   if (winDrag) { endWindowDrag(); return; }
   if (drag) finishDrag(ev, false);
 });
 addEventListener('pointercancel', ev => {
+  if (winCard) { const d = winCard; winCard = null; returnWindowCard(d); return; }
+  if (winHold) { cancelWindowHold(); return; }
   if (winDrag) { cancelWindowDrag(); return; }
   if (drag) finishDrag(ev, true);
 });
@@ -399,6 +415,133 @@ function cancelWindowDrag() {
   return true;
 }
 document.getElementById('holder').addEventListener('contextmenu', ev => { if (winDrag) { ev.preventDefault(); cancelWindowDrag(); } });
+
+// ---- a window held still becomes a card, then goes to the cache ----
+// v2's gesture, ported: the ring fills, the window folds into a card in the
+// hand (the wm stashes it), and the card can be dropped on a desktop, dropped
+// back in the Deck, or sent to the cache with a right click.
+function startWindowHold(id, outId, ev) {
+  const w = wm.windows[id];
+  if (!w) return;
+  // the snapshot is the state the cancel returns to: before the focus
+  winHold = { id, out: outId, homeWs: w.ws, snap: snapshotLayout(wm, w.ws),
+    x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, t0: performance.now(), tick: null };
+  focusWindow(wm, id);
+  const ring = document.getElementById('holdRing');
+  const tick = () => {
+    if (!winHold) return;
+    const p = Math.min(1, (performance.now() - winHold.t0) / WIN_HOLD_MS);
+    ring.style.display = 'block';
+    ring.style.left = winHold.x + 'px'; ring.style.top = winHold.y + 'px';
+    ring.querySelector('.p').style.strokeDashoffset = (119.4 * (1 - p)).toFixed(1);
+    if (p >= 1) grabWindowCard(); else winHold.tick = setTimeout(tick, 24);
+  };
+  winHold.tick = setTimeout(tick, 24);
+}
+function cancelWindowHold() {
+  if (!winHold) return;
+  clearTimeout(winHold.tick);
+  winHold = null;
+  document.getElementById('holdRing').style.display = 'none';
+}
+const cardFaceHTML = app => `<div class="card fc" style="--app:${appColor(app)}"><span class="pip" aria-hidden="true">${appIcon(app)}</span></div>`;
+const cloneRectIn = (outId, cx, cy) => {
+  const p = localOf(outId, cx, cy);
+  return p && { x: p.x - DECK.ta / 2, y: p.y - DECK.na / 2, w: DECK.ta, h: DECK.na, rot: 0 };
+};
+function grabWindowCard() {
+  const h = winHold;
+  if (!h) return;
+  cancelWindowHold();
+  const w = wm.windows[h.id], v = viewOf(h.out), T = v?.topology(), r = v?.winRect(h.id);
+  if (!w || !r) return;
+  const k = v.root.getBoundingClientRect().width / T.w;
+  stashWindow(wm, h.id);
+  syncStash();
+  const cw = DECK.ta * k, ch = DECK.na * k;
+  const clone = document.createElement('div');
+  clone.className = 'held';
+  clone.style.width = cw + 'px'; clone.style.height = ch + 'px';
+  clone.style.setProperty('--app', appColor(w.app));
+  clone.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(w.app)}</span>`;
+  dragLayer.append(clone);
+  winCard = { id: h.id, app: w.app, out: h.out, homeWs: h.homeWs, snap: h.snap, x: h.x, y: h.y, clone, target: null, hidden: false };
+  moveWindowCard(h.x, h.y);
+  // the window folds into the held card (one object, two states)
+  v.flights.play('win:' + h.id, 'desktop.window', 'held.card', {
+    source: { ...r, rot: 0 }, target: () => cloneRectIn(h.out, winCard?.x ?? h.x, winCard?.y ?? h.y),
+    faces: [faceOfWindow(h.id, r), [cardFaceHTML(w.app), DECK.ta, DECK.na]],
+    hide: on => { clone.style.visibility = on ? 'hidden' : ''; },
+    entity: h.id, output: h.out,
+  });
+}
+function moveWindowCard(cx, cy) {
+  const d = winCard;
+  if (!d) return;
+  d.x = cx; d.y = cy;
+  d.clone.style.transform = `translate(${cx - d.clone.offsetWidth / 2}px, ${cy - d.clone.offsetHeight / 2}px)`;
+  const out = outputAt(cx, cy);
+  if (out) kbOut = out;
+  d.target = out ? (deckTarget(out, cx, cy) || { kind: 'desktop', output: out, ws: store.scene.outputs[out].ws.active }) : null;
+}
+function settleWindowCard(d) {
+  const out = d.target?.output || d.out, v = viewOf(out), stashId = `stash.${out}`;
+  const from = cloneRectIn(out, d.x, d.y);
+  d.clone.remove();
+  syncStash();
+  if (v && from && store.scene.entities[stashId]) {
+    const face = [cardFaceHTML(d.app), DECK.ta, DECK.na];
+    v.flights.play('win:' + d.id, 'held.card', 'deck.stash.card', {
+      source: from, target: () => v.cardRect(stashId), faces: [face, face], entity: d.id, output: v.id,
+    });
+  }
+}
+function drawWindowCard(d, t) {
+  const v = viewOf(t.output), o = store.scene.outputs[t.output], T = v?.topology(), p = localOf(t.output, d.x, d.y);
+  if (!v || !T || !p) { returnWindowCard(d); return; }
+  const area = T.fr.workArea, local = { x: area.x - o.rect.x, y: area.y - o.rect.y, w: area.w, h: area.h };
+  const hint = dropHint(wm, t.ws, local, p.x, p.y, null, 0);
+  drawWindow(wm, d.id, t.ws, hint.hint, true);
+  focusWindow(wm, d.id);
+  syncStash();
+  const from = cloneRectIn(t.output, d.x, d.y);
+  d.clone.remove();
+  v.flights.play('win:' + d.id, 'held.card', 'desktop.window', {
+    source: from, target: () => v.winRect(d.id),
+    faces: [[cardFaceHTML(d.app), DECK.ta, DECK.na], faceOfWindow(d.id, v.winRect(d.id) || { w: 800, h: 500 })],
+    hide: on => on ? v.hidden.add(d.id) : v.hidden.delete(d.id), entity: d.id, output: v.id,
+  });
+}
+function returnWindowCard(d) {
+  const w = wm.windows[d.id];
+  if (!w) { d.clone.remove(); return; }
+  drawWindow(wm, d.id, d.homeWs, null, true);
+  restoreLayout(wm, d.homeWs, d.snap);
+  syncStash();
+  const v = viewOf(d.out), from = cloneRectIn(d.out, d.x, d.y), r = v?.winRect(d.id);
+  d.clone.remove();
+  if (v && from && r) v.flights.play('win:' + d.id, 'held.card', 'desktop.window', {
+    source: from, target: () => v.winRect(d.id),
+    faces: [[cardFaceHTML(d.app), DECK.ta, DECK.na], faceOfWindow(d.id, r)],
+    hide: on => on ? v.hidden.add(d.id) : v.hidden.delete(d.id), entity: d.id, output: v.id,
+  });
+}
+function dropWindowCard() {
+  const d = winCard;
+  winCard = null;
+  if (!d) return;
+  if (d.target?.kind === 'deck') settleWindowCard(d);
+  else if (d.target?.kind === 'desktop') drawWindowCard(d, d.target);
+  else returnWindowCard(d);
+}
+document.getElementById('holder').addEventListener('contextmenu', ev => {
+  if (!winCard) return;
+  ev.preventDefault();
+  const d = winCard;
+  winCard = null;
+  d.target = { kind: 'deck', output: d.out };
+  settleWindowCard(d);
+});
 
 // the envelope: a tab switches the content (a remeasure: topology); a panel
 // control acts on the wm or repaints a module's state (paint)

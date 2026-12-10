@@ -281,3 +281,13 @@ Reste ouvert pour la fin de la 7 : une **fenêtre** portée d'une sortie à l'au
 - **Flottantes.** Une fenêtre flottante suit le pointeur par son rectangle ; au passage d'une sortie, ses coordonnées changent de repère avec celles du pointeur.
 - **Ce qui n'est pas encore porté de la v2 :** le maintien simple qui transforme une fenêtre en carte dans la main, et le clic droit qui range cette carte dans la cache. La 7e couvre la traversée de la fenêtre elle-même.
 - **Vérification :** 102 tests node, QA 292/292 (traversée dessinée dans l'autre sortie, dépôt dans son espace, annulation exacte, contrôles de forme après coup).
+
+## Tranche 7f : la fenêtre tenue devient une carte
+
+La 7f ferme le reste ouvert de la 7e : le maintien simple et le clic droit pour ranger, portés de la v2.
+
+- **Un appui maintenu** sur une fenêtre remplit un anneau (480 ms) puis la replie en carte dans la main : la fenêtre rejoint la cache du wm (`stashWindow`), la carte suit le pointeur, et le vol `desktop.window → held.card` fait la transformation (nouveau contrat). Un déplacement avant la fin de l'anneau annule le maintien : le déplacement de fenêtre reste sur Alt+glisser.
+- **La carte tenue** se dépose sur un bureau (la fenêtre y est redessinée, avec l'indice de dépôt sous le pointeur), sur le Deck (elle reste dans la cache), ou sur rien. **Échap** la rend exactement : la photographie est prise à l'appui, avant le focus, donc l'espace et la disposition reviennent tels quels.
+- **Un clic droit** sur la carte la range dans la cache sans viser le Deck (branché sur `contextmenu`, comme en v2 : Chromium n'émet pas de `pointerdown` pour le second bouton pendant un maintien).
+- **Mesuré :** anneau visible à 220 ms, carte tenue à 640 ms (`wm.stash = [w1]`, cache `count 1`, `top files`) ; clic droit → carte tenue disparue, fenêtre toujours dans la cache ; dépôt sur le bureau de la sortie portrait → `ws = 2`, dessinée là, hors de la cache ; Échap → état complet identique, y compris `lastFocus`.
+- **Vérification :** 102 tests node, QA 306/306 (maintien et anneau, clic droit, dépôt sur l'autre bureau, annulation exacte).

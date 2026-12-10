@@ -47,6 +47,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .held .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
 .held .pip .ti{width:70%;height:70%}
 .held .nm{display:none}
+#holdRing{position:fixed;left:0;top:0;width:44px;height:44px;z-index:60;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+#holdRing circle{fill:none;stroke-width:3}
+#holdRing .b{stroke:rgba(255,255,255,.2)}
+#holdRing .p{stroke:var(--primary);stroke-dasharray:119.4;stroke-linecap:round}
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .envelope .tabs{display:flex;gap:4px;flex:none}
@@ -149,7 +153,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 <body>
 <div class="app">
   <header class="top"><h1>decklabv3</h1><span id="ro" aria-live="off"></span></header>
-  <main id="stage"><div id="holder"></div></main>
+  <main id="stage"><div id="holder"></div><svg id="holdRing" viewBox="0 0 44 44" aria-hidden="true"><circle class="b" cx="22" cy="22" r="19"/><circle class="p" cx="22" cy="22" r="19" transform="rotate(-90 22 22)"/></svg></main>
 </div>
 <script>
 globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
@@ -1684,6 +1688,7 @@ function defaultContracts(reg = createRegistry()) {
   defineContract(reg, { from: 'desktop.window', to: 'deck.stash.card', turn: 'fold', turnAt: 0.55, dur: 340, path: 'arc', arc: 40 });
   defineContract(reg, { from: 'deck.stash.card', to: 'desktop.window', turn: 'fold', turnAt: 0.45, dur: 340, path: 'arc', arc: -40 });
   defineContract(reg, { from: 'desktop.window', to: 'held.window', turn: 'fold', turnAt: 0.5, dur: 260, ease: 'out' });
+  defineContract(reg, { from: 'desktop.window', to: 'held.card', turn: 'fold', turnAt: 0.5, dur: 260, ease: 'out' });
   defineContract(reg, { from: 'held.window', to: 'desktop.window', turn: 'fold', turnAt: 0.5, dur: 300 });
   defineContract(reg, { from: 'held.window', to: 'deck.stash.card', dur: 260, ease: 'out', props: ['x', 'y', 'w', 'h', 'rot'] });
   defineContract(reg, { from: 'deck.*', to: 'desktop.window', turn: 'flipY', turnAt: 0.45, dur: 320 });
@@ -3205,13 +3210,14 @@ __m['render/main.js'] = (() => {
 const { createStore, sceneErrors } = __m['tx/tx.js'];
 const { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint } = __m['wm/wm.js'];
 const { defaultContracts } = __m['motion/motion.js'];
-const { appName, appIcon } = __m['render/seed.js'];
+const { appName, appIcon, appColor } = __m['render/seed.js'];
 const { seed } = __m['render/seed.js'];
 const { createView, SHAPE } = __m['render/view.js'];
 const { key: a11yKey, surfaceStack, regions } = __m['a11y/a11y.js'];
 const { applyTokens } = __m['render/tokens.js'];
 const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
 const { toSide } = __m['topology/material.js'];
+const { DECK } = __m['render/deck-layout.js'];
 
 applyTokens(document.documentElement);
 
@@ -3229,7 +3235,8 @@ const prefs = {
 };
 const emit = intents => apply(intents);
 // the window being carried, if any: read by every view (the one it is in draws it)
-let winDrag = null;
+let winDrag = null, winHold = null, winCard = null;
+const WIN_HOLD_MS = 480;
 const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag }));
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
@@ -3299,6 +3306,8 @@ function apply(intents) { for (const i of intents) store.dispatch(i); afterTopol
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
   // a carried card or window returns home before Escape means anything else
+  if (ev.key === 'Escape' && winHold) { ev.preventDefault(); cancelWindowHold(); return; }
+  if (ev.key === 'Escape' && winCard) { ev.preventDefault(); const d = winCard; winCard = null; returnWindowCard(d); return; }
   if (ev.key === 'Escape' && winDrag) { ev.preventDefault(); cancelWindowDrag(); return; }
   if (ev.key === 'Escape' && drag) { ev.preventDefault(); finishDrag(null, true); return; }
   if (!KEYS.has(ev.key)) return;
@@ -3416,12 +3425,15 @@ function targetAt(cx, cy) {
 }
 
 document.getElementById('holder').addEventListener('pointerdown', ev => {
-  if (ev.button !== 0 || drag || winDrag) return;
+  if (ev.button !== 0 || drag || winDrag || winHold || winCard) return;
   // Alt is the lab's Super: a window moves, and crosses outputs, under it
   if (ev.altKey) {
     const win = ev.target.closest('.win');
     if (win) { startWindowDrag(win.dataset.win, win.closest('.out').dataset.out, ev); return; }
   }
+  // a window pressed and held still becomes a card in the hand
+  const win = ev.target.closest('.win');
+  if (win) { startWindowHold(win.dataset.win, win.closest('.out').dataset.out, ev); return; }
   const n = ev.target.closest('.deck .card');
   if (!n || n.dataset.kind !== 'card') return;
   const e = store.scene.entities[n.dataset.entity], v = e && viewOf(e.output), T = v?.topology();
@@ -3460,6 +3472,11 @@ function moveClone(x, y) {
   if (drag?.clone) drag.clone.style.transform = `translate(${x - drag.off[0]}px, ${y - drag.off[1]}px)`;
 }
 addEventListener('pointermove', ev => {
+  if (winCard) { moveWindowCard(ev.clientX, ev.clientY); return; }
+  if (winHold) {
+    if (Math.hypot(ev.clientX - winHold.x0, ev.clientY - winHold.y0) > 6) cancelWindowHold();
+    return;
+  }
   if (winDrag) { moveWindowDrag(ev); return; }
   if (!drag) return;
   const o = outputAt(ev.clientX, ev.clientY);
@@ -3486,10 +3503,14 @@ addEventListener('pointermove', ev => {
   if (drag.g.phase !== 'pressed') suppressUntil = performance.now() + 400;
 });
 addEventListener('pointerup', ev => {
+  if (winCard) { dropWindowCard(); return; }
+  if (winHold) { cancelWindowHold(); return; }
   if (winDrag) { endWindowDrag(); return; }
   if (drag) finishDrag(ev, false);
 });
 addEventListener('pointercancel', ev => {
+  if (winCard) { const d = winCard; winCard = null; returnWindowCard(d); return; }
+  if (winHold) { cancelWindowHold(); return; }
   if (winDrag) { cancelWindowDrag(); return; }
   if (drag) finishDrag(ev, true);
 });
@@ -3600,6 +3621,133 @@ function cancelWindowDrag() {
   return true;
 }
 document.getElementById('holder').addEventListener('contextmenu', ev => { if (winDrag) { ev.preventDefault(); cancelWindowDrag(); } });
+
+// ---- a window held still becomes a card, then goes to the cache ----
+// v2's gesture, ported: the ring fills, the window folds into a card in the
+// hand (the wm stashes it), and the card can be dropped on a desktop, dropped
+// back in the Deck, or sent to the cache with a right click.
+function startWindowHold(id, outId, ev) {
+  const w = wm.windows[id];
+  if (!w) return;
+  // the snapshot is the state the cancel returns to: before the focus
+  winHold = { id, out: outId, homeWs: w.ws, snap: snapshotLayout(wm, w.ws),
+    x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, t0: performance.now(), tick: null };
+  focusWindow(wm, id);
+  const ring = document.getElementById('holdRing');
+  const tick = () => {
+    if (!winHold) return;
+    const p = Math.min(1, (performance.now() - winHold.t0) / WIN_HOLD_MS);
+    ring.style.display = 'block';
+    ring.style.left = winHold.x + 'px'; ring.style.top = winHold.y + 'px';
+    ring.querySelector('.p').style.strokeDashoffset = (119.4 * (1 - p)).toFixed(1);
+    if (p >= 1) grabWindowCard(); else winHold.tick = setTimeout(tick, 24);
+  };
+  winHold.tick = setTimeout(tick, 24);
+}
+function cancelWindowHold() {
+  if (!winHold) return;
+  clearTimeout(winHold.tick);
+  winHold = null;
+  document.getElementById('holdRing').style.display = 'none';
+}
+const cardFaceHTML = app => `<div class="card fc" style="--app:${appColor(app)}"><span class="pip" aria-hidden="true">${appIcon(app)}</span></div>`;
+const cloneRectIn = (outId, cx, cy) => {
+  const p = localOf(outId, cx, cy);
+  return p && { x: p.x - DECK.ta / 2, y: p.y - DECK.na / 2, w: DECK.ta, h: DECK.na, rot: 0 };
+};
+function grabWindowCard() {
+  const h = winHold;
+  if (!h) return;
+  cancelWindowHold();
+  const w = wm.windows[h.id], v = viewOf(h.out), T = v?.topology(), r = v?.winRect(h.id);
+  if (!w || !r) return;
+  const k = v.root.getBoundingClientRect().width / T.w;
+  stashWindow(wm, h.id);
+  syncStash();
+  const cw = DECK.ta * k, ch = DECK.na * k;
+  const clone = document.createElement('div');
+  clone.className = 'held';
+  clone.style.width = cw + 'px'; clone.style.height = ch + 'px';
+  clone.style.setProperty('--app', appColor(w.app));
+  clone.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(w.app)}</span>`;
+  dragLayer.append(clone);
+  winCard = { id: h.id, app: w.app, out: h.out, homeWs: h.homeWs, snap: h.snap, x: h.x, y: h.y, clone, target: null, hidden: false };
+  moveWindowCard(h.x, h.y);
+  // the window folds into the held card (one object, two states)
+  v.flights.play('win:' + h.id, 'desktop.window', 'held.card', {
+    source: { ...r, rot: 0 }, target: () => cloneRectIn(h.out, winCard?.x ?? h.x, winCard?.y ?? h.y),
+    faces: [faceOfWindow(h.id, r), [cardFaceHTML(w.app), DECK.ta, DECK.na]],
+    hide: on => { clone.style.visibility = on ? 'hidden' : ''; },
+    entity: h.id, output: h.out,
+  });
+}
+function moveWindowCard(cx, cy) {
+  const d = winCard;
+  if (!d) return;
+  d.x = cx; d.y = cy;
+  d.clone.style.transform = `translate(${cx - d.clone.offsetWidth / 2}px, ${cy - d.clone.offsetHeight / 2}px)`;
+  const out = outputAt(cx, cy);
+  if (out) kbOut = out;
+  d.target = out ? (deckTarget(out, cx, cy) || { kind: 'desktop', output: out, ws: store.scene.outputs[out].ws.active }) : null;
+}
+function settleWindowCard(d) {
+  const out = d.target?.output || d.out, v = viewOf(out), stashId = `stash.${out}`;
+  const from = cloneRectIn(out, d.x, d.y);
+  d.clone.remove();
+  syncStash();
+  if (v && from && store.scene.entities[stashId]) {
+    const face = [cardFaceHTML(d.app), DECK.ta, DECK.na];
+    v.flights.play('win:' + d.id, 'held.card', 'deck.stash.card', {
+      source: from, target: () => v.cardRect(stashId), faces: [face, face], entity: d.id, output: v.id,
+    });
+  }
+}
+function drawWindowCard(d, t) {
+  const v = viewOf(t.output), o = store.scene.outputs[t.output], T = v?.topology(), p = localOf(t.output, d.x, d.y);
+  if (!v || !T || !p) { returnWindowCard(d); return; }
+  const area = T.fr.workArea, local = { x: area.x - o.rect.x, y: area.y - o.rect.y, w: area.w, h: area.h };
+  const hint = dropHint(wm, t.ws, local, p.x, p.y, null, 0);
+  drawWindow(wm, d.id, t.ws, hint.hint, true);
+  focusWindow(wm, d.id);
+  syncStash();
+  const from = cloneRectIn(t.output, d.x, d.y);
+  d.clone.remove();
+  v.flights.play('win:' + d.id, 'held.card', 'desktop.window', {
+    source: from, target: () => v.winRect(d.id),
+    faces: [[cardFaceHTML(d.app), DECK.ta, DECK.na], faceOfWindow(d.id, v.winRect(d.id) || { w: 800, h: 500 })],
+    hide: on => on ? v.hidden.add(d.id) : v.hidden.delete(d.id), entity: d.id, output: v.id,
+  });
+}
+function returnWindowCard(d) {
+  const w = wm.windows[d.id];
+  if (!w) { d.clone.remove(); return; }
+  drawWindow(wm, d.id, d.homeWs, null, true);
+  restoreLayout(wm, d.homeWs, d.snap);
+  syncStash();
+  const v = viewOf(d.out), from = cloneRectIn(d.out, d.x, d.y), r = v?.winRect(d.id);
+  d.clone.remove();
+  if (v && from && r) v.flights.play('win:' + d.id, 'held.card', 'desktop.window', {
+    source: from, target: () => v.winRect(d.id),
+    faces: [[cardFaceHTML(d.app), DECK.ta, DECK.na], faceOfWindow(d.id, r)],
+    hide: on => on ? v.hidden.add(d.id) : v.hidden.delete(d.id), entity: d.id, output: v.id,
+  });
+}
+function dropWindowCard() {
+  const d = winCard;
+  winCard = null;
+  if (!d) return;
+  if (d.target?.kind === 'deck') settleWindowCard(d);
+  else if (d.target?.kind === 'desktop') drawWindowCard(d, d.target);
+  else returnWindowCard(d);
+}
+document.getElementById('holder').addEventListener('contextmenu', ev => {
+  if (!winCard) return;
+  ev.preventDefault();
+  const d = winCard;
+  winCard = null;
+  d.target = { kind: 'deck', output: d.out };
+  settleWindowCard(d);
+});
 
 // the envelope: a tab switches the content (a remeasure: topology); a panel
 // control acts on the wm or repaints a module's state (paint)

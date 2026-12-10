@@ -447,6 +447,56 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await shot('74-window-carried');
   await live('the window after a traversal');
 
+  // ---- tranche 7f: a window held still becomes a card, right click caches it ----
+  {
+    const pick = () => ev(() => Object.keys(decklab.wm.windows).find(i => decklab.wm.windows[i].ws === decklab.scene().outputs.main.ws.active));
+    const id = await pick();
+    const box = await page.locator(`[data-out="main"] .win[data-win="${id}"]`).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
+    await page.mouse.down(); await page.waitForTimeout(220);
+    const ring = await ev(() => getComputedStyle(document.querySelector('#holdRing')).display);
+    await page.waitForTimeout(420);
+    const held = await ev(i => ({ stack: decklab.wm.stash.includes(i), ws: decklab.wm.windows[i].ws, card: !!document.querySelector('.held'), count: decklab.scene().entities['stash.main']?.state?.count }), id);
+    check('holding a window fills the ring and turns it into a card in the hand',
+      ring === 'block' && held.stack && held.ws === 'stash' && held.card && held.count >= 1, JSON.stringify({ id, ring, ...held }));
+    await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' });
+    await page.waitForTimeout(900);
+    const cached = await ev(i => ({ held: !!document.querySelector('.held'), stack: decklab.wm.stash.includes(i), count: decklab.scene().entities['stash.main']?.state?.count }), id);
+    check('a right click puts the held card in the cache', !cached.held && cached.stack, JSON.stringify({ id, ...cached }));
+    await page.mouse.up(); await page.waitForTimeout(150);
+  }
+  {
+    // dropped on the other output's desktop: the card becomes the window there
+    const id = await ev(() => Object.keys(decklab.wm.windows).find(i => decklab.wm.windows[i].ws === decklab.scene().outputs.main.ws.active));
+    const sideWs = await ev(() => decklab.scene().outputs.side.ws.active);
+    const box = await page.locator(`[data-out="main"] .win[data-win="${id}"]`).boundingBox();
+    const side = await ev(() => { const r = document.querySelector('[data-out="side"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.4 }; });
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
+    await page.mouse.down(); await page.waitForTimeout(650);
+    await page.mouse.move(side.x, side.y, { steps: 20 }); await page.waitForTimeout(120);
+    await page.mouse.up(); await page.waitForTimeout(900);
+    const drawn = await ev(i => ({ ws: decklab.wm.windows[i].ws, stack: decklab.wm.stash.includes(i), side: !!document.querySelector(`[data-out="side"] .win[data-win="${i}"]`), held: !!document.querySelector('.held') }), id);
+    check('a held window dropped on the other desktop is drawn there', drawn.ws === sideWs && !drawn.stack && drawn.side && !drawn.held, JSON.stringify({ id, sideWs, ...drawn }));
+  }
+  {
+    // released on nothing (Escape): the window and its layout come back exactly
+    const id = await ev(() => Object.keys(decklab.wm.windows).find(i => decklab.wm.windows[i].ws === decklab.scene().outputs.main.ws.active));
+    const mainWs = await ev(() => decklab.scene().outputs.main.ws.active);
+    const state = () => ev(ws => JSON.stringify({ ws: decklab.wm.ws[ws], wins: Object.fromEntries(Object.entries(decklab.wm.windows).map(([i, w]) => [i, { ws: w.ws, float: w.float, floating: w.floating, group: w.group }])) }), mainWs);
+    const box = await page.locator(`[data-out="main"] .win[data-win="${id}"]`).boundingBox();
+    const before = await state();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 3 });
+    await page.mouse.down(); await page.waitForTimeout(650);
+    await page.mouse.move(box.x + 120, box.y - 140, { steps: 10 }); await page.waitForTimeout(80);
+    await page.keyboard.press('Escape');
+    await page.mouse.up(); await page.waitForTimeout(900);
+    const back = await ev(i => ({ ws: decklab.wm.windows[i].ws, held: !!document.querySelector('.held'), stack: decklab.wm.stash.includes(i) }), id);
+    check('Escape gives the window card its window and layout back exactly',
+      !back.held && !back.stack && back.ws === mainWs && (await state()) === before, JSON.stringify({ id, mainWs, ...back }));
+  }
+  await shot('75-window-card');
+  await live('the window card');
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   const failed = results.filter(r => !r.ok).length;
