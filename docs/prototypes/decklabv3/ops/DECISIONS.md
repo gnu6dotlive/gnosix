@@ -1,0 +1,234 @@
+# Journal des décisions et questions ouvertes
+
+**Date :** 2026-12-10. **Règle :** l'opérateur décide ; ce document consigne. Une décision prise ne se
+rouvre pas sans fait nouveau. Chaque question a 2 à 4 options, leurs conséquences et une
+recommandation marquée. Elles sont ordonnées pour être tranchées **une par une**.
+
+## Décisions prises (renvois, pas de réouverture)
+
+| # | Décision | Source |
+|---|---|---|
+| D1 | Réécrire le labo en un moteur de scène pur et un rendu projeté (option B) | `revue/00-synthese.md`, `revue/04-architecture.md`, ADR-DL3-01 |
+| D2 | Le moteur d'abord (scène, transactions, profil), le rendu ensuite | `revue/04-architecture.md` |
+| D3 | Une surface trop grande passe en colonnes, puis défile ; jamais coupée | `revue/00-synthese.md`, D3 |
+| D4 | Une grammaire de jetons unique : sélection = fond + liseré, rayons, texte, `kbd`, cibles 24/32 px | `revue/00-synthese.md`, D4 |
+| D5 | Aucune transition CSS : tout mouvement passe par `motion`, qui connaît le mode réduit | `revue/00-synthese.md`, D5 |
+| D6 | La v2 est **gelée** comme référence, avec le correctif des défauts 1 et 2 (onglet figé, groupe écrasé) | `revue/00-synthese.md`, D6 |
+| 2026-12-09 | Clic gauche d'une carte = son action principale ; clic droit = fiche ; Maj+F10 au clavier | `parite-v2.md`, « Décisions prises » |
+| 2026-12-09 | Le curseur d'abord, réglable : portée, épinglage, reprise à 8 px | `parite-v2.md`, « Décisions prises » |
+| 2026-12-09 | Les cartes-modules du Deck (AppStack, Réglages) ouvrent leur surface au clic ; Ctrl+Espace reste un raccourci | `parite-v2.md`, « Décisions prises » |
+| 2026-12-10 | Le texte français est la clé de traduction ; `tr()` au rendu ; le choix de langue est retenu | `revue/04-architecture.md`, tranche 8b |
+| 2026-12-10 | Aucune attribution : pas de nom d'agent, de modèle ou de harnais dans le travail écrit | `shell:AGENTS.md:1` |
+| 2026-12-10 | Le registre des problèmes reste **local** ; sa publication est une décision d'opérateur (levée par Q-12 B) | contrat d'industrialisation, § 3.3 |
+| 2026-12-10 | Le labo ne touche pas la session vivante ; le navigateur sans tête est le seul autorisé | contrat d'industrialisation, § 3.5 |
+| 2026-12-10 | Q-01 : A — la v3 devient le labo quotidien. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-02 : A — toutes les surfaces se ferment sur un clic extérieur (`pointerdown`). | questionnaire de l'opérateur |
+| 2026-12-10 | Q-03 : A — `focusBy` fait autorité : seule une touche retient ; le pointeur ne retient pas. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-04 : B — une seule enveloppe, sans aucune rangée d'onglets ; son contenu suit le module survolé ou cliqué. Le centre de notifications reste atteignable par son module et Super+N. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-05 : A — une sortie `main` par défaut ; `side` s'active dans Affichage. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-06 : C (les deux) — une barre latérale fine pour les préréglages et les vérifications, et la page « Labo » des Réglages pour les réglages. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-07 : B — deux types (module de Bar, module de Deck) et une transaction de conversion entre eux ; pas d'anneau pour les modules, l'anneau reste aux cartes et aux fenêtres. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-08 : A + C local — « Matière et congé » comme langue principale ; « Instrument » en variante locale pour `Fenêtres`, `Mouvements`, `Contrôles` ; B comme garde-fou de lisibilité. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-09 : A — une motion de disposition déclarée de 120–160 ms, finie avant l'atterrissage de la carte ; la durée est un réglage. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-10 : C (réglage) — le choix devient un réglage : un espace nommé par défaut, un sillon de matière en option. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-11 : A — AppStack, puis notifications, puis cache et modes de carte, puis macros. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-12 : B — servir la v3 sur `deck.lab.local` et publier les `DL` en issues tout de suite. | questionnaire de l'opérateur |
+
+---
+
+## Questions tranchées le 2026-12-10
+
+Les douze questions ont reçu une réponse de l'opérateur, une par une. Chaque réponse est inscrite
+sous le titre de sa question ; le reste de la section garde le raisonnement d'origine.
+
+### Q-01 — Quel labo l'opérateur utilise-t-il au quotidien, et comment le rendre évident ?
+
+**Décidé le 2026-12-10 :** **A** — la v3 devient le labo quotidien.
+
+**Contexte.** Deux labos coexistent : la v2 (gelée, servie par `deck.lab.local`) et la v3 (active,
+non servie). Les captures de l'opérateur venaient de la v2 ; les deux pages se ressemblent et seul le
+titre les distingue (`DL-015`, `DL-019`).
+
+| Option | Conséquences |
+|---|---|
+| **A. La v3 devient le labo quotidien (recommandée)** | Repointer `deck.lab.local` vers `decklabv3.html` ; renommer la v2 « archive » (titre, bandeau, lien) ; la parité continue sur la v3. Risque : la v3 a encore des trous (focus, modules, composants) ; il faut les assumer. |
+| B. La v2 reste le quotidien | Aucun changement de déploiement ; la v3 reste une branche d'étude. Risque : le travail de la v3 ne se confronte pas à l'usage, et la confusion continue. |
+| C. Un sélecteur de labo | Une page d'accueil propose v2 / v3. Risque : une surface de plus à maintenir, et le choix n'est toujours pas évident. |
+
+**Recommandation : A**, après la tranche 8i (le focus) et avec un bandeau « archive » sur la v2.
+**Conséquence si A :** `DL-019` se ferme, `DL-015` se ferme, et `STATUS.md` change de labo servi.
+
+### Q-02 — Quelles surfaces se ferment sur un clic extérieur ?
+
+**Décidé le 2026-12-10 :** **A** — toutes les surfaces se ferment sur un clic extérieur (`pointerdown`).
+
+**Contexte.** La v3 ne ferme rien au clic extérieur ; la v2 a une politique par surface, avec
+`persist` par défaut pour AppStack/Contrôles/Réglages ; le shell ferme le panneau du Deck sur un clic
+extérieur (`shell:docs/status/STATUS.md:26`). Voir `FOCUS-AUDIT.md`.
+
+| Option | Conséquences |
+|---|---|
+| **A. Toutes les surfaces, sur `pointerdown` (recommandée)** | Fiche, enveloppe, AppStack, panneau, centre : un clic hors surface ferme le sommet ; le clic fait son travail (ou est consommé sur un élément du shell). Cohérent avec le shell ; demande une politique par surface pour les cas tenus. |
+| B. Seulement les surfaces transitoires | Fiche, enveloppe au survol, toast se ferment ; AppStack et panneau restent. Plus proche de la v2 ; l'écran peut rester couvert. |
+| C. Par surface, réglable | Une page « Surfaces » expose la politique. Le plus souple, le plus long ; à faire seulement si le besoin est réel. |
+
+**Recommandation : A.** **Conséquence :** `DL-003` se ferme ; la tranche 8i doit décider du sort de
+la coexistence (voir `Q-07` et C3 du `FOCUS-AUDIT.md`).
+
+### Q-03 — Une enveloppe ouverte au survol doit-elle se fermer malgré le focus au pointeur ?
+
+**Décidé le 2026-12-10 :** **A** — `focusBy` fait autorité : seule une touche retient ; le pointeur ne retient pas.
+
+**Contexte.** `DL-002` : le focus au pointeur (7k) marque le module `:focus-visible`, donc la Bar se
+croit retenue et l'enveloppe ne se ferme jamais.
+
+| Option | Conséquences |
+|---|---|
+| **A. Oui : `focusBy` fait autorité (recommandée)** | Un focus donné par le pointeur ne retient pas la Bar ; seule une touche retient. L'enveloppe se ferme après `barHideMs`. |
+| B. Non : toute surface ouverte reste | Le survol ouvre et ne ferme plus ; il faut un clic ou Échap. Plus prévisible, mais l'écran se couvre au moindre survol. |
+| C. Un délai plus long pour le survol | Ferme, mais lentement ; ne règle pas la cause. |
+
+**Recommandation : A.** **Conséquence :** `DL-002` se ferme ; la QA 7k doit être rejouée.
+
+### Q-04 — Que devient l'enveloppe de la Bar sans ses onglets ?
+
+**Décidé le 2026-12-10 :** **B** — une seule enveloppe, sans aucune rangée d'onglets ; son contenu suit le module survolé ou cliqué. Le centre de notifications reste atteignable par son module et Super+N.
+
+**Contexte.** I1 : l'opérateur veut retirer les onglets. Le réglage « Un par module » existe déjà
+(`v3:src/render/settings.js:75`) ; le centre de notifications est le cinquième onglet.
+
+| Option | Conséquences |
+|---|---|
+| **A. « Un par module » par défaut ; l'enveloppe reste un choix (recommandée)** | Chaque module ouvre son panneau ; l'enveloppe à onglets reste disponible. Le centre de notifications doit rester atteignable (module + Super+N). |
+| B. Enveloppe sans onglets | Un seul contenu, changé par le module cliqué ; pas de tablist. Plus proche de la demande, mais le centre et les autres panneaux doivent avoir un chemin. |
+| C. Supprimer l'enveloppe | Un panneau par module seulement. Le plus simple ; on perd la continuité de la v2 et peut-être le centre. |
+
+**Recommandation : A** (le moindre risque, et la demande est satisfaite par défaut), avec B comme
+cible si l'opérateur veut vraiment supprimer la rangée. **Conséquence :** `DL-001`.
+
+### Q-05 — Une seule sortie par défaut ?
+
+**Décidé le 2026-12-10 :** **A** — une sortie `main` par défaut ; `side` s'active dans Affichage.
+
+**Contexte.** Les deux labos démarrent avec une sortie portrait ; la QA et la page Affichage
+supposent deux sorties. L'opérateur demande « par défaut, un seul moniteur ; le second désactivé ».
+Voir `DL-005`.
+
+| Option | Conséquences |
+|---|---|
+| **A. Une sortie `main` par défaut ; `side` s'active dans Affichage (recommandée)** | Le labo ressemble à une machine réelle ; la QA doit paramétrer le nombre de sorties, et la page Affichage gagne « aucune ». |
+| B. Deux sorties, mais la portrait désactivée visuellement | La graine reste, l'affichage masque ; plus de code pour un résultat ambigu. |
+| C. Garder deux sorties | Aucun changement ; contredit la demande. |
+
+**Recommandation : A.** **Conséquence :** la graine, la QA « deux sorties » et la page Affichage
+changent ; c'est la tranche 8k.
+
+### Q-06 — Quel habillage de simulation pour la v3 ?
+
+**Décidé le 2026-12-10 :** **C (les deux)** — une barre latérale fine pour les préréglages et les vérifications, **et** la page « Labo » des Réglages pour les réglages.
+
+**Contexte.** La v2 a un inspecteur latéral (six préréglages, réglages vivants) ; la v3 n'a que
+l'en-tête et le relevé. L'opérateur demande de « revoir l'interface autour de la simulation ».
+
+| Option | Conséquences |
+|---|---|
+| **A. Une page « Labo » dans les Réglages (recommandée)** | Les préréglages deviennent des instantanés nommés, appliqués par une transaction ; pas de seconde grammaire. |
+| B. Un inspecteur latéral | Plus proche de la v2 ; il faut le sortir de la capture du pointeur et le mesurer ; risque de contredire « un choix devient un réglage ». |
+| C. Rien | L'en-tête et le relevé suffisent ; on perd les préréglages. |
+
+**Recommandation : A.** **Conséquence :** `DL-005` (partie habillage) ; tranche 8s.
+
+### Q-07 — Quel modèle pour les modules entre Deck et Bar ?
+
+**Décidé le 2026-12-10 :** **B** — deux types (module de Bar, module de Deck) et une transaction de conversion entre eux ; pas d'anneau pour les modules, l'anneau reste aux cartes et aux fenêtres.
+
+**Contexte.** I7 : les jetons doivent se déplacer et se réordonner **sans** l'anneau, et passer du
+Deck à la Bar. Aujourd'hui, la v2 les déplace avec l'anneau et ne les dépose pas sur la Bar ; la v3
+ne les déplace pas du tout (`DL-007`).
+
+| Option | Conséquences |
+|---|---|
+| **A. Un type `module` à contenant `within: deck\|bar` (recommandée)** | Un seul type, une transaction de déplacement, pas d'anneau ; il faut revoir `KINDS`, `tx`, `view` et la QA. Le plus propre pour le portage. |
+| B. Deux types (`module`, `deckmodule`) + une transaction de conversion | Moins de changements de type ; deux formes à maintenir et un risque de duplication. |
+| C. Réordonner seulement dans le Deck | Le plus petit ; ne répond pas au « Deck vers Bar ». |
+| D. Laisser tel quel | Aucune réponse à I7. |
+
+**Recommandation : A**, en gardant l'anneau pour les cartes et les fenêtres. **Conséquence :** tranche
+8j, la plus grosse du lot.
+
+### Q-08 — Quelle direction visuelle pour les composants ?
+
+**Décidé le 2026-12-10 :** **A + C local** — « Matière et congé » comme langue principale ; « Instrument » en variante locale pour `Fenêtres`, `Mouvements`, `Contrôles` ; B comme garde-fou de lisibilité.
+
+**Contexte.** `REDESIGN-BRIEF.md` propose trois directions. La v3 est encore proche de Material 3
+(interrupteur à pastille, segmenté pilule, bouton plein) et de caelestia (state layer, formes rondes).
+
+| Option | Conséquences |
+|---|---|
+| **A. « Matière et congé » (recommandée)** | Les contrôles sont des modifications de la matière (encoche, creux, bosse, gorge). Distingue le labo ; demande de modéliser la lumière et les creux. |
+| B. « Chrome discret » | Traits fins, rayons courts, ivoire ; très lisible, moins Gnosix ; risque de traits multiples. |
+| C. « Instrument » | Mono, crans, faders ; excellent pour les pages labo, trop lourd pour les 24 pages. |
+
+**Recommandation : A**, avec C en variante locale pour `Fenêtres`, `Mouvements`, `Contrôles`, et B
+comme garde-fou. **Conséquence :** tranche 8r ; les jetons et les mesures changent.
+
+### Q-09 — Le retuilage doit-il être instantané ou animé ?
+
+**Décidé le 2026-12-10 :** **A** — une motion de disposition déclarée de 120–160 ms, finie avant l'atterrissage de la carte ; la durée est un réglage.
+
+**Contexte.** La v3 retile les fenêtres existantes à la première image (~30 ms) et la carte atterrit
+à 320 ms ; la v2 attend la fin du vol (`DL-008`).
+
+| Option | Conséquences |
+|---|---|
+| **A. Une motion de disposition de 120–160 ms, déclarée (recommandée)** | Le retuilage se voit, proprement, avant l'atterrissage ; il faut une motion de disposition, distincte d'un vol d'objet. |
+| B. Instantané (état v3) | Le plus simple ; le saut est visible mais propre. |
+| C. À l'atterrissage (état v2) | Contredit la demande. |
+
+**Recommandation : A.** **Conséquence :** tranche 8m ; la QA mesure les deux instants.
+
+### Q-10 — Que remplace le trait séparateur de la v2 ?
+
+**Décidé le 2026-12-10 :** **C (réglage)** — le choix devient un réglage : un espace nommé par défaut, un sillon de matière en option.
+
+**Contexte.** I4 : la v2 dessine deux `.sep` dans le Deck ; la v3 n'en a aucun (`DL-004`).
+
+| Option | Conséquences |
+|---|---|
+| **A. Rien : un espace nommé (recommandée)** | Une respiration entre la main, la cache et les modules ; pas de trait. Cohérent avec la v3 et avec `SUR-002`. |
+| B. Un trait de matière | Un sillon dans la matière, pas une ligne indépendante ; plus de travail de forme. |
+| C. Garder le trait de la v2 | Uniquement si la v2 reste le labo quotidien. |
+
+**Recommandation : A.** **Conséquence :** `DL-004` ; tranche 8l.
+
+### Q-11 — Dans quel ordre fermer les trous de parité restants ?
+
+**Décidé le 2026-12-10 :** **A** — AppStack, puis notifications, puis cache et modes de carte, puis macros.
+
+**Contexte.** AppStack (`DL-010`), Contrôles (`DL-011`), notifications (`DL-012`), cache et modes de
+carte (`DL-013`, `DL-014`). Tous sont du confort, aucun n'est un blocage.
+
+| Option | Conséquences |
+|---|---|
+| **A. AppStack, puis notifications, puis cache/modes, puis macros (recommandée)** | L'AppStack est le plus utilisé ; les notifications sont revendiquées par le shell ; les macros sont les plus risquées. |
+| B. Notifications d'abord | Utile si le labo sert à juger le centre ; moins visible au quotidien. |
+| C. Tout au fil de l'eau | Risque de dispersion. |
+
+**Recommandation : A.** **Conséquence :** l'ordre des tranches 8n, 8p, 8q, 8o peut changer sans
+rouvrir les décisions.
+
+### Q-12 — Publie-t-on le registre, et sert-on la v3 ?
+
+**Décidé le 2026-12-10 :** **B** — servir la v3 sur `deck.lab.local` et publier les `DL` en issues tout de suite.
+
+**Contexte.** Le registre est local ; `deck.lab.local` sert la v2. Les deux sont des décisions
+d'opérateur, pas des défauts.
+
+| Option | Conséquences |
+|---|---|
+| **A. Rester local jusqu'à Q-01, puis publier les `DL` et servir la v3 (recommandée)** | Le registre reste un outil de travail ; une fois le labo quotidien choisi, les `DL` peuvent devenir des issues et la pile servir la v3. |
+| B. Publier tout de suite | Crée des issues avant que les décisions soient prises ; risque de bruit public. |
+| C. Ne jamais publier | Le registre reste privé ; la traçabilité publique se fait ailleurs. |
+
+**Recommandation : A.** **Conséquence :** `DL-019` et `DL-015` ; aucune écriture publique n'a lieu
+avant la réponse.
