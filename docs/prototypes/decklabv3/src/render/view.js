@@ -14,6 +14,7 @@ import { deckTargets, deckGeometry, cardAt } from './deck-layout.js';
 import { approach } from './ease.js';
 import { APPS, appColor, appName, appIcon, MODULE_ICONS } from './seed.js';
 import { createFlights } from './flights.js';
+import { resolveContract, retileDuration, retileRect } from '../motion/motion.js';
 import { drawnRect } from '../motion/motion.js';
 import { stashList } from '../wm/wm.js';
 import { settingsHTML, pageHTML, PAGES } from './settings.js';
@@ -26,7 +27,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
 export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false } = {}) {
-  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
+  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, drawn: {}, retile: null, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'material');
@@ -295,11 +296,16 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // layout underneath already shows where it would land (live reflow)
     const wd = windowDrag();
     if (wd && wd.id && wd.out === outputId && rects[wd.id]) rects[wd.id] = { ...rects[wd.id], x: wd.x - wd.gx * wd.rw, y: wd.y - wd.gy * wd.rh, w: wd.rw, h: wd.rh };
-    const seen = new Set();
+    const seen = new Set(), now = performance.now(), R = v.retile;
+    if (R && (reduced || now - R.t0 >= R.dur)) v.retile = null;
     for (const [id, r] of Object.entries(rects)) {
       if (!r) continue;
       seen.add(id);
+      // v.rects is where the window is (the flights aim there); drawn is where
+      // it is drawn, which slides there during a retile (8m)
       v.rects[id] = r;
+      const d = v.retile && !(wd && wd.id === id) ? retileRect(v.retile.from[id], r, v.retile.c, v.retile.dur, now - v.retile.t0) : r;
+      v.drawn[id] = d;
       let n = wins.querySelector(`[data-win="${id}"]`);
       if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"></div>'; wins.append(n); }
       const w = wm.windows[id];
@@ -320,10 +326,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.classList.toggle('active', wm.focus === id);
       n.style.zIndex = wd && wd.id === id ? 40 : '';
       n.style.visibility = v.hidden.has(id) ? 'hidden' : '';
-      Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+      Object.assign(n.style, { left: d.x + 'px', top: d.y + 'px', width: d.w + 'px', height: d.h + 'px' });
     }
     for (const n of [...wins.children]) if (!seen.has(n.dataset.win)) n.remove();
-    for (const id of Object.keys(v.rects)) if (!seen.has(id)) delete v.rects[id];
+    for (const id of Object.keys(v.rects)) if (!seen.has(id)) { delete v.rects[id]; delete v.drawn[id]; }
     v.flights.frame(performance.now());
   }
 
@@ -522,6 +528,15 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     for (const a of topology().appstacks) m[a.id] = [...(nodes.get(a.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
     return m;
   }
+  // A launch is about to change the tiling: the windows already there slide
+  // from where they are drawn to their new tiles, a declared layout motion
+  // that ends before the flight from `landFrom` lands (Q-09 A).
+  v.startRetile = (landFrom, ms = prefs.retileMs) => {
+    const layout = resolveContract(motion, 'desktop.layout', 'desktop.layout', overrides());
+    const landing = resolveContract(motion, landFrom, 'desktop.window', overrides());
+    const dur = layout && landing ? retileDuration(layout, landing, ms ?? layout.dur) : 0;
+    v.retile = dur > 0 && !reduced() ? { t0: performance.now(), dur, c: layout, from: { ...v.drawn } } : null;
+  };
   // rects in the output's space, for the flights: as drawn (scale included)
   v.winRect = id => v.rects[id] && { ...v.rects[id], rot: 0 };
   v.cardRect = id => {

@@ -183,7 +183,7 @@
     "cause_text": "v3 OBSERVÉ : la fenêtre est ouverte à la libération ; les fenêtres existantes se retuilent à la première image (~30 ms, w1 542→268 px), la nouvelle reste cachée, le vol dure 320 ms ; rien ne bouge après l'atterrissage. v2 OBSERVÉ : le vol dure ~350 ms ; à t+350 la nouvelle fenêtre w7 apparaît et w2 se retuile (371→183 px) au même instant ; à t+0, +40, +100 et +200 rien n'a bougé. La v2 attend donc l'atterrissage, ce que l'opérateur décrit.",
     "acceptance": "Le retuilage des fenêtres existantes commence à la libération et se voit avant l'atterrissage (immédiat ou sur une motion déclarée de 120–160 ms) ; la nouvelle fenêtre n'apparaît qu'à l'atterrissage ; la QA mesure les deux instants.",
     "tranche": "8m",
-    "status": "open",
+    "status": "done",
     "github": 52
   },
   {

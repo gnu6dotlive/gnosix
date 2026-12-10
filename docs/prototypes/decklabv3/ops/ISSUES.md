@@ -17,7 +17,7 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-005** | I5 | Revoir l'habillage de simulation ; une seule sortie par défaut | refonte | OBSERVÉ | OBSERVÉ | 8k | open |
 | **DL-006** | I6 | Refonte des composants : boutons, bordures, puces, interrupteurs, glissières | refonte | OBSERVÉ | OBSERVÉ | 8r | open |
 | **DL-007** | I7 | Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar | manque | OBSERVÉ | OBSERVÉ | 8j | open |
-| **DL-008** | I8 | Le retuilage doit se voir avant que la carte touche le sol | bogue | OBSERVÉ | OBSERVÉ | 8m | open |
+| **DL-008** | I8 | Le retuilage doit se voir avant que la carte touche le sol | bogue | OBSERVÉ | OBSERVÉ | 8m | done (8m) |
 | **DL-009** | — | Textes « Attend : » périmés dans les Réglages | dette | ABSENT | OBSERVÉ | 8t | open |
 | **DL-010** | — | AppStack : recherche, catégories, modes de la v2 | manque | OBSERVÉ | ABSENT | 8n | open |
 | **DL-011** | — | Contrôles : macros, commandes et recherche de la v2 | manque | OBSERVÉ | ABSENT | 8o | open |
@@ -135,7 +135,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-008 — Le retuilage doit se voir avant que la carte touche le sol
 
-**Signalement :** I8. **Type :** bogue. **Statut :** open. **Tranche :** 8m. **Issue :** #52.
+**Signalement :** I8. **Type :** bogue. **Statut :** done (8m). **Tranche :** 8m. **Issue :** #52.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 

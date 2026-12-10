@@ -1725,6 +1725,8 @@ __m['motion/motion.js'] = (() => {
 const PLACES = Object.freeze([
   'desktop.window', 'deck.hand.card', 'deck.stash.card', 'deck.module.token',
   'appstack.card', 'bar.ws', 'discard', 'surface.panel', 'held.card', 'held.window',
+  // the layout of a workspace: the windows already there, sliding to their new tiles
+  'desktop.layout',
 ]);
 const TURNS = ['none', 'flipX', 'flipY', 'fold'];
 const PATHS = ['straight', 'arc'];
@@ -1877,10 +1879,30 @@ function defaultContracts(reg = createRegistry()) {
   defineContract(reg, { from: 'held.card', to: 'desktop.window', turn: 'flipY', turnAt: 0.45, dur: 300 });
   defineContract(reg, { from: 'held.card', to: 'bar.ws', dur: 260, path: 'arc', arc: 30, ease: 'in', props: ['x', 'y', 'w', 'h', 'rot'] });
   defineContract(reg, { from: 'held.card', to: 'deck.*', dur: 240, ease: 'out', props: ['x', 'y', 'w', 'h', 'rot'] });
+  // a layout motion, not an object's flight (Q-09 A, tranche 8m): when a card
+  // launches, the windows already on the workspace slide to their new tiles,
+  // and have arrived before the card lands
+  defineContract(reg, { from: 'desktop.layout', to: 'desktop.layout', dur: 140, ease: 'out', props: ['x', 'y', 'w', 'h'] });
   defineContract(reg, { from: '*', to: '*', dur: 260, props: ['x', 'y', 'w', 'h', 'rot'] });
   return reg;
 }
-return { PLACES, TURNS, PATHS, EASES, contractKey, checkContract, createRegistry, defineContract, resolveContract, reducedContract, drawnRect, faceAt, createFlight, stepFlight, takeover, carryFlight, defaultContracts };
+
+// ---- the layout motion (tranche 8m) ----
+// How long the retile of a launch lasts: the setting (or the contract's), never
+// longer than the landing's flight less a margin, so the windows already there
+// are in place before the card touches down. 0 is a jump.
+const RETILE_MARGIN = 40;
+function retileDuration(layout, landing, ms = layout.dur) {
+  return Math.max(0, Math.min(ms, landing.dur - RETILE_MARGIN));
+}
+// A window's rect, elapsed ms into a retile from `from` to `to`.
+function retileRect(from, to, c, dur, elapsed) {
+  if (!from || !(dur > 0) || elapsed >= dur) return to;
+  const e = EASES[c.ease](Math.max(0, elapsed) / dur), mix = (a, b) => a + (b - a) * e;
+  return { ...to, x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w), h: mix(from.h, to.h) };
+}
+
+return { PLACES, TURNS, PATHS, EASES, contractKey, checkContract, createRegistry, defineContract, resolveContract, reducedContract, drawnRect, faceAt, createFlight, stepFlight, takeover, carryFlight, defaultContracts, RETILE_MARGIN, retileDuration, retileRect };
 })();
 
 /* ===== icons.js ===== */
@@ -2085,6 +2107,8 @@ const EN = {
   'Les notifications restent dans le centre, sans toast.': 'Notifications stay in the centre, without a toast.',
   'Afficher les toasts': 'Show toasts',
   'Durée d’un toast': 'Toast duration',
+  'Retuilage au lancement': 'Retile on launch',
+  'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.': 'The windows already there slide into place before the card touches down; the retile always ends 40 ms before the landing. 0: a jump.',
   'Le pointeur posé dessus le retient.': 'The pointer resting on it holds it.',
   'Envoyer une notification d’essai': 'Send a test notification',
   'Simulé dans le labo': 'Simulated in the lab',
@@ -3567,7 +3591,8 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
   } else if (page === 'controls') {
     body = controlsPage(controls);
   } else if (page === 'motion') {
-    body = `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
+    body = row('Retuilage au lancement', rng('retileMs', prefs.retileMs, 0, 200, 10, ' ms'), 'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.')
+      + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
       `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
   } else if (page === 'about') {
     body = `<div class="about">${icon('cube')}<span><b>Gnosix 26.11 « Ardoise »</b><small>decklabv3 · laboratoire du shell</small></span></div>`
@@ -3701,6 +3726,7 @@ const { deckTargets, deckGeometry, cardAt } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
 const { APPS, appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
 const { createFlights } = __m['render/flights.js'];
+const { resolveContract, retileDuration, retileRect } = __m['motion/motion.js'];
 const { drawnRect } = __m['motion/motion.js'];
 const { stashList } = __m['wm/wm.js'];
 const { settingsHTML, pageHTML, PAGES } = __m['render/settings.js'];
@@ -3713,7 +3739,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
 function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false } = {}) {
-  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
+  const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, drawn: {}, retile: null, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'material');
@@ -3982,11 +4008,16 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // layout underneath already shows where it would land (live reflow)
     const wd = windowDrag();
     if (wd && wd.id && wd.out === outputId && rects[wd.id]) rects[wd.id] = { ...rects[wd.id], x: wd.x - wd.gx * wd.rw, y: wd.y - wd.gy * wd.rh, w: wd.rw, h: wd.rh };
-    const seen = new Set();
+    const seen = new Set(), now = performance.now(), R = v.retile;
+    if (R && (reduced || now - R.t0 >= R.dur)) v.retile = null;
     for (const [id, r] of Object.entries(rects)) {
       if (!r) continue;
       seen.add(id);
+      // v.rects is where the window is (the flights aim there); drawn is where
+      // it is drawn, which slides there during a retile (8m)
       v.rects[id] = r;
+      const d = v.retile && !(wd && wd.id === id) ? retileRect(v.retile.from[id], r, v.retile.c, v.retile.dur, now - v.retile.t0) : r;
+      v.drawn[id] = d;
       let n = wins.querySelector(`[data-win="${id}"]`);
       if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"></div>'; wins.append(n); }
       const w = wm.windows[id];
@@ -4007,10 +4038,10 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.classList.toggle('active', wm.focus === id);
       n.style.zIndex = wd && wd.id === id ? 40 : '';
       n.style.visibility = v.hidden.has(id) ? 'hidden' : '';
-      Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+      Object.assign(n.style, { left: d.x + 'px', top: d.y + 'px', width: d.w + 'px', height: d.h + 'px' });
     }
     for (const n of [...wins.children]) if (!seen.has(n.dataset.win)) n.remove();
-    for (const id of Object.keys(v.rects)) if (!seen.has(id)) delete v.rects[id];
+    for (const id of Object.keys(v.rects)) if (!seen.has(id)) { delete v.rects[id]; delete v.drawn[id]; }
     v.flights.frame(performance.now());
   }
 
@@ -4209,6 +4240,15 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     for (const a of topology().appstacks) m[a.id] = [...(nodes.get(a.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
     return m;
   }
+  // A launch is about to change the tiling: the windows already there slide
+  // from where they are drawn to their new tiles, a declared layout motion
+  // that ends before the flight from `landFrom` lands (Q-09 A).
+  v.startRetile = (landFrom, ms = prefs.retileMs) => {
+    const layout = resolveContract(motion, 'desktop.layout', 'desktop.layout', overrides());
+    const landing = resolveContract(motion, landFrom, 'desktop.window', overrides());
+    const dur = layout && landing ? retileDuration(layout, landing, ms ?? layout.dur) : 0;
+    v.retile = dur > 0 && !reduced() ? { t0: performance.now(), dur, c: layout, from: { ...v.drawn } } : null;
+  };
   // rects in the output's space, for the flights: as drawn (scale included)
   v.winRect = id => v.rects[id] && { ...v.rects[id], rot: 0 };
   v.cardRect = id => {
@@ -4529,6 +4569,9 @@ const prefs = {
   resizeOnBorder: true,
   // notifications: « Ne pas déranger » silences the toasts, never the centre
   dnd: false, toasts: true, toastMs: 4200,
+  // a launch's retile: the windows already there slide to their new tiles,
+  // in place before the card lands (Q-09 A); 0 is a jump
+  retileMs: 140,
   lang: SAVED_LANG,
 };
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
@@ -5095,6 +5138,7 @@ function launchAt(d, t, r) {
   if (!e || !T) return;
   const vr = v.root.getBoundingClientRect(), k = vr.width / T.w;
   const src = { x: (r.left - vr.left) / k, y: (r.top - vr.top) / k, w: r.width / k, h: r.height / k, rot: 0 };
+  v.startRetile('deck.hand.card');
   const id = openWindow(wm, e.app, { ws: t.ws });
   focusWindow(wm, id);
   const face = [`<div class="card fc" style="--app:${d.node.style.getPropertyValue('--app')}">${d.node.innerHTML}</div>`, 48, 67];
@@ -5551,7 +5595,7 @@ function act(hostId, action) {
     if (action === 'open' && host.app === 'settings') { openSettings(host.id); return; }
     // open: the app's window here, or a new one; new: always a new one
     let id = action === 'open' && mine[0]?.id;
-    if (!id) id = openWindow(wm, host.app, { ws });
+    if (!id) { v.startRetile('deck.hand.card'); id = openWindow(wm, host.app, { ws }); }
     focusWindow(wm, id);
     const from = v.cardRect(host.id);
     v.flights.play(id, 'deck.hand.card', 'desktop.window', {
@@ -5562,6 +5606,7 @@ function act(hostId, action) {
   }
   if (host.kind === 'stash' && action.startsWith('draw.')) {
     const id = action.slice(5), from = v.cardRect(host.id);
+    v.startRetile('deck.stash.card');
     drawWindow(wm, id, ws);
     syncStash();
     v.flights.play(id, 'deck.stash.card', 'desktop.window', {
@@ -5773,6 +5818,7 @@ window.decklab = {
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
   focusBy: () => focusBy,
+  closeWindow: id => { closeWindow(wm, id); saveLayout(); },
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,

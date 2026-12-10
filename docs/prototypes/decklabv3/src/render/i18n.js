@@ -180,6 +180,8 @@ const EN = {
   'Les notifications restent dans le centre, sans toast.': 'Notifications stay in the centre, without a toast.',
   'Afficher les toasts': 'Show toasts',
   'Durée d’un toast': 'Toast duration',
+  'Retuilage au lancement': 'Retile on launch',
+  'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.': 'The windows already there slide into place before the card touches down; the retile always ends 40 ms before the landing. 0: a jump.',
   'Le pointeur posé dessus le retient.': 'The pointer resting on it holds it.',
   'Envoyer une notification d’essai': 'Send a test notification',
   'Simulé dans le labo': 'Simulated in the lab',

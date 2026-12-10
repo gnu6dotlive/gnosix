@@ -68,6 +68,9 @@ const prefs = {
   resizeOnBorder: true,
   // notifications: « Ne pas déranger » silences the toasts, never the centre
   dnd: false, toasts: true, toastMs: 4200,
+  // a launch's retile: the windows already there slide to their new tiles,
+  // in place before the card lands (Q-09 A); 0 is a jump
+  retileMs: 140,
   lang: SAVED_LANG,
 };
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
@@ -634,6 +637,7 @@ function launchAt(d, t, r) {
   if (!e || !T) return;
   const vr = v.root.getBoundingClientRect(), k = vr.width / T.w;
   const src = { x: (r.left - vr.left) / k, y: (r.top - vr.top) / k, w: r.width / k, h: r.height / k, rot: 0 };
+  v.startRetile('deck.hand.card');
   const id = openWindow(wm, e.app, { ws: t.ws });
   focusWindow(wm, id);
   const face = [`<div class="card fc" style="--app:${d.node.style.getPropertyValue('--app')}">${d.node.innerHTML}</div>`, 48, 67];
@@ -1090,7 +1094,7 @@ function act(hostId, action) {
     if (action === 'open' && host.app === 'settings') { openSettings(host.id); return; }
     // open: the app's window here, or a new one; new: always a new one
     let id = action === 'open' && mine[0]?.id;
-    if (!id) id = openWindow(wm, host.app, { ws });
+    if (!id) { v.startRetile('deck.hand.card'); id = openWindow(wm, host.app, { ws }); }
     focusWindow(wm, id);
     const from = v.cardRect(host.id);
     v.flights.play(id, 'deck.hand.card', 'desktop.window', {
@@ -1101,6 +1105,7 @@ function act(hostId, action) {
   }
   if (host.kind === 'stash' && action.startsWith('draw.')) {
     const id = action.slice(5), from = v.cardRect(host.id);
+    v.startRetile('deck.stash.card');
     drawWindow(wm, id, ws);
     syncStash();
     v.flights.play(id, 'deck.stash.card', 'desktop.window', {
@@ -1312,6 +1317,7 @@ window.decklab = {
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
   focusBy: () => focusBy,
+  closeWindow: id => { closeWindow(wm, id); saveLayout(); },
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,

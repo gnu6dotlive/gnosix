@@ -476,3 +476,13 @@ Décisions de l'opérateur : `Q-02` A (toutes les surfaces se ferment sur un cli
 - **Coexistence (C3)** : non tranchée ici. L'AppStack, les Réglages et l'enveloppe peuvent encore être ouverts ensemble au clavier ; un clic les ferme tous. La forme de l'enveloppe change en 8l (`Q-04` B).
 - **QA** : une section « tranche 8i » reproduit DL-002 avec le focus au pointeur actif. Elle vérifie aussi qu'une touche retient, qu'un clic tient l'enveloppe, la fermeture au clic extérieur (enveloppe, AppStack, Réglages, fiche sur une fenêtre), qu'un clic dans une surface la garde, la bascule par l'ouvreur et Échap sur la bonne sortie. Le compte de « la fiche mesurée une fois » inclut désormais la surface qu'un clic droit ferme d'abord.
 
+## Tranche 8m : le retuilage se voit avant l'atterrissage
+
+Décision de l'opérateur : `Q-09` A. Ferme `DL-008` (#52).
+
+- **Une motion de disposition, pas un vol.** Le contrat `desktop.layout → desktop.layout` (140 ms, `out`, propriétés x, y, w, h : ni fondu ni bascule) est déclaré dans le registre, à côté des vols. Il se règle comme eux et se lit dans Réglages › Mouvements.
+- **Ce qui bouge.** Quand une carte lance une fenêtre (lâchée sur le bureau, « Ouvrir » ou « Nouvelle fenêtre » sur la fiche, une fenêtre tirée de la cache), la vue prend l'image des fenêtres telles qu'elles sont dessinées. Elle les fait glisser vers leur nouvelle tuile. `v.rects` reste la vérité (le vol vise la tuile finale) ; `v.drawn` est ce qui est dessiné. La nouvelle fenêtre reste cachée jusqu'à l'atterrissage, comme avant.
+- **Toujours avant l'atterrissage.** La durée est le réglage `retileMs` (0 à 200 ms, 140 par défaut). Elle est plafonnée au vol d'atterrissage moins 40 ms (`retileDuration`) : le retuilage ne peut pas finir après que la carte a touché le sol. 0 est un saut à la première image. Le mode réduit est un saut.
+- **Pas pendant un geste** : une fenêtre portée suit le pointeur, jamais la motion.
+- **QA** : la section « tranche 8m » échantillonne chaque image dans la page. À 140 ms, les fenêtres passent entre leurs deux tuiles et sont en place vers 133 ms, et la carte atterrit vers 333 ms. À 0, elles sont en place dès la première image. Les fonctions pures sont testées (`tests/motion.test.js`).
+

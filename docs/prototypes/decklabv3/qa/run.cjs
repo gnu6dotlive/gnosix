@@ -892,6 +892,38 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(200);
   }
 
+  // ---- tranche 8m: the retile is seen before the card lands (Q-09 A) ----
+  {
+    const launch = ms => ev(async ms => {
+      decklab.setPref('retileMs', ms);
+      const v = decklab.views.find(x => x.id === 'main');
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const before = Object.fromEntries(Object.entries(v.drawn).map(([k, x]) => [k, { ...x }]));
+      const card = Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.output === 'main' && e.app !== 'settings');
+      decklab.act(card.id, 'new');
+      const id = decklab.wm.focus, t0 = performance.now(), samples = [];
+      const near = (a, b) => a && b && ['x', 'y', 'w', 'h'].every(k => Math.abs(a[k] - b[k]) < 0.5);
+      await new Promise(res => { const tick = () => {
+        const t = performance.now() - t0, old = Object.keys(before).filter(k => v.rects[k]);
+        samples.push({ t, placed: old.every(k => near(v.drawn[k], v.rects[k])), between: old.some(k => !near(v.drawn[k], v.rects[k]) && !near(v.drawn[k], before[k])), landed: !v.hidden.has(id) });
+        if (t < 700) requestAnimationFrame(tick); else res();
+      }; requestAnimationFrame(tick); });
+      const old = Object.keys(before).filter(k => v.rects[k]);
+      return { id, moved: old.filter(k => !near(before[k], v.rects[k])).length, placedAt: samples.find(x => x.placed)?.t, landedAt: samples.find(x => x.landed)?.t, between: samples.some(x => x.between), first: samples[0] };
+    }, ms);
+    const a = await launch(140);
+    check('a launch retiles the windows already there: they slide (a layout motion, between their two tiles)', a.moved > 0 && a.between, JSON.stringify(a));
+    check('DL-008: the retile is in place before the card lands', a.placedAt != null && a.landedAt != null && a.placedAt < a.landedAt && a.placedAt <= 140 + 60, JSON.stringify(a));
+    await ev(id => decklab.closeWindow(id), a.id);
+    const b = await launch(0);
+    check('retileMs 0: the retile is a jump at the first frame, still before the landing', b.first.placed && b.placedAt < b.landedAt, JSON.stringify(b));
+    await ev(id => decklab.closeWindow(id), b.id);
+    await ev(() => decklab.setPref('retileMs', 140));
+    check('Réglages › Mouvements lists the layout motion', await ev(() => { decklab.openSettings('card.main.module.settings'); return true; }) && await (async () => { await page.waitForTimeout(300); await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.motion"]').click()); await page.waitForTimeout(150); return ev(() => !!document.querySelector('[data-entity="panel.main.settings.retileMs"]') && document.querySelector('.panel .contracts').textContent.includes('desktop.layout → desktop.layout')); })());
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
+    await page.waitForTimeout(200);
+  }
+
   // ---- tranche 8i: focus and dismissal — one authority (Q-02 A, Q-03 A) ----
   {
     const ents = () => ev(() => Object.keys(decklab.scene().entities).filter(id => /^(sheet|env|panel|appstack)\./.test(id)).sort().join());

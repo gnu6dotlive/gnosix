@@ -17,6 +17,8 @@
 export const PLACES = Object.freeze([
   'desktop.window', 'deck.hand.card', 'deck.stash.card', 'deck.module.token',
   'appstack.card', 'bar.ws', 'discard', 'surface.panel', 'held.card', 'held.window',
+  // the layout of a workspace: the windows already there, sliding to their new tiles
+  'desktop.layout',
 ]);
 export const TURNS = ['none', 'flipX', 'flipY', 'fold'];
 export const PATHS = ['straight', 'arc'];
@@ -169,6 +171,26 @@ export function defaultContracts(reg = createRegistry()) {
   defineContract(reg, { from: 'held.card', to: 'desktop.window', turn: 'flipY', turnAt: 0.45, dur: 300 });
   defineContract(reg, { from: 'held.card', to: 'bar.ws', dur: 260, path: 'arc', arc: 30, ease: 'in', props: ['x', 'y', 'w', 'h', 'rot'] });
   defineContract(reg, { from: 'held.card', to: 'deck.*', dur: 240, ease: 'out', props: ['x', 'y', 'w', 'h', 'rot'] });
+  // a layout motion, not an object's flight (Q-09 A, tranche 8m): when a card
+  // launches, the windows already on the workspace slide to their new tiles,
+  // and have arrived before the card lands
+  defineContract(reg, { from: 'desktop.layout', to: 'desktop.layout', dur: 140, ease: 'out', props: ['x', 'y', 'w', 'h'] });
   defineContract(reg, { from: '*', to: '*', dur: 260, props: ['x', 'y', 'w', 'h', 'rot'] });
   return reg;
 }
+
+// ---- the layout motion (tranche 8m) ----
+// How long the retile of a launch lasts: the setting (or the contract's), never
+// longer than the landing's flight less a margin, so the windows already there
+// are in place before the card touches down. 0 is a jump.
+export const RETILE_MARGIN = 40;
+export function retileDuration(layout, landing, ms = layout.dur) {
+  return Math.max(0, Math.min(ms, landing.dur - RETILE_MARGIN));
+}
+// A window's rect, elapsed ms into a retile from `from` to `to`.
+export function retileRect(from, to, c, dur, elapsed) {
+  if (!from || !(dur > 0) || elapsed >= dur) return to;
+  const e = EASES[c.ease](Math.max(0, elapsed) / dur), mix = (a, b) => a + (b - a) * e;
+  return { ...to, x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w), h: mix(from.h, to.h) };
+}
+

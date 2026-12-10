@@ -90,3 +90,19 @@ test('reduced motion snaps or flattens', () => {
   const short = MO.reducedContract({ ...MO.resolveContract(reg, 'deck.hand.card', 'desktop.window'), reduced: 'short' });
   assert.equal(short.turn, 'none'); assert.ok(short.dur < 320);
 });
+
+test('the layout motion (8m): declared, and always over before the card lands', () => {
+  const reg = MO.defaultContracts();
+  const layout = MO.resolveContract(reg, 'desktop.layout', 'desktop.layout');
+  const landing = MO.resolveContract(reg, 'deck.hand.card', 'desktop.window');
+  assert.equal(layout.from, 'desktop.layout', 'its own contract, not the catch-all');
+  assert.deepEqual(layout.props, ['x', 'y', 'w', 'h'], 'no fade, no turn');
+  assert.equal(MO.retileDuration(layout, landing), 140);
+  assert.equal(MO.retileDuration(layout, landing, 600), landing.dur - MO.RETILE_MARGIN, 'capped before the landing');
+  assert.equal(MO.retileDuration(layout, landing, 0), 0, '0 is a jump');
+  const a = { x: 0, y: 0, w: 100, h: 100 }, b = { x: 100, y: 0, w: 50, h: 100 };
+  const mid = MO.retileRect(a, b, layout, 140, 70);
+  assert.ok(mid.x > 0 && mid.x < 100 && mid.w < 100 && mid.w > 50, 'between the two tiles');
+  assert.deepEqual(MO.retileRect(a, b, layout, 140, 140), b, 'on its tile at the end');
+  assert.deepEqual(MO.retileRect(null, b, layout, 140, 10), b, 'a new window is not slid');
+});
