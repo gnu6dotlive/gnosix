@@ -7,7 +7,7 @@ export const APPS = [
   ['files', 'Fichiers', '#7aa2f7', () => icon('folder')], ['terminal', 'Terminal', '#9ece6a', () => icon('terminal-2')],
   ['code', 'Code', '#bb9af7', () => icon('code')], ['browser', 'Navigateur', '#ff9e64', () => icon('world')],
   ['music', 'Musique', '#f7768e', () => icon('music')], ['chat', 'Discussion', '#2ac3de', () => icon('message-circle')],
-  ['settings', 'Réglages', '#e0af68', () => icon('settings')],
+  ['settings', 'Réglages', '#e0af68', () => icon('settings')], ['photos', 'Photos', '#f5c2e7', () => icon('photo')],
 ];
 export const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
@@ -27,9 +27,12 @@ export function seed(store, wm) {
       ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : {}) } }));
     d({ type: 'entity.add', entity: { id: `deck.${out}`, kind: 'deck', output: out, edge: 'bottom', label: 'Deck' } });
   }
-  const hands = { main: ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings'], side: ['chat', 'music', 'terminal'] };
+  // J10: the common hand shows on every output; a card may also belong to one
+  // output only (Photos is local to the portrait screen in this lab)
+  const common = ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings'];
+  const hands = { main: common, side: [...common, 'photos'] };
   for (const [out, apps] of Object.entries(hands))
-    apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app) } }));
+    apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app), scope: common.includes(app) ? 'common' : 'local' } }));
   d({ type: 'entity.add', entity: { id: 'stash.main', kind: 'stash', output: 'main', within: 'deck.main', order: 100, label: 'Cache', state: { count: 0 } } });
   for (const app of ['files', 'terminal', 'code']) openWindow(wm, app);
   for (const app of ['chat', 'music']) openWindow(wm, app, { ws: 2 });

@@ -259,3 +259,16 @@ Reste ouvert : la bordure de la fenêtre active transparaît légèrement à tra
   - À propos.
 - **Clavier.** Ouvrir au clavier met le focus sur le premier élément du panneau. Les flèches parcourent le panneau. Dans un groupe radio, Gauche et Droite changent le choix (schéma radio ARIA). Une glissière garde ses propres touches. Échap et le bouton de fermeture rendent le focus à la carte.
 - **Défaut trouvé en cours de route.** La topologie gardait une copie de l'entité antérieure au changement de page, et la page ne se redessinait pas. Le rendu relit maintenant la scène à chaque paint.
+
+## Tranche 7d : la main commune, les cartes locales, les traversées
+
+- **La main commune.** Les mêmes applications sont sur les deux sorties ; Photos n'est que sur la sortie portrait. Les cartes portent leur portée (`scope: common` ou `local`), et l'ordre commun est **un seul ordre** : réordonner une carte commune sur un Deck réordonne les autres, et les cartes locales restent après les communes (J10). Mesuré : `files` passé de la première à la quatrième place sur la sortie principale donne `terminal, code, browser, files, …` sur les deux sorties, `photos` restant dernière sur la portrait.
+- **Le geste de la carte** (`src/gesture/drag.js`, pur). Un appui bref est un clic ; un maintien de 180 ms lève la carte ; un déplacement précoce dans le Deck réordonne ; au-delà de 60 px du Deck, ou dès qu'on entre dans l'autre sortie, le geste devient un portage. La libération dit ce qu'elle est : une place, un lancement, une annulation.
+- **La traversée est une transaction.** `hand.place` change la sortie et le confinement de la carte, et renumérote les deux ordres en une seule révision de topologie. Aucune globale n'est échangée : la cible est résolue dans le cadre de la sortie sous le pointeur. Mesuré : `card.side.8` (Photos), lâchée sur le Deck principal, passe à `output: main`, `within: deck.main`, et n'est plus dessinée sur la portrait.
+- **Une carte commune ne traverse pas : elle est déjà là.** Lâchée sur l'autre Deck, elle y prend sa place et l'ordre commun suit partout. Une carte locale, elle, change de sortie et devient locale là où elle tombe.
+- **Le bureau est une cible.** Lâcher une carte sur le bureau ouvre son application sur l'espace de travail actif de cette sortie, avec le vol contrat carte → fenêtre depuis la position du lâcher.
+- **Échap annule le portage.** La carte revient exactement à sa place, la scène n'a pas bougé (comparaison de l'entité avant/après) et la couche de portage est vide.
+- **La fiche part avec la carte.** Lever une carte ferme sa fiche : une traversée ne laisse pas une surface sur l'ancienne sortie.
+- **Vérification :** 102 tests node, QA 279/279 (19 assertions neuves : main commune et locale, réordonnancement, ordre commun suivi, traversée d'une carte locale en une transaction, lancement sur le bureau, annulation).
+
+Reste ouvert pour la fin de la 7 : une **fenêtre** portée d'une sortie à l'autre (Alt+glisser, avec annulation exacte des dispositions traversées), l'armement et le désarmement d'une carte locale depuis une pile d'applications, et la reprise de la QA de la v2 comme suite de parité.

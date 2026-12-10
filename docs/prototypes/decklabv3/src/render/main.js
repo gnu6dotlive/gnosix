@@ -9,6 +9,8 @@ import { seed } from './seed.js';
 import { createView, SHAPE } from './view.js';
 import { key as a11yKey, surfaceStack, regions } from '../a11y/a11y.js';
 import { applyTokens } from './tokens.js';
+import { press, step, slotAt, DRAG } from '../gesture/drag.js';
+import { toSide } from '../topology/material.js';
 
 applyTokens(document.documentElement);
 
@@ -93,6 +95,8 @@ function focusEntity(id) {
 function apply(intents) { for (const i of intents) store.dispatch(i); afterTopology(); }
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
+  // a carried card returns home before Escape means anything else
+  if (ev.key === 'Escape' && drag) { ev.preventDefault(); finishDrag(null, true); return; }
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
@@ -132,7 +136,10 @@ function openSheet(cardId) {
   apply(open.map(e => ({ type: 'entity.remove', id: e.id })));
   if (!same) apply([{ type: 'entity.add', entity: { id: `sheet.${cardId}`, kind: 'sheet', output: card.output, attachedTo: cardId, openedAt: store.revision, label: 'Actions' } }]);
 }
+let suppressUntil = 0;
 document.getElementById('holder').addEventListener('click', ev => {
+  // a press that lifted the card was not a click
+  if (performance.now() < suppressUntil) return;
   const n = ev.target.closest('[data-entity]');
   if (!n) return;
   // opened from the keyboard (a click with no pointer), a surface takes the
@@ -169,6 +176,153 @@ function onClick(n) {
     act(back, action);
     if (back) focusEntity(back);
   }
+}
+
+// ---- the hand's gesture: a press, a hold, a reorder, a traversal ----
+// The card stays the same entity when it crosses to another output: one
+// transaction re-parents it into that output's Deck and takes its slot there
+// (hand.place). No global is swapped; the target is resolved in the frame of
+// the output under the pointer.
+const dragLayer = document.createElement('div');
+dragLayer.className = 'draglayer';
+document.getElementById('stage').append(dragLayer);
+let drag = null;
+
+const outputAt = (x, y) => document.elementFromPoint(x, y)?.closest('.out')?.dataset.out || null;
+
+// the Deck's band of a output, in its own frame; null when the pointer is not
+// in the band (then the point is the desktop)
+function deckTarget(outId, cx, cy) {
+  const v = viewOf(outId), T = v?.topology();
+  if (!T) return null;
+  const r = v.root.getBoundingClientRect(), k = r.width / T.w;
+  const [u, vv] = toSide(T.F, (cx - r.left) / k, (cy - r.top) / k);
+  if (u < -20 || u > T.F.len + 20 || vv < -20 || vv > 130) return null;
+  const geo = v.last?.geo || [];
+  const hand = T.cards.filter(c => c.kind === 'card');
+  const list = hand.map(c => ({ id: c.id, u: geo[T.cards.indexOf(c)]?.u ?? 0 }));
+  const stash = T.cards.find(c => c.kind === 'stash'), sg = stash && geo[T.cards.indexOf(stash)];
+  const group = sg && Math.abs(u - sg.u) <= sg.a && vv >= sg.v - sg.b && vv <= sg.v + sg.b ? 'stash' : 'hand';
+  return { kind: 'deck', group, output: outId, index: slotAt(list, u, drag?.id) };
+}
+function targetAt(cx, cy) {
+  const o = outputAt(cx, cy);
+  if (!o) return null;
+  return deckTarget(o, cx, cy) || { kind: 'desktop', output: o, ws: store.scene.outputs[o].ws.active };
+}
+
+document.getElementById('holder').addEventListener('pointerdown', ev => {
+  if (ev.button !== 0 || drag) return;
+  const n = ev.target.closest('.deck .card');
+  if (!n || n.dataset.kind !== 'card') return;
+  const e = store.scene.entities[n.dataset.entity], v = e && viewOf(e.output), T = v?.topology();
+  if (!T) return;
+  const r = n.getBoundingClientRect();
+  const index = T.cards.filter(c => c.kind === 'card').findIndex(c => c.id === e.id);
+  drag = { id: e.id, home: e.output, node: n, r, off: [ev.clientX - r.left, ev.clientY - r.top], clone: null, target: null,
+    g: press({ pile: 'deck', group: 'hand', index }, ev.clientX, ev.clientY, performance.now()) };
+  drag.timer = setTimeout(() => {
+    if (!drag || drag.g.phase !== 'pressed') return;
+    drag.g = step(drag.g, { type: 'tick', t: performance.now() });
+    if (drag.g.phase === 'grabbed') lift();
+  }, DRAG.holdMs + 10);
+});
+function lift() {
+  if (!drag || drag.clone) return;
+  const n = drag.node, r = n.getBoundingClientRect(), cs = getComputedStyle(n);
+  const c = document.createElement('div');
+  c.className = 'held';
+  c.style.setProperty('--app', n.style.getPropertyValue('--app'));
+  c.style.borderRadius = cs.borderRadius;
+  c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
+  c.innerHTML = n.innerHTML;
+  dragLayer.append(c);
+  drag.clone = c;
+  n.style.visibility = 'hidden';
+  suppressUntil = performance.now() + 400;
+  // the card's fiche would be left on the old output: it goes with the lift
+  const sheets = Object.values(store.scene.entities).filter(x => x.kind === 'sheet' && x.attachedTo === drag.id);
+  if (sheets.length) apply(sheets.map(x => ({ type: 'entity.remove', id: x.id })));
+  const v = viewOf(drag.home);
+  if (v) v.hover = null;
+  moveClone(drag.g.x, drag.g.y);
+}
+function moveClone(x, y) {
+  if (drag?.clone) drag.clone.style.transform = `translate(${x - drag.off[0]}px, ${y - drag.off[1]}px)`;
+}
+addEventListener('pointermove', ev => {
+  if (!drag) return;
+  const o = outputAt(ev.clientX, ev.clientY);
+  // leaving the home Deck by enough turns a reorder into a grab (the same rule
+  // as v2); another output is always a crossing
+  let outside = 0;
+  if (o !== drag.home) outside = 1e3;
+  else {
+    const v = viewOf(o), T = v?.topology();
+    if (T) {
+      const r = v.root.getBoundingClientRect(), k = r.width / T.w;
+      outside = Math.max(0, toSide(T.F, (ev.clientX - r.left) / k, (ev.clientY - r.top) / k)[1]);
+    }
+  }
+  drag.g = step(drag.g, { type: 'move', x: ev.clientX, y: ev.clientY, t: performance.now(), outside });
+  if (drag.g.phase === 'grabbed') lift();
+  if (drag.g.phase === 'grabbed' || drag.g.phase === 'reorder') {
+    drag.target = targetAt(ev.clientX, ev.clientY);
+    if (drag.g.phase === 'grabbed') {
+      moveClone(ev.clientX, ev.clientY);
+      if (drag.target?.output) kbOut = drag.target.output;
+    }
+  }
+  if (drag.g.phase !== 'pressed') suppressUntil = performance.now() + 400;
+});
+addEventListener('pointerup', ev => { if (drag) finishDrag(ev, false); });
+addEventListener('pointercancel', ev => { if (drag) finishDrag(ev, true); });
+
+function finishDrag(ev, cancelled) {
+  const d = drag;
+  if (!d) return;
+  drag = null;
+  clearTimeout(d.timer);
+  const g = cancelled ? step(d.g, { type: 'cancel', t: performance.now() })
+    : step(d.g, { type: 'release', x: ev?.clientX ?? d.g.x, y: ev?.clientY ?? d.g.y, t: performance.now() });
+  const held = !!d.clone;
+  const rect = d.clone?.getBoundingClientRect() || d.r;
+  d.clone?.remove();
+  if (d.node.isConnected) d.node.style.visibility = '';
+  if (!held) return;                       // a click: the click handler acts
+  if (g.result?.kind === 'cancel') return;
+  const t = d.target;
+  if (!t) return;
+  if (t.kind === 'deck' && t.group === 'hand') {
+    let e = store.scene.entities[d.id];
+    if (!e) return;
+    // a common card is already on the other Deck: the drop takes its place
+    // there, and the one order of the common hand follows on every output
+    if (e.scope === 'common' && t.output !== e.output) {
+      e = Object.values(store.scene.entities).find(x => x.kind === 'card' && x.output === t.output && x.scope === 'common' && x.app === e.app);
+      if (!e) return;
+    }
+    if (t.output !== e.output || t.index !== (e.order ?? 0)) apply([{ type: 'hand.place', id: e.id, to: t.output, deck: `deck.${t.output}`, at: t.index }]);
+  } else if (g.result?.kind === 'drop' && t.kind === 'desktop') {
+    launchAt(d, t, rect);
+  }
+}
+// dropped on the desktop: the card launches its app on that output's
+// workspace, and flies there from where the hand let it go
+function launchAt(d, t, r) {
+  const e = store.scene.entities[d.id];
+  const v = viewOf(t.output), T = v?.topology();
+  if (!e || !T) return;
+  const vr = v.root.getBoundingClientRect(), k = vr.width / T.w;
+  const src = { x: (r.left - vr.left) / k, y: (r.top - vr.top) / k, w: r.width / k, h: r.height / k, rot: 0 };
+  const id = openWindow(wm, e.app, { ws: t.ws });
+  focusWindow(wm, id);
+  const face = [`<div class="card fc" style="--app:${d.node.style.getPropertyValue('--app')}">${d.node.innerHTML}</div>`, 48, 67];
+  v.flights.play(id, 'deck.hand.card', 'desktop.window', {
+    source: src, target: () => v.winRect(id),
+    faces: [face, faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
+    hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
+  });
 }
 
 // the envelope: a tab switches the content (a remeasure: topology); a panel

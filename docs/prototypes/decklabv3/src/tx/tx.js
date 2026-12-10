@@ -52,6 +52,41 @@ export const INTENTS = {
     cls: i => Object.keys(i.patch).every(k => PAINT_FIELDS.includes(k)) ? 'paint' : 'topology',
     apply: (s, i) => withEntity(s, { ...s.entities[i.id], ...i.patch }),
   },
+  // a card placed by the hand: it may cross to another output's Deck, and it
+  // takes its slot there. One transaction: the move, the re-parent and both
+  // orders, so the shape is never computed between two half-states.
+  'hand.place': { cls: 'topology', apply: (s, i) => {
+    const e = s.entities[i.id];
+    if (!e || e.kind !== 'card') return s;
+    const to = i.to ?? e.output, deck = i.deck ?? `deck.${to}`;
+    if (!s.entities[deck] || s.entities[deck].kind !== 'deck') return s;
+    const entities = { ...s.entities, [i.id]: { ...e, output: to, within: deck } };
+    const placed = entities[i.id], common = placed.scope === 'common';
+    const list = Object.values(entities)
+      .filter(x => x.kind === 'card' && x.within === deck && x.output === to && x.id !== i.id)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+    // a common card keeps its place among the common ones: the local cards
+    // always follow them (J10), whichever Deck the hand let it go on
+    let at = Math.max(0, Math.min(i.at ?? list.length, list.length));
+    if (common) at = Math.min(at, list.filter(x => x.scope === 'common').length);
+    list.splice(at, 0, placed);
+    list.forEach((c, k) => { entities[c.id] = { ...entities[c.id], order: k }; });
+    // the common hand is one order on every output: the other Decks follow
+    if (common) {
+      const seq = list.filter(x => x.scope === 'common').map(x => x.app);
+      for (const [id, host] of Object.entries(entities)) {
+        if (host.kind !== 'deck' || id === deck) continue;
+        const mine = Object.values(entities)
+          .filter(x => x.kind === 'card' && x.within === id && x.output === host.output && x.scope === 'common')
+          .sort((a, b) => seq.indexOf(a.app) - seq.indexOf(b.app));
+        const locals = Object.values(entities)
+          .filter(x => x.kind === 'card' && x.within === id && x.output === host.output && x.scope !== 'common')
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+        [...mine, ...locals].forEach((c, k) => { entities[c.id] = { ...entities[c.id], order: k }; });
+      }
+    }
+    return { ...s, entities };
+  } },
   // a crossing to another output: the entity and everything within it or
   // attached to it move together (one transaction, no swapped globals)
   'entity.cross': { cls: 'topology', apply: (s, i) => {

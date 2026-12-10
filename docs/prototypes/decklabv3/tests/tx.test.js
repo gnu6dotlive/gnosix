@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createStore, INTENTS } from '../src/tx/tx.js';
+import { createStore, INTENTS, sceneErrors } from '../src/tx/tx.js';
 import { resolveFrame, createOutput } from '../src/topology/outputs.js';
 
 function desktop() {
@@ -83,6 +83,41 @@ test('crossing to another output carries what is within and attached, in one tra
   st.dispatch({ type: 'entity.add', entity: { id: 's2', kind: 'sheet', output: 'main', attachedTo: 'c2' } });
   assert.equal(st.dispatch({ type: 'entity.cross', id: 'deck', to: 'side' }).ok, true);
   for (const id of ['deck', 'c2', 'c3', 's2']) assert.equal(st.scene.entities[id].output, 'side');
+});
+
+test('a card placed by the hand takes its slot, and may cross to another Deck in one transaction', () => {
+  const st = desktop();
+  st.dispatch({ type: 'entity.add', entity: { id: 'deck2', kind: 'deck', output: 'side', edge: 'bottom' } });
+  st.dispatch({ type: 'entity.add', entity: { id: 'c4', kind: 'card', output: 'side', within: 'deck2', app: 'music', order: 0 } });
+  const rev = st.topologyRevision;
+  st.dispatch({ type: 'hand.place', id: 'c1', to: 'main', deck: 'deck', at: 2 });
+  assert.equal(st.topologyRevision, rev + 1);
+  assert.equal(st.scene.entities.c1.order, 2);
+  assert.deepEqual(['c2', 'c3'].map(id => st.scene.entities[id].order), [0, 1]);
+  st.dispatch({ type: 'hand.place', id: 'c1', to: 'side', deck: 'deck2', at: 0 });
+  assert.equal(st.scene.entities.c1.output, 'side');
+  assert.equal(st.scene.entities.c1.within, 'deck2');
+  assert.deepEqual(['c1', 'c4'].map(id => st.scene.entities[id].order), [0, 1]);
+  assert.deepEqual(sceneErrors(st.scene), []);
+  assert.deepEqual(st.violations, []);
+});
+
+test('the common hand keeps one order on every Deck; a local card stays last', () => {
+  const st = desktop();
+  st.dispatch({ type: 'entity.add', entity: { id: 'deck2', kind: 'deck', output: 'side', edge: 'bottom' } });
+  for (const [id, out, deck, app, order] of [
+    ['f1', 'side', 'deck2', 'files', 0], ['t1', 'side', 'deck2', 'terminal', 1], ['p1', 'side', 'deck2', 'photos', 2],
+    ['f2', 'main', 'deck', 'files', 3], ['t2', 'main', 'deck', 'terminal', 4],
+  ]) st.dispatch({ type: 'entity.add', entity: { id, kind: 'card', output: out, within: deck, app, order, scope: app === 'photos' ? 'local' : 'common' } });
+  st.dispatch({ type: 'hand.place', id: 't1', to: 'side', deck: 'deck2', at: 0 });
+  const order = (deck, out) => Object.values(st.scene.entities)
+    .filter(e => e.kind === 'card' && e.within === deck && e.output === out)
+    .sort((a, b) => a.order - b.order).map(e => e.app);
+  assert.deepEqual(order('deck2', 'side'), ['terminal', 'files', 'photos']);
+  assert.deepEqual(order('deck', 'main'), ['terminal', 'files', 'files', 'terminal', 'code']);
+  assert.equal(st.scene.entities.p1.order, 2, 'the local card follows the common ones');
+  assert.deepEqual(sceneErrors(st.scene), []);
+  assert.deepEqual(st.violations, []);
 });
 
 test('removing an entity removes what lives within it or comes out of it', () => {

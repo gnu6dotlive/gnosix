@@ -42,6 +42,11 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
 .deck .card .pip .ti{width:70%;height:70%}
 .deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
+.draglayer{position:fixed;inset:0;pointer-events:none;z-index:40}
+.held{position:fixed;left:0;top:0;transform-origin:50% 50%;pointer-events:none;border:1px solid #8a8578;background:var(--ivory);display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.45);cursor:grabbing}
+.held .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
+.held .pip .ti{width:70%;height:70%}
+.held .nm{display:none}
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .envelope .tabs{display:flex;gap:4px;flex:none}
@@ -402,6 +407,41 @@ const INTENTS = {
     cls: i => Object.keys(i.patch).every(k => PAINT_FIELDS.includes(k)) ? 'paint' : 'topology',
     apply: (s, i) => withEntity(s, { ...s.entities[i.id], ...i.patch }),
   },
+  // a card placed by the hand: it may cross to another output's Deck, and it
+  // takes its slot there. One transaction: the move, the re-parent and both
+  // orders, so the shape is never computed between two half-states.
+  'hand.place': { cls: 'topology', apply: (s, i) => {
+    const e = s.entities[i.id];
+    if (!e || e.kind !== 'card') return s;
+    const to = i.to ?? e.output, deck = i.deck ?? `deck.${to}`;
+    if (!s.entities[deck] || s.entities[deck].kind !== 'deck') return s;
+    const entities = { ...s.entities, [i.id]: { ...e, output: to, within: deck } };
+    const placed = entities[i.id], common = placed.scope === 'common';
+    const list = Object.values(entities)
+      .filter(x => x.kind === 'card' && x.within === deck && x.output === to && x.id !== i.id)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+    // a common card keeps its place among the common ones: the local cards
+    // always follow them (J10), whichever Deck the hand let it go on
+    let at = Math.max(0, Math.min(i.at ?? list.length, list.length));
+    if (common) at = Math.min(at, list.filter(x => x.scope === 'common').length);
+    list.splice(at, 0, placed);
+    list.forEach((c, k) => { entities[c.id] = { ...entities[c.id], order: k }; });
+    // the common hand is one order on every output: the other Decks follow
+    if (common) {
+      const seq = list.filter(x => x.scope === 'common').map(x => x.app);
+      for (const [id, host] of Object.entries(entities)) {
+        if (host.kind !== 'deck' || id === deck) continue;
+        const mine = Object.values(entities)
+          .filter(x => x.kind === 'card' && x.within === id && x.output === host.output && x.scope === 'common')
+          .sort((a, b) => seq.indexOf(a.app) - seq.indexOf(b.app));
+        const locals = Object.values(entities)
+          .filter(x => x.kind === 'card' && x.within === id && x.output === host.output && x.scope !== 'common')
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+        [...mine, ...locals].forEach((c, k) => { entities[c.id] = { ...entities[c.id], order: k }; });
+      }
+    }
+    return { ...s, entities };
+  } },
   // a crossing to another output: the entity and everything within it or
   // attached to it move together (one transaction, no swapped globals)
   'entity.cross': { cls: 'topology', apply: (s, i) => {
@@ -1686,7 +1726,7 @@ const APPS = [
   ['files', 'Fichiers', '#7aa2f7', () => icon('folder')], ['terminal', 'Terminal', '#9ece6a', () => icon('terminal-2')],
   ['code', 'Code', '#bb9af7', () => icon('code')], ['browser', 'Navigateur', '#ff9e64', () => icon('world')],
   ['music', 'Musique', '#f7768e', () => icon('music')], ['chat', 'Discussion', '#2ac3de', () => icon('message-circle')],
-  ['settings', 'Réglages', '#e0af68', () => icon('settings')],
+  ['settings', 'Réglages', '#e0af68', () => icon('settings')], ['photos', 'Photos', '#f5c2e7', () => icon('photo')],
 ];
 const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
@@ -1706,9 +1746,12 @@ function seed(store, wm) {
       ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : {}) } }));
     d({ type: 'entity.add', entity: { id: `deck.${out}`, kind: 'deck', output: out, edge: 'bottom', label: 'Deck' } });
   }
-  const hands = { main: ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings'], side: ['chat', 'music', 'terminal'] };
+  // J10: the common hand shows on every output; a card may also belong to one
+  // output only (Photos is local to the portrait screen in this lab)
+  const common = ['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings'];
+  const hands = { main: common, side: [...common, 'photos'] };
   for (const [out, apps] of Object.entries(hands))
-    apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app) } }));
+    apps.forEach((app, i) => d({ type: 'entity.add', entity: { id: `card.${out}.${i + 1}`, kind: 'card', output: out, within: `deck.${out}`, app, order: i, label: appName(app), scope: common.includes(app) ? 'common' : 'local' } }));
   d({ type: 'entity.add', entity: { id: 'stash.main', kind: 'stash', output: 'main', within: 'deck.main', order: 100, label: 'Cache', state: { count: 0 } } });
   for (const app of ['files', 'terminal', 'code']) openWindow(wm, app);
   for (const app of ['chat', 'music']) openWindow(wm, app, { ws: 2 });
@@ -3087,6 +3130,68 @@ function applyTokens(root) {
 return { TOKENS, CONTRAST_PAIRS, applyTokens };
 })();
 
+/* ===== gesture/drag.js ===== */
+__m['gesture/drag.js'] = (() => {
+// The card's gesture, pure: press → (click | reorder | hold) → grabbed → drop.
+// The page feeds pointer events and the target under the pointer; this module
+// says what the card is doing and, at the end, what the release means. It knows
+// no DOM and no output: a card carried from one output to another is the same
+// gesture, resolved by the caller in the target's frame.
+
+const DRAG = {
+  holdMs: 180,   // press-and-hold before the card lifts
+  slop: 6,       // movement that still counts as a click
+  breakout: 60,  // distance from the Deck that turns a reorder into a grab
+};
+
+// source: { pile: 'deck', group: 'hand' | 'stash', index }
+function press(source, x, y, t) {
+  return { phase: 'pressed', source, x0: x, y0: y, x, y, t0: t, t, hold: 0 };
+}
+
+// ev: { type: 'move' | 'tick' | 'release' | 'cancel', x, y, t, outside }
+function step(g, ev, o = DRAG) {
+  if (!g || g.phase === 'done') return g;
+  const n = { ...g };
+  if (ev.x != null) { n.x = ev.x; n.y = ev.y; }
+  n.t = ev.t;
+  const moved = Math.hypot(n.x - n.x0, n.y - n.y0);
+  if (ev.type === 'cancel') return { ...n, phase: 'done', result: { kind: 'cancel' } };
+
+  if (g.phase === 'pressed') {
+    n.hold = Math.min(1, (ev.t - g.t0) / o.holdMs);
+    if (ev.type === 'release') return { ...n, phase: 'done', result: { kind: 'click' } };
+    if (moved > o.slop) {
+      // before the hold completes, a move in the Deck reorders; elsewhere it
+      // grabs at once (the AppStack has no order of its own)
+      n.phase = g.source.pile === 'deck' ? 'reorder' : 'grabbed';
+      return n;
+    }
+    if (n.hold >= 1) n.phase = 'grabbed';
+    return n;
+  }
+  if (g.phase === 'reorder') {
+    if (ev.type === 'release') return { ...n, phase: 'done', result: { kind: 'reorder' } };
+    if ((ev.outside ?? 0) > o.breakout) n.phase = 'grabbed';
+    return n;
+  }
+  if (g.phase === 'grabbed') {
+    if (ev.type === 'release') return { ...n, phase: 'done', result: { kind: 'drop' } };
+    return n;
+  }
+  return n;
+}
+
+// The insertion index for a pointer at u, among cards as { id, u } (the
+// carried one is already out of its slot).
+function slotAt(cards, u, exceptId = null) {
+  let at = 0;
+  for (const c of cards) if (c.id !== exceptId && c.u < u) at++;
+  return at;
+}
+return { DRAG, press, step, slotAt };
+})();
+
 /* ===== render/main.js ===== */
 __m['render/main.js'] = (() => {
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
@@ -3100,6 +3205,8 @@ const { seed } = __m['render/seed.js'];
 const { createView, SHAPE } = __m['render/view.js'];
 const { key: a11yKey, surfaceStack, regions } = __m['a11y/a11y.js'];
 const { applyTokens } = __m['render/tokens.js'];
+const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
+const { toSide } = __m['topology/material.js'];
 
 applyTokens(document.documentElement);
 
@@ -3184,6 +3291,8 @@ function focusEntity(id) {
 function apply(intents) { for (const i of intents) store.dispatch(i); afterTopology(); }
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
+  // a carried card returns home before Escape means anything else
+  if (ev.key === 'Escape' && drag) { ev.preventDefault(); finishDrag(null, true); return; }
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
@@ -3223,7 +3332,10 @@ function openSheet(cardId) {
   apply(open.map(e => ({ type: 'entity.remove', id: e.id })));
   if (!same) apply([{ type: 'entity.add', entity: { id: `sheet.${cardId}`, kind: 'sheet', output: card.output, attachedTo: cardId, openedAt: store.revision, label: 'Actions' } }]);
 }
+let suppressUntil = 0;
 document.getElementById('holder').addEventListener('click', ev => {
+  // a press that lifted the card was not a click
+  if (performance.now() < suppressUntil) return;
   const n = ev.target.closest('[data-entity]');
   if (!n) return;
   // opened from the keyboard (a click with no pointer), a surface takes the
@@ -3260,6 +3372,153 @@ function onClick(n) {
     act(back, action);
     if (back) focusEntity(back);
   }
+}
+
+// ---- the hand's gesture: a press, a hold, a reorder, a traversal ----
+// The card stays the same entity when it crosses to another output: one
+// transaction re-parents it into that output's Deck and takes its slot there
+// (hand.place). No global is swapped; the target is resolved in the frame of
+// the output under the pointer.
+const dragLayer = document.createElement('div');
+dragLayer.className = 'draglayer';
+document.getElementById('stage').append(dragLayer);
+let drag = null;
+
+const outputAt = (x, y) => document.elementFromPoint(x, y)?.closest('.out')?.dataset.out || null;
+
+// the Deck's band of a output, in its own frame; null when the pointer is not
+// in the band (then the point is the desktop)
+function deckTarget(outId, cx, cy) {
+  const v = viewOf(outId), T = v?.topology();
+  if (!T) return null;
+  const r = v.root.getBoundingClientRect(), k = r.width / T.w;
+  const [u, vv] = toSide(T.F, (cx - r.left) / k, (cy - r.top) / k);
+  if (u < -20 || u > T.F.len + 20 || vv < -20 || vv > 130) return null;
+  const geo = v.last?.geo || [];
+  const hand = T.cards.filter(c => c.kind === 'card');
+  const list = hand.map(c => ({ id: c.id, u: geo[T.cards.indexOf(c)]?.u ?? 0 }));
+  const stash = T.cards.find(c => c.kind === 'stash'), sg = stash && geo[T.cards.indexOf(stash)];
+  const group = sg && Math.abs(u - sg.u) <= sg.a && vv >= sg.v - sg.b && vv <= sg.v + sg.b ? 'stash' : 'hand';
+  return { kind: 'deck', group, output: outId, index: slotAt(list, u, drag?.id) };
+}
+function targetAt(cx, cy) {
+  const o = outputAt(cx, cy);
+  if (!o) return null;
+  return deckTarget(o, cx, cy) || { kind: 'desktop', output: o, ws: store.scene.outputs[o].ws.active };
+}
+
+document.getElementById('holder').addEventListener('pointerdown', ev => {
+  if (ev.button !== 0 || drag) return;
+  const n = ev.target.closest('.deck .card');
+  if (!n || n.dataset.kind !== 'card') return;
+  const e = store.scene.entities[n.dataset.entity], v = e && viewOf(e.output), T = v?.topology();
+  if (!T) return;
+  const r = n.getBoundingClientRect();
+  const index = T.cards.filter(c => c.kind === 'card').findIndex(c => c.id === e.id);
+  drag = { id: e.id, home: e.output, node: n, r, off: [ev.clientX - r.left, ev.clientY - r.top], clone: null, target: null,
+    g: press({ pile: 'deck', group: 'hand', index }, ev.clientX, ev.clientY, performance.now()) };
+  drag.timer = setTimeout(() => {
+    if (!drag || drag.g.phase !== 'pressed') return;
+    drag.g = step(drag.g, { type: 'tick', t: performance.now() });
+    if (drag.g.phase === 'grabbed') lift();
+  }, DRAG.holdMs + 10);
+});
+function lift() {
+  if (!drag || drag.clone) return;
+  const n = drag.node, r = n.getBoundingClientRect(), cs = getComputedStyle(n);
+  const c = document.createElement('div');
+  c.className = 'held';
+  c.style.setProperty('--app', n.style.getPropertyValue('--app'));
+  c.style.borderRadius = cs.borderRadius;
+  c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
+  c.innerHTML = n.innerHTML;
+  dragLayer.append(c);
+  drag.clone = c;
+  n.style.visibility = 'hidden';
+  suppressUntil = performance.now() + 400;
+  // the card's fiche would be left on the old output: it goes with the lift
+  const sheets = Object.values(store.scene.entities).filter(x => x.kind === 'sheet' && x.attachedTo === drag.id);
+  if (sheets.length) apply(sheets.map(x => ({ type: 'entity.remove', id: x.id })));
+  const v = viewOf(drag.home);
+  if (v) v.hover = null;
+  moveClone(drag.g.x, drag.g.y);
+}
+function moveClone(x, y) {
+  if (drag?.clone) drag.clone.style.transform = `translate(${x - drag.off[0]}px, ${y - drag.off[1]}px)`;
+}
+addEventListener('pointermove', ev => {
+  if (!drag) return;
+  const o = outputAt(ev.clientX, ev.clientY);
+  // leaving the home Deck by enough turns a reorder into a grab (the same rule
+  // as v2); another output is always a crossing
+  let outside = 0;
+  if (o !== drag.home) outside = 1e3;
+  else {
+    const v = viewOf(o), T = v?.topology();
+    if (T) {
+      const r = v.root.getBoundingClientRect(), k = r.width / T.w;
+      outside = Math.max(0, toSide(T.F, (ev.clientX - r.left) / k, (ev.clientY - r.top) / k)[1]);
+    }
+  }
+  drag.g = step(drag.g, { type: 'move', x: ev.clientX, y: ev.clientY, t: performance.now(), outside });
+  if (drag.g.phase === 'grabbed') lift();
+  if (drag.g.phase === 'grabbed' || drag.g.phase === 'reorder') {
+    drag.target = targetAt(ev.clientX, ev.clientY);
+    if (drag.g.phase === 'grabbed') {
+      moveClone(ev.clientX, ev.clientY);
+      if (drag.target?.output) kbOut = drag.target.output;
+    }
+  }
+  if (drag.g.phase !== 'pressed') suppressUntil = performance.now() + 400;
+});
+addEventListener('pointerup', ev => { if (drag) finishDrag(ev, false); });
+addEventListener('pointercancel', ev => { if (drag) finishDrag(ev, true); });
+
+function finishDrag(ev, cancelled) {
+  const d = drag;
+  if (!d) return;
+  drag = null;
+  clearTimeout(d.timer);
+  const g = cancelled ? step(d.g, { type: 'cancel', t: performance.now() })
+    : step(d.g, { type: 'release', x: ev?.clientX ?? d.g.x, y: ev?.clientY ?? d.g.y, t: performance.now() });
+  const held = !!d.clone;
+  const rect = d.clone?.getBoundingClientRect() || d.r;
+  d.clone?.remove();
+  if (d.node.isConnected) d.node.style.visibility = '';
+  if (!held) return;                       // a click: the click handler acts
+  if (g.result?.kind === 'cancel') return;
+  const t = d.target;
+  if (!t) return;
+  if (t.kind === 'deck' && t.group === 'hand') {
+    let e = store.scene.entities[d.id];
+    if (!e) return;
+    // a common card is already on the other Deck: the drop takes its place
+    // there, and the one order of the common hand follows on every output
+    if (e.scope === 'common' && t.output !== e.output) {
+      e = Object.values(store.scene.entities).find(x => x.kind === 'card' && x.output === t.output && x.scope === 'common' && x.app === e.app);
+      if (!e) return;
+    }
+    if (t.output !== e.output || t.index !== (e.order ?? 0)) apply([{ type: 'hand.place', id: e.id, to: t.output, deck: `deck.${t.output}`, at: t.index }]);
+  } else if (g.result?.kind === 'drop' && t.kind === 'desktop') {
+    launchAt(d, t, rect);
+  }
+}
+// dropped on the desktop: the card launches its app on that output's
+// workspace, and flies there from where the hand let it go
+function launchAt(d, t, r) {
+  const e = store.scene.entities[d.id];
+  const v = viewOf(t.output), T = v?.topology();
+  if (!e || !T) return;
+  const vr = v.root.getBoundingClientRect(), k = vr.width / T.w;
+  const src = { x: (r.left - vr.left) / k, y: (r.top - vr.top) / k, w: r.width / k, h: r.height / k, rot: 0 };
+  const id = openWindow(wm, e.app, { ws: t.ws });
+  focusWindow(wm, id);
+  const face = [`<div class="card fc" style="--app:${d.node.style.getPropertyValue('--app')}">${d.node.innerHTML}</div>`, 48, 67];
+  v.flights.play(id, 'deck.hand.card', 'desktop.window', {
+    source: src, target: () => v.winRect(id),
+    faces: [face, faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
+    hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
+  });
 }
 
 // the envelope: a tab switches the content (a remeasure: topology); a panel

@@ -348,6 +348,68 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.waitForTimeout(100);
   check('no panel is left open', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'panel') && !document.querySelector('.panel')));
 
+  // ---- tranche 7d: the hand's gesture, the local card, the traversal ----
+  const hands = await ev(() => {
+    const cards = Object.values(decklab.scene().entities).filter(e => e.kind === 'card');
+    return { main: cards.filter(e => e.output === 'main').map(e => e.app), side: cards.filter(e => e.output === 'side').map(e => e.app) };
+  });
+  check('the common hand is on every output; a local card only on its own',
+    hands.main.includes('files') && hands.side.includes('files') && !hands.main.includes('photos') && hands.side.includes('photos'), JSON.stringify(hands));
+  const orderOf = out => ev(o => Object.values(decklab.scene().entities)
+    .filter(e => e.kind === 'card' && e.output === o).sort((a, b) => a.order - b.order).map(e => e.app), out);
+  const boxOf = async sel => { const b = await page.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const grab = async sel => { const p = await boxOf(sel); await page.mouse.move(p.x, p.y, { steps: 3 }); await page.mouse.down(); await page.waitForTimeout(260); return p; };
+  {
+    const main0 = await orderOf('main'), side0 = await orderOf('side');
+    const a = await boxOf('[data-entity="card.main.1"]'), b = await boxOf('[data-entity="card.main.5"]');
+    await page.mouse.move(a.x, a.y, { steps: 3 }); await page.mouse.down(); await page.waitForTimeout(260);
+    check('holding a card lifts it (its face follows the pointer)', await ev(() => !!document.querySelector('.held')));
+    await page.mouse.move(b.x, b.y, { steps: 8 }); await page.waitForTimeout(80);
+    await page.mouse.up(); await page.waitForTimeout(250);
+    const main1 = await orderOf('main'), side1 = await orderOf('side');
+    check('a card reorders inside its Deck', main1[0] === main0[1] && main1.indexOf(main0[0]) >= 1, JSON.stringify({ main0, main1 }));
+    check('the common hand keeps one order on every output', JSON.stringify(side1.slice(0, main1.length)) === JSON.stringify(main1), JSON.stringify({ main1, side1 }));
+    check('no card is left in the hand', await ev(() => !document.querySelector('.held')));
+  }
+  // a local card carried into the other Deck becomes local there
+  {
+    const p = await grab('[data-entity="card.side.8"]');
+    const t = await boxOf('[data-entity="card.main.4"]');
+    await page.mouse.move(t.x, t.y, { steps: 20 }); await page.waitForTimeout(120);
+    await page.mouse.up(); await page.waitForTimeout(300);
+    const e = await ev(() => decklab.scene().entities['card.side.8']);
+    check('a local card dropped on the other Deck crosses there, in one transaction',
+      e && e.output === 'main' && e.within === 'deck.main' && e.scope === 'local', JSON.stringify(e));
+    check('it is drawn in the new Deck and gone from the old one',
+      await ev(() => !!document.querySelector('[data-out="main"] [data-entity="card.side.8"]') && !document.querySelector('[data-out="side"] [data-entity="card.side.8"]')));
+  }
+  // a card dropped on the desktop launches there, on that output's workspace
+  {
+    const out = await ev(() => { const r = document.querySelector('[data-out="main"]').getBoundingClientRect(); const o = decklab.scene().outputs.main; return { x: r.left + r.width / 2, y: r.top + r.height * 0.42, ws: o.ws.active }; });
+    const before = await ev(() => Object.keys(decklab.wm.windows).length);
+    const app = await ev(() => decklab.scene().entities['card.main.2'].app);
+    await grab('[data-entity="card.main.2"]');
+    await page.mouse.move(out.x, out.y, { steps: 15 }); await page.waitForTimeout(100);
+    await page.mouse.up(); await page.waitForTimeout(450);
+    const wins = await ev(() => Object.values(decklab.wm.windows).map(w => ({ app: w.app, ws: w.ws })));
+    check('a card dropped on the desktop opens its window on that output\'s workspace',
+      wins.length === before + 1 && wins.at(-1).ws === out.ws && wins.at(-1).app === app, JSON.stringify({ before, app, wins: wins.slice(-2) }));
+  }
+  // Escape returns the carried card exactly where it was
+  {
+    const id = 'card.main.5', before = await ev(i => JSON.stringify(decklab.scene().entities[i]), id);
+    const p = await grab(`[data-entity="${id}"]`);
+    await page.mouse.move(p.x + 120, p.y - 220, { steps: 10 });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(120);
+    const after = await ev(i => JSON.stringify(decklab.scene().entities[i]), id);
+    check('Escape cancels the carry and the card stays home', after === before && (await ev(() => !document.querySelector('.held'))), after);
+    await page.mouse.up();
+    await page.waitForTimeout(120);
+  }
+  await shot('73-carried');
+  await live('the hand after a traversal');
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   const failed = results.filter(r => !r.ok).length;

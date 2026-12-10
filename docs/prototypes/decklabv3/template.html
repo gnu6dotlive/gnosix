@@ -42,6 +42,11 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
 .deck .card .pip .ti{width:70%;height:70%}
 .deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
+.draglayer{position:fixed;inset:0;pointer-events:none;z-index:40}
+.held{position:fixed;left:0;top:0;transform-origin:50% 50%;pointer-events:none;border:1px solid #8a8578;background:var(--ivory);display:grid;place-items:center;box-shadow:0 8px 20px rgba(0,0,0,.45);cursor:grabbing}
+.held .pip{width:52%;aspect-ratio:1;border-radius:30%;background:var(--app);color:#14141a;display:grid;place-items:center}
+.held .pip .ti{width:70%;height:70%}
+.held .nm{display:none}
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .envelope .tabs{display:flex;gap:4px;flex:none}
