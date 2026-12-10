@@ -2,7 +2,7 @@
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
 import { createStore, sceneErrors } from '../tx/tx.js';
-import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, toggleGroup, changeGroupActive, moveOutOfGroup } from '../wm/wm.js';
+import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, toggleGroup, changeGroupActive, moveOutOfGroup, resizeTiled } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { APPS, appName, appIcon, appColor } from './seed.js';
 import { seed } from './seed.js';
@@ -10,6 +10,7 @@ import { createView, SHAPE } from './view.js';
 import { key as a11yKey, surfaceStack, regions } from '../a11y/a11y.js';
 import { applyTokens } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
+import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
 import { DECK } from './deck-layout.js';
 import { setLang, getLang, tr } from './i18n.js';
@@ -46,11 +47,13 @@ const prefs = {
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,
+  // a window's border resizes it (Hyprland's resize_on_border)
+  resizeOnBorder: true,
   lang: SAVED_LANG,
 };
 const emit = intents => apply(intents);
 // the window being carried, if any: read by every view (the one it is in draws it)
-let winDrag = null, winHold = null, winCard = null;
+let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
 const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag }));
 // a setting that changes a reservation is a topology transaction on the bars
@@ -187,6 +190,27 @@ document.addEventListener('keydown', ev => {
   }
   // groups (Hyprland's togglegroup, moveoutofgroup, changegroupactive), on
   // the focused window; Alt is the lab's Super
+  if (ev.key === 'Escape' && winResize) { ev.preventDefault(); cancelWindowResize(); return; }
+  // Hyprland's resizeactive, from the keyboard: the focused window grows or
+  // shrinks by 40 px along the arrow
+  if (ev.altKey && ev.ctrlKey && ev.key.startsWith('Arrow')) {
+    ev.preventDefault();
+    const id = wm.focus, w = id && wm.windows[id], out = w && outputOfWs(w.ws);
+    if (out) {
+      const [dx, dy] = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] }[ev.key];
+      if (w.floating) w.float = resizeFloat(w.float, { r: true, b: true }, dx, dy);
+      else {
+        // the size changes by the arrow (→ wider, ↓ taller): the edge that
+        // moves is the one with a neighbour, so the window grows wherever it is
+        const A = localArea(out), r = viewOf(out).rects[id], slack = 2 * wm.cfg.gapsOut + 1;
+        const right = r && r.x + r.w < A.x + A.w - slack, below = r && r.y + r.h < A.y + A.h - slack;
+        const edges = { r: !!dx && right, l: !!dx && !right, b: !!dy && below, t: !!dy && !below };
+        resizeTiled(wm, id, right ? dx : -dx, below ? dy : -dy, A, edges);
+      }
+      saveLayout();
+    }
+    return;
+  }
   if (ev.altKey && !ev.ctrlKey && (ev.code === 'KeyG' || ev.code === 'Backquote')) {
     ev.preventDefault();
     groupKey(ev.code === 'KeyG' ? (ev.shiftKey ? 'out' : 'toggle') : (ev.shiftKey ? 'prev' : 'next'));
@@ -302,7 +326,8 @@ function hoverNode(ev) {
 }
 function pointerFocus(ev) {
   lastPointer = { x: ev.clientX, y: ev.clientY };
-  if (drag || winDrag || winCard || winHold || prefs.cursorScope === 'none') return;
+  borderCursor(ev);
+  if (drag || winDrag || winCard || winHold || winResize || prefs.cursorScope === 'none') return;
   const n = hoverNode(ev);
   if (!n || (prefs.cursorScope === 'windows' && n.kind !== 'window')) return;
   if (focusBy === 'kb' && pin) {
@@ -354,7 +379,10 @@ function targetAt(cx, cy) {
 
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   focusBy = 'ptr'; pin = null;
-  if (ev.button !== 0 || drag || winDrag || winHold || winCard) return;
+  if (ev.button !== 0 || drag || winDrag || winHold || winCard || winResize) return;
+  // a window's border resizes it (before the hold and the drag: the band
+  // reaches into the gap, where no window would catch the press)
+  if (!ev.altKey && startWindowResize(ev)) return;
   // a group's tab shows its member (no hold, no drag starts on a tab)
   const tab = !ev.altKey && ev.target.closest('.gtab');
   if (tab) { focusWindow(wm, tab.dataset.gtab); ev.preventDefault(); return; }
@@ -404,6 +432,7 @@ function moveClone(x, y) {
   if (drag?.clone) drag.clone.style.transform = `translate(${x - drag.off[0]}px, ${y - drag.off[1]}px)`;
 }
 addEventListener('pointermove', ev => {
+  if (winResize) { moveWindowResize(ev); return; }
   if (winCard) { moveWindowCard(ev.clientX, ev.clientY); return; }
   if (winHold) {
     if (Math.hypot(ev.clientX - winHold.x0, ev.clientY - winHold.y0) > 6) cancelWindowHold();
@@ -435,12 +464,14 @@ addEventListener('pointermove', ev => {
   if (drag.g.phase !== 'pressed') suppressUntil = performance.now() + 400;
 });
 addEventListener('pointerup', ev => {
+  if (winResize) { winResize = null; saveLayout(); return; }
   if (winCard) { dropWindowCard(); return; }
   if (winHold) { cancelWindowHold(); return; }
   if (winDrag) { endWindowDrag(); return; }
   if (drag) finishDrag(ev, false);
 });
 addEventListener('pointercancel', ev => {
+  if (winResize) { cancelWindowResize(); return; }
   if (winCard) { const d = winCard; winCard = null; returnWindowCard(d); return; }
   if (winHold) { cancelWindowHold(); return; }
   if (winDrag) { cancelWindowDrag(); return; }
@@ -566,7 +597,55 @@ function cancelWindowDrag() {
   restoreLayout(wm, d.homeWs, d.snap);
   return true;
 }
-document.getElementById('holder').addEventListener('contextmenu', ev => { if (winDrag) { ev.preventDefault(); cancelWindowDrag(); } });
+document.getElementById('holder').addEventListener('contextmenu', ev => {
+  if (winDrag) { ev.preventDefault(); cancelWindowDrag(); }
+  else if (winResize) { ev.preventDefault(); cancelWindowResize(); }
+});
+
+// ---- a window resized by its border (resize_on_border) ----
+// The divider the press grabbed follows the pointer (the wm holds it even if
+// a split flips under it); a floating window moves the edge it was taken by.
+// Escape or a right click put the layout back as it was at the press.
+function localArea(outId) {
+  const v = viewOf(outId), T = v.topology(), o = store.scene.outputs[outId], a = T.fr.workArea;
+  return { x: a.x - o.rect.x, y: a.y - o.rect.y, w: a.w, h: a.h };
+}
+const outputOfWs = ws => Object.values(store.scene.outputs).find(o => String(o.ws.active) === String(ws))?.id;
+function borderUnder(ev) {
+  if (!prefs.resizeOnBorder || ev.target.closest?.('.bar, .deck, .surfaces, .envelope, .panel, .sheet, .appstack')) return null;
+  const out = outputAt(ev.clientX, ev.clientY), v = out && viewOf(out), p = out && localOf(out, ev.clientX, ev.clientY);
+  if (!p) return null;
+  const hit = borderAt(v.rects, p.x, p.y);
+  return hit && { ...hit, out, p };
+}
+function borderCursor(ev) {
+  if (winResize) return;
+  const hit = !drag && !winDrag && !winCard && !winHold && borderUnder(ev);
+  for (const v of views) v.root.style.cursor = hit && hit.out === v.id ? edgeCursor(hit.edges) : '';
+}
+function startWindowResize(ev) {
+  const hit = borderUnder(ev), w = hit && wm.windows[hit.id];
+  if (!w) return false;
+  winResize = { id: hit.id, out: hit.out, edges: { ...hit.edges }, lx: hit.p.x, ly: hit.p.y, ws: w.ws, snap: snapshotLayout(wm, w.ws), float: w.float && { ...w.float } };
+  focusWindow(wm, hit.id);
+  ev.preventDefault();
+  return true;
+}
+function moveWindowResize(ev) {
+  const d = winResize, w = wm.windows[d.id], p = localOf(d.out, ev.clientX, ev.clientY);
+  if (!w || !p) { winResize = null; return; }
+  const dx = p.x - d.lx, dy = p.y - d.ly;
+  if (w.floating) w.float = resizeFloat(w.float, d.edges, dx, dy);
+  else resizeTiled(wm, d.id, dx, dy, localArea(d.out), d.edges);
+  d.lx = p.x; d.ly = p.y;
+}
+function cancelWindowResize() {
+  const d = winResize;
+  if (!d) return;
+  winResize = null;
+  restoreLayout(wm, d.ws, d.snap);
+  if (d.float && wm.windows[d.id]) wm.windows[d.id].float = d.float;
+}
 
 // ---- a window held still becomes a card, then goes to the cache ----
 // v2's gesture, ported: the ring fills, the window folds into a card in the

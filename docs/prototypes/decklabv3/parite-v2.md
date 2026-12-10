@@ -17,7 +17,7 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | **Session** : cube, menu fusionné au coin, cinq actions (1–8) | ✅ 8a : verrouillage réel (écran de verrouillage daté, Entrée ou bouton, bureau inerte), les quatre autres actions disent « simulé dans le labo » | QA · session |
 | **Focus au pointeur** : survol, épinglage, `mouse_refocus` (9–18) | ✅ 7k : fenêtre → focus du wm, carte/module/surface → clavier ; portée tout/fenêtres/non ; une touche épingle, reprise à 8 px ; ◐ le champ de recherche rempli (`fieldHold`) n'existe pas encore | QA · focus au pointeur |
 | **Groupes** : Super+G, barre d'onglets, onglet suivant (19–23) | ✅ 8c : Alt+G (le Super du labo) groupe ou défait, la barre de titre devient un `tablist`, un onglet cliqué montre son membre, Alt+` / Alt+Maj+` passent d'onglet, Alt+Maj+G sort un membre ; Alt+glisser sur la barre d'onglets rejoint le groupe en direct ; la mémoire de disposition garde le groupe | QA · groupes |
-| **Redimensionnement au bord** (24–25) | ✖ pas de bord redimensionnable | — |
+| **Redimensionnement au bord** (24–25) | ✅ 8d : le bord (5 px dedans, 6 px dans l'interstice) montre le curseur et déplace la cloison en direct ; une fenêtre flottante bouge le bord saisi ; Échap ou clic droit rendent la disposition ; Alt+Ctrl+flèches au clavier ; réglage « Redimensionner au bord » (page Fenêtres) | QA · redimensionnement |
 | **Déplacement de fenêtre** : aperçu exact, annulation (26, 79–82) | ✅ 7e : Alt+glisser (le Super du labo), reflow direct, Échap/clic droit rendent tout | QA · traversée de fenêtre |
 | **Options et règles** : bloc signé, flottante, épinglée, règle (27–30) | ◐ la page Fenêtres règle le wm ; pas de règles d'application ni d'export des options | `settings.js` page `windows` |
 | **Deck et cache** : plier, poche, sortir, dessiner (31–39, 72, 95–97) | ✅ la pile, les vols, la fiche de cache, la carte pleine taille ; ◐ les formes de cache de la v2 (`perApp`, `sleeve`, `spines`, `row`) n'existent pas | QA · cache ; 7f |
@@ -45,7 +45,7 @@ forme. La suite v3 les exécute à chaque passage.
 
 ## Trous, par ordre de gêne
 
-1. **Redimensionnement, règles** : le wm sait les faire, aucune interface ne les expose (les groupes sont faits en 8c).
+1. **Règles d'application** : le wm sait les faire, aucune interface ne les expose (groupes en 8c, redimensionnement en 8d).
 2. **Le fuzz** : 400 intentions au hasard gardent les tuiles, le focus et le clavier valides ; la v3 n'a
    pas cet harnais.
 3. **Formes de cache, recherche de l'AppStack, toasts d'application** : du confort, pas des blocages. Le

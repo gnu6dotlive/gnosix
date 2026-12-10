@@ -103,7 +103,8 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Arrondi', rng('round', shape.round, 6, 12, 1, ' px', 'shape'), 'Rayon minimal des bosses.')
       + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'));
   } else if (page === 'windows') {
-    body = row('Disposition', seg('wm.layout', wm.cfg.layout, [['dwindle', 'Dwindle'], ['master', 'Master']], 'wm'));
+    body = row('Disposition', seg('wm.layout', wm.cfg.layout, [['dwindle', 'Dwindle'], ['master', 'Master']], 'wm'))
+      + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Alt+Ctrl+flèches.');
   } else if (page === 'motion') {
     body = `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
       `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;

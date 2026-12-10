@@ -376,3 +376,19 @@ Premier trou de la feuille de parité après la session et les langues.
 - **Défaut trouvé en cours de route.** Une première version cherchait la barre sous le pointeur dans le DOM. Le reflow en direct déplaçait le groupe avant que le pointeur ne l'atteigne. La cible vient maintenant du modèle, pas de l'écran.
 - **Mesuré :** Alt+G sur w7 crée g1 ; Alt+glisser une autre fenêtre sur sa barre la fait entrer (deux onglets, une seule fenêtre à l'écran) ; un clic sur un onglet le montre ; Alt+` change d'onglet ; la disposition exportée garde g1 ; Alt+Maj+G sort le membre ; Alt+G défait le reste.
 - **Vérification :** 105 tests node, QA 390/390.
+
+## Tranche 8d : le redimensionnement au bord
+
+- **Le bord d'une fenêtre la redimensionne** (`resize_on_border` de Hyprland). La bande va de 5 px à l'intérieur de la fenêtre à 6 px dans l'interstice (`extend_border_grab_area`). Un point à l'intérieur d'une autre fenêtre appartient à cette fenêtre, jamais au bord d'une voisine. Le calcul est pur et testé (`gesture/resize.js`).
+- **La cloison suit le pointeur en direct.** Le wm garde la cloison saisie même si un partage bascule sous elle. Une fenêtre flottante déplace le bord saisi, et le bord opposé reste fixe. Échap ou le clic droit rendent la disposition prise à l'appui, exactement.
+- **Au clavier** : Alt+Ctrl+flèches (`resizeactive`). → élargit, ↓ allonge. Le bord qui bouge est celui qui a une voisine : la fenêtre grandit où qu'elle soit.
+- **Réglage** : « Redimensionner au bord », page Fenêtres.
+- **Mesuré :**
+  - le curseur `ew-resize` dans l'interstice ;
+  - un glisser de 160 px déplace la tuile voisine de 160 px ;
+  - Échap en plein glisser rend la largeur exacte ;
+  - le milieu d'une fenêtre ne montre aucun curseur ;
+  - Alt+Ctrl+→ déplace le bord droit de 40 px. En dwindle, deux tuiles d'une même colonne se partagent la croissance, comme dans Hyprland, et la QA vérifie le bord plutôt que la largeur ;
+  - la tuile la plus à droite grandit par son bord gauche, et Alt+Ctrl+← la ramène ;
+  - réglage coupé, plus de curseur.
+- **Vérification :** 110 tests node, QA 409/409.

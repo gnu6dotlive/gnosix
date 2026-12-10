@@ -765,6 +765,72 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await live('groupe défait');
   }
 
+  // ---- tranche 8d: resize on border, from the mouse and the keyboard ----
+  {
+    const R = () => ev(() => { const v = decklab.views.find(x => x.id === 'main'); return JSON.parse(JSON.stringify(v.rects)); });
+    const K = await ev(() => { const v = decklab.views.find(x => x.id === 'main'); return v.root.getBoundingClientRect().width / decklab.scene().outputs.main.rect.w; });
+    const O = await page.locator('[data-out=main]').boundingBox();
+    const scr = (x, y) => [O.x + x * K, O.y + y * K];
+    let r0 = await R();
+    // two tiles side by side: the left one's right border, in the gap
+    const ids = Object.keys(r0).sort((a, b) => r0[a].x - r0[b].x);
+    const L = ids[0], Rt = ids.filter(id => r0[id].x >= r0[L].x + r0[L].w).sort((a, b) => r0[a].x - r0[b].x)[0];
+    check('two tiles side by side on the main output', !!Rt, JSON.stringify(r0));
+    const gx = r0[L].x + r0[L].w + 3, gy = r0[L].y + r0[L].h / 2;
+    await page.mouse.move(...scr(gx, gy), { steps: 3 });
+    await page.waitForTimeout(60);
+    check('the border shows a resize cursor', await ev(() => document.querySelector('[data-out=main]').style.cursor) === 'ew-resize', await ev(() => document.querySelector('[data-out=main]').style.cursor));
+    await page.mouse.down();
+    await page.mouse.move(...scr(gx + 160, gy), { steps: 10 });
+    await page.waitForTimeout(60);
+    let r1 = await R();
+    check('dragging the border moves that divider with the pointer (live)', Math.abs(r1[Rt].x - r0[Rt].x - 160) < 3, `${Rt}: ${r0[Rt].x.toFixed(0)} → ${r1[Rt].x.toFixed(0)}`);
+    await page.mouse.up();
+    await page.waitForTimeout(60);
+    await shot('82-border-resized');
+    await live('redimensionnement au bord');
+    // Escape mid-drag puts the layout back
+    r0 = await R();
+    const gx2 = r0[L].x + r0[L].w + 3;
+    await page.mouse.move(...scr(gx2, gy), { steps: 2 });
+    await page.mouse.down();
+    await page.mouse.move(...scr(gx2 - 200, gy), { steps: 8 });
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await page.waitForTimeout(60);
+    r1 = await R();
+    check('Escape during a resize puts the layout back exactly', Math.abs(r1[Rt].x - r0[Rt].x) < 0.5 && Math.abs(r1[L].w - r0[L].w) < 0.5, `${r0[L].w} → ${r1[L].w}`);
+    // the middle of a window is not a border: a press there is the hold, not a resize
+    await page.mouse.move(...scr(r0[L].x + r0[L].w / 2, gy), { steps: 2 });
+    check('the middle of a window shows no resize cursor', await ev(() => document.querySelector('[data-out=main]').style.cursor) === '');
+    // the keyboard: Alt+Ctrl+ArrowRight grows the focused tile by 40 px
+    await ev(id => decklab.wm.focus = id, L);
+    r0 = await R();
+    await page.keyboard.press('Alt+Control+ArrowRight');
+    await page.waitForTimeout(60);
+    r1 = await R();
+    // the divider at its right edge moves 40 px (nested tiles in the same
+    // column share the growth, as in Hyprland)
+    check('Alt+Ctrl+→ moves the focused window’s right edge by 40 px', Math.abs((r1[L].x + r1[L].w) - (r0[L].x + r0[L].w) - 40) < 3, `${(r0[L].x + r0[L].w).toFixed(0)} → ${(r1[L].x + r1[L].w).toFixed(0)}`);
+    // the rightmost tile grows too: its left edge moves
+    await ev(id => decklab.wm.focus = id, Rt);
+    r0 = await R();
+    await page.keyboard.press('Alt+Control+ArrowRight');
+    await page.waitForTimeout(60);
+    r1 = await R();
+    check('Alt+Ctrl+→ grows the rightmost window by its left edge', Math.abs(r1[Rt].w - r0[Rt].w - 40) < 3 && r1[Rt].x < r0[Rt].x, `${r0[Rt].w.toFixed(0)} → ${r1[Rt].w.toFixed(0)}`);
+    await page.keyboard.press('Alt+Control+ArrowLeft');
+    await page.waitForTimeout(60);
+    check('Alt+Ctrl+← shrinks it back', Math.abs((await R())[Rt].w - r0[Rt].w) < 3);
+    // the setting turns it off
+    await ev(() => decklab.setPref('resizeOnBorder', false));
+    r0 = await R();
+    await page.mouse.move(...scr(r0[L].x + r0[L].w + 3, gy), { steps: 2 });
+    check('resize on border off: no resize cursor', await ev(() => document.querySelector('[data-out=main]').style.cursor) === '');
+    await ev(() => decklab.setPref('resizeOnBorder', true));
+    await page.mouse.move(5, 5);
+  }
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   const failed = results.filter(r => !r.ok).length;
