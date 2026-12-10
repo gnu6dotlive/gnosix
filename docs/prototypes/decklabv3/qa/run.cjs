@@ -115,11 +115,13 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
 
   // U3: a sheet opened with the mouse while the keyboard is elsewhere closes on Escape
   const t5 = await ev(() => decklab.store.topologyRevision);
+  // (a press outside an open surface closes it first: one revision each, 8i)
+  const open5 = await ev(() => Object.values(decklab.scene().entities).filter(e => ['sheet', 'envelope', 'panel', 'appstack'].includes(e.kind)).length);
   await page.locator('[data-entity="card.main.5"]').click({ button: 'right' });
   await page.waitForTimeout(450);
   check('a right click opens the card sheet as a menu', await ev(() => document.querySelector('[data-entity="sheet.card.main.5"]')?.getAttribute('role') === 'menu'));
   check('its items are menu items, named', await ev(() => [...document.querySelectorAll('.sheet .mi')].every(n => n.getAttribute('role') === 'menuitem' && n.textContent.trim())));
-  check('the sheet was measured once: opening and sizing are topology', (await ev(() => decklab.store.topologyRevision)) === t5 + 2);
+  check('the sheet was measured once: opening and sizing are topology', (await ev(() => decklab.store.topologyRevision)) === t5 + 2 + open5, `open before: ${open5}`);
   await live('sheet open');
   await shot('05-sheet');
   await ev(() => document.querySelector('[data-entity="card.main.2"]').focus());
@@ -888,6 +890,107 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(s => { const n = document.querySelector(s); n.value = 6; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); }, q('gapsIn'));
     await ev(s => document.querySelector(s).click(), q('close'));
     await page.waitForTimeout(200);
+  }
+
+  // ---- tranche 8i: focus and dismissal — one authority (Q-02 A, Q-03 A) ----
+  {
+    const ents = () => ev(() => Object.keys(decklab.scene().entities).filter(id => /^(sheet|env|panel|appstack)\./.test(id)).sort().join());
+    // a point of an output outside every entity of the shell (the desktop or a
+    // window: the windows tile the workspace, a press there closes and acts)
+    const desk = o => ev(o => {
+      const r = document.querySelector(`[data-out="${o}"]`).getBoundingClientRect();
+      for (let y = 0.2; y < 0.8; y += 0.05) for (let x = 0.1; x < 0.9; x += 0.05) {
+        const px = r.left + r.width * x, py = r.top + r.height * y, n = document.elementFromPoint(px, py);
+        if (n && n.closest(`[data-out="${o}"]`) && !n.closest('[data-entity]')) return { x: px, y: py };
+      }
+      return null;
+    }, o);
+    await page.keyboard.press('Escape');
+    await ev(() => { for (const e of Object.values(decklab.scene().entities)) if (/^(sheet|env|panel|appstack)\./.test(e.id)) decklab.store.dispatch({ type: 'entity.remove', id: e.id }); });
+    await page.waitForTimeout(200);
+    // DL-002: the pointer's focus does not hold a hover-opened envelope
+    await ev(() => { decklab.setPref('barReveal', 'hover'); decklab.setPref('barPanelOpen', 'hover'); decklab.setPref('cursorScope', 'all'); });
+    const ob = await page.locator('[data-out=main]').boundingBox();
+    await page.mouse.move(ob.x + ob.width * 0.5, ob.y + ob.height * 0.45, { steps: 3 });
+    await page.waitForTimeout(700);
+    await page.mouse.move(ob.x + 1, ob.y + ob.height * 0.45, { steps: 3 });
+    await page.waitForTimeout(450);
+    const sb = await page.locator('[data-entity="mod.main.session"]').boundingBox();
+    await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2, { steps: 3 });
+    await page.waitForTimeout(450);
+    const open = await ev(() => ({ env: !!decklab.scene().entities['env.main'], focus: document.activeElement?.dataset?.entity, by: decklab.focusBy() }));
+    check('hovering the Session module opens the envelope and gives it the pointer\'s focus', open.env && open.focus === 'mod.main.session' && open.by === 'ptr', JSON.stringify(open));
+    const away = await desk('main');
+    await page.mouse.move(away.x, away.y, { steps: 3 });
+    await page.waitForTimeout(1300);
+    check('DL-002: leaving closes it and hides the Bar, though the pointer gave the module the focus', await ev(() => !decklab.scene().entities['env.main'] && decklab.barShow('main') === 0));
+    // a key holds it: the keyboard's focus pins the Bar
+    await page.mouse.move(ob.x + 1, ob.y + ob.height * 0.45, { steps: 3 });
+    await page.waitForTimeout(450);
+    await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2, { steps: 3 });
+    await page.waitForTimeout(450);
+    await page.keyboard.press('ArrowRight');
+    // (the pointer would retake the focus on a window it crosses: « curseur d'abord »)
+    await ev(() => decklab.setPref('cursorScope', 'none'));
+    await page.mouse.move(away.x, away.y);
+    await page.waitForTimeout(1300);
+    check('a key pins it: after an arrow the Bar and its envelope stay', await ev(() => decklab.focusBy() === 'kb' && !!decklab.scene().entities['env.main'] && decklab.barShow('main') === 1));
+    // a click opens on purpose: held, the pointer leaving does not close it
+    await page.keyboard.press('Escape');
+    await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('cursorScope', 'none'); });
+    await page.waitForTimeout(300);
+    const cb = await page.locator('[data-entity="mod.main.clock"]').boundingBox();
+    await page.mouse.click(cb.x + cb.width / 2, cb.y + cb.height / 2);
+    await page.mouse.move(away.x, away.y, { steps: 3 });
+    await page.waitForTimeout(1000);
+    check('an envelope opened by a click is held: leaving does not close it', await ev(() => decklab.scene().entities['env.main']?.held === true));
+    // DL-003: a press on the desktop closes every surface it is not in
+    await page.mouse.click(away.x, away.y);
+    await page.waitForTimeout(200);
+    check('DL-003: a click outside closes the envelope', !(await ents()));
+    await ev(() => { decklab.setPref('barPanelOpen', 'click'); decklab.toggleAppStack('main'); decklab.openSettings('card.main.module.settings'); });
+    await page.waitForTimeout(400);
+    const d2 = await desk('main');
+    const both = await ents();
+    await page.mouse.click(d2.x, d2.y);
+    await page.waitForTimeout(250);
+    check('DL-003: a click outside closes the AppStack and the Réglages', both === 'appstack.main,panel.main.settings' && !(await ents()), both);
+    // a press in a surface keeps it; a press on its opener is the click's (a toggle)
+    await ev(() => decklab.openSettings('card.main.module.settings'));
+    await page.waitForTimeout(400);
+    const nav = await page.locator('[data-entity="panel.main.settings.nav.display"]').boundingBox();
+    await page.mouse.click(nav.x + nav.width / 2, nav.y + nav.height / 2);
+    await page.waitForTimeout(200);
+    check('a click inside the Réglages keeps them open', (await ents()) === 'panel.main.settings');
+    const asc = await page.locator('[data-entity="card.main.module.apps"]').boundingBox();
+    await page.mouse.click(asc.x + asc.width / 2, asc.y + asc.height / 2);
+    await page.waitForTimeout(300);
+    check('a click on the AppStack card closes the Réglages and opens the AppStack', (await ents()) === 'appstack.main', (await ents()) + ' ' + JSON.stringify(asc) + ' ' + await ev(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-entity]')?.dataset.entity, [asc.x + asc.width / 2, asc.y + asc.height / 2]));
+    await page.mouse.click(asc.x + asc.width / 2, asc.y + asc.height / 2);
+    await page.waitForTimeout(300);
+    check('its card toggles it: a second click closes it, not close-then-reopen', !(await ents()));
+    // a card's sheet: a click elsewhere closes it, and the click still acts
+    await ev(() => decklab.openSheet('card.main.1'));
+    await page.waitForTimeout(250);
+    const w0 = await ev(() => decklab.wm.focus);
+    const win = await ev(w0 => { const ws = decklab.scene().outputs.main.ws.active; const w = Object.values(decklab.wm.windows).find(w => String(w.ws) === String(ws) && w.id !== w0 && !w.floating); const r = w && document.querySelector(`[data-win="${w.id}"]`)?.getBoundingClientRect(); if (!w || !r) return null; const x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y)?.closest('[data-win]')?.dataset.win; return at && at !== w0 ? { id: at, x, y } : null; }, w0);
+    if (win) {
+      await page.mouse.click(win.x, win.y);
+      await page.waitForTimeout(250);
+      check('a click on a window closes the sheet and focuses that window', !(await ents()) && await ev(id => decklab.wm.focus === id, win.id), JSON.stringify(win) + ' ' + (await ents()) + ' ' + await ev(() => decklab.wm.focus));
+    } else check('a click on a window closes the sheet and focuses that window', false, 'no second window on the workspace');
+    // C4: the keyboard stays on the output of the surface that has the focus
+    await ev(() => decklab.toggleAppStack('main'));
+    await page.waitForTimeout(300);
+    await ev(() => document.querySelector('[data-entity="appstack.main.close"]').focus());
+    const sideBox = await page.locator('[data-out=side]').boundingBox();
+    await page.mouse.move(sideBox.x + sideBox.width / 2, sideBox.y + sideBox.height / 2, { steps: 4 });
+    await ev(() => document.querySelector('[data-out=side]').dispatchEvent(new PointerEvent('pointerenter')));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    check('C4: Escape closes the focused surface on its output, the pointer being on the other', !(await ents()) && (await ev(() => decklab.keyboard().output)) === 'main', String(await ents()));
+    await page.mouse.move(700, 400);
+    await live('focus et fermeture');
   }
 
   // ---- tranche 8h: notifications — the centre, the toast out of the rail, « Ne pas déranger » ----

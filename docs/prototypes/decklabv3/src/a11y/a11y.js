@@ -21,6 +21,28 @@ export function surfaceStack(scene, output) {
     .sort((a, b) => (a.openedAt ?? 0) - (b.openedAt ?? 0) || a.id.localeCompare(b.id));
 }
 
+// ---- light dismiss (Q-02 A, tranche 8i) ----
+// What a press closes: every open surface, on every output, that the press is
+// not in (the light dismiss of the HTML popover). `ids` are the entities under
+// the press, innermost first. A press on a surface's own opener is left to the
+// click, which toggles or switches it: a sheet's card, the card a panel came
+// out of, the Bar's modules for the envelope, the AppStack's Deck card.
+export function openersOf(scene, s) {
+  const all = Object.values(scene.entities);
+  if (s.kind === 'envelope') return all.filter(e => e.kind === 'module' && e.output === s.output).map(e => e.id);
+  if (s.kind === 'appstack') return all.filter(e => e.kind === 'deckmodule' && e.module === 'appstack' && e.output === s.output).map(e => e.id);
+  if (s.kind === 'sheet') return [s.attachedTo];
+  return [s.anchor, s.returnTo].filter(Boolean);
+}
+export function lightDismiss(scene, ids) {
+  const out = [];
+  for (const o of Object.keys(scene.outputs)) for (const s of surfaceStack(scene, o)) {
+    const keep = [s.id, ...openersOf(scene, s)];
+    if (!ids.some(id => keep.includes(id) || id.startsWith(s.id + '.'))) out.push(s);
+  }
+  return out;
+}
+
 // The focusable items of each region of an output, and the axis its arrows use.
 export function regions(scene, output, opts = {}) {
   const items = opts.items || {};

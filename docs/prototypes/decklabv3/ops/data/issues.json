@@ -43,7 +43,7 @@
     "cause_text": "`barFrame` ne retient la Bar que pour un focus clavier (`:focus-visible`). Le focus au pointeur (7k) programme `.focus()` sur le module et Chromium le marque `:focus-visible` : `focusIn` reste vrai, donc `target=1` et l'enveloppe ne se ferme jamais. Observé : `fv:true` après le départ du pointeur, `env:true`, `barShow:1`. En v2, la politique `leave` referme (observé `bar:null`).",
     "acceptance": "Une enveloppe ouverte au survol se ferme après `barHideMs`, focus au pointeur ou non ; seule une touche (focus clavier réel) la retient. Un test QA survole, s'éloigne et vérifie la fermeture ; le focus rendu reste correct.",
     "tranche": "8i",
-    "status": "open",
+    "status": "done",
     "github": 46
   },
   {
@@ -66,7 +66,7 @@
     "cause_text": "Le gestionnaire `click` de la v3 ne traite que `[data-entity]` ; aucun `pointerdown` ne ferme une surface hors de sa cible. Échap passe par la pile `surfaceStack`. La v2 applique une politique par surface (`policyPress`) mais ses défauts AppStack/Contrôles/Réglages sont `persist`.",
     "acceptance": "Un clic hors d'une surface la ferme (au moins les surfaces transitoires et le panneau du Deck, conformément à DECK-PANEL-01) ; le clic fait aussi son propre travail ; le focus revient à l'origine ; Échap garde son ordre. La QA couvre chaque surface.",
     "tranche": "8i",
-    "status": "open",
+    "status": "done",
     "github": 47
   },
   {

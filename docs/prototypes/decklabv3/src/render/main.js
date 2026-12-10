@@ -9,7 +9,7 @@ import { seed } from './seed.js';
 import { createView, SHAPE } from './view.js';
 import { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
 import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF } from '../controls/controls.js';
-import { key as a11yKey, surfaceStack, regions } from '../a11y/a11y.js';
+import { key as a11yKey, surfaceStack, regions, lightDismiss } from '../a11y/a11y.js';
 import { applyTokens } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
@@ -91,7 +91,9 @@ const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices }));
+const views = Object.keys(store.scene.outputs).map(id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture }));
+// a gesture is under way: a card held or carried, a window moved or resized
+function gesture() { return !!(drag || winDrag || winCard || winHold || winResize); }
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
   for (const v of views) {
@@ -172,7 +174,14 @@ function clock() {
 // The output the keyboard works on: the last one the pointer entered.
 let kbOut = 'main';
 const kb = {};  // output → keyboard state
-for (const v of views) { kb[v.id] = { region: null, index: 0 }; v.root.addEventListener('pointerenter', () => { kbOut = v.id; }); }
+for (const v of views) { kb[v.id] = { region: null, index: 0 }; v.root.addEventListener('pointerenter', () => { if (!surfaceFocus()) kbOut = v.id; }); }
+// the output of the open surface that has the focus, if one has it: while it
+// does, the keyboard stays on that output, the pointer may wander (C4)
+function surfaceFocus() {
+  const n = document.activeElement?.closest?.('#holder .sheet, #holder .envelope, #holder .panel, #holder .appstack');
+  const e = n && store.scene.entities[n.dataset.entity];
+  return e ? e.output : null;
+}
 function focusEntity(id) {
   for (const n of document.querySelectorAll('#holder [data-entity]')) if (n.tabIndex === 0 && n.dataset.entity !== id) n.tabIndex = -1;
   const n = id && document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`);
@@ -308,6 +317,8 @@ document.addEventListener('keydown', ev => {
     if (next.getAttribute('aria-disabled') !== 'true') { panelAct(next); focusEntity(next.dataset.entity); }
     return;
   }
+  const sf = surfaceFocus();
+  if (sf) kbOut = sf;
   const v = views.find(x => x.id === kbOut);
   // the keyboard state follows the element that really has the focus (a click
   // may have moved it): its region and index come from the same model
@@ -371,8 +382,10 @@ function onClick(n) {
   // a Bar module opens the envelope on its tab (or switches it, or closes it)
   if (e?.kind === 'module') {
     const v = viewOf(e.output), env = store.scene.entities[`env.${e.output}`];
-    if (!env) apply([v.openEnvelope(e.module)]);
-    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null } }]);
+    // a click opens on purpose: the envelope is held (explicit), the pointer
+    // leaving does not close it; a click outside or Escape does
+    if (!env) { const add = v.openEnvelope(e.module); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
+    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true } }]);
     else apply([{ type: 'entity.remove', id: env.id }]);
     return;
   }
@@ -412,6 +425,9 @@ function pointerFocus(ev) {
   if (drag || winDrag || winCard || winHold || winResize || prefs.cursorScope === 'none') return;
   const n = hoverNode(ev);
   if (!n || (prefs.cursorScope === 'windows' && n.kind !== 'window')) return;
+  // a surface that has the focus keeps it from the other output (C4)
+  const sf = surfaceFocus();
+  if (sf && n.out && n.out !== sf) return;
   if (focusBy === 'kb' && pin) {
     if (Math.hypot(ev.clientX - pin.x, ev.clientY - pin.y) < prefs.retakePx) return;
     if (!prefs.mouseRefocus) {
@@ -459,6 +475,27 @@ function targetAt(cx, cy) {
   return deckTarget(o, cx, cy) || { kind: 'desktop', output: o, ws: store.scene.outputs[o].ws.active };
 }
 
+// ---- light dismiss (Q-02 A): a press outside a surface closes it ----
+// Every open surface the press is not in closes, on every output (the light
+// dismiss of the HTML popover), and the press goes on doing its work: on the
+// desktop it only closes, on a card or a window it closes and acts. A press on
+// a surface's own opener (its card, the Bar's modules for the envelope, the
+// AppStack card) leaves it to the click, which toggles or switches it.
+function dismissFor(target) {
+  const ids = [];
+  for (let n = target.closest?.('[data-entity]'); n; n = n.parentElement?.closest('[data-entity]')) ids.push(n.dataset.entity);
+  return lightDismiss(store.scene, ids);
+}
+document.getElementById('holder').addEventListener('pointerdown', ev => {
+  if (gesture()) return;
+  const gone = dismissFor(ev.target);
+  if (!gone.length) return;
+  const hadFocus = gone.some(s => document.querySelector(`#holder [data-entity="${CSS.escape(s.id)}"]`)?.contains(document.activeElement));
+  apply(gone.map(s => ({ type: 'entity.remove', id: s.id })));
+  // the focus that was in a closed surface goes back where it came from,
+  // unless the press gives it to something else
+  if (hadFocus) { const back = gone.map(s => s.returnTo).find(id => store.scene.entities[id]); if (back) focusEntity(back); }
+}, true);
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   focusBy = 'ptr'; pin = null;
   if (ev.button !== 0 || drag || winDrag || winHold || winCard || winResize) return;
@@ -1274,6 +1311,7 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
+  focusBy: () => focusBy,
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,

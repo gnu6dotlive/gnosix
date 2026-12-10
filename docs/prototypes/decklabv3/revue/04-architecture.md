@@ -464,3 +464,15 @@ Le fuzz a deux couches.
 - **Contrôles** : `modelChecks` vérifie les notifications (la liste, un toast dont la notification existe, aucun toast sous « Ne pas déranger », le compte du module). Le fuzz du navigateur notifie, ouvre le centre et bascule « Ne pas déranger ». Les surfaces vérifient que le toast tient dans la forme et ne coupe pas son contenu.
 - **Pas fait** : les règles par application, les actions dans une notification, les notifications groupées par application.
 
+## Tranche 8i : le focus et la fermeture, une seule autorité
+
+Décisions de l'opérateur : `Q-02` A (toutes les surfaces se ferment sur un clic extérieur) et `Q-03` A (seule une touche retient). Ferme `DL-002` (#46) et `DL-003` (#47). Le modèle suit `ops/FOCUS-AUDIT.md`, « Modèle cible ».
+
+- **Un seul propriétaire du focus.** `focusBy` (`'ptr'` ou `'kb'`) est la seule autorité qui retient la Bar et son enveloppe. `:focus-visible` reste un style. Avant, le focus donné par le pointeur (7k) était marqué `:focus-visible` par le navigateur : la Bar se croyait tenue par le clavier, et une enveloppe ouverte au survol ne se fermait jamais (C1).
+- **Le clic ouvre exprès.** Une enveloppe ouverte ou changée par un clic sur un module est tenue (`held`), comme le centre ouvert depuis un toast. Le départ du pointeur ne la ferme pas ; un clic extérieur ou Échap, si.
+- **La fermeture légère** (`lightDismiss`, `a11y/a11y.js`, pure et testée). Un appui (`pointerdown`, en capture) ferme toutes les surfaces ouvertes où il n'est pas, sur toutes les sorties : c'est la fermeture légère du `popover` HTML. L'appui continue ensuite son travail : sur le bureau il ferme seulement, sur une carte ou une fenêtre il ferme et agit. Un appui sur l'ouvreur d'une surface est laissé au clic, qui la bascule ou la change : la carte d'une fiche, la carte dont sort un panneau, les modules de la Bar pour l'enveloppe, la carte AppStack du Deck. Le Deck entier n'est pas l'ouvreur du panneau qui y est attaché. Si le focus était dans une surface fermée, il revient à son `returnTo`.
+- **Échap agit sur la sortie de la surface qui a le focus** (C4). Tant qu'une surface a le focus, entrer dans l'autre sortie ne déplace pas le clavier, et le focus au pointeur n'y prend rien.
+- **Aucun changement de surface pendant un geste** (C6). Pendant qu'une carte est tenue ou portée, ou qu'une fenêtre est déplacée ou redimensionnée, ni la fermeture légère ni la fermeture au survol n'agissent.
+- **Coexistence (C3)** : non tranchée ici. L'AppStack, les Réglages et l'enveloppe peuvent encore être ouverts ensemble au clavier ; un clic les ferme tous. La forme de l'enveloppe change en 8l (`Q-04` B).
+- **QA** : une section « tranche 8i » reproduit DL-002 avec le focus au pointeur actif. Elle vérifie aussi qu'une touche retient, qu'un clic tient l'enveloppe, la fermeture au clic extérieur (enveloppe, AppStack, Réglages, fiche sur une fenêtre), qu'un clic dans une surface la garde, la bascule par l'ouvreur et Échap sur la bonne sortie. Le compte de « la fiche mesurée une fois » inclut désormais la surface qu'un clic droit ferme d'abord.
+

@@ -25,7 +25,7 @@ export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new'
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null } = {}) {
+export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -332,8 +332,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   // barHideMs after the pointer leaves. Its panels open on a hover dwell.
   function barFrame(T, dt, reduced) {
     const now = performance.now(), env = T.envelopes[0], envNode = env && nodes.get(env.id);
-    // only a keyboard focus pins the Bar: a focus left by a click does not
-    const ae = document.activeElement, kbFocus = !!ae && ae.matches(':focus-visible');
+    // only a focus a key gave pins the Bar (focusBy is the one authority):
+    // the pointer's focus (« curseur d'abord ») and a click's do not;
+    // :focus-visible is a style, not an owner (DL-002)
+    const ae = document.activeElement, kbFocus = !!ae && focusBy() === 'kb';
     const focusIn = kbFocus && (bar.contains(ae) || !!envNode?.contains(ae));
     let near = false;
     if (v.pointer) {
@@ -351,7 +353,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     else if (near || focusIn || (env && (prefs.barPanelOpen === 'click' || env.held))) { v.leaveAt = null; target = 1; }
     else { v.leaveAt ??= now; target = now - v.leaveAt < prefs.barHideMs ? Math.round(v.barShow) : 0; }
     // a hover-opened envelope closes once the pointer has been away long enough
-    if (env && prefs.barPanelOpen === 'hover' && !env.held && !near && !focusIn && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
+    // (never during a gesture: no surface changes under the hand)
+    if (env && prefs.barPanelOpen === 'hover' && !env.held && !near && !focusIn && !busy() && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
     // the dwell on a module opens its panel, or switches the envelope to it
     if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
       v.overActed = true;

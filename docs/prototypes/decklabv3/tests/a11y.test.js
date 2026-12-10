@@ -66,3 +66,21 @@ test('every token pair meets its contrast ratio', () => {
     assert.ok(r >= need, `${what}: ${fg} on ${bg} = ${r.toFixed(2)}:1, needs ${need}:1`);
   }
 });
+
+test('light dismiss (8i): a press closes every surface it is not in, but leaves a surface\'s own opener to the click', () => {
+  const st = scene();
+  st.dispatch({ type: 'entity.add', entity: { id: 'dm.apps', kind: 'deckmodule', module: 'appstack', output: 'main', within: 'deck', order: 9 } });
+  st.dispatch({ type: 'entity.add', entity: { id: 'dm.set', kind: 'deckmodule', module: 'settings', output: 'main', within: 'deck', order: 8 } });
+  st.dispatch({ type: 'entity.add', entity: { id: 'env', kind: 'envelope', output: 'main', attachedTo: 'bar', returnTo: 'm.clock', openedAt: 1 } });
+  st.dispatch({ type: 'entity.add', entity: { id: 'as', kind: 'appstack', output: 'main', attachedTo: 'deck', openedAt: 2 } });
+  st.dispatch({ type: 'entity.add', entity: { id: 'pn', kind: 'panel', output: 'main', attachedTo: 'deck', anchor: 'dm.set', returnTo: 'dm.set', openedAt: 3 } });
+  st.dispatch({ type: 'entity.add', entity: { id: 'sh', kind: 'sheet', output: 'main', attachedTo: 'c2', openedAt: 4 } });
+  const gone = ids => A.lightDismiss(st.scene, ids).map(s => s.id).sort().join();
+  assert.equal(gone([]), 'as,env,pn,sh', 'the desktop (no entity) closes them all');
+  assert.equal(gone(['pn.nav.display', 'pn']), 'as,env,sh', 'a press in the panel keeps the panel');
+  assert.equal(gone(['m.session', 'bar']), 'as,pn,sh', 'any Bar module is the envelope\'s opener');
+  assert.equal(gone(['c2', 'deck']), 'as,env,pn', 'the sheet\'s card is its opener');
+  assert.equal(gone(['c1', 'deck']), 'as,env,pn,sh', 'another card, though in the Deck the panel is attached to, closes them');
+  assert.equal(gone(['dm.apps', 'deck']), 'env,pn,sh', 'the AppStack card is left to its toggle');
+  assert.equal(gone(['dm.set', 'deck']), 'as,env,sh', 'the Réglages card is left to the click');
+});

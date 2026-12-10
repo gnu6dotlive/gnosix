@@ -42,8 +42,8 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à
 | Trou | Identifiant | Version |
 |---|---|---|
 | Onglets de l'enveloppe | `DL-001` | v2 et v3 |
-| Surface au survol qui ne se ferme pas | `DL-002` | v3 (la v2 referme) |
-| Pas de fermeture au clic extérieur | `DL-003` | v2 et v3 |
+| ~~Surface au survol qui ne se ferme pas~~ fermé en 8i | `DL-002` | v2 seulement (gelée) |
+| ~~Pas de fermeture au clic extérieur~~ fermé en 8i | `DL-003` | v2 seulement (gelée) |
 | Trait séparateur dans le Deck | `DL-004` | v2 seulement |
 | Habillage de simulation, une seule sortie par défaut | `DL-005` | v2 et v3 |
 | Refonte des composants | `DL-006` | v2 et v3 |
