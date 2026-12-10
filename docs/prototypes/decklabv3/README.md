@@ -36,3 +36,4 @@ node qa/run.cjs <out-dir>   # the page, in a headless browser
 ```
 
 decklabv2 stays frozen as the reference until the parity suite (tranche 7) is green.
+The parity with the v2 is tracked in `parite-v2.md` (what is covered, what is missing, the decisions to take).
