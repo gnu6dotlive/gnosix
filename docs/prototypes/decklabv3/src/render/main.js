@@ -558,6 +558,15 @@ document.getElementById('holder').addEventListener('contextmenu', ev => {
   d.target = { kind: 'deck', output: d.out };
   settleWindowCard(d);
 });
+// right click on a card, as in v2: its sheet (the held window card above has
+// its own right click, which puts it in the cache)
+document.getElementById('holder').addEventListener('contextmenu', ev => {
+  if (winDrag || winCard) return;
+  const n = ev.target.closest('.deck .card, .deck .stash');
+  if (!n) return;
+  ev.preventDefault();
+  openSheet(n.dataset.entity);
+});
 
 // the envelope: a tab switches the content (a remeasure: topology); a panel
 // control acts on the wm or repaints a module's state (paint)

@@ -550,6 +550,17 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await shot('76-appstack');
   await live('the AppStack');
 
+  // ---- right click on a card opens its sheet, as in v2 ----
+  {
+    const b = await page.locator('[data-entity="card.main.2"]').boundingBox();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' });
+    await page.waitForTimeout(260);
+    check('right click opens the card sheet, as in v2', await ev(() => document.querySelector('.sheet')?.dataset.entity === 'sheet.card.main.2'));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    check('Escape closes it', await ev(() => !document.querySelector('.sheet')));
+  }
+
   // ---- tranche 7h: the layout survives a reload ----
   {
     await page.waitForTimeout(900);
