@@ -41,15 +41,15 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à
 
 | Trou | Identifiant | Version |
 |---|---|---|
-| Onglets de l'enveloppe | `DL-001` | v2 et v3 |
+| ~~Onglets de l'enveloppe~~ retirés en 8l | `DL-001` | v2 seulement (gelée) |
 | ~~Surface au survol qui ne se ferme pas~~ fermé en 8i | `DL-002` | v2 seulement (gelée) |
 | ~~Pas de fermeture au clic extérieur~~ fermé en 8i | `DL-003` | v2 seulement (gelée) |
-| Trait séparateur dans le Deck | `DL-004` | v2 seulement |
+| ~~Trait séparateur dans le Deck~~ v3 : espace ou sillon (8l) | `DL-004` | v2 seulement (gelée) |
 | Habillage de simulation, une seule sortie par défaut | `DL-005` | v2 et v3 |
 | Refonte des composants | `DL-006` | v2 et v3 |
 | Modules entre Deck et Bar, sans anneau | `DL-007` | v2 partiel, v3 absent |
 | ~~Retuilage après le lancer~~ fermé en 8m : motion de 140 ms finie avant l'atterrissage | `DL-008` | v2 seulement (gelée) |
-| Textes d'attente périmés | `DL-009` | v3 |
+| Textes d'attente : corrigés en 8l ; le contrôle automatique reste pour 8t | `DL-009` | v3 |
 | AppStack : recherche et catégories | `DL-010` | v2 seulement |
 | Contrôles : macros et commandes | `DL-011` | v2 seulement |
 | Notifications : règles par application | `DL-012` | v2 et shell, absent en v3 |

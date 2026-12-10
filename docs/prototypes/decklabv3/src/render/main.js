@@ -60,7 +60,7 @@ const motion = defaultContracts();
 // the lab's settings (the Réglages edit them)
 const prefs = {
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
-  barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
+  barPanelOpen: 'hover', barPanelDwellMs: 180,
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,
@@ -71,6 +71,9 @@ const prefs = {
   // a launch's retile: the windows already there slide to their new tiles,
   // in place before the card lands (Q-09 A); 0 is a jump
   retileMs: 140,
+  // between the Deck's groups (hand, modules, cache): a named space, or a
+  // groove in the matter (Q-10 C); never a drawn line
+  deckGroups: 'space',
   lang: SAVED_LANG,
 };
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
@@ -103,13 +106,8 @@ function applyPrefs() {
     const id = `bar.${v.id}`, reserves = prefs.barReveal === 'always' || prefs.barRevealReserves;
     if (store.scene.entities[id] && store.scene.entities[id].reserves !== reserves) store.dispatch({ type: 'entity.set', id, patch: { reserves } });
   }
-  // an envelope whose form changes (tabs or not) is measured again
-  for (const e of Object.values(store.scene.entities)) {
-    if (e.kind !== 'envelope') continue;
-    const v = viewOf(e.output), n = v?.nodes.get(e.id);
-    if (n && n.dataset.panels !== prefs.barPanels && e.size) store.dispatch({ type: 'entity.set', id: e.id, patch: { size: null } });
-    v?.renderEnvelope(store.scene.entities[e.id]);
-  }
+  // an open envelope shows what a setting changed (« Ne pas déranger »)
+  for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
   afterTopology();
   repaintPanels();
 }
@@ -388,7 +386,7 @@ function onClick(n) {
     // a click opens on purpose: the envelope is held (explicit), the pointer
     // leaving does not close it; a click outside or Escape does
     if (!env) { const add = v.openEnvelope(e.module); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
-    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true } }]);
+    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true, returnTo: e.id } }]);
     else apply([{ type: 'entity.remove', id: env.id }]);
     return;
   }
@@ -911,7 +909,6 @@ document.getElementById('holder').addEventListener('contextmenu', ev => {
 // control acts on the wm or repaints a module's state (paint)
 function envelopeAct(envId, n) {
   const env = store.scene.entities[envId], v = viewOf(env.output);
-  if (n.dataset.tab) { if (n.dataset.tab !== env.tab) apply([{ type: 'entity.set', id: envId, patch: { tab: n.dataset.tab, size: null } }]); focusEntity(`${envId}.tab.${n.dataset.tab}`); return; }
   const [group, what, arg] = (n.dataset.action || '').split('.');
   if (group === 'session') { sessionAct(what); return; }
   if (group === 'notifs') { centreAct(envId, what, +arg); return; }
@@ -935,7 +932,7 @@ function openCentre(out) {
   dropToast(out);
   const env = store.scene.entities[`env.${out}`];
   if (!env) { const add = viewOf(out).openEnvelope('notifs'); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
-  else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null } }]);
+  else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null, returnTo: `mod.${env.output}.notifs` } }]);
   return `env.${out}`;
 }
 function centreAct(envId, what, id) {

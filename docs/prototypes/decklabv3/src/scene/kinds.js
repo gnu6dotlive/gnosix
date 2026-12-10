@@ -13,7 +13,7 @@ export const KINDS = Object.freeze({
   deckmodule: { role: 'button', region: 'deck',     minTarget: 32, within: 'deck' },
   stash:    { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
   sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash'] },
-  envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // holds a tablist and its tabpanel
+  envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // the panel of the module it follows (no tabs, Q-04 B)
   panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
   appstack: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['deck'] },
   // a toast: a new notification, out of the Bar's rail for a while; it is no

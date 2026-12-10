@@ -1,5 +1,6 @@
 // The Bar: its reveal on hover (BAR-03A), its envelope of module panels
-// (decision B: one envelope whose content changes; tabs per module), and its
+// (decision B, then Q-04 B: one envelope whose content follows the module
+// hovered or clicked; no tabs anywhere), and its
 // part of the one shape. The reveal is a motion: it moves the matter through a
 // band on the rail's side of the profile, never through a reservation (which
 // would be a topology transaction every frame).
@@ -8,6 +9,7 @@ import { blockContributor } from '../topology/profile.js';
 import { getLang } from './i18n.js';
 import { appIcon, appColor } from './seed.js';
 
+// the modules that open a panel in the envelope, and the panel's name
 export const ENVELOPE_TABS = [
   ['session', 'Session', () => icon('cube')],
   ['workspaces', 'Espaces', () => icon('layout-grid')],
@@ -19,10 +21,10 @@ export const ENVELOPE_PAD = 12;
 
 const btn = (id, label, ic, extra = '') => `<button type="button" class="eb" data-entity="${id}" tabindex="-1" ${extra}>${ic}<span>${label}</span></button>`;
 
-// The envelope's content: a tablist and the panel of the current tab.
+// The envelope's content: the panel of the module it was opened from. The
+// module is a disclosure button (aria-expanded, aria-controls); there is no
+// tablist (Q-04 B).
 export function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
-  const tabs = prefs.barPanels === 'envelope' ? `<div class="tabs" role="tablist" aria-label="Panneaux de la Bar">${ENVELOPE_TABS.map(([k, label, ic]) =>
-    `<button type="button" class="tab" role="tab" tabindex="-1" id="${env.id}.tab.${k}" data-entity="${env.id}.tab.${k}" data-tab="${k}" aria-selected="${env.tab === k}" aria-controls="${env.id}.panel">${ic()}<span>${label}</span></button>`).join('')}</div>` : '';
   const id = s => `${env.id}.${s}`;
   let body = '';
   if (env.tab === 'session') {
@@ -61,7 +63,7 @@ export function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
         + `<button type="button" class="eb ib" data-entity="${id('del' + n.id)}" data-action="notifs.del.${n.id}" tabindex="-1" aria-label="Effacer la notification" aria-describedby="${id('n' + n.id)}">${icon('x')}</button></li>`).join('')}</ul>`
         : `<p class="empty">Aucune notification</p>`);
   }
-  return `${tabs}<div class="epanel" role="tabpanel" id="${env.id}.panel" aria-label="${ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''}">${body}</div>`;
+  return `<div class="epanel" id="${env.id}.panel">${body}</div>`;
 }
 
 // The rail side's contributors: the revealed band (depth d over the whole

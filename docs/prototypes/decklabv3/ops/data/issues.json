@@ -19,7 +19,7 @@
     "cause_text": "L'enveloppe affiche la rangée d'onglets quand `prefs.barPanels === 'envelope'` (défaut). La v2 nommait ses onglets « Tableau » et « Utilitaires » ; la v3 « Agenda » et « Réglages rapides ». Le réglage « Un par module » existe déjà.",
     "acceptance": "Par défaut, aucune rangée d'onglets ; chaque module ouvre son panneau. Si l'enveloppe reste, ses onglets sont un choix explicite. Le clavier, l'ARIA (tablist/tabpanel) et la mesure suivent ; la QA couvre les deux modes.",
     "tranche": "8l",
-    "status": "open",
+    "status": "done",
     "github": 45
   },
   {
@@ -88,7 +88,7 @@
     "cause_text": "La v2 insère des items `sep` dans la liste du Deck, dimensionnés et dessinés ; la v3 aligne cartes, cartes-modules et cache sans séparateur.",
     "acceptance": "Décider ce qui remplace le trait (rien, un espace nommé, ou un trait de matière) et l'appliquer à la v2 d'archive ou à la v3 selon la décision ; aucun séparateur ne réapparaît par accident dans la v3.",
     "tranche": "8l",
-    "status": "open",
+    "status": "done",
     "github": 48
   },
   {

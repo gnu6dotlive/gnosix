@@ -9,8 +9,8 @@ import { negotiate } from '../topology/negotiate.js';
 import { accessibleName, accessibleDescription } from '../a11y/a11y.js';
 import { icon } from '../icons.js';
 import { isHorizontal, toRail } from '../topology/rail.js';
-import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD } from './bar.js';
-import { deckTargets, deckGeometry, cardAt } from './deck-layout.js';
+import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } from './bar.js';
+import { deckTargets, deckGeometry, cardAt, groupGaps, DECK } from './deck-layout.js';
 import { approach } from './ease.js';
 import { APPS, appColor, appName, appIcon, MODULE_ICONS } from './seed.js';
 import { createFlights } from './flights.js';
@@ -133,14 +133,21 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       project(n, sh);
       n.setAttribute('aria-label', tr(`Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`));
     }
-    // the Bar's envelope: its tabs and the current tab's panel
+    // the Bar's envelope: the panel of the module it follows (no tabs, Q-04 B);
+    // the module is its disclosure button
     const envelopes = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'envelope');
     for (const env of envelopes) {
       let n = nodes.get(env.id);
       if (!n) { n = el('div', 'envelope'); surfaces.append(n); nodes.set(env.id, n); }
       project(n, env);
-      n.setAttribute('aria-label', tr('Panneaux de la Bar'));
-      if (n.dataset.tab !== env.tab || n.dataset.panels !== prefs.barPanels) renderEnvelope(env, n);
+      n.setAttribute('aria-label', tr(ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''));
+      if (n.dataset.tab !== env.tab) renderEnvelope(env, n);
+    }
+    for (const m of entitiesOf('module', barE?.id)) {
+      const mn = nodes.get(m.id), open = envelopes.some(e => e.tab === m.module);
+      if (!mn) continue;
+      mn.setAttribute('aria-expanded', String(open));
+      if (open) mn.setAttribute('aria-controls', `env.${outputId}.panel`); else mn.removeAttribute('aria-controls');
     }
     // a toast out of the rail: a new notification's face, measured once; the
     // live region says it, the face is not read twice
@@ -193,7 +200,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const ids = T.cards.map(c => c.id);
     // an open panel holds the hand at rest: the wave would move the panel's
     // whole block, and a page that moves under the pointer cannot be read
-    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover);
+    const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE);
+    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, DECK, gaps);
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
       const cur = v.states.get(id) || { ...targets[i] };
@@ -201,7 +209,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       v.states.set(id, nxt);
       return nxt;
     });
-    const geo = deckGeometry(states, T.F.len);
+    const geo = deckGeometry(states, T.F.len, DECK, gaps);
     const t0 = performance.now();
     // a sheet stands on the Deck above its card: its content box, then its block
     const blocks = [];
@@ -364,7 +372,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // the dwell on a module opens its panel, or switches the envelope to it
     if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
       v.overActed = true;
-      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null } }] : []) : [openEnvelope(v.overModule)]);
+      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: `mod.${outputId}.${v.overModule}` } }] : []) : [openEnvelope(v.overModule)]);
     }
     v.barShow = approach(v.barShow, target, dt, 55, reduced);
     if (Math.abs(v.barShow - target) < 1e-3) v.barShow = target;
@@ -380,7 +388,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   function renderEnvelope(env, n = nodes.get(env.id)) {
     if (!n) return;
     n.innerHTML = tr(envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs, notices: notices() }));
-    n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
+    n.dataset.tab = env.tab;
   }
   // the Réglages: a nav and a page; the page changes, the size does not
   const panelCtx = p => ({ prefs, scene: store.scene, wm, output: outputId, motion, shape: SHAPE, pid: p.id, controls: controls() });

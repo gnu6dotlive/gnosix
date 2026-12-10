@@ -32,11 +32,11 @@ const WAITS = {
   wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
   power: 'la batterie, les profils d’énergie et « rester éveillé ».',
   updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
-  lang: 'l’anglais (la v3 n’est qu’en français), puis la disposition du clavier.',
+  lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
-  apps: 'les applications par défaut et l’AppStack.',
-  deck: 'le bord du Deck, sa forme de cartes et la forme de la cache.',
-  surfaces: 'les politiques de fermeture de chaque surface.',
+  apps: 'les applications par défaut et les réglages de l’AppStack.',
+  deck: 'le bord du Deck, la forme de ses cartes et celle de la cache.',
+  surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'le maintien, la saisie et le dépôt des cartes.',
   dictation: 'la bulle simulée et ses trois formes.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
@@ -72,9 +72,11 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Réserver sa place', sw('barRevealReserves', prefs.barRevealReserves, 'pref', prefs.barReveal !== 'hover'), 'Au survol seulement : les fenêtres lui laissent sa bande.')
       + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
       + `<h3 class="grp">Panneaux</h3>`
-      + row('Panneaux des modules', seg('barPanels', prefs.barPanels, [['envelope', 'Une enveloppe'], ['perModule', 'Un par module']]))
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
+  } else if (page === 'deck') {
+    body = row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
+      + building(page);
   } else if (page === 'display') {
     const outs = Object.values(scene.outputs);
     const x0 = Math.min(...outs.map(o => o.rect.x)), y0 = Math.min(...outs.map(o => o.rect.y));

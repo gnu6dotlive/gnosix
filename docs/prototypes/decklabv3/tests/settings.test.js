@@ -10,7 +10,7 @@ const ctx = () => {
   store.dispatch({ type: 'output.add', output: { id: 'main', desc: 'Moniteur', rect: { x: 0, y: 0, w: 1920, h: 1080 } } });
   store.dispatch({ type: 'entity.add', entity: { id: 'bar.main', kind: 'bar', output: 'main' } });
   store.dispatch({ type: 'entity.add', entity: { id: 'mod.main.status', kind: 'module', output: 'main', within: 'bar.main', module: 'status', state: { wifi: null, bt: true, volume: 40 } } });
-  return { prefs: { barReveal: 'always', barRevealReserves: false, barHideMs: 450, barPanels: 'envelope', barPanelOpen: 'click', barPanelDwellMs: 180 },
+  return { prefs: { barReveal: 'always', barRevealReserves: false, barHideMs: 450, barPanelOpen: 'click', barPanelDwellMs: 180 },
     scene: store.scene, wm: createWM(), output: 'main', motion: defaultContracts(), shape: { fillet: 24, round: 8, margin: 6 }, pid: 'panel.main.settings' };
 };
 

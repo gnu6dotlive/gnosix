@@ -27,3 +27,24 @@ test('approach lands on the target in reduced motion and converges otherwise', (
   let x = 0; for (let i = 0; i < 60; i++) x = approach(x, 1, 16, 80);
   assert.ok(Math.abs(1 - x) < 1e-4);
 });
+
+test('between the Deck\'s groups (8l): a named space the matter bridges, or a shallow groove; never a line', async () => {
+  const { groupGaps, GROUP_SPACE } = await import('../src/render/deck-layout.js');
+  const { sideProfile, cardsContributor, regularityErrors } = await import('../src/topology/profile.js');
+  const shape = { fillet: 24, margin: 6, round: 8 };
+  const kinds = ['card', 'card', 'card', 'deckmodule', 'deckmodule', 'stash'];
+  const space = groupGaps(kinds, 'space', shape), groove = groupGaps(kinds, 'groove', shape);
+  assert.deepEqual(space, [DECK.gap, DECK.gap, DECK.gap + GROUP_SPACE, DECK.gap, DECK.gap + GROUP_SPACE]);
+  assert.ok(groove[2] > space[2] && groove[0] === DECK.gap, 'only the breaks between groups widen');
+  const depthAt = (gaps, i = 2) => {
+    const g = deckGeometry(deckTargets(kinds.length, 1200, null, DECK, gaps), 1200, DECK, gaps);
+    const prof = sideProfile([cardsContributor(g, shape.margin)], { fillet: shape.fillet, round: shape.round, len: 1200 });
+    const mid = (g[i].u + g[i].a + g[i + 1].u - g[i + 1].a) / 2, top = Math.min(prof.H(g[i].u + g[i].a - 2), prof.H(g[i + 1].u - g[i + 1].a + 2));
+    assert.deepEqual(regularityErrors(prof.v, shape), [], 'the contour stays regular');
+    return top - prof.H(mid);
+  };
+  const ordinary = depthAt(space, 0);
+  assert.ok(depthAt(space) < 3, `a space is bridged like the gap between two cards (${depthAt(space)} vs ${ordinary})`);
+  const d = depthAt(groove);
+  assert.ok(d > 7 && d < 16, `a groove is a shallow valley (depth ${d} vs ${ordinary})`);
+});

@@ -10,10 +10,10 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 
 | ID | Signal | Titre | Type | v2 | v3 | Tranche | Statut |
 |---|---|---|---|---|---|---|---|
-| **DL-001** | I1 | Retirer les onglets de l'enveloppe de la Bar | refonte | OBSERVÉ | OBSERVÉ | 8l | open |
+| **DL-001** | I1 | Retirer les onglets de l'enveloppe de la Bar | refonte | OBSERVÉ | OBSERVÉ | 8l | done (8l) |
 | **DL-002** | I2 | Une surface ouverte au survol ne se ferme pas quand le pointeur s'éloigne | bogue | ABSENT | OBSERVÉ | 8i | done (8i) |
 | **DL-003** | I3 | AppStack, Contrôles et Réglages ne se ferment pas sur un clic sur le bureau | bogue | OBSERVÉ | OBSERVÉ | 8i | done (8i) |
-| **DL-004** | I4 | Retirer le trait séparateur entre les jetons et les cartes d'application | refonte | OBSERVÉ | ABSENT | 8l | open |
+| **DL-004** | I4 | Retirer le trait séparateur entre les jetons et les cartes d'application | refonte | OBSERVÉ | ABSENT | 8l | done (8l) |
 | **DL-005** | I5 | Revoir l'habillage de simulation ; une seule sortie par défaut | refonte | OBSERVÉ | OBSERVÉ | 8k | open |
 | **DL-006** | I6 | Refonte des composants : boutons, bordures, puces, interrupteurs, glissières | refonte | OBSERVÉ | OBSERVÉ | 8r | open |
 | **DL-007** | I7 | Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar | manque | OBSERVÉ | OBSERVÉ | 8j | open |
@@ -37,7 +37,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-001 — Retirer les onglets de l'enveloppe de la Bar
 
-**Signalement :** I1. **Type :** refonte. **Statut :** open. **Tranche :** 8l. **Issue :** #45.
+**Signalement :** I1. **Type :** refonte. **Statut :** done (8l). **Tranche :** 8l. **Issue :** #45.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -79,7 +79,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-004 — Retirer le trait séparateur entre les jetons et les cartes d'application
 
-**Signalement :** I4. **Type :** refonte. **Statut :** open. **Tranche :** 8l. **Issue :** #48.
+**Signalement :** I4. **Type :** refonte. **Statut :** done (8l). **Tranche :** 8l. **Issue :** #48.
 
 **Versions :** v2 OBSERVÉ · v3 ABSENT.
 

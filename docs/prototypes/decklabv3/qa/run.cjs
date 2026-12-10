@@ -208,7 +208,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.mouse.move(clockBox.x + clockBox.width / 2, clockBox.y + clockBox.height / 2, { steps: 3 });
   await page.waitForTimeout(450);
   check('a dwell on the clock opens the envelope on its tab', await ev(() => { const e = decklab.scene().entities['env.main']; return e && e.tab === 'clock' && document.querySelector('[data-entity="env.main"]').getAttribute('role') === 'dialog'; }));
-  check('the envelope holds a tablist, the current tab selected', await ev(() => { const n = document.querySelector('[data-entity="env.main"]'); return n.querySelectorAll('[role=tab]').length === 5 && n.querySelector('[role=tab][aria-selected=true]').dataset.tab === 'clock' && !!n.querySelector('[role=tabpanel] [role=grid]'); }));
+  check('the envelope has no tabs (Q-04 B): it is named after its module, which says it is expanded', await ev(() => { const n = document.querySelector('[data-entity="env.main"]'), m = document.querySelector('[data-entity="mod.main.clock"]'); return !n.querySelector('[role=tab], [role=tablist]') && n.getAttribute('aria-label') === 'Agenda' && !!n.querySelector('[role=grid]') && m.getAttribute('aria-expanded') === 'true' && m.getAttribute('aria-controls') === 'env.main.panel'; }));
   await live('envelope on the clock');
   await shot('10-envelope-clock');
   const statusBox = await page.locator('[data-entity="mod.main.status"]').boundingBox();
@@ -238,12 +238,10 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.keyboard.press('Home');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(300);
-  check('an envelope opened from the keyboard takes the focus on its first tab', (await focused()) === 'env.main.tab.session', String(await focused()));
-  await page.keyboard.press('ArrowRight');
-  check('arrows move along the tabs', (await focused()) === 'env.main.tab.workspaces', String(await focused()));
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(250);
-  check('Enter on a tab switches the panel', await ev(() => decklab.scene().entities['env.main'].tab === 'workspaces'));
+  check('an envelope opened from the keyboard takes the focus on its first item', (await focused()) === 'env.main.lock', String(await focused()));
+  await page.keyboard.press('ArrowDown');
+  check('arrows move along the panel\'s items', (await focused()) === 'env.main.sleep', String(await focused()));
+  check('no tab to switch: the other modules stay collapsed', await ev(() => ['workspaces', 'clock', 'status', 'notifs'].every(k => document.querySelector(`[data-entity="mod.main.${k}"]`).getAttribute('aria-expanded') === 'false')));
   await live('envelope from the keyboard');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(100);
@@ -256,11 +254,6 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.waitForTimeout(200);
   check('the workspaces panel switches the output to workspace 2', await ev(() => decklab.scene().outputs.main.ws.active === 2 && document.querySelector('[data-entity="env.main.ws2"]').getAttribute('aria-pressed') === 'true'));
   await ev(() => document.querySelector('[data-entity="env.main.ws1"]').click());
-  // one panel per module: no tabs
-  await ev(() => decklab.setPref('barPanels', 'perModule'));
-  await page.waitForTimeout(200);
-  check('per-module panels have no tabs', await ev(() => !document.querySelector('[data-entity="env.main"] [role=tablist]')));
-  await ev(() => decklab.setPref('barPanels', 'envelope'));
   await page.keyboard.press('Escape');
 
   // ---- tranche 7c: the Réglages, a panel out of the Deck ----
@@ -664,7 +657,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.keyboard.press('Escape'); await page.waitForTimeout(150);
     await ev(() => document.querySelector('[data-entity="mod.main.session"]').click()); await page.waitForTimeout(300);
     check('the session panel and the calendar are English', await ev(() => [...document.querySelectorAll('.envelope .eb')].slice(0, 5).map(n => n.textContent).join() === 'Lock,Sleep,Log out,Reboot,Power off'
-      && document.querySelector('[data-entity="env.main.tab.clock"]') !== null));
+      && document.querySelector('[data-entity="env.main"]').getAttribute('aria-label') === 'Session'));
     await page.keyboard.press('Escape'); await page.waitForTimeout(150);
     // back to French
     await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
@@ -892,6 +885,33 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(200);
   }
 
+  // ---- tranche 8l: between the Deck's groups, a space or a groove (Q-10 C) ----
+  {
+    const gapAt = () => ev(() => {
+      const v = decklab.views.find(x => x.id === 'main'), T = v.topology(), geo = v.last.geo;
+      const i = T.cards.findIndex((c, k) => c.kind === 'card' && T.cards[k + 1]?.kind === 'deckmodule');
+      return { group: geo[i + 1].u - geo[i + 1].a - (geo[i].u + geo[i].a), inHand: geo[1].u - geo[1].a - (geo[0].u + geo[0].a), seps: document.querySelectorAll('.deck .sep, .deck hr, .deck [role=separator]').length };
+    });
+    await page.mouse.move(700, 300);
+    await page.waitForTimeout(500);
+    const a = await gapAt();
+    check('a named space between the hand and the module cards, and no separator drawn', a.group > a.inHand + 4 && a.seps === 0, JSON.stringify(a));
+    await ev(() => decklab.openSettings('card.main.module.settings'));
+    await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.deck"]').click());
+    await page.waitForTimeout(150);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.deckGroups.groove"]').click());
+    await page.waitForTimeout(150);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
+    await page.waitForTimeout(600);
+    const b = await gapAt();
+    check('Réglages › Deck: « Un sillon » widens the break into a groove of the matter', await ev(() => decklab.prefs.deckGroups === 'groove') && b.group > a.group + 15 && b.seps === 0, JSON.stringify(b));
+    await live('deck en sillon');
+    await shot('89-deck-groove');
+    await ev(() => decklab.setPref('deckGroups', 'space'));
+    await page.waitForTimeout(400);
+  }
+
   // ---- tranche 8m: the retile is seen before the card lands (Q-09 A) ----
   {
     const launch = ms => ev(async ms => {
@@ -977,9 +997,11 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(1000);
     check('an envelope opened by a click is held: leaving does not close it', await ev(() => decklab.scene().entities['env.main']?.held === true));
     // DL-003: a press on the desktop closes every surface it is not in
-    await page.mouse.click(away.x, away.y);
+    // (the point is found with the envelope open: it is outside it)
+    const out1 = await desk('main');
+    await page.mouse.click(out1.x, out1.y);
     await page.waitForTimeout(200);
-    check('DL-003: a click outside closes the envelope', !(await ents()));
+    check('DL-003: a click outside closes the envelope', !(await ents()), String(await ents()));
     await ev(() => { decklab.setPref('barPanelOpen', 'click'); decklab.toggleAppStack('main'); decklab.openSettings('card.main.module.settings'); });
     await page.waitForTimeout(400);
     const d2 = await desk('main');
@@ -1054,7 +1076,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(400);
     const centre = await ev(() => ({ tab: decklab.scene().entities['env.main']?.tab, rows: document.querySelectorAll('[data-entity="env.main"] .nn').length, list: decklab.notices().list.length, toast: !!decklab.scene().entities['toast.main'] }));
     check('a click on a toast opens the centre, which lists every notice', centre.tab === 'notifs' && centre.rows === centre.list && !centre.toast, JSON.stringify(centre));
-    check('the envelope\'s tabpanel sits under its tabs (no overlap)', await ev(() => { const t = document.querySelector('[data-entity="env.main"] [role=tablist]').getBoundingClientRect(), p = document.querySelector('[data-entity="env.main"] [role=tabpanel]').getBoundingClientRect(); return p.top >= t.bottom - 0.5; }));
+    check('the envelope\'s panel sits inside it', await ev(() => { const e = document.querySelector('[data-entity="env.main"]').getBoundingClientRect(), p = document.querySelector('[data-entity="env.main"] .epanel').getBoundingClientRect(); return p.top >= e.top - 0.5 && p.bottom <= e.bottom + 0.5 && p.left >= e.left - 0.5 && p.right <= e.right + 0.5; }));
     await live('centre');
     await shot('88-centre');
     // dismiss one: the keyboard goes to the next one
@@ -1209,7 +1231,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
         ['centre', () => { decklab.openCentre(pick(['main', 'side'])); return 'centre'; }],
         ['chord', () => { const b = pick(decklab.controls().reg.binds); const code = /^[A-Z]$/.test(b.key) ? 'Key' + b.key : /^\d$/.test(b.key) ? 'Digit' + b.key : { Left: 'ArrowLeft', Right: 'ArrowRight', Up: 'ArrowUp', Down: 'ArrowDown', grave: 'Backquote', Return: 'Enter', BackSpace: 'Backspace', Page_Up: 'PageUp', Page_Down: 'PageDown', comma: 'Comma', period: 'Period', equal: 'Equal', minus: 'Minus' }[b.key] || b.key; if (here() > 8 && b.action.startsWith('launch.')) return 'skip'; key(b.key, { code, altKey: true, ctrlKey: b.mods.includes('CTRL'), shiftKey: b.mods.includes('SHIFT') }); return `${b.action}`; }],
         ['act', () => { const c = pick(Object.values(decklab.scene().entities).filter(e => e.kind === 'card')); if (!c) return 'none'; const a = here() > 8 ? 'stash' : pick(['open', 'new', 'stash', 'stash']); decklab.act(c.id, a); return `${c.id} ${a}`; }],
-        ['pref', () => { const [k, v] = pick([['barReveal', 'hover'], ['barReveal', 'always'], ['barPanels', 'perModule'], ['barPanels', 'envelope'], ['barPanelOpen', 'click'], ['cursorScope', 'all'], ['dnd', true], ['dnd', false], ['dnd', false]]); decklab.setPref(k, v); return `${k}=${v}`; }],
+        ['pref', () => { const [k, v] = pick([['barReveal', 'hover'], ['barReveal', 'always'], ['deckGroups', 'groove'], ['deckGroups', 'space'], ['barPanelOpen', 'click'], ['cursorScope', 'all'], ['dnd', true], ['dnd', false], ['dnd', false]]); decklab.setPref(k, v); return `${k}=${v}`; }],
       ];
       for (let i = 0; i < 400; i++) {
         const [name, fn] = pick(ops);
@@ -1223,7 +1245,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
       // close what the fuzz left open, back to the QA's settings
       for (let i = 0; i < 6; i++) key('Escape');
       await frame();
-      decklab.setPref('barReveal', 'always'); decklab.setPref('barPanels', 'envelope'); decklab.setPref('barPanelOpen', 'click'); decklab.setPref('dnd', false);
+      decklab.setPref('barReveal', 'always'); decklab.setPref('deckGroups', 'space'); decklab.setPref('barPanelOpen', 'click'); decklab.setPref('dnd', false);
       return { fails, steps: log.length, kinds: [...new Set(log.map(l => l.split(' ')[0]))].join(',') };
     }, +(process.env.QA_FUZZ_SEED || 2026));
     check('400 random user steps keep the scene, the wm, the hand and the focus valid', !res.fails.length, res.fails[0] || `${res.steps} steps: ${res.kinds}`);

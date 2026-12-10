@@ -65,15 +65,12 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 #notice{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
-.envelope .tabs{display:flex;gap:4px;flex:none}
-.envelope .tab{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink-2);font:500 var(--t-s) var(--sans);white-space:nowrap;cursor:pointer}
-.envelope .tab[aria-selected=true]{background:var(--surface-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--primary)}
-.envelope .tab .ti,.envelope .eb .ti{width:18px;height:18px;flex:none}
-/* the envelope's tabpanel: its own class (the Réglages' .panel is absolute) */
+.envelope .eb .ti{width:18px;height:18px;flex:none}
+/* the envelope's panel: its own class (the Réglages' .panel is absolute) */
 .envelope .epanel{display:flex;flex-direction:column;gap:2px;min-height:0}
 .envelope .eb{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer}
 .envelope .eb[aria-pressed=true]{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary)}
-.envelope .tab:hover,.envelope .tab:focus-visible,.envelope .eb:hover,.envelope .eb:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
+.envelope .eb:hover,.envelope .eb:focus-visible{background:var(--surface-2);outline:2px solid var(--primary);outline-offset:-2px}
 .envelope .sw i{margin-left:auto;width:34px;height:20px;border-radius:10px;background:#3a3942;position:relative;flex:none}
 .envelope .sw i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--ink-2)}
 .envelope .sw[aria-checked=true] i{background:var(--primary)}
@@ -256,7 +253,7 @@ const KINDS = Object.freeze({
   deckmodule: { role: 'button', region: 'deck',     minTarget: 32, within: 'deck' },
   stash:    { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
   sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash'] },
-  envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // holds a tablist and its tabpanel
+  envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // the panel of the module it follows (no tabs, Q-04 B)
   panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
   appstack: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['deck'] },
   // a toast: a new notification, out of the Bar's rail for a while; it is no
@@ -1963,7 +1960,7 @@ const EN = {
   'Ouvrir': 'Open', 'Nouvelle fenêtre': 'New window', 'Épingler au Deck': 'Pin to the Deck',
   'Ranger dans la cache': 'Put in the stash', 'Désarmer partout': 'Disarm everywhere', 'Désarmer': 'Disarm',
   'Actions de ': 'Actions for ', 'La cache est vide': 'The stash is empty', 'Ressortir ': 'Take out ',
-  'Panneaux de la Bar': 'Bar panels', 'Fermer': 'Close', 'Fermer les Réglages': 'Close Settings',
+  'Fermer': 'Close', 'Fermer les Réglages': 'Close Settings',
   'Pages des Réglages': 'Settings pages', 'Armer partout': 'Arm everywhere', 'Armer ici': 'Arm here',
   'Toutes les applications sont dans la main.': 'Every app is in the hand.',
   // settings: categories, pages
@@ -1976,7 +1973,6 @@ const EN = {
   // settings: controls, options, hints
   'Côté de la Bar': 'Bar side', 'Gauche': 'Left', 'Haut': 'Top', 'Droite': 'Right',
   'Délai avant de cacher': 'Delay before hiding', 'Délai de survol': 'Hover delay',
-  'Panneaux des modules': 'Module panels', 'Une enveloppe': 'One envelope', 'Un par module': 'One per module',
   'Ouvrir un panneau': 'Open a panel', 'Au survol': 'On hover', 'Au clic': 'On click',
   'Réserver sa place': 'Reserve its space',
   'Au survol seulement : les fenêtres lui laissent sa bande.': 'On hover only: windows leave its band.',
@@ -2005,9 +2001,6 @@ const EN = {
   'la batterie, les profils d’énergie et « rester éveillé ».': 'the battery, the power profiles and “stay awake”.',
   'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).': 'what the lab could simulate of an update (nothing yet).',
   'le verrouillage à l’inactivité et ses délais.': 'idle locking and its delays.',
-  'les applications par défaut et l’AppStack.': 'default applications and the AppStack.',
-  'le bord du Deck, sa forme de cartes et la forme de la cache.': 'the Deck’s edge, its card form and the stash’s form.',
-  'les politiques de fermeture de chaque surface.': 'the closing policy of each surface.',
   'la bulle simulée et ses trois formes.': 'the simulated bubble and its three forms.',
   'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.': 'mods, designed but not built; a threat model comes first.',
   'la table des raccourcis et ses conflits.': 'the shortcut table and its conflicts.',
@@ -2108,6 +2101,12 @@ const EN = {
   'Afficher les toasts': 'Show toasts',
   'Durée d’un toast': 'Toast duration',
   'Retuilage au lancement': 'Retile on launch',
+  'Entre les groupes': 'Between the groups', 'Un espace': 'A space', 'Un sillon': 'A groove',
+  'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.': 'Between the hand, the module cards and the cache: a space, or a groove in the matter. Never a line.',
+  'la région et la disposition du clavier.': 'the region and the keyboard layout.',
+  'les applications par défaut et les réglages de l’AppStack.': 'the default applications and the AppStack settings.',
+  'le bord du Deck, la forme de ses cartes et celle de la cache.': 'the Deck’s edge, the shape of its cards and of the cache.',
+  'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.': 'how surfaces coexist; today, a click outside closes them all.',
   'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.': 'The windows already there slide into place before the card touches down; the retile always ends 40 ms before the landing. 0: a jump.',
   'Le pointeur posé dessus le retient.': 'The pointer resting on it holds it.',
   'Envoyer une notification d’essai': 'Send a test notification',
@@ -2771,7 +2770,8 @@ return { REGION_ORDER, surfaceStack, openersOf, lightDismiss, regions, key, acce
 /* ===== render/bar.js ===== */
 __m['render/bar.js'] = (() => {
 // The Bar: its reveal on hover (BAR-03A), its envelope of module panels
-// (decision B: one envelope whose content changes; tabs per module), and its
+// (decision B, then Q-04 B: one envelope whose content follows the module
+// hovered or clicked; no tabs anywhere), and its
 // part of the one shape. The reveal is a motion: it moves the matter through a
 // band on the rail's side of the profile, never through a reservation (which
 // would be a topology transaction every frame).
@@ -2780,6 +2780,7 @@ const { blockContributor } = __m['topology/profile.js'];
 const { getLang } = __m['render/i18n.js'];
 const { appIcon, appColor } = __m['render/seed.js'];
 
+// the modules that open a panel in the envelope, and the panel's name
 const ENVELOPE_TABS = [
   ['session', 'Session', () => icon('cube')],
   ['workspaces', 'Espaces', () => icon('layout-grid')],
@@ -2791,10 +2792,10 @@ const ENVELOPE_PAD = 12;
 
 const btn = (id, label, ic, extra = '') => `<button type="button" class="eb" data-entity="${id}" tabindex="-1" ${extra}>${ic}<span>${label}</span></button>`;
 
-// The envelope's content: a tablist and the panel of the current tab.
+// The envelope's content: the panel of the module it was opened from. The
+// module is a disclosure button (aria-expanded, aria-controls); there is no
+// tablist (Q-04 B).
 function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
-  const tabs = prefs.barPanels === 'envelope' ? `<div class="tabs" role="tablist" aria-label="Panneaux de la Bar">${ENVELOPE_TABS.map(([k, label, ic]) =>
-    `<button type="button" class="tab" role="tab" tabindex="-1" id="${env.id}.tab.${k}" data-entity="${env.id}.tab.${k}" data-tab="${k}" aria-selected="${env.tab === k}" aria-controls="${env.id}.panel">${ic()}<span>${label}</span></button>`).join('')}</div>` : '';
   const id = s => `${env.id}.${s}`;
   let body = '';
   if (env.tab === 'session') {
@@ -2833,7 +2834,7 @@ function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
         + `<button type="button" class="eb ib" data-entity="${id('del' + n.id)}" data-action="notifs.del.${n.id}" tabindex="-1" aria-label="Effacer la notification" aria-describedby="${id('n' + n.id)}">${icon('x')}</button></li>`).join('')}</ul>`
         : `<p class="empty">Aucune notification</p>`);
   }
-  return `${tabs}<div class="epanel" role="tabpanel" id="${env.id}.panel" aria-label="${ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''}">${body}</div>`;
+  return `<div class="epanel" id="${env.id}.panel">${body}</div>`;
 }
 
 // The rail side's contributors: the revealed band (depth d over the whole
@@ -2889,11 +2890,14 @@ const DECK = Object.freeze({ ta: 48, na: 67, gap: 10, pad: 10, magnify: 1.5, rea
 
 // Each card's target { s, rot (degrees), lift } for a pointer at pointerU along
 // the side (null: no hover).
-function deckTargets(n, len, pointerU, o = DECK) {
-  const pitch = o.ta + o.gap, total = n * o.ta + (n - 1) * o.gap, start = (len - total) / 2;
-  const mid = (n - 1) / 2;
+function deckTargets(n, len, pointerU, o = DECK, gaps = null) {
+  const gap = i => gaps?.[i] ?? o.gap, pitch = o.ta + o.gap;
+  let total = n * o.ta; for (let i = 0; i < n - 1; i++) total += gap(i);
+  const start = (len - total) / 2, mid = (n - 1) / 2;
+  let at = start;
   return Array.from({ length: n }, (_, i) => {
-    const u0 = start + i * pitch + o.ta / 2;
+    const u0 = at + o.ta / 2;
+    at += o.ta + gap(i);
     const d = pointerU == null ? Infinity : Math.abs(pointerU - u0) / pitch;
     const k = Math.max(0, 1 - d / o.reach);
     const t = mid ? (i - mid) / mid : 0;
@@ -2903,14 +2907,15 @@ function deckTargets(n, len, pointerU, o = DECK) {
 
 // Cards { u, v, a, b, r, th } in the side's frame from the animated states:
 // magnified cards push their neighbours, the row stays centred.
-function deckGeometry(states, len, o = DECK) {
+function deckGeometry(states, len, o = DECK, gaps = null) {
+  const gap = i => gaps?.[i] ?? o.gap;
   const widths = states.map(st => o.ta * st.s);
-  const total = widths.reduce((x, y) => x + y, 0) + (states.length - 1) * o.gap;
+  let total = widths.reduce((x, y) => x + y, 0); for (let i = 0; i < states.length - 1; i++) total += gap(i);
   let u = (len - total) / 2;
   return states.map((st, i) => {
     const a = widths[i] / 2, b = o.na * st.s / 2;
     const card = { u: u + a, v: o.pad + st.lift + b, a, b, r: o.radius * st.s, th: -st.rot * Math.PI / 180 };
-    u += widths[i] + o.gap;
+    u += widths[i] + gap(i);
     return card;
   });
 }
@@ -2923,7 +2928,22 @@ function cardAt(cards, u, v) {
   }
   return -1;
 }
-return { DECK, deckTargets, deckGeometry, cardAt };
+
+// ---- between the Deck's groups (Q-10 C, tranche 8l) ----
+// The hand, the module cards and the cache are groups. No line separates them
+// (the v2's `sep` is gone): either a named space, a wider gap the matter still
+// bridges (the profile's closing fills it), or a groove, a gap wide enough
+// that the closing leaves a shallow valley in the matter's top: about 10 px
+// at the default fillet. Both come out of the one shape; neither is drawn.
+const DECK_GROUPS = ['space', 'groove'];
+const GROUP_SPACE = 8;
+const groupOf = kind => kind === 'card' ? 'hand' : kind === 'stash' ? 'stash' : 'modules';
+function groupGaps(kinds, mode, { fillet, margin }, o = DECK) {
+  const wide = mode === 'groove' ? 1.3 * fillet + 2 * margin : o.gap + GROUP_SPACE;
+  return kinds.slice(0, -1).map((k, i) => groupOf(k) !== groupOf(kinds[i + 1]) ? wide : o.gap);
+}
+
+return { DECK, deckTargets, deckGeometry, cardAt, DECK_GROUPS, GROUP_SPACE, groupGaps };
 })();
 
 /* ===== render/ease.js ===== */
@@ -3510,11 +3530,11 @@ const WAITS = {
   wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
   power: 'la batterie, les profils d’énergie et « rester éveillé ».',
   updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
-  lang: 'l’anglais (la v3 n’est qu’en français), puis la disposition du clavier.',
+  lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
-  apps: 'les applications par défaut et l’AppStack.',
-  deck: 'le bord du Deck, sa forme de cartes et la forme de la cache.',
-  surfaces: 'les politiques de fermeture de chaque surface.',
+  apps: 'les applications par défaut et les réglages de l’AppStack.',
+  deck: 'le bord du Deck, la forme de ses cartes et celle de la cache.',
+  surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'le maintien, la saisie et le dépôt des cartes.',
   dictation: 'la bulle simulée et ses trois formes.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
@@ -3550,9 +3570,11 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Réserver sa place', sw('barRevealReserves', prefs.barRevealReserves, 'pref', prefs.barReveal !== 'hover'), 'Au survol seulement : les fenêtres lui laissent sa bande.')
       + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
       + `<h3 class="grp">Panneaux</h3>`
-      + row('Panneaux des modules', seg('barPanels', prefs.barPanels, [['envelope', 'Une enveloppe'], ['perModule', 'Un par module']]))
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
+  } else if (page === 'deck') {
+    body = row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
+      + building(page);
   } else if (page === 'display') {
     const outs = Object.values(scene.outputs);
     const x0 = Math.min(...outs.map(o => o.rect.x)), y0 = Math.min(...outs.map(o => o.rect.y));
@@ -3721,8 +3743,8 @@ const { negotiate } = __m['topology/negotiate.js'];
 const { accessibleName, accessibleDescription } = __m['a11y/a11y.js'];
 const { icon } = __m['icons.js'];
 const { isHorizontal, toRail } = __m['topology/rail.js'];
-const { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD } = __m['render/bar.js'];
-const { deckTargets, deckGeometry, cardAt } = __m['render/deck-layout.js'];
+const { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } = __m['render/bar.js'];
+const { deckTargets, deckGeometry, cardAt, groupGaps, DECK } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
 const { APPS, appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
 const { createFlights } = __m['render/flights.js'];
@@ -3845,14 +3867,21 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       project(n, sh);
       n.setAttribute('aria-label', tr(`Actions de ${accessibleName(store.scene.entities[sh.attachedTo])}`));
     }
-    // the Bar's envelope: its tabs and the current tab's panel
+    // the Bar's envelope: the panel of the module it follows (no tabs, Q-04 B);
+    // the module is its disclosure button
     const envelopes = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'envelope');
     for (const env of envelopes) {
       let n = nodes.get(env.id);
       if (!n) { n = el('div', 'envelope'); surfaces.append(n); nodes.set(env.id, n); }
       project(n, env);
-      n.setAttribute('aria-label', tr('Panneaux de la Bar'));
-      if (n.dataset.tab !== env.tab || n.dataset.panels !== prefs.barPanels) renderEnvelope(env, n);
+      n.setAttribute('aria-label', tr(ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''));
+      if (n.dataset.tab !== env.tab) renderEnvelope(env, n);
+    }
+    for (const m of entitiesOf('module', barE?.id)) {
+      const mn = nodes.get(m.id), open = envelopes.some(e => e.tab === m.module);
+      if (!mn) continue;
+      mn.setAttribute('aria-expanded', String(open));
+      if (open) mn.setAttribute('aria-controls', `env.${outputId}.panel`); else mn.removeAttribute('aria-controls');
     }
     // a toast out of the rail: a new notification's face, measured once; the
     // live region says it, the face is not read twice
@@ -3905,7 +3934,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const ids = T.cards.map(c => c.id);
     // an open panel holds the hand at rest: the wave would move the panel's
     // whole block, and a page that moves under the pointer cannot be read
-    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover);
+    const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE);
+    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, DECK, gaps);
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
       const cur = v.states.get(id) || { ...targets[i] };
@@ -3913,7 +3943,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       v.states.set(id, nxt);
       return nxt;
     });
-    const geo = deckGeometry(states, T.F.len);
+    const geo = deckGeometry(states, T.F.len, DECK, gaps);
     const t0 = performance.now();
     // a sheet stands on the Deck above its card: its content box, then its block
     const blocks = [];
@@ -4076,7 +4106,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // the dwell on a module opens its panel, or switches the envelope to it
     if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
       v.overActed = true;
-      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null } }] : []) : [openEnvelope(v.overModule)]);
+      emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: `mod.${outputId}.${v.overModule}` } }] : []) : [openEnvelope(v.overModule)]);
     }
     v.barShow = approach(v.barShow, target, dt, 55, reduced);
     if (Math.abs(v.barShow - target) < 1e-3) v.barShow = target;
@@ -4092,7 +4122,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   function renderEnvelope(env, n = nodes.get(env.id)) {
     if (!n) return;
     n.innerHTML = tr(envelopeHTML(env, { wm, scene: store.scene, output: outputId, prefs, notices: notices() }));
-    n.dataset.tab = env.tab; n.dataset.panels = prefs.barPanels;
+    n.dataset.tab = env.tab;
   }
   // the Réglages: a nav and a page; the page changes, the size does not
   const panelCtx = p => ({ prefs, scene: store.scene, wm, output: outputId, motion, shape: SHAPE, pid: p.id, controls: controls() });
@@ -4561,7 +4591,7 @@ const motion = defaultContracts();
 // the lab's settings (the Réglages edit them)
 const prefs = {
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
-  barPanels: 'envelope', barPanelOpen: 'hover', barPanelDwellMs: 180,
+  barPanelOpen: 'hover', barPanelDwellMs: 180,
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,
@@ -4572,6 +4602,9 @@ const prefs = {
   // a launch's retile: the windows already there slide to their new tiles,
   // in place before the card lands (Q-09 A); 0 is a jump
   retileMs: 140,
+  // between the Deck's groups (hand, modules, cache): a named space, or a
+  // groove in the matter (Q-10 C); never a drawn line
+  deckGroups: 'space',
   lang: SAVED_LANG,
 };
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
@@ -4604,13 +4637,8 @@ function applyPrefs() {
     const id = `bar.${v.id}`, reserves = prefs.barReveal === 'always' || prefs.barRevealReserves;
     if (store.scene.entities[id] && store.scene.entities[id].reserves !== reserves) store.dispatch({ type: 'entity.set', id, patch: { reserves } });
   }
-  // an envelope whose form changes (tabs or not) is measured again
-  for (const e of Object.values(store.scene.entities)) {
-    if (e.kind !== 'envelope') continue;
-    const v = viewOf(e.output), n = v?.nodes.get(e.id);
-    if (n && n.dataset.panels !== prefs.barPanels && e.size) store.dispatch({ type: 'entity.set', id: e.id, patch: { size: null } });
-    v?.renderEnvelope(store.scene.entities[e.id]);
-  }
+  // an open envelope shows what a setting changed (« Ne pas déranger »)
+  for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
   afterTopology();
   repaintPanels();
 }
@@ -4889,7 +4917,7 @@ function onClick(n) {
     // a click opens on purpose: the envelope is held (explicit), the pointer
     // leaving does not close it; a click outside or Escape does
     if (!env) { const add = v.openEnvelope(e.module); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
-    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true } }]);
+    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true, returnTo: e.id } }]);
     else apply([{ type: 'entity.remove', id: env.id }]);
     return;
   }
@@ -5412,7 +5440,6 @@ document.getElementById('holder').addEventListener('contextmenu', ev => {
 // control acts on the wm or repaints a module's state (paint)
 function envelopeAct(envId, n) {
   const env = store.scene.entities[envId], v = viewOf(env.output);
-  if (n.dataset.tab) { if (n.dataset.tab !== env.tab) apply([{ type: 'entity.set', id: envId, patch: { tab: n.dataset.tab, size: null } }]); focusEntity(`${envId}.tab.${n.dataset.tab}`); return; }
   const [group, what, arg] = (n.dataset.action || '').split('.');
   if (group === 'session') { sessionAct(what); return; }
   if (group === 'notifs') { centreAct(envId, what, +arg); return; }
@@ -5436,7 +5463,7 @@ function openCentre(out) {
   dropToast(out);
   const env = store.scene.entities[`env.${out}`];
   if (!env) { const add = viewOf(out).openEnvelope('notifs'); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
-  else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null } }]);
+  else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null, returnTo: `mod.${env.output}.notifs` } }]);
   return `env.${out}`;
 }
 function centreAct(envId, what, id) {
