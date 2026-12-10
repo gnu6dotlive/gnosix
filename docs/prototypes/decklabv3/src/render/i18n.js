@@ -195,6 +195,8 @@ const EN = {
   'Fermer après un lancement': 'Close after a launch', 'Marquer les applications ouvertes': 'Mark open applications',
   'La marque « armée » est toujours là ; celle-ci s’y ajoute. Le Deck ne montre jamais ce qui tourne.': 'The “armed” mark is always there; this one adds to it. The Deck never shows what is running.',
   'Montrées dans l’AppStack': 'Shown in the AppStack',
+  'Un appui sur la main le garde ouvert': 'A press on the hand keeps it open',
+  'Pour y glisser une carte de la main et la désarmer.': 'To carry a hand card into it and disarm it.',
   'Un champ rempli garde le clavier': 'A filled field keeps the keyboard',
   'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.': 'The cursor does not take it back; a click or Escape frees it.',
   'le bord du Deck, la forme de ses cartes et celle de la cache.': 'the Deck’s edge, the shape of its cards and of the cache.',

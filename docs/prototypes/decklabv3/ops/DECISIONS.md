@@ -33,6 +33,7 @@ recommandation marquée. Elles sont ordonnées pour être tranchées **une par u
 | 2026-12-10 | Q-10 : C (réglage) — le choix devient un réglage : un espace nommé par défaut, un sillon de matière en option. | questionnaire de l'opérateur |
 | 2026-12-10 | Q-11 : A — AppStack, puis notifications, puis cache et modes de carte, puis macros. | questionnaire de l'opérateur |
 | 2026-12-10 | Q-13 : l'AppStack ne montre que « armée » par défaut ; un réglage ajoute « ouverte » (la marque du shell, DECK-02 A04). Le Deck ne montre jamais ce qui tourne. | question de l'opérateur, tranche 8n |
+| 2026-12-10 | Q-14 : un appui sur une carte de la main garde l'AppStack ouvert, pour y glisser la carte et la désarmer (geste v2). C'est un réglage (« Un appui sur la main le garde ouvert »), activé par défaut ; ailleurs, Q-02 reste entière. | écart v2/Q-02 trouvé en 8n |
 | 2026-12-10 | Q-12 : B — servir la v3 sur `deck.lab.local` et publier les `DL` en issues tout de suite. | questionnaire de l'opérateur |
 
 ---

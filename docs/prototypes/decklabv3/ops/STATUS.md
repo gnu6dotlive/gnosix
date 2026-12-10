@@ -8,15 +8,15 @@
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
-| Construction | page de **396 KiB**, **30 modules**, **54 icônes** | `python3 build.py` |
+| Construction | page de **397 KiB**, **30 modules**, **54 icônes** | `python3 build.py` |
 | Tests node | **157 / 157**, dans 20 fichiers | `node --test tests/` |
-| QA navigateur, graines 2026 et 7 | **993 / 993** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
-| QA navigateur, graine 99 | **994 / 994** | idem |
+| QA navigateur, graines 2026 et 7 | **1013 / 1013** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graine 99 | **1014 / 1014** | idem |
 
 Le total de la QA varie d'une unité selon la graine : `live()` ajoute un contrôle par ligne de
 `decklab.checks()`, et une ligne de profil de rail peut manquer quand une Bar est entièrement cachée
 à la fin du fuzz. Aucun contrôle n'échoue. C'est consigné comme `DL-016` (HYPOTHÈSE sur la cause
-exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'AppStack (8n) ; ils sont à refaire à chaque tranche.
+exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'AppStack (8n) et Q-14 ; ils sont à refaire à chaque tranche.
 
 ## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
 
@@ -52,7 +52,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'AppStack (8n) 
 | ~~Modules entre Deck et Bar~~ faits en 8j : deux types, conversion, sans anneau | `DL-007` | v2 seulement (gelée) |
 | ~~Retuilage après le lancer~~ fermé en 8m : motion de 140 ms finie avant l'atterrissage | `DL-008` | v2 seulement (gelée) |
 | Textes d'attente : corrigés en 8l ; le contrôle automatique reste pour 8t | `DL-009` | v3 |
-| ~~AppStack : recherche et catégories~~ fait en 8n ; écart : désarmer en glissant dans l'AppStack (Q-02) | `DL-010` | — |
+| ~~AppStack : recherche et catégories~~ fait en 8n ; désarmer en glissant dedans : Q-14 | `DL-010` | — |
 | Contrôles : macros et commandes | `DL-011` | v2 seulement |
 | Notifications : règles par application | `DL-012` | v2 et shell, absent en v3 |
 | Formes de cache | `DL-013` | v2 seulement |

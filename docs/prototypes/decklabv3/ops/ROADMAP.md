@@ -169,7 +169,7 @@ pas.
 
 **Décidé (2026-12-10).** Q-11 A — premier des trous de parité.
 
-**Fait (2026-12-10).** N1–N12 tenus et prouvés par la QA « tranche 8n » ; `DL-010` done. Écart consigné : le désarmement par glisser dans l'AppStack (v2) est empêché par `Q-02` A.
+**Fait (2026-12-10).** N1–N12 tenus et prouvés par la QA « tranche 8n » ; `DL-010` done. Le désarmement par glisser dans l'AppStack (v2), qu'empêchait `Q-02` A, revient par `Q-14` (réglage, activé par défaut).
 
 **Objectif.** Porter la recherche, les catégories et les modes de la v2 (et du shell) dans l'AppStack
 de la v3.

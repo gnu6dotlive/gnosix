@@ -115,6 +115,7 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     const hidden = prefs.hiddenApps || [];
     body = `<h3 class="grp">AppStack</h3>`
       + row('Fermer après un lancement', sw('asCloseOnLaunch', prefs.asCloseOnLaunch))
+      + row('Un appui sur la main le garde ouvert', sw('asKeepOnHand', prefs.asKeepOnHand), 'Pour y glisser une carte de la main et la désarmer.')
       + row('Marquer les applications ouvertes', sw('asShowOpen', prefs.asShowOpen), 'La marque « armée » est toujours là ; celle-ci s’y ajoute. Le Deck ne montre jamais ce qui tourne.')
       + `<h3 class="grp">Montrées dans l’AppStack</h3>`
       + catalogApps().map(id => row(appName(id), sw(`as-${id}`, !hidden.includes(id), 'hide'))).join('')

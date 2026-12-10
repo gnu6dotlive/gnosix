@@ -160,7 +160,7 @@
         "v2:src/ui/04-panels.js:21"
       ]
     },
-    "note": "La v3 (8n) : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (Q-13). Écart : désarmer en glissant dans l'AppStack (v2) est empêché par Q-02."
+    "note": "La v3 (8n) : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (Q-13). Désarmer en glissant dans l'AppStack (v2) : Q-14, réglage activé par défaut."
   },
   {
     "id": "CAP-09",

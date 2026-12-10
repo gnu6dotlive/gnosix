@@ -93,6 +93,9 @@ const prefs = {
   // unless « ouverte » is asked for (Q-13); hidden apps are not listed (N11);
   // a field with text in it keeps the keyboard from the cursor (fieldHold)
   asCloseOnLaunch: true, asShowOpen: false, hiddenApps: [], fieldHold: true,
+  // a press on the hand keeps the AppStack open, so a card can be carried
+  // into it to disarm it (v2's gesture; Q-14: a setting, on by default)
+  asKeepOnHand: true,
   lang: SAVED_LANG,
 };
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
@@ -537,6 +540,9 @@ function deckTarget(outId, cx, cy) {
 function targetAt(cx, cy) {
   const o = outputAt(cx, cy);
   if (!o) return null;
+  // an open AppStack takes a hand card back (v2: it disarms)
+  const as = `appstack.${o}`;
+  if (store.scene.entities[as] && inStack(as, cx, cy)) return { kind: 'appstack', output: o, id: as };
   return deckTarget(o, cx, cy) || { kind: 'desktop', output: o, ws: store.scene.outputs[o].ws.active };
 }
 
@@ -549,7 +555,9 @@ function targetAt(cx, cy) {
 function dismissFor(target) {
   const ids = [];
   for (let n = target.closest?.('[data-entity]'); n; n = n.parentElement?.closest('[data-entity]')) ids.push(n.dataset.entity);
-  return lightDismiss(store.scene, ids);
+  // Q-14: a press on a hand card leaves its output's AppStack open
+  const hand = target.closest?.('.deck .card[data-kind="card"]'), on = hand && store.scene.entities[hand.dataset.entity]?.output;
+  return lightDismiss(store.scene, ids).filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on));
 }
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   if (gesture()) return;
@@ -701,6 +709,9 @@ function finishDrag(ev, cancelled) {
       if (!e) return;
     }
     if (t.output !== e.output || t.index !== (e.order ?? 0)) apply([{ type: 'hand.place', id: e.id, to: t.output, deck: `deck.${t.output}`, at: t.index }]);
+  } else if (g.result?.kind === 'drop' && t.kind === 'appstack') {
+    const e = store.scene.entities[d.id];
+    if (e) { apply([{ type: 'hand.disarm', id: e.id }]); notify({ app: e.app, title: frName(e.app), body: e.scope === 'common' ? 'Désarmée partout' : 'Désarmée sur cet écran' }); }
   } else if (g.result?.kind === 'drop' && t.kind === 'desktop') {
     launchAt(d, t, rect);
   }

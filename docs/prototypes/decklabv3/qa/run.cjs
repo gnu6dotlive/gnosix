@@ -723,8 +723,27 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(id => document.querySelector(`[data-entity="${id}.q"]`).focus(), AS);
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     check('8n N10: Escape closes it, the keyboard goes back to its module', !(await open()) && (await active()) === 'card.main.module.apps', String(await active()));
-    // the disarm of the drop, so the rest of the run sees the hand it expects
-    await ev(() => { const c = Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.app === 'calc'); if (c) decklab.store.dispatch({ type: 'hand.disarm', id: c.id }); });
+    // Q-14: a press on the hand keeps the AppStack open; a hand card carried
+    // into it disarms (v2's gesture). This also gives back the hand the rest
+    // of the run expects.
+    await page.keyboard.press('Control+Space'); await page.waitForTimeout(350);
+    const calcId = await ev(() => Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.output === 'main' && e.app === 'calc')?.id);
+    const cc = await box(`[data-entity="${calcId}"]`), asb = await box(`[data-entity="${AS}"]`);
+    await page.mouse.move(cc.x + cc.width / 2, cc.y + cc.height / 2); await page.mouse.down(); await page.waitForTimeout(80);
+    check('8n Q-14: a press on a hand card keeps the AppStack open (setting on by default)', await open());
+    await page.waitForTimeout(220);
+    await page.mouse.move(asb.x + asb.width / 2, asb.y + 60, { steps: 10 }); await page.waitForTimeout(80);
+    await page.mouse.up(); await page.waitForTimeout(400);
+    check('8n Q-14: a hand card dropped in the AppStack disarms (v2)', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'card' && e.app === 'calc')));
+    await live('8n: disarm into the AppStack');
+    if (!(await open())) { await page.keyboard.press('Control+Space'); await page.waitForTimeout(300); }
+    await ev(() => decklab.setPref('asKeepOnHand', false));
+    const fc = await box('[data-entity="card.main.1"]');
+    await page.mouse.move(fc.x + fc.width / 2, fc.y + fc.height / 2); await page.mouse.down(); await page.waitForTimeout(60);
+    check('8n Q-14: the setting off, a press on the hand closes the AppStack (Q-02)', !(await open()));
+    await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(200);
+    await ev(() => decklab.setPref('asKeepOnHand', true));
+    for (const id of await ev(() => Object.keys(decklab.scene().entities).filter(k => /^(sheet|appstack)\./.test(k)))) await ev(i => decklab.store.dispatch({ type: 'entity.remove', id: i }), id);
     // and the windows this section launched close, so the layout is the one it found
     await ev(ids => { for (const id of Object.keys(decklab.wm.windows)) if (!ids.includes(id)) decklab.closeWindow(id); }, winsAt);
     await page.waitForTimeout(200);
