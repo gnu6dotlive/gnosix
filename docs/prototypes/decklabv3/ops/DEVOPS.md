@@ -1,7 +1,7 @@
 # DevOps du labo — la chaîne locale
 
 **Date :** 2026-12-10. **Lieu :** `docs/prototypes/decklabv3/`. **Principe :** tout se prouve en
-local ; GitHub Actions n'est pas un banc d'essai. Aucun `sudo` ; toute élévation passe par
+local ; aucun pipeline distant (forge ou GitHub) n'est un banc d'essai. Aucun `sudo` ; toute élévation passe par
 `pkexec`/polkit et n'est pas nécessaire ici.
 
 ## 1. La chaîne, pas à pas
@@ -59,8 +59,11 @@ d'automatisation** (`DL-017`).
 
 ## 4. Règles de commit et de branche
 
-- **Branche de travail :** `campaign/decklab-v2-20261209` (remote `origin` =
-  `gnu6dotlive/gnosix`), sans PR. Le labo v3 est le labo actif ; la v2 est gelée (D6).
+- **Branche de travail :** `campaign/decklab-v2-20261209`. Depuis le 2026-12-10, `origin` est la forge
+  privée (`gnu6/gnosix` sur `git.lab.local`) : la branche y vit, et elle rejoint `main` par une MR
+  dont le pipeline (`cargo xtask ci`) est vert. GitHub (`gnu6dotlive/gnosix`, remote `github`, en
+  lecture seule) n'est que le miroir de publication de `main` et des tags ; les issues publiques y
+  restent. Le labo v3 est le labo actif ; la v2 est gelée (D6).
 - **Un commit = une tranche cohérente.** Le message existant est de la forme
   `decklabv3 tranche 8h: notifications` ; garder ce style, en anglais ou en français, mais court et
   factuel.
