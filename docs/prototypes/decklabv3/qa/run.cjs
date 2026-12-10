@@ -497,6 +497,59 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await shot('75-window-card');
   await live('the window card');
 
+  // ---- tranche 7g: the AppStack, arming and disarming the hand (J10) ----
+  {
+    await ev(() => decklab.toggleAppStack('main'));
+    await page.waitForTimeout(350);
+    const st = await ev(() => {
+      const a = decklab.scene().entities['appstack.main'], n = document.querySelector('[data-entity="appstack.main"]');
+      return { role: n?.getAttribute('role'), size: a?.size, rows: [...(n?.querySelectorAll('[data-arm]') || [])].map(b => b.dataset.arm),
+        armed: Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === 'main').map(e => e.app) };
+    });
+    const catalog = await ev(() => decklab.apps().map(a => a.id));
+    const unarmed = catalog.filter(id => !st.armed.includes(id));
+    check('the AppStack is a dialog of the apps this Deck does not hold',
+      st.role === 'dialog' && !!st.size && JSON.stringify([...st.rows].sort()) === JSON.stringify([...unarmed].sort()), JSON.stringify({ rows: st.rows, unarmed }));
+    const rev = await ev(() => decklab.store.topologyRevision);
+    await ev(() => document.querySelector('[data-entity="appstack.main.arm.notes"]').click());
+    await page.waitForTimeout(320);
+    const notes = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'notes').map(e => [e.output, e.scope]));
+    check('Arming everywhere puts the card on every Deck, in one transaction',
+      notes.length === 2 && notes.every(([, s]) => s === 'common') && (await ev(() => decklab.store.topologyRevision)) === rev + 1, JSON.stringify(notes));
+    await ev(() => document.querySelector('[data-entity="appstack.main.armlocal.mail"]').click());
+    await page.waitForTimeout(320);
+    const mail = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'mail').map(e => [e.output, e.scope]));
+    check('Arming here puts the card on this Deck only', mail.length === 1 && mail[0][0] === 'main' && mail[0][1] === 'local', JSON.stringify(mail));
+    check('the armed apps leave the AppStack list',
+      await ev(() => !document.querySelector('[data-entity="appstack.main.arm.notes"]') && !document.querySelector('[data-entity="appstack.main.arm.mail"]')));
+    // the other output's stack sees its own hand
+    await ev(() => decklab.toggleAppStack('side'));
+    await page.waitForTimeout(350);
+    const sideRows = await ev(() => [...document.querySelectorAll('[data-entity="appstack.side"] [data-arm]')].map(b => b.dataset.arm));
+    check('the AppStack is per output: the other Deck lists its own missing apps',
+      sideRows.includes('mail') && sideRows.includes('photos') && !sideRows.includes('notes'), JSON.stringify(sideRows));
+    // a common card disarms everywhere; a local one only here
+    await ev(() => decklab.openSheet('card.main.app.notes'));
+    await page.waitForTimeout(220);
+    const hasDisarm = await ev(() => !!document.querySelector('.sheet [data-action="disarm"]'));
+    await ev(() => document.querySelector('.sheet [data-action="disarm"]').click());
+    await page.waitForTimeout(320);
+    check('a card sheet disarms it, and a common card leaves every Deck',
+      hasDisarm && (await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'notes').length)) === 0);
+    await ev(() => decklab.openSheet('card.side.8'));
+    await page.waitForTimeout(220);
+    await ev(() => document.querySelector('.sheet [data-action="disarm"]').click());
+    await page.waitForTimeout(350);
+    check('a local card disarms here only; the other AppStack lists it again',
+      (await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'photos').length)) === 0
+      && (await ev(() => !!document.querySelector('[data-entity="appstack.side.arm.photos"]'))));
+    await ev(() => { decklab.toggleAppStack('side'); decklab.toggleAppStack('main'); });
+    await page.waitForTimeout(150);
+    check('the AppStacks close', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'appstack') && !document.querySelector('.appstack')));
+  }
+  await shot('76-appstack');
+  await live('the AppStack');
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   await browser.close();
   const failed = results.filter(r => !r.ok).length;

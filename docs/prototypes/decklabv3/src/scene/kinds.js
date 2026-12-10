@@ -14,6 +14,7 @@ export const KINDS = Object.freeze({
   sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash'] },
   envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // holds a tablist and its tabpanel
   panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
+  appstack: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['deck'] },
   window:   { role: null,       region: 'windows',  minTarget: 0,  within: null },
 });
 

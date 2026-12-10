@@ -136,6 +136,20 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .note{margin:0 0 8px;max-width:440px}
 .panel .contracts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .panel .contracts li{display:flex;justify-content:space-between;gap:16px;font:var(--t-s) var(--sans)}
+.appstack{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:6px;color:var(--ink);font:var(--t-m) var(--sans)}
+.appstack .ashead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.appstack .ashead h2{margin:0 0 0 10px;font:600 var(--t-l) var(--sans)}
+.appstack .sx{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);cursor:pointer}
+.appstack .sx .ti{width:18px;height:18px}
+.appstack .aslist{display:flex;flex-direction:column;gap:2px;min-height:0}
+.appstack .asrow{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px}
+.appstack .asi{width:28px;height:28px;border-radius:8px;background:var(--app);color:#14141a;display:grid;place-items:center;flex:none}
+.appstack .asi .ti{width:18px;height:18px}
+.appstack .asn{flex:1;white-space:nowrap}
+.appstack .asb{display:flex;gap:4px;flex:none}
+.appstack .asb button{min-height:28px;padding:0 8px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:500 var(--t-s) var(--sans);cursor:pointer;white-space:nowrap}
+.appstack .asb button:hover,.appstack .asb button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.appstack .note{margin:0;padding:0 10px 8px;font:var(--t-s) var(--sans);color:var(--ink-2)}
 .panel .contracts code,.panel .mono{font:var(--t-s) ui-monospace,monospace}
 .panel .contracts span{color:var(--ink-2);white-space:nowrap}
 .panel .monmap{position:relative;margin:4px 0}

@@ -12,7 +12,7 @@ import { isHorizontal, toRail } from '../topology/rail.js';
 import { envelopeHTML, railContributors, ENVELOPE_PAD } from './bar.js';
 import { deckTargets, deckGeometry, cardAt } from './deck-layout.js';
 import { approach } from './ease.js';
-import { appColor, appName, appIcon, MODULE_ICONS } from './seed.js';
+import { APPS, appColor, appName, appIcon, MODULE_ICONS } from './seed.js';
 import { createFlights } from './flights.js';
 import { drawnRect } from '../motion/motion.js';
 import { stashList } from '../wm/wm.js';
@@ -131,10 +131,19 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.setAttribute('aria-labelledby', `${p.id}.name`); n.removeAttribute('aria-label');
       layoutPanel(p, n);
     }
+    // the AppStack: the apps not in this Deck's hand, each with its arm
+    const appstacks = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'appstack');
+    for (const a of appstacks) {
+      let n = nodes.get(a.id);
+      if (!n) { n = el('div', 'appstack'); surfaces.append(n); nodes.set(a.id, n); }
+      project(n, a);
+      n.setAttribute('aria-labelledby', `${a.id}.name`); n.removeAttribute('aria-label');
+      renderAppStack(a, n);
+    }
     for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
-    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, panels, barE, w, h, side: deckE?.edge || 'bottom' };
+    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, panels, appstacks, barE, w, h, side: deckE?.edge || 'bottom' };
     v.topoAt = store.topologyRevision;
     return v.topo;
   }
@@ -183,6 +192,14 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + p.size.h };
       blocks.push({ sh: p, a, b, top: box.top + pad, box });
     }
+    for (const a of T.appstacks) {
+      if (!a.size) continue;
+      const pad = SHAPE.panelPad, w = a.size.w + 2 * pad, mid = T.F.len / 2;
+      const aa = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = aa + w;
+      const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
+      const box = { a: aa + pad, b: b - pad, bottom: base + pad, top: base + pad + a.size.h };
+      blocks.push({ sh: a, a: aa, b, top: box.top + pad, box });
+    }
     const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     // the Bar: revealed by a motion; its band and its envelope are the rail
     // side of the one shape
@@ -225,6 +242,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
       if (k.sh.kind === 'sheet') Object.assign(n.style, { overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
+      if (k.sh.kind === 'appstack') n.style.overflowY = k.sh.fit === 'scroll' ? 'auto' : 'hidden';
     }
     const envNode = env && nodes.get(env.id);
     if (envNode && rc.box) {
@@ -363,6 +381,17 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
     }
     for (const p of T.panels) if (!p.size) out.push(measurePanel(p, T));
+    // the AppStack: its list is measured once at open too
+    for (const a of T.appstacks) {
+      if (a.size) continue;
+      const n = nodes.get(a.id), prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
+      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      const safe = { w: Math.max(240, T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad), h: (T.R.y1 - T.R.y0) * 0.7 };
+      const g = negotiate(intrinsic, safe, { mode: 'scroll' });
+      out.push({ type: 'entity.set', id: a.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
+    }
     return out;
   }
   // measure the Réglages once at open: the nav (in columns if it must), and
@@ -398,6 +427,14 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const layout = { nav: { w: nav0.w, cols: nav0.cols, scroll: nav0.h > h }, page: { w: pw, scroll: pageH > h || pw < pageW } };
     return { type: 'entity.set', id: p.id, patch: { size: { w: nav0.w + gap + pw, h }, layout, fit: layout.nav.scroll || layout.page.scroll ? 'scroll' : nav0.cols > 1 ? 'columns' : 'fit' } };
   }
+  function renderAppStack(a, n) {
+    const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
+    const rows = APPS.filter(([app]) => !armed.has(app));
+    n.innerHTML = `<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`
+      + (rows.length
+        ? `<div class="aslist">${rows.map(([app, label, color, ic]) => `<div class="asrow"><span class="asi" style="--app:${color}">${ic()}</span><span class="asn">${label}</span><span class="asb"><button type="button" tabindex="-1" data-entity="${a.id}.arm.${app}" data-arm="${app}">Armer partout</button><button type="button" tabindex="-1" data-entity="${a.id}.armlocal.${app}" data-armlocal="${app}">Armer ici</button></span></div>`).join('')}</div>`
+        : `<p class="note">Toutes les applications sont dans la main.</p>`);
+  }
   // a card's sheet holds its actions; the stash's sheet, its folded windows
   function sheetItems(sh) {
     const host = store.scene.entities[sh.attachedTo];
@@ -405,7 +442,9 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const list = stashList(wm);
       return list.length ? list.map(id => [`draw.${id}`, `Ressortir ${appName(wm.windows[id].app)}`, appIcon(wm.windows[id].app)]) : [['none', 'La cache est vide', icon('archive')]];
     }
-    return SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
+    const items = SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
+    if (host?.kind === 'card' && host.scope) items.push(['disarm', host.scope === 'common' ? 'Désarmer partout' : 'Désarmer', icon('archive')]);
+    return items;
   }
   function items() {
     const m = {};
@@ -413,6 +452,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
     // the Réglages: close, the nav, then the page's live controls (a disabled one is skipped)
     for (const p of topology().panels) m[p.id] = [...(nodes.get(p.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && n.getAttribute('aria-disabled') !== 'true').map(n => n.dataset.entity);
+    for (const a of topology().appstacks) m[a.id] = [...(nodes.get(a.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
     return m;
   }
   // rects in the output's space, for the flights: as drawn (scale included)
@@ -473,6 +513,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
       if (over(nav, p.layout.nav.scroll)) cut.push(`${p.id}: navigation coupée (${nav.scrollWidth}×${nav.scrollHeight} dans ${nav.clientWidth}×${nav.clientHeight})`);
       if (over(pg, p.layout.page.scroll)) cut.push(`${p.id}: page ${p.page} coupée (${pg.scrollWidth}×${pg.scrollHeight} dans ${pg.clientWidth}×${pg.clientHeight})`);
+    }
+    for (const a of v.topo.appstacks) {
+      const n = nodes.get(a.id);
+      // the list may grow after an arming: it scrolls, and only a horizontal cut is a defect
+      if (n && n.scrollWidth > n.clientWidth + 1) cut.push(`${a.id}: contenu coupé en largeur (${n.scrollWidth} dans ${n.clientWidth})`);
     }
     rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;

@@ -4,7 +4,7 @@
 import { createStore, sceneErrors } from '../tx/tx.js';
 import { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
-import { appName, appIcon, appColor } from './seed.js';
+import { APPS, appName, appIcon, appColor } from './seed.js';
 import { seed } from './seed.js';
 import { createView, SHAPE } from './view.js';
 import { key as a11yKey, surfaceStack, regions } from '../a11y/a11y.js';
@@ -104,6 +104,13 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && winCard) { ev.preventDefault(); const d = winCard; winCard = null; returnWindowCard(d); return; }
   if (ev.key === 'Escape' && winDrag) { ev.preventDefault(); cancelWindowDrag(); return; }
   if (ev.key === 'Escape' && drag) { ev.preventDefault(); finishDrag(null, true); return; }
+  // the shell's Super+Space: the AppStack of the output the keyboard is on
+  if (ev.ctrlKey && ev.code === 'Space' && !ev.repeat) {
+    ev.preventDefault();
+    const id = toggleAppStack(kbOut);
+    if (id) focusEntity(`${id}.close`);
+    return;
+  }
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
@@ -162,6 +169,8 @@ document.getElementById('holder').addEventListener('click', ev => {
   }
 });
 function onClick(n) {
+  const as = n.closest('.appstack');
+  if (as) { appstackAct(as.dataset.entity, n); return; }
   const e = store.scene.entities[n.dataset.entity];
   if (e?.kind === 'card') { openSheet(e.id); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
@@ -181,7 +190,7 @@ function onClick(n) {
     const action = n.dataset.action;
     apply([{ type: 'entity.remove', id: sheet }]);
     act(back, action);
-    if (back) focusEntity(back);
+    if (back && store.scene.entities[back]) focusEntity(back);
   }
 }
 
@@ -564,6 +573,26 @@ function envelopeAct(envId, n) {
   focusEntity(n.dataset.entity);
 }
 
+// ---- the AppStack: the apps not in this Deck's hand ----
+function toggleAppStack(outId = kbOut) {
+  const id = `appstack.${outId}`, open = store.scene.entities[id];
+  if (open) { apply([{ type: 'entity.remove', id }]); return false; }
+  const deck = Object.values(store.scene.entities).find(e => e.kind === 'deck' && e.output === outId);
+  if (!deck) return false;
+  apply([{ type: 'entity.add', entity: { id, kind: 'appstack', output: outId, attachedTo: deck.id, openedAt: store.revision, label: 'Applications' } }]);
+  return id;
+}
+function appstackAct(id, n) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  if (n.dataset.close !== undefined) { apply([{ type: 'entity.remove', id }]); return; }
+  const app = n.dataset.arm || n.dataset.armlocal;
+  if (!app) return;
+  apply([{ type: 'hand.arm', app, label: appName(app), scope: n.dataset.arm ? 'common' : 'local', output: a.output }]);
+  // the row left the list: the stack keeps a focusable control
+  focusEntity(`${id}.close`);
+}
+
 // ---- the Réglages: a panel out of the Deck (DECK-PANEL-01) ----
 // It opens from the Réglages card (its "Ouvrir"), above that card; Escape and
 // the close button give the focus back to the card. One per output.
@@ -624,6 +653,7 @@ function act(hostId, action) {
   if (!host) return;
   const v = viewOf(host.output), out = store.scene.outputs[host.output], ws = out.ws.active;
   if (host.kind === 'card') {
+    if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); return; }
     const mine = Object.values(wm.windows).filter(w => w.app === host.app && w.ws === ws);
     if (action === 'pin') { store.dispatch({ type: 'entity.set', id: host.id, patch: { state: { ...(host.state || {}), pinned: !host.state?.pinned } } }); return; }
     if (action === 'stash') {
@@ -703,7 +733,7 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  openSheet, act, prefs, setPref, openSettings, shape: SHAPE,
+  openSheet, act, prefs, setPref, openSettings, toggleAppStack, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };

@@ -136,6 +136,20 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .note{margin:0 0 8px;max-width:440px}
 .panel .contracts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .panel .contracts li{display:flex;justify-content:space-between;gap:16px;font:var(--t-s) var(--sans)}
+.appstack{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:6px;color:var(--ink);font:var(--t-m) var(--sans)}
+.appstack .ashead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.appstack .ashead h2{margin:0 0 0 10px;font:600 var(--t-l) var(--sans)}
+.appstack .sx{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);cursor:pointer}
+.appstack .sx .ti{width:18px;height:18px}
+.appstack .aslist{display:flex;flex-direction:column;gap:2px;min-height:0}
+.appstack .asrow{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px}
+.appstack .asi{width:28px;height:28px;border-radius:8px;background:var(--app);color:#14141a;display:grid;place-items:center;flex:none}
+.appstack .asi .ti{width:18px;height:18px}
+.appstack .asn{flex:1;white-space:nowrap}
+.appstack .asb{display:flex;gap:4px;flex:none}
+.appstack .asb button{min-height:28px;padding:0 8px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:500 var(--t-s) var(--sans);cursor:pointer;white-space:nowrap}
+.appstack .asb button:hover,.appstack .asb button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.appstack .note{margin:0;padding:0 10px 8px;font:var(--t-s) var(--sans);color:var(--ink-2)}
 .panel .contracts code,.panel .mono{font:var(--t-s) ui-monospace,monospace}
 .panel .contracts span{color:var(--ink-2);white-space:nowrap}
 .panel .monmap{position:relative;margin:4px 0}
@@ -156,7 +170,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <main id="stage"><div id="holder"></div><svg id="holdRing" viewBox="0 0 44 44" aria-hidden="true"><circle class="b" cx="22" cy="22" r="19"/><circle class="p" cx="22" cy="22" r="19" transform="rotate(-90 22 22)"/></svg></main>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -176,6 +190,7 @@ const KINDS = Object.freeze({
   sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash'] },
   envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // holds a tablist and its tabpanel
   panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
+  appstack: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['deck'] },
   window:   { role: null,       region: 'windows',  minTarget: 0,  within: null },
 });
 
@@ -443,6 +458,59 @@ const INTENTS = {
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
         [...mine, ...locals].forEach((c, k) => { entities[c.id] = { ...entities[c.id], order: k }; });
       }
+    }
+    return { ...s, entities };
+  } },
+  // the hand: arming an app makes a card. A common card is on every output's
+  // Deck (one common hand, J10); a local card only on the output asked for.
+  'hand.arm': { cls: 'topology', apply: (s, i) => {
+    const label = i.label || i.app;
+    // the Deck of an output is found by its kind and output, never by a name
+    const deckOf = o => Object.values(s.entities).find(e => e.kind === 'deck' && e.output === o)?.id;
+    const outs = Object.keys(s.outputs).filter(o => deckOf(o));
+    const targets = i.scope === 'common' ? outs : [i.output].filter(o => deckOf(o));
+    if (!targets.length) return s;
+    const entities = { ...s.entities };
+    const cards = () => Object.values(entities).filter(e => e.kind === 'card');
+    if (i.scope === 'common') {
+      // one common hand: a local arming of the same app becomes redundant
+      for (const e of cards()) if (e.app === i.app && e.scope !== 'common') delete entities[e.id];
+      if (cards().some(e => e.app === i.app && e.scope === 'common')) return { ...s, entities };
+    } else if (cards().some(e => e.app === i.app && e.output === i.output && e.scope !== 'common')) return s;
+    if (cards().some(e => e.app === i.app && e.scope === 'common')) return s;
+    for (const o of targets) {
+      const id = `card.${o}.app.${i.app}`;
+      if (!entities[id]) entities[id] = { id, kind: 'card', output: o, within: deckOf(o), app: i.app, label, scope: i.scope, order: 1e9 };
+    }
+    // renumber every Deck: the common cards first, the local ones after
+    for (const o of outs) {
+      const deck = deckOf(o);
+      const mine = Object.values(entities).filter(e => e.kind === 'card' && e.within === deck && e.output === o);
+      const common = mine.filter(e => e.scope === 'common').sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+      const local = mine.filter(e => e.scope !== 'common').sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+      [...common, ...local].forEach((e, k) => { entities[e.id] = { ...entities[e.id], order: k }; });
+    }
+    return { ...s, entities };
+  } },
+  'hand.disarm': { cls: 'topology', apply: (s, i) => {
+    const card = s.entities[i.id];
+    if (!card || card.kind !== 'card') return s;
+    // a common card leaves the common hand everywhere; a local one only here
+    const gone = card.scope === 'common'
+      ? new Set(Object.values(s.entities).filter(e => e.kind === 'card' && e.app === card.app && e.scope === 'common').map(e => e.id))
+      : new Set([card.id]);
+    const entities = { ...s.entities };
+    for (const id of gone) delete entities[id];
+    for (const e of Object.values(entities)) {
+      if ((e.kind === 'sheet' && gone.has(e.attachedTo)) || (e.kind === 'panel' && gone.has(e.anchor))) delete entities[e.id];
+    }
+    const outs = new Set(Object.values(s.entities).filter(e => gone.has(e.id)).map(e => e.output));
+    const deckOf = o => Object.values(s.entities).find(e => e.kind === 'deck' && e.output === o)?.id;
+    for (const o of outs) {
+      const deck = deckOf(o);
+      const mine = Object.values(entities).filter(e => e.kind === 'card' && e.within === deck && e.output === o)
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+      mine.forEach((e, k) => { entities[e.id] = { ...entities[e.id], order: k }; });
     }
     return { ...s, entities };
   } },
@@ -1732,6 +1800,8 @@ const APPS = [
   ['code', 'Code', '#bb9af7', () => icon('code')], ['browser', 'Navigateur', '#ff9e64', () => icon('world')],
   ['music', 'Musique', '#f7768e', () => icon('music')], ['chat', 'Discussion', '#2ac3de', () => icon('message-circle')],
   ['settings', 'Réglages', '#e0af68', () => icon('settings')], ['photos', 'Photos', '#f5c2e7', () => icon('photo')],
+  ['notes', 'Notes', '#a6e3a1', () => icon('note')], ['mail', 'Courrier', '#89b4fa', () => icon('mail')],
+  ['calc', 'Calculatrice', '#fab387', () => icon('calculator')],
 ];
 const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
@@ -2642,7 +2712,7 @@ const { isHorizontal, toRail } = __m['topology/rail.js'];
 const { envelopeHTML, railContributors, ENVELOPE_PAD } = __m['render/bar.js'];
 const { deckTargets, deckGeometry, cardAt } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
-const { appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
+const { APPS, appColor, appName, appIcon, MODULE_ICONS } = __m['render/seed.js'];
 const { createFlights } = __m['render/flights.js'];
 const { drawnRect } = __m['motion/motion.js'];
 const { stashList } = __m['wm/wm.js'];
@@ -2761,10 +2831,19 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.setAttribute('aria-labelledby', `${p.id}.name`); n.removeAttribute('aria-label');
       layoutPanel(p, n);
     }
+    // the AppStack: the apps not in this Deck's hand, each with its arm
+    const appstacks = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'appstack');
+    for (const a of appstacks) {
+      let n = nodes.get(a.id);
+      if (!n) { n = el('div', 'appstack'); surfaces.append(n); nodes.set(a.id, n); }
+      project(n, a);
+      n.setAttribute('aria-labelledby', `${a.id}.name`); n.removeAttribute('aria-label');
+      renderAppStack(a, n);
+    }
     for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
-    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, panels, barE, w, h, side: deckE?.edge || 'bottom' };
+    v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, panels, appstacks, barE, w, h, side: deckE?.edge || 'bottom' };
     v.topoAt = store.topologyRevision;
     return v.topo;
   }
@@ -2813,6 +2892,14 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + p.size.h };
       blocks.push({ sh: p, a, b, top: box.top + pad, box });
     }
+    for (const a of T.appstacks) {
+      if (!a.size) continue;
+      const pad = SHAPE.panelPad, w = a.size.w + 2 * pad, mid = T.F.len / 2;
+      const aa = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = aa + w;
+      const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
+      const box = { a: aa + pad, b: b - pad, bottom: base + pad, top: base + pad + a.size.h };
+      blocks.push({ sh: a, a: aa, b, top: box.top + pad, box });
+    }
     const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     // the Bar: revealed by a motion; its band and its envelope are the rail
     // side of the one shape
@@ -2855,6 +2942,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
       if (k.sh.kind === 'sheet') Object.assign(n.style, { overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
+      if (k.sh.kind === 'appstack') n.style.overflowY = k.sh.fit === 'scroll' ? 'auto' : 'hidden';
     }
     const envNode = env && nodes.get(env.id);
     if (envNode && rc.box) {
@@ -2993,6 +3081,17 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       out.push({ type: 'entity.set', id: env.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
     }
     for (const p of T.panels) if (!p.size) out.push(measurePanel(p, T));
+    // the AppStack: its list is measured once at open too
+    for (const a of T.appstacks) {
+      if (a.size) continue;
+      const n = nodes.get(a.id), prev = n.style.cssText;
+      Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
+      const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
+      n.style.cssText = prev;
+      const safe = { w: Math.max(240, T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad), h: (T.R.y1 - T.R.y0) * 0.7 };
+      const g = negotiate(intrinsic, safe, { mode: 'scroll' });
+      out.push({ type: 'entity.set', id: a.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
+    }
     return out;
   }
   // measure the Réglages once at open: the nav (in columns if it must), and
@@ -3028,6 +3127,14 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const layout = { nav: { w: nav0.w, cols: nav0.cols, scroll: nav0.h > h }, page: { w: pw, scroll: pageH > h || pw < pageW } };
     return { type: 'entity.set', id: p.id, patch: { size: { w: nav0.w + gap + pw, h }, layout, fit: layout.nav.scroll || layout.page.scroll ? 'scroll' : nav0.cols > 1 ? 'columns' : 'fit' } };
   }
+  function renderAppStack(a, n) {
+    const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
+    const rows = APPS.filter(([app]) => !armed.has(app));
+    n.innerHTML = `<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`
+      + (rows.length
+        ? `<div class="aslist">${rows.map(([app, label, color, ic]) => `<div class="asrow"><span class="asi" style="--app:${color}">${ic()}</span><span class="asn">${label}</span><span class="asb"><button type="button" tabindex="-1" data-entity="${a.id}.arm.${app}" data-arm="${app}">Armer partout</button><button type="button" tabindex="-1" data-entity="${a.id}.armlocal.${app}" data-armlocal="${app}">Armer ici</button></span></div>`).join('')}</div>`
+        : `<p class="note">Toutes les applications sont dans la main.</p>`);
+  }
   // a card's sheet holds its actions; the stash's sheet, its folded windows
   function sheetItems(sh) {
     const host = store.scene.entities[sh.attachedTo];
@@ -3035,7 +3142,9 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const list = stashList(wm);
       return list.length ? list.map(id => [`draw.${id}`, `Ressortir ${appName(wm.windows[id].app)}`, appIcon(wm.windows[id].app)]) : [['none', 'La cache est vide', icon('archive')]];
     }
-    return SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
+    const items = SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
+    if (host?.kind === 'card' && host.scope) items.push(['disarm', host.scope === 'common' ? 'Désarmer partout' : 'Désarmer', icon('archive')]);
+    return items;
   }
   function items() {
     const m = {};
@@ -3043,6 +3152,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
     // the Réglages: close, the nav, then the page's live controls (a disabled one is skipped)
     for (const p of topology().panels) m[p.id] = [...(nodes.get(p.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && n.getAttribute('aria-disabled') !== 'true').map(n => n.dataset.entity);
+    for (const a of topology().appstacks) m[a.id] = [...(nodes.get(a.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
     return m;
   }
   // rects in the output's space, for the flights: as drawn (scale included)
@@ -3103,6 +3213,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
       if (over(nav, p.layout.nav.scroll)) cut.push(`${p.id}: navigation coupée (${nav.scrollWidth}×${nav.scrollHeight} dans ${nav.clientWidth}×${nav.clientHeight})`);
       if (over(pg, p.layout.page.scroll)) cut.push(`${p.id}: page ${p.page} coupée (${pg.scrollWidth}×${pg.scrollHeight} dans ${pg.clientWidth}×${pg.clientHeight})`);
+    }
+    for (const a of v.topo.appstacks) {
+      const n = nodes.get(a.id);
+      // the list may grow after an arming: it scrolls, and only a horizontal cut is a defect
+      if (n && n.scrollWidth > n.clientWidth + 1) cut.push(`${a.id}: contenu coupé en largeur (${n.scrollWidth} dans ${n.clientWidth})`);
     }
     rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
@@ -3210,7 +3325,7 @@ __m['render/main.js'] = (() => {
 const { createStore, sceneErrors } = __m['tx/tx.js'];
 const { createWM, exportLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint } = __m['wm/wm.js'];
 const { defaultContracts } = __m['motion/motion.js'];
-const { appName, appIcon, appColor } = __m['render/seed.js'];
+const { APPS, appName, appIcon, appColor } = __m['render/seed.js'];
 const { seed } = __m['render/seed.js'];
 const { createView, SHAPE } = __m['render/view.js'];
 const { key: a11yKey, surfaceStack, regions } = __m['a11y/a11y.js'];
@@ -3310,6 +3425,13 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && winCard) { ev.preventDefault(); const d = winCard; winCard = null; returnWindowCard(d); return; }
   if (ev.key === 'Escape' && winDrag) { ev.preventDefault(); cancelWindowDrag(); return; }
   if (ev.key === 'Escape' && drag) { ev.preventDefault(); finishDrag(null, true); return; }
+  // the shell's Super+Space: the AppStack of the output the keyboard is on
+  if (ev.ctrlKey && ev.code === 'Space' && !ev.repeat) {
+    ev.preventDefault();
+    const id = toggleAppStack(kbOut);
+    if (id) focusEntity(`${id}.close`);
+    return;
+  }
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
@@ -3368,6 +3490,8 @@ document.getElementById('holder').addEventListener('click', ev => {
   }
 });
 function onClick(n) {
+  const as = n.closest('.appstack');
+  if (as) { appstackAct(as.dataset.entity, n); return; }
   const e = store.scene.entities[n.dataset.entity];
   if (e?.kind === 'card') { openSheet(e.id); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
@@ -3387,7 +3511,7 @@ function onClick(n) {
     const action = n.dataset.action;
     apply([{ type: 'entity.remove', id: sheet }]);
     act(back, action);
-    if (back) focusEntity(back);
+    if (back && store.scene.entities[back]) focusEntity(back);
   }
 }
 
@@ -3770,6 +3894,26 @@ function envelopeAct(envId, n) {
   focusEntity(n.dataset.entity);
 }
 
+// ---- the AppStack: the apps not in this Deck's hand ----
+function toggleAppStack(outId = kbOut) {
+  const id = `appstack.${outId}`, open = store.scene.entities[id];
+  if (open) { apply([{ type: 'entity.remove', id }]); return false; }
+  const deck = Object.values(store.scene.entities).find(e => e.kind === 'deck' && e.output === outId);
+  if (!deck) return false;
+  apply([{ type: 'entity.add', entity: { id, kind: 'appstack', output: outId, attachedTo: deck.id, openedAt: store.revision, label: 'Applications' } }]);
+  return id;
+}
+function appstackAct(id, n) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  if (n.dataset.close !== undefined) { apply([{ type: 'entity.remove', id }]); return; }
+  const app = n.dataset.arm || n.dataset.armlocal;
+  if (!app) return;
+  apply([{ type: 'hand.arm', app, label: appName(app), scope: n.dataset.arm ? 'common' : 'local', output: a.output }]);
+  // the row left the list: the stack keeps a focusable control
+  focusEntity(`${id}.close`);
+}
+
 // ---- the Réglages: a panel out of the Deck (DECK-PANEL-01) ----
 // It opens from the Réglages card (its "Ouvrir"), above that card; Escape and
 // the close button give the focus back to the card. One per output.
@@ -3830,6 +3974,7 @@ function act(hostId, action) {
   if (!host) return;
   const v = viewOf(host.output), out = store.scene.outputs[host.output], ws = out.ws.active;
   if (host.kind === 'card') {
+    if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); return; }
     const mine = Object.values(wm.windows).filter(w => w.app === host.app && w.ws === ws);
     if (action === 'pin') { store.dispatch({ type: 'entity.set', id: host.id, patch: { state: { ...(host.state || {}), pinned: !host.state?.pinned } } }); return; }
     if (action === 'stash') {
@@ -3909,7 +4054,7 @@ window.decklab = {
   },
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
-  openSheet, act, prefs, setPref, openSettings, shape: SHAPE,
+  openSheet, act, prefs, setPref, openSettings, toggleAppStack, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };

@@ -291,3 +291,12 @@ La 7f ferme le reste ouvert de la 7e : le maintien simple et le clic droit pour 
 - **Un clic droit** sur la carte la range dans la cache sans viser le Deck (branché sur `contextmenu`, comme en v2 : Chromium n'émet pas de `pointerdown` pour le second bouton pendant un maintien).
 - **Mesuré :** anneau visible à 220 ms, carte tenue à 640 ms (`wm.stash = [w1]`, cache `count 1`, `top files`) ; clic droit → carte tenue disparue, fenêtre toujours dans la cache ; dépôt sur le bureau de la sortie portrait → `ws = 2`, dessinée là, hors de la cache ; Échap → état complet identique, y compris `lastFocus`.
 - **Vérification :** 102 tests node, QA 306/306 (maintien et anneau, clic droit, dépôt sur l'autre bureau, annulation exacte).
+
+## Tranche 7g : l'AppStack, armer et désarmer la main (J10)
+
+- **Ctrl+Espace** ouvre l'AppStack de la sortie où le clavier travaille (le labo n'a pas de Super ; Ctrl+Espace tient sa place). C'est un dialogue sorti du Deck, mesuré à l'ouverture, un par sortie.
+- **La liste est celle des applications que ce Deck ne tient pas** : le catalogue (11 applications) moins les cartes du Deck. Chaque ligne offre « Armer partout » (carte commune à toutes les sorties) et « Armer ici » (carte locale).
+- **Armer est une transaction.** `hand.arm` fabrique la ou les cartes en une seule révision ; une arme locale devient redondante quand la même application est armée partout et disparaît ; l'ordre commun reste avant les cartes locales.
+- **Désarmer suit la portée de la carte.** La fiche d'une carte gagne « Désarmer partout » (commune) ou « Désarmer » (locale). Une commune quitte toutes les sorties ; une locale ne quitte que la sienne. `hand.disarm` retire aussi la fiche et le panneau qui s'y rattachaient.
+- **Mesuré :** sur la sortie principale, la pile liste `photos, notes, mail, calc` ; « Armer partout » sur Notes crée une carte sur les deux sorties en une révision ; « Armer ici » sur Courrier ne la crée que sur la principale ; la pile de la portrait liste alors `photos, mail, calc` ; désarmer Notes retire les deux cartes ; désarmer Photos (locale) ne retire que la principale et la portrait la réinscrit dans sa pile.
+- **Vérification :** 105 tests node, QA 324/324 (pile par sortie, armement commun/local en une transaction, désarmement selon la portée, fermeture).

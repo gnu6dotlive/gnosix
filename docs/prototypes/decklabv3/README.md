@@ -25,6 +25,7 @@ a pure scene engine, with a renderer that only projects it.
 | `src/render/bar.js` | the Bar on hover (a motion: a band on the rail side of the one shape, never a reservation) and its envelope (decision B; tabs per module, panels for session, workspaces, calendar, quick settings, notifications), flush with the frame's corner | tranche 7b |
 | `src/render/settings.js` | the Réglages: the shell's 5 categories and 23 pages (3 lab-only), semantic controls (radio groups, switches, ranges named by their row); a panel out of the Deck, measured once over every page, its page a paint | tranche 7c |
 | `src/gesture/drag.js` | the card's gesture, pure: a press is a click, a hold lifts, an early move reorders, a breakout grabs; the release says what the gesture is (a slot, a launch, a cancel) | tranche 7d |
+| `src/render/view.js` (AppStack) | the AppStack of a Deck: the apps it does not hold, each with « Armer partout » and « Armer ici »; a dialog out of the Deck, measured at open; arming is one transaction and a card's sheet disarms it in its scope (J10) | tranche 7g |
 | `src/render/tokens.js` | the design tokens (colours, radii, text scale) set as CSS variables at start, and the contrast pairs checked on them | tranche 6 |
 
 ```

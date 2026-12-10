@@ -87,6 +87,59 @@ export const INTENTS = {
     }
     return { ...s, entities };
   } },
+  // the hand: arming an app makes a card. A common card is on every output's
+  // Deck (one common hand, J10); a local card only on the output asked for.
+  'hand.arm': { cls: 'topology', apply: (s, i) => {
+    const label = i.label || i.app;
+    // the Deck of an output is found by its kind and output, never by a name
+    const deckOf = o => Object.values(s.entities).find(e => e.kind === 'deck' && e.output === o)?.id;
+    const outs = Object.keys(s.outputs).filter(o => deckOf(o));
+    const targets = i.scope === 'common' ? outs : [i.output].filter(o => deckOf(o));
+    if (!targets.length) return s;
+    const entities = { ...s.entities };
+    const cards = () => Object.values(entities).filter(e => e.kind === 'card');
+    if (i.scope === 'common') {
+      // one common hand: a local arming of the same app becomes redundant
+      for (const e of cards()) if (e.app === i.app && e.scope !== 'common') delete entities[e.id];
+      if (cards().some(e => e.app === i.app && e.scope === 'common')) return { ...s, entities };
+    } else if (cards().some(e => e.app === i.app && e.output === i.output && e.scope !== 'common')) return s;
+    if (cards().some(e => e.app === i.app && e.scope === 'common')) return s;
+    for (const o of targets) {
+      const id = `card.${o}.app.${i.app}`;
+      if (!entities[id]) entities[id] = { id, kind: 'card', output: o, within: deckOf(o), app: i.app, label, scope: i.scope, order: 1e9 };
+    }
+    // renumber every Deck: the common cards first, the local ones after
+    for (const o of outs) {
+      const deck = deckOf(o);
+      const mine = Object.values(entities).filter(e => e.kind === 'card' && e.within === deck && e.output === o);
+      const common = mine.filter(e => e.scope === 'common').sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+      const local = mine.filter(e => e.scope !== 'common').sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+      [...common, ...local].forEach((e, k) => { entities[e.id] = { ...entities[e.id], order: k }; });
+    }
+    return { ...s, entities };
+  } },
+  'hand.disarm': { cls: 'topology', apply: (s, i) => {
+    const card = s.entities[i.id];
+    if (!card || card.kind !== 'card') return s;
+    // a common card leaves the common hand everywhere; a local one only here
+    const gone = card.scope === 'common'
+      ? new Set(Object.values(s.entities).filter(e => e.kind === 'card' && e.app === card.app && e.scope === 'common').map(e => e.id))
+      : new Set([card.id]);
+    const entities = { ...s.entities };
+    for (const id of gone) delete entities[id];
+    for (const e of Object.values(entities)) {
+      if ((e.kind === 'sheet' && gone.has(e.attachedTo)) || (e.kind === 'panel' && gone.has(e.anchor))) delete entities[e.id];
+    }
+    const outs = new Set(Object.values(s.entities).filter(e => gone.has(e.id)).map(e => e.output));
+    const deckOf = o => Object.values(s.entities).find(e => e.kind === 'deck' && e.output === o)?.id;
+    for (const o of outs) {
+      const deck = deckOf(o);
+      const mine = Object.values(entities).filter(e => e.kind === 'card' && e.within === deck && e.output === o)
+        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+      mine.forEach((e, k) => { entities[e.id] = { ...entities[e.id], order: k }; });
+    }
+    return { ...s, entities };
+  } },
   // a crossing to another output: the entity and everything within it or
   // attached to it move together (one transaction, no swapped globals)
   'entity.cross': { cls: 'topology', apply: (s, i) => {

@@ -156,3 +156,55 @@ test('a panel’s page is paint; reopening it at another size is topology', () =
   assert.equal(st.topologyRevision, rev + 1);
   assert.deepEqual(st.violations, []);
 });
+
+test('arming a common app puts it on every Deck, before the local cards', () => {
+  const st = desktop();
+  st.dispatch({ type: 'entity.add', entity: { id: 'deck2', kind: 'deck', output: 'side', edge: 'bottom' } });
+  st.dispatch({ type: 'entity.add', entity: { id: 'f2', kind: 'card', output: 'side', within: 'deck2', app: 'files', scope: 'common', order: 0 } });
+  st.dispatch({ type: 'entity.add', entity: { id: 'p2', kind: 'card', output: 'side', within: 'deck2', app: 'photos', scope: 'local', order: 1 } });
+  const rev = st.topologyRevision;
+  const r = st.dispatch({ type: 'hand.arm', app: 'notes', label: 'Notes', scope: 'common', output: 'main' });
+  assert.equal(r.ok, true);
+  assert.equal(st.topologyRevision, rev + 1, 'one transaction');
+  for (const o of ['main', 'side']) {
+    const cards = Object.values(st.scene.entities).filter(e => e.kind === 'card' && e.output === o).sort((a, b) => a.order - b.order);
+    const i = cards.findIndex(e => e.app === 'notes');
+    assert.ok(i >= 0, `${o}: the card exists`);
+    assert.ok(cards.slice(i + 1).every(e => e.scope !== 'common'), `${o}: the common cards stay before the local ones`);
+    if (o === 'side') assert.ok(i > cards.findIndex(e => e.app === 'files'), 'side: the new common follows the old ones');
+  }
+  assert.equal(st.scene.entities.p2.order, 2, 'the local card follows');
+  assert.deepEqual(sceneErrors(st.scene), []);
+  assert.deepEqual(st.violations, []);
+});
+
+test('arming a local app only makes one card; arming it common replaces the local one', () => {
+  const st = desktop();
+  st.dispatch({ type: 'entity.add', entity: { id: 'deck2', kind: 'deck', output: 'side', edge: 'bottom' } });
+  st.dispatch({ type: 'hand.arm', app: 'notes', label: 'Notes', scope: 'local', output: 'side' });
+  const local = Object.values(st.scene.entities).filter(e => e.kind === 'card' && e.app === 'notes');
+  assert.equal(local.length, 1);
+  assert.equal(local[0].output, 'side');
+  assert.equal(local[0].scope, 'local');
+  st.dispatch({ type: 'hand.arm', app: 'notes', label: 'Notes', scope: 'common', output: 'main' });
+  const now = Object.values(st.scene.entities).filter(e => e.kind === 'card' && e.app === 'notes');
+  assert.equal(now.length, 2);
+  assert.ok(now.every(e => e.scope === 'common'));
+  assert.deepEqual(sceneErrors(st.scene), []);
+});
+
+test('disarming a common card removes it everywhere; a local one only on its output', () => {
+  const st = desktop();
+  st.dispatch({ type: 'entity.add', entity: { id: 'deck2', kind: 'deck', output: 'side', edge: 'bottom' } });
+  st.dispatch({ type: 'entity.add', entity: { id: 'f2', kind: 'card', output: 'side', within: 'deck2', app: 'files', scope: 'common', order: 0 } });
+  st.dispatch({ type: 'entity.add', entity: { id: 'p2', kind: 'card', output: 'side', within: 'deck2', app: 'photos', scope: 'local', order: 1 } });
+  const rev = st.topologyRevision;
+  st.dispatch({ type: 'hand.disarm', id: 'c1' });   // a common card (no scope set is local in this fixture)
+  assert.equal(st.topologyRevision, rev + 1);
+  st.dispatch({ type: 'hand.disarm', id: 'p2' });
+  assert.equal(st.scene.entities.p2, undefined);
+  // the fixture's c1 has no scope: it is a local card, so only it goes
+  assert.equal(st.scene.entities.c1, undefined);
+  assert.equal(st.scene.entities.f2.output, 'side');
+  assert.deepEqual(sceneErrors(st.scene), []);
+});
