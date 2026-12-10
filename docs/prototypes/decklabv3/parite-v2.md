@@ -15,15 +15,17 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | Comportement (v2) | v3 | Où |
 |---|---|---|
 | **Session** : cube, menu fusionné au coin, cinq actions (1–8) | ◐ la tab Session de l'enveloppe rend les cinq actions, mais `envelopeAct` ne traite que `ws.*` et `status.*` : **les boutons ne font rien** ; pas d'état verrouillé | `bar.js:26`, `main.js:567` |
-| **Focus au pointeur** : survol, épinglage, `mouse_refocus` (9–18) | ⇄ un seul modèle clavier par régions, pas de focus au survol ni d'option `mouse_refocus` | `a11y/a11y.js` ; décision |
+| **Focus au pointeur** : survol, épinglage, `mouse_refocus` (9–18) | ✅ 7k : fenêtre → focus du wm, carte/module/surface → clavier ; portée tout/fenêtres/non ; une touche épingle, reprise à 8 px ; ◐ le champ de recherche rempli (`fieldHold`) n'existe pas encore | QA · focus au pointeur |
 | **Groupes** : Super+G, barre d'onglets, onglet suivant (19–23) | ✖ pas d'interface ; le wm a `toggleGroup`, `changeGroupActive`, `moveIntoGroup` | `wm/wm.js` |
 | **Redimensionnement au bord** (24–25) | ✖ pas de bord redimensionnable | — |
 | **Déplacement de fenêtre** : aperçu exact, annulation (26, 79–82) | ✅ 7e : Alt+glisser (le Super du labo), reflow direct, Échap/clic droit rendent tout | QA · traversée de fenêtre |
 | **Options et règles** : bloc signé, flottante, épinglée, règle (27–30) | ◐ la page Fenêtres règle le wm ; pas de règles d'application ni d'export des options | `settings.js` page `windows` |
 | **Deck et cache** : plier, poche, sortir, dessiner (31–39, 72, 95–97) | ✅ la pile, les vols, la fiche de cache, la carte pleine taille ; ◐ les formes de cache de la v2 (`perApp`, `sleeve`, `spines`, `row`) n'existent pas | QA · cache ; 7f |
 | **Modes de carte** : rejoindre / lancer (40–41) | ◐ la fiche offre Ouvrir/Nouvelle fenêtre ; pas de mode par carte | `main.js` `act` |
-| **Fiches** : clic droit, un menu à la fois, Échap, focus (42–48, 75–78, 83–85) | ✅ clic gauche et **clic droit** (7i), Échap, focus rendu ; ◐ `closeOnGrab` et « l'AppStack reste ouvert » ne sont pas repris | QA · fiche ; 7i |
+| **Fiches** : clic droit, un menu à la fois, Échap, focus (42–48, 75–78, 83–85) | ✅ clic gauche = action de la carte, **clic droit** = fiche (7i), **Maj+F10** au clavier, Échap, focus rendu ; ◐ `closeOnGrab` et « l'AppStack reste ouvert » ne sont pas repris | QA · fiche ; 7i–7j |
 | **J10** : armer ici, désarmer dans la portée, ordre commun (49–55) | ✅ 7g : `hand.arm` / `hand.disarm`, portées commune et locale, ordre commun suivi | QA · AppStack |
+| **AppStack** : recherche, catégories, armement depuis la pile (v2) | ◐ 7g : une pile par sortie, armement partout/ici, désarmement ; pas de recherche ni de catégories | QA · AppStack |
+| **Cartes-modules du Deck** : AppStack, Réglages, micro (shell DECK-MOD-01) | ✅ 7j : Réglages et Applications dans la rangée, clic pour ouvrir ; ◐ la carte Dictée n'est pas là | QA · clics |
 | **Deux sorties** : sortie portrait, focus au pointeur, J10 par sortie, traversées (56–63, 73–74) | ✅ ; ◐ la page Affichage dessine les sorties mais n'a pas le choix « aucune » (v2 : « off leaves one output ») | QA · deux sorties, 7d–7e |
 | **Bar au survol** : cacher, sortir, réserver (43–46, 64–69) | ✅ | QA · Bar |
 | **Enveloppe** : onglets, panneaux, clavier (47–49, 53–60) | ✅ ; ◐ les actions de session (voir ligne 1) | QA · enveloppe |
@@ -38,7 +40,7 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 
 La matière et la forme unique, les vols par contrat, la cache, l'enveloppe de la Bar, les 23 pages des
 Réglages, deux sorties et leurs traversées (cartes et fenêtres), J10 et l'AppStack, la fenêtre tenue en
-carte, le clic droit des fiches, la mémoire de disposition, l'accessibilité par régions et le budget de
+carte, le clic droit des fiches, la mémoire de disposition, l'accessibilité par régions, le focus au pointeur et les cartes-modules du Deck, le budget de
 forme. La suite v3 les exécute à chaque passage.
 
 ## Trous, par ordre de gêne
@@ -53,9 +55,12 @@ forme. La suite v3 les exécute à chaque passage.
    pas cet harnais.
 5. **Formes de cache, recherche de l'AppStack, toasts** : du confort, pas des blocages.
 
-## Décisions à prendre
+## Décisions prises (2026-12-09)
 
-- **Le clic gauche d'une carte** : la v2 lance/rejoint, la v3 ouvre la fiche (le clic droit aussi, depuis
-  7i). Faut-il garder la fiche au clic gauche, ou revenir au modèle v2 (clic gauche lance, clic droit fiche) ?
-- **Le focus au pointeur** : la v3 a un modèle clavier unique ; la v2 laisse le curseur prendre le focus.
-  Le shell tranchera ; le labo doit montrer une seule règle.
+- **Clic gauche d'une carte = son action principale** (ouvrir/rejoindre) ; le clic droit ouvre la fiche, et
+  Maj+F10 au clavier. Appliqué en 7j.
+- **Le curseur d'abord, réglable** : le pointeur donne le clavier (fenêtres, cartes, modules, surfaces), une
+  touche l'épingle, la reprise se règle (`mouseRefocus`, 8 px), la portée peut se limiter aux fenêtres.
+  Appliqué en 7k.
+- **Les cartes-modules du Deck** : AppStack et Réglages dans la rangée, clic pour ouvrir ; Ctrl+Espace reste
+  un raccourci. Appliqué en 7j.
