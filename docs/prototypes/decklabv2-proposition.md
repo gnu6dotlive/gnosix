@@ -720,3 +720,15 @@ Ce que chaque page simule :
 Une page que le labo ne simule pas encore dit « en construction » et nomme ce qu'elle attend, comme le fait le shell (D02).
 
 Vérification : `node --test` 91/91, `qa/run.cjs` 124/124 (les 5 catégories et les 23 pages visitées, Affichage avec les deux sorties, les contrôles en direct dont l'i18n).
+
+### Tour 10 — la cache à la taille de la main, la fenêtre en carte sans modificateur (2026-12-09)
+
+Retours de l'opérateur : « la cache dessine des cartes plus petites que la main ? je veux pas vraiment » et « click&hold + grab une fenêtre depuis le bureau ; une fois devenu une carte, clic droit pour la mettre en cache ».
+
+**La cache.** Les cartes pliées gardaient la moitié de leur hauteur (le bas enfoncé dans la poche, J3/J8). Elles prennent maintenant la taille de la main : mesuré en unités non mises à l'échelle, 48 × 67 px pour une carte de la main comme pour une carte pliée (avant : 48 × 39). La lèvre de la poche est retirée pour les formes `pile`, `row` et `spines` — elle traverserait les faces ; seule la `sleeve` la garde, comme devant d'enveloppe. Le survol soulève la carte d'un huitième de hauteur au lieu de la sortir à moitié. La poche reste la cible de dépôt.
+
+**La fenêtre en carte, sans modificateur.** Un appui maintenu sur une fenêtre remplit l'anneau puis la transforme en carte en main, comme le faisait Super+maintien : le maintien simple fonctionne désormais aussi (`win-hold` avec `plain: true`). Bouger avant la fin de l'anneau annule la saisie et ne déplace pas la fenêtre : le déplacement reste sur Super+glisser. Mesuré : anneau affiché à 300 ms, `gesture.phase = 'grabbed'` à 650 ms, `source.pile = 'desktop'`, `fromWindow = true`.
+
+**Clic droit pour ranger.** Une fois la fenêtre devenue carte, un clic droit la dépose dans la cache sans viser le Deck. Chromium n'émet pas de `pointerdown` pour le second bouton pendant un maintien : l'action est donc branchée sur `contextmenu` (le `pointerdown` reste en garde). Mesuré après le clic droit : geste terminé, fenêtre sur l'espace `stash`, carte pliée présente dans le Deck.
+
+Vérification : `node --test` 93/93, `qa/run.cjs` 126/126 (taille des cartes de cache, maintien simple, clic droit).

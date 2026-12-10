@@ -168,7 +168,7 @@ function bindOutput(o) {
   // the click that follows a press spent on closing a menu does nothing more (J5)
   root.addEventListener('click', ev => { if (now() < swallowClickUntil) { ev.stopPropagation(); ev.preventDefault(); swallowClickUntil = 0; } }, true);
   root.addEventListener('pointerleave', () => withOutput(o, () => { if (!gesture && !drag) pointer = null; }));
-  root.addEventListener('contextmenu', ev => { ev.preventDefault(); onOutput(o, () => { if (drag && drag.kind === 'win-move') cancelWinDrag(); }); });
+  root.addEventListener('contextmenu', ev => { ev.preventDefault(); onOutput(o, () => { if (stashHeldWindowCard()) return; if (drag && drag.kind === 'win-move') cancelWinDrag(); }); });
 }
 // A gesture or a window drag holds the pointer on its output until it ends.
 const busy = () => !!(gesture || drag);

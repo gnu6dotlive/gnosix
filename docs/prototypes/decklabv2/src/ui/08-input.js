@@ -7,6 +7,8 @@ function onPointerDown(ev) {
   pointer = [x, y];
   // right-click during a move cancels it, whatever is under the pointer
   if (drag && drag.kind === 'win-move' && ev.button === 2) { ev.preventDefault(); cancelWinDrag(); return; }
+  // a window already held as a card goes to the cache on a right click
+  if (ev.button === 2 && winHeld && gesture?.fromWindow) { ev.preventDefault(); stashHeldWindowCard(); return; }
   if (policyPress(ev.target, ev)) return;
   if (S.locked) return;
   // inside a surface or the Bar: their own buttons handle it
@@ -51,6 +53,9 @@ function onPointerDown(ev) {
   const st = onPointer(S.focus, P.followMouse, 'click', { id: 'win:' + wid, kind: 'window' });
   S.focus.by = 'ptr'; S.focus.kbAt = null;
   if (st.keyboard !== S.focus.keyboard) setKeyboard(st.keyboard);
+  // held still, the pointer turns the window into a card in the hand: no
+  // modifier, the ring says when; a move first is not a hold
+  if (ev.button === 0) startWinHold(wid, x, y, ev, true);
 }
 
 // The window whose border (plus Hyprland's extend_border_grab_area) is under (x, y),

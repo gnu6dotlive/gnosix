@@ -619,8 +619,12 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   await wait(800);
   const fold = await boxOf('[data-out="main"] #deck .card.folded');
   await page.mouse.move(fold.x + fold.width / 2, fold.y + fold.height / 2, { steps: 4 }); await wait(600);
-  const lipZ = await ev(() => { const f = document.querySelector('[data-out="main"] #deck .card.folded'), l = document.querySelector('[data-out="main"] #pocketLip'); return { card: +f.style.zIndex, lip: +getComputedStyle(l).zIndex }; });
-  check('a folded card drawn out is in front of the lip', lipZ.card > lipZ.lip, JSON.stringify(lipZ));
+  const sz = await ev(() => {
+    const h = document.querySelector('[data-out="main"] #deck .card:not(.folded):not(.mtoken)');
+    const f = document.querySelector('[data-out="main"] #deck .card.folded');
+    return { hand: [h.offsetWidth, h.offsetHeight], fold: [f.offsetWidth, f.offsetHeight] };
+  });
+  check('a cache card is the hand card\'s size, not a half card', sz.hand[0] === sz.fold[0] && sz.hand[1] === sz.fold[1], JSON.stringify(sz));
   await shot('92-stash-drawn-out');
   await liveChecks('stash-drawn-out');
   await page.mouse.move(...at(960, 540), { steps: 3 }); await wait(300);
@@ -835,6 +839,23 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
   await wait(800);
   const st = await ev(id => ({ ws: decklab.S.wm.windows[id]?.ws, card: !!document.querySelector(`#deck [data-key="stash:${id}"]`) }), hid);
   check('dropped in the Deck, the held window stays in the stash', st.ws === 'stash' && st.card, JSON.stringify(st));
+  // no modifier: the ring alone turns a window into a card; a right click
+  // sends the held card to the cache without aiming at the Deck
+  HR = await rects();
+  const plainId = Object.keys(HR).find(id => id !== hid);
+  if (plainId) {
+    await move(...centre(HR[plainId]));
+    await page.mouse.down();
+    await wait(650);
+    const plain = await ev(() => ({ phase: decklab.gesture?.phase, from: decklab.gesture?.source?.pile, ring: getComputedStyle(document.querySelector('#holdRing')).display }));
+    check('click and hold alone turns a window into a card in the hand', plain.phase === 'grabbed' && plain.from === 'desktop', JSON.stringify(plain));
+    await page.mouse.down({ button: 'right' }); await page.mouse.up({ button: 'right' });
+    await wait(900);
+    const rc = await ev(id => ({ phase: decklab.gesture?.phase ?? null, list: decklab.stashList(), card: !!document.querySelector(`#deck [data-key="stash:${id}"]`), ws: decklab.S.wm.windows[id].ws }), plainId);
+    check('a right click puts the held card in the cache', rc.phase === null && rc.list.includes(plainId) && rc.card && rc.ws === 'stash', JSON.stringify(rc));
+    await page.mouse.up();
+    await wait(400);
+  } else check('a window is free for the plain hold', false, JSON.stringify(Object.keys(HR)));
   await liveChecks('window held as a card');
 
   /* ---------- motion contracts and stash forms ---------- */

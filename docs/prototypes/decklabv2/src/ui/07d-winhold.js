@@ -9,14 +9,21 @@
 
 let winHeld = null;   // { id, ws, snap } while a window is held as a card
 
-function startWinHold(id, x, y, ev) {
-  drag = { kind: 'win-hold', id, x0: x, y0: y, t0: now(), ev: { shiftKey: ev.shiftKey } };
+function startWinHold(id, x, y, ev, plain = false) {
+  drag = { kind: 'win-hold', id, x0: x, y0: y, t0: now(), ev: { shiftKey: ev.shiftKey }, plain };
+}
+// A right click while the window is a card sends it to the cache, the same
+// landing as a drop in the pocket but without having to aim at the Deck.
+function stashHeldWindowCard() {
+  if (!winHeld || !gesture?.fromWindow) return false;
+  finishGesture({ source: gesture.source, result: { kind: 'drop', target: { kind: 'deck', group: 'stash' } }, armed: false });
+  return true;
 }
 // Called every frame: the ring, then the grab when it is full.
 function winHoldTick() {
   if (!drag || drag.kind !== 'win-hold') return;
   const ring = $('#holdRing'), p = clamp((now() - drag.t0) / P.winHoldMs, 0, 1);
-  if (p > .08) {
+  if (p > .22) {
     ring.style.display = 'block';
     ring.style.transform = `translate(${pointer[0] - 22}px,${pointer[1] - 22}px)`;
     ring.querySelector('.p').style.strokeDashoffset = (119.4 * (1 - p)).toFixed(1);
@@ -28,6 +35,9 @@ function winHoldMoved(x, y) {
   if (Math.hypot(x - drag.x0, y - drag.y0) < P.slop) return false;
   const id = drag.id, w = S.wm.windows[id], r = drawnRects[id];
   $('#holdRing').style.display = 'none';
+  // a plain press that moves first was a drag, not a hold: the window's move
+  // stays on Super+drag, so there is nothing to carry
+  if (drag.plain) { drag = null; return true; }
   if (!w || !r) { drag = null; return true; }
   drag = { kind: 'win-move', id, gx: (drag.x0 - r.x) / r.w, gy: (drag.y0 - r.y) / r.h, rw: r.w, rh: r.h, floating: w.floating, ox: w.float?.x, oy: w.float?.y, x0: drag.x0, y0: drag.y0, snap: snapshotLayout(S.wm, w.ws), hintKey: null };
   dragMove(x, y);
