@@ -856,7 +856,7 @@ const ORIENTATIONS = ['left', 'top', 'right', 'bottom', 'center'];
 
 let nextId = 1, nextGroup = 1;
 const newWindowId = () => 'w' + (nextId++);
-function resetIds(n = 1) { nextId = n; nextGroup = 1; }
+function resetIds(n = 1, g = 1) { nextId = n; nextGroup = g; }
 
 const WM_DEFAULTS = {
   layout: 'dwindle',
@@ -1304,7 +1304,9 @@ function importLayout(wm, data) {
   // keep the id counter ahead of the restored ids
   let max = 0;
   for (const id of ids) { const n = parseInt(String(id).slice(1), 10); if (n > max) max = n; }
-  resetIds(max + 1);
+  let gmax = 0;
+  for (const g of Object.keys(wm.groups)) { const n = parseInt(g.slice(1), 10); if (n > gmax) gmax = n; }
+  resetIds(max + 1, gmax + 1);
   return true;
 }
 
@@ -1499,8 +1501,8 @@ function toggleGroup(wm, id) {
     for (const m of members) if (m !== keep) insertSlot(wm, w.ws, m, { dwindle: { target: keep } });
     return;
   }
-  const gid = 'g' + (nextGroup++);
-  while (wm.groups[gid]) nextGroup++;
+  let gid;
+  do gid = 'g' + (nextGroup++); while (wm.groups[gid]);
   wm.groups[gid] = { members: [id], active: 0 };
   w.group = gid;
   renameSlot(wm, w.ws, id, gid);

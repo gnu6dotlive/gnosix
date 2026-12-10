@@ -205,3 +205,34 @@ test('toggleFloating keeps the float inside the area', () => {
     W.toggleFloating(wm, id, AREA);
   }
 });
+
+// Review v3 · 01, defects 1 and 2: after a reload the group counter must stay
+// ahead of the restored groups (no hang, no overwrite of g1).
+test('a new group after importLayout neither hangs nor overwrites a restored group', () => {
+  W.resetIds();
+  const wm = W.createWM({ layout: 'dwindle' });
+  const [a, b, c] = ['files', 'terminal', 'code'].map(app => W.openWindow(wm, app));
+  W.focusWindow(wm, a); W.toggleGroup(wm, a);
+  W.focusWindow(wm, b); W.toggleGroup(wm, b);
+  const text = JSON.stringify(W.exportLayout(wm));
+
+  W.resetIds();
+  const back = W.createWM({ layout: 'dwindle' });
+  assert.equal(W.importLayout(back, JSON.parse(text)), true);
+  const before = Object.keys(back.groups).sort();
+  W.focusWindow(back, c); W.toggleGroup(back, c);
+  const gid = back.windows[c].group;
+  assert.ok(!before.includes(gid), 'a fresh group id');
+  for (const g of before) assert.ok(back.groups[g].members.length >= 1, g + ' kept');
+  assert.deepEqual(W.checkInvariants(back, AREA), []);
+});
+
+test('toggleGroup skips ids already taken', () => {
+  W.resetIds();
+  const wm = W.createWM({ layout: 'dwindle' });
+  const [a, b] = ['files', 'terminal'].map(app => W.openWindow(wm, app));
+  W.focusWindow(wm, a); W.toggleGroup(wm, a);
+  W.resetIds(10, 1);
+  W.focusWindow(wm, b); W.toggleGroup(wm, b);
+  assert.notEqual(wm.windows[b].group, wm.windows[a].group);
+});

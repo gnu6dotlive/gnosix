@@ -1,0 +1,184 @@
+# ADR-DL3-01 : le découpage de decklabv3
+
+**Statut :** proposé
+**Date :** 2026-12-09
+**Décideur :** l'opérateur
+
+## Contexte
+
+decklabv2 fait environ 5 900 lignes, en deux couches :
+- des modules purs : `wm`, `material`, `motion`, `cards`, `focus`, `springs`, `controls`, `catalog`, `i18n` ;
+- une interface DOM de 16 fichiers concaténés dans une seule portée (`build.py`).
+
+Elle a servi à trouver le produit : le jeu, la cache, les contrats de mouvement, deux sorties, la Bar au survol, l'enveloppe. Sa structure ne tient plus.
+
+### Les forces en présence
+
+1. **Un état global échangé.** `useOutput` échange une trentaine de globales à chaque sortie. Huit défauts de la revue 01 sur dix en viennent : compteurs, `held` global, vols qui lisent la mauvaise sortie.
+2. **La forme est calculée par morceaux.**
+   - `material.js` calcule bien un profil par côté : le Deck en enveloppe gonflée, plus des blocs d'extrusion.
+   - Mais la Bar, ses popovers, l'enveloppe et les surfaces du Deck sont dimensionnés à la main (`surfaceSize`).
+   - La critique 02 en relève deux bloquants : le contenu qui déborde de sa forme, et le contour en marches. Le contour en marches est aussi le défaut ouvert du shell.
+3. **Aucune sémantique.** Les rôles, l'ordre clavier et les zones sûres ne viennent d'aucun modèle (revue 03, R1, U1 et U2).
+4. **Le shell recalcule sa topologie à chaque titre ou focus** (défaut ouvert, `STATUS.md`). Le labo doit montrer la classification qui l'évite.
+5. **Le contrat in.gnu6 :**
+   - le moteur possède l'identité, les relations, la topologie et la déformation ;
+   - le monde se compose d'entités, de relations, d'obstacles, de zones sûres, d'occlusion, de confinement et de proximité ;
+   - un moteur de rendu ne redéfinit pas la topologie ;
+   - aucune collection de règles « si près du bord » ne devient l'ontologie.
+6. **Le transfert vers gnos-ux-gpui.** `rail_topology.rs` (TOPO-01 : `RailSide`, `RailMetrics`, `Relocation`, insets) et `topology_wake.rs` existent déjà. Le labo doit parler leurs types pour que le portage soit une traduction, pas une réinterprétation.
+
+## Décision
+
+Réécrire le labo en **un moteur de scène pur et un moteur de rendu qui le projette**. L'état devient explicite, par sortie. La topologie est une fonction de la scène, recalculée seulement par une transaction topologique.
+
+```
+decklabv3/src/
+  scene/        entités, relations, identifiants, instantané (schéma + aller-retour)       pur
+  wm/           modèle Hyprland (espaces, groupes, cache, focus), réducteur d'intentions    pur
+  topology/     sorties, réservations (TOPO-01), zones sûres, négociation d'espace,
+                profil unique (cadre + Bar + Deck + extrusions), contrôle de courbure       pur
+  motion/       contrats, registre sans doublon, vols qui tiennent leurs références         pur
+  a11y/         rôle par type d'entité, ordre clavier par région, noms composés             pur
+  tx/           transactions : intention → (scène′, classe) ; ordonnanceur par classe       pur
+  render/dom/   une racine par sortie ; projette scène + profil + rôles ; mesure le contenu
+  lab/          inspecteur, QA, captures, vérifications (anciennement 09b-checks)
+```
+
+Ces modules sont des ES modules ordinaires. `build.py` les assemble en un seul fichier HTML hors ligne, comme aujourd'hui, mais il n'y a plus de portée partagée : les dépendances sont des imports.
+
+### 1. La forme unique (topology/profile)
+
+- **Une seule forme par sortie.** Le contour de la matière est calculé en un seul passage. C'est le rectangle du cadre, dont chaque côté porte un profil H(u). Les contributeurs sont :
+  - la Bar, avec son épaisseur et son état de survol ;
+  - le Deck, avec l'enveloppe gonflée des cartes, dont les cartes repliées et les cartes sorties ;
+  - toutes les extrusions : fiche, panneaux, enveloppe, popovers.
+- **Pas de recomposition à la main.** Les contributeurs sont combinés par `smax` à rayon fixe (déjà dans `material.js`), puis lissés. Il n'y a plus de « palier » posé par un appelant.
+- **Les invariants sont des contrôles, pas des vœux :**
+  - aucun palier plus étroit qu'un congé (cela supprime l'encoche de la première carte) ;
+  - un rayon de courbure minimal sur tout le contour, mesuré sur le chemin échantillonné ;
+  - toute entité contenue reste à au moins m du contour (la marge actuelle, généralisée aux surfaces).
+- **Le contenu dicte la forme.** Le rendu mesure le contenu de chaque surface (taille intrinsèque) et la topologie l'accepte, borné par la zone sûre de la sortie. Au-delà, la surface passe en colonnes ou défile, mais ne coupe jamais. Le contrôle « aucun nœud hors de sa forme » corrige les quatre débordements de la revue 02.
+
+### 2. Le vocabulaire in.gnu6 (scene)
+
+| in.gnu6 | decklabv3 | Exemples |
+|---|---|---|
+| entité E | `Entity { id, kind, output, owner }` | fenêtre, carte, cache, module, surface, Bar, Deck |
+| relation R | `attachedTo` (une extrusion sort de son hôte), `represents` (carte → fenêtre) | fiche → carte, enveloppe → Bar |
+| confinement C | `within` | carte ⊂ Deck, cache ⊂ poche, contenu ⊂ surface |
+| obstacle O | `reserves` | Bar réservante, Deck, découpe d'écran |
+| zone sûre S | `safe(entity)` | cible de 32 px d'un jeton, zone intérieure d'une sortie |
+| occlusion Ω | `over` | le Deck recouvre les fenêtres ; une carte soulevée passe au-dessus de la lèvre |
+| proximité d | `distance` | aimantation, survol de bord, dépôt |
+
+- **Le type d'entité porte tout ce qui en découle :** le rôle ARIA (revue 03, R1), sa région clavier, sa taille de cible minimale, son contrat de mouvement par défaut.
+- **Le moteur de rendu ne déclare rien.** Il projette ce qu'il reçoit.
+
+### 3. Sorties et réservations (topology/outputs)
+
+- **Un `Output` est une valeur :** `{ id, desc, rect, scale, rail: RailSide, metrics: RailMetrics, ws: {active, previous, special}, pointer, surfaces: pile }`.
+- **Tout ce qui est par sortie y vit.** C'est le cas des ressorts, des vols et de la pile de surfaces. Il n'y a plus de `useOutput` : chaque fonction reçoit la sortie qu'elle traite.
+- **Les réservations sont déclarées par des entités et résolues par sortie :**
+  - la Bar réservante ou survolante (`barRevealReserves`) ;
+  - le Deck ;
+  - une surface épinglée.
+  Elles produisent les insets de la zone de travail (`winArea`) et le déplacement des tiroirs qui partageraient le bord du rail, avec la même règle que `rail_topology.rs`.
+- **Le changement de bord du rail** reprend `Relocation` (retrait, puis reprise de progression), pour que le labo et le shell aient la même continuité.
+- **Une traversée de sortie est une transaction** qui change `output` sur une entité. La revue 01 (défaut 5) disparaît par construction : le vol garde sa référence à l'entité et non à une globale.
+
+### 4. Les transactions minimales (tx)
+
+Chaque intention produit `(scène′, classe)`. La classe dit ce qui doit être recalculé :
+
+| Classe | Exemples | Recalcul |
+|---|---|---|
+| `topology` | carte ajoutée ou retirée, surface ouverte ou fermée, réservation, taille mesurée qui change, bord du rail | profil + zones sûres + ordre clavier |
+| `motion` | survol, vague, vol | profil seulement à partir des positions animées (pas de renégociation) |
+| `paint` | titre, focus, icône, état armé ou rangé, horloge | rien de la topologie : rendu et noms accessibles seulement |
+| `semantics` | langue, réglage non géométrique | textes, puis remesure, ce qui peut produire une transaction `topology` |
+
+- **Un compteur `topologyRevision` est visible dans l'inspecteur.** La QA vérifie que mille changements de titre ou de focus ne le font pas bouger. C'est la démonstration attendue pour le défaut du shell, et la forme que `topology_wake.rs` pourra reprendre.
+
+### Ce que la v3 corrige par construction
+
+| Revue | Constat | Où |
+|---|---|---|
+| 01 · 1, 2, 9 | compteurs, groupes perdus, import qui plante | `scene` : identifiants dérivés de l'état, instantané validé par schéma |
+| 01 · 3, 7 | sauvegarde incomplète, focus de repli | `scene` : aller-retour sur tout l'état ; `wm` : une seule règle de focus |
+| 01 · 4, 6 | doublon de contrat, reprise sans angle ni face | `motion` : registre qui refuse ; reprise depuis l'état dessiné complet |
+| 01 · 5, 8 | vol orphelin, rectangle non mis à l'échelle | `Output` explicite ; géométrie lue sur le rectangle dessiné |
+| 02 | débordements, marches, grammaire multiple | `topology/profile`, mesure du contenu, jetons de design |
+| 03 · R1, R2, R3, C2 | rôles et noms | `a11y` projeté depuis le type d'entité |
+| 03 · U1 | cibles | zone sûre minimale par type, protégée par la topologie |
+| 03 · U2, U3 | ordre clavier, Échap | régions issues de la topologie ; une pile de surfaces par sortie |
+| 03 · mouvement réduit | transitions CSS restantes | aucune transition CSS : tout passe par `motion` |
+
+## Options considérées
+
+### Option A : refactoriser la v2 en place
+| Dimension | Évaluation |
+|---|---|
+| Complexité | moyenne, mais diffuse |
+| Coût | faible au départ, croissant |
+| Correction des racines | partielle : les globales échangées restent sous-jacentes |
+| Transfert vers gnos-ux | faible : la portée partagée n'a pas d'équivalent Rust |
+
+**Pour :** la QA reste verte à chaque pas ; aucune perte de fonction.
+**Contre :** la portée unique et `useOutput` sont la racine ; les corriger touche tout, sans frontière nette.
+
+### Option B : moteur de scène pur et rendu projeté, avec une nouvelle base (proposée)
+| Dimension | Évaluation |
+|---|---|
+| Complexité | élevée au début, puis locale |
+| Coût | réécriture de l'interface ; `wm`, `material`, `motion`, `cards` et `controls` sont repris et durcis |
+| Correction des racines | complète : état explicite, une forme, transactions classées |
+| Transfert vers gnos-ux | fort : les modules purs ont la forme des types Rust (`RailSide`, `Relocation`, la révision de topologie) |
+
+**Pour :** c'est le contrat in.gnu6 appliqué au labo ; les quatre axes deviennent testables dans node, sans navigateur.
+**Contre :** la parité avec la v2 prend plusieurs tranches ; il faut tenir la v2 comme référence.
+
+### Option C : construire directement sur le moteur in.gnu6
+| Dimension | Évaluation |
+|---|---|
+| Complexité | élevée, avec une dépendance externe |
+| Coût | dépend de la surface publique d'in.gnu6, qui n'a pas de projection JS stable pour un shell |
+| Correction des racines | complète |
+| Transfert vers gnos-ux | indirect |
+
+**Pour :** une seule source de vérité.
+**Contre :** cela fait dépendre le labo du calendrier d'in.gnu6 et cela mélange deux autorités (§5, « No silent authority amplification »).
+
+## Arbitrage
+
+B garde l'**ontologie** d'in.gnu6 sans en prendre la **dépendance**. Les noms et les relations sont ceux du contrat, ce qui permettra de brancher C plus tard sans tout renommer. A ne traite pas la racine relevée par les trois revues.
+
+## Conséquences
+
+**Plus facile :**
+- tester la forme, les réservations et les transactions dans node ;
+- porter vers Rust module par module ;
+- ajouter une troisième sortie ;
+- prouver le défaut « transaction à chaque titre » et son correctif.
+
+**Plus difficile :**
+- les premiers jours ne montrent pas grand-chose à l'écran ;
+- deux labos coexistent (v2 figée, v3 en cours).
+
+**À revoir :**
+- le coût du profil unique à 60 images par seconde sur deux sorties (budget par image à mesurer) ;
+- le passage en colonnes contre le défilement des surfaces trop grandes ;
+- la place de `controls.js`, qui touche à la fois `tx` et `lab`.
+
+## Tranches
+
+1. [ ] `scene` + `wm` + instantané (schéma, aller-retour, identifiants dérivés). Tests node portés depuis `tests/`, plus les défauts 01 · 1, 2, 3, 7 et 9 en tests de régression.
+2. [ ] `topology/outputs` + réservations TOPO-01 + `tx` avec `topologyRevision`. Test des 1 000 titres.
+3. [ ] `topology/profile` unique avec ses contrôles (palier, courbure, marge, contenu contenu).
+4. [ ] `render/dom` minimal par sortie (cadre, Bar, Deck, fenêtres) et mesure du contenu.
+5. [ ] `motion` durci (registre, reprise complète) et vols par entité.
+6. [ ] `a11y` (rôles, régions, Échap, pile de surfaces) avec contrôles automatiques : rôles, cibles ≥ 24 px, contraste des jetons.
+7. [ ] Parité fonctionnelle : la cache, les cartes locales, l'enveloppe, les Réglages et les traversées. La QA de la v2 est rejouée comme suite de parité.
+8. [ ] Le carnet de parité Gnosix (panneaux remplis, dictée, AppStack v2…) sur la base v3.
+
+La v2 reste figée dans `docs/prototypes/decklabv2*` comme référence jusqu'à la fin de la tranche 7.
