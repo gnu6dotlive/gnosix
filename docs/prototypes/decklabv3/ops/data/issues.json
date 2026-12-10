@@ -216,19 +216,20 @@
     "found_by": "audit",
     "versions": {
       "v2": "observed",
-      "v3": "absent"
+      "v3": "qualified"
     },
     "reproduction": "Comparer les deux AppStack : la v2 cherche, filtre par catégorie et propose des modes ; la v3 liste les applications absentes avec deux boutons d'armement.",
     "cause": "qualified",
     "refs": [
       "v2:src/ui/04-panels.js:21",
       "v2:src/ui/04-panels.js:23",
-      "v3:src/render/view.js:441"
+      "v3:src/appstack/search.js:118",
+      "v3:src/render/view.js:536"
     ],
     "cause_text": "`renderAppStack` ne dessine qu'une liste plate. Le shell revendique la recherche, les modes et les catégories (STATUS).",
     "acceptance": "Recherche au clavier, catégories et modes dans l'AppStack ; les noms et les cibles suivent ; la QA couvre l'ouverture, la recherche et l'armement depuis un résultat.",
     "tranche": "8n",
-    "status": "open",
+    "status": "done",
     "github": 54
   },
   {

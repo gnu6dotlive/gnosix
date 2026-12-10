@@ -169,6 +169,8 @@ pas.
 
 **Décidé (2026-12-10).** Q-11 A — premier des trous de parité.
 
+**Fait (2026-12-10).** N1–N12 tenus et prouvés par la QA « tranche 8n » ; `DL-010` done. Écart consigné : le désarmement par glisser dans l'AppStack (v2) est empêché par `Q-02` A.
+
 **Objectif.** Porter la recherche, les catégories et les modes de la v2 (et du shell) dans l'AppStack
 de la v3.
 
@@ -182,6 +184,27 @@ change la liste à chaque frappe, donc la mesure doit rester bornée (paint ou r
 taille).
 
 **Taille : M.**
+
+**Parité à tenir (relevée le 2026-12-10, avant le code).** La 7g avait remplacé l'AppStack de la v2 par
+une liste des applications absentes avec des boutons d'armement : ce n'était pas une décision, 8n
+rétablit le modèle de la v2, qui est aussi celui du shell. Chaque ligne est un contrôle de la QA.
+
+| # | Invariant | Source |
+|---|---|---|
+| N1 | Toutes les applications du catalogue, en cartes ; un clic lance (nouvelle fenêtre ici) et ferme l'AppStack, réglable (`asCloseOnLaunch`, vrai) | `v2:src/ui/06-actions.js:231`, shell D03 |
+| N2 | Entrée dans le champ lance le premier résultat (le curseur) ; les flèches déplacent un curseur 2D | `v2:src/ui/04-panels.js:42`, shell D03 |
+| N3 | Clic droit / Maj+F10 sur une carte : sa fiche — nouvelle fenêtre, armer partout, armer ici, ou désarmer (J10) | `v2:src/ui/03-surfaces.js:241` |
+| N4 | Maintenir une carte la saisit : déposée dans la main elle s'arme, sur le bureau elle se lance ; l'AppStack reste ouverte tant que la carte est dedans, se ferme quand elle en sort | `v2 QA « close on grab »`, shell DECK-01D |
+| N5 | Catégories en rail à gauche : Tout d'abord, puis les quatre couleurs (♦ Internet, ♠ Développement, ♥ Multimédia, ♣ Système) qui tiennent une application ; comptes pendant une recherche, catégorie vide grisée ; Maj+Tab depuis la grille | `v2:src/catalog.js:4`, shell APPSTACK-UX-02 |
+| N6 | Recherche floue, au nom par défaut ; `@` propose les neuf modes, un choix écrit son préfixe (`@c `…), un mode inconnu ne cherche rien | shell `stack_modes.rs`, `product_application_search.rs` |
+| N7 | Recherche vide : la rangée des plus lancées, puis A–Z sous des en-têtes de lettres groupées ; en recherche, ni en-tête ni colonne vide | shell `stack_content.rs` |
+| N8 | La marque « armée » sur une carte de l'AppStack ; rien sur ce qui tourne par défaut, un réglage l'ajoute (Q-13) ; le Deck ne montre jamais ce qui tourne | `v2:src/ui/04-panels.js:30`, Q-13 |
+| N9 | Un champ rempli garde le clavier contre le pointeur jusqu'à un clic ou Échap (`fieldHold`, vrai) | `v2:src/ui/08-input.js:114` |
+| N10 | Échap : retire d'abord le jeton `@…` en cours, sinon ferme ; le texte et la catégorie restent pour la prochaine ouverture | shell `stack_modes.rs`, `v2 S.query` |
+| N11 | Masquer une application de l'AppStack (réglage par application) | `v2:src/ui/04-panels.js:168` |
+| N12 | La frappe est une transaction de peinture ; la mesure ne se refait que si la grille change de forme | ROADMAP 8n (risque), ADR transactions |
+
+**Reporté :** les Jokers (macros) arrivent avec 8o ; les modes de carte rejoindre/lancer avec 8q.
 
 ## 8o — Contrôles : macros et commandes
 

@@ -19,7 +19,7 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-007** | I7 | Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar | manque | OBSERVÉ | OBSERVÉ | 8j | done (8j) |
 | **DL-008** | I8 | Le retuilage doit se voir avant que la carte touche le sol | bogue | OBSERVÉ | OBSERVÉ | 8m | done (8m) |
 | **DL-009** | — | Textes « Attend : » périmés dans les Réglages | dette | ABSENT | OBSERVÉ | 8t | open |
-| **DL-010** | — | AppStack : recherche, catégories, modes de la v2 | manque | OBSERVÉ | ABSENT | 8n | open |
+| **DL-010** | — | AppStack : recherche, catégories, modes de la v2 | manque | OBSERVÉ | QUALIFIÉ | 8n | done (8n) |
 | **DL-011** | — | Contrôles : macros, commandes et recherche de la v2 | manque | OBSERVÉ | ABSENT | 8o | open |
 | **DL-012** | — | Notifications : règles par application, actions, groupement | manque | OBSERVÉ | ABSENT | 8p | open |
 | **DL-013** | — | Formes de cache de la v2 | manque | OBSERVÉ | ABSENT | 8q | open |
@@ -167,9 +167,9 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-010 — AppStack : recherche, catégories, modes de la v2
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8n. **Issue :** #54.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** done (8n). **Tranche :** 8n. **Issue :** #54.
 
-**Versions :** v2 OBSERVÉ · v3 ABSENT.
+**Versions :** v2 OBSERVÉ · v3 QUALIFIÉ (8n).
 
 **Reproduction.** Comparer les deux AppStack : la v2 cherche, filtre par catégorie et propose des modes ; la v3 liste les applications absentes avec deux boutons d'armement.
 
@@ -178,6 +178,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 **Références.** `v2:src/ui/04-panels.js:21` · `v2:src/ui/04-panels.js:23` · `v3:src/render/view.js:441`.
 
 **Critère d'acceptation.** Recherche au clavier, catégories et modes dans l'AppStack ; les noms et les cibles suivent ; la QA couvre l'ouverture, la recherche et l'armement depuis un résultat.
+
+**Implémentation 8n (2026-12-10, QUALIFIÉE).** La parité est écrite avant le code (`ROADMAP.md`, N1–N12). `v3:src/appstack/search.js` porte du shell les modes `@`, le score flou et les sections ; `v3:src/render/view.js:536` dessine tout le catalogue en cartes, avec le rail des quatre couleurs de la v2, la marque « armée » (« ouverte » par réglage, `Q-13`) et les actions de carte ; `main.js` (`stackKey`, `startStackDrag`, `launchFromStack`) porte les gestes et le clavier. La QA « tranche 8n » couvre chaque invariant ; la section 7g est réécrite sur le nouveau modèle. **Écart consigné :** le désarmement par glisser dans l'AppStack (v2) est empêché par `Q-02` A ; il reste dans les actions et la fiche.
 
 ### DL-011 — Contrôles : macros, commandes et recherche de la v2
 

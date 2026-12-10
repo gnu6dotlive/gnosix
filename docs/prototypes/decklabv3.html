@@ -150,13 +150,41 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .appstack .ashead h2{margin:0 0 0 10px;font:600 var(--t-l) var(--sans)}
 .appstack .sx{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);cursor:pointer}
 .appstack .sx .ti{width:18px;height:18px}
-.appstack .aslist{display:flex;flex-direction:column;gap:2px;min-height:0}
-.appstack .asrow{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px}
-.appstack .asi{width:28px;height:28px;border-radius:var(--r-app-icon);background:var(--app);color:var(--card-ink);display:grid;place-items:center;flex:none}
-.appstack .asi .ti{width:18px;height:18px}
-.appstack .asn{flex:1;white-space:nowrap}
-.appstack .asb{display:flex;gap:4px;flex:none}
-.appstack .asb button{min-height:32px;padding:0 8px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:500 var(--t-s) var(--sans);cursor:pointer;white-space:nowrap}
+.appstack div[hidden]{display:none}
+.appstack .asfield{display:flex;align-items:center;gap:8px;height:40px;padding:0 10px;border-radius:var(--r-control);background:var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge);flex:none}
+.appstack .asfield:focus-within{box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 2px var(--primary)}
+.appstack .asmag .ti{width:18px;height:18px;color:var(--ink-2)}
+.appstack .asfield input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:var(--t-m) var(--sans);outline:none}
+.appstack .asfield input::placeholder{color:var(--ink-2)}
+.appstack .asfield kbd{font:500 var(--t-xs) var(--sans);color:var(--ink-2);white-space:nowrap}
+.appstack .asprop{display:flex;flex-direction:column;gap:2px;flex:none}
+.appstack .asprop button{display:flex;justify-content:space-between;gap:16px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-s) var(--sans);cursor:pointer;text-align:left}
+.appstack .asprop kbd{font:500 var(--t-xs) var(--sans);color:var(--ink-2)}
+.appstack .asact{display:flex;align-items:center;gap:4px;flex:none;padding:4px;border-radius:var(--r-control);background:var(--surface-2)}
+.appstack .asact .aname{padding:0 8px;font:600 var(--t-s) var(--sans);white-space:nowrap}
+.appstack .asact button{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:var(--well);color:var(--ink);font:500 var(--t-s) var(--sans);cursor:pointer;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--well-edge)}
+.appstack .asact button .ti{width:16px;height:16px}
+.appstack .asbody{display:flex;gap:10px;min-height:0;flex:1}
+.appstack .asrail{display:flex;flex-direction:column;gap:2px;flex:none}
+.appstack .asrail button{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-s) var(--sans);cursor:pointer;white-space:nowrap;text-align:left}
+.appstack .asrail button[aria-selected=true]{background:var(--well);color:var(--primary);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
+.appstack .asrail button.empty{color:var(--ink-2)}
+.appstack .asrail .suit{width:14px;text-align:center}
+.appstack .asrail .cl{flex:1}
+.appstack .asrail .cn{font:600 var(--t-xs) var(--sans);font-variant-numeric:tabular-nums}
+.appstack .asgrid{display:flex;flex-direction:column;gap:6px;min-width:0}
+.appstack .assec h3{margin:0 0 4px 4px;font:600 var(--t-xs) var(--sans);color:var(--ink-2);letter-spacing:.04em}
+.appstack .astiles{display:grid;grid-template-columns:repeat(var(--cols),76px);gap:6px}
+.appstack .astile{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);cursor:pointer;font:var(--t-xs) var(--sans)}
+.appstack .astile .face{width:48px;height:67px;display:grid;place-items:center;border:1px solid var(--edge-warm);border-radius:var(--r-card);background:var(--ivory);box-shadow:var(--shadow-card)}
+.appstack .astile .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
+.appstack .astile .pip .ti{width:70%;height:70%}
+.appstack .astile .an{max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appstack .astile .marks{position:absolute;top:2px;right:6px;display:flex;gap:2px}
+.appstack .astile .mk{width:18px;height:18px;display:grid;place-items:center;border-radius:var(--r-dot);background:var(--primary);color:var(--on-primary)}
+.appstack .astile .mk.open{background:var(--surface-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)}
+.appstack .astile .mk .ti{width:12px;height:12px}
+.appstack .astile.menu{background:var(--surface-2)}
 
 .appstack .note{margin:0;padding:0 10px 8px;font:var(--t-s) var(--sans);color:var(--ink-2)}
 .panel .contracts code,.panel .mono{font:var(--t-s) ui-monospace,monospace}
@@ -225,7 +253,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .nv:hover,.panel .sx:hover{background:var(--surface-2)}
 
 /* Q-08: controls are cuts, ridges and grains in one material. */
-.bar .module:hover,.envelope .eb:hover,.panel .nv:hover,.panel .sx:hover,.sheet .mi:hover,.appstack .asb button:hover,.panel .chord:hover{background:transparent;box-shadow:inset 0 -1px 0 var(--edge-light)}
+.bar .module:hover,.envelope .eb:hover,.panel .nv:hover,.panel .sx:hover,.sheet .mi:hover,.appstack .asprop button:hover,.appstack .asrail button:hover,.appstack .astile:hover,.appstack .sx:hover,.panel .chord:hover{background:transparent;box-shadow:inset 0 -1px 0 var(--edge-light)}
 .bar .module[aria-pressed=true],.envelope .eb[aria-pressed=true],.panel .nv[aria-current=page],.win .gtab[aria-selected=true]{background:var(--well);color:var(--ink);box-shadow:inset 2px 0 0 var(--primary),inset 0 1px 0 var(--line-light)}
 .win .gtab[aria-selected=true]{box-shadow:inset 0 -2px 0 var(--primary),inset 0 1px 0 var(--line-light)}
 .panel .seg{gap:0;padding:3px;background:var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
@@ -236,10 +264,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .ssw[aria-checked=true] i,.envelope .sw[aria-checked=true] i{background:var(--well)}
 .panel .ssw[aria-checked=true] i::after,.envelope .sw[aria-checked=true] i::after{background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -1px 0 var(--primary-deep)}
 .panel .btn{min-height:32px;border-radius:var(--r-control);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep);font-weight:600}
-.panel .btn.alt,.panel .addrule select,.appstack .asb button{background:var(--well);color:var(--ink);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
-.panel .btn:hover,.panel .addrule select:hover,.appstack .asb button:hover{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
-.panel .btn.alt:hover,.panel .addrule select:hover,.appstack .asb button:hover{background:var(--well)}
-.panel .btn:active,.panel .addrule select:active,.appstack .asb button:active{box-shadow:inset 0 2px 3px var(--bg)}
+.panel .btn.alt,.panel .addrule select{background:var(--well);color:var(--ink);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
+.panel .btn:hover,.panel .addrule select:hover,.appstack .asact button:hover{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
+.panel .btn.alt:hover,.panel .addrule select:hover,.appstack .asact button:hover{background:var(--well)}
+.panel .btn:active,.panel .addrule select:active,.appstack .asact button:active{box-shadow:inset 0 2px 3px var(--bg)}
 .panel .lab,.panel .st,.bar .badge{border-radius:var(--r-badge);box-shadow:inset 0 0 0 1px var(--well-edge)}
 .panel .lab{background:var(--well);color:var(--ink-2)}
 .panel .st-conflict,.panel .st-missing{background:var(--alert-well);color:var(--alert)}
@@ -258,7 +286,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .rng input::-moz-range-thumb{width:12px;height:16px;border:0;border-radius:var(--r-badge);background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
 .panel .setpage[data-voice=instrument] .rng input::-webkit-slider-runnable-track,.panel .setpage[data-voice=instrument] .rng input::-moz-range-track{background:repeating-linear-gradient(90deg,var(--edge-light) 0 1px,transparent 1px 10px),var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
 .panel [aria-disabled=true],.panel input:disabled{opacity:.48;filter:saturate(.45)}
-#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asb button:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
+#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asact button:focus-visible,.appstack .asprop button:focus-visible,.appstack .asrail button:focus-visible,.appstack .astile:focus-visible,.appstack .sx:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible{outline:none}
 .panel .seg [role=radio]:focus-visible{box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible::-webkit-slider-thumb,.panel .rng input:focus-visible::-moz-range-thumb{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep),0 0 0 2px var(--primary)}
@@ -273,7 +301,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <div id="notice" role="status" aria-live="polite"></div>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -2300,7 +2328,20 @@ const EN = {
   'Entre les groupes': 'Between the groups', 'Un espace': 'A space', 'Un sillon': 'A groove',
   'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.': 'Between the hand, the module cards and the cache: a space, or a groove in the matter. Never a line.',
   'la région et la disposition du clavier.': 'the region and the keyboard layout.',
-  'les applications par défaut et les réglages de l’AppStack.': 'the default applications and the AppStack settings.',
+  'les applications par défaut.': 'the default applications.',
+  // the AppStack (8n)
+  'Rechercher une application': 'Search for an application', 'Modes de recherche': 'Search modes',
+  'Catégories': 'Categories', 'Aucun mode ne correspond.': 'No mode matches.',
+  'Ce mode n’existe pas : rien n’est cherché.': 'This mode does not exist: nothing is searched.',
+  'Aucun résultat.': 'No results.', 'Armée dans la main': 'Armed in the hand', 'Ouverte': 'Open', 'ouverte': 'open',
+  'Fréquentes': 'Frequent', 'Internet': 'Internet', 'Développement': 'Development', 'Multimédia': 'Multimedia',
+  'Nom générique': 'Generic name', 'Nom': 'Name', 'Catégorie': 'Category', 'Mots-clés': 'Keywords',
+  'Commande': 'Command', 'Classe de fenêtre': 'Window class', 'Identifiant': 'Identifier', 'Ctrl Espace': 'Ctrl Space',
+  'Fermer après un lancement': 'Close after a launch', 'Marquer les applications ouvertes': 'Mark open applications',
+  'La marque « armée » est toujours là ; celle-ci s’y ajoute. Le Deck ne montre jamais ce qui tourne.': 'The “armed” mark is always there; this one adds to it. The Deck never shows what is running.',
+  'Montrées dans l’AppStack': 'Shown in the AppStack',
+  'Un champ rempli garde le clavier': 'A filled field keeps the keyboard',
+  'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.': 'The cursor does not take it back; a click or Escape frees it.',
   'le bord du Deck, la forme de ses cartes et celle de la cache.': 'the Deck’s edge, the shape of its cards and of the cache.',
   'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.': 'how surfaces coexist; today, a click outside closes them all.',
   'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.': 'The windows already there slide into place before the card touches down; the retile always ends 40 ms before the landing. 0: a jump.',
@@ -2357,6 +2398,24 @@ const APPS = [
   ['notes', 'Notes', TOKENS['app-notes'], () => icon('note')], ['mail', 'Courrier', TOKENS['app-mail'], () => icon('mail')],
   ['calc', 'Calculatrice', TOKENS['app-calc'], () => icon('calculator')], ['appstack', 'Applications', TOKENS['app-appstack'], () => icon('apps')],
 ];
+// The AppStack's catalogue (8n): the apps it offers (not the module apps),
+// each in one of v2's four suits, with the fields the search modes read
+// (the shell's: generic name, keywords, description, command, window class,
+// terminal). Sample data: nothing is read from the machine.
+const CATEGORIES = [['internet', 'Internet', '♦'], ['dev', 'Développement', '♠'], ['media', 'Multimédia', '♥'], ['system', 'Système', '♣']];
+const APP_META = {
+  files: { cat: 'system', generic: 'Gestionnaire de fichiers', keywords: ['dossier', 'explorateur', 'folder'], description: 'Parcourir et ranger les fichiers', exec: 'nautilus', wmclass: 'org.gnome.Nautilus' },
+  terminal: { cat: 'dev', generic: 'Émulateur de terminal', keywords: ['console', 'shell', 'ligne de commande'], description: 'Un shell dans une fenêtre', exec: 'foot', wmclass: 'foot', terminal: true },
+  code: { cat: 'dev', generic: 'Éditeur de code', keywords: ['programmation', 'ide', 'texte'], description: 'Écrire et déboguer du code', exec: 'code', wmclass: 'Code' },
+  browser: { cat: 'internet', generic: 'Navigateur web', keywords: ['web', 'internet', 'firefox'], description: 'Parcourir le web', exec: 'firefox', wmclass: 'firefox' },
+  music: { cat: 'media', generic: 'Lecteur de musique', keywords: ['audio', 'son', 'playlist'], description: 'Écouter sa musique', exec: 'spotify', wmclass: 'Spotify' },
+  chat: { cat: 'internet', generic: 'Messagerie', keywords: ['discussion', 'messages', 'voix'], description: 'Discuter en texte et en voix', exec: 'discord', wmclass: 'discord' },
+  photos: { cat: 'media', generic: 'Visionneuse de photos', keywords: ['images', 'galerie', 'album'], description: 'Voir et trier ses photos', exec: 'shotwell', wmclass: 'Shotwell' },
+  notes: { cat: 'system', generic: 'Prise de notes', keywords: ['texte', 'mémo', 'brouillon'], description: 'Noter vite', exec: 'gnome-text-editor', wmclass: 'org.gnome.TextEditor' },
+  mail: { cat: 'internet', generic: 'Client de courrier', keywords: ['email', 'messages', 'boîte'], description: 'Lire et écrire son courrier', exec: 'thunderbird', wmclass: 'thunderbird' },
+  calc: { cat: 'system', generic: 'Calculatrice', keywords: ['calcul', 'math', 'nombres'], description: 'Calculer', exec: 'gnome-calculator', wmclass: 'org.gnome.Calculator' },
+};
+const catalogApps = () => APPS.filter(([id]) => APP_META[id]).map(([id]) => id);
 const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
 const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
@@ -2413,7 +2472,7 @@ function addOutput(store, out) {
   seedOutput(dispatcher(store), out, common);
   return true;
 }
-return { APPS, appIcon, MODULE_ICONS, MODULE_FACES, appColor, appName, OUTPUT_SPECS, seed, addOutput };
+return { APPS, CATEGORIES, APP_META, catalogApps, appIcon, MODULE_ICONS, MODULE_FACES, appColor, appName, OUTPUT_SPECS, seed, addOutput };
 })();
 
 /* ===== topology/material.js ===== */
@@ -3179,6 +3238,169 @@ function approach(cur, target, dt, tau, reduced = false) {
 return { approach };
 })();
 
+/* ===== appstack/search.js ===== */
+__m['appstack/search.js'] = (() => {
+// The AppStack's search and layout, pure (tranche 8n).
+//
+// Ported from the shell, not reinvented: the query grammar and the fuzzy
+// score from `gnos-ux-gpui/src/product_application_search.rs`, the field's
+// intent and the `@` proposal from `deck/stack_modes.rs` (operator decision
+// 2026-11-12: the modes are hidden and proposed on `@`), the sections from
+// `deck/stack_content.rs` (the frequent row, then A–Z under grouped letter
+// headings; while searching, no heading and no empty column). The lab's
+// categories are v2's four suits (`v2:src/catalog.js:4`).
+
+// The modes, in the shell's order (U02): letter, key, label (French; the
+// English comes from the i18n catalogue), the catalogue field it reads.
+const MODES = [
+  ['n', 'name', 'Nom', null],
+  ['c', 'categories', 'Catégorie', 'catLabel'],
+  ['k', 'keywords', 'Mots-clés', 'keywords'],
+  ['d', 'description', 'Description', 'description'],
+  ['e', 'exec', 'Commande', 'exec'],
+  ['t', 'terminal', 'Terminal', null],
+  ['w', 'class', 'Classe de fenêtre', 'wmclass'],
+  ['g', 'generic', 'Nom générique', 'generic'],
+  ['i', 'id', 'Identifiant', 'id'],
+];
+const modeOf = letter => MODES.find(m => m[0] === letter) || null;
+const prefixOf = letter => (letter === 'n' ? '' : `@${letter} `);
+
+// The query: a recognised `@x ` prefix selects a mode, else the name.
+function parseQuery(input) {
+  const normalized = String(input).split(/\s+/).filter(Boolean).join(' ');
+  for (const [letter] of MODES) {
+    const prefix = `@${letter} `;
+    if (normalized === prefix.trimEnd()) return { mode: letter, text: '' };
+    if (normalized.startsWith(prefix)) return { mode: letter, text: normalized.slice(prefix.length) };
+  }
+  return { mode: 'n', text: normalized };
+}
+
+// What the field holds: browsing (empty), proposing (`@` and a token, no
+// space yet), a search, or an unknown mode (which searches nothing: no guess).
+function fieldIntent(text) {
+  const t = String(text).trimStart();
+  if (!t.trim()) return { kind: 'browse' };
+  if (t.startsWith('@')) {
+    const after = t.slice(1), sp = after.indexOf(' ');
+    if (sp < 0) return { kind: 'proposing', token: after };
+    const token = after.slice(0, sp);
+    return token.length === 1 && modeOf(token) ? { kind: 'search', query: parseQuery(text) } : { kind: 'unknown' };
+  }
+  return { kind: 'search', query: parseQuery(text) };
+}
+
+// The modes proposed for a token: the one its letter names first, then those
+// whose label begins with it (`label` gives the shown, translated label).
+function propose(token, label = m => m[2]) {
+  const tk = String(token).toLowerCase();
+  if (!tk) return MODES.map(m => m[0]);
+  const out = [];
+  if (tk.length === 1 && modeOf(tk)) out.push(tk);
+  for (const m of MODES) if (!out.includes(m[0]) && label(m).toLowerCase().startsWith(tk)) out.push(m[0]);
+  return out;
+}
+
+// The field after a mode is chosen: while proposing, the prefix alone; on a
+// query, the query in that mode (its old prefix replaced).
+function withMode(text, letter) {
+  if (fieldIntent(text).kind === 'proposing') return prefixOf(letter);
+  const t = String(text).trimStart(), m = t.match(/^@([a-z]) /);
+  const bare = m && modeOf(m[1]) ? t.slice(3) : t;
+  return prefixOf(letter) + bare;
+}
+
+// The shell's fuzzy score, term by term: exact, prefix, substring, then the
+// letters in order (fewer gaps, earlier, better). null = no match.
+function termScore(candidate, term) {
+  if (candidate === term) return 10000;
+  if (candidate.startsWith(term)) return Math.max(0, 9000 - (candidate.length - term.length));
+  const at = candidate.indexOf(term);
+  if (at >= 0) return Math.max(0, 8000 - at * 10 - (candidate.length - term.length));
+  let cursor = 0, first = -1, last = 0;
+  for (const ch of term) {
+    const found = candidate.indexOf(ch, cursor);
+    if (found < 0) return null;
+    if (first < 0) first = found;
+    last = found; cursor = found + 1;
+  }
+  const span = last - first + 1, gaps = Math.max(0, span - term.length);
+  return Math.max(0, 5000 - gaps * 10 - first);
+}
+function fuzzyScore(candidate, query) {
+  const c = String(candidate ?? '').toLowerCase(), terms = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+  let total = 0;
+  for (const t of terms) { const s = termScore(c, t); if (s == null) return null; total += s; }
+  return total;
+}
+// A mode's field scores ten times the name, and the name still counts.
+function specialized(values, name, text) {
+  const primary = values.map(v => (v ? fuzzyScore(v, text) : null)).filter(v => v != null);
+  const p = primary.length ? Math.max(...primary) : null, n = fuzzyScore(name, text);
+  if (p != null) return p * 10 + (n ?? 0);
+  return n;
+}
+function searchScore(app, query) {
+  if (query.mode === 't' && !app.terminal) return null;
+  if (!query.text) return 0;
+  if (query.mode === 'n' || query.mode === 't') return fuzzyScore(app.name, query.text);
+  const field = modeOf(query.mode)[3], v = app[field];
+  return specialized(Array.isArray(v) ? v : [v], app.name, query.text);
+}
+
+const byName = (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.id.localeCompare(b.id);
+const initial = name => { const c = String(name).normalize('NFD').replace(/\p{M}/gu, '')[0]?.toUpperCase() || '#'; return /[A-Z]/.test(c) ? c : '#'; };
+
+// What the AppStack holds. catalog: [{ id, name, cat, … }] in display
+// language; opts: { text, cat ('all' or a category), hidden: Set, frequency:
+// { id: launches }, cols, cats: the category order }.
+// Returns the intent, the proposals, the rail (with counts while searching),
+// the sections ({ heading, ids }) and the flat order of the tiles (the cursor's).
+function stackContent(catalog, opts) {
+  const { text = '', cat = 'all', hidden = new Set(), frequency = {}, cols = 6, cats = [] } = opts;
+  const apps = catalog.filter(a => !hidden.has(a.id));
+  const intent = fieldIntent(text);
+  const query = intent.kind === 'search' ? intent.query : intent.kind === 'unknown' ? null : parseQuery('');
+  const searching = intent.kind === 'search';
+  const scored = query ? apps.map(a => [a, searchScore(a, query)]).filter(([, s]) => s != null) : [];
+  const inCat = c => c === 'all' ? () => true : a => a.cat === c;
+  // the rail: All, then the categories that hold an application (a category
+  // the catalogue has none of is not offered); counts only while searching
+  const present = cats.filter(c => apps.some(a => a.cat === c));
+  const rail = ['all', ...present].map(c => {
+    const count = scored.filter(([a]) => inCat(c)(a)).length;
+    return { cat: c, count: searching || intent.kind === 'unknown' ? count : null, empty: (searching || intent.kind === 'unknown') && !count };
+  });
+  const scope = rail.some(r => r.cat === cat) ? cat : 'all';
+  let sections;
+  if (searching || intent.kind === 'unknown') {
+    const hits = scored.filter(([a]) => inCat(scope)(a)).sort(([a, x], [b, y]) => y - x || byName(a, b)).map(([a]) => a.id);
+    sections = [{ heading: null, ids: hits }];
+  } else {
+    sections = [];
+    const list = apps.filter(inCat(scope)).sort(byName);
+    if (scope === 'all') {
+      const freq = list.filter(a => frequency[a.id] > 0).sort((a, b) => frequency[b.id] - frequency[a.id] || byName(a, b)).slice(0, cols);
+      if (freq.length) sections.push({ heading: 'Fréquentes', ids: freq.map(a => a.id), frequent: true });
+    }
+    // consecutive letters share a heading until they fill a row
+    const groups = [];
+    for (const a of list) {
+      const k = initial(a.name), g = groups[groups.length - 1];
+      if (g && g.last !== k && g.ids.length < cols && g.ids.length + list.filter(x => initial(x.name) === k).length <= cols) { g.last = k; g.ids.push(a.id); }
+      else if (g && g.last === k) g.ids.push(a.id);
+      else groups.push({ first: k, last: k, ids: [a.id] });
+    }
+    for (const g of groups) sections.push({ heading: g.first === g.last ? g.first : `${g.first}–${g.last}`, ids: g.ids });
+  }
+  const order = sections.flatMap(s => s.ids);
+  const proposals = intent.kind === 'proposing' ? propose(intent.token, opts.label) : [];
+  return { intent: intent.kind, query, searching, rail, scope, sections, order, proposals };
+}
+return { MODES, prefixOf, parseQuery, fieldIntent, propose, withMode, fuzzyScore, searchScore, initial, stackContent };
+})();
+
 /* ===== render/flights.js ===== */
 __m['render/flights.js'] = (() => {
 // The flight runtime of one output: it plays the contracts of motion/motion.js.
@@ -3725,7 +3947,7 @@ __m['render/settings.js'] = (() => {
 const { moduleEntity } = __m['tx/tx.js'];
 const { icon } = __m['icons.js'];
 const { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } = __m['wm/hyprconf.js'];
-const { APPS, appName } = __m['render/seed.js'];
+const { APPS, appName, catalogApps } = __m['render/seed.js'];
 const { TOKENS } = __m['render/tokens.js'];
 const { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } = __m['controls/controls.js'];
 
@@ -3757,7 +3979,7 @@ const WAITS = {
   updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
-  apps: 'les applications par défaut et les réglages de l’AppStack.',
+  apps: 'les applications par défaut.',
   deck: 'le bord du Deck, la forme de ses cartes et celle de la cache.',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'le maintien, la saisie et le dépôt des cartes.',
@@ -3829,7 +4051,16 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
     body = `<h3 class="grp">Le curseur</h3>`
       + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
       + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
-      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus));
+      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus))
+      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.');
+  } else if (page === 'apps') {
+    const hidden = prefs.hiddenApps || [];
+    body = `<h3 class="grp">AppStack</h3>`
+      + row('Fermer après un lancement', sw('asCloseOnLaunch', prefs.asCloseOnLaunch))
+      + row('Marquer les applications ouvertes', sw('asShowOpen', prefs.asShowOpen), 'La marque « armée » est toujours là ; celle-ci s’y ajoute. Le Deck ne montre jamais ce qui tourne.')
+      + `<h3 class="grp">Montrées dans l’AppStack</h3>`
+      + catalogApps().map(id => row(appName(id), sw(`as-${id}`, !hidden.includes(id), 'hide'))).join('')
+      + building(page);
   } else if (page === 'advanced') {
     body = `<h3 class="grp">La matière</h3>`
       + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')
@@ -3973,7 +4204,10 @@ const { isHorizontal, toRail } = __m['topology/rail.js'];
 const { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } = __m['render/bar.js'];
 const { deckTargets, deckGeometry, cardAt, groupGaps, DECK } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
-const { APPS, appColor, appName, appIcon, MODULE_ICONS, MODULE_FACES } = __m['render/seed.js'];
+const { appColor, appName, appIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } = __m['render/seed.js'];
+const { stackContent, MODES } = __m['appstack/search.js'];
+// the AppStack's columns (the shell's: at most six)
+const STACK_COLS = 6;
 const { createFlights } = __m['render/flights.js'];
 const { resolveContract, retileDuration, retileRect } = __m['motion/motion.js'];
 const { moduleEntity } = __m['tx/tx.js'];
@@ -3988,7 +4222,7 @@ const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouv
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false } = {}) {
+function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}) } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, drawn: {}, retile: null, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -4136,7 +4370,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.setAttribute('aria-labelledby', `${p.id}.name`); n.removeAttribute('aria-label');
       layoutPanel(p, n);
     }
-    // the AppStack: the apps not in this Deck's hand, each with its arm
+    // the AppStack: every app of the catalogue, as cards (8n)
     const appstacks = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'appstack');
     for (const a of appstacks) {
       let n = nodes.get(a.id);
@@ -4163,6 +4397,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       // a panel's page is paint: its size was measured over every page
       // (read from the scene now: the topology's copy predates the change)
       for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
+      // the AppStack's field, rail and grid follow its state (a paint, N12)
+      for (const { id } of T.appstacks) { const a = store.scene.entities[id], n = nodes.get(id); if (a && n) renderAppStack(a, n); }
     }
     const ids = T.cards.map(c => c.id);
     // an open panel holds the hand at rest: the wave would move the panel's
@@ -4479,15 +4715,67 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const layout = { nav: { w: nav0.w, cols: nav0.cols, scroll: nav0.h > h }, page: { w: pw, scroll: pageH > h || pw < pageW } };
     return { type: 'entity.set', id: p.id, patch: { size: { w: nav0.w + gap + pw, h }, layout, fit: layout.nav.scroll || layout.page.scroll ? 'scroll' : nav0.cols > 1 ? 'columns' : 'fit' } };
   }
-  function renderAppStack(a, n) {
-    const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
-    const rows = APPS.filter(([app]) => app !== 'appstack' && app !== 'settings' && !armed.has(app));
-    n.dataset.sig = rows.map(r => r[0]).join(',');
-    n.innerHTML = tr(`<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`
-      + (rows.length
-        ? `<div class="aslist">${rows.map(([app, label, color, ic]) => `<div class="asrow"><span class="asi" style="--app:${color}">${ic()}</span><span class="asn">${label}</span><span class="asb"><button type="button" tabindex="-1" data-entity="${a.id}.arm.${app}" data-arm="${app}">Armer partout</button><button type="button" tabindex="-1" data-entity="${a.id}.armlocal.${app}" data-armlocal="${app}">Armer ici</button></span></div>`).join('')}</div>`
-        : `<p class="note">Toutes les applications sont dans la main.</p>`));
+  // the AppStack (8n, the v2 model and the shell's, ROADMAP N1–N12): the
+  // field, the rail of categories, the `@` proposals, the grid of appcards
+  // and, for one card, its actions. The field is made once (its focus and
+  // its caret survive the typing); the rest follows the state, a paint.
+  function stackOf(a) {
+    const st = a.state || {}, hidden = new Set(prefs.hiddenApps || []);
+    const catalog = catalogApps().map(id => ({ id, name: appName(id), catLabel: tr(CATEGORIES.find(c => c[0] === APP_META[id].cat)[1]), ...APP_META[id], keywords: APP_META[id].keywords.map(tr) }));
+    return stackContent(catalog, { text: st.text || '', cat: st.cat || 'all', hidden, frequency: stackFreq(), cols: STACK_COLS, cats: CATEGORIES.map(c => c[0]), label: m => tr(m[2]) });
   }
+  v.stackOf = id => { const a = store.scene.entities[id]; return a ? stackOf(a) : null; };
+  function renderAppStack(a, n) {
+    if (!n.querySelector('.asfield') || n.dataset.lang !== getLang()) {
+      n.dataset.lang = getLang(); n.dataset.rkey = '';
+      n.innerHTML = tr(`<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`)
+        + `<div class="asfield"><span class="asmag" aria-hidden="true">${icon('search')}</span><input type="search" tabindex="-1" autocomplete="off" spellcheck="false" data-entity="${a.id}.q" aria-label="${tr('Rechercher une application')}" placeholder="${tr('Rechercher une application')}"><kbd>Ctrl Espace</kbd></div>`
+        + `<div class="asprop" role="listbox" aria-label="${tr('Modes de recherche')}"></div><div class="asact" role="group"></div>`
+        + `<div class="asbody"><div class="asrail" role="tablist" aria-orientation="vertical" aria-label="${tr('Catégories')}"></div><div class="asgrid" role="tabpanel"></div></div>`;
+    }
+    const st = a.state || {}, c = stackOf(a), q = n.querySelector('input');
+    if (q.value !== (st.text || '')) q.value = st.text || '';
+    const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
+    const open = new Set(Object.values(wm.windows).map(w => w.app));
+    // nothing it shows has changed: the nodes (and the focus in them) stay
+    const key = JSON.stringify([st, [...armed], prefs.asShowOpen ? [...open] : 0, c.order, c.rail, c.proposals, getLang()]);
+    if (n.dataset.rkey === key) return;
+    n.dataset.rkey = key;
+    // the focus inside is given back to the same item once redrawn
+    const had = n.contains(document.activeElement) && document.activeElement !== q ? document.activeElement.dataset.entity : null;
+    // the proposal of the modes, while `@` and a token are typed
+    n.querySelector('.asprop').innerHTML = c.proposals.map(m => { const mode = MODES.find(x => x[0] === m); return `<button type="button" role="option" tabindex="-1" data-entity="${a.id}.mode.${m}" data-mode="${m}"><span>${tr(mode[2])}</span><kbd>${m === 'n' ? '' : '@' + m}</kbd></button>`; }).join('')
+      + (c.intent === 'proposing' && !c.proposals.length ? `<p class="note">${tr('Aucun mode ne correspond.')}</p>` : '');
+    // while a mode is proposed, the proposals are the content (the shell's)
+    n.querySelector('.asprop').hidden = c.intent !== 'proposing';
+    n.querySelector('.asbody').hidden = c.intent === 'proposing';
+    // the rail: All, then the suits that hold an application; counts while searching
+    n.querySelector('.asrail').innerHTML = c.rail.map(r => { const cat = CATEGORIES.find(x => x[0] === r.cat), label = r.cat === 'all' ? tr('Tout') : tr(cat[1]);
+      return `<button type="button" role="tab" tabindex="-1" data-entity="${a.id}.cat.${r.cat}" data-cat="${r.cat}" aria-selected="${r.cat === c.scope}" class="${r.empty ? 'empty' : ''}"><span class="suit" aria-hidden="true">${cat ? cat[2] : ''}</span><span class="cl">${label}</span>${r.count != null ? `<span class="cn">${r.count}</span>` : ''}</button>`; }).join('');
+    // the grid: sections (the frequent row, the letters) or the results
+    const tile = (id, fq) => { const marks = (armed.has(id) ? `<span class="mk armed" title="${tr('Armée dans la main')}">${icon('cards')}</span>` : '') + (prefs.asShowOpen && open.has(id) ? `<span class="mk open" title="${tr('Ouverte')}">${icon('app-window')}</span>` : '');
+      const name = appName(id), state = [armed.has(id) ? tr('armée') : '', prefs.asShowOpen && open.has(id) ? tr('ouverte') : ''].filter(Boolean).join(', ');
+      return `<button type="button" class="astile${st.menu === id ? ' menu' : ''}" tabindex="-1" data-entity="${a.id}.app.${id}${fq ? '.fq' : ''}" data-app="${id}" aria-label="${name}${state ? ', ' + state : ''}"><span class="face" style="--app:${appColor(id)}"><span class="pip">${appIcon(id)}</span></span><span class="an">${name}</span><span class="marks">${marks}</span></button>`; };
+    const cols = Math.max(1, Math.min(STACK_COLS, c.searching ? c.order.length : STACK_COLS));
+    n.querySelector('.asgrid').innerHTML = c.order.length
+      ? c.sections.filter(sec => sec.ids.length).map(sec => `<div class="assec">${sec.heading ? `<h3>${sec.frequent ? tr(sec.heading) : sec.heading}</h3>` : ''}<div class="astiles" style="--cols:${cols}">${sec.ids.map(id => tile(id, sec.frequent)).join('')}</div></div>`).join('')
+      : `<p class="note">${tr(c.intent === 'unknown' ? 'Ce mode n’existe pas : rien n’est cherché.' : 'Aucun résultat.')}</p>`;
+    // a card's actions (its fiche, in the AppStack: one shape), N3
+    const act = n.querySelector('.asact');
+    act.hidden = !st.menu;
+    if (st.menu) {
+      const id = st.menu, isArmed = armed.has(id), common = Object.values(store.scene.entities).some(e => e.kind === 'card' && e.app === id && e.scope === 'common');
+      const items = [['new', 'Nouvelle fenêtre', () => icon('plus')], ...(isArmed ? [['disarm', common ? 'Désarmer partout' : 'Désarmer', () => icon('archive')]] : [['arm', 'Armer partout', () => icon('cards')], ['armlocal', 'Armer ici', () => icon('map-pin')]])];
+      act.setAttribute('aria-label', appName(id));
+      act.innerHTML = `<span class="aname">${appName(id)}</span>` + items.map(([k, label, ic]) => `<button type="button" tabindex="-1" data-entity="${a.id}.act.${k}" data-act="${k}" data-app="${id}">${ic()}<span>${tr(label)}</span></button>`).join('');
+    }
+    // the shape changes only when the grid does (N12): its signature
+    n.dataset.sig = [c.intent === 'proposing' ? 'p' + c.proposals.length : '', st.menu ? 'm' : '', c.rail.map(r => r.cat + (r.count != null ? '#' : '')).join(','), cols, c.sections.filter(x => x.ids.length).map(x => (x.heading ? 'h' : '') + x.ids.length).join(',')].join('|');
+    n.dataset.state = JSON.stringify(st);
+    if (had) { const back = n.querySelector(`[data-entity="${CSS.escape(had)}"]`); if (back) { back.tabIndex = 0; back.focus(); } }
+  }
+  // redrawn now (a change of state must be focusable at once)
+  v.renderStacks = () => { for (const a of Object.values(store.scene.entities)) if (a.kind === 'appstack' && a.output === outputId && nodes.get(a.id)) renderAppStack(a, nodes.get(a.id)); };
   // a card's sheet holds its actions; the stash's sheet, its folded windows
   function sheetItems(sh) {
     const host = store.scene.entities[sh.attachedTo];
@@ -4505,7 +4793,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
     // the Réglages: close, the nav, then the page's live controls (a disabled one is skipped)
     for (const p of topology().panels) m[p.id] = [...(nodes.get(p.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && n.getAttribute('aria-disabled') !== 'true').map(n => n.dataset.entity);
-    for (const a of topology().appstacks) m[a.id] = [...(nodes.get(a.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
+    // the AppStack: its field first (its keyboard home), then what is shown
+    for (const a of topology().appstacks) { const ns = [...(nodes.get(a.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.closest('[hidden]')); m[a.id] = [...ns.filter(n => n.matches('input')), ...ns.filter(n => !n.matches('input'))].map(n => n.dataset.entity); }
     return m;
   }
   // A launch is about to change the tiling: the windows already there slide
@@ -4753,6 +5042,7 @@ const { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, drift
 const { key: a11yKey, surfaceStack, regions, lightDismiss } = __m['a11y/a11y.js'];
 const { applyTokens, TOKENS } = __m['render/tokens.js'];
 const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
+const { withMode, fieldIntent } = __m['appstack/search.js'];
 const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
 const { DECK } = __m['render/deck-layout.js'];
@@ -4829,6 +5119,10 @@ const prefs = {
   // between the Deck's groups (hand, modules, cache): a named space, or a
   // groove in the matter (Q-10 C); never a drawn line
   deckGroups: 'space',
+  // the AppStack (8n, v2's): a launch closes it; « armée » is the only mark
+  // unless « ouverte » is asked for (Q-13); hidden apps are not listed (N11);
+  // a field with text in it keeps the keyboard from the cursor (fieldHold)
+  asCloseOnLaunch: true, asShowOpen: false, hiddenApps: [], fieldHold: true,
   lang: SAVED_LANG,
 };
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
@@ -4852,7 +5146,7 @@ const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
@@ -4865,6 +5159,8 @@ function applyPrefs() {
   }
   // an open envelope shows what a setting changed (« Ne pas déranger »)
   for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
+  // an open AppStack shows what a setting changed (a mark, a hidden app)
+  for (const v of views) v.renderStacks();
   afterTopology();
   repaintPanels();
 }
@@ -5063,7 +5359,7 @@ document.addEventListener('keydown', ev => {
   if (ev.ctrlKey && ev.code === 'Space' && !ev.repeat) {
     ev.preventDefault();
     const id = toggleAppStack(kbOut);
-    if (id) focusEntity(`${id}.close`);
+    if (id) focusField(id);
     return;
   }
   // the keyboard's context menu (Shift+F10 or the ContextMenu key), as a right click
@@ -5088,6 +5384,7 @@ document.addEventListener('keydown', ev => {
     LAB[bound.action]();
     return;
   }
+  if (stackKey(ev)) return;
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
@@ -5159,7 +5456,7 @@ function onClick(n) {
   // AppStack toggles; a module with a panel opens the envelope on it
   if ((e?.kind === 'deckmodule' || e?.kind === 'module') && (e.module === 'settings' || e.module === 'appstack')) {
     if (e.module === 'settings') openSettings(e.id);
-    else toggleAppStack(e.output);
+    else { const id = toggleAppStack(e.output); if (id) focusField(id); }
     return;
   }
   if (e?.kind === 'deckmodule') {
@@ -5222,6 +5519,10 @@ function pointerFocus(ev) {
   // a surface that has the focus keeps it from the other output (C4)
   const sf = surfaceFocus();
   if (sf && n.out && n.out !== sf) return;
+  // a field with something typed in it keeps the keyboard until a click or
+  // Escape (v2's fieldHold)
+  const ae = document.activeElement;
+  if (prefs.fieldHold && ae?.matches?.('.appstack input') && ae.value) return;
   if (focusBy === 'kb' && pin) {
     if (Math.hypot(ev.clientX - pin.x, ev.clientY - pin.y) < prefs.retakePx) return;
     if (!prefs.mouseRefocus) {
@@ -5310,6 +5611,10 @@ document.getElementById('holder').addEventListener('pointerdown', ev => {
   // a module (the Bar's or the Deck's) moves straight away, without the ring
   const mn = ev.target.closest('.deck .card[data-kind=deckmodule], .bar .module');
   if (mn) { startModuleDrag(mn, ev); return; }
+  // an AppStack tile: pressed, it launches; moved or held, it is carried
+  // (the AppStack has no order of its own: a move grabs at once)
+  const tile = ev.target.closest('.appstack .astile');
+  if (tile) { startStackDrag(tile, ev); return; }
   const n = ev.target.closest('.deck .card');
   if (!n || n.dataset.kind !== 'card') return;
   const e = store.scene.entities[n.dataset.entity], v = e && viewOf(e.output), T = v?.topology();
@@ -5371,6 +5676,9 @@ addEventListener('pointermove', ev => {
   }
   drag.g = step(drag.g, { type: 'move', x: ev.clientX, y: ev.clientY, t: performance.now(), outside });
   if (drag.g.phase === 'grabbed') lift();
+  // a card carried out of the AppStack: it stays open while the card is
+  // inside it, and closes when the card leaves (v2)
+  if (drag.stack && drag.clone && store.scene.entities[drag.stack] && !inStack(drag.stack, ev.clientX, ev.clientY)) apply([{ type: 'entity.remove', id: drag.stack }]);
   if (drag.g.phase === 'grabbed' || drag.g.phase === 'reorder') {
     drag.target = targetAt(ev.clientX, ev.clientY);
     if (drag.g.phase === 'grabbed') {
@@ -5412,6 +5720,7 @@ function finishDrag(ev, cancelled) {
   if (g.result?.kind === 'cancel') return;
   const t = d.target;
   if (!t) return;
+  if (d.app) { dropStackCard(d, t, rect, ev); return; }
   if (t.kind === 'deck' && t.group === 'hand') {
     let e = store.scene.entities[d.id];
     if (!e) return;
@@ -5499,19 +5808,25 @@ const modIndex = e => Object.values(store.scene.entities).filter(x => x.kind ===
 // workspace, and flies there from where the hand let it go
 function launchAt(d, t, r) {
   const e = store.scene.entities[d.id];
+  if (e) launchApp(e.app, d.node, t, r, 'deck.hand.card');
+}
+// an app launched from a card (the hand's or the AppStack's) at rect r
+function launchApp(app, node, t, r, from) {
   const v = viewOf(t.output), T = v?.topology();
-  if (!e || !T) return;
+  if (!T) return null;
   const vr = v.root.getBoundingClientRect(), k = vr.width / T.w;
   const src = { x: (r.left - vr.left) / k, y: (r.top - vr.top) / k, w: r.width / k, h: r.height / k, rot: 0 };
-  v.startRetile('deck.hand.card');
-  const id = openWindow(wm, e.app, { ws: t.ws });
+  v.startRetile(from);
+  const id = openWindow(wm, app, { ws: t.ws });
   focusWindow(wm, id);
-  const face = [`<div class="card fc" style="--app:${d.node.style.getPropertyValue('--app')}">${d.node.innerHTML}</div>`, 48, 67];
-  v.flights.play(id, 'deck.hand.card', 'desktop.window', {
+  const face = [`<div class="card fc" style="--app:${node.style.getPropertyValue('--app')}">${node.innerHTML}</div>`, 48, 67];
+  v.flights.play(id, from, 'desktop.window', {
     source: src, target: () => v.winRect(id),
     faces: [face, faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
     hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
   });
+  saveLayout();
+  return id;
 }
 
 // ---- groups: one slot, its members as tabs ----
@@ -5820,25 +6135,220 @@ function centreAct(envId, what, id) {
   focusEntity(back);
 }
 
-// ---- the AppStack: the apps not in this Deck's hand ----
+// ---- the AppStack (8n): every app of the catalogue, as cards ----
+// Its state (the field's text, the category, the card whose actions show) is
+// a paint: typing never changes the topology; the view measures again only
+// when the grid changes shape (N12). The text and the category are kept per
+// output for the next opening (N10, v2's).
+const stackMem = {}, stackFreq = {};
 function toggleAppStack(outId = kbOut) {
   const id = `appstack.${outId}`, open = store.scene.entities[id];
   if (open) { apply([{ type: 'entity.remove', id }]); return false; }
   const deck = Object.values(store.scene.entities).find(e => e.kind === 'deck' && e.output === outId);
   if (!deck) return false;
-  apply([{ type: 'entity.add', entity: { id, kind: 'appstack', output: outId, attachedTo: deck.id, openedAt: store.revision, label: 'Applications' } }]);
+  const opener = moduleEntity(store.scene, outId, 'appstack')?.id;
+  apply([{ type: 'entity.add', entity: { id, kind: 'appstack', output: outId, attachedTo: deck.id, openedAt: store.revision, label: 'Applications', returnTo: opener, state: { text: '', cat: 'all', menu: null, ...stackMem[outId] } } }]);
   return id;
+}
+// the field is the AppStack's keyboard home: opened, it takes the keyboard
+function focusField(id) {
+  viewOf(store.scene.entities[id]?.output)?.renderStacks();
+  focusEntity(`${id}.q`);
+  const q = document.querySelector(`#holder [data-entity="${CSS.escape(id + '.q')}"]`);
+  if (q) q.setSelectionRange(q.value.length, q.value.length);
+}
+function stackState(id, patch) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  const st = { text: '', cat: 'all', menu: null, ...a.state, ...patch };
+  store.dispatch({ type: 'entity.set', id, patch: { state: st } });
+  stackMem[a.output] = { text: st.text, cat: st.cat };
+  viewOf(a.output)?.renderStacks();
+  // measured again only if the grid changed shape (the view compares)
+  afterTopology();
+}
+function closeStack(id) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  apply([{ type: 'entity.remove', id }]);
+  if (a.returnTo && store.scene.entities[a.returnTo]) focusEntity(a.returnTo);
+}
+// a tile launches its app on the output's workspace, flying from the tile;
+// the AppStack closes unless the setting keeps it (N1)
+function launchFromStack(id, app, tileNode) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  const face = tileNode?.querySelector('.face'), r = face?.getBoundingClientRect();
+  stackFreq[app] = (stackFreq[app] || 0) + 1;
+  const t = { output: a.output, ws: store.scene.outputs[a.output].ws.active };
+  if (face && r?.width) launchApp(app, face, t, r, 'appstack.card');
+  else { focusWindow(wm, openWindow(wm, app, { ws: t.ws })); saveLayout(); }
+  if (prefs.asCloseOnLaunch) apply([{ type: 'entity.remove', id }]);
+  else viewOf(a.output)?.renderStacks();
+}
+function armFromStack(a, app, scope, at = null) {
+  apply([{ type: 'hand.arm', app, label: appName(app), scope, output: a.output }]);
+  if (at != null) {
+    const c = Object.values(store.scene.entities).find(x => x.kind === 'card' && x.output === a.output && x.app === app);
+    if (c) apply([{ type: 'hand.place', id: c.id, to: a.output, deck: `deck.${a.output}`, at }]);
+  }
+  notify({ app, title: frName(app), body: scope === 'common' ? 'Armée partout' : 'Armée sur cet écran' });
 }
 function appstackAct(id, n) {
   const a = store.scene.entities[id];
   if (!a) return;
-  if (n.dataset.close !== undefined) { apply([{ type: 'entity.remove', id }]); return; }
-  const app = n.dataset.arm || n.dataset.armlocal;
-  if (!app) return;
-  apply([{ type: 'hand.arm', app, label: appName(app), scope: n.dataset.arm ? 'common' : 'local', output: a.output }]);
-  notify({ app, title: frName(app), body: n.dataset.arm ? 'Armée partout' : 'Armée sur cet écran' });
-  // the row left the list: the stack keeps a focusable control
-  focusEntity(`${id}.close`);
+  const st = a.state || {}, ds = n.dataset;
+  if (ds.close !== undefined) { closeStack(id); return; }
+  if (ds.cat) { stackState(id, { cat: ds.cat, menu: null }); focusEntity(n.dataset.entity); return; }
+  if (ds.mode) { stackState(id, { text: withMode(st.text || '', ds.mode), menu: null }); focusField(id); return; }
+  if (ds.act) {
+    const app = ds.app;
+    if (ds.act === 'new') { launchFromStack(id, app, document.querySelector(`#holder [data-entity="${CSS.escape(`${id}.app.${app}`)}"]`)); return; }
+    if (ds.act === 'arm' || ds.act === 'armlocal') armFromStack(a, app, ds.act === 'arm' ? 'common' : 'local');
+    if (ds.act === 'disarm') {
+      const c = Object.values(store.scene.entities).find(x => x.kind === 'card' && x.output === a.output && x.app === app);
+      if (c) { apply([{ type: 'hand.disarm', id: c.id }]); notify({ app, title: frName(app), body: c.scope === 'common' ? 'Désarmée partout' : 'Désarmée sur cet écran' }); }
+    }
+    // the actions change with the state: the keyboard goes to the first one
+    viewOf(a.output)?.renderStacks();
+    focusEntity(`${id}.act.new`);
+    return;
+  }
+  if (ds.app) launchFromStack(id, ds.app, n);
+}
+// the field: each keystroke is a paint (the actions of a card close)
+document.getElementById('holder').addEventListener('input', ev => {
+  const q = ev.target.closest?.('.appstack input');
+  if (!q) return;
+  stackState(q.closest('.appstack').dataset.entity, { text: q.value, menu: null });
+});
+// right click on a tile: its actions (N3)
+document.getElementById('holder').addEventListener('contextmenu', ev => {
+  const tile = ev.target.closest('.appstack .astile');
+  if (!tile || drag) return;
+  ev.preventDefault();
+  const id = tile.closest('.appstack').dataset.entity;
+  stackState(id, { menu: store.scene.entities[id]?.state?.menu === tile.dataset.app ? null : tile.dataset.app });
+});
+// The AppStack's keyboard (N2, N3, N10): the field, the `@` proposals, the
+// rail, the grid and a card's actions, a closed Tab loop; arrows move in two
+// dimensions in the grid; Enter in the field launches the first result;
+// Escape drops the `@` token, then a card's actions, then closes. A letter
+// typed outside the field goes into it (v2's).
+const STACK_ZONES = ['field', 'prop', 'rail', 'grid', 'act', 'head'];
+function stackKey(ev) {
+  const ae = document.activeElement, node = ae?.closest?.('.appstack');
+  if (!node) return false;
+  const id = node.dataset.entity, a = store.scene.entities[id];
+  if (!a) return false;
+  const st = a.state || {}, k = ev.key;
+  const zoneOf = el => el.matches('input') ? 'field' : el.closest('.asprop') ? 'prop' : el.closest('.asrail') ? 'rail' : el.closest('.asgrid') ? 'grid' : el.closest('.asact') ? 'act' : 'head';
+  const zone = zoneOf(ae);
+  const all = sel => [...node.querySelectorAll(sel)].filter(n => !n.closest('[hidden]'));
+  const members = z => ({ field: all('input'), prop: all('.asprop [data-mode]'), rail: all('.asrail [data-cat]'), grid: all('.astile'), act: all('.asact [data-act]'), head: all('[data-close]') })[z];
+  const kbTook = () => { focusBy = 'kb'; pin = lastPointer ? { ...lastPointer } : null; };
+  const go = n => { if (n) { focusEntity(n.dataset.entity); if (n.matches('input')) n.setSelectionRange(n.value.length, n.value.length); kbTook(); } ev.preventDefault(); return true; };
+  // the entry of a zone: the selected category, the tile whose actions show
+  const entry = z => z === 'rail' ? members(z).find(n => n.getAttribute('aria-selected') === 'true') || members(z)[0]
+    : z === 'grid' ? members(z).find(n => n.dataset.app === st.menu) || members(z)[0] : members(z)[0];
+  if ((k === 'ContextMenu' || (ev.shiftKey && k === 'F10')) && zone === 'grid') {
+    ev.preventDefault();
+    stackState(id, { menu: ae.dataset.app });
+    return go(members('act')[0]);
+  }
+  if (k === 'Escape') {
+    if (zone === 'act' || st.menu) { const app = st.menu; stackState(id, { menu: null }); return go(members('grid').find(n => n.dataset.app === app) || members('field')[0]); }
+    const t = String(st.text || '').trimStart();
+    if (t.startsWith('@')) {
+      const intent = fieldIntent(t);
+      stackState(id, { text: intent.kind === 'proposing' ? '' : t.replace(/^@\S*\s?/, '') });
+      return go(members('field')[0]);
+    }
+    ev.preventDefault();
+    closeStack(id);
+    return true;
+  }
+  if (k === 'Tab') {
+    const zones = STACK_ZONES.filter(z => members(z).length), i = zones.indexOf(zone);
+    const next = zones[(i + (ev.shiftKey ? -1 : 1) + zones.length) % zones.length];
+    return go(entry(next));
+  }
+  if (zone === 'field') {
+    const c = viewOf(a.output).stackOf(id);
+    if (k === 'Enter') {
+      ev.preventDefault();
+      if (c.intent === 'proposing') { if (c.proposals[0]) { stackState(id, { text: withMode(st.text || '', c.proposals[0]) }); go(members('field')[0]); } return true; }
+      if (c.order[0]) launchFromStack(id, c.order[0], members('grid')[0]);
+      return true;
+    }
+    if (k === 'ArrowDown') return go(c.intent === 'proposing' ? members('prop')[0] : entry('grid'));
+    return false;                         // the field keeps its own keys
+  }
+  // a printable key, elsewhere in the AppStack: into the field
+  if (k.length === 1 && !ev.ctrlKey && !ev.altKey && !ev.metaKey && k !== ' ') { const q = members('field')[0]; if (q) { focusEntity(q.dataset.entity); q.setSelectionRange(q.value.length, q.value.length); } return true; }
+  const list = members(zone), i = list.indexOf(ae);
+  if (zone === 'grid' && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) {
+    const near = nearest(ae, list, k);
+    if (near) return go(near);
+    if (k === 'ArrowLeft') return go(entry('rail'));
+    if (k === 'ArrowUp') return go(members('field')[0]);
+    ev.preventDefault();
+    return true;
+  }
+  if (zone === 'rail' && (k === 'ArrowUp' || k === 'ArrowDown' || k === 'Home' || k === 'End')) {
+    const j = k === 'Home' ? 0 : k === 'End' ? list.length - 1 : Math.max(0, Math.min(list.length - 1, i + (k === 'ArrowDown' ? 1 : -1)));
+    // a tab selects as it takes the focus (automatic activation)
+    stackState(id, { cat: list[j].dataset.cat, menu: null });
+    return go(members('rail')[j]);
+  }
+  if (zone === 'rail' && k === 'ArrowRight') return go(entry('grid'));
+  if (zone === 'prop' && (k === 'ArrowUp' || k === 'ArrowDown')) return go(k === 'ArrowUp' && i === 0 ? members('field')[0] : list[Math.max(0, Math.min(list.length - 1, i + (k === 'ArrowDown' ? 1 : -1)))]);
+  if (zone === 'act' && (k === 'ArrowLeft' || k === 'ArrowRight')) return go(list[(i + (k === 'ArrowRight' ? 1 : -1) + list.length) % list.length]);
+  if ((zone === 'grid' || zone === 'act' || zone === 'prop') && (k === 'Home' || k === 'End')) return go(k === 'Home' ? list[0] : list.at(-1));
+  if (KEYS.has(k)) { ev.preventDefault(); return true; }
+  return false;
+}
+// the tile nearest in a direction: on its row or column first, then by distance
+function nearest(from, list, k) {
+  const c = r => [r.left + r.width / 2, r.top + r.height / 2], [x0, y0] = c(from.getBoundingClientRect());
+  const [dx, dy] = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[k];
+  let best = null, bs = Infinity;
+  for (const n of list) {
+    if (n === from) continue;
+    const [x, y] = c(n.getBoundingClientRect()), along = (x - x0) * dx + (y - y0) * dy, across = Math.abs((x - x0) * dy + (y - y0) * dx);
+    if (along < 4) continue;
+    const s = along + across * 3;
+    if (s < bs) { bs = s; best = n; }
+  }
+  return best;
+}
+// a tile carried (N4): into the hand it arms there, on the desktop it
+// launches; let go inside the AppStack it stays where it was
+function inStack(id, x, y) {
+  const n = document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`), r = n?.getBoundingClientRect();
+  return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+function startStackDrag(tile, ev) {
+  const as = tile.closest('.appstack'), a = store.scene.entities[as.dataset.entity], face = tile.querySelector('.face');
+  if (!a || !face) return;
+  const r = face.getBoundingClientRect();
+  drag = { id: null, app: tile.dataset.app, stack: a.id, home: a.output, node: face, r, off: [ev.clientX - r.left, ev.clientY - r.top], clone: null, target: null,
+    g: press({ pile: 'appstack' }, ev.clientX, ev.clientY, performance.now()) };
+  drag.timer = setTimeout(() => {
+    if (!drag || drag.g.phase !== 'pressed') return;
+    drag.g = step(drag.g, { type: 'tick', t: performance.now() });
+    if (drag.g.phase === 'grabbed') lift();
+  }, DRAG.holdMs + 10);
+}
+function dropStackCard(d, t, rect, ev) {
+  const a = store.scene.entities[d.stack];
+  if (a && ev && inStack(a.id, ev.clientX, ev.clientY)) return;
+  if (t.kind === 'deck' && t.group === 'hand') armFromStack({ output: t.output }, d.app, 'common', t.index);
+  else if (t.kind === 'desktop') {
+    stackFreq[d.app] = (stackFreq[d.app] || 0) + 1;
+    launchApp(d.app, d.node, t, rect, 'appstack.card');
+    if (a && prefs.asCloseOnLaunch) apply([{ type: 'entity.remove', id: a.id }]);
+  }
 }
 
 // ---- the Réglages: a panel out of the Deck (DECK-PANEL-01) ----
@@ -5890,6 +6400,8 @@ function setting(p, ds, val, repaint = true) {
   if (ds.pref === 'lang') { applyLang(val); return; }
   if (ds.outputs) { setOutput(ds.outputs, val === true || val === 'true'); return; }
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
+  // an app shown in the AppStack or hidden from it (N11)
+  if (ds.hide) { const app = ds.hide.slice(3), on = val === true || val === 'true'; setPref('hiddenApps', on ? prefs.hiddenApps.filter(x => x !== app) : [...new Set([...prefs.hiddenApps, app])]); return; }
   if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
   else if (ds.state) {
     const [mod, k] = ds.state.split('.'), id = moduleEntity(store.scene, p.output, mod).id, st = { ...store.scene.entities[id].state };
@@ -6033,7 +6545,7 @@ function showWs(n) {
 }
 const DIRS = { l: [-40, 0], r: [40, 0], u: [0, -40], d: [0, 40] };
 const LAB = {
-  'appstack.toggle': () => { const id = toggleAppStack(kbOut); if (id) focusEntity(`${id}.close`); return true; },
+  'appstack.toggle': () => { const id = toggleAppStack(kbOut); if (id) focusField(id); return true; },
   'settings.open': () => {
     const id = `panel.${kbOut}.settings`, card = `card.${kbOut}.module.settings`;
     if (store.scene.entities[id]) { apply([{ type: 'entity.remove', id }]); focusEntity(card); return true; }

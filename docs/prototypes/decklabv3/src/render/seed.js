@@ -14,6 +14,24 @@ export const APPS = [
   ['notes', 'Notes', TOKENS['app-notes'], () => icon('note')], ['mail', 'Courrier', TOKENS['app-mail'], () => icon('mail')],
   ['calc', 'Calculatrice', TOKENS['app-calc'], () => icon('calculator')], ['appstack', 'Applications', TOKENS['app-appstack'], () => icon('apps')],
 ];
+// The AppStack's catalogue (8n): the apps it offers (not the module apps),
+// each in one of v2's four suits, with the fields the search modes read
+// (the shell's: generic name, keywords, description, command, window class,
+// terminal). Sample data: nothing is read from the machine.
+export const CATEGORIES = [['internet', 'Internet', '♦'], ['dev', 'Développement', '♠'], ['media', 'Multimédia', '♥'], ['system', 'Système', '♣']];
+export const APP_META = {
+  files: { cat: 'system', generic: 'Gestionnaire de fichiers', keywords: ['dossier', 'explorateur', 'folder'], description: 'Parcourir et ranger les fichiers', exec: 'nautilus', wmclass: 'org.gnome.Nautilus' },
+  terminal: { cat: 'dev', generic: 'Émulateur de terminal', keywords: ['console', 'shell', 'ligne de commande'], description: 'Un shell dans une fenêtre', exec: 'foot', wmclass: 'foot', terminal: true },
+  code: { cat: 'dev', generic: 'Éditeur de code', keywords: ['programmation', 'ide', 'texte'], description: 'Écrire et déboguer du code', exec: 'code', wmclass: 'Code' },
+  browser: { cat: 'internet', generic: 'Navigateur web', keywords: ['web', 'internet', 'firefox'], description: 'Parcourir le web', exec: 'firefox', wmclass: 'firefox' },
+  music: { cat: 'media', generic: 'Lecteur de musique', keywords: ['audio', 'son', 'playlist'], description: 'Écouter sa musique', exec: 'spotify', wmclass: 'Spotify' },
+  chat: { cat: 'internet', generic: 'Messagerie', keywords: ['discussion', 'messages', 'voix'], description: 'Discuter en texte et en voix', exec: 'discord', wmclass: 'discord' },
+  photos: { cat: 'media', generic: 'Visionneuse de photos', keywords: ['images', 'galerie', 'album'], description: 'Voir et trier ses photos', exec: 'shotwell', wmclass: 'Shotwell' },
+  notes: { cat: 'system', generic: 'Prise de notes', keywords: ['texte', 'mémo', 'brouillon'], description: 'Noter vite', exec: 'gnome-text-editor', wmclass: 'org.gnome.TextEditor' },
+  mail: { cat: 'internet', generic: 'Client de courrier', keywords: ['email', 'messages', 'boîte'], description: 'Lire et écrire son courrier', exec: 'thunderbird', wmclass: 'thunderbird' },
+  calc: { cat: 'system', generic: 'Calculatrice', keywords: ['calcul', 'math', 'nombres'], description: 'Calculer', exec: 'gnome-calculator', wmclass: 'org.gnome.Calculator' },
+};
+export const catalogApps = () => APPS.filter(([id]) => APP_META[id]).map(([id]) => id);
 export const appIcon = app => (APPS.find(a => a[0] === app)?.[3] || (() => icon('app-window')))();
 // the Bar's modules: the Gnosix cube on the Session button
 export const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };

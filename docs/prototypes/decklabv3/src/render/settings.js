@@ -5,7 +5,7 @@
 import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
 import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
-import { APPS, appName } from './seed.js';
+import { APPS, appName, catalogApps } from './seed.js';
 import { TOKENS } from './tokens.js';
 import { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } from '../controls/controls.js';
 
@@ -37,7 +37,7 @@ const WAITS = {
   updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
-  apps: 'les applications par défaut et les réglages de l’AppStack.',
+  apps: 'les applications par défaut.',
   deck: 'le bord du Deck, la forme de ses cartes et celle de la cache.',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'le maintien, la saisie et le dépôt des cartes.',
@@ -109,7 +109,16 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = `<h3 class="grp">Le curseur</h3>`
       + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
       + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
-      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus));
+      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus))
+      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.');
+  } else if (page === 'apps') {
+    const hidden = prefs.hiddenApps || [];
+    body = `<h3 class="grp">AppStack</h3>`
+      + row('Fermer après un lancement', sw('asCloseOnLaunch', prefs.asCloseOnLaunch))
+      + row('Marquer les applications ouvertes', sw('asShowOpen', prefs.asShowOpen), 'La marque « armée » est toujours là ; celle-ci s’y ajoute. Le Deck ne montre jamais ce qui tourne.')
+      + `<h3 class="grp">Montrées dans l’AppStack</h3>`
+      + catalogApps().map(id => row(appName(id), sw(`as-${id}`, !hidden.includes(id), 'hide'))).join('')
+      + building(page);
   } else if (page === 'advanced') {
     body = `<h3 class="grp">La matière</h3>`
       + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')

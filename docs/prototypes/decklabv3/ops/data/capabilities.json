@@ -144,17 +144,23 @@
     "id": "CAP-08",
     "name": "AppStack : recherche et catégories",
     "v2": "yes",
-    "v3": "no",
+    "v3": "yes",
     "shell": "qualified",
     "proof": {
-      "tests": [],
-      "qa": [],
+      "tests": [
+        "tests/appstack.test.js"
+      ],
+      "qa": [
+        "tranche 8n",
+        "7g (réécrite en 8n)"
+      ],
       "refs": [
-        "v2:src/ui/04-panels.js:21",
-        "v3:src/render/view.js:441"
+        "v3:src/appstack/search.js:118",
+        "v3:src/render/view.js:536",
+        "v2:src/ui/04-panels.js:21"
       ]
     },
-    "note": "Le shell revendique la recherche, les modes et les catégories ; la v3 ne liste que les absentes."
+    "note": "La v3 (8n) : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (Q-13). Écart : désarmer en glissant dans l'AppStack (v2) est empêché par Q-02."
   },
   {
     "id": "CAP-09",

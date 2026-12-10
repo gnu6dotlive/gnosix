@@ -1,6 +1,6 @@
 # decklabv3 — STATUS
 
-**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** checkpoint local 8r, revue visuelle acceptée (non poussé). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8n (AppStack), sur la forge. **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
 **Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
 **Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
 
@@ -8,15 +8,15 @@
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
-| Construction | page de **361 KiB**, **29 modules**, **52 icônes** | `python3 build.py` |
-| Tests node | **149 / 149**, dans 19 fichiers | `node --test tests/` |
-| QA navigateur, graines 2026 et 99 | **920 / 920** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
-| QA navigateur, graine 7 | **919 / 919** | idem |
+| Construction | page de **396 KiB**, **30 modules**, **54 icônes** | `python3 build.py` |
+| Tests node | **157 / 157**, dans 20 fichiers | `node --test tests/` |
+| QA navigateur, graines 2026 et 7 | **993 / 993** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graine 99 | **994 / 994** | idem |
 
 Le total de la QA varie d'une unité selon la graine : `live()` ajoute un contrôle par ligne de
 `decklab.checks()`, et une ligne de profil de rail peut manquer quand une Bar est entièrement cachée
 à la fin du fuzz. Aucun contrôle n'échoue. C'est consigné comme `DL-016` (HYPOTHÈSE sur la cause
-exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après la refonte des composants ; ils sont à refaire à chaque tranche.
+exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'AppStack (8n) ; ils sont à refaire à chaque tranche.
 
 ## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
 
@@ -26,6 +26,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après la refonte des c
   J10 (`CAP-03`, `CAP-05`, `CAP-06`, `CAP-07`).
 - **Les modules (8j)** : déplacement et réordonnancement Deck↔Bar ; place gardée par sortie et restaurable depuis Réglages › Deck (`CAP-10`).
 - **Les composants (8r, accepté)** : « Matière et congé » dans les Réglages ; « Instrument » sur Fenêtres, Mouvements et Contrôles ; jetons Anthracite/Orange Signal, contrastes mesurés, focus creusé et cibles 32 px. Le code, la QA et la revue de perception sur captures sont validés ; `DL-006` est terminé dans le registre local.
+- **L'AppStack (8n)** : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (`Q-13`) (`CAP-08`).
 - **La Bar** : révélation au survol, enveloppe, panneaux par module, notifications, toast
   (`CAP-11`, `CAP-12`, `CAP-20`).
 - **Les Réglages** : 5 catégories, 23 pages, contrôles sémantiques, pages qui agissent ou qui disent
@@ -51,7 +52,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après la refonte des c
 | ~~Modules entre Deck et Bar~~ faits en 8j : deux types, conversion, sans anneau | `DL-007` | v2 seulement (gelée) |
 | ~~Retuilage après le lancer~~ fermé en 8m : motion de 140 ms finie avant l'atterrissage | `DL-008` | v2 seulement (gelée) |
 | Textes d'attente : corrigés en 8l ; le contrôle automatique reste pour 8t | `DL-009` | v3 |
-| AppStack : recherche et catégories | `DL-010` | v2 seulement |
+| ~~AppStack : recherche et catégories~~ fait en 8n ; écart : désarmer en glissant dans l'AppStack (Q-02) | `DL-010` | — |
 | Contrôles : macros et commandes | `DL-011` | v2 seulement |
 | Notifications : règles par application | `DL-012` | v2 et shell, absent en v3 |
 | Formes de cache | `DL-013` | v2 seulement |

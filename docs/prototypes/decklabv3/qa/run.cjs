@@ -504,41 +504,42 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await shot('75-window-card');
   await live('the window card');
 
-  // ---- tranche 7g: the AppStack, arming and disarming the hand (J10) ----
+  // ---- tranche 7g (rewritten in 8n): the AppStack arms and disarms (J10) ----
+  // Since 8n the AppStack lists the whole catalogue as cards; an armed app
+  // carries the « armée » mark, and a card's actions arm it everywhere or here.
   {
+    const menu = (out, app) => ev(([o, a]) => document.querySelector(`[data-entity="appstack.${o}.app.${a}"]`).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), [out, app]);
+    const marks = out => ev(o => [...document.querySelectorAll(`[data-entity="appstack.${o}"] .astile`)].filter(n => n.querySelector('.mk.armed')).map(n => n.dataset.app).sort(), out);
     await ev(() => decklab.toggleAppStack('main'));
     await page.waitForTimeout(350);
     const st = await ev(() => {
       const a = decklab.scene().entities['appstack.main'], n = document.querySelector('[data-entity="appstack.main"]');
-      return { role: n?.getAttribute('role'), size: a?.size, rows: [...(n?.querySelectorAll('[data-arm]') || [])].map(b => b.dataset.arm),
-        armed: Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === 'main').map(e => e.app) };
+      return { role: n?.getAttribute('role'), size: a?.size, tiles: [...(n?.querySelectorAll('.astile') || [])].map(b => b.dataset.app),
+        armed: [...new Set(Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === 'main').map(e => e.app))].sort() };
     });
-    const catalog = await ev(() => decklab.apps().map(a => a.id));
-    const unarmed = catalog.filter(id => id !== 'appstack' && id !== 'settings' && !st.armed.includes(id));
-    check('the AppStack is a dialog of the apps this Deck does not hold',
-      st.role === 'dialog' && !!st.size && JSON.stringify([...st.rows].sort()) === JSON.stringify([...unarmed].sort()), JSON.stringify({ rows: st.rows, unarmed }));
+    const catalog = await ev(() => decklab.apps().map(a => a.id).filter(id => id !== 'appstack' && id !== 'settings'));
+    check('the AppStack is a dialog of every app of the catalogue, as cards',
+      st.role === 'dialog' && !!st.size && JSON.stringify([...st.tiles].sort()) === JSON.stringify([...catalog].sort()), JSON.stringify({ tiles: st.tiles, catalog }));
+    check('the armed apps carry the « armée » mark, and only they', JSON.stringify(await marks('main')) === JSON.stringify(st.armed), JSON.stringify({ marks: await marks('main'), armed: st.armed }));
     const logAt = await ev(() => decklab.store.log.length);
-    await ev(() => document.querySelector('[data-entity="appstack.main.arm.notes"]').click());
+    await menu('main', 'notes'); await page.waitForTimeout(120);
+    await ev(() => document.querySelector('[data-entity="appstack.main.act.arm"]').click());
     await page.waitForTimeout(320);
     const notes = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'notes').map(e => [e.output, e.scope]));
-    // one hand transaction; the AppStack, which lists one app less, is then
-    // measured again (its own size, a second transaction, since tranche 8e)
     const txs = await ev(n => decklab.store.log.slice(n).filter(x => x.topology).map(x => x.type), logAt);
     check('Arming everywhere puts the card on every Deck, in one transaction',
       notes.length === 2 && notes.every(([, s]) => s === 'common') && txs.filter(t => t === 'hand.arm').length === 1 && txs.filter(t => t === 'entity.add').length <= 1 && txs.every(t => t === 'hand.arm' || t === 'entity.set' || t === 'entity.add'), JSON.stringify({ notes, txs }));
-    await ev(() => document.querySelector('[data-entity="appstack.main.armlocal.mail"]').click());
+    check('the card’s actions follow: an armed card offers to disarm', await ev(() => !!document.querySelector('[data-entity="appstack.main.act.disarm"]') && !document.querySelector('[data-entity="appstack.main.act.arm"]')));
+    await menu('main', 'mail'); await page.waitForTimeout(120);
+    await ev(() => document.querySelector('[data-entity="appstack.main.act.armlocal"]').click());
     await page.waitForTimeout(320);
     const mail = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'mail').map(e => [e.output, e.scope]));
     check('Arming here puts the card on this Deck only', mail.length === 1 && mail[0][0] === 'main' && mail[0][1] === 'local', JSON.stringify(mail));
-    check('the armed apps leave the AppStack list',
-      await ev(() => !document.querySelector('[data-entity="appstack.main.arm.notes"]') && !document.querySelector('[data-entity="appstack.main.arm.mail"]')));
-    // the other output's stack sees its own hand
+    check('the armed apps stay in the AppStack, marked', (await marks('main')).includes('notes') && (await marks('main')).includes('mail') && await ev(() => !!document.querySelector('[data-entity="appstack.main.app.notes"]')));
     await ev(() => decklab.toggleAppStack('side'));
     await page.waitForTimeout(350);
-    const sideRows = await ev(() => [...document.querySelectorAll('[data-entity="appstack.side"] [data-arm]')].map(b => b.dataset.arm));
-    check('the AppStack is per output: the other Deck lists its own missing apps',
-      sideRows.includes('mail') && sideRows.includes('photos') && !sideRows.includes('notes'), JSON.stringify(sideRows));
-    // a common card disarms everywhere; a local one only here
+    const sideMarks = await marks('side');
+    check('the AppStack is per output: the other Deck marks its own hand', !sideMarks.includes('mail') && sideMarks.includes('notes') && JSON.stringify(sideMarks) !== JSON.stringify(await marks('main')), JSON.stringify(sideMarks));
     await ev(() => decklab.openSheet('card.main.app.notes'));
     await page.waitForTimeout(220);
     const hasDisarm = await ev(() => !!document.querySelector('.sheet [data-action="disarm"]'));
@@ -550,15 +551,185 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(220);
     await ev(() => document.querySelector('.sheet [data-action="disarm"]').click());
     await page.waitForTimeout(350);
-    check('a local card disarms here only; the other AppStack lists it again',
+    if (!(await ev(() => !!decklab.scene().entities['appstack.side']))) { await ev(() => decklab.toggleAppStack('side')); await page.waitForTimeout(350); }
+    check('a local card disarms here only; the other AppStack no longer marks it',
       (await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'photos').length)) === 0
-      && (await ev(() => !!document.querySelector('[data-entity="appstack.side.arm.photos"]'))));
-    await ev(() => { decklab.toggleAppStack('side'); decklab.toggleAppStack('main'); });
+      && !(await marks('side')).includes('photos') && await ev(() => !!document.querySelector('[data-entity="appstack.side.app.photos"]')));
+    for (const o of ['side', 'main']) if (await ev(o => !!decklab.scene().entities[`appstack.${o}`], o)) await ev(o => decklab.toggleAppStack(o), o);
     await page.waitForTimeout(150);
     check('the AppStacks close', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'appstack') && !document.querySelector('.appstack')));
   }
   await shot('76-appstack');
   await live('the AppStack');
+
+  // ---- tranche 8n: the AppStack, v2's model and the shell's (ROADMAP N1–N12) ----
+  {
+    const AS = 'appstack.main';
+    const winsAt = await ev(() => Object.keys(decklab.wm.windows));
+    const open = () => ev(id => !!decklab.scene().entities[id], AS);
+    const active = () => ev(() => document.activeElement?.dataset?.entity || null);
+    const tiles = () => ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .astile`)].map(n => n.dataset.app), AS);
+    const heads = () => ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .assec h3`)].map(n => n.textContent), AS);
+    const stateOf = () => ev(id => decklab.scene().entities[id]?.state, AS);
+    const clear = async () => { await page.keyboard.press('Control+a'); await page.keyboard.press('Backspace'); await page.waitForTimeout(120); };
+    const box = sel => page.locator(sel).first().boundingBox();
+    const wins = () => ev(() => Object.keys(decklab.wm.windows).length);
+    await page.mouse.move(700, 300);
+    // N2: Ctrl+Space opens it with the keyboard in the field
+    await page.keyboard.press('Control+Space'); await page.waitForTimeout(350);
+    check('8n N2: Ctrl+Space opens the AppStack, the field has the keyboard', (await open()) && (await active()) === `${AS}.q`, String(await active()));
+    // N7: browsing: A–Z under grouped letter headings, no frequent row yet
+    const h0 = await heads();
+    check('8n N7: browsing, the cards sit under letter headings (grouped while a row is not full)', h0.length >= 2 && h0.every(h => /^[A-Z#](–[A-Z])?$/.test(h)), JSON.stringify(h0));
+    const order0 = await tiles();
+    check('8n N7: the cards are in A–Z order', JSON.stringify(order0) === JSON.stringify(await ev(o => [...o].sort((a, b) => decklab.apps().find(x => x.id === a).name.localeCompare(decklab.apps().find(x => x.id === b).name)), order0)), JSON.stringify(order0));
+    // N12 + N2: typing is a paint; the shape is measured only when the grid changes
+    let same = 0, bad = [];
+    for (const ch of 'fichiers') {
+      const before = await ev(id => [decklab.store.log.length, document.querySelector(`[data-entity="${id}"]`).dataset.sig], AS);
+      await page.keyboard.type(ch); await page.waitForTimeout(90);
+      const after = await ev(([id, n]) => [document.querySelector(`[data-entity="${id}"]`).dataset.sig, decklab.store.log.slice(n).filter(x => x.topology).map(x => x.type)], [AS, before[0]]);
+      if (after[0] === before[1]) { same++; if (after[1].length) bad.push(ch + ':' + after[1].join('+')); }
+    }
+    check('8n N12: a keystroke that leaves the grid’s shape is a paint, never a topology', same > 0 && !bad.length, JSON.stringify({ same, bad }));
+    check('8n N2: the field keeps the keyboard and the text while typing', (await active()) === `${AS}.q` && (await ev(id => document.querySelector(`[data-entity="${id}.q"]`).value, AS)) === 'fichiers');
+    check('8n N7: while searching, no heading', (await heads()).length === 0 && (await tiles())[0] === 'files', JSON.stringify(await tiles()));
+    await shot('8n-search');
+    // N5: the rail counts while searching, an empty category is dimmed
+    const rail = await ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .asrail [data-cat]`)].map(n => [n.dataset.cat, n.querySelector('.cn')?.textContent, n.classList.contains('empty')]), AS);
+    check('8n N5: the rail: All first, the suits, counts while searching, an empty one dimmed',
+      rail[0][0] === 'all' && rail.length === 5 && rail.every(([, c]) => c != null) && rail.some(([, c, e]) => c === '0' && e) && rail.find(r => r[0] === 'system')[1] === '1', JSON.stringify(rail));
+    // N2: Enter launches the first result, and (N1) the AppStack closes
+    const w0 = await wins();
+    await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+    check('8n N2/N1: Enter launches the first result, the AppStack closes', (await wins()) === w0 + 1 && !(await open()) && await ev(() => decklab.wm.windows[decklab.wm.focus]?.app === 'files'));
+    // N10: the text and the category come back at the next opening
+    await page.keyboard.press('Control+Space'); await page.waitForTimeout(350);
+    check('8n N10: reopened, the text and the category are kept', (await stateOf())?.text === 'fichiers' && (await ev(id => document.querySelector(`[data-entity="${id}.q"]`).value, AS)) === 'fichiers');
+    await clear();
+    // N7: the frequent row now leads (one launch)
+    check('8n N7: a launched app shows in the frequent row', (await heads())[0] === 'Fréquentes' && (await tiles())[0] === 'files', JSON.stringify(await heads()));
+    // N6: `@` proposes the modes; a letter and a space choose one; unknown searches nothing
+    await page.keyboard.type('@'); await page.waitForTimeout(150);
+    const props = await ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .asprop [data-mode]`)].map(n => n.dataset.mode).join(''), AS);
+    check('8n N6: « @ » proposes the nine modes, in the shell’s order', props === 'nckdetwgi', props);
+    await page.keyboard.type('k'); await page.keyboard.press('Enter'); await page.waitForTimeout(120);
+    check('8n N6: Enter on a proposal writes its prefix', (await ev(id => document.querySelector(`[data-entity="${id}.q"]`).value, AS)) === '@k ');
+    await page.keyboard.type('web'); await page.waitForTimeout(150);
+    check('8n N6: « @k web » searches the keywords', JSON.stringify(await tiles()) === '["browser"]', JSON.stringify(await tiles()));
+    // N10: Escape drops the `@` token first
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    check('8n N10: Escape drops the « @ » token first, the AppStack stays', (await open()) && (await stateOf()).text === 'web');
+    await clear();
+    await page.keyboard.type('@z x'); await page.waitForTimeout(150);
+    check('8n N6: an unknown mode searches nothing (no guess)', (await tiles()).length === 0 && await ev(id => !!document.querySelector(`[data-entity="${id}"] .asgrid .note`), AS));
+    await clear();
+    await page.keyboard.type('@t '); await page.waitForTimeout(150);
+    check('8n N6: « @t » lists the terminal applications', JSON.stringify(await tiles()) === '["terminal"]', JSON.stringify(await tiles()));
+    await clear();
+    // N5/N2: Tab to the rail, a category selects as it is reached; Right into
+    // the grid; arrows in two dimensions; Shift+Tab back to the rail
+    await page.keyboard.press('Tab'); await page.waitForTimeout(80);
+    check('8n N5: Tab goes from the field to the rail, on the selected category', (await active()) === `${AS}.cat.all`, String(await active()));
+    await page.keyboard.press('ArrowDown'); await page.waitForTimeout(120);
+    check('8n N5: an arrow in the rail selects the category', (await stateOf()).cat === 'internet' && (await active()) === `${AS}.cat.internet` && JSON.stringify(await tiles()) === '["mail","chat","browser"]', JSON.stringify(await tiles()));
+    await page.keyboard.press('ArrowUp'); await page.waitForTimeout(120);
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(80);
+    const g0 = await active();
+    await page.keyboard.press('ArrowDown'); await page.waitForTimeout(80);
+    const g1 = await active();
+    const geo = await ev(([a, b]) => [a, b].map(id => { const r = document.querySelector(`[data-entity="${id}"]`).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }), [g0, g1]);
+    check('8n N2: in the grid the arrows move in two dimensions (Down: the card below)', g0.startsWith(`${AS}.app.`) && g1.startsWith(`${AS}.app.`) && g1 !== g0 && geo[1][1] > geo[0][1] && Math.abs(geo[1][0] - geo[0][0]) < 40, JSON.stringify({ g0, g1, geo }));
+    await page.keyboard.press('Shift+Tab'); await page.waitForTimeout(80);
+    check('8n N5: Shift+Tab from the grid goes back to the rail', (await active())?.startsWith(`${AS}.cat.`), String(await active()));
+    // a letter typed outside the field goes into it (v2's)
+    await page.keyboard.type('n'); await page.waitForTimeout(120);
+    check('8n: a letter typed in the rail goes to the field', (await active()) === `${AS}.q` && (await stateOf()).text === 'n', JSON.stringify(await stateOf()));
+    await clear();
+    // N3: Shift+F10 on a card: its actions; Escape gives the card back
+    await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.waitForTimeout(80);
+    const tileId = await active();
+    await page.keyboard.press('Shift+F10'); await page.waitForTimeout(150);
+    const acts = await ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .asact [data-act]`)].map(n => n.dataset.act).join(), AS);
+    check('8n N3: Shift+F10 on a card opens its actions, the keyboard on the first', (await active()) === `${AS}.act.new` && /^new,(arm,armlocal|disarm)$/.test(acts), acts + ' ' + tileId);
+    await shot('8n-actions');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(120);
+    check('8n N3: Escape closes the actions and gives the card back', (await active()) === tileId && !(await stateOf()).menu && (await open()));
+    // N3: a right click opens the actions too
+    const calc = await box(`[data-entity="${AS}.app.calc"]`);
+    await page.mouse.click(calc.x + calc.width / 2, calc.y + calc.height / 2, { button: 'right' }); await page.waitForTimeout(150);
+    check('8n N3: a right click on a card opens its actions', (await stateOf()).menu === 'calc');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    // N8: « armée » only by default; the setting adds « ouverte »; the Deck never shows what runs
+    const marksOf = () => ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .astile`)].map(n => [n.dataset.app, !!n.querySelector('.mk.armed'), !!n.querySelector('.mk.open')]), AS);
+    check('8n N8: by default, only the « armée » mark', (await marksOf()).every(([, , o]) => !o) && (await marksOf()).some(([, a]) => a));
+    await ev(() => decklab.setPref('asShowOpen', true)); await page.waitForTimeout(150);
+    const mo = [...new Map((await marksOf()).map(r => [r[0], r])).values()], running = await ev(() => [...new Set(Object.values(decklab.wm.windows).map(w => w.app))]);
+    check('8n N8 (Q-13): the setting adds « ouverte » to the running apps', mo.filter(([, , o]) => o).map(([a]) => a).sort().join() === running.filter(a => mo.some(([x]) => x === a)).sort().join() && mo.some(([, , o]) => o), JSON.stringify({ mo, running }));
+    check('8n N8: the Deck never shows what runs', await ev(() => !document.querySelector('.deck .mk, .deck .open, .deck [data-running]')));
+    await ev(() => decklab.setPref('asShowOpen', false)); await page.waitForTimeout(100);
+    // N11: an app hidden from the AppStack
+    await ev(() => decklab.setPref('hiddenApps', ['calc'])); await page.waitForTimeout(200);
+    check('8n N11: a hidden app leaves the AppStack', !(await tiles()).includes('calc') && new Set(await tiles()).size === order0.length - 1);
+    await ev(() => decklab.setPref('hiddenApps', [])); await page.waitForTimeout(200);
+    check('8n N11: shown again', (await tiles()).includes('calc'));
+    // N9: a field with text keeps the keyboard from the cursor
+    await ev(() => decklab.setPref('cursorScope', 'all'));
+    await page.keyboard.press('Control+Space'); await page.keyboard.press('Control+Space'); await page.waitForTimeout(300);
+    await page.keyboard.type('no'); await page.waitForTimeout(120);
+    const card = await box('[data-entity="card.main.2"]');
+    await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2, { steps: 6 }); await page.waitForTimeout(150);
+    check('8n N9: with text in it, the field keeps the keyboard when the cursor crosses a card', (await active()) === `${AS}.q`, String(await active()));
+    await ev(() => decklab.setPref('fieldHold', false));
+    await page.mouse.move(700, 300, { steps: 3 }); await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2 + 2, { steps: 6 }); await page.waitForTimeout(150);
+    check('8n N9: fieldHold off, the cursor takes it', (await active()) === 'card.main.2', String(await active()));
+    await ev(() => { decklab.setPref('fieldHold', true); decklab.setPref('cursorScope', 'none'); });
+    await page.mouse.move(700, 300);
+    await ev(id => document.querySelector(`[data-entity="${id}.q"]`).focus(), AS);
+    await clear();
+    // N1: a click on a card launches it; the setting keeps the AppStack open
+    await ev(() => decklab.setPref('asCloseOnLaunch', false));
+    const w1 = await wins(), mus = await box(`[data-entity="${AS}.app.music"]`);
+    await page.mouse.click(mus.x + mus.width / 2, mus.y + 20); await page.waitForTimeout(450);
+    check('8n N1: a click launches; « fermer après un lancement » off, it stays open', (await wins()) === w1 + 1 && (await open()));
+    await ev(() => decklab.setPref('asCloseOnLaunch', true));
+    // N4: held inside, it stays open; dropped in the hand, it arms there, at that place
+    const before = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === 'main' && e.app === 'calc').length);
+    const firstTwo = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.within === 'deck.main').sort((a, b) => a.order - b.order).slice(0, 2).map(e => e.id));
+    const c2 = await box(`[data-entity="${AS}.app.calc"]`), h1 = await box(`[data-entity="${firstTwo[0]}"]`), h2 = await box(`[data-entity="${firstTwo[1]}"]`);
+    await page.mouse.move(c2.x + c2.width / 2, c2.y + 25); await page.mouse.down();
+    await page.mouse.move(c2.x + c2.width / 2 + 30, c2.y + 10, { steps: 4 }); await page.waitForTimeout(80);
+    check('8n N4: a card carried inside the AppStack: it stays open', (await open()) && await ev(() => !!document.querySelector('.held')));
+    const tx = (h1.x + h1.width + h2.x) / 2, ty = h1.y + h1.height / 2;
+    await page.mouse.move(tx, ty - 120, { steps: 6 }); await page.mouse.move(tx, ty, { steps: 6 }); await page.waitForTimeout(80);
+    check('8n N4: carried out of it, the AppStack closes', !(await open()));
+    await page.mouse.up(); await page.waitForTimeout(400);
+    const calcCard = await ev(() => { const hand = Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.within === 'deck.main').sort((a, b) => a.order - b.order); return [hand.findIndex(e => e.app === 'calc'), hand.length]; });
+    check('8n N4: dropped in the hand, it arms there, between the cards it was dropped between', before === 0 && calcCard[0] === 1, JSON.stringify(calcCard));
+    await live('8n: drop into the hand');
+    // N4: dropped on the desktop, it launches
+    await page.keyboard.press('Control+Space'); await page.waitForTimeout(350);
+    const w2 = await wins(), ph = await box(`[data-entity="${AS}.app.photos"]`);
+    await page.mouse.move(ph.x + ph.width / 2, ph.y + 25); await page.mouse.down();
+    await page.mouse.move(400, 300, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(600);
+    check('8n N4: dropped on the desktop, it launches', (await wins()) === w2 + 1 && await ev(() => decklab.wm.windows[decklab.wm.focus]?.app === 'photos') && !(await open()));
+    // N4: held and let go inside the AppStack: nothing happens
+    await page.keyboard.press('Control+Space'); await page.waitForTimeout(350);
+    const w3 = await wins(), nt = await box(`[data-entity="${AS}.app.notes"]`);
+    await page.mouse.move(nt.x + nt.width / 2, nt.y + 25); await page.mouse.down(); await page.waitForTimeout(260);
+    await page.mouse.up(); await page.waitForTimeout(300);
+    check('8n N4: held and let go in the AppStack, it stays (no launch, no arm)', (await wins()) === w3 && (await open()) && await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'card' && e.app === 'notes')));
+    // N10: Escape closes, the focus goes back to the opener
+    await ev(id => document.querySelector(`[data-entity="${id}.q"]`).focus(), AS);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    check('8n N10: Escape closes it, the keyboard goes back to its module', !(await open()) && (await active()) === 'card.main.module.apps', String(await active()));
+    // the disarm of the drop, so the rest of the run sees the hand it expects
+    await ev(() => { const c = Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.app === 'calc'); if (c) decklab.store.dispatch({ type: 'hand.disarm', id: c.id }); });
+    // and the windows this section launched close, so the layout is the one it found
+    await ev(ids => { for (const id of Object.keys(decklab.wm.windows)) if (!ids.includes(id)) decklab.closeWindow(id); }, winsAt);
+    await page.waitForTimeout(200);
+    await live('8n: the AppStack');
+  }
 
   // ---- right click on a card opens its sheet, as in v2 ----
   {
@@ -666,7 +837,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.keyboard.press('Escape'); await page.waitForTimeout(150);
     const ma = await page.locator('[data-entity="card.main.module.apps"]').boundingBox();
     await page.mouse.click(ma.x + ma.width / 2, ma.y + ma.height / 2); await page.waitForTimeout(350);
-    check('the AppStack is English', await ev(() => document.querySelector('.appstack h2')?.textContent === 'Applications' && [...document.querySelectorAll('.appstack .asrow button')].every(n => /^(Arm everywhere|Arm here)$/.test(n.textContent))));
+    check('the AppStack is English', await ev(() => document.querySelector('.appstack h2')?.textContent === 'Applications' && document.querySelector('.appstack input').placeholder === 'Search for an application'
+      && [...document.querySelectorAll('.appstack .asrail .cl')].map(n => n.textContent).join() === 'All,Internet,Development,Multimedia,System'), await ev(() => [...document.querySelectorAll('.appstack .asrail .cl')].map(n => n.textContent).join()));
     await page.keyboard.press('Escape'); await page.waitForTimeout(150);
     await ev(() => document.querySelector('[data-entity="mod.main.session"]').click()); await page.waitForTimeout(300);
     check('the session panel and the calendar are English', await ev(() => [...document.querySelectorAll('.envelope .eb')].slice(0, 5).map(n => n.textContent).join() === 'Lock,Sleep,Log out,Reboot,Power off'

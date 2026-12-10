@@ -150,13 +150,41 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .appstack .ashead h2{margin:0 0 0 10px;font:600 var(--t-l) var(--sans)}
 .appstack .sx{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);cursor:pointer}
 .appstack .sx .ti{width:18px;height:18px}
-.appstack .aslist{display:flex;flex-direction:column;gap:2px;min-height:0}
-.appstack .asrow{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px}
-.appstack .asi{width:28px;height:28px;border-radius:var(--r-app-icon);background:var(--app);color:var(--card-ink);display:grid;place-items:center;flex:none}
-.appstack .asi .ti{width:18px;height:18px}
-.appstack .asn{flex:1;white-space:nowrap}
-.appstack .asb{display:flex;gap:4px;flex:none}
-.appstack .asb button{min-height:32px;padding:0 8px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:500 var(--t-s) var(--sans);cursor:pointer;white-space:nowrap}
+.appstack div[hidden]{display:none}
+.appstack .asfield{display:flex;align-items:center;gap:8px;height:40px;padding:0 10px;border-radius:var(--r-control);background:var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge);flex:none}
+.appstack .asfield:focus-within{box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 2px var(--primary)}
+.appstack .asmag .ti{width:18px;height:18px;color:var(--ink-2)}
+.appstack .asfield input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:var(--t-m) var(--sans);outline:none}
+.appstack .asfield input::placeholder{color:var(--ink-2)}
+.appstack .asfield kbd{font:500 var(--t-xs) var(--sans);color:var(--ink-2);white-space:nowrap}
+.appstack .asprop{display:flex;flex-direction:column;gap:2px;flex:none}
+.appstack .asprop button{display:flex;justify-content:space-between;gap:16px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-s) var(--sans);cursor:pointer;text-align:left}
+.appstack .asprop kbd{font:500 var(--t-xs) var(--sans);color:var(--ink-2)}
+.appstack .asact{display:flex;align-items:center;gap:4px;flex:none;padding:4px;border-radius:var(--r-control);background:var(--surface-2)}
+.appstack .asact .aname{padding:0 8px;font:600 var(--t-s) var(--sans);white-space:nowrap}
+.appstack .asact button{display:flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:var(--well);color:var(--ink);font:500 var(--t-s) var(--sans);cursor:pointer;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--well-edge)}
+.appstack .asact button .ti{width:16px;height:16px}
+.appstack .asbody{display:flex;gap:10px;min-height:0;flex:1}
+.appstack .asrail{display:flex;flex-direction:column;gap:2px;flex:none}
+.appstack .asrail button{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-s) var(--sans);cursor:pointer;white-space:nowrap;text-align:left}
+.appstack .asrail button[aria-selected=true]{background:var(--well);color:var(--primary);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
+.appstack .asrail button.empty{color:var(--ink-2)}
+.appstack .asrail .suit{width:14px;text-align:center}
+.appstack .asrail .cl{flex:1}
+.appstack .asrail .cn{font:600 var(--t-xs) var(--sans);font-variant-numeric:tabular-nums}
+.appstack .asgrid{display:flex;flex-direction:column;gap:6px;min-width:0}
+.appstack .assec h3{margin:0 0 4px 4px;font:600 var(--t-xs) var(--sans);color:var(--ink-2);letter-spacing:.04em}
+.appstack .astiles{display:grid;grid-template-columns:repeat(var(--cols),76px);gap:6px}
+.appstack .astile{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);cursor:pointer;font:var(--t-xs) var(--sans)}
+.appstack .astile .face{width:48px;height:67px;display:grid;place-items:center;border:1px solid var(--edge-warm);border-radius:var(--r-card);background:var(--ivory);box-shadow:var(--shadow-card)}
+.appstack .astile .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
+.appstack .astile .pip .ti{width:70%;height:70%}
+.appstack .astile .an{max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appstack .astile .marks{position:absolute;top:2px;right:6px;display:flex;gap:2px}
+.appstack .astile .mk{width:18px;height:18px;display:grid;place-items:center;border-radius:var(--r-dot);background:var(--primary);color:var(--on-primary)}
+.appstack .astile .mk.open{background:var(--surface-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)}
+.appstack .astile .mk .ti{width:12px;height:12px}
+.appstack .astile.menu{background:var(--surface-2)}
 
 .appstack .note{margin:0;padding:0 10px 8px;font:var(--t-s) var(--sans);color:var(--ink-2)}
 .panel .contracts code,.panel .mono{font:var(--t-s) ui-monospace,monospace}
@@ -225,7 +253,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .nv:hover,.panel .sx:hover{background:var(--surface-2)}
 
 /* Q-08: controls are cuts, ridges and grains in one material. */
-.bar .module:hover,.envelope .eb:hover,.panel .nv:hover,.panel .sx:hover,.sheet .mi:hover,.appstack .asb button:hover,.panel .chord:hover{background:transparent;box-shadow:inset 0 -1px 0 var(--edge-light)}
+.bar .module:hover,.envelope .eb:hover,.panel .nv:hover,.panel .sx:hover,.sheet .mi:hover,.appstack .asprop button:hover,.appstack .asrail button:hover,.appstack .astile:hover,.appstack .sx:hover,.panel .chord:hover{background:transparent;box-shadow:inset 0 -1px 0 var(--edge-light)}
 .bar .module[aria-pressed=true],.envelope .eb[aria-pressed=true],.panel .nv[aria-current=page],.win .gtab[aria-selected=true]{background:var(--well);color:var(--ink);box-shadow:inset 2px 0 0 var(--primary),inset 0 1px 0 var(--line-light)}
 .win .gtab[aria-selected=true]{box-shadow:inset 0 -2px 0 var(--primary),inset 0 1px 0 var(--line-light)}
 .panel .seg{gap:0;padding:3px;background:var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
@@ -236,10 +264,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .ssw[aria-checked=true] i,.envelope .sw[aria-checked=true] i{background:var(--well)}
 .panel .ssw[aria-checked=true] i::after,.envelope .sw[aria-checked=true] i::after{background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -1px 0 var(--primary-deep)}
 .panel .btn{min-height:32px;border-radius:var(--r-control);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep);font-weight:600}
-.panel .btn.alt,.panel .addrule select,.appstack .asb button{background:var(--well);color:var(--ink);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
-.panel .btn:hover,.panel .addrule select:hover,.appstack .asb button:hover{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
-.panel .btn.alt:hover,.panel .addrule select:hover,.appstack .asb button:hover{background:var(--well)}
-.panel .btn:active,.panel .addrule select:active,.appstack .asb button:active{box-shadow:inset 0 2px 3px var(--bg)}
+.panel .btn.alt,.panel .addrule select{background:var(--well);color:var(--ink);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
+.panel .btn:hover,.panel .addrule select:hover,.appstack .asact button:hover{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
+.panel .btn.alt:hover,.panel .addrule select:hover,.appstack .asact button:hover{background:var(--well)}
+.panel .btn:active,.panel .addrule select:active,.appstack .asact button:active{box-shadow:inset 0 2px 3px var(--bg)}
 .panel .lab,.panel .st,.bar .badge{border-radius:var(--r-badge);box-shadow:inset 0 0 0 1px var(--well-edge)}
 .panel .lab{background:var(--well);color:var(--ink-2)}
 .panel .st-conflict,.panel .st-missing{background:var(--alert-well);color:var(--alert)}
@@ -258,7 +286,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .rng input::-moz-range-thumb{width:12px;height:16px;border:0;border-radius:var(--r-badge);background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
 .panel .setpage[data-voice=instrument] .rng input::-webkit-slider-runnable-track,.panel .setpage[data-voice=instrument] .rng input::-moz-range-track{background:repeating-linear-gradient(90deg,var(--edge-light) 0 1px,transparent 1px 10px),var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
 .panel [aria-disabled=true],.panel input:disabled{opacity:.48;filter:saturate(.45)}
-#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asb button:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
+#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asact button:focus-visible,.appstack .asprop button:focus-visible,.appstack .asrail button:focus-visible,.appstack .astile:focus-visible,.appstack .sx:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible{outline:none}
 .panel .seg [role=radio]:focus-visible{box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible::-webkit-slider-thumb,.panel .rng input:focus-visible::-moz-range-thumb{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep),0 0 0 2px var(--primary)}

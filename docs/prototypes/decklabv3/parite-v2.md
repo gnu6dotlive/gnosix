@@ -24,7 +24,7 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | **Modes de carte** : rejoindre / lancer (40–41) | ◐ la fiche offre Ouvrir/Nouvelle fenêtre ; pas de mode par carte | `main.js` `act` |
 | **Fiches** : clic droit, un menu à la fois, Échap, focus (42–48, 75–78, 83–85) | ✅ clic gauche = action de la carte, **clic droit** = fiche (7i), **Maj+F10** au clavier, Échap, focus rendu ; ◐ `closeOnGrab` et « l'AppStack reste ouvert » ne sont pas repris | QA · fiche ; 7i–7j |
 | **J10** : armer ici, désarmer dans la portée, ordre commun (49–55) | ✅ 7g : `hand.arm` / `hand.disarm`, portées commune et locale, ordre commun suivi | QA · AppStack |
-| **AppStack** : recherche, catégories, armement depuis la pile (v2) | ◐ 7g : une pile par sortie, armement partout/ici, désarmement ; pas de recherche ni de catégories | QA · AppStack |
+| **AppStack** : recherche, catégories, armement depuis la pile (v2) | ✅ 8n : tout le catalogue en cartes, recherche floue et modes `@` du shell, rail des quatre couleurs avec comptes, « Fréquentes » puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D, texte et catégorie gardés ; ◐ glisser une carte de la main dans l'AppStack pour la désarmer n'est pas possible (`Q-02` A ferme l'AppStack à l'appui) | QA · tranche 8n (N1–N12) |
 | **Cartes-modules du Deck** : AppStack, Réglages, micro (shell DECK-MOD-01) | ✅ 7j : Réglages et Applications dans la rangée, clic pour ouvrir ; ◐ la carte Dictée n'est pas là | QA · clics |
 | **Deux sorties** : sortie portrait, focus au pointeur, J10 par sortie, traversées (56–63, 73–74) | ✅ ; ◐ la page Affichage dessine les sorties mais n'a pas le choix « aucune » (v2 : « off leaves one output ») | QA · deux sorties, 7d–7e |
 | **Bar au survol** : cacher, sortir, réserver (43–46, 64–69) | ✅ | QA · Bar |
@@ -46,7 +46,7 @@ forme. La suite v3 les exécute à chaque passage.
 
 ## Trous, par ordre de gêne
 
-1. **Formes de cache, recherche de l'AppStack** : du confort, pas des blocages.
+1. **Formes de cache** : du confort, pas un blocage (la recherche de l'AppStack est faite en 8n).
 2. **Macros et commandes de la v2** (jokers, pas à pas, recherche dans la table) : la table de 8g n'en a pas.
 
 ## Décisions prises (2026-12-09)

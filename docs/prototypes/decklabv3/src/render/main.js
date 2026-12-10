@@ -12,6 +12,7 @@ import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, drif
 import { key as a11yKey, surfaceStack, regions, lightDismiss } from '../a11y/a11y.js';
 import { applyTokens, TOKENS } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
+import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
 import { DECK } from './deck-layout.js';
@@ -88,6 +89,10 @@ const prefs = {
   // between the Deck's groups (hand, modules, cache): a named space, or a
   // groove in the matter (Q-10 C); never a drawn line
   deckGroups: 'space',
+  // the AppStack (8n, v2's): a launch closes it; « armée » is the only mark
+  // unless « ouverte » is asked for (Q-13); hidden apps are not listed (N11);
+  // a field with text in it keeps the keyboard from the cursor (fieldHold)
+  asCloseOnLaunch: true, asShowOpen: false, hiddenApps: [], fieldHold: true,
   lang: SAVED_LANG,
 };
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
@@ -111,7 +116,7 @@ const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
@@ -124,6 +129,8 @@ function applyPrefs() {
   }
   // an open envelope shows what a setting changed (« Ne pas déranger »)
   for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
+  // an open AppStack shows what a setting changed (a mark, a hidden app)
+  for (const v of views) v.renderStacks();
   afterTopology();
   repaintPanels();
 }
@@ -322,7 +329,7 @@ document.addEventListener('keydown', ev => {
   if (ev.ctrlKey && ev.code === 'Space' && !ev.repeat) {
     ev.preventDefault();
     const id = toggleAppStack(kbOut);
-    if (id) focusEntity(`${id}.close`);
+    if (id) focusField(id);
     return;
   }
   // the keyboard's context menu (Shift+F10 or the ContextMenu key), as a right click
@@ -347,6 +354,7 @@ document.addEventListener('keydown', ev => {
     LAB[bound.action]();
     return;
   }
+  if (stackKey(ev)) return;
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
@@ -418,7 +426,7 @@ function onClick(n) {
   // AppStack toggles; a module with a panel opens the envelope on it
   if ((e?.kind === 'deckmodule' || e?.kind === 'module') && (e.module === 'settings' || e.module === 'appstack')) {
     if (e.module === 'settings') openSettings(e.id);
-    else toggleAppStack(e.output);
+    else { const id = toggleAppStack(e.output); if (id) focusField(id); }
     return;
   }
   if (e?.kind === 'deckmodule') {
@@ -481,6 +489,10 @@ function pointerFocus(ev) {
   // a surface that has the focus keeps it from the other output (C4)
   const sf = surfaceFocus();
   if (sf && n.out && n.out !== sf) return;
+  // a field with something typed in it keeps the keyboard until a click or
+  // Escape (v2's fieldHold)
+  const ae = document.activeElement;
+  if (prefs.fieldHold && ae?.matches?.('.appstack input') && ae.value) return;
   if (focusBy === 'kb' && pin) {
     if (Math.hypot(ev.clientX - pin.x, ev.clientY - pin.y) < prefs.retakePx) return;
     if (!prefs.mouseRefocus) {
@@ -569,6 +581,10 @@ document.getElementById('holder').addEventListener('pointerdown', ev => {
   // a module (the Bar's or the Deck's) moves straight away, without the ring
   const mn = ev.target.closest('.deck .card[data-kind=deckmodule], .bar .module');
   if (mn) { startModuleDrag(mn, ev); return; }
+  // an AppStack tile: pressed, it launches; moved or held, it is carried
+  // (the AppStack has no order of its own: a move grabs at once)
+  const tile = ev.target.closest('.appstack .astile');
+  if (tile) { startStackDrag(tile, ev); return; }
   const n = ev.target.closest('.deck .card');
   if (!n || n.dataset.kind !== 'card') return;
   const e = store.scene.entities[n.dataset.entity], v = e && viewOf(e.output), T = v?.topology();
@@ -630,6 +646,9 @@ addEventListener('pointermove', ev => {
   }
   drag.g = step(drag.g, { type: 'move', x: ev.clientX, y: ev.clientY, t: performance.now(), outside });
   if (drag.g.phase === 'grabbed') lift();
+  // a card carried out of the AppStack: it stays open while the card is
+  // inside it, and closes when the card leaves (v2)
+  if (drag.stack && drag.clone && store.scene.entities[drag.stack] && !inStack(drag.stack, ev.clientX, ev.clientY)) apply([{ type: 'entity.remove', id: drag.stack }]);
   if (drag.g.phase === 'grabbed' || drag.g.phase === 'reorder') {
     drag.target = targetAt(ev.clientX, ev.clientY);
     if (drag.g.phase === 'grabbed') {
@@ -671,6 +690,7 @@ function finishDrag(ev, cancelled) {
   if (g.result?.kind === 'cancel') return;
   const t = d.target;
   if (!t) return;
+  if (d.app) { dropStackCard(d, t, rect, ev); return; }
   if (t.kind === 'deck' && t.group === 'hand') {
     let e = store.scene.entities[d.id];
     if (!e) return;
@@ -758,19 +778,25 @@ const modIndex = e => Object.values(store.scene.entities).filter(x => x.kind ===
 // workspace, and flies there from where the hand let it go
 function launchAt(d, t, r) {
   const e = store.scene.entities[d.id];
+  if (e) launchApp(e.app, d.node, t, r, 'deck.hand.card');
+}
+// an app launched from a card (the hand's or the AppStack's) at rect r
+function launchApp(app, node, t, r, from) {
   const v = viewOf(t.output), T = v?.topology();
-  if (!e || !T) return;
+  if (!T) return null;
   const vr = v.root.getBoundingClientRect(), k = vr.width / T.w;
   const src = { x: (r.left - vr.left) / k, y: (r.top - vr.top) / k, w: r.width / k, h: r.height / k, rot: 0 };
-  v.startRetile('deck.hand.card');
-  const id = openWindow(wm, e.app, { ws: t.ws });
+  v.startRetile(from);
+  const id = openWindow(wm, app, { ws: t.ws });
   focusWindow(wm, id);
-  const face = [`<div class="card fc" style="--app:${d.node.style.getPropertyValue('--app')}">${d.node.innerHTML}</div>`, 48, 67];
-  v.flights.play(id, 'deck.hand.card', 'desktop.window', {
+  const face = [`<div class="card fc" style="--app:${node.style.getPropertyValue('--app')}">${node.innerHTML}</div>`, 48, 67];
+  v.flights.play(id, from, 'desktop.window', {
     source: src, target: () => v.winRect(id),
     faces: [face, faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
     hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
   });
+  saveLayout();
+  return id;
 }
 
 // ---- groups: one slot, its members as tabs ----
@@ -1079,25 +1105,220 @@ function centreAct(envId, what, id) {
   focusEntity(back);
 }
 
-// ---- the AppStack: the apps not in this Deck's hand ----
+// ---- the AppStack (8n): every app of the catalogue, as cards ----
+// Its state (the field's text, the category, the card whose actions show) is
+// a paint: typing never changes the topology; the view measures again only
+// when the grid changes shape (N12). The text and the category are kept per
+// output for the next opening (N10, v2's).
+const stackMem = {}, stackFreq = {};
 function toggleAppStack(outId = kbOut) {
   const id = `appstack.${outId}`, open = store.scene.entities[id];
   if (open) { apply([{ type: 'entity.remove', id }]); return false; }
   const deck = Object.values(store.scene.entities).find(e => e.kind === 'deck' && e.output === outId);
   if (!deck) return false;
-  apply([{ type: 'entity.add', entity: { id, kind: 'appstack', output: outId, attachedTo: deck.id, openedAt: store.revision, label: 'Applications' } }]);
+  const opener = moduleEntity(store.scene, outId, 'appstack')?.id;
+  apply([{ type: 'entity.add', entity: { id, kind: 'appstack', output: outId, attachedTo: deck.id, openedAt: store.revision, label: 'Applications', returnTo: opener, state: { text: '', cat: 'all', menu: null, ...stackMem[outId] } } }]);
   return id;
+}
+// the field is the AppStack's keyboard home: opened, it takes the keyboard
+function focusField(id) {
+  viewOf(store.scene.entities[id]?.output)?.renderStacks();
+  focusEntity(`${id}.q`);
+  const q = document.querySelector(`#holder [data-entity="${CSS.escape(id + '.q')}"]`);
+  if (q) q.setSelectionRange(q.value.length, q.value.length);
+}
+function stackState(id, patch) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  const st = { text: '', cat: 'all', menu: null, ...a.state, ...patch };
+  store.dispatch({ type: 'entity.set', id, patch: { state: st } });
+  stackMem[a.output] = { text: st.text, cat: st.cat };
+  viewOf(a.output)?.renderStacks();
+  // measured again only if the grid changed shape (the view compares)
+  afterTopology();
+}
+function closeStack(id) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  apply([{ type: 'entity.remove', id }]);
+  if (a.returnTo && store.scene.entities[a.returnTo]) focusEntity(a.returnTo);
+}
+// a tile launches its app on the output's workspace, flying from the tile;
+// the AppStack closes unless the setting keeps it (N1)
+function launchFromStack(id, app, tileNode) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  const face = tileNode?.querySelector('.face'), r = face?.getBoundingClientRect();
+  stackFreq[app] = (stackFreq[app] || 0) + 1;
+  const t = { output: a.output, ws: store.scene.outputs[a.output].ws.active };
+  if (face && r?.width) launchApp(app, face, t, r, 'appstack.card');
+  else { focusWindow(wm, openWindow(wm, app, { ws: t.ws })); saveLayout(); }
+  if (prefs.asCloseOnLaunch) apply([{ type: 'entity.remove', id }]);
+  else viewOf(a.output)?.renderStacks();
+}
+function armFromStack(a, app, scope, at = null) {
+  apply([{ type: 'hand.arm', app, label: appName(app), scope, output: a.output }]);
+  if (at != null) {
+    const c = Object.values(store.scene.entities).find(x => x.kind === 'card' && x.output === a.output && x.app === app);
+    if (c) apply([{ type: 'hand.place', id: c.id, to: a.output, deck: `deck.${a.output}`, at }]);
+  }
+  notify({ app, title: frName(app), body: scope === 'common' ? 'Armée partout' : 'Armée sur cet écran' });
 }
 function appstackAct(id, n) {
   const a = store.scene.entities[id];
   if (!a) return;
-  if (n.dataset.close !== undefined) { apply([{ type: 'entity.remove', id }]); return; }
-  const app = n.dataset.arm || n.dataset.armlocal;
-  if (!app) return;
-  apply([{ type: 'hand.arm', app, label: appName(app), scope: n.dataset.arm ? 'common' : 'local', output: a.output }]);
-  notify({ app, title: frName(app), body: n.dataset.arm ? 'Armée partout' : 'Armée sur cet écran' });
-  // the row left the list: the stack keeps a focusable control
-  focusEntity(`${id}.close`);
+  const st = a.state || {}, ds = n.dataset;
+  if (ds.close !== undefined) { closeStack(id); return; }
+  if (ds.cat) { stackState(id, { cat: ds.cat, menu: null }); focusEntity(n.dataset.entity); return; }
+  if (ds.mode) { stackState(id, { text: withMode(st.text || '', ds.mode), menu: null }); focusField(id); return; }
+  if (ds.act) {
+    const app = ds.app;
+    if (ds.act === 'new') { launchFromStack(id, app, document.querySelector(`#holder [data-entity="${CSS.escape(`${id}.app.${app}`)}"]`)); return; }
+    if (ds.act === 'arm' || ds.act === 'armlocal') armFromStack(a, app, ds.act === 'arm' ? 'common' : 'local');
+    if (ds.act === 'disarm') {
+      const c = Object.values(store.scene.entities).find(x => x.kind === 'card' && x.output === a.output && x.app === app);
+      if (c) { apply([{ type: 'hand.disarm', id: c.id }]); notify({ app, title: frName(app), body: c.scope === 'common' ? 'Désarmée partout' : 'Désarmée sur cet écran' }); }
+    }
+    // the actions change with the state: the keyboard goes to the first one
+    viewOf(a.output)?.renderStacks();
+    focusEntity(`${id}.act.new`);
+    return;
+  }
+  if (ds.app) launchFromStack(id, ds.app, n);
+}
+// the field: each keystroke is a paint (the actions of a card close)
+document.getElementById('holder').addEventListener('input', ev => {
+  const q = ev.target.closest?.('.appstack input');
+  if (!q) return;
+  stackState(q.closest('.appstack').dataset.entity, { text: q.value, menu: null });
+});
+// right click on a tile: its actions (N3)
+document.getElementById('holder').addEventListener('contextmenu', ev => {
+  const tile = ev.target.closest('.appstack .astile');
+  if (!tile || drag) return;
+  ev.preventDefault();
+  const id = tile.closest('.appstack').dataset.entity;
+  stackState(id, { menu: store.scene.entities[id]?.state?.menu === tile.dataset.app ? null : tile.dataset.app });
+});
+// The AppStack's keyboard (N2, N3, N10): the field, the `@` proposals, the
+// rail, the grid and a card's actions, a closed Tab loop; arrows move in two
+// dimensions in the grid; Enter in the field launches the first result;
+// Escape drops the `@` token, then a card's actions, then closes. A letter
+// typed outside the field goes into it (v2's).
+const STACK_ZONES = ['field', 'prop', 'rail', 'grid', 'act', 'head'];
+function stackKey(ev) {
+  const ae = document.activeElement, node = ae?.closest?.('.appstack');
+  if (!node) return false;
+  const id = node.dataset.entity, a = store.scene.entities[id];
+  if (!a) return false;
+  const st = a.state || {}, k = ev.key;
+  const zoneOf = el => el.matches('input') ? 'field' : el.closest('.asprop') ? 'prop' : el.closest('.asrail') ? 'rail' : el.closest('.asgrid') ? 'grid' : el.closest('.asact') ? 'act' : 'head';
+  const zone = zoneOf(ae);
+  const all = sel => [...node.querySelectorAll(sel)].filter(n => !n.closest('[hidden]'));
+  const members = z => ({ field: all('input'), prop: all('.asprop [data-mode]'), rail: all('.asrail [data-cat]'), grid: all('.astile'), act: all('.asact [data-act]'), head: all('[data-close]') })[z];
+  const kbTook = () => { focusBy = 'kb'; pin = lastPointer ? { ...lastPointer } : null; };
+  const go = n => { if (n) { focusEntity(n.dataset.entity); if (n.matches('input')) n.setSelectionRange(n.value.length, n.value.length); kbTook(); } ev.preventDefault(); return true; };
+  // the entry of a zone: the selected category, the tile whose actions show
+  const entry = z => z === 'rail' ? members(z).find(n => n.getAttribute('aria-selected') === 'true') || members(z)[0]
+    : z === 'grid' ? members(z).find(n => n.dataset.app === st.menu) || members(z)[0] : members(z)[0];
+  if ((k === 'ContextMenu' || (ev.shiftKey && k === 'F10')) && zone === 'grid') {
+    ev.preventDefault();
+    stackState(id, { menu: ae.dataset.app });
+    return go(members('act')[0]);
+  }
+  if (k === 'Escape') {
+    if (zone === 'act' || st.menu) { const app = st.menu; stackState(id, { menu: null }); return go(members('grid').find(n => n.dataset.app === app) || members('field')[0]); }
+    const t = String(st.text || '').trimStart();
+    if (t.startsWith('@')) {
+      const intent = fieldIntent(t);
+      stackState(id, { text: intent.kind === 'proposing' ? '' : t.replace(/^@\S*\s?/, '') });
+      return go(members('field')[0]);
+    }
+    ev.preventDefault();
+    closeStack(id);
+    return true;
+  }
+  if (k === 'Tab') {
+    const zones = STACK_ZONES.filter(z => members(z).length), i = zones.indexOf(zone);
+    const next = zones[(i + (ev.shiftKey ? -1 : 1) + zones.length) % zones.length];
+    return go(entry(next));
+  }
+  if (zone === 'field') {
+    const c = viewOf(a.output).stackOf(id);
+    if (k === 'Enter') {
+      ev.preventDefault();
+      if (c.intent === 'proposing') { if (c.proposals[0]) { stackState(id, { text: withMode(st.text || '', c.proposals[0]) }); go(members('field')[0]); } return true; }
+      if (c.order[0]) launchFromStack(id, c.order[0], members('grid')[0]);
+      return true;
+    }
+    if (k === 'ArrowDown') return go(c.intent === 'proposing' ? members('prop')[0] : entry('grid'));
+    return false;                         // the field keeps its own keys
+  }
+  // a printable key, elsewhere in the AppStack: into the field
+  if (k.length === 1 && !ev.ctrlKey && !ev.altKey && !ev.metaKey && k !== ' ') { const q = members('field')[0]; if (q) { focusEntity(q.dataset.entity); q.setSelectionRange(q.value.length, q.value.length); } return true; }
+  const list = members(zone), i = list.indexOf(ae);
+  if (zone === 'grid' && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) {
+    const near = nearest(ae, list, k);
+    if (near) return go(near);
+    if (k === 'ArrowLeft') return go(entry('rail'));
+    if (k === 'ArrowUp') return go(members('field')[0]);
+    ev.preventDefault();
+    return true;
+  }
+  if (zone === 'rail' && (k === 'ArrowUp' || k === 'ArrowDown' || k === 'Home' || k === 'End')) {
+    const j = k === 'Home' ? 0 : k === 'End' ? list.length - 1 : Math.max(0, Math.min(list.length - 1, i + (k === 'ArrowDown' ? 1 : -1)));
+    // a tab selects as it takes the focus (automatic activation)
+    stackState(id, { cat: list[j].dataset.cat, menu: null });
+    return go(members('rail')[j]);
+  }
+  if (zone === 'rail' && k === 'ArrowRight') return go(entry('grid'));
+  if (zone === 'prop' && (k === 'ArrowUp' || k === 'ArrowDown')) return go(k === 'ArrowUp' && i === 0 ? members('field')[0] : list[Math.max(0, Math.min(list.length - 1, i + (k === 'ArrowDown' ? 1 : -1)))]);
+  if (zone === 'act' && (k === 'ArrowLeft' || k === 'ArrowRight')) return go(list[(i + (k === 'ArrowRight' ? 1 : -1) + list.length) % list.length]);
+  if ((zone === 'grid' || zone === 'act' || zone === 'prop') && (k === 'Home' || k === 'End')) return go(k === 'Home' ? list[0] : list.at(-1));
+  if (KEYS.has(k)) { ev.preventDefault(); return true; }
+  return false;
+}
+// the tile nearest in a direction: on its row or column first, then by distance
+function nearest(from, list, k) {
+  const c = r => [r.left + r.width / 2, r.top + r.height / 2], [x0, y0] = c(from.getBoundingClientRect());
+  const [dx, dy] = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[k];
+  let best = null, bs = Infinity;
+  for (const n of list) {
+    if (n === from) continue;
+    const [x, y] = c(n.getBoundingClientRect()), along = (x - x0) * dx + (y - y0) * dy, across = Math.abs((x - x0) * dy + (y - y0) * dx);
+    if (along < 4) continue;
+    const s = along + across * 3;
+    if (s < bs) { bs = s; best = n; }
+  }
+  return best;
+}
+// a tile carried (N4): into the hand it arms there, on the desktop it
+// launches; let go inside the AppStack it stays where it was
+function inStack(id, x, y) {
+  const n = document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`), r = n?.getBoundingClientRect();
+  return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+function startStackDrag(tile, ev) {
+  const as = tile.closest('.appstack'), a = store.scene.entities[as.dataset.entity], face = tile.querySelector('.face');
+  if (!a || !face) return;
+  const r = face.getBoundingClientRect();
+  drag = { id: null, app: tile.dataset.app, stack: a.id, home: a.output, node: face, r, off: [ev.clientX - r.left, ev.clientY - r.top], clone: null, target: null,
+    g: press({ pile: 'appstack' }, ev.clientX, ev.clientY, performance.now()) };
+  drag.timer = setTimeout(() => {
+    if (!drag || drag.g.phase !== 'pressed') return;
+    drag.g = step(drag.g, { type: 'tick', t: performance.now() });
+    if (drag.g.phase === 'grabbed') lift();
+  }, DRAG.holdMs + 10);
+}
+function dropStackCard(d, t, rect, ev) {
+  const a = store.scene.entities[d.stack];
+  if (a && ev && inStack(a.id, ev.clientX, ev.clientY)) return;
+  if (t.kind === 'deck' && t.group === 'hand') armFromStack({ output: t.output }, d.app, 'common', t.index);
+  else if (t.kind === 'desktop') {
+    stackFreq[d.app] = (stackFreq[d.app] || 0) + 1;
+    launchApp(d.app, d.node, t, rect, 'appstack.card');
+    if (a && prefs.asCloseOnLaunch) apply([{ type: 'entity.remove', id: a.id }]);
+  }
 }
 
 // ---- the Réglages: a panel out of the Deck (DECK-PANEL-01) ----
@@ -1149,6 +1370,8 @@ function setting(p, ds, val, repaint = true) {
   if (ds.pref === 'lang') { applyLang(val); return; }
   if (ds.outputs) { setOutput(ds.outputs, val === true || val === 'true'); return; }
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
+  // an app shown in the AppStack or hidden from it (N11)
+  if (ds.hide) { const app = ds.hide.slice(3), on = val === true || val === 'true'; setPref('hiddenApps', on ? prefs.hiddenApps.filter(x => x !== app) : [...new Set([...prefs.hiddenApps, app])]); return; }
   if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
   else if (ds.state) {
     const [mod, k] = ds.state.split('.'), id = moduleEntity(store.scene, p.output, mod).id, st = { ...store.scene.entities[id].state };
@@ -1292,7 +1515,7 @@ function showWs(n) {
 }
 const DIRS = { l: [-40, 0], r: [40, 0], u: [0, -40], d: [0, 40] };
 const LAB = {
-  'appstack.toggle': () => { const id = toggleAppStack(kbOut); if (id) focusEntity(`${id}.close`); return true; },
+  'appstack.toggle': () => { const id = toggleAppStack(kbOut); if (id) focusField(id); return true; },
   'settings.open': () => {
     const id = `panel.${kbOut}.settings`, card = `card.${kbOut}.module.settings`;
     if (store.scene.entities[id]) { apply([{ type: 'entity.remove', id }]); focusEntity(card); return true; }

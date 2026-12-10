@@ -12,7 +12,10 @@ import { isHorizontal, toRail } from '../topology/rail.js';
 import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } from './bar.js';
 import { deckTargets, deckGeometry, cardAt, groupGaps, DECK } from './deck-layout.js';
 import { approach } from './ease.js';
-import { APPS, appColor, appName, appIcon, MODULE_ICONS, MODULE_FACES } from './seed.js';
+import { appColor, appName, appIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } from './seed.js';
+import { stackContent, MODES } from '../appstack/search.js';
+// the AppStack's columns (the shell's: at most six)
+const STACK_COLS = 6;
 import { createFlights } from './flights.js';
 import { resolveContract, retileDuration, retileRect } from '../motion/motion.js';
 import { moduleEntity } from '../tx/tx.js';
@@ -27,7 +30,7 @@ export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new'
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false } = {}) {
+export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}) } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, drawn: {}, retile: null, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -175,7 +178,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.setAttribute('aria-labelledby', `${p.id}.name`); n.removeAttribute('aria-label');
       layoutPanel(p, n);
     }
-    // the AppStack: the apps not in this Deck's hand, each with its arm
+    // the AppStack: every app of the catalogue, as cards (8n)
     const appstacks = Object.values(store.scene.entities).filter(e => e.output === outputId && e.kind === 'appstack');
     for (const a of appstacks) {
       let n = nodes.get(a.id);
@@ -202,6 +205,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       // a panel's page is paint: its size was measured over every page
       // (read from the scene now: the topology's copy predates the change)
       for (const { id } of T.panels) { const p = store.scene.entities[id], n = nodes.get(id); if (p && n && n.dataset.page !== p.page) renderPage(p, n); }
+      // the AppStack's field, rail and grid follow its state (a paint, N12)
+      for (const { id } of T.appstacks) { const a = store.scene.entities[id], n = nodes.get(id); if (a && n) renderAppStack(a, n); }
     }
     const ids = T.cards.map(c => c.id);
     // an open panel holds the hand at rest: the wave would move the panel's
@@ -518,15 +523,67 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const layout = { nav: { w: nav0.w, cols: nav0.cols, scroll: nav0.h > h }, page: { w: pw, scroll: pageH > h || pw < pageW } };
     return { type: 'entity.set', id: p.id, patch: { size: { w: nav0.w + gap + pw, h }, layout, fit: layout.nav.scroll || layout.page.scroll ? 'scroll' : nav0.cols > 1 ? 'columns' : 'fit' } };
   }
-  function renderAppStack(a, n) {
-    const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
-    const rows = APPS.filter(([app]) => app !== 'appstack' && app !== 'settings' && !armed.has(app));
-    n.dataset.sig = rows.map(r => r[0]).join(',');
-    n.innerHTML = tr(`<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`
-      + (rows.length
-        ? `<div class="aslist">${rows.map(([app, label, color, ic]) => `<div class="asrow"><span class="asi" style="--app:${color}">${ic()}</span><span class="asn">${label}</span><span class="asb"><button type="button" tabindex="-1" data-entity="${a.id}.arm.${app}" data-arm="${app}">Armer partout</button><button type="button" tabindex="-1" data-entity="${a.id}.armlocal.${app}" data-armlocal="${app}">Armer ici</button></span></div>`).join('')}</div>`
-        : `<p class="note">Toutes les applications sont dans la main.</p>`));
+  // the AppStack (8n, the v2 model and the shell's, ROADMAP N1–N12): the
+  // field, the rail of categories, the `@` proposals, the grid of appcards
+  // and, for one card, its actions. The field is made once (its focus and
+  // its caret survive the typing); the rest follows the state, a paint.
+  function stackOf(a) {
+    const st = a.state || {}, hidden = new Set(prefs.hiddenApps || []);
+    const catalog = catalogApps().map(id => ({ id, name: appName(id), catLabel: tr(CATEGORIES.find(c => c[0] === APP_META[id].cat)[1]), ...APP_META[id], keywords: APP_META[id].keywords.map(tr) }));
+    return stackContent(catalog, { text: st.text || '', cat: st.cat || 'all', hidden, frequency: stackFreq(), cols: STACK_COLS, cats: CATEGORIES.map(c => c[0]), label: m => tr(m[2]) });
   }
+  v.stackOf = id => { const a = store.scene.entities[id]; return a ? stackOf(a) : null; };
+  function renderAppStack(a, n) {
+    if (!n.querySelector('.asfield') || n.dataset.lang !== getLang()) {
+      n.dataset.lang = getLang(); n.dataset.rkey = '';
+      n.innerHTML = tr(`<div class="ashead"><h2 id="${a.id}.name">Applications</h2><button type="button" class="sx" tabindex="-1" data-entity="${a.id}.close" data-close aria-label="Fermer">${icon('x')}</button></div>`)
+        + `<div class="asfield"><span class="asmag" aria-hidden="true">${icon('search')}</span><input type="search" tabindex="-1" autocomplete="off" spellcheck="false" data-entity="${a.id}.q" aria-label="${tr('Rechercher une application')}" placeholder="${tr('Rechercher une application')}"><kbd>Ctrl Espace</kbd></div>`
+        + `<div class="asprop" role="listbox" aria-label="${tr('Modes de recherche')}"></div><div class="asact" role="group"></div>`
+        + `<div class="asbody"><div class="asrail" role="tablist" aria-orientation="vertical" aria-label="${tr('Catégories')}"></div><div class="asgrid" role="tabpanel"></div></div>`;
+    }
+    const st = a.state || {}, c = stackOf(a), q = n.querySelector('input');
+    if (q.value !== (st.text || '')) q.value = st.text || '';
+    const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
+    const open = new Set(Object.values(wm.windows).map(w => w.app));
+    // nothing it shows has changed: the nodes (and the focus in them) stay
+    const key = JSON.stringify([st, [...armed], prefs.asShowOpen ? [...open] : 0, c.order, c.rail, c.proposals, getLang()]);
+    if (n.dataset.rkey === key) return;
+    n.dataset.rkey = key;
+    // the focus inside is given back to the same item once redrawn
+    const had = n.contains(document.activeElement) && document.activeElement !== q ? document.activeElement.dataset.entity : null;
+    // the proposal of the modes, while `@` and a token are typed
+    n.querySelector('.asprop').innerHTML = c.proposals.map(m => { const mode = MODES.find(x => x[0] === m); return `<button type="button" role="option" tabindex="-1" data-entity="${a.id}.mode.${m}" data-mode="${m}"><span>${tr(mode[2])}</span><kbd>${m === 'n' ? '' : '@' + m}</kbd></button>`; }).join('')
+      + (c.intent === 'proposing' && !c.proposals.length ? `<p class="note">${tr('Aucun mode ne correspond.')}</p>` : '');
+    // while a mode is proposed, the proposals are the content (the shell's)
+    n.querySelector('.asprop').hidden = c.intent !== 'proposing';
+    n.querySelector('.asbody').hidden = c.intent === 'proposing';
+    // the rail: All, then the suits that hold an application; counts while searching
+    n.querySelector('.asrail').innerHTML = c.rail.map(r => { const cat = CATEGORIES.find(x => x[0] === r.cat), label = r.cat === 'all' ? tr('Tout') : tr(cat[1]);
+      return `<button type="button" role="tab" tabindex="-1" data-entity="${a.id}.cat.${r.cat}" data-cat="${r.cat}" aria-selected="${r.cat === c.scope}" class="${r.empty ? 'empty' : ''}"><span class="suit" aria-hidden="true">${cat ? cat[2] : ''}</span><span class="cl">${label}</span>${r.count != null ? `<span class="cn">${r.count}</span>` : ''}</button>`; }).join('');
+    // the grid: sections (the frequent row, the letters) or the results
+    const tile = (id, fq) => { const marks = (armed.has(id) ? `<span class="mk armed" title="${tr('Armée dans la main')}">${icon('cards')}</span>` : '') + (prefs.asShowOpen && open.has(id) ? `<span class="mk open" title="${tr('Ouverte')}">${icon('app-window')}</span>` : '');
+      const name = appName(id), state = [armed.has(id) ? tr('armée') : '', prefs.asShowOpen && open.has(id) ? tr('ouverte') : ''].filter(Boolean).join(', ');
+      return `<button type="button" class="astile${st.menu === id ? ' menu' : ''}" tabindex="-1" data-entity="${a.id}.app.${id}${fq ? '.fq' : ''}" data-app="${id}" aria-label="${name}${state ? ', ' + state : ''}"><span class="face" style="--app:${appColor(id)}"><span class="pip">${appIcon(id)}</span></span><span class="an">${name}</span><span class="marks">${marks}</span></button>`; };
+    const cols = Math.max(1, Math.min(STACK_COLS, c.searching ? c.order.length : STACK_COLS));
+    n.querySelector('.asgrid').innerHTML = c.order.length
+      ? c.sections.filter(sec => sec.ids.length).map(sec => `<div class="assec">${sec.heading ? `<h3>${sec.frequent ? tr(sec.heading) : sec.heading}</h3>` : ''}<div class="astiles" style="--cols:${cols}">${sec.ids.map(id => tile(id, sec.frequent)).join('')}</div></div>`).join('')
+      : `<p class="note">${tr(c.intent === 'unknown' ? 'Ce mode n’existe pas : rien n’est cherché.' : 'Aucun résultat.')}</p>`;
+    // a card's actions (its fiche, in the AppStack: one shape), N3
+    const act = n.querySelector('.asact');
+    act.hidden = !st.menu;
+    if (st.menu) {
+      const id = st.menu, isArmed = armed.has(id), common = Object.values(store.scene.entities).some(e => e.kind === 'card' && e.app === id && e.scope === 'common');
+      const items = [['new', 'Nouvelle fenêtre', () => icon('plus')], ...(isArmed ? [['disarm', common ? 'Désarmer partout' : 'Désarmer', () => icon('archive')]] : [['arm', 'Armer partout', () => icon('cards')], ['armlocal', 'Armer ici', () => icon('map-pin')]])];
+      act.setAttribute('aria-label', appName(id));
+      act.innerHTML = `<span class="aname">${appName(id)}</span>` + items.map(([k, label, ic]) => `<button type="button" tabindex="-1" data-entity="${a.id}.act.${k}" data-act="${k}" data-app="${id}">${ic()}<span>${tr(label)}</span></button>`).join('');
+    }
+    // the shape changes only when the grid does (N12): its signature
+    n.dataset.sig = [c.intent === 'proposing' ? 'p' + c.proposals.length : '', st.menu ? 'm' : '', c.rail.map(r => r.cat + (r.count != null ? '#' : '')).join(','), cols, c.sections.filter(x => x.ids.length).map(x => (x.heading ? 'h' : '') + x.ids.length).join(',')].join('|');
+    n.dataset.state = JSON.stringify(st);
+    if (had) { const back = n.querySelector(`[data-entity="${CSS.escape(had)}"]`); if (back) { back.tabIndex = 0; back.focus(); } }
+  }
+  // redrawn now (a change of state must be focusable at once)
+  v.renderStacks = () => { for (const a of Object.values(store.scene.entities)) if (a.kind === 'appstack' && a.output === outputId && nodes.get(a.id)) renderAppStack(a, nodes.get(a.id)); };
   // a card's sheet holds its actions; the stash's sheet, its folded windows
   function sheetItems(sh) {
     const host = store.scene.entities[sh.attachedTo];
@@ -544,7 +601,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
     // the Réglages: close, the nav, then the page's live controls (a disabled one is skipped)
     for (const p of topology().panels) m[p.id] = [...(nodes.get(p.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && n.getAttribute('aria-disabled') !== 'true').map(n => n.dataset.entity);
-    for (const a of topology().appstacks) m[a.id] = [...(nodes.get(a.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
+    // the AppStack: its field first (its keyboard home), then what is shown
+    for (const a of topology().appstacks) { const ns = [...(nodes.get(a.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.closest('[hidden]')); m[a.id] = [...ns.filter(n => n.matches('input')), ...ns.filter(n => !n.matches('input'))].map(n => n.dataset.entity); }
     return m;
   }
   // A launch is about to change the tiling: the windows already there slide
