@@ -24,6 +24,7 @@ import { drawnRect } from '../motion/motion.js';
 import { stashList } from '../wm/wm.js';
 import { settingsHTML, pageHTML, pageVoice, PAGES, filterTable, fillLab } from './settings.js';
 import { getLang, tr } from './i18n.js';
+import { guidesSVG, heatSVG, graphSVG } from '../lab/overlays.js';
 
 export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10, panelPad: 14, panelGap: 16 };
 // A card's sheet: its actions (the labels are the menu items' names).
@@ -33,7 +34,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, dictation = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}) } = {}) {
+export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, dictation = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}), drawings = () => null } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, drawn: {}, retile: null, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -46,7 +47,9 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   // outline (as v2; no backdrop-filter, whose clip a scaled output loses)
   const matter = el('div', 'matter');
   matter.innerHTML = '<div class="wp"></div><div class="tint"></div>';
-  root.append(wins, matter, svg, bar, deck, surfaces, flightLayer);
+  // the lab's drawings (9a): over everything, never a target, hidden from the tree
+  const labdraw = document.createElementNS(NS, 'svg'); labdraw.setAttribute('class', 'labdraw'); labdraw.setAttribute('aria-hidden', 'true');
+  root.append(wins, matter, svg, bar, deck, surfaces, flightLayer, labdraw);
   v.flights = createFlights(flightLayer, motion, { overrides, reduced });
   host.append(root);
   v.root = root;
@@ -385,6 +388,33 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     for (const n of [...wins.children]) if (!seen.has(n.dataset.win)) n.remove();
     for (const id of Object.keys(v.rects)) if (!seen.has(id)) { delete v.rects[id]; delete v.drawn[id]; }
     v.flights.frame(performance.now());
+    drawFrame(T);
+  }
+
+  // The lab's drawings (9a, the v2's guides, heat and focus graph): the
+  // frame, the work area and the cards as the view placed them; the one
+  // profile; the keyboard model's arrows. Written only when they change.
+  v.drawn9 = '';
+  function drawFrame(T) {
+    const d = drawings();
+    let s = '';
+    if (d && (d.guides || d.heat || d.graph)) {
+      const area = T.fr.workArea, o = T.out.rect;
+      if (d.guides) s += guidesSVG({ R: T.R, area: { x: area.x - o.x, y: area.y - o.y, w: area.w, h: area.h }, cards: v.last?.geo || [], F: T.F, m: SHAPE.margin });
+      if (d.heat && v.last?.prof) s += heatSVG({ H: v.last.prof.H, cards: v.last.geo, F: T.F, m: SHAPE.margin, R: T.R, label: (w, m) => tr(`marge la plus courte ${w} px · voulue ${m} px`) });
+      if (d.graph && d.focus) {
+        const rr = root.getBoundingClientRect(), k = rr.width / T.w || 1;
+        const rect = id => { const n = id && root.querySelector(`[data-entity="${CSS.escape(id)}"]`); if (!n) return null; const r = n.getBoundingClientRect(); return r.width ? { x: (r.left - rr.left) / k, y: (r.top - rr.top) / k, w: r.width / k, h: r.height / k } : null; };
+        const to = {};
+        for (const [key, id] of Object.entries(d.focus.to)) { const r = rect(id); if (r) to[key] = r; }
+        s += graphSVG({ nodes: d.focus.nodes.map(rect).filter(Boolean), from: rect(d.focus.from), to });
+      }
+    }
+    if (s !== v.drawn9) {
+      v.drawn9 = s;
+      labdraw.setAttribute('width', T.w); labdraw.setAttribute('height', T.h); labdraw.setAttribute('viewBox', `0 0 ${T.w} ${T.h}`);
+      labdraw.innerHTML = s;
+    }
   }
 
   // The Bar's reveal (BAR-03A): shown while the pointer is on its edge or in

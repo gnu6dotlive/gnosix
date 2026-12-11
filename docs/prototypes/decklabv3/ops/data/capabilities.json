@@ -582,5 +582,30 @@
       ]
     },
     "note": "La v2 : la carte et la forme de la bulle, sans bulle. La v3 (8x) : les états du shell (indisponible, repos, écoute, transcription) sur un éditeur simulé, Super+D, le point de la Bar ; la bulle du shell (place porté avec ses tests), compagnon, carte ou coin ; elle grandit sans fondu et, sur la carte, sort du Deck (Q-21, divergence écrite)."
+  },
+  {
+    "id": "CAP-29",
+    "name": "Le Super du labo et ses tracés",
+    "v2": "yes",
+    "v3": "yes",
+    "shell": "n/a",
+    "proof": {
+      "tests": [
+        "tests/labmod.test.js",
+        "tests/overlays.test.js"
+      ],
+      "qa": [
+        "tranche 9a"
+      ],
+      "refs": [
+        "v3:src/controls/controls.js:48",
+        "v3:src/lab/overlays.js:12",
+        "v3:src/render/view.js:398",
+        "v3:src/render/main.js:524",
+        "v2:src/ui/06-actions.js:99",
+        "v2:src/ui/09-frame.js:144"
+      ]
+    },
+    "note": "9a (Q-24, Q-25) : « Super dans le labo » de la v2 (Alt, Ctrl+Alt, bouton seulement) et le verrou de l'en-tête, pour un raccourci ou un appui ; une seule fonction décide de Super pour chaque touche et chaque appui. Les trois tracés de la v2 (guides, chaleur de la marge, graphe du focus) lisent les nombres de la vue, du profil unique et du modèle clavier."
   }
 ]

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PRESETS, KEPT_PREFS, presetState, matchPreset, tunables, cleanPrefs, cleanRails, CHOICES, RANGES } from '../src/lab/presets.js';
 
 const D = {
-  prefs: { barReveal: 'hover', barPanelOpen: 'hover', stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, dictBubble: 'companion', dictGap: 20, dictPublisher: true, screen2: 'off', screen2Side: 'right', hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
+  prefs: { barReveal: 'hover', barPanelOpen: 'hover', stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, dictBubble: 'companion', dictGap: 20, dictPublisher: true, screen2: 'off', screen2Side: 'right', labMod: 'ALT', guides: false, heat: false, graph: false, hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
   wm: { layout: 'dwindle', gapsIn: 6, orientation: 'left' },
   rails: { main: 'left', side: 'right' },
 };
@@ -12,7 +12,8 @@ const cur = s => ({ prefs: s.prefs, wm: s.wm, rails: s.rails });
 test('8s H3: the presets of Q-17, the v2\'s first (Gnosix, Master, Bar en haut), then the v3\'s', () => {
   assert.deepEqual(PRESETS.map(p => p.id), ['gnosix', 'master', 'topbar', 'barAlways', 'stashPerApp', 'clickPanels', 'tiles', 'fan', 'tarot']);
   // (8z: the second screen is the outputs, which a preset keeps)
-  assert.deepEqual(KEPT_PREFS, ['lang', 'dnd', 'notifRules', 'hiddenApps', 'reducedMotion', 'screen2', 'screen2Side']);
+  // (9a: the lab's Super and its drawings, the lab's own instruments)
+  assert.deepEqual(KEPT_PREFS, ['lang', 'dnd', 'notifRules', 'hiddenApps', 'reducedMotion', 'screen2', 'screen2Side', 'labMod', 'guides', 'heat', 'graph']);
 });
 
 test('8s H3: a preset is the defaults plus its values; it never carries a kept pref', () => {
@@ -72,4 +73,10 @@ test('8z Z5: the second screen\'s form and side are kept when they check; a pres
   assert.deepEqual(cleanPrefs({ screen2: 'qhd', screen2Side: 'left' }, D.prefs), { screen2: 'qhd', screen2Side: 'left' });
   assert.deepEqual(cleanPrefs({ screen2: 'ultrawide', screen2Side: 'up' }, D.prefs), {});
   for (const p of PRESETS) assert.ok(!('screen2' in presetState(p.id, D).prefs) && !('screen2Side' in presetState(p.id, D).prefs), p.id);
+});
+
+test('9a A6: the lab\'s Super is kept when it is one of the v2\'s three; a preset never carries it nor the drawings', () => {
+  for (const m of ['ALT', 'CTRL+ALT', 'LATCH']) assert.deepEqual(cleanPrefs({ labMod: m }, D.prefs), { labMod: m });
+  assert.deepEqual(cleanPrefs({ labMod: 'SUPER', guides: 'yes', heat: true }, D.prefs), { heat: true });
+  for (const p of PRESETS) for (const k of ['labMod', 'guides', 'heat', 'graph']) assert.ok(!(k in presetState(p.id, D).prefs), p.id + ' ' + k);
 });

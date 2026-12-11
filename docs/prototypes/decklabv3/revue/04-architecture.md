@@ -571,6 +571,17 @@ Ferme `DL-009` (#53), `DL-016` (#60), `DL-017` (#61) et `DL-018` (#62). La déci
 - **Les attentes vraies.** Deux entrées `WAITS` (Langue, Comportement) n'étaient jamais affichées ; elles le sont, et un test node lie chaque entrée à sa page. Le repli « Contrôles sans table », jamais atteint dans le labo, cachait en test une page sans contrôle reconnu (« Attend : undefined ») ; il est retiré et le test reconnaît les contrôles de la table.
 - **La baseline ARIA.** Un labo neuf, dans son propre contexte : l'arbre de rôles et de noms de cinq surfaces, comparé ligne à ligne à `qa/aria/*.yml`. La baseline a été relue avant d'entrer dans le dépôt. Elle a montré que le nom d'un préréglage collait son nom et son indice (« Gnosix les défauts ») : le nom est maintenant « Gnosix », l'indice sa description (la baseline suit). Les pages du labo gardent « labo » dans leur nom (« Fenêtres labo ») : le badge porte une information réelle.
 
+## Tranche 9a : le Super du labo et ses tracés
+
+Lève la limite écrite en 8s. La référence est la v2 ; les décisions sont `Q-24` (le Super) et `Q-25` (les tracés). La parité est dans `ROADMAP.md` (A1–A7, G1–G7).
+
+- **Une seule autorité sur Super.** Alt était écrit en dur à six endroits (les raccourcis, l'appui sur une fenêtre, le bord, les onglets). `superHeld` (pur, testé) décide maintenant pour tous, d'après le réglage et le verrou ; `chordOfEvent` retire du raccourci les touches que le mode change en Super.
+- **Le verrou est un bouton de l'en-tête, hors des sorties.** Il dit le mode et tient Super pour un raccourci ou un appui, comme dans la v2 ; il ne fait pas partie du shell.
+- **Les tracés lisent, ils ne calculent pas.** Les guides prennent le cadre, l'aire et les cartes que la vue a posés ; la chaleur lit le profil unique, avec le seuil de la vérification de marge ; le graphe demande à `a11yKey` où mène chaque flèche, sans rien déplacer. Ce que l'on voit est ce que les vérifications mesurent.
+- **Une couche sans cible.** Une couche SVG par sortie, au-dessus de tout, `pointer-events: none`, cachée de l'arbre ; écrite seulement quand son contenu change.
+- **Un défaut trouvé à la revue des captures.** L'étiquette de la chaleur, dans le coin du cadre comme dans la v2, couvrait le titre d'une fenêtre ; elle est posée au-dessus du début du contour.
+- **Non porté.** `shellInGraph` et `shellRing` de la v2.
+
 ## Tranche 8z : le second écran
 
 Lève le dernier ◐ de « Deux sorties » dans `parite-v2.md`. La référence est la v2 ; les décisions sont `Q-05` A (une sortie par défaut), `Q-17` (un préréglage garde les sorties) et `Q-23` (le redimensionnement sur place). La parité est dans `ROADMAP.md` (Z1–Z8).
