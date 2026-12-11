@@ -36,14 +36,14 @@ const PAGE = {
 // what a page still waits for: every entry is shown by its page, and a page
 // under construction has one (tests/settings.test.js, 8t, DL-009)
 export const WAITS = {
-  appearance: 'la teinte et l’opacité de la matière, la face des cartes.',
+  appearance: 'la matière ivoire (un thème clair entier, avec ses contrastes).',
   wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
   power: 'la batterie, les profils d’énergie et « rester éveillé ».',
   updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
-  deck: 'le bord du Deck (il suit aujourd’hui la Bar de sa sortie).',
+  deck: 'le Deck masqué jusqu’au bord, la forme des modules, la pastille et l’étalement de la cache.',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
@@ -73,8 +73,18 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
   P = pid; uid = 0;
   const out = scene.outputs[output], st = moduleEntity(scene, output, 'status')?.state || {};
   let body = '';
-  if (page === 'bar') {
+  if (page === 'appearance') {
+    // the v2's material (v2:src/ui/04-panels.js:340): its tint, how much of
+    // the wallpaper shows through, the blur, the light on its edge
+    body = `<h3 class="grp">La matière</h3>`
+      + row('Teinte', seg('matTint', prefs.matTint, [['graphite', 'Graphite'], ['slate', 'Ardoise produit']]))
+      + row('Opacité', rng('matOpacity', prefs.matOpacity, 0.3, 1, 0.02, ''), 'Ce que le fond laisse voir à travers la matière.')
+      + row('Flou du fond', rng('matBlur', prefs.matBlur, 0, 48, 1, ' px'))
+      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.')
+      + building(page);
+  } else if (page === 'bar') {
     body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))
+      + row('Épaisseur de la Bar', rng('barThick', prefs.barThick, 40, 72, 1, ' px'))
       + row('Affichage', seg('barReveal', prefs.barReveal, [['hover', 'Au survol'], ['always', 'Toujours']]))
       + row('Réserver sa place', sw('barRevealReserves', prefs.barRevealReserves, 'pref', prefs.barReveal !== 'hover'), 'Au survol seulement : les fenêtres lui laissent sa bande.')
       + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
@@ -86,7 +96,11 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
     const fan = prefs.composition === 'fan';
-    body = `<h3 class="grp">Cartes</h3>`
+    const rail = out.rail, opp = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' }, edgeNow = (prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge) === rail ? opp[rail] : (prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge);
+    body = `<h3 class="grp">Place</h3>`
+      + row('Bord du Deck', seg('deckEdge', prefs.deckEdge, [['auto', 'Auto'], ['bottom', 'Bas'], ['top', 'Haut'], ['left', 'Gauche'], ['right', 'Droite']]), `Ici : ${{ bottom: 'en bas', top: 'en haut', left: 'à gauche', right: 'à droite' }[edgeNow]}. Le bord de la Bar reste le sien : le Deck prend alors le bord opposé.`)
+      + row('Réserver sa place', sw('reserveDeck', prefs.reserveDeck), 'Les fenêtres lui laissent sa bande, au lieu de passer dessous.')
+      + `<h3 class="grp">Cartes</h3>`
       + row('Forme des cartes', seg('cardForm', prefs.cardForm, [['tile', 'Tuile'], ['playing', 'Carte'], ['tarot', 'Tarot']]), 'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.')
       + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
       + row('Taille des cartes', rng('cardSize', prefs.cardSize, 36, 72, 1, ' px'))

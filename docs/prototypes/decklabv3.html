@@ -67,12 +67,15 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .labsaid{align-self:center;font:var(--t-s) var(--sans);color:var(--ink-2)}
 #holder{position:relative}
 .out{position:absolute;transform-origin:0 0;overflow:hidden;border-radius:var(--r-surface);background:var(--wallpaper);user-select:none}
+/* the v2's wallpaper, under the windows and inside the matter */
+.out,.matter .wp{background:radial-gradient(60% 70% at 18% 30%,var(--wp-1) 0,transparent 60%),radial-gradient(50% 60% at 80% 70%,var(--wp-2) 0,transparent 65%),radial-gradient(40% 40% at 55% 20%,var(--wp-3) 0,transparent 70%),linear-gradient(160deg,var(--wp-4),var(--wp-5) 60%,var(--wp-6))}
+.out::before,.matter .wp::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(var(--wp-dot) 1.4px,transparent 1.6px);background-size:22px 26px}
 .material{position:absolute;inset:0;pointer-events:none}
 .matter{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.matter .wp{position:absolute;inset:-60px;background:var(--wallpaper);filter:blur(22px) saturate(1.2)}
-.matter .tint{position:absolute;inset:0;background:color-mix(in srgb,var(--surface) 84%,transparent)}
+.matter .wp{position:absolute;inset:-60px;filter:blur(var(--mat-blur,22px)) saturate(1.2)}
+.matter .tint{position:absolute;inset:0;background:color-mix(in srgb,var(--mat-tint,var(--surface)) var(--mat-mix,84%),transparent)}
 .material .mat{fill:none}
-.material .edge{fill:none;stroke:var(--line-soft);stroke-width:1}
+.material .edge{fill:none;stroke:color-mix(in srgb,var(--ink) var(--edge-mix,8%),transparent);stroke-width:1}
 .wins{position:absolute;inset:0}
 .win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--well-edge);overflow:hidden}
 .win.active{border-color:var(--primary)}
@@ -80,6 +83,26 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .win::after{content:"";position:absolute;inset:0;pointer-events:none;background:color-mix(in srgb,var(--well) calc(var(--dim, 0) * 100%),transparent)}
 .win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);font-size:var(--t-s);color:var(--ink-2)}
 .win .dot{width:10px;height:10px;border-radius:var(--r-dot);background:var(--app)}
+/* what a window shows (the v2's faces): decoration under its title bar */
+.win .wb{position:absolute;inset:30px 0 0 0;padding:16px;overflow:hidden;pointer-events:none;color:var(--ink-2);font:var(--t-s) var(--sans)}
+.wb .term{font:var(--t-m)/1.6 var(--mono);color:var(--ink);white-space:pre-wrap}
+.wb .term .dim{color:var(--ink-2)}.wb .term .ok{color:var(--tertiary)}.wb .caret{color:var(--ink-2)}
+.wb .code{font:var(--t-s)/1.7 var(--mono);color:var(--ink)}
+.wb .code em{display:inline-block;width:32px;color:var(--ink-2);font-style:normal}.wb .code b{color:var(--app-code);font-weight:500}.wb .code i{color:var(--ink-2)}
+.wb .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px}
+.wb .fgrid span{display:flex;flex-direction:column;align-items:center;gap:6px}
+.wb .fgrid .ti{width:34px;height:34px;stroke-width:1.6}.wb .fgrid .dir .ti{color:var(--app-settings)}
+.wb .player{display:flex;gap:18px;align-items:center}.wb .player b{display:block;color:var(--ink);font:var(--t-l) var(--sans)}
+.wb .player .cover{width:120px;height:120px;flex:none;border-radius:var(--r-window);background:linear-gradient(135deg,var(--app-music),var(--well))}
+.wb .prog{display:block;height:4px;border-radius:var(--r-badge);background:var(--surface-2);margin-top:10px;width:220px}.wb .prog i{display:block;height:100%;border-radius:var(--r-badge);background:var(--app-music)}
+.wb .ln{display:block;height:12px;border-radius:var(--r-control);background:var(--line-soft);margin:0 0 12px}.wb .ln.h{height:22px;width:42%}
+.wb .blk{display:inline-block;border-radius:var(--r-window);background:var(--line-soft);margin:0 10px 10px 0}
+.wb .chat p{max-width:70%;margin:0 0 8px;padding:6px 10px;border-radius:var(--r-window);background:var(--surface-2);color:var(--ink)}.wb .chat .me{margin-left:auto;background:var(--well)}
+.wb .mail p{display:flex;gap:12px;margin:0;padding:8px 0;box-shadow:inset 0 -1px 0 var(--line-soft)}.wb .mail b{min-width:80px;color:var(--ink)}.wb .mail .unread span{color:var(--ink)}
+.wb .calc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:280px}.wb .calc output{grid-column:1/-1;text-align:right;font:var(--t-l) var(--mono);color:var(--ink);padding:8px}
+.wb .calc span{display:grid;place-items:center;height:36px;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink)}
+.wb .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.wb .photos i{display:block;aspect-ratio:4/3;border-radius:var(--r-control);background:linear-gradient(calc(var(--k) * 45deg),var(--app-photos),var(--wp-2))}
 .win .gtabs{display:flex;gap:4px;align-self:stretch;margin:0 -8px;min-width:0;flex:1}
 .win .gtab{display:flex;align-items:center;gap:8px;min-width:0;max-width:220px;flex:1 1 0;min-height:24px;margin:3px 0;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink-2);font:var(--t-s) var(--sans);cursor:pointer}
 .win .gtab .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -444,7 +467,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <div id="notice" role="status" aria-live="polite"></div>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-back-up":"M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","check":"M5 12l5 5l10 -10","chevron-down":"M6 9l6 6l6 -6","chevron-right":"M9 6l6 6l-6 6","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","command":"M7 9a2 2 0 1 1 2 -2v10a2 2 0 1 1 -2 -2h10a2 2 0 1 1 -2 2v-10a2 2 0 1 1 2 2h-10","copy":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1","copy-plus":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1 M11 14h6 M14 11v6","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","edit":"M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1 M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415 M16 5l3 3","flask":"M9 3l6 0 M10 9l4 0 M10 3v6l-4 11a.7 .7 0 0 0 .5 1h11a.7 .7 0 0 0 .5 -1l-4 -11v-6","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","joker":"M5 17.5a1.5 1.5 0 0 1 1.5 -1.5h11a1.5 1.5 0 0 1 1.5 1.5a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5 M12 16q -2.5 -8 -6 -8q -2.5 0 -3 2c2.953 .31 3.308 3.33 4 6 M12 16q 2.5 -8 6 -8q 2.5 0 3 2c-2.953 .31 -3.308 3.33 -4 6 M9 9.5q 2 -3.5 3 -3.5t 3 3.5","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","player-play":"M7 4v16l13 -8l-13 -8","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","restore":"M3.06 13a9 9 0 1 0 .49 -4.087 M3 4.001v5h5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","sparkles":"M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6","sun":"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7","target":"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","terminal":"M5 7l5 5l-5 5 M12 19l7 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-back-up":"M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","check":"M5 12l5 5l10 -10","chevron-down":"M6 9l6 6l6 -6","chevron-right":"M9 6l6 6l-6 6","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","command":"M7 9a2 2 0 1 1 2 -2v10a2 2 0 1 1 -2 -2h10a2 2 0 1 1 -2 2v-10a2 2 0 1 1 2 2h-10","copy":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1","copy-plus":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1 M11 14h6 M14 11v6","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","edit":"M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1 M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415 M16 5l3 3","file":"M14 3v4a1 1 0 0 0 1 1h4 M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2","flask":"M9 3l6 0 M10 9l4 0 M10 3v6l-4 11a.7 .7 0 0 0 .5 1h11a.7 .7 0 0 0 .5 -1l-4 -11v-6","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","joker":"M5 17.5a1.5 1.5 0 0 1 1.5 -1.5h11a1.5 1.5 0 0 1 1.5 1.5a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5 M12 16q -2.5 -8 -6 -8q -2.5 0 -3 2c2.953 .31 3.308 3.33 4 6 M12 16q 2.5 -8 6 -8q 2.5 0 3 2c-2.953 .31 -3.308 3.33 -4 6 M9 9.5q 2 -3.5 3 -3.5t 3 3.5","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","player-play":"M7 4v16l13 -8l-13 -8","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","restore":"M3.06 13a9 9 0 1 0 .49 -4.087 M3 4.001v5h5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","sparkles":"M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6","sun":"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7","target":"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","terminal":"M5 7l5 5l-5 5 M12 19l7 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -2290,7 +2313,7 @@ __m['render/tokens.js'] = (() => {
 // One material vocabulary, translated from gnosix.ds for this dark lab.
 // Controls are cuts and ridges in this surface; their states never add CSS motion.
 const TOKENS = Object.freeze({
-  bg: '#111418', surface: '#191d22', 'surface-2': '#252b31', 'win-bar': '#20262d', win: '#171b20',
+  bg: '#111418', surface: '#191d22', 'surface-slate': '#0d1218', 'surface-2': '#252b31', 'win-bar': '#20262d', win: '#171b20',
   ink: '#f7f3ed', 'ink-2': '#a1a6ad', primary: '#ff6a00', 'primary-hi': '#ff8e40', 'primary-deep': '#c95400',
   tertiary: '#8da982', info: '#87a0f4', alert: '#f26367', warn: '#f5a524',
   'on-primary': '#111418', ivory: '#f7f3ed', 'card-ink': '#111418',
@@ -2304,6 +2327,9 @@ const TOKENS = Object.freeze({
   'app-music': '#f7768e', 'app-chat': '#2ac3de', 'app-settings': '#e0af68', 'app-photos': '#f5c2e7',
   'app-notes': '#a6e3a1', 'app-mail': '#89b4fa', 'app-calc': '#fab387', 'app-appstack': '#ff8e40', 'app-joker': '#f5b2e0',
   wallpaper: '#20262d',
+  // the v2's wallpaper (v2:template.html:37): warm light pools over a dark
+  // ground, and a dot weave; the matter is this, blurred and tinted
+  'wp-1': '#8a6a3e', 'wp-2': '#5b4426', 'wp-3': '#b08a55', 'wp-4': '#3d2e1c', 'wp-5': '#2a2016', 'wp-6': '#1b150e', 'wp-dot': 'rgba(0,0,0,.18)',
   // 8v: the red suits (♦ ♥) on an ivory face and on a dark one
   'suit-red': '#b3261e', 'suit-red-dark': '#ffb4ab',
   'r-card': '6px', 'r-control': '6px', 'r-surface': '20px', 'r-window': '10px',
@@ -2317,6 +2343,8 @@ const TOKENS = Object.freeze({
 const CONTRAST_PAIRS = [
   ['ink', 'surface', 4.5, 'texte de surface'],
   ['ink-2', 'surface', 4.5, 'texte secondaire'],
+  ['ink', 'surface-slate', 4.5, 'texte sur la matière ardoise'],
+  ['ink-2', 'surface-slate', 4.5, 'texte secondaire sur l’ardoise'],
   ['ink-2', 'surface-2', 4.5, 'texte secondaire dans un creux'],
   ['ink-2', 'win-bar', 4.5, 'titre de fenêtre'],
   ['ink', 'surface-2', 4.5, 'texte d’un contrôle creusé'],
@@ -2414,6 +2442,21 @@ const EN = {
   'Côté de la Bar': 'Bar side', 'Gauche': 'Left', 'Haut': 'Top', 'Droite': 'Right',
   'Délai avant de cacher': 'Delay before hiding', 'Délai de survol': 'Hover delay',
   'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
+  // the port campaign (2026-12-11): Apparence, the Bar's thickness, the Deck's place
+  'La matière': 'The material', 'Teinte': 'Tint', 'Graphite': 'Graphite', 'Ardoise produit': 'Product slate', 'Opacité': 'Opacity',
+  'Ce que le fond laisse voir à travers la matière.': 'How much of the wallpaper shows through the material.',
+  'Flou du fond': 'Wallpaper blur', 'Lumière du bord': 'Edge light', 'Le trait clair qui suit le contour de la matière.': 'The light line along the material’s outline.',
+  'la matière ivoire (un thème clair entier, avec ses contrastes).': 'the ivory material (a whole light theme, with its contrasts).',
+  'Épaisseur de la Bar': 'Bar thickness', 'Place': 'Place', 'Bord du Deck': 'Deck edge', 'Auto': 'Auto', 'Haut': 'Top', 'Gauche': 'Left', 'Droite': 'Right',
+  'Ici : en bas.': 'Here: at the bottom.', 'Ici : en haut.': 'Here: at the top.', 'Ici : à gauche.': 'Here: on the left.', 'Ici : à droite.': 'Here: on the right.',
+  ' Le bord de la Bar reste le sien : le Deck prend alors le bord opposé.': ' The Bar keeps its own edge: the Deck then takes the opposite one.',
+  'Les fenêtres lui laissent sa bande, au lieu de passer dessous.': 'Windows leave it its band instead of passing under it.',
+  'le Deck masqué jusqu’au bord, la forme des modules, la pastille et l’étalement de la cache.': 'the Deck hidden until the edge, the module form, the stash badge and spread.',
+  // what a window shows (sample content)
+  'Téléchargements': 'Downloads', 'Vidéos': 'Videos', 'Documents': 'Documents', 'Images': 'Pictures',
+  'On regarde le Deck ensemble ?': 'Shall we look at the Deck together?', 'Oui, la main en éventail d’abord.': 'Yes, the fanned hand first.',
+  'Et la cache par app.': 'And the stash per app.', 'Atelier': 'Workshop', 'Revue du Deck, jeudi': 'Deck review, Thursday',
+  'Pipeline réussi sur main': 'Pipeline passed on main', 'Idées pour la Bar': 'Ideas for the Bar',
   'Le panneau se tient à son module ; près d’un coin, il s’y soude.': 'A panel stands at its module; near a corner, it fuses with it.',
   'Ouvrir un panneau': 'Open a panel', 'Au survol': 'On hover', 'Au clic': 'On click',
   'Réserver sa place': 'Reserve its space',
@@ -3371,8 +3414,8 @@ const PRESETS = [
 ];
 
 // the values a setting may take (8v, V8): a stored value outside them is dropped
-const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS };
-const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120] };
+const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'] };
+const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -4289,8 +4332,10 @@ function cardDims(form = 'playing', size = DECK.ta) {
 }
 // The row's options from the settings (Réglages › Deck): the form, the size,
 // the wave's magnification and the composition with its fan.
-function deckOptions(p = {}) {
-  const [ta, na] = cardDims(p.cardForm, p.cardSize ?? DECK.ta);
+// On a left or right edge the cards stay upright (v2:src/ui/02-deck.js:109):
+// their height runs along the side, their width across it.
+function deckOptions(p = {}, vert = false) {
+  const [w, h] = cardDims(p.cardForm, p.cardSize ?? DECK.ta), [ta, na] = vert ? [h, w] : [w, h];
   return { ...DECK, ta, na, magnify: p.magnify ?? DECK.magnify, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
 }
 
@@ -4604,6 +4649,40 @@ function createFlights(layer, reg, { overrides = () => ({}), reduced = () => fal
 return { createFlights };
 })();
 
+/* ===== render/wincontent.js ===== */
+__m['render/wincontent.js'] = (() => {
+// What a window shows (the v2's `windowContent`, v2:src/ui/01-windows.js:26):
+// a sample face per application, so the desktop reads as a desktop. Drawn
+// once per window; hidden from assistive technology (the window's title says
+// what it is, the face is decoration). Colours come from the tokens only.
+const { icon } = __m['icons.js'];
+
+const lines = (n, w0 = 40) => Array.from({ length: n }, (_, k) => `<i class="ln" style="width:${w0 + (k * 37 % 45)}%"></i>`).join('');
+const blocks = n => Array.from({ length: n }, (_, k) => `<i class="blk" style="width:${130 + (k * 53 % 90)}px;height:${80 + (k * 37 % 60)}px"></i>`).join('');
+
+const FACES = {
+  terminal: () => `<div class="term"><span class="dim">~/Projects/gnosix</span> <span class="ok">❯</span> cargo xtask ci
+ci: 41 of 41 checks passed
+overall: PASS
+<span class="dim">~/Projects/gnosix</span> <span class="ok">❯</span> hyprctl -j monitors | jq '.[].reserved'
+[44,10,10,10]
+<span class="dim">~/Projects/gnosix</span> <span class="ok">❯</span> <span class="caret">█</span></div>`,
+  code: () => `<div class="code">${['<b>pub fn</b> deck_profile(cards: &amp;[Card], m: f32) -&gt; Profile {', '    <i>// every contour point keeps the margin m</i>', '    <b>let</b> spans = cards.iter().map(|c| c.inflated_span(m));', '    Profile::from_envelope(spans, m)', '}', '', '<b>impl</b> Card {', '    <b>fn</b> inflated_top(&amp;self, m: f32, u: f32) -&gt; f32 { … }', '}']
+    .map((l, i) => `<div><em>${i + 1}</em>${l}</div>`).join('')}</div>`,
+  files: () => `<div class="fgrid">${['Documents', 'Images', 'Musique', 'Projects', 'Téléchargements', 'Vidéos'].map(n => `<span class="dir">${icon('folder')}<small>${n}</small></span>`).join('')}${['notes.md', 'deck.json'].map(n => `<span>${icon('file')}<small>${n}</small></span>`).join('')}</div>`,
+  music: () => `<div class="player"><i class="cover"></i><div><b>Ardoise</b><small>Gnosix — 26.11</small><i class="prog"><i style="width:38%"></i></i></div></div>`,
+  chat: () => `<div class="chat"><p class="them">On regarde le Deck ensemble ?</p><p class="me">Oui, la main en éventail d’abord.</p><p class="them">Et la cache par app.</p></div>`,
+  mail: () => `<div class="mail">${[['Atelier', 'Revue du Deck, jeudi'], ['Forge', 'Pipeline réussi sur main'], ['Notes', 'Idées pour la Bar']].map(([f, s], i) => `<p${i ? '' : ' class="unread"'}><b>${f}</b><span>${s}</span></p>`).join('')}</div>`,
+  calc: () => `<div class="calc"><output>1 312</output>${['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', ',', '=', '+'].map(k => `<span>${k}</span>`).join('')}</div>`,
+  photos: () => `<div class="photos">${Array.from({ length: 8 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</div>`,
+  notes: () => `<div class="page"><i class="ln h"></i>${lines(6)}</div>`,
+};
+function windowFace(app) {
+  return (FACES[app] || (() => `<div class="page"><i class="ln h"></i>${lines(2, 60)}${blocks(6)}${lines(1, 70)}</div>`))();
+}
+return { windowFace };
+})();
+
 /* ===== wm/hyprconf.js ===== */
 __m['wm/hyprconf.js'] = (() => {
 // Hyprland's window options and rules, as data (review v3: one table drives
@@ -4745,14 +4824,14 @@ const PAGE = {
 // what a page still waits for: every entry is shown by its page, and a page
 // under construction has one (tests/settings.test.js, 8t, DL-009)
 const WAITS = {
-  appearance: 'la teinte et l’opacité de la matière, la face des cartes.',
+  appearance: 'la matière ivoire (un thème clair entier, avec ses contrastes).',
   wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
   power: 'la batterie, les profils d’énergie et « rester éveillé ».',
   updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
-  deck: 'le bord du Deck (il suit aujourd’hui la Bar de sa sortie).',
+  deck: 'le Deck masqué jusqu’au bord, la forme des modules, la pastille et l’étalement de la cache.',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
@@ -4782,8 +4861,18 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
   P = pid; uid = 0;
   const out = scene.outputs[output], st = moduleEntity(scene, output, 'status')?.state || {};
   let body = '';
-  if (page === 'bar') {
+  if (page === 'appearance') {
+    // the v2's material (v2:src/ui/04-panels.js:340): its tint, how much of
+    // the wallpaper shows through, the blur, the light on its edge
+    body = `<h3 class="grp">La matière</h3>`
+      + row('Teinte', seg('matTint', prefs.matTint, [['graphite', 'Graphite'], ['slate', 'Ardoise produit']]))
+      + row('Opacité', rng('matOpacity', prefs.matOpacity, 0.3, 1, 0.02, ''), 'Ce que le fond laisse voir à travers la matière.')
+      + row('Flou du fond', rng('matBlur', prefs.matBlur, 0, 48, 1, ' px'))
+      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.')
+      + building(page);
+  } else if (page === 'bar') {
     body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))
+      + row('Épaisseur de la Bar', rng('barThick', prefs.barThick, 40, 72, 1, ' px'))
       + row('Affichage', seg('barReveal', prefs.barReveal, [['hover', 'Au survol'], ['always', 'Toujours']]))
       + row('Réserver sa place', sw('barRevealReserves', prefs.barRevealReserves, 'pref', prefs.barReveal !== 'hover'), 'Au survol seulement : les fenêtres lui laissent sa bande.')
       + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
@@ -4795,7 +4884,11 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
     const fan = prefs.composition === 'fan';
-    body = `<h3 class="grp">Cartes</h3>`
+    const rail = out.rail, opp = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' }, edgeNow = (prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge) === rail ? opp[rail] : (prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge);
+    body = `<h3 class="grp">Place</h3>`
+      + row('Bord du Deck', seg('deckEdge', prefs.deckEdge, [['auto', 'Auto'], ['bottom', 'Bas'], ['top', 'Haut'], ['left', 'Gauche'], ['right', 'Droite']]), `Ici : ${{ bottom: 'en bas', top: 'en haut', left: 'à gauche', right: 'à droite' }[edgeNow]}. Le bord de la Bar reste le sien : le Deck prend alors le bord opposé.`)
+      + row('Réserver sa place', sw('reserveDeck', prefs.reserveDeck), 'Les fenêtres lui laissent sa bande, au lieu de passer dessous.')
+      + `<h3 class="grp">Cartes</h3>`
       + row('Forme des cartes', seg('cardForm', prefs.cardForm, [['tile', 'Tuile'], ['playing', 'Carte'], ['tarot', 'Tarot']]), 'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.')
       + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
       + row('Taille des cartes', rng('cardSize', prefs.cardSize, 36, 72, 1, ' px'))
@@ -5210,6 +5303,7 @@ const { stackContent, MODES, JOKERS } = __m['appstack/search.js'];
 // the AppStack's columns (the shell's: at most six)
 const STACK_COLS = 6;
 const { createFlights } = __m['render/flights.js'];
+const { windowFace } = __m['render/wincontent.js'];
 const { resolveContract, retileDuration, retileRect } = __m['motion/motion.js'];
 const { moduleEntity } = __m['tx/tx.js'];
 const { drawnRect } = __m['motion/motion.js'];
@@ -5424,7 +5518,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // whole block, and a page that moves under the pointer cannot be read
     // the row's options (8v): the cards' form and size, the wave, the fan
     // (the hand only); a change of form re-projects the cards (their names)
-    const O = deckOptions(prefs), form = `${prefs.cardForm}|${prefs.cardFace}|${prefs.cardSize}`;
+    const vertDeck = !isHorizontal(T.side), O = deckOptions(prefs, vertDeck), form = `${prefs.cardForm}|${prefs.cardFace}|${prefs.cardSize}`;
     if (deck.dataset.look !== form) { deck.dataset.look = form; deck.dataset.form = prefs.cardForm || 'playing'; deck.dataset.face = prefs.cardFace || 'ivory'; v.topoAt = -1; }
     const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE, O);
     const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, O, gaps, T.cards.map(c => c.kind === 'card'));
@@ -5442,27 +5536,27 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     for (const sh of T.sheets) {
       const i = ids.indexOf(sh.attachedTo), c = geo[i];
       if (!c || !sh.size) continue;
-      const pad = SHAPE.sheetPad, w = sh.size.w + 2 * pad;
+      const pad = SHAPE.sheetPad, [al, ac] = onSide(T, sh.size), w = al + 2 * pad;
       const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, c.u - w / 2)), b = a + w;
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
-      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + sh.size.h };
+      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + ac };
       blocks.push({ sh, a, b, top: box.top + pad, box });
     }
     for (const p of T.panels) {
       if (!p.size) continue;
       const i = ids.indexOf(p.anchor), c = geo[i];
-      const pad = SHAPE.panelPad, w = p.size.w + 2 * pad, mid = c ? c.u : T.F.len / 2;
+      const pad = SHAPE.panelPad, [al, ac] = onSide(T, p.size), w = al + 2 * pad, mid = c ? c.u : T.F.len / 2;
       const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = a + w;
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
-      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + p.size.h };
+      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + ac };
       blocks.push({ sh: p, a, b, top: box.top + pad, box });
     }
     for (const a of T.appstacks) {
       if (!a.size) continue;
-      const pad = SHAPE.panelPad, w = a.size.w + 2 * pad, mid = T.F.len / 2;
+      const pad = SHAPE.panelPad, [al, ac] = onSide(T, a.size), w = al + 2 * pad, mid = T.F.len / 2;
       const aa = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = aa + w;
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
-      const box = { a: aa + pad, b: b - pad, bottom: base + pad, top: base + pad + a.size.h };
+      const box = { a: aa + pad, b: b - pad, bottom: base + pad, top: base + pad + ac };
       blocks.push({ sh: a, a: aa, b, top: box.top + pad, box });
     }
     // the dictation's bubble (8x): on the card, a block of the Deck's own
@@ -5494,12 +5588,13 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     geo.forEach((c, i) => {
       const n = nodes.get(ids[i]);
       const [x, y] = toScreen(T.F, c.u, c.v), rot = screenRotation(T.F, c.th);
-      n.style.width = 2 * c.a + 'px'; n.style.height = 2 * c.b + 'px';
-      n.style.transform = `translate(${x - c.a}px, ${y - c.b}px) rotate(${rot}deg)`;
+      const [cw, ch] = vertDeck ? [2 * c.b, 2 * c.a] : [2 * c.a, 2 * c.b];
+      n.style.width = cw + 'px'; n.style.height = ch + 'px';
+      n.style.transform = `translate(${x - cw / 2}px, ${y - ch / 2}px) rotate(${rot}deg)`;
       n.style.borderRadius = c.r + 'px';
       const nm = n.querySelector('.nm');
       if (nm) {
-        const room = 2 * c.a / +n.dataset.nameW, tarot = prefs.cardForm === 'tarot';
+        const room = cw / +n.dataset.nameW, tarot = prefs.cardForm === 'tarot';
         nm.style.display = room >= (tarot ? 0.7 : 1) ? '' : 'none';
         n.classList.toggle('named', room >= 1 && !tarot);
         nm.style.scale = tarot && room < 1 ? String(room) : '';
@@ -5555,8 +5650,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const d = v.retile && !(wd && wd.id === id) ? retileRect(v.retile.from[id], r, v.retile.c, v.retile.dur, now - v.retile.t0) : r;
       v.drawn[id] = d;
       let n = wins.querySelector(`[data-win="${id}"]`);
-      if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"></div>'; wins.append(n); }
       const w = wm.windows[id];
+      if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"></div><div class="wb" aria-hidden="true"></div>'; wins.append(n); }
+      // its face, in the lab's language
+      const wb = n.lastElementChild;
+      if (wb.dataset.face !== w.app + getLang()) { wb.dataset.face = w.app + getLang(); wb.innerHTML = tr(windowFace(w.app)); }
       // the title bar: the window's title, or its group's tabs (Hyprland's
       // groupbar); drawn again only when what it shows changes
       const g = w.group && wm.groups[w.group], title = x => !x.title || x.title === x.app ? appName(x.app) : x.title;
@@ -5735,7 +5833,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       Object.assign(n.style, { width: 'max-content', height: 'auto', columnCount: 1 });
       const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
       n.style.cssText = prev;
-      const safe = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.sheetPad, h: (T.R.y1 - T.R.y0) * 0.6 };
+      const safe = deckRoom(T, SHAPE.sheetPad, 0.6);
       const g = negotiate(intrinsic, safe);
       out.push({ type: 'entity.set', id: sh.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode, columns: g.columns } });
     }
@@ -5778,11 +5876,20 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
       const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
       n.style.cssText = prev;
-      const safe = { w: Math.max(240, T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad), h: (T.R.y1 - T.R.y0) * 0.7 };
+      const safe = deckRoom(T, SHAPE.panelPad, 0.7); if (isHorizontal(T.side)) safe.w = Math.max(240, safe.w); else safe.h = Math.max(240, safe.h);
       const g = negotiate(intrinsic, safe, { mode: 'scroll' });
       out.push({ type: 'entity.set', id: a.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
     }
     return out;
+  }
+  // a Deck surface's size is on screen (w, h); on the Deck's side it runs
+  // along it and stands across it: on a left or right edge, h is along
+  const onSide = (T, size) => isHorizontal(T.side) ? [size.w, size.h] : [size.h, size.w];
+  // the room a Deck surface may take, on screen: along the side less its
+  // rounds and pads, across it a share of the hole
+  function deckRoom(T, pad, share) {
+    const along = T.F.len - 2 * SHAPE.round - 2 * pad, hw = T.R.x1 - T.R.x0, hh = T.R.y1 - T.R.y0;
+    return isHorizontal(T.side) ? { w: along, h: hh * share } : { w: hw * share, h: along };
   }
   // measure the Réglages once at open: the nav (in columns if it must), and
   // the tallest and widest of all pages, so the shape never jumps between
@@ -5802,7 +5909,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     pg.dataset.page = p.page; pg.dataset.voice = pageVoice(p.page);
     pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
     fillLab(pg, panelCtx(p));
-    const gap = SHAPE.panelGap, hole = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad, h: (T.R.y1 - T.R.y0) * 0.72 };
+    const gap = SHAPE.panelGap, hole = deckRoom(T, SHAPE.panelPad, 0.72);
     // the nav: one column, or as many as it takes to fit the height
     let nav0 = null;
     for (let cols = 1; cols <= 3; cols++) {
@@ -5935,7 +6042,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const T = v.topo, i = T?.cards.findIndex(c => c.id === id), c = i >= 0 && v.last?.geo[i];
     if (!c) return null;
     const [x, y] = toScreen(T.F, c.u, c.v);
-    return drawnRect(x, y, 2 * c.a, 2 * c.b, 1, screenRotation(T.F, c.th));
+    const vert = !isHorizontal(T.side);
+    return drawnRect(x, y, vert ? 2 * c.b : 2 * c.a, vert ? 2 * c.a : 2 * c.b, 1, screenRotation(T.F, c.th));
   };
 
   // ---- the dictation's bubble (8x, the shell's DICTATION-UX-02; Q-21) ----
@@ -6276,9 +6384,10 @@ const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
 const { withMode, fieldIntent } = __m['appstack/search.js'];
 const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
+const { RAIL_WIDTH } = __m['topology/rail.js'];
 const { secondRect, SCREEN2_DESC } = __m['topology/outputs.js'];
 const { ARROWS } = __m['lab/overlays.js'];
-const { cardDims } = __m['render/deck-layout.js'];
+const { cardDims, DECK } = __m['render/deck-layout.js'];
 const { dictFace, activation, nextState, scriptText } = __m['render/dictation.js'];
 const { stashPiles, pileId, pileFor, STASH_CAP } = __m['scene/stash.js'];
 const { setLang, getLang, tr } = __m['render/i18n.js'];
@@ -6351,6 +6460,13 @@ const motion = defaultContracts();
 // the lab's settings (the Réglages edit them)
 const prefs = {
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
+  // the v2's material (Apparence): its tint, its opacity over the blurred
+  // wallpaper, the blur, the light on its edge (v3's look by default)
+  matTint: 'graphite', matOpacity: 0.84, matBlur: 22, edgeLight: 0.36,
+  // the v2's Bar thickness, and the Deck's edge (auto is the bottom; never
+  // the Bar's: it then takes the opposite one) and whether it reserves its
+  // band from the windows (v2:src/ui/00-core.js:84, 01-windows.js:6)
+  barThick: RAIL_WIDTH, deckEdge: 'auto', reserveDeck: false,
   barPanelOpen: 'hover', barPanelDwellMs: 180,
   // 9d, the v2's: the envelope stands at its module; near a corner (its edge
   // within cornerSnapPx of it) it fuses with that corner (Q-29)
@@ -6468,6 +6584,8 @@ const views = Object.keys(store.scene.outputs).map(makeView);
 function gesture() { return !!(drag || mdrag || winDrag || winCard || winHold || winResize); }
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
+  paintMatter();
+  syncFrames();
   for (const v of views) {
     const id = `bar.${v.id}`, reserves = prefs.barReveal === 'always' || prefs.barRevealReserves;
     if (store.scene.entities[id] && store.scene.entities[id].reserves !== reserves) store.dispatch({ type: 'entity.set', id, patch: { reserves } });
@@ -6478,6 +6596,31 @@ function applyPrefs() {
   for (const v of views) v.renderStacks();
   afterTopology();
   repaintPanels();
+}
+// the Bar's thickness and the Deck's edge and reservation, per output: a
+// topology transaction, only when something changes
+const OPP = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
+const deckEdgeFor = rail => { const e = prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge; return e === rail ? OPP[rail] : e; };
+const deckDepth = () => 2 * DECK.pad + cardDims(prefs.cardForm, prefs.cardSize)[1];
+function syncFrames() {
+  const txs = [];
+  for (const [id, o] of Object.entries(store.scene.outputs)) {
+    if (o.metrics.thickness !== prefs.barThick) txs.push({ type: 'output.set', id, patch: { metrics: { ...o.metrics, thickness: prefs.barThick } } });
+    const d = store.scene.entities[`deck.${id}`];
+    if (!d) continue;
+    const edge = deckEdgeFor(o.rail), reserves = prefs.reserveDeck ? { edge, thickness: deckDepth() } : false;
+    if (d.edge !== edge || JSON.stringify(d.reserves || false) !== JSON.stringify(reserves)) txs.push({ type: 'entity.set', id: d.id, patch: { edge, reserves } });
+  }
+  if (txs.length) apply(txs);
+}
+const MATTER_PREFS = ['matOpacity', 'matBlur', 'edgeLight'];
+// the material's look (Apparence), on every output at once
+function paintMatter() {
+  const r = document.documentElement.style;
+  r.setProperty('--mat-tint', prefs.matTint === 'slate' ? 'var(--surface-slate)' : 'var(--surface)');
+  r.setProperty('--mat-mix', Math.round(prefs.matOpacity * 100) + '%');
+  r.setProperty('--mat-blur', prefs.matBlur + 'px');
+  r.setProperty('--edge-mix', (prefs.edgeLight * 22).toFixed(1) + '%');
 }
 // a page shows the live values: after a change it is drawn again, and the
 // keyboard stays on the control it was on
@@ -7891,7 +8034,7 @@ function setting(p, ds, val, repaint = true) {
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   // an app shown in the AppStack or hidden from it (N11)
   if (ds.hide) { const app = ds.hide.slice(3), on = val === true || val === 'true'; setPref('hiddenApps', on ? prefs.hiddenApps.filter(x => x !== app) : [...new Set([...prefs.hiddenApps, app])]); return; }
-  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) { apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); savePrefs(); } }
+  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) { apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); syncFrames(); savePrefs(); } }
   else if (ds.state) {
     const [mod, k] = ds.state.split('.'), id = moduleEntity(store.scene, p.output, mod).id, st = { ...store.scene.entities[id].state };
     st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
@@ -7919,7 +8062,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); savePrefs(); }
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize') syncFrames(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
 });

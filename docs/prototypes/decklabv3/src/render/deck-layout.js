@@ -15,8 +15,10 @@ export function cardDims(form = 'playing', size = DECK.ta) {
 }
 // The row's options from the settings (Réglages › Deck): the form, the size,
 // the wave's magnification and the composition with its fan.
-export function deckOptions(p = {}) {
-  const [ta, na] = cardDims(p.cardForm, p.cardSize ?? DECK.ta);
+// On a left or right edge the cards stay upright (v2:src/ui/02-deck.js:109):
+// their height runs along the side, their width across it.
+export function deckOptions(p = {}, vert = false) {
+  const [w, h] = cardDims(p.cardForm, p.cardSize ?? DECK.ta), [ta, na] = vert ? [h, w] : [w, h];
   return { ...DECK, ta, na, magnify: p.magnify ?? DECK.magnify, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
 }
 

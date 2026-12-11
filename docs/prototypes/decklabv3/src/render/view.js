@@ -18,6 +18,7 @@ import { stackContent, MODES, JOKERS } from '../appstack/search.js';
 // the AppStack's columns (the shell's: at most six)
 const STACK_COLS = 6;
 import { createFlights } from './flights.js';
+import { windowFace } from './wincontent.js';
 import { resolveContract, retileDuration, retileRect } from '../motion/motion.js';
 import { moduleEntity } from '../tx/tx.js';
 import { drawnRect } from '../motion/motion.js';
@@ -232,7 +233,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // whole block, and a page that moves under the pointer cannot be read
     // the row's options (8v): the cards' form and size, the wave, the fan
     // (the hand only); a change of form re-projects the cards (their names)
-    const O = deckOptions(prefs), form = `${prefs.cardForm}|${prefs.cardFace}|${prefs.cardSize}`;
+    const vertDeck = !isHorizontal(T.side), O = deckOptions(prefs, vertDeck), form = `${prefs.cardForm}|${prefs.cardFace}|${prefs.cardSize}`;
     if (deck.dataset.look !== form) { deck.dataset.look = form; deck.dataset.form = prefs.cardForm || 'playing'; deck.dataset.face = prefs.cardFace || 'ivory'; v.topoAt = -1; }
     const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE, O);
     const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, O, gaps, T.cards.map(c => c.kind === 'card'));
@@ -250,27 +251,27 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     for (const sh of T.sheets) {
       const i = ids.indexOf(sh.attachedTo), c = geo[i];
       if (!c || !sh.size) continue;
-      const pad = SHAPE.sheetPad, w = sh.size.w + 2 * pad;
+      const pad = SHAPE.sheetPad, [al, ac] = onSide(T, sh.size), w = al + 2 * pad;
       const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, c.u - w / 2)), b = a + w;
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
-      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + sh.size.h };
+      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + ac };
       blocks.push({ sh, a, b, top: box.top + pad, box });
     }
     for (const p of T.panels) {
       if (!p.size) continue;
       const i = ids.indexOf(p.anchor), c = geo[i];
-      const pad = SHAPE.panelPad, w = p.size.w + 2 * pad, mid = c ? c.u : T.F.len / 2;
+      const pad = SHAPE.panelPad, [al, ac] = onSide(T, p.size), w = al + 2 * pad, mid = c ? c.u : T.F.len / 2;
       const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = a + w;
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
-      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + p.size.h };
+      const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + ac };
       blocks.push({ sh: p, a, b, top: box.top + pad, box });
     }
     for (const a of T.appstacks) {
       if (!a.size) continue;
-      const pad = SHAPE.panelPad, w = a.size.w + 2 * pad, mid = T.F.len / 2;
+      const pad = SHAPE.panelPad, [al, ac] = onSide(T, a.size), w = al + 2 * pad, mid = T.F.len / 2;
       const aa = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = aa + w;
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
-      const box = { a: aa + pad, b: b - pad, bottom: base + pad, top: base + pad + a.size.h };
+      const box = { a: aa + pad, b: b - pad, bottom: base + pad, top: base + pad + ac };
       blocks.push({ sh: a, a: aa, b, top: box.top + pad, box });
     }
     // the dictation's bubble (8x): on the card, a block of the Deck's own
@@ -302,12 +303,13 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     geo.forEach((c, i) => {
       const n = nodes.get(ids[i]);
       const [x, y] = toScreen(T.F, c.u, c.v), rot = screenRotation(T.F, c.th);
-      n.style.width = 2 * c.a + 'px'; n.style.height = 2 * c.b + 'px';
-      n.style.transform = `translate(${x - c.a}px, ${y - c.b}px) rotate(${rot}deg)`;
+      const [cw, ch] = vertDeck ? [2 * c.b, 2 * c.a] : [2 * c.a, 2 * c.b];
+      n.style.width = cw + 'px'; n.style.height = ch + 'px';
+      n.style.transform = `translate(${x - cw / 2}px, ${y - ch / 2}px) rotate(${rot}deg)`;
       n.style.borderRadius = c.r + 'px';
       const nm = n.querySelector('.nm');
       if (nm) {
-        const room = 2 * c.a / +n.dataset.nameW, tarot = prefs.cardForm === 'tarot';
+        const room = cw / +n.dataset.nameW, tarot = prefs.cardForm === 'tarot';
         nm.style.display = room >= (tarot ? 0.7 : 1) ? '' : 'none';
         n.classList.toggle('named', room >= 1 && !tarot);
         nm.style.scale = tarot && room < 1 ? String(room) : '';
@@ -363,8 +365,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const d = v.retile && !(wd && wd.id === id) ? retileRect(v.retile.from[id], r, v.retile.c, v.retile.dur, now - v.retile.t0) : r;
       v.drawn[id] = d;
       let n = wins.querySelector(`[data-win="${id}"]`);
-      if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"></div>'; wins.append(n); }
       const w = wm.windows[id];
+      if (!n) { n = el('div', 'win', { 'data-win': id }); n.innerHTML = '<div class="tb"></div><div class="wb" aria-hidden="true"></div>'; wins.append(n); }
+      // its face, in the lab's language
+      const wb = n.lastElementChild;
+      if (wb.dataset.face !== w.app + getLang()) { wb.dataset.face = w.app + getLang(); wb.innerHTML = tr(windowFace(w.app)); }
       // the title bar: the window's title, or its group's tabs (Hyprland's
       // groupbar); drawn again only when what it shows changes
       const g = w.group && wm.groups[w.group], title = x => !x.title || x.title === x.app ? appName(x.app) : x.title;
@@ -543,7 +548,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       Object.assign(n.style, { width: 'max-content', height: 'auto', columnCount: 1 });
       const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
       n.style.cssText = prev;
-      const safe = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.sheetPad, h: (T.R.y1 - T.R.y0) * 0.6 };
+      const safe = deckRoom(T, SHAPE.sheetPad, 0.6);
       const g = negotiate(intrinsic, safe);
       out.push({ type: 'entity.set', id: sh.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode, columns: g.columns } });
     }
@@ -586,11 +591,20 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       Object.assign(n.style, { width: 'max-content', height: 'auto', visibility: 'hidden' });
       const intrinsic = { w: Math.ceil(n.scrollWidth), h: Math.ceil(n.scrollHeight) };
       n.style.cssText = prev;
-      const safe = { w: Math.max(240, T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad), h: (T.R.y1 - T.R.y0) * 0.7 };
+      const safe = deckRoom(T, SHAPE.panelPad, 0.7); if (isHorizontal(T.side)) safe.w = Math.max(240, safe.w); else safe.h = Math.max(240, safe.h);
       const g = negotiate(intrinsic, safe, { mode: 'scroll' });
       out.push({ type: 'entity.set', id: a.id, patch: { size: { w: g.w, h: g.h }, fit: g.mode } });
     }
     return out;
+  }
+  // a Deck surface's size is on screen (w, h); on the Deck's side it runs
+  // along it and stands across it: on a left or right edge, h is along
+  const onSide = (T, size) => isHorizontal(T.side) ? [size.w, size.h] : [size.h, size.w];
+  // the room a Deck surface may take, on screen: along the side less its
+  // rounds and pads, across it a share of the hole
+  function deckRoom(T, pad, share) {
+    const along = T.F.len - 2 * SHAPE.round - 2 * pad, hw = T.R.x1 - T.R.x0, hh = T.R.y1 - T.R.y0;
+    return isHorizontal(T.side) ? { w: along, h: hh * share } : { w: hw * share, h: along };
   }
   // measure the Réglages once at open: the nav (in columns if it must), and
   // the tallest and widest of all pages, so the shape never jumps between
@@ -610,7 +624,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     pg.dataset.page = p.page; pg.dataset.voice = pageVoice(p.page);
     pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
     fillLab(pg, panelCtx(p));
-    const gap = SHAPE.panelGap, hole = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad, h: (T.R.y1 - T.R.y0) * 0.72 };
+    const gap = SHAPE.panelGap, hole = deckRoom(T, SHAPE.panelPad, 0.72);
     // the nav: one column, or as many as it takes to fit the height
     let nav0 = null;
     for (let cols = 1; cols <= 3; cols++) {
@@ -743,7 +757,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const T = v.topo, i = T?.cards.findIndex(c => c.id === id), c = i >= 0 && v.last?.geo[i];
     if (!c) return null;
     const [x, y] = toScreen(T.F, c.u, c.v);
-    return drawnRect(x, y, 2 * c.a, 2 * c.b, 1, screenRotation(T.F, c.th));
+    const vert = !isHorizontal(T.side);
+    return drawnRect(x, y, vert ? 2 * c.b : 2 * c.a, vert ? 2 * c.a : 2 * c.b, 1, screenRotation(T.F, c.th));
   };
 
   // ---- the dictation's bubble (8x, the shell's DICTATION-UX-02; Q-21) ----

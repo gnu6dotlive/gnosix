@@ -39,6 +39,8 @@
       - radio "Gauche" [checked]
       - radio "Haut"
       - radio "Droite"
+    - text: Épaisseur de la Bar
+    - slider "Épaisseur de la Bar": "60"
     - text: Affichage
     - radiogroup "Affichage":
       - radio "Au survol" [checked]

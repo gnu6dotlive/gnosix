@@ -1939,8 +1939,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
       return { prefs: [...new Set([...p.querySelectorAll('[data-pref]')].map(n => n.dataset.pref))].join(), faceOff: p.querySelector('[data-entity="panel.main.settings.cardFace.dark"]').getAttribute('aria-disabled') === 'true' || p.querySelector('[data-entity="panel.main.settings.cardFace.dark"]').disabled,
         arcOff: p.querySelector('[data-entity="panel.main.settings.fanArc"]').disabled, waits: p.querySelector('.building small')?.textContent || '' }; });
     const p0 = await pg();
-    check('8v V9: Réglages › Deck holds the form, face, size, magnification and the composition with its fan', p0.prefs.startsWith('cardForm,cardFace,cardSize,magnify,composition,fanArc,fanRot,fanLift'), p0.prefs);
-    check('8v V5: in a row the fan\'s settings are greyed; its « Attend » keeps only the Deck\'s edge', p0.arcOff && /bord du Deck/.test(p0.waits) && !/forme/.test(p0.waits), JSON.stringify(p0));
+    check('8v V9: Réglages › Deck holds the form, face, size, magnification and the composition with its fan', p0.prefs.includes('cardForm,cardFace,cardSize,magnify,composition,fanArc,fanRot,fanLift'), p0.prefs);
+    // (the port campaign made the Deck's edge a setting: « Attend » no longer names it, nor the cards' form)
+    check('8v V5: in a row the fan\'s settings are greyed; its « Attend » names neither the cards\' form nor the Deck\'s edge', p0.arcOff && !/bord du Deck|forme des cartes/.test(p0.waits) && /Attend/.test(p0.waits), JSON.stringify(p0));
     await ev(() => document.querySelector('[data-entity="panel.main.settings.cardForm.tile"]').click()); await page.waitForTimeout(300);
     check('8v V4/V9: a click on « Tuile » sets it; the face is then greyed', await ev(() => decklab.prefs.cardForm === 'tile') && (await pg()).faceOff);
     await ev(() => document.querySelector('[data-entity="panel.main.settings.composition.fan"]').click()); await page.waitForTimeout(300);

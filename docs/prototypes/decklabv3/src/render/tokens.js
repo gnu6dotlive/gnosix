@@ -1,7 +1,7 @@
 // One material vocabulary, translated from gnosix.ds for this dark lab.
 // Controls are cuts and ridges in this surface; their states never add CSS motion.
 export const TOKENS = Object.freeze({
-  bg: '#111418', surface: '#191d22', 'surface-2': '#252b31', 'win-bar': '#20262d', win: '#171b20',
+  bg: '#111418', surface: '#191d22', 'surface-slate': '#0d1218', 'surface-2': '#252b31', 'win-bar': '#20262d', win: '#171b20',
   ink: '#f7f3ed', 'ink-2': '#a1a6ad', primary: '#ff6a00', 'primary-hi': '#ff8e40', 'primary-deep': '#c95400',
   tertiary: '#8da982', info: '#87a0f4', alert: '#f26367', warn: '#f5a524',
   'on-primary': '#111418', ivory: '#f7f3ed', 'card-ink': '#111418',
@@ -15,6 +15,9 @@ export const TOKENS = Object.freeze({
   'app-music': '#f7768e', 'app-chat': '#2ac3de', 'app-settings': '#e0af68', 'app-photos': '#f5c2e7',
   'app-notes': '#a6e3a1', 'app-mail': '#89b4fa', 'app-calc': '#fab387', 'app-appstack': '#ff8e40', 'app-joker': '#f5b2e0',
   wallpaper: '#20262d',
+  // the v2's wallpaper (v2:template.html:37): warm light pools over a dark
+  // ground, and a dot weave; the matter is this, blurred and tinted
+  'wp-1': '#8a6a3e', 'wp-2': '#5b4426', 'wp-3': '#b08a55', 'wp-4': '#3d2e1c', 'wp-5': '#2a2016', 'wp-6': '#1b150e', 'wp-dot': 'rgba(0,0,0,.18)',
   // 8v: the red suits (♦ ♥) on an ivory face and on a dark one
   'suit-red': '#b3261e', 'suit-red-dark': '#ffb4ab',
   'r-card': '6px', 'r-control': '6px', 'r-surface': '20px', 'r-window': '10px',
@@ -28,6 +31,8 @@ export const TOKENS = Object.freeze({
 export const CONTRAST_PAIRS = [
   ['ink', 'surface', 4.5, 'texte de surface'],
   ['ink-2', 'surface', 4.5, 'texte secondaire'],
+  ['ink', 'surface-slate', 4.5, 'texte sur la matière ardoise'],
+  ['ink-2', 'surface-slate', 4.5, 'texte secondaire sur l’ardoise'],
   ['ink-2', 'surface-2', 4.5, 'texte secondaire dans un creux'],
   ['ink-2', 'win-bar', 4.5, 'titre de fenêtre'],
   ['ink', 'surface-2', 4.5, 'texte d’un contrôle creusé'],

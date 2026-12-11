@@ -67,12 +67,15 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .labsaid{align-self:center;font:var(--t-s) var(--sans);color:var(--ink-2)}
 #holder{position:relative}
 .out{position:absolute;transform-origin:0 0;overflow:hidden;border-radius:var(--r-surface);background:var(--wallpaper);user-select:none}
+/* the v2's wallpaper, under the windows and inside the matter */
+.out,.matter .wp{background:radial-gradient(60% 70% at 18% 30%,var(--wp-1) 0,transparent 60%),radial-gradient(50% 60% at 80% 70%,var(--wp-2) 0,transparent 65%),radial-gradient(40% 40% at 55% 20%,var(--wp-3) 0,transparent 70%),linear-gradient(160deg,var(--wp-4),var(--wp-5) 60%,var(--wp-6))}
+.out::before,.matter .wp::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(var(--wp-dot) 1.4px,transparent 1.6px);background-size:22px 26px}
 .material{position:absolute;inset:0;pointer-events:none}
 .matter{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.matter .wp{position:absolute;inset:-60px;background:var(--wallpaper);filter:blur(22px) saturate(1.2)}
-.matter .tint{position:absolute;inset:0;background:color-mix(in srgb,var(--surface) 84%,transparent)}
+.matter .wp{position:absolute;inset:-60px;filter:blur(var(--mat-blur,22px)) saturate(1.2)}
+.matter .tint{position:absolute;inset:0;background:color-mix(in srgb,var(--mat-tint,var(--surface)) var(--mat-mix,84%),transparent)}
 .material .mat{fill:none}
-.material .edge{fill:none;stroke:var(--line-soft);stroke-width:1}
+.material .edge{fill:none;stroke:color-mix(in srgb,var(--ink) var(--edge-mix,8%),transparent);stroke-width:1}
 .wins{position:absolute;inset:0}
 .win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--well-edge);overflow:hidden}
 .win.active{border-color:var(--primary)}
@@ -80,6 +83,26 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .win::after{content:"";position:absolute;inset:0;pointer-events:none;background:color-mix(in srgb,var(--well) calc(var(--dim, 0) * 100%),transparent)}
 .win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);font-size:var(--t-s);color:var(--ink-2)}
 .win .dot{width:10px;height:10px;border-radius:var(--r-dot);background:var(--app)}
+/* what a window shows (the v2's faces): decoration under its title bar */
+.win .wb{position:absolute;inset:30px 0 0 0;padding:16px;overflow:hidden;pointer-events:none;color:var(--ink-2);font:var(--t-s) var(--sans)}
+.wb .term{font:var(--t-m)/1.6 var(--mono);color:var(--ink);white-space:pre-wrap}
+.wb .term .dim{color:var(--ink-2)}.wb .term .ok{color:var(--tertiary)}.wb .caret{color:var(--ink-2)}
+.wb .code{font:var(--t-s)/1.7 var(--mono);color:var(--ink)}
+.wb .code em{display:inline-block;width:32px;color:var(--ink-2);font-style:normal}.wb .code b{color:var(--app-code);font-weight:500}.wb .code i{color:var(--ink-2)}
+.wb .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px}
+.wb .fgrid span{display:flex;flex-direction:column;align-items:center;gap:6px}
+.wb .fgrid .ti{width:34px;height:34px;stroke-width:1.6}.wb .fgrid .dir .ti{color:var(--app-settings)}
+.wb .player{display:flex;gap:18px;align-items:center}.wb .player b{display:block;color:var(--ink);font:var(--t-l) var(--sans)}
+.wb .player .cover{width:120px;height:120px;flex:none;border-radius:var(--r-window);background:linear-gradient(135deg,var(--app-music),var(--well))}
+.wb .prog{display:block;height:4px;border-radius:var(--r-badge);background:var(--surface-2);margin-top:10px;width:220px}.wb .prog i{display:block;height:100%;border-radius:var(--r-badge);background:var(--app-music)}
+.wb .ln{display:block;height:12px;border-radius:var(--r-control);background:var(--line-soft);margin:0 0 12px}.wb .ln.h{height:22px;width:42%}
+.wb .blk{display:inline-block;border-radius:var(--r-window);background:var(--line-soft);margin:0 10px 10px 0}
+.wb .chat p{max-width:70%;margin:0 0 8px;padding:6px 10px;border-radius:var(--r-window);background:var(--surface-2);color:var(--ink)}.wb .chat .me{margin-left:auto;background:var(--well)}
+.wb .mail p{display:flex;gap:12px;margin:0;padding:8px 0;box-shadow:inset 0 -1px 0 var(--line-soft)}.wb .mail b{min-width:80px;color:var(--ink)}.wb .mail .unread span{color:var(--ink)}
+.wb .calc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:280px}.wb .calc output{grid-column:1/-1;text-align:right;font:var(--t-l) var(--mono);color:var(--ink);padding:8px}
+.wb .calc span{display:grid;place-items:center;height:36px;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink)}
+.wb .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.wb .photos i{display:block;aspect-ratio:4/3;border-radius:var(--r-control);background:linear-gradient(calc(var(--k) * 45deg),var(--app-photos),var(--wp-2))}
 .win .gtabs{display:flex;gap:4px;align-self:stretch;margin:0 -8px;min-width:0;flex:1}
 .win .gtab{display:flex;align-items:center;gap:8px;min-width:0;max-width:220px;flex:1 1 0;min-height:24px;margin:3px 0;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink-2);font:var(--t-s) var(--sans);cursor:pointer}
 .win .gtab .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -18,9 +18,10 @@ import { press, step, slotAt, DRAG } from '../gesture/drag.js';
 import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
+import { RAIL_WIDTH } from '../topology/rail.js';
 import { secondRect, SCREEN2_DESC } from '../topology/outputs.js';
 import { ARROWS } from '../lab/overlays.js';
-import { cardDims } from './deck-layout.js';
+import { cardDims, DECK } from './deck-layout.js';
 import { dictFace, activation, nextState, scriptText } from './dictation.js';
 import { stashPiles, pileId, pileFor, STASH_CAP } from '../scene/stash.js';
 import { setLang, getLang, tr } from './i18n.js';
@@ -93,6 +94,13 @@ const motion = defaultContracts();
 // the lab's settings (the Réglages edit them)
 const prefs = {
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
+  // the v2's material (Apparence): its tint, its opacity over the blurred
+  // wallpaper, the blur, the light on its edge (v3's look by default)
+  matTint: 'graphite', matOpacity: 0.84, matBlur: 22, edgeLight: 0.36,
+  // the v2's Bar thickness, and the Deck's edge (auto is the bottom; never
+  // the Bar's: it then takes the opposite one) and whether it reserves its
+  // band from the windows (v2:src/ui/00-core.js:84, 01-windows.js:6)
+  barThick: RAIL_WIDTH, deckEdge: 'auto', reserveDeck: false,
   barPanelOpen: 'hover', barPanelDwellMs: 180,
   // 9d, the v2's: the envelope stands at its module; near a corner (its edge
   // within cornerSnapPx of it) it fuses with that corner (Q-29)
@@ -210,6 +218,8 @@ const views = Object.keys(store.scene.outputs).map(makeView);
 function gesture() { return !!(drag || mdrag || winDrag || winCard || winHold || winResize); }
 // a setting that changes a reservation is a topology transaction on the bars
 function applyPrefs() {
+  paintMatter();
+  syncFrames();
   for (const v of views) {
     const id = `bar.${v.id}`, reserves = prefs.barReveal === 'always' || prefs.barRevealReserves;
     if (store.scene.entities[id] && store.scene.entities[id].reserves !== reserves) store.dispatch({ type: 'entity.set', id, patch: { reserves } });
@@ -220,6 +230,31 @@ function applyPrefs() {
   for (const v of views) v.renderStacks();
   afterTopology();
   repaintPanels();
+}
+// the Bar's thickness and the Deck's edge and reservation, per output: a
+// topology transaction, only when something changes
+const OPP = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
+const deckEdgeFor = rail => { const e = prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge; return e === rail ? OPP[rail] : e; };
+const deckDepth = () => 2 * DECK.pad + cardDims(prefs.cardForm, prefs.cardSize)[1];
+function syncFrames() {
+  const txs = [];
+  for (const [id, o] of Object.entries(store.scene.outputs)) {
+    if (o.metrics.thickness !== prefs.barThick) txs.push({ type: 'output.set', id, patch: { metrics: { ...o.metrics, thickness: prefs.barThick } } });
+    const d = store.scene.entities[`deck.${id}`];
+    if (!d) continue;
+    const edge = deckEdgeFor(o.rail), reserves = prefs.reserveDeck ? { edge, thickness: deckDepth() } : false;
+    if (d.edge !== edge || JSON.stringify(d.reserves || false) !== JSON.stringify(reserves)) txs.push({ type: 'entity.set', id: d.id, patch: { edge, reserves } });
+  }
+  if (txs.length) apply(txs);
+}
+const MATTER_PREFS = ['matOpacity', 'matBlur', 'edgeLight'];
+// the material's look (Apparence), on every output at once
+function paintMatter() {
+  const r = document.documentElement.style;
+  r.setProperty('--mat-tint', prefs.matTint === 'slate' ? 'var(--surface-slate)' : 'var(--surface)');
+  r.setProperty('--mat-mix', Math.round(prefs.matOpacity * 100) + '%');
+  r.setProperty('--mat-blur', prefs.matBlur + 'px');
+  r.setProperty('--edge-mix', (prefs.edgeLight * 22).toFixed(1) + '%');
 }
 // a page shows the live values: after a change it is drawn again, and the
 // keyboard stays on the control it was on
@@ -1633,7 +1668,7 @@ function setting(p, ds, val, repaint = true) {
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   // an app shown in the AppStack or hidden from it (N11)
   if (ds.hide) { const app = ds.hide.slice(3), on = val === true || val === 'true'; setPref('hiddenApps', on ? prefs.hiddenApps.filter(x => x !== app) : [...new Set([...prefs.hiddenApps, app])]); return; }
-  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) { apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); savePrefs(); } }
+  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) { apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); syncFrames(); savePrefs(); } }
   else if (ds.state) {
     const [mod, k] = ds.state.split('.'), id = moduleEntity(store.scene, p.output, mod).id, st = { ...store.scene.entities[id].state };
     st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
@@ -1661,7 +1696,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); savePrefs(); }
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize') syncFrames(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
 });
