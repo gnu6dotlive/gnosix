@@ -26,7 +26,7 @@ Les quatre revues mènent aux mêmes racines.
 | D1 | Architecture | **Option B** : un moteur de scène pur et un rendu projeté (ADR-DL3-01) | A : refactoriser en place · C : bâtir sur in.gnu6 |
 | D2 | Ordre des tranches | **le moteur d'abord** (scène, transactions, puis profil), le rendu ensuite | l'écran d'abord, le moteur extrait au fil de l'eau |
 | D3 | Surface trop grande pour la zone sûre | **colonnes, puis défilement** en dernier recours ; jamais coupée. C'est un réglage par surface. | défilement seul |
-| D4 | Grammaire visuelle | **des jetons uniques** : sélection = fond + liseré `--primary` ; rayons `r.card`, `r.control` et `r.surface` ; texte 11 / 12,5 / 14 / 16 ; un seul `kbd` ; cibles de 24 px au minimum, 32 px pour les cibles principales | garder les variantes actuelles |
+| D4 | Grammaire visuelle | **des jetons uniques** : sélection = fond + liseré `--primary` (le liseré est interdit depuis le 2026-12-11, `Q-26`) ; rayons `r.card`, `r.control` et `r.surface` ; texte 11 / 12,5 / 14 / 16 ; un seul `kbd` ; cibles de 24 px au minimum, 32 px pour les cibles principales | garder les variantes actuelles |
 | D5 | Transitions CSS | **aucune** : tout mouvement passe par `motion`, qui connaît le mode réduit | tolérer les transitions courtes |
 | D6 | La v2 | **figée comme référence**, avec un correctif des défauts 1 et 2 (onglet figé, groupe écrasé) | figée sans correctif |
 

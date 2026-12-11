@@ -2453,6 +2453,71 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
     check('9b: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await ev(() => decklab.checks().filter(c => c.errors.length).length)) === 0);
   }
+  // ---- tranche 9c: no edge stripe (gnosix.ds #1); each meaning has its own sign ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    // a computed scan: an inset shadow from one vertical edge with no blur, or a side border of 2 px or more
+    const stripes = () => ev(() => {
+      const bad = [];
+      const parts = v => v === 'none' ? [] : v.split(/,(?![^(]*\))/).map(x => x.trim());
+      for (const n of document.querySelectorAll('#holder *, #side *')) for (const pe of [null, '::before', '::after']) {
+        const cs = getComputedStyle(n, pe);
+        if (pe && cs.content === 'none') continue;
+        for (const sh of parts(cs.boxShadow)) {
+          if (!/\binset\b/.test(sh)) continue;
+          const [x, y, b] = (sh.replace(/rgba?\([^)]*\)/, '').match(/-?[\d.]+px/g) || []).map(parseFloat);
+          if (x && !y && !b) bad.push(`${n.dataset?.entity || n.className}${pe || ''}: ${sh}`);
+        }
+        for (const side of ['Left', 'Right']) if (parseFloat(cs['border' + side + 'Width']) >= 2 && cs['border' + side + 'Style'] === 'solid' && parseFloat(cs['border' + (side === 'Left' ? 'Right' : 'Left') + 'Width']) < 2) bad.push(`${n.dataset?.entity || n.className}${pe || ''}: border-${side.toLowerCase()}`);
+      }
+      return bad;
+    });
+    check('9c E1: no edge stripe anywhere at rest', (await stripes()).length === 0, JSON.stringify(await stripes()).slice(0, 300));
+    // E2 · where you are: a page of the nav's last column opens onto its page; one of another column keeps the matter without a bridge
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    const join = () => ev(() => {
+      const n = document.querySelector('[data-entity="panel.main.settings"]'), nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage'), row = nav.querySelector('.nv[aria-current=page]');
+      const css = getComputedStyle(n, '::before'), rs = getComputedStyle(row);
+      return { page: row.dataset.page, joins: row.classList.contains('joins'), panel: n.hasAttribute('data-join'), bridge: css.content !== 'none' && css.display !== 'none',
+        reaches: Math.abs(parseFloat(n.style.getPropertyValue('--jx')) + parseFloat(n.style.getPropertyValue('--jw')) - pg.offsetLeft) < 1,
+        level: Math.abs(parseFloat(n.style.getPropertyValue('--jy')) - (row.offsetTop - nav.scrollTop)) < 1,
+        last: row.offsetLeft + row.offsetWidth >= nav.offsetLeft + nav.clientWidth - 1,
+        same: rs.backgroundColor === getComputedStyle(pg).backgroundColor, cols: getComputedStyle(nav).columnCount };
+    });
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.bar"]').click()); await page.waitForTimeout(300);
+    let J = await join();
+    check('9c E2: the current row is of the page\'s matter', J.same, JSON.stringify(J));
+    check('9c E2: in the nav\'s last column it opens onto its page: the bridge reaches the page, level with the row', J.last ? J.joins && J.panel && J.bridge && J.reaches && J.level : !J.joins && !J.panel, JSON.stringify(J));
+    await shot('9c-settings-join');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.appearance"]').click()); await page.waitForTimeout(300);
+    const J2 = await join();
+    check('9c E2: a row in another column: the same matter, no bridge', J2.same && (J2.cols === '1' || J2.cols === 'auto' ? J2.joins && J2.panel : J2.last === J2.joins && J2.panel === J2.joins), JSON.stringify(J2));
+    check('9c E1: no edge stripe in the Réglages', (await stripes()).length === 0, JSON.stringify(await stripes()).slice(0, 300));
+    const under = await ev(() => { const r = document.querySelector('[data-entity="panel.main.settings"] .seg [role=radio][aria-checked=true]'); return r ? getComputedStyle(r).textDecorationLine : 'none'; });
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.bar"]').click()); await page.waitForTimeout(250);
+    const under2 = await ev(() => { const r = document.querySelector('[data-entity="panel.main.settings"] .seg [role=radio][aria-checked=true]'); const cs = getComputedStyle(r); return { line: cs.textDecorationLine, shadow: cs.boxShadow }; });
+    check('9c E6: a seg\'s choice is underlined under its text, not across the control', under2.line === 'underline' && !/inset/.test(under2.shadow), JSON.stringify([under, under2]));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]')?.click()); await page.waitForTimeout(250);
+    // E4 · in force: the applied preset carries one chip, the others none
+    await page.locator('#side [data-preset="gnosix"]').click(); await page.waitForTimeout(300);
+    const pip = await ev(() => [...document.querySelectorAll('#side .preset')].map(b => { const c = getComputedStyle(b, '::before'); return [b.dataset.preset, b.getAttribute('aria-pressed'), c.content !== 'none' && c.backgroundColor]; }));
+    const prim = await ev(() => { const d = document.createElement('i'); d.style.color = 'var(--primary)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+    check('9c E4: the preset in force carries one chip in the primary, the others none', pip.filter(x => x[1] === 'true').length === 1 && pip.every(x => x[1] === 'true' ? x[2] === prim : x[2] === false), JSON.stringify(pip));
+    // E5 · urgency: a critical notice carries the chip row in the alert colour; a normal one none
+    await ev(() => decklab.notify({ title: 'Batterie faible', body: 'Branchez le secteur.', icon: 'power', urgency: 'critical' }, { out: 'main' }));
+    await page.waitForTimeout(200);
+    await ev(() => decklab.openCentre('main')); await page.waitForTimeout(400);
+    const crit = await ev(() => {
+      const alert = (() => { const d = document.createElement('i'); d.style.color = 'var(--alert)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; })();
+      return [...document.querySelectorAll('[data-entity="env.main"] .nn')].map(n => { const c = getComputedStyle(n, '::before'); return { crit: n.classList.contains('crit'), chip: c.content !== 'none' && c.backgroundColor === alert && /M0 0L8 5L0 10Z/.test(c.maskImage || c.webkitMaskImage) && /space/.test(c.maskRepeat || c.webkitMaskRepeat || '') }; });
+    });
+    check('9c E5: a critical notice: the chip row in the alert colour; the others none', crit.some(x => x.crit) && crit.every(x => x.crit === x.chip), JSON.stringify(crit));
+    check('9c E1: no edge stripe in the centre', (await stripes()).length === 0, JSON.stringify(await stripes()).slice(0, 300));
+    await shot('9c-centre-critical');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
+    check('9c: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await ev(() => decklab.checks().filter(c => c.errors.length).length)) === 0);
+  }
   // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----
   {
     const T = () => ev(() => decklab.store.topologyRevision);
