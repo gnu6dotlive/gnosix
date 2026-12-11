@@ -295,6 +295,9 @@ function controlsPage(c) {
       + (r.state === 'conflict' ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.d${j}.release" data-ctl="release" data-row="${j}" aria-describedby="${P}.d${j}.line">Libérer</button>` : '')
       + `</div></div>`;
   });
+  // the receipts (9b, the v2's): each write of the block, read back, newest first
+  const rc = c.receipts || [];
+  h += `<h3 class="grp">Reçus</h3>` + (rc.length ? `<ol class="receipts" aria-label="Reçus">${rc.map(r => `<li><span class="mono">${esc(r.at)}</span><span>rév. ${r.rev} · ${r.n} raccourcis · ${r.bad} ${r.bad > 1 ? 'conflits' : 'conflit'} · ${esc(r.why)}</span></li>`).join('')}</ol>` : `<p class="note">Aucun reçu.</p>`);
   // the table, by group, and its search (the v2's, 8o): a name, an action id or keys
   h += `<h3 class="grp">La table</h3><input type="search" class="tf find" tabindex="-1" spellcheck="false" data-entity="${P}.ctlfilter" data-ctlfilter value="${esc(c.filter || '')}" aria-label="Chercher un raccourci" placeholder="Chercher : un nom, une action, des touches">`
     + `<p class="note" role="status" data-ctlnone hidden>Aucun raccourci ne correspond.</p>`;

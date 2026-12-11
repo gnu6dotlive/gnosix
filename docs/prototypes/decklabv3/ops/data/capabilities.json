@@ -383,18 +383,23 @@
     "proof": {
       "tests": [
         "tests/controls.test.js",
-        "tests/macros.test.js"
+        "tests/macros.test.js",
+        "tests/receipts.test.js"
       ],
       "qa": [
         "raccourcis",
-        "tranche 8o"
+        "tranche 8o",
+        "tranche 9b"
       ],
       "refs": [
         "v3:src/controls/controls.js:1",
-        "v3:src/render/main.js:1726"
+        "v3:src/render/main.js:1726",
+        "v3:src/controls/controls.js:284",
+        "v3:src/render/main.js:188",
+        "v2:src/ui/04-panels.js:198"
       ]
     },
-    "note": "La v3 (8o, `Q-16`) : la table de la v2 avec ses macros (pas à pas, jokers dans la main) et ses commandes, éditées dans Réglages › Contrôles, et sa recherche ; les lanceurs, commandes et macros agissent dans le labo, les autres actions sont écrites pour Hyprland. Les reçus de la v2 ne sont pas portés."
+    "note": "La v3 (8o, `Q-16`) : la table de la v2 avec ses macros (pas à pas, jokers dans la main) et ses commandes, éditées dans Réglages › Contrôles, et sa recherche ; les lanceurs, commandes et macros agissent dans le labo, les autres actions sont écrites pour Hyprland. Les reçus de la v2 ne sont pas portés. Depuis 9b, les reçus de la v2 : chaque écriture du bloc laisse un reçu relu dans le fichier (révision, raccourcis, conflits, raison), les six derniers dans Contrôles."
   },
   {
     "id": "CAP-20",

@@ -33,6 +33,7 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **8y** | « Master » entier : `follow_mouse`, fenêtres inactives voilées | `Q-17`, `Q-22` | S | la limite de 8s (« Master ») |
 | **8z** | Le second écran : forme et côté | `Q-05`, `Q-23` | S | le ◐ « Deux sorties » de `parite-v2.md` |
 | **9a** | Le Super du labo et ses tracés | `Q-24`, `Q-25` | M | la limite de 8s (modificateur, guides) |
+| **9b** | Les reçus du bloc | — | S | la limite de 8g et 8o (les reçus) |
 
 ---
 
@@ -243,7 +244,7 @@ seuls trois lanceurs agissent, codés en dur.
 | O1 | Une macro est une action de la table : `kind: 'macro'`, un nom, une icône, des étapes (des ids d'actions). Deux par défaut : « Mode focus » (espace 3, Terminal, Navigateur, Ne pas déranger ; Super+F1) et « Matin » (espace 1, Navigateur, Fichiers). | `v2:src/controls.js:85` |
 | O2 | Sa ligne Hyprland est valide : `exec, gnosix-ctl action macro.<id>`, sans repli. La table refuse une étape inconnue ou une macro dans une macro. | `bindLine`, risque de 8o |
 | O3 | Jouer une macro : ses étapes l'une après l'autre, 160 ms entre deux (0 avec le mouvement réduit), et un avis « ★ nom, n étapes ». Une étape que le labo ne simule pas est sautée, et l'avis le dit. | `runMacro` |
-| O4 | Contrôles › Macros : le nom, les étapes (retirer une étape, en ajouter une), Jouer, « Joker dans le Deck », Supprimer, Nouvelle macro. Toute modification passe par la table : révision, bloc réécrit. (Les reçus de la v2 n'existent pas dans la v3 depuis 8g ; ils restent hors de 8o.) | `macrosHTML` |
+| O4 | Contrôles › Macros : le nom, les étapes (retirer une étape, en ajouter une), Jouer, « Joker dans le Deck », Supprimer, Nouvelle macro. Toute modification passe par la table : révision, bloc réécrit. (Les reçus de la v2 : portés en 9b.) | `macrosHTML` |
 | O5 | Contrôles › Commandes : le nom, la commande, Exécuter, Supprimer, Nouvelle commande ; la commande des lanceurs est éditable. Changer une commande change le repli `\|\|` du bloc. Exécuter : un programme connu ouvre son app ; sinon, un avis « $ commande » (simulé). | `commandsHTML`, `runCommand` |
 | O6 | Dans le labo, les raccourcis de la table agissent pour chaque lanceur, commande et macro, plus seulement trois lanceurs codés en dur. | DL-011 |
 | O7 | Le joker est une carte de la main : la clé `joker:<macro>`, commune par défaut pour « Mode focus », avec sa face (l'icône de la macro, le rose des jokers de la v2) et son nom. J10 vaut pour lui comme pour une app. | `00-core.js:112` |
@@ -741,4 +742,37 @@ pris par le Super), comme dans la v2 ; le verrou ou Alt les donnent. Les autres 
 (`shellInGraph`, `shellRing`) ne sont pas portés.
 
 **Taille : M.**
+
+## 9b — Les reçus du bloc
+
+**Fait (2026-12-11).** R1–R6 tenus (`tools/ci.sh` : node 212/212, QA 1649/1649 sur les trois graines), prouvés par la QA « tranche 9b » et `tests/receipts.test.js`. Aucune décision nouvelle : un portage de la v2 sans choix ouvert.
+Le nom de la tranche dans l'arriéré, « reçus des macros », était faux : les reçus de la v2 sont ceux de l'application du bloc de raccourcis, pas des macros.
+
+**Objectif.** Lever la limite écrite en 8g et 8o : la v2 laisse un reçu à chaque application du bloc ; la v3
+réécrit le bloc à chaque changement de la table sans en garder trace.
+
+**Les faits (OBSERVÉ 2026-12-11).** La v2 : `applyControls(reason)` incrémente la révision, réécrit le bloc,
+relit l'état des raccourcis et ajoute un reçu horodaté « rév. N · n raccourcis · k conflit(s) · raison »
+(`v2:src/ui/04-panels.js:198`), un premier au démarrage (`v2:src/ui/11-main.js:7`) ; Contrôles montre les six
+derniers sous « Reçus » (`v2:src/ui/04-panels.js:190`) ; les raisons : démarrage, raccourci retiré ou
+enregistré, macro ou action shell modifiée, adoption, remplacement, combinaison cédée, application manuelle,
+retouche importée, bloc réécrit, options de fenêtres (`v2:src/i18n.js:73-75`, `:216`) ; ils ne sont pas
+gardés d'une page à l'autre (`v2:src/ui/00-core.js:119`). La v3 : `syncCtl` réécrit le bloc quand ses lignes
+changent (`v3:src/render/main.js:183`), sans reçu.
+
+**Parité à tenir (R1–R6).**
+
+| | Invariant | Source |
+|---|---|---|
+| R1 | Un reçu est relu dans le fichier : la révision du bloc, le nombre de raccourcis de la table, les raccourcis qu'Hyprland n'exécuterait pas comme la table le dit (conflits et manquants), la raison, l'heure. Une fonction pure (`receiptOf`), testée. | `v2:src/ui/04-panels.js:198` |
+| R2 | Chaque changement de la table en laisse un, avec sa raison : raccourci enregistré ou retiré, adoption, combinaison cédée, retouche importée, bloc réécrit, macro ou commande créée, modifiée, supprimée, table d'origine, options de fenêtres. Un changement qui ne réécrit pas le bloc (une macro vide) laisse un reçu à la révision du fichier. | `v2:src/i18n.js:73` |
+| R3 | Une option ou une règle de fenêtres écrite dans le bloc laisse « options de fenêtres ». | `v2:src/ui/00b-wmopts.js:94` |
+| R4 | Le premier reçu est « démarrage » ; ils ne sont pas gardés d'une page à l'autre, comme dans la v2. | `v2:src/ui/11-main.js:7` |
+| R5 | Contrôles › « Reçus », entre les écarts et la table : les six derniers, le plus récent d'abord ; français et anglais. | `v2:src/ui/04-panels.js:190` |
+| R6 | La QA prouve la création et la suppression d'une macro, une option de fenêtres, la nouvelle page et l'anglais. | 8t |
+
+**Limites (écrites).** Le labo n'appelle pas `hyprctl` : un reçu dit ce que le fichier dit, pas ce qu'un
+Hyprland vivant aurait chargé. Le bouton « Appliquer » de la v2 n'a pas d'équivalent : la v3 écrit le bloc à chaque changement.
+
+**Taille : S.**
 

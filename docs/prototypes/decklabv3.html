@@ -31,6 +31,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .labdraw .f-edge{stroke:var(--info);stroke-width:3}
 .labdraw .f-head{fill:var(--info)}
 .labdraw .f-key{fill:var(--info);font:15px var(--mono)}
+/* 9b: the receipts of the block, newest first */
+.panel .receipts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:var(--t-s);color:var(--ink-2)}
+.panel .receipts li{display:flex;gap:10px}
+.panel .receipts li:first-child{color:var(--ink)}
 #ro{font:var(--t-xs) var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stage{position:relative;overflow:hidden;display:grid;place-items:center;padding:16px}
 /* the lab's sidebar (8s): beside the stage, never over an output */
@@ -2618,6 +2622,12 @@ const EN = {
   'Page du labo seul : elle n’existera pas dans le shell.': 'A page of the lab alone: it will not exist in the shell.',
   'Mouvement réduit': 'Reduced motion', 'Suivre le système': 'Follow the system', 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.': 'Always: flights, retiling and macros go straight to the end, whatever the system says.',
   'Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, le Super du labo, les tracés, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.': 'Reset puts every setting back to its default. The language, the reduced motion, the lab’s Super, the drawings, “Do not disturb” and your lists (rules, hidden apps, shortcuts, outputs) stay.',
+  // 9b: the receipts
+  'Reçus': 'Receipts', 'Aucun reçu.': 'No receipts.', ' raccourcis · ': ' shortcuts · ', ' conflits · ': ' conflicts · ', ' conflit · ': ' conflict · ',
+  'démarrage': 'start', 'raccourci retiré': 'shortcut removed', 'raccourci enregistré': 'shortcut recorded', 'adoption': 'adoption', 'combinaison cédée': 'chord given up',
+  'retouche importée': 'edit imported', 'bloc réécrit': 'block rewritten', 'macro supprimée': 'macro deleted', 'commande supprimée': 'command deleted',
+  'macro modifiée': 'macro changed', 'commande modifiée': 'command changed', 'macro créée': 'macro created', 'commande créée': 'command created',
+  'table d’origine': 'original table', 'options de fenêtres': 'window options',
   // 9a: the lab's Super and its drawings
   'Super dans le labo': 'Super in the lab', 'Bouton seulement': 'Button only', 'Tracés': 'Drawings',
   'Le navigateur garde la touche Super : le labo la remplace. Le bouton « Super » de l’en-tête la tient pour un raccourci ou un appui, quel que soit ce réglage.': 'The browser keeps the Super key: the lab stands in for it. The header’s “Super” button holds it for one shortcut or one press, whatever this setting.',
@@ -3210,6 +3220,16 @@ function syncBlock(reg, conf, config = []) {
   if (blk.found) reg.rev = Math.max(reg.rev, blk.rev) + 1;
   return { conf: writeBlock(reg, conf, config), written: true, blocked: false };
 }
+// A receipt (9b, the v2's « Reçus », 04-panels.js applyControls): what a
+// write of the block left, read back from the file: its revision, the table's
+// shortcuts, the shortcuts Hyprland would not run as the table says
+// (conflicts and missing ones), and why it was written. The last six are kept.
+const RECEIPTS_KEPT = 6;
+function receiptOf(reg, conf, why, at) {
+  const rows = classify(reg, parseBinds(conf));
+  return { at, rev: readBlock(conf).rev ?? reg.rev, n: reg.binds.length, bad: rows.filter(r => r.state === 'conflict' || r.state === 'missing').length, why };
+}
+const addReceipt = (list, r) => [r, ...list].slice(0, RECEIPTS_KEPT);
 // Sign the block as it is now (the user's edits become the reference).
 const resign = conf => conf.replace(/^# gnosix:begin rev=(\d+) sha256=[0-9a-f]+$/m, (m, r) => `# gnosix:begin rev=${r} sha256=${sha256(readBlock(conf).body ?? '')}`);
 
@@ -3304,7 +3324,7 @@ bind = SUPER, P, exec, wlogout
 bind = SUPER ALT, R, exec, hyprctl reload
 source = ~/.config/hypr/gnosix.conf
 `;
-return { MOD_BITS, MOD_ORDER, STATES, modmask, modsOf, chordKey, chordLabel, keyName, LAB_MODS, superHeld, chordOfEvent, defaultRegistry, GROUPS, actionLabel, registryErrors, bindFor, bindLine, oneLine, liveBind, blockBody, signedBlock, readBlock, handEdits, writeBlock, syncBlock, resign, parseBinds, classify, adopt, release, driftRows, importEdits, conflictsFor, USER_CONF };
+return { MOD_BITS, MOD_ORDER, STATES, modmask, modsOf, chordKey, chordLabel, keyName, LAB_MODS, superHeld, chordOfEvent, defaultRegistry, GROUPS, actionLabel, registryErrors, bindFor, bindLine, oneLine, liveBind, blockBody, signedBlock, readBlock, handEdits, writeBlock, syncBlock, RECEIPTS_KEPT, receiptOf, addReceipt, resign, parseBinds, classify, adopt, release, driftRows, importEdits, conflictsFor, USER_CONF };
 })();
 
 /* ===== lab/presets.js ===== */
@@ -4950,6 +4970,9 @@ function controlsPage(c) {
       + (r.state === 'conflict' ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.d${j}.release" data-ctl="release" data-row="${j}" aria-describedby="${P}.d${j}.line">Libérer</button>` : '')
       + `</div></div>`;
   });
+  // the receipts (9b, the v2's): each write of the block, read back, newest first
+  const rc = c.receipts || [];
+  h += `<h3 class="grp">Reçus</h3>` + (rc.length ? `<ol class="receipts" aria-label="Reçus">${rc.map(r => `<li><span class="mono">${esc(r.at)}</span><span>rév. ${r.rev} · ${r.n} raccourcis · ${r.bad} ${r.bad > 1 ? 'conflits' : 'conflit'} · ${esc(r.why)}</span></li>`).join('')}</ol>` : `<p class="note">Aucun reçu.</p>`);
   // the table, by group, and its search (the v2's, 8o): a name, an action id or keys
   h += `<h3 class="grp">La table</h3><input type="search" class="tf find" tabindex="-1" spellcheck="false" data-entity="${P}.ctlfilter" data-ctlfilter value="${esc(c.filter || '')}" aria-label="Chercher un raccourci" placeholder="Chercher : un nom, une action, des touches">`
     + `<p class="note" role="status" data-ctlnone hidden>Aucun raccourci ne correspond.</p>`;
@@ -6181,7 +6204,7 @@ const { PRESETS, presetState, matchPreset, cleanPrefs, cleanRails, tunables } = 
 const { createView, SHAPE } = __m['render/view.js'];
 const { filterTable, labJSON: labJSONOf } = __m['render/settings.js'];
 const { WM_OPTIONS, optionOk, optionValue, rulesErrors, configLines, optionFromLine } = __m['wm/hyprconf.js'];
-const { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, superHeld, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } = __m['controls/controls.js'];
+const { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, superHeld, receiptOf, addReceipt, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } = __m['controls/controls.js'];
 const { key: a11yKey, surfaceStack, regions, lightDismiss } = __m['a11y/a11y.js'];
 const { applyTokens, TOKENS } = __m['render/tokens.js'];
 const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
@@ -6252,7 +6275,7 @@ try {
     for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k] && optionOk(k, raw.cfg[k])) wm.cfg[k] = raw.cfg[k];
   } else if (raw) localStorage.removeItem(WM_KEY);
 } catch (e) { localStorage.removeItem(WM_KEY); }
-const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); markPreset(); };
+const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl('options de fenêtres'); markPreset(); };
 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
@@ -6341,7 +6364,7 @@ const motionReduced = () => prefs.reducedMotion === 'always' || reduced.matches;
 // options and rules; remembered, and a stored set that does not check is dropped
 const CTL_KEY = 'decklabv3.controls';
 const wmConfig = () => configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder });
-const ctl = { reg: defaultRegistry(), conf: '', rec: null };
+const ctl = { reg: defaultRegistry(), conf: '', rec: null, receipts: [] };
 try {
   const raw = JSON.parse(localStorage.getItem(CTL_KEY) || 'null');
   if (raw && raw.reg && !registryErrors(raw.reg).length && typeof raw.conf === 'string' && readBlock(raw.conf).found) { ctl.reg = raw.reg; ctl.conf = raw.conf; }
@@ -6350,8 +6373,18 @@ try {
 if (!ctl.conf) ctl.conf = writeBlock(ctl.reg, USER_CONF, wmConfig());
 function saveCtl() { try { localStorage.setItem(CTL_KEY, JSON.stringify({ reg: ctl.reg, conf: ctl.conf })); } catch (e) {} }
 // the block follows the table and the wm, and is never written over a hand edit
-function syncCtl() { const r = syncBlock(ctl.reg, ctl.conf, wmConfig()); if (r.written) { ctl.conf = r.conf; saveCtl(); } }
+// (9b) each write of the block leaves a receipt, read back from the file,
+// with its reason; a change to the table that leaves its lines as they are
+// (a macro's name) leaves one too when `table` says the table changed
+const stamp = () => new Date().toTimeString().slice(0, 8);
+function receipt(why) { ctl.receipts = addReceipt(ctl.receipts, receiptOf(ctl.reg, ctl.conf, why, stamp())); }
+function syncCtl(why, table = false) {
+  const r = syncBlock(ctl.reg, ctl.conf, wmConfig());
+  if (r.written) { ctl.conf = r.conf; saveCtl(); }
+  if (why && (r.written || table)) receipt(why);
+}
 syncCtl();
+receipt('démarrage');
 // a joker whose macro the stored table lacks leaves the hand (8o)
 for (const e of Object.values(store.scene.entities)) if (e.kind === 'card' && e.macro && !ctl.reg.actions[e.macro] && store.scene.entities[e.id]) store.dispatch({ type: 'hand.disarm', id: e.id });
 const emit = intents => apply(intents);
@@ -6390,7 +6423,7 @@ function repaintPanels() {
 }
 function setPref(k, val) {
   prefs[k] = val; applyPrefs();
-  if (k === 'resizeOnBorder') syncCtl();
+  if (k === 'resizeOnBorder') syncCtl('options de fenêtres');
   if (k === 'stashForm' || k === 'stashCap') syncStash();
   if (k === 'dictPublisher' && !val) dictSet('idle');
   if (k === 'labMod') { setLatch(false); paintSuper(); }
@@ -8150,13 +8183,13 @@ function ctlAct(pid, n) {
     const b = reg.binds[+n.dataset.bind];
     if (!b) return;
     release(reg, { chord: chordKey(b.mods, b.key) });
-    syncCtl();
+    syncCtl('raccourci retiré', true);
     back = reg.binds.length ? `${pid}.k${Math.min(+n.dataset.bind, reg.binds.length - 1)}` : `${pid}.ctlreset`;
   } else if (what === 'adopt' || what === 'release') {
     const row = driftRows(reg, ctl.conf)[+n.dataset.row];
     if (!row) return;
     if (what === 'adopt') adopt(reg, row); else release(reg, row);
-    syncCtl();
+    syncCtl(what === 'adopt' ? 'adoption' : 'combinaison cédée', true);
     back = `${pid}.d0.adopt`;
   } else if (what === 'hand') {
     // what a person editing the file by hand might do: a gap changed, a bind added
@@ -8177,6 +8210,7 @@ function ctlAct(pid, n) {
     reg.rev = (readBlock(ctl.conf).rev || reg.rev) + 1;
     ctl.conf = writeBlock(reg, ctl.conf, wmConfig());
     saveCtl(); saveWm();
+    receipt(what === 'import' ? 'retouche importée' : 'bloc réécrit');
     back = `${pid}.blk.hand`;
   } else if (what === 'mrun' || what === 'crun') { runAction(n.dataset.act); return; }
   else if (what === 'mjoker') {
@@ -8191,11 +8225,11 @@ function ctlAct(pid, n) {
     reg.binds = reg.binds.filter(b => b.action !== id);
     for (const a of Object.values(reg.actions)) if (a.kind === 'macro') a.steps = a.steps.filter(x => x !== id);
     disarmJokers(id);
-    reg.rev++; syncCtl(); saveCtl();
+    reg.rev++; syncCtl(what === 'mdel' ? 'macro supprimée' : 'commande supprimée', true); saveCtl();
     back = what === 'mdel' ? `${pid}.mac.new` : `${pid}.cmd.new`;
   } else if (what === 'mstepdel') {
     reg.actions[n.dataset.act].steps.splice(+n.dataset.step, 1);
-    reg.rev++; syncCtl(); saveCtl();
+    reg.rev++; syncCtl('macro modifiée', true); saveCtl();
     const left = reg.actions[n.dataset.act].steps.length;
     back = left ? `${pid}.mac.${n.dataset.act}.s${Math.min(+n.dataset.step, left - 1)}` : `${pid}.mac.${n.dataset.act}.add`;
   } else if (what === 'mnew' || what === 'cnew') {
@@ -8204,7 +8238,7 @@ function ctlAct(pid, n) {
     const id = `${kind}.${kind === 'macro' ? 'm' : 'c'}${k}`;
     reg.actions[id] = kind === 'macro' ? { kind: 'macro', group: 'macros', name: `Macro ${k}`, icon: 'sparkles', steps: [] }
       : { kind: 'command', group: 'commands', name: `Commande ${k}`, cmd: 'notify-send "Gnosix" "bonjour"' };
-    reg.rev++; syncCtl(); saveCtl();
+    reg.rev++; syncCtl(kind === 'macro' ? 'macro créée' : 'commande créée', true); saveCtl();
     back = `${pid}.${kind === 'macro' ? 'mac' : 'cmd'}.${id}.ctlname`;
   } else if (what === 'reset') ctlReset();
   if (what !== 'record') remeasurePanels();
@@ -8222,6 +8256,7 @@ function ctlReset() {
   ctl.reg = defaultRegistry(); ctl.reg.rev = rev;
   ctl.conf = writeBlock(ctl.reg, USER_CONF, wmConfig());
   saveCtl();
+  receipt('table d’origine');
   for (const e of Object.values(store.scene.entities)) {
     if (e.kind !== 'card' || !e.macro || !store.scene.entities[e.id]) continue;
     const a = ctl.reg.actions[e.macro];
@@ -8254,7 +8289,7 @@ function ctlField(n) {
     reg.actions[n.dataset.ctlstep].steps.push(n.value);
     back = `${pid}.mac.${n.dataset.ctlstep}.s${reg.actions[n.dataset.ctlstep].steps.length - 1}`;
   } else return;
-  reg.rev++; syncCtl(); saveCtl();
+  reg.rev++; syncCtl(n.dataset.ctlcmd ? 'commande modifiée' : 'macro modifiée', true); saveCtl();
   remeasurePanels(); repaintPanels();
   focusEntity(document.querySelector(`#holder [data-entity="${CSS.escape(back)}"]`) ? back : `${pid}.nav.controls`);
 }
@@ -8298,7 +8333,7 @@ function recordKey(ev) {
   if (mine) { rec.note = `${chordLabel(ch.mods, ch.key)} : déjà pris par ${actionLabel(reg, mine.action, appName)}.`; repaintPanels(); return; }
   if (b) Object.assign(b, { mods: ch.mods, key: ch.key });
   else reg.binds.push({ mods: ch.mods, key: ch.key, action: rec.action, origin: 'owned' });
-  syncCtl();
+  syncCtl('raccourci enregistré', true);
   if (taken.length) notify({ icon: 'keyboard', title: chordLabel(ch.mods, ch.key), body: 'Aussi dans votre hyprland.conf : voir les écarts.' });
   done();
 }

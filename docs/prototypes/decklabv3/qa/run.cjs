@@ -2410,6 +2410,49 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
     check('9a: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await ev(() => decklab.checks().filter(c => c.errors.length).length)) === 0);
   }
+  // ---- tranche 9b: the block's receipts (the v2's, R1–R6) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    const openCtl = async () => { await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350); await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.controls"]').click()); await page.waitForTimeout(300); };
+    const rec = () => ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage'); const h = [...p.querySelectorAll('h3.grp')].map(x => x.textContent); return { grps: h.join(), items: [...p.querySelectorAll('.receipts li')].map(li => li.textContent), rev: decklab.controls().conf.match(/^# gnosix:begin rev=(\d+)/m)?.[1], n: decklab.controls().reg.binds.length }; });
+    await openCtl();
+    let R = await rec();
+    check('9b R1: Contrôles › « Reçus », after the drift and before the table; six at most, newest first', /Écarts avec hyprland\.conf,Reçus,La table/.test(R.grps) && R.items.length >= 1 && R.items.length <= 6 && R.items.every(t => /^\d\d:\d\d:\d\drév\. \d+ · \d+ raccourcis · \d+ conflits? · .+$/.test(t)), JSON.stringify(R).slice(0, 400));
+    // R2: a macro created, then deleted: a receipt each, read back from the block
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.new"]').click()); await page.waitForTimeout(300);
+    R = await rec();
+    check('9b R2: « Nouvelle macro »: its receipt first, the block\'s revision, the table\'s count', R.items[0].endsWith('· macro créée') && R.items[0].includes(`rév. ${R.rev} · ${R.n} raccourcis`), JSON.stringify(R.items[0]) + ' rev ' + R.rev);
+    const id = await ev(() => Object.keys(decklab.controls().reg.actions).filter(k => k.startsWith('macro.m')).sort().at(-1));
+    await ev(i => document.querySelector(`[data-ctl="mdel"][data-act="${i}"]`).click(), id); await page.waitForTimeout(300);
+    R = await rec();
+    check('9b R2: deleted: « macro supprimée » first, the one before it kept', R.items[0].endsWith('· macro supprimée') && R.items[1].endsWith('· macro créée') && R.items[0].includes(`rév. ${R.rev} ·`), JSON.stringify(R.items.slice(0, 2)));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]')?.click()); await page.waitForTimeout(250);
+    // R3: a window option changed writes the block: « options de fenêtres »
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.windows"]').click()); await page.waitForTimeout(250);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.followMouse.2"]').click()); await page.waitForTimeout(250);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.controls"]').click()); await page.waitForTimeout(300);
+    R = await rec();
+    check('9b R3: a window option written: « options de fenêtres »', R.items[0].endsWith('· options de fenêtres') && R.items[0].includes(`rév. ${R.rev} ·`), JSON.stringify(R.items[0]));
+    await shot('9b-receipts');
+    // R5: English
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    await openCtl();
+    const en = await rec();
+    check('9b R5: English', /Receipts/.test(en.grps) && /^\d\d:\d\d:\d\drev\. \d+ · \d+ shortcuts · \d+ conflicts? · window options$/.test(en.items[0]), JSON.stringify(en.items[0]));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]')?.click()); await page.waitForTimeout(250);
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    // R4: a new page starts with one receipt, « démarrage » (the v2's: they are not kept)
+    const storage = await ev(() => JSON.stringify({ ...localStorage }));
+    const ctx8 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    await ctx8.addInitScript(s => { const o = JSON.parse(s); for (const k in o) localStorage.setItem(k, o[k]); }, storage);
+    const p8 = await ctx8.newPage(); await p8.goto(page.url()); await p8.waitForTimeout(700);
+    const fresh = await p8.evaluate(() => decklab.controls().receipts.map(r => r.why));
+    await ctx8.close();
+    check('9b R4: a new page starts with one receipt, « démarrage »', JSON.stringify(fresh) === JSON.stringify(['démarrage']), JSON.stringify(fresh));
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
+    check('9b: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await ev(() => decklab.checks().filter(c => c.errors.length).length)) === 0);
+  }
   // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----
   {
     const T = () => ev(() => decklab.store.topologyRevision);
