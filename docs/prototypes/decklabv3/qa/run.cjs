@@ -1502,7 +1502,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     // H3/H4: the presets of Q-17, applied at once, the one in force marked
     const click = id => ev(i => document.querySelector(`#side [data-preset="${i}"]`).click(), id);
     const pressed = () => ev(() => [...document.querySelectorAll('#side [data-preset][aria-pressed=true]')].map(b => b.dataset.preset).join());
-    check('8s H3: six presets, the v2\'s first', (await ev(() => [...document.querySelectorAll('#side [data-preset]')].map(b => b.dataset.preset).join())) === 'gnosix,master,topbar,barAlways,stashPerApp,clickPanels');
+    check('8s H3: nine presets, the v2\'s first (8v: Tuiles, Éventail, Tarot at the end)', (await ev(() => [...document.querySelectorAll('#side [data-preset]')].map(b => b.dataset.preset).join())) === 'gnosix,master,topbar,barAlways,stashPerApp,clickPanels,tiles,fan,tarot');
     await click('gnosix'); await page.waitForTimeout(300);
     check('8s H4: « Gnosix » puts the defaults back and is marked', (await ev(() => decklab.preset())) === 'gnosix' && (await pressed()) === 'gnosix');
     await click('master'); await page.waitForTimeout(400);
@@ -1849,6 +1849,107 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.keyboard.press('Alt+1'); await page.waitForTimeout(200);
     check('8u: the table and the hand are back to their origin', await ev(() => decklab.controls().reg.actions['macro.morning'].name === 'Matin' && decklab.scene().entities[Object.keys(decklab.scene().entities).find(k => decklab.scene().entities[k].macro === 'macro.focus-mode' && decklab.scene().entities[k].output === 'main')]?.scope === 'common'
       && !Object.values(decklab.scene().entities).some(e => e.macro === 'macro.morning') && !decklab.scene().entities['appstack.main']));
+  }
+  // ---- tranche 8v: the Deck's card forms and the fan (the v2's, Q-20, V1–V10) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    // each Deck item of main: its kind, its box, its rotation (the Deck is on the bottom side: no side rotation)
+    const deck = () => ev(() => [...document.querySelectorAll('[data-out="main"] .deck > [data-entity]')].map(n => {
+      const e = decklab.scene().entities[n.dataset.entity], m = /rotate\(([-\d.e]+)deg\)/.exec(n.style.transform), t = /translate\(([-\d.e]+)px, ([-\d.e]+)px\)/.exec(n.style.transform);
+      return { id: n.dataset.entity, kind: e?.kind, w: parseFloat(n.style.width), h: parseFloat(n.style.height), rot: m ? +m[1] : 0, x: t ? +t[1] : 0, y: t ? +t[2] + parseFloat(n.style.height) / 2 : 0 };
+    }).filter(c => c.kind).sort((a, b) => a.x - b.x));
+    const set = p => ev(p => { for (const [k, v] of Object.entries(p)) decklab.setPref(k, v); }, p);
+    const green = () => ev(() => decklab.checks().filter(c => c.errors.length).map(c => c.name + ': ' + c.errors.join(';')));
+    await page.mouse.move(700, 200);
+    await ev(() => decklab.applyPreset('gnosix')); await page.waitForTimeout(500);
+    // V1: a row by default: nothing tilts, nothing is lifted
+    const d0 = await deck();
+    check('8v V1: by default the Deck is a straight row (Q-20)', d0.length > 5 && d0.every(c => Math.abs(c.rot) < 1e-6) && new Set(d0.map(c => Math.round(c.y))).size === 1, JSON.stringify(d0.map(c => [c.rot, Math.round(c.y)])));
+    check('8v V2: … of the v3\'s cards, 48 × 67', d0.every(c => Math.round(c.w) === 48 && Math.round(c.h) === 67));
+    // V1: the fan takes the hand only
+    await set({ composition: 'fan' }); await page.waitForTimeout(700);
+    const d1 = await deck(), hand = d1.filter(c => c.kind === 'card'), rest = d1.filter(c => c.kind !== 'card');
+    check('8v V1: « Éventail » tilts the hand, symmetric, its centre lifted', Math.abs(hand[0].rot + hand.at(-1).rot) < 0.01 && Math.abs(hand[0].rot) > 3 && Math.min(...hand.map(c => c.y)) < hand[0].y - 3, JSON.stringify(hand.map(c => [c.rot.toFixed(2), Math.round(c.y)])));
+    check('8v V1: … the module cards and the cache stay straight', rest.length >= 3 && rest.every(c => Math.abs(c.rot) < 1e-6));
+    check('8v V6: the fan leaves every check green', (await green()).length === 0, JSON.stringify(await green()));
+    await shot('8v-fan');
+    // V2/V3/V6: each form, each face, both compositions: the sizes, the faces, the checks
+    const bad = [];
+    for (const form of ['tile', 'playing', 'tarot']) for (const face of ['ivory', 'dark']) for (const composition of ['row', 'fan']) {
+      await set({ cardForm: form, cardFace: face, composition }); await page.waitForTimeout(450);
+      const d = await deck(), want = form === 'tile' ? [48, 48] : form === 'tarot' ? [48, 84] : [48, 67];
+      if (!d.every(c => Math.round(c.w) === want[0] && Math.round(c.h) === want[1])) bad.push(`${form}/${face}/${composition}: size`);
+      const g = await green(); if (g.length) bad.push(`${form}/${face}/${composition}: ${g.join(' | ')}`);
+    }
+    check('8v V2/V6: every form × face × composition has its size, and every check stays green', !bad.length, bad.join(' ; '));
+    // V3: the faces
+    await set({ cardForm: 'playing', cardFace: 'ivory', composition: 'row' }); await page.waitForTimeout(400);
+    const faces = () => ev(() => { const f = document.querySelector('[data-out="main"] .deck [data-entity="card.main.1"]'), jid = Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.output === 'main' && e.macro)?.id, j = jid && document.querySelector(`[data-out="main"] .deck [data-entity="${jid}"]`);
+      const vis = n => n && getComputedStyle(n).display !== 'none';
+      return { corners: [...f.querySelectorAll('.idx')].filter(vis).map(n => n.textContent).join(), red: [...document.querySelectorAll('[data-out="main"] .deck .idx.red')].length,
+        jokerCorners: j ? j.querySelectorAll('.idx').length : -1, bg: getComputedStyle(f).backgroundColor, pip: getComputedStyle(f.querySelector('.pip')).backgroundColor,
+        nm: vis(f.querySelector('.nm')), label: f.getAttribute('aria-label') }; });
+    const fp = await faces();
+    check('8v V3: a card carries its corners, its initial and its suit (Fichiers: F ♣); a name shown takes its foot', fp.corners === (fp.nm ? 'F♣' : 'F♣,F♣'), JSON.stringify(fp));
+    check('8v V3: the red suits are red (♦ Internet, ♥ Multimédia); a joker has no corners', fp.red >= 4 && fp.jokerCorners === 0, JSON.stringify(fp));
+    const label0 = fp.label;
+    await set({ cardForm: 'tile' }); await page.waitForTimeout(400);
+    const ft = await faces();
+    check('8v V3: a tile: no corners, no name, a dark square, the icon in the app\'s colour', ft.corners === '' && !ft.nm && ft.bg !== fp.bg && /rgba\(0, 0, 0, 0\)|transparent/.test(ft.pip), JSON.stringify(ft));
+    await shot('8v-tile');
+    await set({ cardForm: 'tarot', cardSize: 44 }); await page.waitForTimeout(500);
+    const fta = await ev(() => { const f = document.querySelector('[data-out="main"] .deck [data-entity="card.main.1"]'); const nm = f.querySelector('.nm');
+      return { corners: [...f.querySelectorAll('.idx')].filter(n => getComputedStyle(n).display !== 'none').length, nm: getComputedStyle(nm).display !== 'none', text: nm.textContent, fits: nm.getBoundingClientRect().width <= f.getBoundingClientRect().width + 0.5 }; });
+    check('8v V3: a tarot card: one corner, its name across its foot, never cut', fta.corners === 1 && fta.nm && fta.fits, JSON.stringify(fta));
+    await set({ cardForm: 'playing', cardSize: 48, cardFace: 'dark' }); await page.waitForTimeout(400);
+    const fd = await faces();
+    check('8v V4: « Sombre »: a dark face, its corners kept', fd.bg !== fp.bg && fd.corners === fp.corners, JSON.stringify(fd));
+    check('8v V9: the cards\' accessible names do not change with their form', fd.label === label0 && ft.label === label0, JSON.stringify([label0, ft.label, fd.label]));
+    await shot('8v-dark');
+    // V2/V5: the size and the wave's magnification
+    await set({ cardFace: 'ivory', cardSize: 64 }); await page.waitForTimeout(450);
+    check('8v V2: the size sets every card (64 × 90)', (await deck()).every(c => Math.round(c.w) === 64 && Math.round(c.h) === 90) && (await green()).length === 0);
+    await set({ cardSize: 48, magnify: 2 }); await page.waitForTimeout(300);
+    const c1 = await ev(() => { const r = document.querySelector('[data-out="main"] .deck [data-entity="card.main.3"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.move(c1.x, c1.y, { steps: 4 }); await page.waitForTimeout(700);
+    const hw = await ev(() => parseFloat(document.querySelector('[data-out="main"] .deck [data-entity="card.main.3"]').style.width));
+    check('8v V5: the wave magnifies by the setting (×2 at the pointer)', Math.abs(hw - 96) < 3, String(hw));
+    await page.mouse.move(700, 200); await page.waitForTimeout(500);
+    // V9: Réglages › Deck acts
+    await set({ magnify: 1.5 });
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.deck"]').click()); await page.waitForTimeout(250);
+    const pg = () => ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage');
+      return { prefs: [...new Set([...p.querySelectorAll('[data-pref]')].map(n => n.dataset.pref))].join(), faceOff: p.querySelector('[data-entity="panel.main.settings.cardFace.dark"]').getAttribute('aria-disabled') === 'true' || p.querySelector('[data-entity="panel.main.settings.cardFace.dark"]').disabled,
+        arcOff: p.querySelector('[data-entity="panel.main.settings.fanArc"]').disabled, waits: p.querySelector('.building small')?.textContent || '' }; });
+    const p0 = await pg();
+    check('8v V9: Réglages › Deck holds the form, face, size, magnification and the composition with its fan', p0.prefs.startsWith('cardForm,cardFace,cardSize,magnify,composition,fanArc,fanRot,fanLift'), p0.prefs);
+    check('8v V5: in a row the fan\'s settings are greyed; its « Attend » keeps only the Deck\'s edge', p0.arcOff && /bord du Deck/.test(p0.waits) && !/forme/.test(p0.waits), JSON.stringify(p0));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.cardForm.tile"]').click()); await page.waitForTimeout(300);
+    check('8v V4/V9: a click on « Tuile » sets it; the face is then greyed', await ev(() => decklab.prefs.cardForm === 'tile') && (await pg()).faceOff);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.composition.fan"]').click()); await page.waitForTimeout(300);
+    check('8v V5/V9: « Éventail » sets it; its settings come alive', await ev(() => decklab.prefs.composition === 'fan') && !(await pg()).arcOff);
+    await shot('8v-settings');
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(400);
+    check('8v V9: the page is English', await ev(() => { const t = document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent; return /Card form/.test(t) && /Composition of the hand/.test(t) && /Tile/.test(t) && /Fan arc/.test(t) && !/Forme des cartes/.test(t); }));
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(400);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    // V7: the presets
+    for (const [id, want] of [['tiles', { cardForm: 'tile', composition: 'row' }], ['fan', { composition: 'fan', fanArc: 0.7, fanRot: 10, fanLift: 14, cardForm: 'playing' }], ['tarot', { cardForm: 'tarot', cardSize: 44, composition: 'fan', fanArc: 0.5, fanRot: 6, magnify: 1.35 }], ['topbar', { cardFace: 'dark', cardForm: 'playing' }]]) {
+      await ev(i => document.querySelector(`#side [data-preset="${i}"]`).click(), id); await page.waitForTimeout(500);
+      const got = await ev(keys => Object.fromEntries(keys.map(k => [k, decklab.prefs[k]])), Object.keys(want));
+      check(`8v V7: the preset « ${id} » sets ${Object.keys(want).join(', ')}, and is marked`, JSON.stringify(got) === JSON.stringify(want) && (await ev(() => decklab.preset())) === id && (await green()).length === 0, JSON.stringify(got));
+      if (id === 'tarot') await shot('8v-tarot');
+    }
+    // V8: kept, and shown in the lab's JSON
+    check('8v V8: the card settings are kept and in the lab\'s JSON', await ev(() => { const s = JSON.parse(localStorage.getItem('decklabv3.prefs')).prefs, j = JSON.parse(decklab.labJSON()); return s.cardFace === 'dark' && (j.prefs || j).cardFace === 'dark'; }));
+    // V6: a flight from a tarot card leaves at its size
+    await ev(() => decklab.applyPreset('tarot')); await page.waitForTimeout(500);
+    await live('8v: the Deck as Tarot');
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(1200);
+    const st1 = await ev(() => decklab.labState()), d9 = await deck();
+    check('8v: the lab is back as it was (a row of 48 × 67 cards)', JSON.stringify(st1) === JSON.stringify(st0) && d9.every(c => Math.abs(c.rot) < 0.01 && Math.round(c.h) === 67),
+      JSON.stringify({ diff: Object.keys(st0.prefs).filter(k => JSON.stringify(st0.prefs[k]) !== JSON.stringify(st1.prefs[k])), wm: JSON.stringify(st0.wm) === JSON.stringify(st1.wm), rails: JSON.stringify(st0.rails) + JSON.stringify(st1.rails), d: d9.filter(c => Math.abs(c.rot) >= 0.01 || Math.round(c.h) !== 67).map(c => c.id) }));
   }
   // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----
   {

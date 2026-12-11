@@ -571,6 +571,16 @@ Ferme `DL-009` (#53), `DL-016` (#60), `DL-017` (#61) et `DL-018` (#62). La déci
 - **Les attentes vraies.** Deux entrées `WAITS` (Langue, Comportement) n'étaient jamais affichées ; elles le sont, et un test node lie chaque entrée à sa page. Le repli « Contrôles sans table », jamais atteint dans le labo, cachait en test une page sans contrôle reconnu (« Attend : undefined ») ; il est retiré et le test reconnaît les contrôles de la table.
 - **La baseline ARIA.** Un labo neuf, dans son propre contexte : l'arbre de rôles et de noms de cinq surfaces, comparé ligne à ligne à `qa/aria/*.yml`. La baseline a été relue avant d'entrer dans le dépôt. Elle a montré que le nom d'un préréglage collait son nom et son indice (« Gnosix les défauts ») : le nom est maintenant « Gnosix », l'indice sa description (la baseline suit). Les pages du labo gardent « labo » dans leur nom (« Fenêtres labo ») : le badge porte une information réelle.
 
+## Tranche 8v : la forme des cartes et l'éventail
+
+Porte la page Deck de la v2 ; lève les préréglages laissés en limite en 8s. La décision est `Q-20` (une rangée droite par défaut, comme la v2 et le shell ; l'éventail en réglage). La parité est dans `ROADMAP.md` (V1–V10).
+
+- **Une divergence levée.** La v3 inclinait toujours toutes les cartes du Deck, modules et cache compris ; ni la v2 (rangée par défaut) ni le shell (la vague soulève sans incliner) ne le font. La rangée est droite ; « Éventail » n'incline et n'élève que la main, symétrique sur elle seule.
+- **Des options, pas des constantes.** `deckOptions(prefs)` donne à la géométrie pure la forme, la taille, le grossissement et l'éventail ; `cardDims` reprend celles de la v2 (tuile c×c, carte c×1,4c, tarot c×1,75c). La rangée se recalcule à chaque image, comme pour la vague : changer de forme est un mouvement, pas une renégociation ; seuls les noms sont remesurés. Les vols prennent les dimensions et la face courantes.
+- **Les faces.** La carte de la v3 garde sa pastille et gagne les coins de la v2 (initiale, couleur ; ♦♥ dans un rouge mesuré pour l'ivoire et pour le sombre) ; un nom affiché prend le pied et le coin du bas s'efface. Le tarot porte un seul coin et son nom au pied, sous un filet, réduit pour tenir, jamais coupé. La tuile est un carré sombre, l'icône à la couleur de l'app (contrastes mesurés contre le fond). La face sombre vaut pour toutes les cartes du Deck, la cache comprise.
+- **Un défaut trouvé en chemin.** Les rangées d'une page de Réglages rétrécissaient quand la page dépassait sa place : les textes se chevauchaient, et la page ne défilait jamais. La page Deck, plus longue, l'a montré. Une rangée ne rétrécit plus ; la page défile.
+- **Non porté.** La marge et le lissage propres à « Tuiles » dans la v2 (la marge de la forme est fixe dans la v3), les formes des modules et le dos des cartes.
+
 ## Tranche 8u : la rubrique « ★ Jokers » de l'AppStack
 
 Lève la limite écrite en 8o. La référence est la v2 ; la décision est `Q-19` (la demande de l'opérateur). La parité est dans `ROADMAP.md` (K1–K8).
@@ -589,7 +599,7 @@ Ferme `DL-005` (#49), avec 8k pour la sortie unique. La référence est l'inspec
 - **Réglages › Labo.** Sous À propos : les cinq catégories restent celles du shell, et la page prend la voix Instrument des pages du labo. Elle porte le seul réglage du labo seul (le mouvement réduit), l'aide, Réinitialiser, Copier et le JSON.
 - **La mémoire.** Les réglages et le côté de la Bar de chaque sortie sont gardés (`decklabv3.prefs`), comme dans la v2 ; une valeur inconnue ou d'un autre type est jetée. La langue, les sorties, le wm, la table et la disposition gardaient déjà leur clé.
 - **Deux défauts trouvés en chemin.** `checkInvariants` disposait chaque espace dans l'aire qu'on lui donnait, et réécrivait au passage le sens des partages : un espace portrait vérifié dans l'aire principale changeait de sens. C'était invisible tant qu'on vérifiait rarement ; la barre latérale vérifie deux fois par seconde. La vérification remet désormais l'arbre tel quel (test `tests/wm.test.js`). Et `tr()` traduit par sous-chaînes : le JSON de la page Labo perdait `resizeOnBorder` (« Bord » → « Border »). Il est posé après la traduction.
-- **Non porté.** Les préréglages Tuiles, Éventail et Tarot, les faces sombres de « Bar en haut », `follow_mouse 2` et les inactives grisées de « Master », le modificateur du labo et les guides de la v2.
+- **Non porté.** Les préréglages Tuiles, Éventail et Tarot et les faces sombres de « Bar en haut » (portés depuis en 8v), `follow_mouse 2` et les inactives grisées de « Master », le modificateur du labo et les guides de la v2.
 
 ## Tranche 8q : les formes de cache et les modes de carte
 

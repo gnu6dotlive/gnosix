@@ -10,7 +10,7 @@ import { accessibleName, accessibleDescription } from '../a11y/a11y.js';
 import { icon } from '../icons.js';
 import { isHorizontal, toRail } from '../topology/rail.js';
 import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } from './bar.js';
-import { deckTargets, deckGeometry, cardAt, groupGaps, DECK } from './deck-layout.js';
+import { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions } from './deck-layout.js';
 import { approach } from './ease.js';
 import { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } from './seed.js';
 import { stackContent, MODES, JOKERS } from '../appstack/search.js';
@@ -124,7 +124,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       // a Bar module moved into the Deck has no app: its face is the module's
       // a joker's face is its macro's icon (8o)
       const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : c.macro ? macroIcon(controls()?.reg.actions[c.macro]?.icon) : appIcon(c.app);
-      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>${c.kind === 'card' ? `<span class="mode" aria-hidden="true">${icon('plus')}</span>` : ''}`; }
+      // an app's card carries the v2's corners: its initial and its suit (8v, V3)
+      const cat = c.kind === 'card' && !c.macro && CATEGORIES.find(x => x[0] === APP_META[c.app]?.cat);
+      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>${c.kind === 'card' ? `<span class="mode" aria-hidden="true">${icon('plus')}</span>` : ''}${cat ? '<span class="idx tl" aria-hidden="true"></span><span class="idx br" aria-hidden="true"></span>' : ''}`; }
+      if (cat) for (const ix of n.querySelectorAll('.idx')) { ix.innerHTML = `${appName(c.app).normalize('NFD')[0].toUpperCase()}<i>${cat[2]}</i>`; ix.classList.toggle('red', cat[2] === '♦' || cat[2] === '♥'); }
       n.style.setProperty('--app', appColor(c.app));
       const nm = n.querySelector('.nm');
       // a joker's name is its macro's (8u: its key is not a name)
@@ -132,7 +135,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       // the name's own width, measured once per topology: shown only where the
       // card is wide enough to hold it whole (never an ellipsis)
       nm.style.display = '';
-      n.dataset.nameW = Math.ceil(nm.scrollWidth) + 8;
+      // (the corners keep their place: the name fits between them, 8v)
+      // a tarot card's name runs across its foot (one corner only): it shrinks to fit;
+      // on a card, a name shown takes the foot and its lower corner steps aside (8v)
+      n.dataset.nameW = Math.ceil(nm.scrollWidth) + (prefs.cardForm === 'tarot' ? 6 : 8);
     }
     // the sheets: a menu of items, measured once when it opens (its size is a
     // topology input: the shape grows around it)
@@ -220,8 +226,12 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const ids = T.cards.map(c => c.id);
     // an open panel holds the hand at rest: the wave would move the panel's
     // whole block, and a page that moves under the pointer cannot be read
-    const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE);
-    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, DECK, gaps);
+    // the row's options (8v): the cards' form and size, the wave, the fan
+    // (the hand only); a change of form re-projects the cards (their names)
+    const O = deckOptions(prefs), form = `${prefs.cardForm}|${prefs.cardFace}|${prefs.cardSize}`;
+    if (deck.dataset.look !== form) { deck.dataset.look = form; deck.dataset.form = prefs.cardForm || 'playing'; deck.dataset.face = prefs.cardFace || 'ivory'; v.topoAt = -1; }
+    const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE, O);
+    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, O, gaps, T.cards.map(c => c.kind === 'card'));
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
       const cur = v.states.get(id) || { ...targets[i] };
@@ -229,7 +239,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       v.states.set(id, nxt);
       return nxt;
     });
-    const geo = deckGeometry(states, T.F.len, DECK, gaps);
+    const geo = deckGeometry(states, T.F.len, O, gaps);
     const t0 = performance.now();
     // a sheet stands on the Deck above its card: its content box, then its block
     const blocks = [];
@@ -287,7 +297,12 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.style.transform = `translate(${x - c.a}px, ${y - c.b}px) rotate(${rot}deg)`;
       n.style.borderRadius = c.r + 'px';
       const nm = n.querySelector('.nm');
-      if (nm) nm.style.display = 2 * c.a >= +n.dataset.nameW ? '' : 'none';
+      if (nm) {
+        const room = 2 * c.a / +n.dataset.nameW, tarot = prefs.cardForm === 'tarot';
+        nm.style.display = room >= (tarot ? 0.7 : 1) ? '' : 'none';
+        n.classList.toggle('named', room >= 1 && !tarot);
+        nm.style.scale = tarot && room < 1 ? String(room) : '';
+      }
     });
     // the stash pile: the top window's mark and the count, inside the card
     for (const c of T.cards.filter(x => x.kind === 'stash')) {

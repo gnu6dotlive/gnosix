@@ -18,7 +18,7 @@ import { press, step, slotAt, DRAG } from '../gesture/drag.js';
 import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
-import { DECK } from './deck-layout.js';
+import { cardDims } from './deck-layout.js';
 import { stashPiles, pileId, pileFor, STASH_CAP } from '../scene/stash.js';
 import { setLang, getLang, tr } from './i18n.js';
 import { createNotices, addNotice, dismissNotice, clearNotices, noticeErrors, admit, toastable, invokeAction, dismissGroup, noticeById } from '../notify/notify.js';
@@ -108,6 +108,10 @@ const prefs = {
   // between the Deck's groups (hand, modules, cache): a named space, or a
   // groove in the matter (Q-10 C); never a drawn line
   deckGroups: 'space',
+  // 8v, the v2's: the cards' form and face, their size, the wave's
+  // magnification; a row by default, the fan a setting (Q-20, the hand only)
+  cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5,
+  composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12,
   // the AppStack (8n, v2's): a launch closes it; « armée » is the only mark
   // unless « ouverte » is asked for (Q-13); hidden apps are not listed (N11);
   // a field with text in it keeps the keyboard from the cursor (fieldHold)
@@ -1041,10 +1045,12 @@ function cancelWindowHold() {
   winHold = null;
   document.getElementById('holdRing').style.display = 'none';
 }
-const cardFaceHTML = app => `<div class="card fc" style="--app:${appColor(app)}"><span class="pip" aria-hidden="true">${appIcon(app)}</span></div>`;
+// a card in flight has the Deck's current form, size and face (8v, V6)
+const cardW = () => cardDims(prefs.cardForm, prefs.cardSize)[0], cardH = () => cardDims(prefs.cardForm, prefs.cardSize)[1];
+const cardFaceHTML = app => `<div class="card fc f-${prefs.cardForm}${prefs.cardFace === 'dark' ? ' dark' : ''}" style="--app:${appColor(app)}"><span class="pip" aria-hidden="true">${appIcon(app)}</span></div>`;
 const cloneRectIn = (outId, cx, cy) => {
   const p = localOf(outId, cx, cy);
-  return p && { x: p.x - DECK.ta / 2, y: p.y - DECK.na / 2, w: DECK.ta, h: DECK.na, rot: 0 };
+  return p && { x: p.x - cardW() / 2, y: p.y - cardH() / 2, w: cardW(), h: cardH(), rot: 0 };
 };
 function grabWindowCard() {
   const h = winHold;
@@ -1055,7 +1061,7 @@ function grabWindowCard() {
   const k = v.root.getBoundingClientRect().width / T.w;
   stashWindow(wm, h.id);
   syncStash();
-  const cw = DECK.ta * k, ch = DECK.na * k;
+  const cw = cardW() * k, ch = cardH() * k;
   const clone = document.createElement('div');
   clone.className = 'held';
   clone.style.width = cw + 'px'; clone.style.height = ch + 'px';
@@ -1067,7 +1073,7 @@ function grabWindowCard() {
   // the window folds into the held card (one object, two states)
   v.flights.play('win:' + h.id, 'desktop.window', 'held.card', {
     source: { ...r, rot: 0 }, target: () => cloneRectIn(h.out, winCard?.x ?? h.x, winCard?.y ?? h.y),
-    faces: [faceOfWindow(h.id, r), [cardFaceHTML(w.app), DECK.ta, DECK.na]],
+    faces: [faceOfWindow(h.id, r), [cardFaceHTML(w.app), cardW(), cardH()]],
     hide: on => { clone.style.visibility = on ? 'hidden' : ''; },
     entity: h.id, output: h.out,
   });
@@ -1089,7 +1095,7 @@ function settleWindowCard(d) {
   const stashId = stashFor(d.app);
   if (v && from && store.scene.entities[stashId]?.output === out) {
     v.topology();
-    const face = [cardFaceHTML(d.app), DECK.ta, DECK.na];
+    const face = [cardFaceHTML(d.app), cardW(), cardH()];
     v.flights.play('win:' + d.id, 'held.card', 'deck.stash.card', {
       source: from, target: () => v.cardRect(stashId), faces: [face, face], entity: d.id, output: v.id,
     });
@@ -1107,7 +1113,7 @@ function drawWindowCard(d, t) {
   d.clone.remove();
   v.flights.play('win:' + d.id, 'held.card', 'desktop.window', {
     source: from, target: () => v.winRect(d.id),
-    faces: [[cardFaceHTML(d.app), DECK.ta, DECK.na], faceOfWindow(d.id, v.winRect(d.id) || { w: 800, h: 500 })],
+    faces: [[cardFaceHTML(d.app), cardW(), cardH()], faceOfWindow(d.id, v.winRect(d.id) || { w: 800, h: 500 })],
     hide: on => on ? v.hidden.add(d.id) : v.hidden.delete(d.id), entity: d.id, output: v.id,
   });
 }
@@ -1121,7 +1127,7 @@ function returnWindowCard(d) {
   d.clone.remove();
   if (v && from && r) v.flights.play('win:' + d.id, 'held.card', 'desktop.window', {
     source: from, target: () => v.winRect(d.id),
-    faces: [[cardFaceHTML(d.app), DECK.ta, DECK.na], faceOfWindow(d.id, r)],
+    faces: [[cardFaceHTML(d.app), cardW(), cardH()], faceOfWindow(d.id, r)],
     hide: on => on ? v.hidden.add(d.id) : v.hidden.delete(d.id), entity: d.id, output: v.id,
   });
 }

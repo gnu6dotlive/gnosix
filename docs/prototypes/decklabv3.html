@@ -76,6 +76,31 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card.launch .mode{display:grid}
 .deck .card .mode .ti{width:10px;height:10px;stroke-width:2.6}
 .deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
+/* 8v: the v2's forms and faces. A card carries its corners (initial and suit);
+   a tarot card its name under a rule; a tile is a dark square, the icon in the
+   app's colour, no corners, no name; a dark face (not for a tile) */
+.deck .card .idx{position:absolute;display:none;flex-direction:column;align-items:center;gap:1px;font:700 10px/1 var(--sans);color:var(--card-ink)}
+.deck .card .idx i{font-style:normal;font-size:9px}
+.deck .card .idx.red{color:var(--suit-red)}
+.deck .card .idx.tl{left:3px;top:3px}
+.deck .card .idx.br{right:3px;bottom:3px;rotate:180deg}
+.deck[data-form=playing] .card .idx,.deck[data-form=tarot] .card .idx{display:flex}
+.deck[data-form=tarot] .card .pip{margin-bottom:16px}
+.deck[data-form=tarot] .card .idx.br{display:none}
+.deck .card.named .idx.br{display:none}
+.deck[data-form=tarot] .card .nm{bottom:5px;font:600 8px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;border-top:1px solid currentColor;padding-top:3px;transform-origin:50% 100%}
+.deck[data-face=dark]:not([data-form=tile]) .card{background:var(--surface-2);border-color:var(--edge)}
+.deck[data-face=dark]:not([data-form=tile]) .card .nm,.deck[data-face=dark]:not([data-form=tile]) .card .idx{color:var(--ink)}
+.deck[data-face=dark]:not([data-form=tile]) .card .idx.red{color:var(--suit-red-dark)}
+.deck[data-form=tile] .card{background:var(--surface-2);border-color:var(--edge-soft)}
+.deck[data-form=tile] .card .pip{width:64%;background:transparent;color:var(--app)}
+.deck[data-form=tile] .card .nm{display:none !important}
+.deck[data-face=dark]:not([data-form=tile]) .stash,.deck[data-form=tile] .stash{background:color-mix(in srgb,var(--surface-2) 85%,var(--surface));border-color:var(--edge-light)}
+.deck[data-face=dark]:not([data-form=tile]) .stash .count,.deck[data-form=tile] .stash .count,.deck[data-face=dark]:not([data-form=tile]) .stash.empty .pip,.deck[data-form=tile] .stash.empty .pip{color:var(--ink)}
+.deck[data-form=tile] .stash .pip{width:64%;background:transparent;color:var(--app)}
+.card.fc.dark{background:var(--surface-2);border-color:var(--edge)}
+.card.fc.f-tile{background:var(--surface-2);border-color:var(--edge-soft)}
+.card.fc.f-tile .pip{background:transparent;color:var(--app)}
 .draglayer{position:fixed;inset:0;pointer-events:none;z-index:40}
 .held{position:fixed;left:0;top:0;transform-origin:50% 50%;pointer-events:none;border:1px solid var(--edge-warm);background:var(--ivory);display:grid;place-items:center;box-shadow:var(--shadow-held);cursor:grabbing}
 .held .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
@@ -154,6 +179,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .nv .lab{margin-left:auto;padding:1px 6px;border-radius:var(--r-control);font:600 var(--t-xs) var(--sans);font-style:normal;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--ink-2)}
 .panel .nv[aria-current=page]{background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--primary)}
 .panel .setpage{min-height:0;max-width:520px;display:flex;flex-direction:column;gap:2px}
+/* a row never shrinks below its content: a page taller than its room scrolls (8v) */
+.panel .setpage>*{flex-shrink:0}
 .panel .ptitle{margin:4px 0 10px;font:600 var(--t-l) var(--sans)}
 .panel .grp{margin:12px 0 4px;font:600 var(--t-s) var(--sans);color:var(--ink-2)}
 .panel .srow{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:40px}
@@ -2207,6 +2234,8 @@ const TOKENS = Object.freeze({
   'app-music': '#f7768e', 'app-chat': '#2ac3de', 'app-settings': '#e0af68', 'app-photos': '#f5c2e7',
   'app-notes': '#a6e3a1', 'app-mail': '#89b4fa', 'app-calc': '#fab387', 'app-appstack': '#ff8e40', 'app-joker': '#f5b2e0',
   wallpaper: '#20262d',
+  // 8v: the red suits (♦ ♥) on an ivory face and on a dark one
+  'suit-red': '#b3261e', 'suit-red-dark': '#ffb4ab',
   'r-card': '6px', 'r-control': '6px', 'r-surface': '20px', 'r-window': '10px',
   'r-app-icon': '8px', 'r-badge': '4px', 'r-pip': '30%', 'r-dot': '50%',
   't-xs': '11px', 't-s': '12.5px', 't-m': '14px', 't-l': '16px',
@@ -2222,6 +2251,8 @@ const CONTRAST_PAIRS = [
   ['ink-2', 'win-bar', 4.5, 'titre de fenêtre'],
   ['ink', 'surface-2', 4.5, 'texte d’un contrôle creusé'],
   ['card-ink', 'ivory', 4.5, 'nom sur une carte'],
+  ['suit-red', 'ivory', 4.5, 'coin rouge d’une carte'],
+  ['suit-red-dark', 'surface-2', 4.5, 'coin rouge d’une face sombre'],
   ['on-primary', 'primary', 4.5, 'texte sur la bosse active'],
   ['primary', 'surface', 4.5, 'texte sélectionné sur la matière'],
   ['primary', 'well', 4.5, 'texte sélectionné dans un creux'],
@@ -2233,6 +2264,9 @@ const CONTRAST_PAIRS = [
   ['warn', 'surface', 4.5, 'état d’avertissement'],
   ...['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings', 'photos', 'notes', 'mail', 'calc', 'appstack', 'joker']
     .map(app => ['card-ink', `app-${app}`, 3, `icône ${app}`]),
+  // a tile (8v): the app's colour is the icon, on the dark square
+  ...['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings', 'photos', 'notes', 'mail', 'calc', 'appstack', 'joker']
+    .map(app => [`app-${app}`, 'surface-2', 3, `icône ${app} sur une tuile`]),
 ];
 
 function applyTokens(root) {
@@ -2449,6 +2483,15 @@ const EN = {
   'Catégories': 'Categories', 'Aucun mode ne correspond.': 'No mode matches.',
   'Ce mode n’existe pas : rien n’est cherché.': 'This mode does not exist: nothing is searched.',
   'Aucune macro : Réglages › Contrôles › Macros en crée une.': 'No macro: Settings › Controls › Macros makes one.',
+  'Forme des cartes': 'Card form', 'Face des cartes': 'Card face', 'Taille des cartes': 'Card size', 'Grossissement au survol': 'Magnification on hover',
+  'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.': 'A square tile, a playing card, or a tall tarot card bearing its name.',
+  'Une tuile n’a pas de face.': 'A tile has no face.', 'Composition de la main': 'Composition of the hand',
+  'L’éventail n’incline que la main ; les cartes-modules et la cache restent droites.': 'The fan tilts the hand only; the module cards and the cache stay straight.',
+  'Arc de l’éventail': 'Fan arc', 'Rotation maximale': 'Maximum rotation', 'Élévation au centre': 'Centre lift',
+  'Cartes': 'Cards', 'Carte': 'Card', 'Tuile': 'Tile', 'Tarot': 'Tarot', 'Ivoire': 'Ivory', 'Sombre': 'Dark', 'Rangée': 'Row', 'Éventail': 'Fan', 'Groupes': 'Groups',
+  'des cartes carrées': 'square cards', 'la main en éventail': 'the hand as a fan', 'de grandes cartes en éventail': 'tall cards in a fan',
+  'la Bar au bord haut, faces sombres': 'the Bar on the top edge, dark faces',
+  'le bord du Deck (il suit aujourd’hui la Bar de sa sortie).': 'the Deck’s edge (today it follows its output’s Bar).',
   'Aucun résultat.': 'No results.', 'Armée dans la main': 'Armed in the hand', 'Ouverte': 'Open', 'ouverte': 'open',
   'Fréquentes': 'Frequent', 'Internet': 'Internet', 'Développement': 'Development', 'Multimédia': 'Multimedia',
   'Nom générique': 'Generic name', 'Nom': 'Name', 'Catégorie': 'Category', 'Mots-clés': 'Keywords',
@@ -2656,11 +2699,19 @@ const REDUCED_MOTION = ['system', 'always'];
 const PRESETS = [
   { id: 'gnosix', name: 'Gnosix', hint: 'les défauts' },
   { id: 'master', name: 'Master', hint: 'la maîtresse au centre', wm: { layout: 'master', orientation: 'center' } },
-  { id: 'topbar', name: 'Bar en haut', hint: 'la Bar au bord haut', rail: 'top' },
+  { id: 'topbar', name: 'Bar en haut', hint: 'la Bar au bord haut, faces sombres', rail: 'top', prefs: { cardFace: 'dark' } },
   { id: 'barAlways', name: 'Bar toujours là', hint: 'la Bar ne se cache pas', prefs: { barReveal: 'always' } },
   { id: 'stashPerApp', name: 'Cache par app', hint: 'une pile par app', prefs: { stashForm: 'perApp' } },
   { id: 'clickPanels', name: 'Panneaux au clic', hint: 'un clic ouvre un panneau de la Bar', prefs: { barPanelOpen: 'click' } },
+  // 8v (V7): the v2's card presets, now that their settings exist
+  { id: 'tiles', name: 'Tuiles', hint: 'des cartes carrées', prefs: { cardForm: 'tile' } },
+  { id: 'fan', name: 'Éventail', hint: 'la main en éventail', prefs: { composition: 'fan', fanArc: 0.7, fanRot: 10, fanLift: 14 } },
+  { id: 'tarot', name: 'Tarot', hint: 'de grandes cartes en éventail', prefs: { cardForm: 'tarot', cardSize: 44, composition: 'fan', fanArc: 0.5, fanRot: 6, magnify: 1.35 } },
 ];
+
+// the values a setting may take (8v, V8): a stored value outside them is dropped
+const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'] };
+const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -2702,6 +2753,8 @@ function cleanPrefs(raw, defaults) {
       : d && typeof d === 'object' ? v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(x => typeof x === 'string')
       : typeof v === typeof d && (typeof v !== 'number' || Number.isFinite(v));
     if (k === 'reducedMotion' && !REDUCED_MOTION.includes(v)) continue;
+    if (CHOICES[k] && !CHOICES[k].includes(v)) continue;
+    if (RANGES[k] && !(v >= RANGES[k][0] && v <= RANGES[k][1])) continue;
     if (ok) out[k] = clone(v);
   }
   return out;
@@ -2713,7 +2766,7 @@ function cleanRails(raw, outputs) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   return Object.fromEntries(Object.entries(raw).filter(([o, r]) => outputs.includes(o) && RAILS.includes(r)));
 }
-return { KEPT_PREFS, REDUCED_MOTION, PRESETS, tunables, presetState, matchPreset, cleanPrefs, RAILS, cleanRails };
+return { KEPT_PREFS, REDUCED_MOTION, PRESETS, CHOICES, RANGES, tunables, presetState, matchPreset, cleanPrefs, RAILS, cleanRails };
 })();
 
 /* ===== topology/material.js ===== */
@@ -3540,21 +3593,41 @@ __m['render/deck-layout.js'] = (() => {
 // the pointer (the hover wave); the view eases its animated state towards them
 // (a motion: the shape follows, nothing is renegotiated). Values are v2's.
 
-const DECK = Object.freeze({ ta: 48, na: 67, gap: 10, pad: 10, magnify: 1.5, reach: 2.5, maxRot: 9, arc: 0.6, centerLift: 12, radius: 5 });
+// A row by default (Q-20, the v2's and the shell's): `fan` turns the hand
+// into the v2's fan (arc, maxRot, centerLift).
+const DECK = Object.freeze({ ta: 48, na: 67, gap: 10, pad: 10, magnify: 1.5, reach: 2.5, fan: false, maxRot: 9, arc: 0.6, centerLift: 12, radius: 5 });
+
+// The card's forms (8v, the v2's `cardDims`): a tile is square, a card 1.4
+// times as tall, a tarot card 1.75 times; the size is the card's width.
+const CARD_FORMS = ['tile', 'playing', 'tarot'];
+const CARD_SIZE = [36, 72];
+function cardDims(form = 'playing', size = DECK.ta) {
+  return form === 'tile' ? [size, size] : [size, Math.round(size * (form === 'tarot' ? 1.75 : 1.4))];
+}
+// The row's options from the settings (Réglages › Deck): the form, the size,
+// the wave's magnification and the composition with its fan.
+function deckOptions(p = {}) {
+  const [ta, na] = cardDims(p.cardForm, p.cardSize ?? DECK.ta);
+  return { ...DECK, ta, na, magnify: p.magnify ?? DECK.magnify, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
+}
 
 // Each card's target { s, rot (degrees), lift } for a pointer at pointerU along
-// the side (null: no hover).
-function deckTargets(n, len, pointerU, o = DECK, gaps = null) {
+// the side (null: no hover). `fanned` says which cards the fan takes (the
+// hand: the modules and the cache stay straight, v2 `02-deck.js:167`).
+function deckTargets(n, len, pointerU, o = DECK, gaps = null, fanned = null) {
   const gap = i => gaps?.[i] ?? o.gap, pitch = o.ta + o.gap;
   let total = n * o.ta; for (let i = 0; i < n - 1; i++) total += gap(i);
-  const start = (len - total) / 2, mid = (n - 1) / 2;
+  const start = (len - total) / 2;
+  const fan = Array.from({ length: n }, (_, i) => !!o.fan && (!fanned || !!fanned[i]));
+  const order = fan.map((f, i) => f ? i : -1).filter(i => i >= 0), mid = (order.length - 1) / 2;
   let at = start;
   return Array.from({ length: n }, (_, i) => {
     const u0 = at + o.ta / 2;
     at += o.ta + gap(i);
     const d = pointerU == null ? Infinity : Math.abs(pointerU - u0) / pitch;
     const k = Math.max(0, 1 - d / o.reach);
-    const t = mid ? (i - mid) / mid : 0;
+    if (!fan[i]) return { s: 1 + (o.magnify - 1) * k * k, rot: 0, lift: 0 };
+    const t = mid ? (order.indexOf(i) - mid) / mid : 0;
     return { s: 1 + (o.magnify - 1) * k * k, rot: o.maxRot * o.arc * t, lift: o.centerLift * o.arc * (1 - t * t) };
   });
 }
@@ -3597,7 +3670,7 @@ function groupGaps(kinds, mode, { fillet, margin }, o = DECK) {
   return kinds.slice(0, -1).map((k, i) => groupOf(k) !== groupOf(kinds[i + 1]) ? wide : o.gap);
 }
 
-return { DECK, deckTargets, deckGeometry, cardAt, DECK_GROUPS, GROUP_SPACE, groupGaps };
+return { DECK, CARD_FORMS, CARD_SIZE, cardDims, deckOptions, deckTargets, deckGeometry, cardAt, DECK_GROUPS, GROUP_SPACE, groupGaps };
 })();
 
 /* ===== render/ease.js ===== */
@@ -4388,7 +4461,7 @@ const WAITS = {
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
-  deck: 'le bord du Deck et la forme de ses cartes.',
+  deck: 'le bord du Deck (il suit aujourd’hui la Bar de sa sortie).',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
   dictation: 'la bulle simulée et ses trois formes.',
@@ -4428,7 +4501,20 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
   } else if (page === 'deck') {
-    body = row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
+    // 8v (V1–V5): the cards' form, face and size, the wave, the composition
+    const fan = prefs.composition === 'fan';
+    body = `<h3 class="grp">Cartes</h3>`
+      + row('Forme des cartes', seg('cardForm', prefs.cardForm, [['tile', 'Tuile'], ['playing', 'Carte'], ['tarot', 'Tarot']]), 'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.')
+      + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
+      + row('Taille des cartes', rng('cardSize', prefs.cardSize, 36, 72, 1, ' px'))
+      + row('Grossissement au survol', rng('magnify', prefs.magnify, 1, 2.2, 0.05, ''))
+      + `<h3 class="grp">Composition</h3>`
+      + row('Composition de la main', seg('composition', prefs.composition, [['row', 'Rangée'], ['fan', 'Éventail']]), 'L’éventail n’incline que la main ; les cartes-modules et la cache restent droites.')
+      + row('Arc de l’éventail', rng('fanArc', prefs.fanArc, 0, 1, 0.05, '', 'pref', !fan))
+      + row('Rotation maximale', rng('fanRot', prefs.fanRot, 0, 20, 1, '°', 'pref', !fan))
+      + row('Élévation au centre', rng('fanLift', prefs.fanLift, 0, 30, 1, ' px', 'pref', !fan))
+      + `<h3 class="grp">Groupes</h3>`
+      + row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
       + `<h3 class="grp">Cache</h3>`
       + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app']]), 'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.')
       + row('Piles au plus', rng('stashCap', prefs.stashCap, 2, 8, 1, '', 'pref', prefs.stashForm !== 'perApp'), 'Une pile par app seulement.')
@@ -4703,7 +4789,7 @@ const { accessibleName, accessibleDescription } = __m['a11y/a11y.js'];
 const { icon } = __m['icons.js'];
 const { isHorizontal, toRail } = __m['topology/rail.js'];
 const { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } = __m['render/bar.js'];
-const { deckTargets, deckGeometry, cardAt, groupGaps, DECK } = __m['render/deck-layout.js'];
+const { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
 const { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } = __m['render/seed.js'];
 const { stackContent, MODES, JOKERS } = __m['appstack/search.js'];
@@ -4817,7 +4903,10 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       // a Bar module moved into the Deck has no app: its face is the module's
       // a joker's face is its macro's icon (8o)
       const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : c.macro ? macroIcon(controls()?.reg.actions[c.macro]?.icon) : appIcon(c.app);
-      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>${c.kind === 'card' ? `<span class="mode" aria-hidden="true">${icon('plus')}</span>` : ''}`; }
+      // an app's card carries the v2's corners: its initial and its suit (8v, V3)
+      const cat = c.kind === 'card' && !c.macro && CATEGORIES.find(x => x[0] === APP_META[c.app]?.cat);
+      if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>${c.kind === 'card' ? `<span class="mode" aria-hidden="true">${icon('plus')}</span>` : ''}${cat ? '<span class="idx tl" aria-hidden="true"></span><span class="idx br" aria-hidden="true"></span>' : ''}`; }
+      if (cat) for (const ix of n.querySelectorAll('.idx')) { ix.innerHTML = `${appName(c.app).normalize('NFD')[0].toUpperCase()}<i>${cat[2]}</i>`; ix.classList.toggle('red', cat[2] === '♦' || cat[2] === '♥'); }
       n.style.setProperty('--app', appColor(c.app));
       const nm = n.querySelector('.nm');
       // a joker's name is its macro's (8u: its key is not a name)
@@ -4825,7 +4914,10 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       // the name's own width, measured once per topology: shown only where the
       // card is wide enough to hold it whole (never an ellipsis)
       nm.style.display = '';
-      n.dataset.nameW = Math.ceil(nm.scrollWidth) + 8;
+      // (the corners keep their place: the name fits between them, 8v)
+      // a tarot card's name runs across its foot (one corner only): it shrinks to fit;
+      // on a card, a name shown takes the foot and its lower corner steps aside (8v)
+      n.dataset.nameW = Math.ceil(nm.scrollWidth) + (prefs.cardForm === 'tarot' ? 6 : 8);
     }
     // the sheets: a menu of items, measured once when it opens (its size is a
     // topology input: the shape grows around it)
@@ -4913,8 +5005,12 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const ids = T.cards.map(c => c.id);
     // an open panel holds the hand at rest: the wave would move the panel's
     // whole block, and a page that moves under the pointer cannot be read
-    const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE);
-    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, DECK, gaps);
+    // the row's options (8v): the cards' form and size, the wave, the fan
+    // (the hand only); a change of form re-projects the cards (their names)
+    const O = deckOptions(prefs), form = `${prefs.cardForm}|${prefs.cardFace}|${prefs.cardSize}`;
+    if (deck.dataset.look !== form) { deck.dataset.look = form; deck.dataset.form = prefs.cardForm || 'playing'; deck.dataset.face = prefs.cardFace || 'ivory'; v.topoAt = -1; }
+    const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE, O);
+    const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, O, gaps, T.cards.map(c => c.kind === 'card'));
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
       const cur = v.states.get(id) || { ...targets[i] };
@@ -4922,7 +5018,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       v.states.set(id, nxt);
       return nxt;
     });
-    const geo = deckGeometry(states, T.F.len, DECK, gaps);
+    const geo = deckGeometry(states, T.F.len, O, gaps);
     const t0 = performance.now();
     // a sheet stands on the Deck above its card: its content box, then its block
     const blocks = [];
@@ -4980,7 +5076,12 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.style.transform = `translate(${x - c.a}px, ${y - c.b}px) rotate(${rot}deg)`;
       n.style.borderRadius = c.r + 'px';
       const nm = n.querySelector('.nm');
-      if (nm) nm.style.display = 2 * c.a >= +n.dataset.nameW ? '' : 'none';
+      if (nm) {
+        const room = 2 * c.a / +n.dataset.nameW, tarot = prefs.cardForm === 'tarot';
+        nm.style.display = room >= (tarot ? 0.7 : 1) ? '' : 'none';
+        n.classList.toggle('named', room >= 1 && !tarot);
+        nm.style.scale = tarot && room < 1 ? String(room) : '';
+      }
     });
     // the stash pile: the top window's mark and the count, inside the card
     for (const c of T.cards.filter(x => x.kind === 'stash')) {
@@ -5584,7 +5685,7 @@ const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
 const { withMode, fieldIntent } = __m['appstack/search.js'];
 const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
-const { DECK } = __m['render/deck-layout.js'];
+const { cardDims } = __m['render/deck-layout.js'];
 const { stashPiles, pileId, pileFor, STASH_CAP } = __m['scene/stash.js'];
 const { setLang, getLang, tr } = __m['render/i18n.js'];
 const { createNotices, addNotice, dismissNotice, clearNotices, noticeErrors, admit, toastable, invokeAction, dismissGroup, noticeById } = __m['notify/notify.js'];
@@ -5674,6 +5775,10 @@ const prefs = {
   // between the Deck's groups (hand, modules, cache): a named space, or a
   // groove in the matter (Q-10 C); never a drawn line
   deckGroups: 'space',
+  // 8v, the v2's: the cards' form and face, their size, the wave's
+  // magnification; a row by default, the fan a setting (Q-20, the hand only)
+  cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5,
+  composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12,
   // the AppStack (8n, v2's): a launch closes it; « armée » is the only mark
   // unless « ouverte » is asked for (Q-13); hidden apps are not listed (N11);
   // a field with text in it keeps the keyboard from the cursor (fieldHold)
@@ -6607,10 +6712,12 @@ function cancelWindowHold() {
   winHold = null;
   document.getElementById('holdRing').style.display = 'none';
 }
-const cardFaceHTML = app => `<div class="card fc" style="--app:${appColor(app)}"><span class="pip" aria-hidden="true">${appIcon(app)}</span></div>`;
+// a card in flight has the Deck's current form, size and face (8v, V6)
+const cardW = () => cardDims(prefs.cardForm, prefs.cardSize)[0], cardH = () => cardDims(prefs.cardForm, prefs.cardSize)[1];
+const cardFaceHTML = app => `<div class="card fc f-${prefs.cardForm}${prefs.cardFace === 'dark' ? ' dark' : ''}" style="--app:${appColor(app)}"><span class="pip" aria-hidden="true">${appIcon(app)}</span></div>`;
 const cloneRectIn = (outId, cx, cy) => {
   const p = localOf(outId, cx, cy);
-  return p && { x: p.x - DECK.ta / 2, y: p.y - DECK.na / 2, w: DECK.ta, h: DECK.na, rot: 0 };
+  return p && { x: p.x - cardW() / 2, y: p.y - cardH() / 2, w: cardW(), h: cardH(), rot: 0 };
 };
 function grabWindowCard() {
   const h = winHold;
@@ -6621,7 +6728,7 @@ function grabWindowCard() {
   const k = v.root.getBoundingClientRect().width / T.w;
   stashWindow(wm, h.id);
   syncStash();
-  const cw = DECK.ta * k, ch = DECK.na * k;
+  const cw = cardW() * k, ch = cardH() * k;
   const clone = document.createElement('div');
   clone.className = 'held';
   clone.style.width = cw + 'px'; clone.style.height = ch + 'px';
@@ -6633,7 +6740,7 @@ function grabWindowCard() {
   // the window folds into the held card (one object, two states)
   v.flights.play('win:' + h.id, 'desktop.window', 'held.card', {
     source: { ...r, rot: 0 }, target: () => cloneRectIn(h.out, winCard?.x ?? h.x, winCard?.y ?? h.y),
-    faces: [faceOfWindow(h.id, r), [cardFaceHTML(w.app), DECK.ta, DECK.na]],
+    faces: [faceOfWindow(h.id, r), [cardFaceHTML(w.app), cardW(), cardH()]],
     hide: on => { clone.style.visibility = on ? 'hidden' : ''; },
     entity: h.id, output: h.out,
   });
@@ -6655,7 +6762,7 @@ function settleWindowCard(d) {
   const stashId = stashFor(d.app);
   if (v && from && store.scene.entities[stashId]?.output === out) {
     v.topology();
-    const face = [cardFaceHTML(d.app), DECK.ta, DECK.na];
+    const face = [cardFaceHTML(d.app), cardW(), cardH()];
     v.flights.play('win:' + d.id, 'held.card', 'deck.stash.card', {
       source: from, target: () => v.cardRect(stashId), faces: [face, face], entity: d.id, output: v.id,
     });
@@ -6673,7 +6780,7 @@ function drawWindowCard(d, t) {
   d.clone.remove();
   v.flights.play('win:' + d.id, 'held.card', 'desktop.window', {
     source: from, target: () => v.winRect(d.id),
-    faces: [[cardFaceHTML(d.app), DECK.ta, DECK.na], faceOfWindow(d.id, v.winRect(d.id) || { w: 800, h: 500 })],
+    faces: [[cardFaceHTML(d.app), cardW(), cardH()], faceOfWindow(d.id, v.winRect(d.id) || { w: 800, h: 500 })],
     hide: on => on ? v.hidden.add(d.id) : v.hidden.delete(d.id), entity: d.id, output: v.id,
   });
 }
@@ -6687,7 +6794,7 @@ function returnWindowCard(d) {
   d.clone.remove();
   if (v && from && r) v.flights.play('win:' + d.id, 'held.card', 'desktop.window', {
     source: from, target: () => v.winRect(d.id),
-    faces: [[cardFaceHTML(d.app), DECK.ta, DECK.na], faceOfWindow(d.id, r)],
+    faces: [[cardFaceHTML(d.app), cardW(), cardH()], faceOfWindow(d.id, r)],
     hide: on => on ? v.hidden.add(d.id) : v.hidden.delete(d.id), entity: d.id, output: v.id,
   });
 }

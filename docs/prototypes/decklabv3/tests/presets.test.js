@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, KEPT_PREFS, presetState, matchPreset, tunables, cleanPrefs, cleanRails } from '../src/lab/presets.js';
+import { PRESETS, KEPT_PREFS, presetState, matchPreset, tunables, cleanPrefs, cleanRails, CHOICES, RANGES } from '../src/lab/presets.js';
 
 const D = {
-  prefs: { barReveal: 'hover', barPanelOpen: 'hover', stashForm: 'pile', stashCap: 4, hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
+  prefs: { barReveal: 'hover', barPanelOpen: 'hover', stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
   wm: { layout: 'dwindle', gapsIn: 6, orientation: 'left' },
   rails: { main: 'left', side: 'right' },
 };
 const cur = s => ({ prefs: s.prefs, wm: s.wm, rails: s.rails });
 
 test('8s H3: the presets of Q-17, the v2\'s first (Gnosix, Master, Bar en haut), then the v3\'s', () => {
-  assert.deepEqual(PRESETS.map(p => p.id), ['gnosix', 'master', 'topbar', 'barAlways', 'stashPerApp', 'clickPanels']);
+  assert.deepEqual(PRESETS.map(p => p.id), ['gnosix', 'master', 'topbar', 'barAlways', 'stashPerApp', 'clickPanels', 'tiles', 'fan', 'tarot']);
   assert.deepEqual(KEPT_PREFS, ['lang', 'dnd', 'notifRules', 'hiddenApps', 'reducedMotion']);
 });
 
@@ -43,4 +43,20 @@ test('8s H5: a stored set is cleaned: unknown keys, other types, the language an
   assert.deepEqual(cleanPrefs(null, D.prefs), {});
   assert.deepEqual(cleanPrefs([1], D.prefs), {});
   assert.deepEqual(cleanRails({ main: 'top', side: 'down', moon: 'left' }, ['main', 'side']), { main: 'top' });
+});
+
+test('8v V7: the v2\'s card presets (Tuiles, Éventail, Tarot); « Bar en haut » takes the dark faces', () => {
+  assert.equal(presetState('tiles', D).prefs.cardForm, 'tile');
+  const f = presetState('fan', D).prefs;
+  assert.deepEqual([f.composition, f.fanArc, f.fanRot, f.fanLift, f.cardForm], ['fan', 0.7, 10, 14, 'playing']);
+  const t = presetState('tarot', D).prefs;
+  assert.deepEqual([t.cardForm, t.cardSize, t.composition, t.fanArc, t.fanRot, t.magnify], ['tarot', 44, 'fan', 0.5, 6, 1.35]);
+  assert.equal(presetState('topbar', D).prefs.cardFace, 'dark');
+  assert.equal(presetState('gnosix', D).prefs.composition, 'row', 'a row by default (Q-20)');
+});
+
+test('8v V8: a stored card setting outside its values is dropped', () => {
+  assert.deepEqual(cleanPrefs({ cardForm: 'hexagon', cardFace: 'dark', composition: 'spiral', cardSize: 200, magnify: 1.8, fanRot: -3 }, D.prefs), { cardFace: 'dark', magnify: 1.8 });
+  for (const [k, vals] of Object.entries(CHOICES)) for (const v of vals) assert.deepEqual(cleanPrefs({ [k]: v }, D.prefs), { [k]: v }, k + ' ' + v);
+  for (const [k, ends] of Object.entries(RANGES)) for (const v of ends) assert.deepEqual(cleanPrefs({ [k]: v }, D.prefs), { [k]: v }, k + ' ' + v);
 });

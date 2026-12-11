@@ -12,11 +12,19 @@ export const REDUCED_MOTION = ['system', 'always'];
 export const PRESETS = [
   { id: 'gnosix', name: 'Gnosix', hint: 'les défauts' },
   { id: 'master', name: 'Master', hint: 'la maîtresse au centre', wm: { layout: 'master', orientation: 'center' } },
-  { id: 'topbar', name: 'Bar en haut', hint: 'la Bar au bord haut', rail: 'top' },
+  { id: 'topbar', name: 'Bar en haut', hint: 'la Bar au bord haut, faces sombres', rail: 'top', prefs: { cardFace: 'dark' } },
   { id: 'barAlways', name: 'Bar toujours là', hint: 'la Bar ne se cache pas', prefs: { barReveal: 'always' } },
   { id: 'stashPerApp', name: 'Cache par app', hint: 'une pile par app', prefs: { stashForm: 'perApp' } },
   { id: 'clickPanels', name: 'Panneaux au clic', hint: 'un clic ouvre un panneau de la Bar', prefs: { barPanelOpen: 'click' } },
+  // 8v (V7): the v2's card presets, now that their settings exist
+  { id: 'tiles', name: 'Tuiles', hint: 'des cartes carrées', prefs: { cardForm: 'tile' } },
+  { id: 'fan', name: 'Éventail', hint: 'la main en éventail', prefs: { composition: 'fan', fanArc: 0.7, fanRot: 10, fanLift: 14 } },
+  { id: 'tarot', name: 'Tarot', hint: 'de grandes cartes en éventail', prefs: { cardForm: 'tarot', cardSize: 44, composition: 'fan', fanArc: 0.5, fanRot: 6, magnify: 1.35 } },
 ];
+
+// the values a setting may take (8v, V8): a stored value outside them is dropped
+export const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'] };
+export const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -58,6 +66,8 @@ export function cleanPrefs(raw, defaults) {
       : d && typeof d === 'object' ? v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(x => typeof x === 'string')
       : typeof v === typeof d && (typeof v !== 'number' || Number.isFinite(v));
     if (k === 'reducedMotion' && !REDUCED_MOTION.includes(v)) continue;
+    if (CHOICES[k] && !CHOICES[k].includes(v)) continue;
+    if (RANGES[k] && !(v >= RANGES[k][0] && v <= RANGES[k][1])) continue;
     if (ok) out[k] = clone(v);
   }
   return out;

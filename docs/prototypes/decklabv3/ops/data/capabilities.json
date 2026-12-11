@@ -53,14 +53,16 @@
       ],
       "qa": [
         "la main",
-        "la cache"
+        "la cache",
+        "tranche 8v"
       ],
       "refs": [
         "v3:src/render/seed.js:35",
-        "v3:src/tx/tx.js:1"
+        "v3:src/tx/tx.js:1",
+        "v3:src/render/deck-layout.js:13"
       ]
     },
-    "note": "Une seule main commune ; une carte locale reste après les communes (J10)."
+    "note": "Une seule main commune ; une carte locale reste après les communes (J10). Les formes de la v2 (tuile, carte, tarot), la face ivoire ou sombre, la taille, le grossissement ; une rangée par défaut, l'éventail en réglage, qui n'incline que la main (8v, Q-20)."
   },
   {
     "id": "CAP-04",
@@ -521,7 +523,7 @@
         "v3:src/lab/presets.js:12"
       ]
     },
-    "note": "8s (Q-06 C, Q-17) : barre latérale (vérifications, six préréglages) et Réglages › Labo ; Tuiles, Éventail, Tarot non portés (DL-005)."
+    "note": "8s (Q-06 C, Q-17) : barre latérale (vérifications, préréglages) et Réglages › Labo ; Tuiles, Éventail, Tarot ajoutés en 8v (Q-20), neuf préréglages."
   },
   {
     "id": "CAP-27",

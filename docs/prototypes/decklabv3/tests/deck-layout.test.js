@@ -1,14 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deckTargets, deckGeometry, cardAt, DECK } from '../src/render/deck-layout.js';
+import { deckTargets, deckGeometry, cardAt, DECK, cardDims, deckOptions } from '../src/render/deck-layout.js';
 import { approach } from '../src/render/ease.js';
 
-test('without a pointer the row is centred and symmetric', () => {
+test('without a pointer the row is centred, symmetric and straight (Q-20: a row by default)', () => {
   const g = deckGeometry(deckTargets(5, 1000, null), 1000);
   assert.ok(Math.abs(g[2].u - 500) < 1e-9);
   assert.ok(Math.abs((g[0].u - 500) + (g[4].u - 500)) < 1e-9);
-  assert.ok(Math.abs(g[0].th + g[4].th) < 1e-12 && g[2].th === 0);
-  assert.ok(g[2].v > g[0].v, 'the centre is lifted');
+  assert.ok(g.every(c => c.th === 0 && c.v === g[0].v), 'no tilt, no lift');
+});
+
+test('8v V1: the fan tilts and lifts the hand only, symmetric over the hand', () => {
+  const O = deckOptions({ composition: 'fan' }), hand = [true, true, true, true, true, false, false];
+  const g = deckGeometry(deckTargets(7, 1200, null, O, null, hand), 1200, O);
+  assert.ok(Math.abs(g[0].th + g[4].th) < 1e-12 && g[2].th === 0 && g[0].th !== 0);
+  assert.ok(g[2].v > g[0].v, 'the hand\'s centre is lifted');
+  assert.ok(g[5].th === 0 && g[6].th === 0 && g[5].v === deckGeometry(deckTargets(7, 1200, null, deckOptions({}), null, hand), 1200, deckOptions({}))[5].v, 'modules and cache stay straight');
+});
+
+test('8v V2: the forms\' dimensions (the v2\'s cardDims) and the options from the settings', () => {
+  assert.deepEqual(cardDims('tile', 48), [48, 48]);
+  assert.deepEqual(cardDims('playing', 48), [48, 67]);
+  assert.deepEqual(cardDims('tarot', 44), [44, 77]);
+  assert.deepEqual(cardDims(), [DECK.ta, DECK.na], 'the default is the v3\'s 48×67');
+  const o = deckOptions({ cardForm: 'tarot', cardSize: 44, magnify: 1.35 });
+  assert.deepEqual([o.ta, o.na, o.magnify, o.fan], [44, 77, 1.35, false]);
+  assert.equal(deckOptions({ cardForm: 'tile' }).radius, 12);
+  const g = deckGeometry(deckTargets(3, 600, null, o), 600, o);
+  assert.ok(g.every(c => c.a === 22 && c.b === 38.5));
 });
 
 test('the hovered card is the largest and its neighbours are pushed apart', () => {
