@@ -54,3 +54,21 @@ test('an option line edited by hand is read back only when its value is one the 
   assert.equal(optionFromLine('misc:vfr = true'), null);
   assert.equal(optionFromLine('bind = SUPER, H, exec, htop'), null);
 });
+
+test('8y Y1/Y4/Y7: follow_mouse and the veil are written to hyprland.conf and read back; a value outside their choices is refused', async () => {
+  const { WM_DEFAULTS } = await import('../src/wm/wm.js');
+  const { configLines, optionFromLine, FOLLOW_HINTS, WM_OPTIONS } = await import('../src/wm/hyprconf.js');
+  assert.equal(WM_DEFAULTS.followMouse, 1); assert.equal(WM_DEFAULTS.dimInactive, false); assert.equal(WM_DEFAULTS.dimStrength, 0.2);
+  const lines = configLines({ ...WM_DEFAULTS, followMouse: 2, dimInactive: true, dimStrength: 0.4 }, []);
+  for (const l of ['input:follow_mouse = 2', 'decoration:dim_inactive = true', 'decoration:dim_strength = 0.4']) assert.ok(lines.includes(l), l + ' in ' + lines.join(' | '));
+  assert.deepEqual(optionFromLine('input:follow_mouse = 3'), ['followMouse', 3]);
+  assert.deepEqual(optionFromLine('decoration:dim_inactive = true'), ['dimInactive', true]);
+  assert.deepEqual(optionFromLine('decoration:dim_strength = 0.3'), ['dimStrength', 0.3]);
+  assert.equal(optionFromLine('input:follow_mouse = 4'), null);
+  assert.equal(optionFromLine('decoration:dim_strength = 0.95'), null);
+  const { optionOk } = await import('../src/wm/hyprconf.js');
+  assert.ok(optionOk('followMouse', 2) && !optionOk('followMouse', 7) && !optionOk('followMouse', '2'));
+  assert.ok(optionOk('dimStrength', 0.8) && !optionOk('dimStrength', 0.9) && optionOk('dimInactive', false) && !optionOk('dimInactive', 1));
+  // each mode says what it does
+  assert.equal(FOLLOW_HINTS.length, WM_OPTIONS.find(o => o[0] === 'followMouse')[2][1].length);
+});

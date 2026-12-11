@@ -177,7 +177,7 @@
   },
   {
     "id": "CAP-09",
-    "name": "Cartes-modules du Deck (Réglages, Applications)",
+    "name": "Cartes-modules du Deck (Dictée, Réglages, Applications)",
     "v2": "partial",
     "v3": "yes",
     "shell": "qualified",
@@ -185,14 +185,15 @@
       "tests": [],
       "qa": [
         "clics",
-        "cartes-modules"
+        "cartes-modules",
+        "tranche 8x"
       ],
       "refs": [
         "v3:src/scene/kinds.js:7",
         "v3:src/render/seed.js:41"
       ]
     },
-    "note": "La v2 les portait comme jetons ; la v3 en fait un type `deckmodule`."
+    "note": "La v2 les portait comme jetons ; la v3 en fait un type `deckmodule`. Depuis 8x, la carte Dictée, la première, comme dans le shell."
   },
   {
     "id": "CAP-10",
@@ -300,15 +301,17 @@
       "tests": [],
       "qa": [
         "focus au pointeur",
-        "tranche 8w"
+        "tranche 8w",
+        "tranche 8y"
       ],
       "refs": [
         "v3:src/render/main.js:409",
         "v3:src/render/main.js:585",
-        "v2:src/ui/08-input.js:82"
+        "v2:src/ui/08-input.js:82",
+        "v3:src/wm/hyprconf.js:17"
       ]
     },
-    "note": "Portée tout/fenêtres/non, épinglage, reprise à 8 px. Le conflit avec la Bar est résolu en 8i par focusBy. Depuis 8w, tout champ de texte rempli garde le clavier (fieldHold)."
+    "note": "Portée tout/fenêtres/non, épinglage, reprise à 8 px. Le conflit avec la Bar est résolu en 8i par focusBy. Depuis 8w, tout champ de texte rempli garde le clavier (fieldHold). Depuis 8y, follow_mouse (0–3, une option du wm) commande le curseur : hors de 1, il ne donne le clavier à rien (Q-22)."
   },
   {
     "id": "CAP-16",
@@ -361,13 +364,15 @@
         "tests/wm-options.test.js"
       ],
       "qa": [
-        "règles"
+        "règles",
+        "tranche 8y"
       ],
       "refs": [
-        "v3:src/wm/hyprconf.js:1"
+        "v3:src/wm/hyprconf.js:1",
+        "v3:src/wm/hyprconf.js:17"
       ]
     },
-    "note": "Une seule table ; les règles sont des données vérifiées ; la page écrit les lignes de hyprland.conf."
+    "note": "Une seule table ; les règles sont des données vérifiées ; la page écrit les lignes de hyprland.conf. Depuis 8y, follow_mouse, dim_inactive et dim_strength (la v2) ; une valeur gardée hors des choix d'une option est refusée."
   },
   {
     "id": "CAP-19",
@@ -527,7 +532,7 @@
         "v3:src/lab/presets.js:12"
       ]
     },
-    "note": "8s (Q-06 C, Q-17) : barre latérale (vérifications, préréglages) et Réglages › Labo ; Tuiles, Éventail, Tarot ajoutés en 8v (Q-20), neuf préréglages."
+    "note": "8s (Q-06 C, Q-17) : barre latérale (vérifications, préréglages) et Réglages › Labo ; Tuiles, Éventail, Tarot ajoutés en 8v (Q-20), neuf préréglages. « Master » entier depuis 8y (follow_mouse 2, les inactives voilées)."
   },
   {
     "id": "CAP-27",
@@ -544,5 +549,28 @@
       ]
     },
     "note": "Les deux labos démarrent avec la sortie portrait ; la QA suppose deux sorties (DL-005)."
+  },
+  {
+    "id": "CAP-28",
+    "name": "Dictée : la carte du micro et sa bulle",
+    "v2": "partial",
+    "v3": "yes",
+    "shell": "source-qualified",
+    "proof": {
+      "tests": [
+        "tests/dictation.test.js"
+      ],
+      "qa": [
+        "tranche 8x"
+      ],
+      "refs": [
+        "v3:src/render/dictation.js:33",
+        "v3:src/render/view.js:701",
+        "v3:src/render/main.js:1779",
+        "shell:crates/gnos-ux-gpui/src/dictation_bubble.rs:103",
+        "v2:src/catalog.js:34"
+      ]
+    },
+    "note": "La v2 : la carte et la forme de la bulle, sans bulle. La v3 (8x) : les états du shell (indisponible, repos, écoute, transcription) sur un éditeur simulé, Super+D, le point de la Bar ; la bulle du shell (place porté avec ses tests), compagnon, carte ou coin ; elle grandit sans fondu et, sur la carte, sort du Deck (Q-21, divergence écrite)."
   }
 ]

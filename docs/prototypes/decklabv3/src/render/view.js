@@ -12,6 +12,7 @@ import { isHorizontal, toRail } from '../topology/rail.js';
 import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } from './bar.js';
 import { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions } from './deck-layout.js';
 import { approach } from './ease.js';
+import { place, typewriterStep, breath, stagger, SPANS, BUBBLE, BUBBLE_GAP, elapsed, isLive } from './dictation.js';
 import { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } from './seed.js';
 import { stackContent, MODES, JOKERS } from '../appstack/search.js';
 // the AppStack's columns (the shell's: at most six)
@@ -32,7 +33,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}) } = {}) {
+export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, dictation = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}) } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, drawn: {}, retile: null, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -269,6 +270,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const box = { a: aa + pad, b: b - pad, bottom: base + pad, top: base + pad + a.size.h };
       blocks.push({ sh: a, a: aa, b, top: box.top + pad, box });
     }
+    // the dictation's bubble (8x): on the card, a block of the Deck's own
+    // matter out of the microphone's card (Q-21); elsewhere a surface of its own
+    const dictBlock = bubbleFrame(T, ids, geo, dt, reduced);
+    if (dictBlock) blocks.push(dictBlock);
     const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     // the Bar: revealed by a motion; its band and its envelope are the rail
     // side of the one shape
@@ -314,6 +319,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.querySelector('.count').textContent = st.count > 1 ? st.count : '';
     }
     for (const k of blocks) {
+      if (k.sh.kind === 'dictation') continue;
       const n = nodes.get(k.sh.id);
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
@@ -331,7 +337,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const [x0, y0] = toScreen(T.Frail, rc.toastBox.a, rc.toastBox.top), [x1, y1] = toScreen(T.Frail, rc.toastBox.b, rc.toastBox.bottom);
       Object.assign(toastNode.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
     } else if (toastNode) toastNode.style.visibility = 'hidden';
-    v.last = { geo, prof, blocks, railProf, railBox: rc.box, toastBox: rc.toastBox, env };
+    v.bandD = d;
+    bubblePaint(T, reduced);
+    // (the bubble's block is measured once it is grown whole)
+    v.last = { geo, prof, blocks: blocks.filter(k => k.sh.kind !== 'dictation' || k.grown), railProf, railBox: rc.box, toastBox: rc.toastBox, env };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -367,6 +376,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.classList.toggle('grouped', !!g);
       n.style.setProperty('--app', appColor(w.app));
       n.classList.toggle('active', wm.focus === id);
+      // the inactive windows' veil (8y): a colour over the window, no fade
+      n.style.setProperty('--dim', wm.cfg.dimInactive && wm.focus !== id ? String(wm.cfg.dimStrength) : '0');
       n.style.zIndex = wd && wd.id === id ? 40 : '';
       n.style.visibility = v.hidden.has(id) ? 'hidden' : '';
       Object.assign(n.style, { left: d.x + 'px', top: d.y + 'px', width: d.w + 'px', height: d.h + 'px' });
@@ -675,6 +686,114 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const [x, y] = toScreen(T.F, c.u, c.v);
     return drawnRect(x, y, 2 * c.a, 2 * c.b, 1, screenRotation(T.F, c.th));
   };
+
+  // ---- the dictation's bubble (8x, the shell's DICTATION-UX-02; Q-21) ----
+  // One output at a time; it takes no click; it grows out of where it stands
+  // and its parts are uncovered by a cut, never faded. On the card, it is an
+  // extrusion of the Deck (a block of its profile); in the companion and
+  // corner forms, a surface of its own placed by the shell's `place`.
+  const bub = { node: null, open: 0, mode: null, shown: 0, since: -1, text: '', face: 'idle', x: null, y: null, sides: null, rect: null, from: 'bottom', W: BUBBLE.w, H: 0, sig: '' };
+  function bubbleNode() {
+    if (bub.node) return bub.node;
+    const n = el('div', 'dictbubble');
+    n.innerHTML = '<div class="bh"><span class="dot" aria-hidden="true"></span><span class="st" role="status"></span><span class="tm" aria-hidden="true"></span></div><p class="tx"><span></span></p>';
+    surfaces.append(n); bub.node = n;
+    return n;
+  }
+  function bubbleFrame(T, ids, geo, dt, reduced) {
+    const D = dictation();
+    // the card's face (and the Bar's mark while listening), as published
+    const face = D?.face || 'idle', live = isLive(face), sig = `${face}|${store.topologyRevision}|${store.revision}`;
+    if (bub.sig !== sig) {
+      bub.sig = sig;
+      for (const [id, n] of nodes) {
+        const e = store.scene.entities[id];
+        if (e?.module === 'dictation') { n.classList.toggle('rec', live); n.classList.toggle('off', face === 'unavailable'); n.dataset.dict = face; n.setAttribute('aria-pressed', String(live)); }
+        else if (e?.module === 'status') n.classList.toggle('mic', face === 'recording');
+      }
+    }
+    if (!D) return null;
+    if (live) {
+      bub.face = face; bub.text = D.text;
+      if (bub.since !== D.since) { bub.since = D.since; bub.shown = 0; bub.sides = null; bub.x = null; }
+    }
+    if (!live && !bub.mode) return null;
+    const n = bubbleNode();
+    // the room the shell leaves free here: the hole, less the Deck and the Bar's band
+    const deckTop = Math.max(0, ...geo.map(g => g.v + g.b)) + SHAPE.margin;
+    const free = [T.R.x0, T.R.y0, T.R.x1, T.R.y1];
+    const cut = (side, d) => { if (side === 'bottom') free[3] -= d; else if (side === 'top') free[1] += d; else if (side === 'left') free[0] += d; else free[2] -= d; };
+    cut(T.side, deckTop); if (v.bandD) cut(T.rail, v.bandD);
+    // its content: the state, the timer, the text (typed, its last lines in view)
+    bub.shown = typewriterStep(bub.shown, bub.text.length, dt / 1000, reduced);
+    const W = Math.max(160, Math.min(BUBBLE.w, free[2] - free[0] - 2 * BUBBLE_GAP));
+    n.style.width = W + 'px';
+    n.querySelector('.st').textContent = tr(bub.face === 'transcribing' ? 'Transcription…' : 'En écoute');
+    n.querySelector('.tm').textContent = elapsed((performance.now() - bub.since) / 1000);
+    const span = n.querySelector('.tx span'), shownText = bub.text.slice(0, Math.floor(bub.shown));
+    if (span.textContent !== shownText) span.textContent = shownText;
+    const textH = shownText ? Math.min(span.offsetHeight, BUBBLE.lines * BUBBLE.line) : 0;
+    n.querySelector('.tx').style.height = textH + 'px';
+    const H = 2 * BUBBLE.pad + BUBBLE.header + (textH ? 6 + textH : 0);
+    bub.W = W; bub.H = H;
+    // where: extruded from the card (the card form, its card in this Deck,
+    // the dictation begun here, no other block standing on the Deck), else the
+    // shell's place (a card form without its card takes the corner)
+    const here = D.startedOn === outputId, ci = ids.indexOf(`card.${outputId}.module.dictation`), c = ci >= 0 ? geo[ci] : null;
+    const crowded = T.panels.length + T.appstacks.length + T.sheets.length > 0;
+    let mode = null, anchor = null;
+    if (live && D.form === 'card' && c && here && !crowded) mode = 'card';
+    else if (live) {
+      anchor = place({ form: D.form, free, pointer: v.pointer && [v.pointer.x, v.pointer.y], startedHere: here, card: null,
+        deckOnTop: T.side === 'top', deckBeside: T.side === 'left' ? true : T.side === 'right' ? false : null, size: [W, H], pointerGap: D.gap, sides: bub.sides });
+      if (anchor) mode = 'free';
+    }
+    // a change of place closes the bubble where it is before it opens anew
+    let target = mode ? 1 : 0;
+    if (bub.mode && mode !== bub.mode && bub.open > 0.01) target = 0;
+    else if (mode !== bub.mode) { bub.mode = mode; bub.x = null; }
+    bub.open = approach(bub.open, target, dt, target ? 70 : 55, reduced);
+    if (!target && bub.open < 0.01) { bub.open = 0; bub.mode = null; n.style.display = 'none'; return null; }
+    n.style.display = '';
+    n.classList.toggle('free', bub.mode === 'free');
+    if (bub.mode === 'free') {
+      if (anchor) {
+        bub.sides = [anchor.rightOfPointer, anchor.growsDown];
+        // the companion follows the pointer with a slight delay (a spring)
+        bub.x = bub.x == null ? anchor.x : approach(bub.x, anchor.x, dt, 60, reduced);
+        bub.y = bub.y == null ? anchor.y : approach(bub.y, anchor.y, dt, 60, reduced);
+        bub.from = anchor.growsDown ? 'top' : 'bottom';
+      }
+      bub.rect = { x: bub.x, y: bub.y, w: W, h: H };
+      return null;
+    }
+    // (its card gone while it closes: it goes at once, with nothing to grow from)
+    if (!c) { bub.open = 0; bub.mode = null; n.style.display = 'none'; return null; }
+    // on the card: a block of the Deck's profile, across the Deck's side
+    const horiz = T.side === 'top' || T.side === 'bottom', pad = SHAPE.sheetPad;
+    const along = (horiz ? W : H) + 2 * pad, across = horiz ? H : W;
+    const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - along, c.u - along / 2)), b = a + along;
+    const box = { a: a + pad, b: b - pad, bottom: deckTop + pad, top: deckTop + pad + across };
+    const [x0, y0] = toScreen(T.F, box.a, box.top), [x1, y1] = toScreen(T.F, box.b, box.bottom);
+    bub.rect = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+    bub.from = T.side;
+    return { sh: { id: null, kind: 'dictation' }, a, b, top: deckTop + bub.open * (across + 2 * pad), box, grown: bub.open > 0.999 };
+  }
+  // the bubble's paint: its place, the cut that grows it from the edge it
+  // hangs from, its parts uncovered in turn, the dot's breath (Q-21)
+  function bubblePaint(T, reduced) {
+    const n = bub.node;
+    if (!n || !bub.mode || !bub.rect) return;
+    const r = bub.rect, o = bub.open, round = bub.mode === 'free' ? ' round var(--r-surface)' : '';
+    Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+    const gone = { top: `0 0 ${(1 - o) * r.h}px 0`, bottom: `${(1 - o) * r.h}px 0 0 0`, left: `0 ${(1 - o) * r.w}px 0 0`, right: `0 0 0 ${(1 - o) * r.w}px` }[bub.from];
+    n.style.clipPath = `inset(${gone}${round})`;
+    const part = (sel, [s0, span]) => { n.querySelector(sel).style.clipPath = `inset(0 ${(1 - stagger(o, s0, span)) * 100}% 0 0)`; };
+    part('.st', SPANS.header); part('.tm', SPANS.timer); part('.tx', SPANS.text);
+    const dot = n.querySelector('.dot');
+    dot.style.scale = String(stagger(o, ...SPANS.header) * (bub.face === 'recording' ? breath(performance.now() / 1000, reduced) : 1));
+    n.dataset.face = bub.face; n.dataset.mode = bub.mode;
+  }
 
   // pointer → the side's frame → the hover wave (local state: a motion)
   root.addEventListener('pointermove', ev => {

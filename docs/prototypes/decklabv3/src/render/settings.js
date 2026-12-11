@@ -4,7 +4,7 @@
 // semantic: radio groups, switches, labelled ranges.
 import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
-import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
+import { WM_OPTIONS, OPTION_LABELS, FOLLOW_HINTS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
 import { APPS, appName, catalogApps, macroIcon } from './seed.js';
 import { TOKENS } from './tokens.js';
 import { tunables } from '../lab/presets.js';
@@ -46,7 +46,6 @@ export const WAITS = {
   deck: 'le bord du Deck (il suit aujourd’hui la Bar de sa sortie).',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
-  dictation: 'la bulle simulée et ses trois formes.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
@@ -130,14 +129,22 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
       + building(page);
   } else if (page === 'behaviour') {
+    // (Q-22: follow_mouse other than 1 gates the cursor; its rows stay, greyed)
+    const gated = wm.cfg.followMouse !== 1;
     body = `<h3 class="grp">Le curseur</h3>`
-      + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
-      + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
-      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus))
+      + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']], 'pref', gated), gated ? `Sans effet : follow_mouse vaut ${wm.cfg.followMouse} (Réglages › Fenêtres).` : 'Fenêtres, cartes, modules et éléments des surfaces.')
+      + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus, 'pref', gated), 'Sinon, seulement en entrant dans un autre élément.')
+      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', gated || !prefs.mouseRefocus))
       + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
       + `<h3 class="grp">Les cartes</h3>`
       + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
       + building(page);
+  } else if (page === 'dictation') {
+    // 8x, the shell's (DICTATION-UX-02): where the bubble stands
+    body = `<h3 class="grp">La bulle</h3>`
+      + row('La bulle de dictée', seg('dictBubble', prefs.dictBubble, [['companion', 'Suit le pointeur'], ['card', 'Sur la carte du micro'], ['corner', 'Dans un coin']]))
+      + `<p class="note">Sur la carte, elle sort du Deck ; ancrée, elle reste sur l’écran où la dictée a commencé. Elle ne prend jamais un clic.</p>`
+      + row('Distance au pointeur', rng('dictGap', prefs.dictGap, 8, 48, 4, ' px', 'pref', prefs.dictBubble !== 'companion'));
   } else if (page === 'apps') {
     const hidden = prefs.hiddenApps || [];
     body = `<h3 class="grp">AppStack</h3>`
@@ -190,7 +197,8 @@ export function fillLab(root, { prefs, wm, scene }) {
   for (const j of root.querySelectorAll('pre.json[data-json]')) j.textContent = labJSON(prefs, wm, scene);
 }
 function labPage(prefs) {
-  return `<h3 class="grp">Mouvement</h3>` + row('Mouvement réduit', seg('reducedMotion', prefs.reducedMotion, [['system', 'Suivre le système'], ['always', 'Toujours']]), 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.')
+  return `<h3 class="grp">Dictée</h3>` + row('Un éditeur de dictée est là', sw('dictPublisher', prefs.dictPublisher), 'Le labo simule Handy ; sans lui, la carte du micro dit qu’elle est indisponible.')
+    + `<h3 class="grp">Mouvement</h3>` + row('Mouvement réduit', seg('reducedMotion', prefs.reducedMotion, [['system', 'Suivre le système'], ['always', 'Toujours']]), 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.')
     + `<h3 class="grp">Aide</h3><dl class="help">${HELP.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`
     + `<h3 class="grp">Réglages</h3><p class="note">Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.</p>`
     + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labreset" data-labact="reset">${icon('restore')}<span>Réinitialiser les réglages</span></button><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labcopy" data-labact="copy">${icon('copy')}<span>Copier les réglages</span></button><span class="labsaid" data-labcopied role="status"></span></div>`
@@ -207,8 +215,10 @@ function windowsPage(wm, prefs) {
     const g = WM_OPTIONS.find(o => o[0] === k)[3];
     if (g !== group) { h += `<h3 class="grp">${g}</h3>`; group = g; }
     const v = wm.cfg[k];
-    const ctl = kind === 'seg' ? seg(k, v, a[0], 'wm') : kind === 'switch' ? sw(k, v, 'wm') : rng(k, v, a[0], a[1], a[2], a[3], 'wm');
-    h += row(OPTION_LABELS[k], ctl);
+    // (the veil's strength without the veil: in place, greyed)
+    const dis = k === 'dimStrength' && !wm.cfg.dimInactive;
+    const ctl = kind === 'seg' ? seg(k, v, a[0], 'wm') : kind === 'switch' ? sw(k, v, 'wm') : rng(k, v, a[0], a[1], a[2], a[3], 'wm', dis);
+    h += row(OPTION_LABELS[k], ctl, k === 'followMouse' ? `follow_mouse ${v} · ${FOLLOW_HINTS[v] || ''}` : '');
   }
   h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Alt+Ctrl+flèches.');
   h += `<h3 class="grp">Règles d’application</h3>`;

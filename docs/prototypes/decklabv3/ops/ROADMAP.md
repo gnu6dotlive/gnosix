@@ -29,6 +29,8 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **8u** | Rubrique « ★ Jokers » de l'AppStack | `Q-16`, `Q-19` | S | lève la limite de 8o |
 | **8v** | Deck : forme des cartes, éventail | `Q-17`, `Q-20` | M | `WAITS.deck` ; préréglages Tuiles, Éventail, Tarot |
 | **8w** | Focus et fiches : champ rempli, surfaces à la saisie | `Q-02`, `Q-14` | S | les ◐ de `parite-v2.md` (focus au pointeur, fiches) |
+| **8x** | Dictée : la carte du micro et sa bulle | `Q-07`, `Q-21` | M | `WAITS.dictation` ; le ◐ « la carte Dictée » de `parite-v2.md` |
+| **8y** | « Master » entier : `follow_mouse`, fenêtres inactives voilées | `Q-17`, `Q-22` | S | la limite de 8s (« Master ») |
 
 ---
 
@@ -387,7 +389,7 @@ le wm, la table, les modules et la disposition le sont).
 | H9 | Tout est en français et en anglais ; la barre latérale se parcourt au clavier ; ses noms accessibles suivent. | 8i, 8r |
 
 **Limites (écrites, non portées) — en partie levées en 8v.** Préréglages Tuiles, Éventail, Tarot et
-les faces sombres de « Bar en haut » : portés en 8v (`Q-20`), avec leurs réglages. « Master » ne porte ni `follow_mouse 2` ni les inactives grisées (absents de la v3). Le modificateur du labo
+les faces sombres de « Bar en haut » : portés en 8v (`Q-20`), avec leurs réglages. « Master » entier (`follow_mouse 2`, les inactives voilées) : porté en 8y (`Q-22`). Le modificateur du labo
 (Ctrl+Alt, verrou) et les guides de la v2 ne sont pas portés. Les réglages de la v2 restent dans
 leurs pages (Affichage pour l'écran 2, Langue pour la langue) : Labo ne les duplique pas.
 
@@ -568,3 +570,93 @@ main (Q-14) ; une tuile portée hors de l'AppStack le ferme (`v3:src/render/main
 | W5 | Le réglage est gardé, en français et en anglais ; `parite-v2.md` dit vrai (« L'AppStack reste ouvert » : Q-14). | 8s H8 |
 
 **Taille : S.**
+
+## 8x — Dictée : la carte du micro et sa bulle
+
+**Fait (2026-12-11).** X1–X10 tenus (`tools/ci.sh` : node 199/199, QA 1584/1584 sur les trois graines), prouvés par la QA « tranche 8x » et `tests/dictation.test.js` (les tests du shell, portés) ; la baseline ARIA de la sortie gagne `button "Dictée"` (relue). Les contrôles de 8j et 8s suivent : la rangée des modules est celle du shell (Dictée, Réglages, Applications) et Réglages › Labo porte deux réglages du labo seul (l'éditeur simulé, le mouvement réduit).
+En chemin : sur la carte, quand une fiche, un panneau ou l'AppStack tient déjà le Deck, la bulle prend le coin (deux extrusions se seraient recouvertes) ; l'aide de la forme de la bulle est une note sous sa rangée (trois choix longs écrasaient la colonne du libellé).
+
+**Objectif.** Porter la carte Dictée de la v2 et du shell (le dernier ◐ de la ligne « Cartes-modules du
+Deck » de `parite-v2.md`) et la bulle du shell (`DICTATION-UX-02`), que la v2 n'avait pas simulée
+(`WAITS.dictation` : « la bulle simulée et ses trois formes »).
+
+**Dépendances.** `Q-07` (les modules entre Deck et Bar, 8j), `Q-21` (le mouvement de la bulle, décidé le 2026-12-11).
+
+**Les faits (OBSERVÉ 2026-12-11).** La v2 : une carte-module `mod:mic` (icône `microphone`, action
+`dictation.toggle`) qui bascule l'état et prend la classe `rec` (`v2:src/catalog.js:34`,
+`v2:src/ui/02-deck.js:377`) ; un point dans la Bar pendant l'écoute (`v2:src/ui/05-bar.js:81`) ; Super+D
+(`v2:src/controls.js:93`) ; Réglages › Dictée : la forme de la bulle, « suit le pointeur » par défaut, « sur
+la carte du micro », « dans un coin » (`v2:src/ui/00-core.js:34`, `v2:src/ui/04-panels.js:402`) ; la bulle
+elle-même n'existe pas. Le shell : les modules du Deck sont, dans l'ordre, Dictée, Réglages, AppStack ;
+seule la Dictée peut quitter le Deck (`shell:crates/gnos-ux-gpui/src/deck/modules.rs:28`, `:65`) ; la carte
+montre ce que l'éditeur publie : indisponible (un clic est refusé, un reçu dit pourquoi), au repos, à
+l'écoute, en transcription (`shell:crates/gnos-ux-gpui/src/deck/modules.rs:189`) ; la bulle : trois formes,
+compagnon par défaut (suit le pointeur), sur la carte, dans le coin ; une sortie à la fois (celle du
+pointeur) ; jamais hors de la place libre ; elle s'ouvre vers l'intérieur ; elle ne prend aucun clic ;
+une bulle ancrée reste sur la sortie où la dictée a commencé ; sans carte, elle va au coin ; le compagnon
+garde ses côtés tant qu'ils tiennent (`shell:crates/gnos-ux-gpui/src/dictation_bubble.rs:103`) ; un
+en-tête, un minuteur et le texte, tapé à 45 caractères par seconde au moins, rattrapé en 0,35 s, aussitôt
+en mouvement réduit (`shell:crates/gnos-ux-gpui/src/dictation_bubble.rs:228`) ; le point de l'écoute
+respire (opacité, 1,4 s) et les parties entrent l'une après l'autre (opacité) (`:245`, `:260`). La v3 :
+la page Dictée attend, Super+D est dans la table sans effet, aucune carte.
+
+**Parité à tenir (X1–X10).**
+
+| | Invariant | Source |
+|---|---|---|
+| X1 | La carte Dictée est une carte-module du Deck, la première des modules (Dictée, Réglages, Applications), icône `microphone` ; elle se porte entre le Deck et la Bar comme les autres (8j) et « Rétablir la place d'origine » la remet. | `shell:…/deck/modules.rs:28`, `Q-07` |
+| X2 | Ses états, ceux du shell : indisponible, au repos, à l'écoute, en transcription. À l'écoute et en transcription, la carte est marquée (la classe `rec` de la v2). Indisponible, un clic est refusé et un avis dit pourquoi. Le labo simule l'éditeur (Réglages › Labo : « Un éditeur de dictée est là », activé par défaut). | `shell:…/deck/modules.rs:189`, `v2:src/ui/02-deck.js:377` |
+| X3 | Un clic sur la carte, ou Super+D (la table), bascule : au repos → à l'écoute → en transcription (simulée, brève) → au repos. Le texte simulé arrive par morceaux, comme Handy. | `shell:…/deck/modules.rs:240`, `v2:src/controls.js:93` |
+| X4 | La place de la bulle est la fonction pure du shell, portée telle quelle (`place`), avec ses tests : compagnon, sur la carte, coin ; Deck en bas, en haut ou de côté. | `shell:…/dictation_bubble.rs:103` |
+| X5 | Ses règles : une sortie à la fois (celle du pointeur) ; jamais sur la Bar ni le Deck ; elle s'ouvre vers l'intérieur ; elle ne prend aucun clic ; ancrée, elle reste sur la sortie de départ ; sans carte dans ce Deck, elle va au coin ; le compagnon garde ses côtés tant qu'ils tiennent. | `shell:…/dictation_bubble.rs:9` |
+| X6 | Son contenu : le point, l'état, le minuteur, le texte ; la machine à écrire du shell (45 car./s au moins, rattrapage en 0,35 s, aussitôt en mouvement réduit). | `shell:…/dictation_bubble.rs:228` |
+| X7 | Son mouvement (`Q-21`) : elle grandit depuis l'endroit où elle se tient, sans fondu ; sur la carte, elle sort de la carte du micro, une matière avec le Deck ; ses parties se découvrent par une découpe dans l'ordre du shell (en-tête, minuteur, texte) et se recouvrent dans l'ordre inverse ; le point respire par l'échelle (1,4 s), immobile en mouvement réduit ; le compagnon suit le pointeur sur un ressort. | `Q-21`, `shell:…/dictation_bubble.rs:260` |
+| X8 | Pendant l'écoute, la Bar le montre (le point de la v2, dans l'état du système). | `v2:src/ui/05-bar.js:81` |
+| X9 | Accessibilité : la carte dit son nom et son état (`aria-pressed` à l'écoute) ; la bulle annonce l'état, pas chaque lettre ; la baseline ARIA du Deck gagne la carte (relue). | `Q-18` |
+| X10 | Réglages › Dictée agit (la forme de la bulle) ; son « Attend : » tombe ; français et anglais ; le réglage est gardé et une valeur inconnue est jetée (8s H8). La QA prouve chaque forme et chaque état sur les trois graines. | `WAITS`, 8s H8 |
+
+**Limites (écrites).** Retirer la carte du Deck (le shell le permet pour la seule Dictée) attend un
+retrait de module que la v3 n'a pas ; le module Dictée posé sur le bureau (`places = ["deck", "desktop"]`)
+n'est pas porté.
+
+**Taille : M.**
+
+## 8y — « Master » entier : `follow_mouse`, fenêtres inactives voilées
+
+**Fait (2026-12-11).** Y1–Y8 tenus (`tools/ci.sh` : node 200/200, QA 1601/1601 sur les trois graines), prouvés par la QA « tranche 8y » et `tests/hyprconf.test.js` ; la baseline ARIA de la barre latérale suit (l'aide de « Master », relue) ; le test de 8s H3 suit (« Master » de la v2).
+En chemin : une option du wm gardée n'était vérifiée que par son type ; une valeur hors des choix de son contrôle est maintenant refusée (`optionOk`). Une exigence de Y5 écrite en premier (le contraste du texte voilé) a été retirée avant le code : le voile baisse le contraste par nature, et la v2 ne la portait pas.
+
+**Objectif.** Lever la limite écrite en 8s : le préréglage « Master » de la v2 règle aussi
+`follow_mouse 2` et `dim_inactive` ; la v3 n'a ni l'un ni l'autre.
+
+**Dépendances.** `Q-17` (les préréglages, 8s), `Q-22` (`follow_mouse` et « Le curseur donne le clavier », décidé le 2026-12-11).
+
+**Les faits (OBSERVÉ 2026-12-11).** La v2 : `follow_mouse` est une option du wm (0 à 3, défaut 1,
+`input:follow_mouse`, `v2:src/ui/00b-wmopts.js:14`) ; 0 : seul le clic donne le clavier ; 1 : le clavier suit
+le pointeur ; 2 : le pointeur survole, le clic donne le clavier ; 3 : clavier et pointeur séparés, un clic
+sur une fenêtre ne prend pas le clavier (`v2:src/focus.js:28-46`) ; hors de 1, le curseur ne donne le clavier
+à rien, la portée du curseur ne joue pas (`v2:src/ui/08-input.js:107`). `dim_inactive` (non par défaut) et
+`dim_strength` (0,2, de 0 à 0,8) voilent les fenêtres inactives (`v2:src/ui/00b-wmopts.js:41-42`,
+`v2:src/ui/01-windows.js:152`), le voile changeant en 0,2 s (un fondu, `v2:template.html:47`). « Master » :
+`layout master`, `orientation center`, `followMouse 2`, `dimInactive` (`v2:src/ui/00-core.js:65`). La v3 :
+la table des options du wm (Réglages › Fenêtres, `v3:src/wm/hyprconf.js:7`) n'a ni l'un ni l'autre ; le
+curseur donne le clavier selon « Le curseur donne le clavier » (tout, fenêtres, non ;
+`v3:src/render/main.js:579`) ; « Master » ne règle que la disposition (`v3:src/lab/presets.js:15`).
+
+**Parité à tenir (Y1–Y8).**
+
+| | Invariant | Source |
+|---|---|---|
+| Y1 | `follow_mouse` est une option du wm (Réglages › Fenêtres, groupe « Entrée ») : 0, 1 (défaut), 2, 3, chacune avec son effet dit ; elle s'écrit dans `hyprland.conf` (`input:follow_mouse`) et se relit d'une retouche. | `v2:src/ui/00b-wmopts.js:14` |
+| Y2 | Son effet sur le focus (`Q-22`, la v2) : sous 1, « Le curseur donne le clavier » décide comme aujourd'hui ; sous 0, 2 et 3, le curseur ne donne le clavier à rien (2 : il survole, un clic donne le clavier) ; la rangée de Comportement est alors grisée et dit pourquoi. | `Q-22`, `v2:src/ui/08-input.js:107` |
+| Y3 | Un clic : sous 0, 1 et 2, il donne le clavier à ce qu'il touche ; sous 3, un clic sur une fenêtre ne le lui donne pas (une carte, un module, un élément de surface le prennent toujours). | `v2:src/focus.js:36` |
+| Y4 | `dim_inactive` (non par défaut) et `dim_strength` (0,2 ; de 0 à 0,8 ; grisé sans le voile) : options du wm (groupe « Décoration »), écrites et relues comme les autres. | `v2:src/ui/00b-wmopts.js:41` |
+| Y5 | Le voile : les fenêtres inactives de chaque sortie, à la force réglée ; la fenêtre au focus n'en a pas. Il change d'un coup, sans fondu (la règle du labo ; la v2 fondait en 0,2 s). Il ne couvre que les fenêtres, jamais la Bar, le Deck ni les surfaces. | `v2:src/ui/01-windows.js:152` |
+| Y6 | « Master » est celui de la v2 : disposition maîtresse au centre, `follow_mouse 2`, voile. Un préréglage garde la langue et les listes (8s). | `v2:src/ui/00-core.js:65`, `Q-17` |
+| Y7 | Les réglages sont gardés (la configuration du wm), une valeur hors de ses choix est refusée ; français et anglais. | 8g, 8s H8 |
+| Y8 | La QA prouve chaque mode de `follow_mouse` (survol, clic, sur une fenêtre, une carte, un module) et le voile sur les trois graines ; la baseline ARIA des Réglages suit (relue). | `Q-18` |
+
+**Limites (écrites).** `active_opacity`, `inactive_opacity` et `dim_special` de la v2 ne sont pas portés.
+
+**Taille : S.**
+

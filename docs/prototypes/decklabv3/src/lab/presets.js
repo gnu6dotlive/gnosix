@@ -4,6 +4,7 @@
 // reduced motion, « Ne pas déranger » and the user's lists (window rules,
 // notification rules, hidden apps, the shortcut table, the outputs).
 // Pure: the caller owns prefs, the wm and the scene.
+import { BUBBLE_FORMS, POINTER_GAP } from '../render/dictation.js';
 
 // what a preset or a reset never touches
 export const KEPT_PREFS = ['lang', 'dnd', 'notifRules', 'hiddenApps', 'reducedMotion'];
@@ -11,7 +12,7 @@ export const REDUCED_MOTION = ['system', 'always'];
 
 export const PRESETS = [
   { id: 'gnosix', name: 'Gnosix', hint: 'les défauts' },
-  { id: 'master', name: 'Master', hint: 'la maîtresse au centre', wm: { layout: 'master', orientation: 'center' } },
+  { id: 'master', name: 'Master', hint: 'la maîtresse au centre, le survol, les inactives voilées', wm: { layout: 'master', orientation: 'center', followMouse: 2, dimInactive: true } },
   { id: 'topbar', name: 'Bar en haut', hint: 'la Bar au bord haut, faces sombres', rail: 'top', prefs: { cardFace: 'dark' } },
   { id: 'barAlways', name: 'Bar toujours là', hint: 'la Bar ne se cache pas', prefs: { barReveal: 'always' } },
   { id: 'stashPerApp', name: 'Cache par app', hint: 'une pile par app', prefs: { stashForm: 'perApp' } },
@@ -23,8 +24,8 @@ export const PRESETS = [
 ];
 
 // the values a setting may take (8v, V8): a stored value outside them is dropped
-export const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'] };
-export const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30] };
+export const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS };
+export const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

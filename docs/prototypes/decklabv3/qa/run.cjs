@@ -1229,14 +1229,14 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     };
     const ok = async () => ev(() => decklab.modelChecks().every(c => !c.errors.length));
     const m0 = await mods();
-    check('seed: Réglages and Applications in the Deck, the others in the Bar', m0.deck === 'settings,appstack' && !m0.bar.includes('settings'), JSON.stringify(m0));
+    check('seed: Dictée, Réglages and Applications in the Deck (the shell\'s order, 8x), the others in the Bar', m0.deck === 'dictation,settings,appstack' && !m0.bar.includes('settings'), JSON.stringify(m0));
     // reorder inside the Deck
     const st = await box('[data-entity="card.main.module.settings"]'), ap = await box('[data-entity="card.main.module.apps"]');
     const horiz = Math.abs(ap.x - st.x) > Math.abs(ap.y - st.y);
     const up = await carry(st, horiz ? { x: ap.x + ap.w * 0.7, y: ap.y } : { x: ap.x, y: ap.y + ap.h * 0.7 });
     check('a module is picked up past the slop at once: a clone, its card hidden, no hold', up.clone === 1 && up.hidden === 1, JSON.stringify(up));
     const m1 = await mods();
-    check('dropped in the Deck: the module cards reorder (module.place)', m1.deck === 'appstack,settings' && await ok(), JSON.stringify(m1));
+    check('dropped in the Deck: the module cards reorder (module.place)', m1.deck === 'dictation,appstack,settings' && await ok(), JSON.stringify(m1));
     check('the drop was not a click: no Réglages opened', await ev(() => !Object.keys(decklab.scene().entities).some(id => id.startsWith('panel.'))));
     // the Deck to the Bar: converted, between the Bar's first two modules
     const b0 = await box('[data-entity="mod.main.session"]'), bar = await ev(() => { const r = document.querySelector('[data-out=main] .bar').getBoundingClientRect(); return { horiz: r.width >= r.height }; });
@@ -1244,7 +1244,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     const between = bar.horiz ? { x: (b0.x + b1.x) / 2, y: b0.y } : { x: b0.x, y: (b0.y + b1.y) / 2 };
     const c2 = await carry(await box('[data-entity="card.main.module.settings"]'), between);
     const m2 = await mods();
-    check('Réglages dropped on the Bar: a Bar module now, second in it (module.convert)', m2.bar.split(',')[1] === 'settings' && m2.deck === 'appstack' && await ok(), JSON.stringify({ m2, c2, b0, b1 }));
+    check('Réglages dropped on the Bar: a Bar module now, second in it (module.convert)', m2.bar.split(',')[1] === 'settings' && m2.deck === 'dictation,appstack' && await ok(), JSON.stringify({ m2, c2, b0, b1 }));
     await live('réglages dans la bar');
     await shot('94-module-in-bar');
     await page.locator('[data-entity="mod.main.settings"]').click();
@@ -1256,12 +1256,12 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     const ap2 = await box('[data-entity="card.main.module.apps"]');
     await carry(await box('[data-entity="mod.main.settings"]'), horiz ? { x: ap2.x - ap2.w * 0.7, y: ap2.y } : { x: ap2.x, y: ap2.y - ap2.h * 0.7 });
     const m3 = await mods();
-    check('back to the Deck: a module card again, before Applications', m3.deck === 'settings,appstack' && !m3.bar.includes('settings') && await ok(), JSON.stringify(m3));
+    check('back to the Deck: a module card again, before Applications', m3.deck === 'dictation,settings,appstack' && !m3.bar.includes('settings') && await ok(), JSON.stringify(m3));
     // a Bar module into the Deck: the clock, and its click opens its envelope
     const ap3 = await box('[data-entity="card.main.module.apps"]');
     await carry(await box('[data-entity="mod.main.clock"]'), horiz ? { x: ap3.x + ap3.w * 0.7, y: ap3.y } : { x: ap3.x, y: ap3.y + ap3.h * 0.7 });
     const m4 = await mods();
-    check('the clock dropped in the Deck: a module card after Applications', m4.deck === 'settings,appstack,clock' && !m4.bar.includes('clock') && await ok(), JSON.stringify(m4));
+    check('the clock dropped in the Deck: a module card after Applications', m4.deck === 'dictation,settings,appstack,clock' && !m4.bar.includes('clock') && await ok(), JSON.stringify(m4));
     await live('horloge dans le deck');
     await shot('95-clock-in-deck');
     await page.locator('[data-entity="card.main.module.clock"]').click();
@@ -1545,7 +1545,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
         prefs: [...new Set([...pg.querySelectorAll('[data-pref]')].map(n => n.dataset.pref))].join(), json: pg.querySelector('pre.json')?.textContent === decklab.labJSON(),
         help: pg.querySelectorAll('.help dt').length, f6: pg.querySelector('.help').textContent.includes('F6'), reset: !!pg.querySelector('[data-labact=reset]'), copy: !!pg.querySelector('[data-labact=copy]') }; });
     check('8s H6: Réglages › Labo, under À propos, in the lab\'s voice', lab.voice === 'instrument' && lab.cat === 'À propos', JSON.stringify(lab));
-    check('8s H6: it holds one setting of its own (the reduced motion) and repeats no other page', lab.prefs === 'reducedMotion');
+    check('8s H6: it holds the settings of the lab alone (the simulated dictation publisher, 8x; the reduced motion) and repeats no other page', lab.prefs === 'dictPublisher,reducedMotion', lab.prefs);
     check('8s H6: its JSON is the settings in force; reset and copy are there', lab.json && lab.reset && lab.copy);
     check('8s H8: its help says the v3\'s gestures, F6 included', lab.help === 6 && lab.f6);
     await shot('8s-lab');
@@ -2030,6 +2030,202 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
     check('8w: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && await ev(() => decklab.prefs.closeOnGrab === true));
+  }
+  // ---- tranche 8x: the dictation, the microphone's card and its bubble (the shell's, X1–X10; Q-21) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    await ev(() => decklab.applyPreset('gnosix')); await page.waitForTimeout(400);
+    const D = () => ev(() => decklab.dictation());
+    const mic = 'card.main.module.dictation';
+    const bubble = out => ev(o => { const n = document.querySelector(`[data-out="${o}"] .dictbubble`); if (!n || getComputedStyle(n).display === 'none') return null;
+      const r = n.getBoundingClientRect(), k = n.closest('.out').getBoundingClientRect().width / n.closest('.out').offsetWidth;
+      return { x: r.left, y: r.top, w: r.width, h: r.height, k, mode: n.dataset.mode, st: n.querySelector('.st').textContent, tm: n.querySelector('.tm').textContent, tx: n.querySelector('.tx').textContent,
+        clip: getComputedStyle(n).clipPath, op: [n, ...n.querySelectorAll('*')].every(x => getComputedStyle(x).opacity === '1'), scale: n.querySelector('.dot').style.scale }; }, out);
+    const green = async () => (await ev(() => decklab.checks().filter(c => c.errors.length).map(c => c.name + ': ' + c.errors[0])));
+    const center = sel => ev(q => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.right, b: r.bottom, l: r.left, t: r.top }; }, sel);
+    const stop = async () => { if ((await D()).state !== 'idle') { await ev(() => decklab.dictToggle()); await page.waitForTimeout(80); } if ((await D()).state !== 'idle') await ev(() => decklab.dictToggle()); await page.waitForTimeout(500); };
+    // X1: the microphone's card, the first of the Deck's modules (the shell's order)
+    const mods = await ev(() => [...document.querySelectorAll('[data-out="main"] .deck .card.deckmodule')].sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map(n => n.getAttribute('aria-label')));
+    check('8x X1: the Deck\'s modules, as in the shell: Dictée, Réglages, Applications', JSON.stringify(mods) === '["Dictée","Réglages","Applications"]', JSON.stringify(mods));
+    check('8x X1: its face is the microphone', await ev(c => !!document.querySelector(`[data-entity="${c}"] .pip svg`), mic));
+    // X2/X3: a click listens, the card is marked and pressed; the Bar shows it (X8)
+    check('8x X2: at rest the card is not pressed', await ev(c => document.querySelector(`[data-entity="${c}"]`).getAttribute('aria-pressed') === 'false', mic));
+    await page.mouse.move(500, 350);
+    const t0 = await ev(() => decklab.store.topologyRevision);
+    // (a click event: a real click would carry the pointer to the card, and the companion keeps the side it took there)
+    await ev(c => document.querySelector(`[data-entity="${c}"]`).click(), mic); await page.waitForTimeout(40);
+    const early = await bubble('main');
+    check('8x X7 (Q-21): it grows, nothing fades: every part at full opacity, a cut on the opening', !!early && early.op && /inset/.test(early.clip), JSON.stringify(early));
+    await page.mouse.move(500, 350); await page.waitForTimeout(700);
+    check('8x X3: a click on the card listens', (await D()).state === 'recording');
+    check('8x X2: listening, the card is marked and pressed', await ev(c => { const n = document.querySelector(`[data-entity="${c}"]`); return n.classList.contains('rec') && n.getAttribute('aria-pressed') === 'true'; }, mic));
+    check('8x X8: the Bar shows it (the v2\'s point, on the system\'s state)', await ev(() => document.querySelector('[data-out="main"] .bar [data-entity="mod.main.status"]').classList.contains('mic')));
+    check('8x X2: the toggle is the publisher\'s state, not a topology', (await ev(() => decklab.store.topologyRevision)) === t0);
+    // X4/X5: the companion, beside the pointer, on its output only, taking no click
+    let b = await bubble('main');
+    const k = b?.k || 1;
+    check('8x X4: the companion stands below and right of the pointer, at its distance', !!b && b.mode === 'free' && Math.abs((b.x - 500) / k - 20) < 3 && Math.abs((b.y - 350) / k - 20) < 3, JSON.stringify(b));
+    check('8x X9: the bubble says the state, not each letter: one live region, « En écoute »', b?.st === 'En écoute' && await ev(() => document.querySelectorAll('[data-out="main"] .dictbubble [role=status]').length === 1 && !document.querySelector('[data-out="main"] .dictbubble .tx[aria-live], [data-out="main"] .dictbubble[aria-live]')));
+    check('8x X5: it takes no click', await ev(o => { const n = document.querySelector('[data-out="main"] .dictbubble'), r = n.getBoundingClientRect(); return !n.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && getComputedStyle(n).pointerEvents === 'none'; }));
+    check('8x X5: the live checks stay green with the bubble out', (await green()).length === 0, JSON.stringify(await green()));
+    // X6: the text arrives, typed; the timer runs
+    const tx0 = b.tx.length; await page.waitForTimeout(1300); b = await bubble('main');
+    check('8x X6: the text arrives by pieces and is typed in; the timer is m:ss', b.tx.length > tx0 && /^0:0[1-9]$/.test(b.tm), `${tx0} → ${b.tx.length}, ${b.tm}`);
+    // X7: the dot breathes by its scale (two moments differ, within 55–100 %)
+    const s1 = +(await bubble('main')).scale; await page.waitForTimeout(500); const s2 = +(await bubble('main')).scale;
+    check('8x X7 (Q-21): the listening dot breathes by its scale', s1 !== s2 && Math.min(s1, s2) >= 0.55 - 1e-6 && Math.max(s1, s2) <= 1 + 1e-6, `${s1} ${s2}`);
+    // X5: one output at a time: the companion goes with the pointer to the portrait output
+    const side = await center('[data-out="side"]');
+    await page.mouse.move(side.x, side.y, { steps: 6 }); await page.waitForTimeout(600);
+    check('8x X5: the companion goes with the pointer: on the portrait output, gone from the main one', !!(await bubble('side')) && !(await bubble('main')));
+    await shot('8x-companion');
+    // X3: a second click writes out, then rests; the bubble closes
+    await page.mouse.move(500, 350, { steps: 4 });
+    await page.locator(`[data-entity="${mic}"]`).click(); await page.waitForTimeout(60);
+    check('8x X3: a second click writes out (« Transcription… »)', (await D()).state === 'transcribing' && (await bubble('main'))?.st === 'Transcription…');
+    await page.waitForTimeout(1400);
+    check('8x X3: … then rests, and the bubble closes', (await D()).state === 'idle' && !(await bubble('main')) && await ev(c => document.querySelector(`[data-entity="${c}"]`).getAttribute('aria-pressed') === 'false', mic));
+    // X4/X7: on the card: extruded from the microphone's card, one matter with the Deck (Q-21)
+    await ev(() => decklab.setPref('dictBubble', 'card'));
+    await page.locator(`[data-entity="${mic}"]`).click(); await page.waitForTimeout(900);
+    b = await bubble('main'); const mc = await center(`[data-entity="${mic}"]`), dk = await ev(() => Math.min(...[...document.querySelectorAll('[data-out="main"] .deck .card, [data-out="main"] .deck .stash')].map(n => n.getBoundingClientRect().top)));
+    check('8x X4: on the card it stands over the microphone\'s card, out of the Deck (no surface of its own)', !!b && b.mode === 'card' && b.x <= mc.x && b.x + b.w >= mc.x && b.y + b.h <= dk && dk - (b.y + b.h) < 20 * k, JSON.stringify({ b, mc, dk }));
+    check('8x X7 (Q-21): … the Deck\'s matter holds it: the surfaces contain their content, the contour stays regular', (await green()).length === 0, JSON.stringify(await green()));
+    await shot('8x-card');
+    // X5: anchored, it stays on the output where the dictation began
+    await page.mouse.move(side.x, side.y, { steps: 6 }); await page.waitForTimeout(400);
+    check('8x X5: anchored, it stays where the dictation began (the pointer gone to the other output)', !!(await bubble('main')) && !(await bubble('side')));
+    await stop();
+    // X5: the card form without its card (carried into the Bar) takes the corner
+    await ev(c => decklab.moduleDrop(c, 'bar', 0), mic); await page.waitForTimeout(400);
+    await page.mouse.move(500, 350);
+    await ev(() => document.querySelector('[data-out="main"] .bar [data-entity="mod.main.dictation"]').click()); await page.waitForTimeout(700);
+    b = await bubble('main'); const hole = await ev(() => { const r = document.querySelector('[data-out="main"]').getBoundingClientRect(); return { r: r.right, t: r.top }; });
+    check('8x X1/X3: in the Bar, the microphone module toggles the same dictation', (await D()).state === 'recording');
+    check('8x X5: without its card in the Deck, the card form takes the corner (top right)', !!b && b.mode === 'free' && hole.r - (b.x + b.w) < 60 * k && b.y - hole.t < 60 * k, JSON.stringify({ b, hole }));
+    await stop();
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.modreset"]') ? 0 : decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(300);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.deck"]').click()); await page.waitForTimeout(250);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.modreset"]').click()); await page.waitForTimeout(300);
+    check('8x X1: « Rétablir la place d\'origine » puts the microphone back first in the Deck', await ev(() => decklab.scene().entities['card.main.module.dictation']?.order === 90));
+    // X2: no publisher: a click is refused and a notice says why
+    await ev(() => decklab.setPref('dictPublisher', false)); await page.waitForTimeout(150);
+    const nn = await ev(() => decklab.notices().list.length);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    await page.locator(`[data-entity="${mic}"]`).click(); await page.waitForTimeout(300);
+    check('8x X2: no publisher: the card says so, a click is refused with a notice', (await D()).state === 'idle' && (await D()).face === 'unavailable'
+      && await ev(([c, n]) => document.querySelector(`[data-entity="${c}"]`).classList.contains('off') && decklab.notices().list.length === n + 1 && /Aucun éditeur de dictée/.test(decklab.notices().list[0].body), [mic, nn]));
+    await ev(() => decklab.setPref('dictPublisher', true));
+    // X3: Super+D (the table) toggles it
+    await ev(() => decklab.setPref('dictBubble', 'corner')); await page.mouse.move(500, 350);
+    await page.keyboard.press('Alt+d'); await page.waitForTimeout(700);
+    check('8x X3: Super+D listens', (await D()).state === 'recording' && (await bubble('main'))?.mode === 'free');
+    await shot('8x-corner');
+    await stop();
+    // X7: under reduced motion it opens at once and the dot holds still
+    await ev(() => decklab.setPref('reducedMotion', 'always'));
+    await page.locator(`[data-entity="${mic}"]`).click(); await page.waitForTimeout(60);
+    b = await bubble('main');
+    check('8x X7: reduced motion: open at once, the dot still', !!b && /^inset\(0px/.test(b.clip) && b.scale === '1', JSON.stringify(b));
+    await stop();
+    await ev(() => decklab.setPref('reducedMotion', 'system'));
+    // X10: Réglages › Dictée acts, its « Attend : » gone; the distance only for the companion; kept; English
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.dictation"]').click()); await page.waitForTimeout(250);
+    const pg = () => ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage'); return { building: !!p.querySelector('.building'), forms: [...p.querySelectorAll('[data-pref=dictBubble]')].map(n => n.dataset.value + ':' + n.getAttribute('aria-checked')).join(), gapOff: !!p.querySelector('[data-pref=dictGap]')?.disabled, text: p.textContent }; });
+    let P = await pg();
+    check('8x X10: Réglages › Dictée: the three forms, its « Attend : » gone', !P.building && P.forms === 'companion:false,card:false,corner:true', JSON.stringify(P));
+    check('8x X10: the distance from the pointer is for the companion only (greyed here)', P.gapOff);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.dictBubble.companion"]').click()); await page.waitForTimeout(250);
+    P = await pg();
+    check('8x X10: choosing « Suit le pointeur » acts and frees the distance', P.forms.startsWith('companion:true') && !P.gapOff && await ev(() => decklab.prefs.dictBubble === 'companion'));
+    check('8x X10: the setting is kept', await ev(() => JSON.parse(localStorage.getItem('decklabv3.prefs')).prefs.dictBubble === 'companion'));
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.dictation"]').click()); await page.waitForTimeout(250);
+    P = await pg();
+    check('8x X10: English', /The dictation bubble/.test(P.text) && /Follows the pointer/.test(P.text) && /Distance from the pointer/.test(P.text) && !/bulle|pointeur/.test(P.text), P.text.slice(0, 160));
+    await shot('8x-settings');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    await page.mouse.move(500, 350); await page.locator(`[data-entity="${mic}"]`).click(); await page.waitForTimeout(1400);
+    check('8x X10: … the bubble too (« Listening », the English text)', (await bubble('main'))?.st === 'Listening' && /^Hello/.test((await bubble('main'))?.tx), JSON.stringify(await bubble('main')));
+    await stop();
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
+    check('8x: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await D()).state === 'idle');
+  }
+  // ---- tranche 8y: « Master » whole: follow_mouse, the inactive windows veiled (the v2's, Y1–Y8; Q-22) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    await ev(() => decklab.applyPreset('gnosix')); await page.waitForTimeout(400);
+    await ev(() => decklab.setPref('cursorScope', 'all'));
+    const cfg = k => ev(key => decklab.wm.cfg[key], k);
+    const setWm = (k, v) => ev(([key, val]) => { decklab.wm.cfg[key] = val; decklab.repaintPanels?.(); }, [k, v]);
+    const wins = () => ev(() => [...document.querySelectorAll('[data-out="main"] .win')].map(n => { const r = n.getBoundingClientRect(); return { id: n.dataset.win, x: r.left + r.width / 2, y: r.top + r.height / 2, dim: getComputedStyle(n).getPropertyValue('--dim').trim(), veil: getComputedStyle(n, '::after').backgroundColor }; }));
+    const focus = () => ev(() => decklab.wm.focus);
+    // Y1: the option in Réglages › Fenêtres, its group, its four modes, 1 by default
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.windows"]').click()); await page.waitForTimeout(250);
+    const fw = await ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage'); return { grps: [...p.querySelectorAll('h3.grp')].map(h => h.textContent).join(), modes: [...p.querySelectorAll('[data-wm=followMouse]')].map(n => n.dataset.value + ':' + n.getAttribute('aria-checked')).join(), strengthOff: !!p.querySelector('[data-wm=dimStrength]')?.disabled, text: p.textContent }; });
+    check('8y Y1: Réglages › Fenêtres: « Entrée » with follow_mouse 0–3, 1 by default, its effect said', /Entrée/.test(fw.grps) && fw.modes === '0:false,1:true,2:false,3:false' && /follow_mouse 1 · Le clavier suit le pointeur/.test(fw.text), JSON.stringify(fw).slice(0, 300));
+    check('8y Y4: « Décoration »: the veil off by default, its strength greyed without it', /Décoration/.test(fw.grps) && fw.strengthOff && (await cfg('dimInactive')) === false);
+    // Y1: a mode chosen acts, is written to hyprland.conf and is kept
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.followMouse.2"]').click()); await page.waitForTimeout(250);
+    check('8y Y1/Y7: choosing 2 sets the wm, writes input:follow_mouse = 2, and is kept', (await cfg('followMouse')) === 2
+      && await ev(() => document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent.includes('input:follow_mouse = 2') && JSON.parse(localStorage.getItem('decklabv3.wm')).cfg.followMouse === 2));
+    // Y2: Comportement says why the cursor rows do nothing
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.behaviour"]').click()); await page.waitForTimeout(250);
+    const beh = await ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage'); return { off: [...p.querySelectorAll('[data-pref=cursorScope]')].every(n => n.getAttribute('aria-disabled') === 'true'), text: p.textContent }; });
+    check('8y Y2 (Q-22): under 2, « Le curseur donne le clavier » is greyed and says why', beh.off && /Sans effet : follow_mouse vaut 2/.test(beh.text), beh.text.slice(0, 200));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    // Y2: under 2 the cursor gives the keyboard to nothing: not a window, not a card
+    let W = await wins();
+    const f0 = await focus(), wB = W.find(w => w.id !== f0);
+    await page.mouse.move(wB.x, wB.y, { steps: 6 }); await page.mouse.move(wB.x + 15, wB.y + 10, { steps: 3 }); await page.waitForTimeout(200);
+    check('8y Y2: under 2, hovering another window leaves the keyboard where it is', (await focus()) === f0, `${f0} → ${await focus()}`);
+    const ae0 = await ev(() => document.activeElement?.dataset?.entity || null);
+    const card = await ev(() => { const r = document.querySelector('[data-entity="card.main.module.settings"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.move(card.x, card.y, { steps: 6 }); await page.waitForTimeout(200);
+    check('8y Y2: … nor does hovering a card', (await ev(() => document.activeElement?.dataset?.entity || null)) === ae0);
+    // Y3: under 2 a click gives it
+    await page.mouse.move(wB.x, wB.y, { steps: 4 }); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(200);
+    check('8y Y3: under 2, a click on a window gives it the keyboard', (await focus()) === wB.id);
+    // Y3: under 3 a click on a window does not
+    await setWm('followMouse', 3);
+    W = await wins(); const wC = W.find(w => w.id !== wB.id);
+    await page.mouse.move(wC.x, wC.y, { steps: 4 }); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(200);
+    check('8y Y3: under 3, a click on a window does not give it the keyboard', (await focus()) === wB.id, String(await focus()));
+    // Y2: under 1 the cursor decides again (the 7k behaviour, unchanged)
+    await setWm('followMouse', 1); await page.waitForTimeout(50);
+    await page.mouse.move(wC.x + 20, wC.y + 20, { steps: 6 }); await page.waitForTimeout(200);
+    check('8y Y2: back under 1, hovering a window gives it the keyboard (7k unchanged)', (await focus()) === wC.id, String(await focus()));
+    // Y4/Y5: the veil: the inactive windows only, at their strength, no fade; never the Bar, the Deck or the surfaces
+    await setWm('dimInactive', true); await page.waitForTimeout(100);
+    W = await wins();
+    const act = W.find(w => w.id === wC.id), ina = W.filter(w => w.id !== wC.id);
+    check('8y Y5: the veil covers the inactive windows at dim_strength (0,2), not the focused one', act.dim === '0' && ina.length > 0 && ina.every(w => w.dim === '0.2' && w.veil !== 'rgba(0, 0, 0, 0)'), JSON.stringify(W.map(w => [w.id, w.dim, w.veil])));
+    check('8y Y5: it changes at once (no transition, no fade)', await ev(() => [...document.querySelectorAll('.win')].every(n => getComputedStyle(n, '::after').transitionDuration.split(',').every(d => parseFloat(d) === 0) && getComputedStyle(n, '::after').opacity === '1')));
+    check('8y Y5: never on the Bar, the Deck or the surfaces', await ev(() => !document.querySelector('.bar [style*="--dim"], .deck [style*="--dim"], .surfaces [style*="--dim"]')));
+    await shot('8y-veil');
+    // Y6: « Master » is the v2's
+    await ev(() => decklab.applyPreset('master')); await page.waitForTimeout(400);
+    check('8y Y6: « Master »: master in the centre, follow_mouse 2, the inactive windows veiled', await ev(() => { const c = decklab.wm.cfg; return c.layout === 'master' && c.orientation === 'center' && c.followMouse === 2 && c.dimInactive === true; }));
+    check('8y Y6: … and the sidebar marks it', await ev(() => document.querySelector('#side .preset[aria-pressed=true]')?.textContent.includes('Master')));
+    await shot('8y-master');
+    // Y7: English
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.windows"]').click()); await page.waitForTimeout(250);
+    const en = await ev(() => document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent);
+    check('8y Y7: English (Fenêtres)', /Input/.test(en) && /The keyboard and the pointer/.test(en) && /2 · hover/.test(en) && /The pointer hovers; a click gives the keyboard\./.test(en) && /Veil the inactive windows/.test(en), en.slice(0, 200));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.behaviour"]').click()); await page.waitForTimeout(250);
+    const enb = await ev(() => document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent);
+    check('8y Y7: English (Comportement): « No effect: follow_mouse is 2 (Settings › Windows). »', /No effect: follow_mouse is 2 \(Settings › Windows\)\./.test(enb), enb.slice(0, 200));
+    await shot('8y-behaviour');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
+    check('8y: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await cfg('followMouse')) === 1 && (await cfg('dimInactive')) === false);
   }
   // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----
   {
