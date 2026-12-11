@@ -47,8 +47,9 @@ export const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
 const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système'], ['notifs', 'Notifications']];
 
-// The outputs the lab knows. Only `main` starts on (Q-05 A): the portrait
-// output is switched on in Réglages › Affichage, as a monitor is plugged in.
+// The outputs the lab knows. Only `main` starts on (Q-05 A): the second
+// output is switched on in Réglages › Affichage, as a monitor is plugged in;
+// its form and side are settings (8z), this rectangle the portrait's at right.
 export const OUTPUT_SPECS = {
   main: { id: 'main', desc: 'Moniteur principal', rect: { x: 0, y: 0, w: 1920, h: 1080 }, rail: 'left', ws: 1 },
   side: { id: 'side', desc: 'Moniteur portrait', rect: { x: 1968, y: -420, w: 1080, h: 1920 }, rail: 'right', ws: 2 },
@@ -62,8 +63,8 @@ const LOCAL = { side: ['photos'] };
 
 // One output with its Bar, its modules, its Deck, its hand (the common apps
 // given, in their order, then its local ones) and its module cards.
-function seedOutput(d, out, common, labels = {}) {
-  d({ type: 'output.add', output: OUTPUT_SPECS[out] });
+function seedOutput(d, out, common, labels = {}, spec = {}) {
+  d({ type: 'output.add', output: { ...OUTPUT_SPECS[out], ...spec } });
   d({ type: 'entity.add', entity: { id: `bar.${out}`, kind: 'bar', output: out, reserves: true, label: 'Bar' } });
   MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i,
     ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : m === 'notifs' ? { state: { count: 0, dnd: false } } : {}) } }));
@@ -84,9 +85,10 @@ function seedOutput(d, out, common, labels = {}) {
 }
 const dispatcher = store => intent => { const r = store.dispatch(intent); if (!r.ok) throw new Error(r.errors.join('; ')); };
 
-export function seed(store, wm, { outputs = ['main'] } = {}) {
+// specs: an output's own rectangle and name (8z: the second screen's form)
+export function seed(store, wm, { outputs = ['main'], specs = {} } = {}) {
   const d = dispatcher(store);
-  for (const out of ['main', ...outputs.filter(o => o !== 'main' && OUTPUT_SPECS[o])]) seedOutput(d, out, COMMON);
+  for (const out of ['main', ...outputs.filter(o => o !== 'main' && OUTPUT_SPECS[o])]) seedOutput(d, out, COMMON, {}, specs[out]);
   d({ type: 'entity.add', entity: { id: 'stash.main', kind: 'stash', output: 'main', within: 'deck.main', order: 100, label: 'Cache', state: { count: 0 } } });
   for (const app of ['files', 'terminal', 'code']) openWindow(wm, app);
   for (const app of ['chat', 'music']) openWindow(wm, app, { ws: 2 });
@@ -95,10 +97,10 @@ export function seed(store, wm, { outputs = ['main'] } = {}) {
 
 // An output switched on later: its common hand is main's, in main's order
 // (armed cards included), so the one common hand holds (J10).
-export function addOutput(store, out) {
+export function addOutput(store, out, spec = {}) {
   if (!OUTPUT_SPECS[out] || store.scene.outputs[out]) return false;
   const mine = Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === 'main' && e.scope === 'common')
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  seedOutput(dispatcher(store), out, mine.map(e => e.app), Object.fromEntries(mine.map(e => [e.app, e.label])));
+  seedOutput(dispatcher(store), out, mine.map(e => e.app), Object.fromEntries(mine.map(e => [e.app, e.label])), spec);
   return true;
 }

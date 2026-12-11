@@ -9,6 +9,21 @@ export function createOutput({ id, desc = id, rect, scale = 1, rail = 'left', me
   return { id, desc, rect: { ...rect }, scale, rail, metrics: { ...metrics }, ws: { active: ws, previous: ws, special: false } };
 }
 
+// The second screen (8z, the v2's): none, or a portrait, landscape or QHD
+// monitor, right or left of the main one, 48 px apart, centres level.
+export const SCREEN2 = { portrait: [1080, 1920], landscape: [1920, 1080], qhd: [2560, 1440] };
+export const SCREEN2_FORMS = ['off', 'portrait', 'landscape', 'qhd'];
+export const SCREEN2_SIDES = ['right', 'left'];
+export const OUT_GAP = 48;
+export const SCREEN2_DESC = { portrait: 'Moniteur portrait', landscape: 'Moniteur paysage', qhd: 'Moniteur QHD' };
+// the second output's rectangle beside a main one, or null when it is off
+export function secondRect(form, side, main = { x: 0, y: 0, w: 1920, h: 1080 }) {
+  const d = SCREEN2[form];
+  if (!d) return null;
+  const [w, h] = d;
+  return { x: side === 'left' ? main.x - w - OUT_GAP : main.x + main.w + OUT_GAP, y: main.y + Math.round((main.h - h) / 2), w, h };
+}
+
 // What an entity reserves on its output: { edge, thickness } or null.
 //   bar  — the rail's thickness on the rail's side, when it reserves (always
 //          shown, or barRevealReserves); a hover Bar overlays the windows.

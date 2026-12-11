@@ -427,16 +427,21 @@
     "proof": {
       "tests": [
         "tests/tx.test.js",
-        "tests/wm.test.js"
+        "tests/wm.test.js",
+        "tests/outputs.test.js"
       ],
       "qa": [
-        "deux sorties"
+        "deux sorties",
+        "tranche 8z"
       ],
       "refs": [
-        "v3:src/render/seed.js:25"
+        "v3:src/render/seed.js:25",
+        "v3:src/topology/outputs.js:20",
+        "v3:src/render/main.js:266",
+        "v2:src/ui/10b-outputs.js:12"
       ]
     },
-    "note": "Par sortie : Bar, Deck, surfaces, vols. Le défaut « une sortie » est DL-005."
+    "note": "Par sortie : Bar, Deck, surfaces, vols. Depuis 8z (Q-23), le second écran de la v2 : aucun, portrait, paysage ou QHD, à droite ou à gauche ; une forme changée le redimensionne sur place (un output.set), sa main et ses fenêtres restent."
   },
   {
     "id": "CAP-22",
@@ -538,17 +543,22 @@
     "id": "CAP-27",
     "name": "Une seule sortie par défaut",
     "v2": "no",
-    "v3": "no",
+    "v3": "yes",
     "shell": "not-claimed",
     "proof": {
-      "tests": [],
-      "qa": [],
+      "tests": [
+        "tests/outputs.test.js"
+      ],
+      "qa": [
+        "tranche 8k",
+        "tranche 8z"
+      ],
       "refs": [
-        "v3:src/render/seed.js:25",
+        "v3:src/render/main.js:46",
         "v2:src/ui/00-core.js:58"
       ]
     },
-    "note": "Les deux labos démarrent avec la sortie portrait ; la QA suppose deux sorties (DL-005)."
+    "note": "La v2 démarre avec la sortie portrait (« off » est un choix). La v3 ne pose que main (8k, Q-05 A) ; depuis 8z, « Aucun » est le défaut du réglage « Second écran »."
   },
   {
     "id": "CAP-28",
