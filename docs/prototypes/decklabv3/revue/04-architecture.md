@@ -677,3 +677,13 @@ Décision Q-08 A + C local : « Matière et congé » pour les Réglages ; « In
 - **Les contrôles en creux et en relief.** Le segmenté est une découpe marquée par une gorge ; l'interrupteur porte une encoche rectangulaire ; le bouton primaire forme une bosse éclairée ; les puces ont un rayon de grain. Le focus épaissit la lumière intérieure, sans contour ajouté. Le survol relève le bord, la pression creuse, la sélection garde sa marque, et le désactivé baisse son intensité. Les tailles mesurées restent au moins 32 px pour les contrôles principaux.
 - **La mesure.** 25 paires de contraste passent ; les 23 pages gardent la taille négociée et les contrôles principaux gardent leur cible 32 px ; aucune transition CSS n'est introduite. Space Grotesk et IBM Plex Mono se résolvent dans Chromium. 149 tests Node, QA 920/920 (2026), 919/919 (7), 920/920 (99), `check_ops` vert.
 - **Revue visuelle acceptée (2026-12-10).** L'opérateur a validé les captures QA du paysage et de la sortie portrait : `85-controls.png` montre les raccourcis en voix Instrument ; `84-rule-calc.png` montre la surface Fenêtres, ses interruptions et ses faders. `DL-006` passe à done dans les registres locaux.
+
+## Tranche 9c : aucun liseré de bord
+
+Porte la règle de la forge `gnu6/gnosix.ds` #1 (`Q-26`), qui amende D4. La parité et la règle sont dans `ROADMAP.md` (E1–E7).
+
+- **Un sens, un signe.** Le liseré servait cinq sens ; chacun a le sien, pris au vocabulaire du système (matière et congé, sillon et arête, la puce d'AMD-001). Le CSS dit lequel en commentaire, avec le numéro du contexte de l'issue.
+- **Le pont est de la géométrie, pas une image.** `joinRow` lit les positions de mise en page (pas les rectangles de l'écran, que l'échelle des sorties fausse) et pose quatre variables sur le panneau ; le `::before` du panneau dessine le pont et ses congés. Le panneau n'est pas coupé ; la navigation, qui peut défiler, l'aurait été : c'est pourquoi le pont n'est pas un débord de la rangée.
+- **Une feuille change ce qu'elle porte.** La page devenue `surface-2`, ses boîtes `surface-2` se seraient fondues : elles sont creusées (`--well`), comme le reste des contrôles (Q-08).
+- **Le garde est double.** Un test node lit le CSS et le JS ; la QA balaie les styles calculés, pseudo-éléments compris. Un liseré écrit par le JS, ou hérité d'une règle oubliée, ne passe ni l'un ni l'autre.
+- **Un contexte mal nommé.** L'issue prenait `.bar .module[aria-pressed]` pour le module ouvert : c'est la Dictée en cours. Le col reste une tranche à part (`Q-27`).

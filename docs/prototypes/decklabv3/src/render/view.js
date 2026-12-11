@@ -473,6 +473,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     n.innerHTML = tr(settingsHTML(p.id, p.page, panelCtx(p)));
     fillLab(n, panelCtx(p));
     n.dataset.page = p.page;
+    n.querySelector('.setnav').addEventListener('scroll', () => joinRow(n));
     layoutPanel(p, n);
   }
   function renderPage(p, n = nodes.get(p.id)) {
@@ -485,6 +486,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     pg.scrollTop = 0;
     for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
     n.dataset.page = p.page;
+    joinRow(n);
   }
   // the panel's inner grid, from what was negotiated at open (p.layout)
   function layoutPanel(p, n) {
@@ -493,6 +495,22 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage');
     Object.assign(nav.style, { columnCount: L.nav.cols, columnGap: SHAPE.panelGap + 'px', overflowY: L.nav.scroll ? 'auto' : 'hidden' });
     pg.style.overflowY = L.page.scroll ? 'auto' : 'hidden';
+    joinRow(n);
+  }
+  // where you are (gnosix.ds #1, 1): the current row is cut from the page's
+  // matter; when it touches the page (the nav's last column) the panel's
+  // ::before bridges the gap with two fillets, so the row opens onto its page.
+  // A row in another column, or scrolled out of the nav, keeps its matter
+  // without a bridge.
+  function joinRow(n) {
+    const nav = n.querySelector('.setnav'), pg = n.querySelector('.setpage'), row = nav?.querySelector('.nv[aria-current=page]');
+    for (const r of nav ? nav.querySelectorAll('.nv.joins') : []) if (r !== row) r.classList.remove('joins');
+    const right = row && row.offsetLeft + row.offsetWidth, y = row && row.offsetTop - nav.scrollTop;
+    const joins = !!row && right >= nav.offsetLeft + nav.clientWidth - 1 && y >= nav.offsetTop - 0.5 && y + row.offsetHeight <= nav.offsetTop + nav.clientHeight + 0.5;
+    row?.classList.toggle('joins', joins);
+    if (!joins) { delete n.dataset.join; return; }
+    n.dataset.join = '';
+    for (const [k, v] of [['--jx', right], ['--jy', y], ['--jw', pg.offsetLeft - right], ['--jh', row.offsetHeight]]) if (n.style.getPropertyValue(k) !== v + 'px') n.style.setProperty(k, v + 'px');
   }
   bar.addEventListener('pointerover', ev => {
     // only a module with a panel in the envelope opens it on a dwell (the

@@ -34,6 +34,7 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **8z** | Le second écran : forme et côté | `Q-05`, `Q-23` | S | le ◐ « Deux sorties » de `parite-v2.md` |
 | **9a** | Le Super du labo et ses tracés | `Q-24`, `Q-25` | M | la limite de 8s (modificateur, guides) |
 | **9b** | Les reçus du bloc | — | S | la limite de 8g et 8o (les reçus) |
+| **9c** | Aucun liseré de bord : chaque sens a son signe | `Q-26`, `Q-27`, `Q-28` | S | gnosix.ds #1 (forge), D4 amendée |
 
 ---
 
@@ -776,3 +777,26 @@ Hyprland vivant aurait chargé. Le bouton « Appliquer » de la v2 n'a pas d'éq
 
 **Taille : S.**
 
+## 9c — Aucun liseré de bord : chaque sens a son signe
+
+**Fait (2026-12-11).** E1–E7 tenus (`tools/ci.sh` : node 215/215, QA 1659/1659 sur les trois graines), prouvés par la QA « tranche 9c » et `tests/edge-stripe.test.js`. Décisions `Q-26`, `Q-27`, `Q-28`.
+
+**Objectif.** Porter dans le labo la règle du système de design (forge `gnu6/gnosix.ds` #1, décidée par l'opérateur le 2026-12-11) : un aplat de couleur sur un seul bord d'un élément (le liseré à gauche d'une rangée choisie) est interdit, et l'enlever ne suffit pas, chaque usage dit quelque chose et reçoit son propre signe.
+
+**Les faits (OBSERVÉ 2026-12-11).** Cinq liserés dans `v3:template.html` : la rangée courante de la navigation des Réglages, le module Dictée qui enregistre (`.bar .module[aria-pressed]`), l'espace actif de l'enveloppe « Espaces » (`.envelope .eb[aria-pressed]`), le préréglage en vigueur, la notification critique (`inset 3px 0 0 var(--alert)`). La v2 n'en avait qu'un, celui de la navigation des Réglages (`v2:template.html:74`). L'issue décrivait à tort le contexte 2 comme « le module dont l'enveloppe est ouverte » : c'est la Dictée en cours, qui porte déjà son anneau `.rec` ; le module ouvert (`aria-expanded`) n'a aucune marque, ni en v2 ni en v3. D4 (« sélection = fond + liseré ») est amendée par la règle.
+
+**Parité et règle à tenir (E1–E7).**
+
+| | Invariant | Source |
+|---|---|---|
+| E1 | Aucun liseré : aucune ombre intérieure poussée d'un bord vertical sans flou, aucune bordure latérale de 2 px ou plus, ni dans le CSS du labo ni dans son JS, ni à l'exécution (un balayage des styles calculés, pseudo-éléments compris, au repos, dans les Réglages, dans le centre). Un filet de 1 px qui sépare deux zones ne marque rien et reste permis. | gnosix.ds #1 |
+| E2 | Où l'on est : la rangée courante des Réglages est de la matière de la page, qui devient une feuille `surface-2` ; dans la dernière colonne de la navigation, elle s'ouvre sur sa page par un pont et deux congés ; dans une autre colonne, ou sortie de la navigation par défilement, elle garde la matière sans pont (`Q-27`). | gnosix.ds #1, 1 |
+| E3 | Sur la feuille de la page, ce qui était une boîte `surface-2` (encadrés, `kbd`, badges, `select`, bouton secondaire, étapes d'une macro, état du bloc) est creusé (`--well`), le vocabulaire « entailles » de Q-08. | Q-08 |
+| E4 | Lequel parmi ses pairs : la liste des espaces est un sillon, l'espace actif est l'arête qui en sort (lumière en haut, ombre dessous). | gnosix.ds #1, 3 |
+| E5 | Ce qui est en vigueur : le préréglage appliqué porte une seule puce (le triangle d'AMD-001) devant son nom ; sa rangée reste neutre. | gnosix.ds #1, 4 |
+| E6 | L'urgence : une notification critique porte la rangée de puces d'AMD-001 en `--alert`, espacées sur sa hauteur ; une autre n'en porte pas. | gnosix.ds #1, 5 |
+| E7 | Les soulignés restent permis, bornés : horizontaux, sous le texte, pas plus larges que lui. Le choix d'un segmenté est une décoration du texte ; l'onglet actif d'un groupe, un pied de 2 px de son titre (qui se coupe en ellipse). | gnosix.ds #1, question |
+
+**Limites (écrites).** Le « col » (le module ouvert d'où pousse son enveloppe, `gnosix.ds` #1, 2) n'est pas fait : il change la matière et le placement de l'enveloppe, une tranche à part (`Q-27`). Le module Dictée en cours garde son anneau `.rec`, qui n'est pas un liseré. Les pixels ne sont pas comparés (`Q-18`) : la forme du pont est vérifiée par sa géométrie (il touche la page, au niveau de la rangée) et sur capture.
+
+**Taille : S.**
