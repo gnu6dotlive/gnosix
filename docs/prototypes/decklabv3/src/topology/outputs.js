@@ -39,7 +39,9 @@ export function reservationOf(e, output) {
 
 // The frame of one output: insets (border plus every reservation on each edge),
 // the work area the windows tile in, and where an edge drawer goes.
-export function resolveFrame(output, entities, border = BORDER_THICKNESS) {
+// (the frame's thickness is the output's, metrics.border, a setting; the
+// shell's BORDER_THICKNESS by default)
+export function resolveFrame(output, entities, border = output.metrics?.border ?? BORDER_THICKNESS) {
   const ins = { left: border, top: border, right: border, bottom: border };
   const reservations = [];
   for (const e of Object.values(entities)) {

@@ -77,8 +77,11 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .material .mat{fill:none}
 .material .edge{fill:none;stroke:color-mix(in srgb,var(--ink) var(--edge-mix,8%),transparent);stroke-width:1}
 .wins{position:absolute;inset:0}
-.win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--well-edge);overflow:hidden}
-.win.active{border-color:var(--primary)}
+.win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--border-in,var(--well-edge));overflow:hidden}
+/* the focus frame (col.active_border): two colours at an angle, on the border box */
+.win.active{border-color:transparent;background:linear-gradient(var(--win),var(--win)) padding-box,linear-gradient(var(--border-angle,45deg),var(--border-a,var(--primary)),var(--border-b,var(--primary))) border-box}
+.panel input.scol{width:44px;height:28px;padding:2px;border:0;border-radius:var(--r-control);background:var(--well);cursor:pointer}
+.panel input.scol:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
 /* 8y: the inactive windows' veil (decoration:dim_inactive), changed at once */
 .win::after{content:"";position:absolute;inset:0;pointer-events:none;background:color-mix(in srgb,var(--well) calc(var(--dim, 0) * 100%),transparent)}
 .win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);font-size:var(--t-s);color:var(--ink-2)}
@@ -664,7 +667,9 @@ function reservationOf(e, output) {
 
 // The frame of one output: insets (border plus every reservation on each edge),
 // the work area the windows tile in, and where an edge drawer goes.
-function resolveFrame(output, entities, border = BORDER_THICKNESS) {
+// (the frame's thickness is the output's, metrics.border, a setting; the
+// shell's BORDER_THICKNESS by default)
+function resolveFrame(output, entities, border = output.metrics?.border ?? BORDER_THICKNESS) {
   const ins = { left: border, top: border, right: border, bottom: border };
   const reservations = [];
   for (const e of Object.values(entities)) {
@@ -2451,7 +2456,8 @@ const EN = {
   'Ici : en bas.': 'Here: at the bottom.', 'Ici : en haut.': 'Here: at the top.', 'Ici : à gauche.': 'Here: on the left.', 'Ici : à droite.': 'Here: on the right.',
   ' Le bord de la Bar reste le sien : le Deck prend alors le bord opposé.': ' The Bar keeps its own edge: the Deck then takes the opposite one.',
   'Les fenêtres lui laissent sa bande, au lieu de passer dessous.': 'Windows leave it its band instead of passing under it.',
-  'le Deck masqué jusqu’au bord, la forme des modules, la pastille et l’étalement de la cache.': 'the Deck hidden until the edge, the module form, the stash badge and spread.',
+  'la forme des modules et l’étalement de la cache au survol.': 'the module form and the stash spreading on hover.',
+  'Masqué jusqu’au bord': 'Hidden until the edge', 'Le Deck se retire dans le cadre ; le pointeur au bord le fait monter.': 'The Deck withdraws into the frame; the pointer at the edge brings it up.',
   'La vague': 'The wave', 'Portée de la vague': 'Wave reach', ' cartes': ' cards', 'Combien de cartes autour du pointeur grossissent avec lui.': 'How many cards around the pointer grow with it.',
   'Tempo': 'Tempo', 'La vitesse de la vague et de la sortie de la Bar.': 'The speed of the wave and of the Bar’s reveal.',
   'Pastille du nombre': 'Count badge', 'Le nombre de fenêtres d’une pile, sur sa carte.': 'A pile’s window count, on its card.',
@@ -2459,7 +2465,11 @@ const EN = {
   'Tolérance du clic': 'Click tolerance', 'Un pointeur qui bouge moins reste un clic.': 'A pointer that moves less is still a click.',
   'Sortie du Deck': 'Out of the Deck', 'Une carte qu’on range et qui sort du Deck d’autant est saisie.': 'A card being reordered that leaves the Deck by this much is grabbed.',
   'Les fenêtres': 'Windows', 'Appui sur une fenêtre': 'Press on a window', 'Un appui maintenu sur la barre de titre prend la fenêtre en carte.': 'A press held on the title bar takes the window as a card.',
-  'l’inclinaison d’une carte portée et le temps de pose sur la cache.': 'the tilt of a carried card and the dwell over the stash.',
+  'Le cadre': 'The frame', 'Épaisseur du cadre': 'Frame thickness', 'La matière autour de l’écran, hors de la Bar.': 'The material around the screen, outside the Bar.',
+  'Arrondi du cadre': 'Frame rounding', 'Le rayon des coins du trou où vivent les fenêtres.': 'The corner radius of the hole the windows live in.',
+  'Inclinaison en vol': 'Tilt in flight', 'Une carte portée penche dans le sens où elle va.': 'A carried card leans the way it goes.',
+  'Durée des vols': 'Flight duration', 'Le tempo de tous les vols ; 320 ms : comme ils sont déclarés. Un contrat réglé dans Mouvements garde sa part.': 'The tempo of every flight; 320 ms: as declared. A contract tuned in Motion keeps its share.',
+  'La carte se retourne en fenêtre': 'The card turns into the window', 'Sinon, elle atterrit sans se retourner.': 'Otherwise it lands without turning.',
   'partout': 'anywhere', 'tout': 'any', 'Aucune': 'None', 'Retournée': 'Flipped', 'Basculée': 'Tipped', 'Pliée': 'Folded',
   ' Ce qui est réglé ici se pose sur le contrat déclaré.': ' What is tuned here lies over the declared contract.',
   'Durée': 'Duration', 'Trajet': 'Path', 'Droit': 'Straight', 'En arc': 'Arc', 'Bascule': 'Turn', 'Rétablir': 'Reset',
@@ -2468,6 +2478,8 @@ const EN = {
   'Fiches': 'Sheets', 'La fiche d’une carte ou d’une pile de la cache.': 'The sheet of a card or of a stash pile.',
   'Délai d’inactivité': 'Idle delay', 'Pour une surface « Inactive » : le temps sans le pointeur avant qu’elle se ferme.': 'For an “Idle” surface: the time without the pointer before it closes.',
   'la politique du centre de notifications et des toasts.': 'the policy of the notification centre and of toasts.',
+  'Cadre de focus': 'Focus frame', 'Active, première couleur': 'Active, first colour', 'Active, seconde couleur': 'Active, second colour',
+  'col.active_border : un dégradé de deux couleurs.': 'col.active_border: a gradient of two colours.', 'Angle du dégradé': 'Gradient angle', 'Inactive': 'Inactive',
   // what a window shows (sample content)
   'Téléchargements': 'Downloads', 'Vidéos': 'Videos', 'Documents': 'Documents', 'Images': 'Pictures',
   'On regarde le Deck ensemble ?': 'Shall we look at the Deck together?', 'Oui, la main en éventail d’abord.': 'Yes, the fanned hand first.',
@@ -3430,10 +3442,11 @@ const PRESETS = [
   { id: 'tarot', name: 'Tarot', hint: 'de grandes cartes en éventail', prefs: { cardForm: 'tarot', cardSize: 44, composition: 'fan', fanArc: 0.5, fanRot: 6, magnify: 1.35 } },
 ];
 
+const HEX_PREFS = ['borderA', 'borderB', 'borderInactive'];
 const POLICIES = ['outside', 'leave', 'idle', 'persist'];
 // the values a setting may take (8v, V8): a stored value outside them is dropped
 const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES };
-const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000] };
+const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -3475,6 +3488,7 @@ function cleanPrefs(raw, defaults) {
       : d && typeof d === 'object' ? v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(x => typeof x === 'string')
       : typeof v === typeof d && (typeof v !== 'number' || Number.isFinite(v));
     if (k === 'reducedMotion' && !REDUCED_MOTION.includes(v)) continue;
+    if (HEX_PREFS.includes(k) && !(typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))) continue;
     if (k === 'motion') { const m = cleanMotion(v); if (m) out.motion = m; continue; }
     if (CHOICES[k] && !CHOICES[k].includes(v)) continue;
     if (RANGES[k] && !(v >= RANGES[k][0] && v <= RANGES[k][1])) continue;
@@ -3506,7 +3520,7 @@ function cleanRails(raw, outputs) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   return Object.fromEntries(Object.entries(raw).filter(([o, r]) => outputs.includes(o) && RAILS.includes(r)));
 }
-return { KEPT_PREFS, REDUCED_MOTION, PRESETS, POLICIES, CHOICES, RANGES, tunables, presetState, matchPreset, cleanPrefs, cleanMotion, RAILS, cleanRails };
+return { KEPT_PREFS, REDUCED_MOTION, PRESETS, HEX_PREFS, POLICIES, CHOICES, RANGES, tunables, presetState, matchPreset, cleanPrefs, cleanMotion, RAILS, cleanRails };
 })();
 
 /* ===== topology/material.js ===== */
@@ -4632,11 +4646,17 @@ __m['render/flights.js'] = (() => {
 // a duration: the contract does.
 const { resolveContract, reducedContract, createFlight, stepFlight, takeover } = __m['motion/motion.js'];
 
-function createFlights(layer, reg, { overrides = () => ({}), reduced = () => false } = {}) {
+// tune(): the operator's tempo over every flight (scale) and whether a card
+// turns over into a window (flip: false lands it face up, unturned)
+function createFlights(layer, reg, { overrides = () => ({}), reduced = () => false, tune = () => ({}) } = {}) {
   const live = new Map();
   const contractFor = (from, to) => {
-    const c = resolveContract(reg, from, to, overrides());
-    return c && (reduced() ? reducedContract(c) : c);
+    let c = resolveContract(reg, from, to, overrides());
+    if (!c) return c;
+    const { scale = 1, flip = true } = tune();
+    if (scale !== 1) c = { ...c, dur: Math.max(60, c.dur * scale) };
+    if (!flip && to === 'desktop.window' && from !== 'held.window' && c.turn !== 'none') c = { ...c, turn: 'none' };
+    return reduced() ? reducedContract(c) : c;
   };
   function end(F, landed) {
     F.el.remove();
@@ -4680,7 +4700,8 @@ function createFlights(layer, reg, { overrides = () => ({}), reduced = () => fal
   function frame(now) {
     for (const F of [...live.values()]) if (draw(F, now).done) end(F, true);
   }
-  return { play, frame, live };
+  // (contract: the one a flight between two places would play now)
+  return { play, frame, live, contract: contractFor };
 }
 return { createFlights };
 })();
@@ -4802,7 +4823,12 @@ function ruleLines(rules, classOf = a => a) {
   }
   return out;
 }
-const configLines = (cfg, rules, opts = {}) => [...optionLines(cfg), ...ruleLines(rules, opts.classOf), ...(opts.resizeOnBorder != null ? [`general:resize_on_border = ${conf(opts.resizeOnBorder)}`] : [])];
+// the focus frame (the v2's, v2:src/ui/00b-wmopts.js:68): the active
+// border, a gradient of two colours at an angle, and the inactive one
+// (Hyprland's 0xAARRGGBB form, alpha ee as the v2 wrote it)
+const hyprColour = hex => `0xee${hex.slice(1).toLowerCase()}`;
+const borderLines = b => [`general:col.active_border = ${hyprColour(b.a)} ${hyprColour(b.b)} ${b.angle}deg`, `general:col.inactive_border = ${hyprColour(b.inactive)}`];
+const configLines = (cfg, rules, opts = {}) => [...optionLines(cfg), ...(opts.border ? borderLines(opts.border) : []), ...ruleLines(rules, opts.classOf), ...(opts.resizeOnBorder != null ? [`general:resize_on_border = ${conf(opts.resizeOnBorder)}`] : [])];
 
 // An option line read back from hyprland.conf (an import of a hand edit):
 // [cfg key, value] when the path is one of ours and the value is one its
@@ -4817,7 +4843,7 @@ function optionFromLine(line) {
   const n = +raw;
   return Number.isFinite(n) && n >= a[0] && n <= a[1] ? [k, n] : null;
 }
-return { WM_OPTIONS, FOLLOW_HINTS, OPTION_LABELS, optionOk, optionValue, RULE_SIZE, ruleErrors, rulesErrors, optionLines, ruleLines, configLines, optionFromLine };
+return { WM_OPTIONS, FOLLOW_HINTS, OPTION_LABELS, optionOk, optionValue, RULE_SIZE, ruleErrors, rulesErrors, optionLines, ruleLines, borderLines, configLines, optionFromLine };
 })();
 
 /* ===== render/settings.js ===== */
@@ -4867,9 +4893,8 @@ const WAITS = {
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
-  deck: 'le Deck masqué jusqu’au bord, la forme des modules, la pastille et l’étalement de la cache.',
+  deck: 'la forme des modules et l’étalement de la cache au survol.',
   surfaces: 'la politique du centre de notifications et des toasts.',
-  behaviour: 'l’inclinaison d’une carte portée et le temps de pose sur la cache.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
@@ -4924,6 +4949,7 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
     body = `<h3 class="grp">Place</h3>`
       + row('Bord du Deck', seg('deckEdge', prefs.deckEdge, [['auto', 'Auto'], ['bottom', 'Bas'], ['top', 'Haut'], ['left', 'Gauche'], ['right', 'Droite']]), `Ici : ${{ bottom: 'en bas', top: 'en haut', left: 'à gauche', right: 'à droite' }[edgeNow]}. Le bord de la Bar reste le sien : le Deck prend alors le bord opposé.`)
       + row('Réserver sa place', sw('reserveDeck', prefs.reserveDeck), 'Les fenêtres lui laissent sa bande, au lieu de passer dessous.')
+      + row('Masqué jusqu’au bord', sw('deckHides', prefs.deckHides), 'Le Deck se retire dans le cadre ; le pointeur au bord le fait monter.')
       + `<h3 class="grp">Cartes</h3>`
       + row('Forme des cartes', seg('cardForm', prefs.cardForm, [['tile', 'Tuile'], ['playing', 'Carte'], ['tarot', 'Tarot']]), 'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.')
       + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
@@ -5001,9 +5027,11 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Appui pour saisir', rng('holdMs', prefs.holdMs, 80, 600, 10, ' ms'), 'Un appui maintenu aussi longtemps soulève la carte.')
       + row('Tolérance du clic', rng('slop', prefs.slop, 2, 20, 1, ' px'), 'Un pointeur qui bouge moins reste un clic.')
       + row('Sortie du Deck', rng('breakout', prefs.breakout, 20, 160, 5, ' px'), 'Une carte qu’on range et qui sort du Deck d’autant est saisie.')
+      + row('Inclinaison en vol', rng('tilt', prefs.tilt, 0, 1.5, 0.05, ''), 'Une carte portée penche dans le sens où elle va.')
+      + row('Durée des vols', rng('flightMs', prefs.flightMs, 150, 1200, 10, ' ms'), 'Le tempo de tous les vols ; 320 ms : comme ils sont déclarés. Un contrat réglé dans Mouvements garde sa part.')
+      + row('La carte se retourne en fenêtre', sw('flip', prefs.flip), 'Sinon, elle atterrit sans se retourner.')
       + `<h3 class="grp">Les fenêtres</h3>`
-      + row('Appui sur une fenêtre', rng('winHoldMs', prefs.winHoldMs, 250, 1200, 10, ' ms'), 'Un appui maintenu sur la barre de titre prend la fenêtre en carte.')
-      + building(page);
+      + row('Appui sur une fenêtre', rng('winHoldMs', prefs.winHoldMs, 250, 1200, 10, ' ms'), 'Un appui maintenu sur la barre de titre prend la fenêtre en carte.');
   } else if (page === 'dictation') {
     // 8x, the shell's (DICTATION-UX-02): where the bubble stands
     body = `<h3 class="grp">La bulle</h3>`
@@ -5023,7 +5051,10 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
     body = `<h3 class="grp">La matière</h3>`
       + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')
       + row('Arrondi', rng('round', shape.round, 6, 12, 1, ' px', 'shape'), 'Rayon minimal des bosses.')
-      + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'));
+      + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'))
+      + `<h3 class="grp">Le cadre</h3>`
+      + row('Épaisseur du cadre', rng('frame', prefs.frame, 4, 24, 1, ' px'), 'La matière autour de l’écran, hors de la Bar.')
+      + row('Arrondi du cadre', rng('holeRadius', shape.holeRadius, 8, 40, 1, ' px', 'shape'), 'Le rayon des coins du trou où vivent les fenêtres.');
   } else if (page === 'windows') {
     body = windowsPage(wm, prefs);
   } else if (page === 'controls') {
@@ -5108,6 +5139,13 @@ function windowsPage(wm, prefs) {
     h += row(OPTION_LABELS[k], ctl, k === 'followMouse' ? `follow_mouse ${v} · ${FOLLOW_HINTS[v] || ''}` : '');
   }
   h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Super+Ctrl+flèches.');
+  // the v2's focus frame (col.active_border, col.inactive_border)
+  const col = (key, v) => by => `<input type="color" class="scol" tabindex="-1" value="${v}" aria-labelledby="${by}" data-entity="${P}.${key}" data-pref="${key}">`;
+  h += `<h3 class="grp">Cadre de focus</h3>`
+    + row('Active, première couleur', col('borderA', prefs.borderA), 'col.active_border : un dégradé de deux couleurs.')
+    + row('Active, seconde couleur', col('borderB', prefs.borderB))
+    + row('Angle du dégradé', rng('borderAngle', prefs.borderAngle, 0, 360, 5, '°'))
+    + row('Inactive', col('borderInactive', prefs.borderInactive), 'col.inactive_border');
   h += `<h3 class="grp">Règles d’application</h3>`;
   wm.rules.forEach((r, i) => {
     const app = APPS.find(x => x[0] === r.app), noWs = r.ws == null || r.ws === '';
@@ -5124,7 +5162,7 @@ function windowsPage(wm, prefs) {
   const free = APPS.filter(([a]) => a !== 'appstack' && a !== 'settings' && !wm.rules.some(r => r.app === a));
   if (free.length) h += row('Nouvelle règle pour', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.ruleapp" data-ruleapp>${free.map(([a, label]) => `<option value="${a}">${label}</option>`).join('')}</select>`
     + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.ruleadd" data-ruleadd>Ajouter</button></span>`);
-  h += `<h3 class="grp">hyprland.conf</h3><pre class="conf" aria-label="Lignes écrites dans hyprland.conf">${configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder }).join('\n')}</pre>`;
+  h += `<h3 class="grp">hyprland.conf</h3><pre class="conf" aria-label="Lignes écrites dans hyprland.conf">${configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder, border: { a: prefs.borderA, b: prefs.borderB, angle: prefs.borderAngle, inactive: prefs.borderInactive } }).join('\n')}</pre>`;
   return h;
 }
 
@@ -5363,7 +5401,7 @@ const { accessibleName, accessibleDescription } = __m['a11y/a11y.js'];
 const { icon } = __m['icons.js'];
 const { isHorizontal, toRail } = __m['topology/rail.js'];
 const { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } = __m['render/bar.js'];
-const { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions } = __m['render/deck-layout.js'];
+const { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions, DECK } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
 const { place, typewriterStep, breath, stagger, SPANS, BUBBLE, BUBBLE_GAP, elapsed, isLive } = __m['render/dictation.js'];
 const { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } = __m['render/seed.js'];
@@ -5404,7 +5442,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   // the lab's drawings (9a): over everything, never a target, hidden from the tree
   const labdraw = document.createElementNS(NS, 'svg'); labdraw.setAttribute('class', 'labdraw'); labdraw.setAttribute('aria-hidden', 'true');
   root.append(wins, matter, svg, bar, deck, surfaces, flightLayer, labdraw);
-  v.flights = createFlights(flightLayer, motion, { overrides, reduced });
+  v.flights = createFlights(flightLayer, motion, { overrides, reduced, tune: () => ({ scale: (prefs.flightMs ?? 320) / 320, flip: prefs.flip !== false }) });
   host.append(root);
   v.root = root;
 
@@ -5602,6 +5640,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       return nxt;
     });
     const geo = deckGeometry(states, T.F.len, O, gaps);
+    // hidden until the edge (the v2's « Masqué jusqu'au bord »): the cards
+    // sink past the frame and the matter closes over them; they rise when
+    // the pointer reaches the edge or something holds the Deck
+    const hideOff = deckHideFrame(T, dt, reduced, O);
+    if (hideOff > 0.01) for (const c of geo) c.v -= hideOff;
     const t0 = performance.now();
     // a sheet stands on the Deck above its card: its content box, then its block
     const blocks = [];
@@ -5783,6 +5826,24 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   // The Bar's reveal (BAR-03A): shown while the pointer is on its edge or in
   // it or in its envelope, while the keyboard is in it, or always; it hides
   // barHideMs after the pointer leaves. Its panels open on a hover dwell.
+  v.deckShow = 1;
+  function deckHideFrame(T, dt, reduced, O) {
+    let target = 1;
+    if (prefs.deckHides) {
+      const now = performance.now(), ae = document.activeElement;
+      const held = busy() || T.sheets.length || T.panels.length || T.appstacks.length || (focusBy() === 'kb' && !!ae && deck.contains(ae));
+      const depth = 2 * DECK.pad + O.na * O.magnify + O.centerLift + SHAPE.margin;
+      const near = !!v.pointer && toSide(T.F, v.pointer.x, v.pointer.y)[1] <= (v.deckShow > 0.5 ? depth : 6);
+      if (near || held) { v.deckLeaveAt = null; target = 1; }
+      else { v.deckLeaveAt ??= now; target = now - v.deckLeaveAt < 500 ? Math.round(v.deckShow) : 0; }
+      v.deckShow = approach(v.deckShow, target, dt, 60 / (prefs.tempo || 1), reduced);
+      if (Math.abs(v.deckShow - target) < 1e-3) v.deckShow = target;
+      deck.toggleAttribute('inert', v.deckShow < 0.05);
+      return (1 - v.deckShow) * (2 * DECK.pad + O.na * O.magnify + O.centerLift + SHAPE.margin + 8);
+    }
+    v.deckShow = 1; deck.removeAttribute('inert');
+    return 0;
+  }
   function barFrame(T, dt, reduced) {
     const now = performance.now(), env = T.envelopes[0], envNode = env && nodes.get(env.id);
     // only a focus a key gave pins the Bar (focusBy is the one authority):
@@ -6456,7 +6517,7 @@ const { press, step, slotAt } = __m['gesture/drag.js'];
 const { withMode, fieldIntent } = __m['appstack/search.js'];
 const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
-const { RAIL_WIDTH } = __m['topology/rail.js'];
+const { RAIL_WIDTH, BORDER_THICKNESS } = __m['topology/rail.js'];
 const { secondRect, SCREEN2_DESC } = __m['topology/outputs.js'];
 const { ARROWS } = __m['lab/overlays.js'];
 const { cardDims, DECK } = __m['render/deck-layout.js'];
@@ -6539,6 +6600,10 @@ const prefs = {
   // the Bar's: it then takes the opposite one) and whether it reserves its
   // band from the windows (v2:src/ui/00-core.js:84, 01-windows.js:6)
   barThick: RAIL_WIDTH, deckEdge: 'auto', reserveDeck: false,
+  // the v2's frame thickness (Avancé), the shell's BORDER_THICKNESS by default
+  frame: BORDER_THICKNESS,
+  // the v2's « Masqué jusqu'au bord »: the Deck rises when the pointer reaches its edge
+  deckHides: false,
   // the v2's Deck tunables: the count on a pile, the wave's reach (in cards),
   // the tempo of the wave and the Bar's reveal (1: as declared)
   stashBadge: true, reach: 2.5, tempo: 1,
@@ -6546,6 +6611,9 @@ const prefs = {
   // that is still a click, the distance out of the Deck that grabs, the hold
   // that takes a window as a card
   holdMs: 180, slop: 6, breakout: 60, winHoldMs: 480,
+  // a carried card's lean, the flights' tempo (320 ms: as declared) and
+  // whether a card turns over into its window on landing (the v2's)
+  tilt: 0.6, flightMs: 320, flip: true,
   // the v2's Mouvements: per contract, the operator's duration, path, turn
   motion: {},
   // the v2's Surfaces page: how each held surface closes. « outside » is
@@ -6562,6 +6630,9 @@ const prefs = {
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,
   // a window's border resizes it (Hyprland's resize_on_border)
   resizeOnBorder: true,
+  // the v2's focus frame: the active border's two colours and their angle,
+  // the inactive border (v3's tokens by default: one colour, as before)
+  borderA: TOKENS.primary, borderB: TOKENS.primary, borderAngle: 45, borderInactive: TOKENS['well-edge'],
   // notifications: « Ne pas déranger » silences the toasts, never the centre
   dnd: false, toasts: true, toastMs: 4200,
   // 8p, the shell's: a rule per application (show, silent, off; none is
@@ -6633,7 +6704,8 @@ const motionReduced = () => prefs.reducedMotion === 'always' || reduced.matches;
 // Réglages › Contrôles and the signed block in hyprland.conf, after the wm's
 // options and rules; remembered, and a stored set that does not check is dropped
 const CTL_KEY = 'decklabv3.controls';
-const wmConfig = () => configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder });
+const borderOf = () => ({ a: prefs.borderA, b: prefs.borderB, angle: prefs.borderAngle, inactive: prefs.borderInactive });
+const wmConfig = () => configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder, border: borderOf() });
 const ctl = { reg: defaultRegistry(), conf: '', rec: null, receipts: [] };
 try {
   const raw = JSON.parse(localStorage.getItem(CTL_KEY) || 'null');
@@ -6694,7 +6766,7 @@ const deckDepth = edge => 2 * DECK.pad + cardDims(prefs.cardForm, prefs.cardSize
 function syncFrames() {
   const txs = [];
   for (const [id, o] of Object.entries(store.scene.outputs)) {
-    if (o.metrics.thickness !== prefs.barThick) txs.push({ type: 'output.set', id, patch: { metrics: { ...o.metrics, thickness: prefs.barThick } } });
+    if (o.metrics.thickness !== prefs.barThick || (o.metrics.border ?? BORDER_THICKNESS) !== prefs.frame) txs.push({ type: 'output.set', id, patch: { metrics: { ...o.metrics, thickness: prefs.barThick, border: prefs.frame } } });
     const d = store.scene.entities[`deck.${id}`];
     if (!d) continue;
     const edge = deckEdgeFor(o.rail), reserves = prefs.reserveDeck ? { edge, thickness: deckDepth(edge) } : false;
@@ -6702,7 +6774,7 @@ function syncFrames() {
   }
   if (txs.length) apply(txs);
 }
-const MATTER_PREFS = ['matOpacity', 'matBlur', 'edgeLight'];
+const MATTER_PREFS = ['matOpacity', 'matBlur', 'edgeLight', 'borderAngle'];
 // the material's look (Apparence), on every output at once
 function paintMatter() {
   const r = document.documentElement.style;
@@ -6710,6 +6782,8 @@ function paintMatter() {
   r.setProperty('--mat-mix', Math.round(prefs.matOpacity * 100) + '%');
   r.setProperty('--mat-blur', prefs.matBlur + 'px');
   r.setProperty('--edge-mix', (prefs.edgeLight * 22).toFixed(1) + '%');
+  r.setProperty('--border-a', prefs.borderA); r.setProperty('--border-b', prefs.borderB);
+  r.setProperty('--border-angle', prefs.borderAngle + 'deg'); r.setProperty('--border-in', prefs.borderInactive);
 }
 // a page shows the live values: after a change it is drawn again, and the
 // keyboard stays on the control it was on
@@ -6723,7 +6797,7 @@ function repaintPanels() {
 }
 function setPref(k, val) {
   prefs[k] = val; applyPrefs();
-  if (k === 'resizeOnBorder') syncCtl('options de fenêtres');
+  if (k === 'resizeOnBorder' || k.startsWith('border')) syncCtl('options de fenêtres');
   if (k === 'stashForm' || k === 'stashCap') syncStash();
   if (k === 'dictPublisher' && !val) dictSet('idle');
   if (k === 'labMod') { setLatch(false); paintSuper(); }
@@ -7333,8 +7407,14 @@ function lift() {
   if (v) v.hover = null;
   moveClone(drag.g.x, drag.g.y);
 }
+// a carried card leans into its motion (the v2's tilt), by its speed across;
+// none under reduced motion or at tilt 0
 function moveClone(x, y) {
-  if (drag?.clone) drag.clone.style.transform = `translate(${x - drag.off[0]}px, ${y - drag.off[1]}px)`;
+  if (!drag?.clone) return;
+  const now = performance.now(), dt = Math.max(1, now - (drag.mt || now - 16)), vx = drag.mx == null ? 0 : (x - drag.mx) * 16 / dt;
+  const want = motionReduced() ? 0 : Math.max(-16, Math.min(16, vx * prefs.tilt * 0.6));
+  drag.rot = (drag.rot || 0) * 0.7 + want * 0.3; drag.mx = x; drag.mt = now;
+  drag.clone.style.transform = `translate(${x - drag.off[0]}px, ${y - drag.off[1]}px)${Math.abs(drag.rot) > 0.05 ? ` rotate(${drag.rot.toFixed(2)}deg)` : ''}`;
 }
 addEventListener('pointermove', ev => {
   if (winResize) { moveWindowResize(ev); return; }
@@ -8199,12 +8279,14 @@ function tuneContract(id, val) {
 // a range acts as it moves: its value is shown, its change applied
 document.getElementById('holder').addEventListener('input', ev => {
   const n = ev.target;
+  // a colour (the focus frame) acts as it is picked
+  if (n.type === 'color' && n.dataset.pref && n.closest('.panel')) { if (/^#[0-9a-f]{6}$/i.test(n.value)) { prefs[n.dataset.pref] = n.value; paintMatter(); savePrefs(); } return; }
   if (n.type !== 'range' || !n.closest('.panel')) return;
   const unit = n.dataset.unit || '';
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize') syncFrames(); savePrefs(); }
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize' || n.dataset.pref === 'frame') syncFrames(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule || n.dataset.mot) setting(p, n.dataset, n.value, false);
 });

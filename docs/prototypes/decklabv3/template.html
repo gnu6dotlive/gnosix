@@ -77,8 +77,11 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .material .mat{fill:none}
 .material .edge{fill:none;stroke:color-mix(in srgb,var(--ink) var(--edge-mix,8%),transparent);stroke-width:1}
 .wins{position:absolute;inset:0}
-.win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--well-edge);overflow:hidden}
-.win.active{border-color:var(--primary)}
+.win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--border-in,var(--well-edge));overflow:hidden}
+/* the focus frame (col.active_border): two colours at an angle, on the border box */
+.win.active{border-color:transparent;background:linear-gradient(var(--win),var(--win)) padding-box,linear-gradient(var(--border-angle,45deg),var(--border-a,var(--primary)),var(--border-b,var(--primary))) border-box}
+.panel input.scol{width:44px;height:28px;padding:2px;border:0;border-radius:var(--r-control);background:var(--well);cursor:pointer}
+.panel input.scol:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
 /* 8y: the inactive windows' veil (decoration:dim_inactive), changed at once */
 .win::after{content:"";position:absolute;inset:0;pointer-events:none;background:color-mix(in srgb,var(--well) calc(var(--dim, 0) * 100%),transparent)}
 .win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);font-size:var(--t-s);color:var(--ink-2)}

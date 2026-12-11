@@ -18,7 +18,7 @@ import { press, step, slotAt } from '../gesture/drag.js';
 import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
-import { RAIL_WIDTH } from '../topology/rail.js';
+import { RAIL_WIDTH, BORDER_THICKNESS } from '../topology/rail.js';
 import { secondRect, SCREEN2_DESC } from '../topology/outputs.js';
 import { ARROWS } from '../lab/overlays.js';
 import { cardDims, DECK } from './deck-layout.js';
@@ -101,6 +101,10 @@ const prefs = {
   // the Bar's: it then takes the opposite one) and whether it reserves its
   // band from the windows (v2:src/ui/00-core.js:84, 01-windows.js:6)
   barThick: RAIL_WIDTH, deckEdge: 'auto', reserveDeck: false,
+  // the v2's frame thickness (Avancé), the shell's BORDER_THICKNESS by default
+  frame: BORDER_THICKNESS,
+  // the v2's « Masqué jusqu'au bord »: the Deck rises when the pointer reaches its edge
+  deckHides: false,
   // the v2's Deck tunables: the count on a pile, the wave's reach (in cards),
   // the tempo of the wave and the Bar's reveal (1: as declared)
   stashBadge: true, reach: 2.5, tempo: 1,
@@ -108,6 +112,9 @@ const prefs = {
   // that is still a click, the distance out of the Deck that grabs, the hold
   // that takes a window as a card
   holdMs: 180, slop: 6, breakout: 60, winHoldMs: 480,
+  // a carried card's lean, the flights' tempo (320 ms: as declared) and
+  // whether a card turns over into its window on landing (the v2's)
+  tilt: 0.6, flightMs: 320, flip: true,
   // the v2's Mouvements: per contract, the operator's duration, path, turn
   motion: {},
   // the v2's Surfaces page: how each held surface closes. « outside » is
@@ -124,6 +131,9 @@ const prefs = {
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,
   // a window's border resizes it (Hyprland's resize_on_border)
   resizeOnBorder: true,
+  // the v2's focus frame: the active border's two colours and their angle,
+  // the inactive border (v3's tokens by default: one colour, as before)
+  borderA: TOKENS.primary, borderB: TOKENS.primary, borderAngle: 45, borderInactive: TOKENS['well-edge'],
   // notifications: « Ne pas déranger » silences the toasts, never the centre
   dnd: false, toasts: true, toastMs: 4200,
   // 8p, the shell's: a rule per application (show, silent, off; none is
@@ -195,7 +205,8 @@ const motionReduced = () => prefs.reducedMotion === 'always' || reduced.matches;
 // Réglages › Contrôles and the signed block in hyprland.conf, after the wm's
 // options and rules; remembered, and a stored set that does not check is dropped
 const CTL_KEY = 'decklabv3.controls';
-const wmConfig = () => configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder });
+const borderOf = () => ({ a: prefs.borderA, b: prefs.borderB, angle: prefs.borderAngle, inactive: prefs.borderInactive });
+const wmConfig = () => configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder, border: borderOf() });
 const ctl = { reg: defaultRegistry(), conf: '', rec: null, receipts: [] };
 try {
   const raw = JSON.parse(localStorage.getItem(CTL_KEY) || 'null');
@@ -256,7 +267,7 @@ const deckDepth = edge => 2 * DECK.pad + cardDims(prefs.cardForm, prefs.cardSize
 function syncFrames() {
   const txs = [];
   for (const [id, o] of Object.entries(store.scene.outputs)) {
-    if (o.metrics.thickness !== prefs.barThick) txs.push({ type: 'output.set', id, patch: { metrics: { ...o.metrics, thickness: prefs.barThick } } });
+    if (o.metrics.thickness !== prefs.barThick || (o.metrics.border ?? BORDER_THICKNESS) !== prefs.frame) txs.push({ type: 'output.set', id, patch: { metrics: { ...o.metrics, thickness: prefs.barThick, border: prefs.frame } } });
     const d = store.scene.entities[`deck.${id}`];
     if (!d) continue;
     const edge = deckEdgeFor(o.rail), reserves = prefs.reserveDeck ? { edge, thickness: deckDepth(edge) } : false;
@@ -264,7 +275,7 @@ function syncFrames() {
   }
   if (txs.length) apply(txs);
 }
-const MATTER_PREFS = ['matOpacity', 'matBlur', 'edgeLight'];
+const MATTER_PREFS = ['matOpacity', 'matBlur', 'edgeLight', 'borderAngle'];
 // the material's look (Apparence), on every output at once
 function paintMatter() {
   const r = document.documentElement.style;
@@ -272,6 +283,8 @@ function paintMatter() {
   r.setProperty('--mat-mix', Math.round(prefs.matOpacity * 100) + '%');
   r.setProperty('--mat-blur', prefs.matBlur + 'px');
   r.setProperty('--edge-mix', (prefs.edgeLight * 22).toFixed(1) + '%');
+  r.setProperty('--border-a', prefs.borderA); r.setProperty('--border-b', prefs.borderB);
+  r.setProperty('--border-angle', prefs.borderAngle + 'deg'); r.setProperty('--border-in', prefs.borderInactive);
 }
 // a page shows the live values: after a change it is drawn again, and the
 // keyboard stays on the control it was on
@@ -285,7 +298,7 @@ function repaintPanels() {
 }
 function setPref(k, val) {
   prefs[k] = val; applyPrefs();
-  if (k === 'resizeOnBorder') syncCtl('options de fenêtres');
+  if (k === 'resizeOnBorder' || k.startsWith('border')) syncCtl('options de fenêtres');
   if (k === 'stashForm' || k === 'stashCap') syncStash();
   if (k === 'dictPublisher' && !val) dictSet('idle');
   if (k === 'labMod') { setLatch(false); paintSuper(); }
@@ -895,8 +908,14 @@ function lift() {
   if (v) v.hover = null;
   moveClone(drag.g.x, drag.g.y);
 }
+// a carried card leans into its motion (the v2's tilt), by its speed across;
+// none under reduced motion or at tilt 0
 function moveClone(x, y) {
-  if (drag?.clone) drag.clone.style.transform = `translate(${x - drag.off[0]}px, ${y - drag.off[1]}px)`;
+  if (!drag?.clone) return;
+  const now = performance.now(), dt = Math.max(1, now - (drag.mt || now - 16)), vx = drag.mx == null ? 0 : (x - drag.mx) * 16 / dt;
+  const want = motionReduced() ? 0 : Math.max(-16, Math.min(16, vx * prefs.tilt * 0.6));
+  drag.rot = (drag.rot || 0) * 0.7 + want * 0.3; drag.mx = x; drag.mt = now;
+  drag.clone.style.transform = `translate(${x - drag.off[0]}px, ${y - drag.off[1]}px)${Math.abs(drag.rot) > 0.05 ? ` rotate(${drag.rot.toFixed(2)}deg)` : ''}`;
 }
 addEventListener('pointermove', ev => {
   if (winResize) { moveWindowResize(ev); return; }
@@ -1761,12 +1780,14 @@ function tuneContract(id, val) {
 // a range acts as it moves: its value is shown, its change applied
 document.getElementById('holder').addEventListener('input', ev => {
   const n = ev.target;
+  // a colour (the focus frame) acts as it is picked
+  if (n.type === 'color' && n.dataset.pref && n.closest('.panel')) { if (/^#[0-9a-f]{6}$/i.test(n.value)) { prefs[n.dataset.pref] = n.value; paintMatter(); savePrefs(); } return; }
   if (n.type !== 'range' || !n.closest('.panel')) return;
   const unit = n.dataset.unit || '';
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize') syncFrames(); savePrefs(); }
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize' || n.dataset.pref === 'frame') syncFrames(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule || n.dataset.mot) setting(p, n.dataset, n.value, false);
 });

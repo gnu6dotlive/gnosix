@@ -10,7 +10,7 @@ import { accessibleName, accessibleDescription } from '../a11y/a11y.js';
 import { icon } from '../icons.js';
 import { isHorizontal, toRail } from '../topology/rail.js';
 import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } from './bar.js';
-import { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions } from './deck-layout.js';
+import { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions, DECK } from './deck-layout.js';
 import { approach } from './ease.js';
 import { place, typewriterStep, breath, stagger, SPANS, BUBBLE, BUBBLE_GAP, elapsed, isLive } from './dictation.js';
 import { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } from './seed.js';
@@ -51,7 +51,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   // the lab's drawings (9a): over everything, never a target, hidden from the tree
   const labdraw = document.createElementNS(NS, 'svg'); labdraw.setAttribute('class', 'labdraw'); labdraw.setAttribute('aria-hidden', 'true');
   root.append(wins, matter, svg, bar, deck, surfaces, flightLayer, labdraw);
-  v.flights = createFlights(flightLayer, motion, { overrides, reduced });
+  v.flights = createFlights(flightLayer, motion, { overrides, reduced, tune: () => ({ scale: (prefs.flightMs ?? 320) / 320, flip: prefs.flip !== false }) });
   host.append(root);
   v.root = root;
 
@@ -249,6 +249,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       return nxt;
     });
     const geo = deckGeometry(states, T.F.len, O, gaps);
+    // hidden until the edge (the v2's « Masqué jusqu'au bord »): the cards
+    // sink past the frame and the matter closes over them; they rise when
+    // the pointer reaches the edge or something holds the Deck
+    const hideOff = deckHideFrame(T, dt, reduced, O);
+    if (hideOff > 0.01) for (const c of geo) c.v -= hideOff;
     const t0 = performance.now();
     // a sheet stands on the Deck above its card: its content box, then its block
     const blocks = [];
@@ -430,6 +435,24 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   // The Bar's reveal (BAR-03A): shown while the pointer is on its edge or in
   // it or in its envelope, while the keyboard is in it, or always; it hides
   // barHideMs after the pointer leaves. Its panels open on a hover dwell.
+  v.deckShow = 1;
+  function deckHideFrame(T, dt, reduced, O) {
+    let target = 1;
+    if (prefs.deckHides) {
+      const now = performance.now(), ae = document.activeElement;
+      const held = busy() || T.sheets.length || T.panels.length || T.appstacks.length || (focusBy() === 'kb' && !!ae && deck.contains(ae));
+      const depth = 2 * DECK.pad + O.na * O.magnify + O.centerLift + SHAPE.margin;
+      const near = !!v.pointer && toSide(T.F, v.pointer.x, v.pointer.y)[1] <= (v.deckShow > 0.5 ? depth : 6);
+      if (near || held) { v.deckLeaveAt = null; target = 1; }
+      else { v.deckLeaveAt ??= now; target = now - v.deckLeaveAt < 500 ? Math.round(v.deckShow) : 0; }
+      v.deckShow = approach(v.deckShow, target, dt, 60 / (prefs.tempo || 1), reduced);
+      if (Math.abs(v.deckShow - target) < 1e-3) v.deckShow = target;
+      deck.toggleAttribute('inert', v.deckShow < 0.05);
+      return (1 - v.deckShow) * (2 * DECK.pad + O.na * O.magnify + O.centerLift + SHAPE.margin + 8);
+    }
+    v.deckShow = 1; deck.removeAttribute('inert');
+    return 0;
+  }
   function barFrame(T, dt, reduced) {
     const now = performance.now(), env = T.envelopes[0], envNode = env && nodes.get(env.id);
     // only a focus a key gave pins the Bar (focusBy is the one authority):

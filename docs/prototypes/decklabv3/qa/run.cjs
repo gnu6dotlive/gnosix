@@ -2558,6 +2558,32 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.mouse.move(ob.x + ob.width * 0.2, ob.y + ob.height * 0.25, { steps: 3 }); await page.waitForTimeout(600);
     check('port P4: « En sortant »: once left, it closes', await ev(() => !decklab.scene().entities['panel.main.settings']));
     await ev(() => decklab.setPref('polPanel', 'outside'));
+    // P5 · the focus frame: its colours reach the window and the lines written for hyprland.conf
+    await ev(() => { decklab.setPref('borderA', '#87a0f4'); decklab.setPref('borderB', '#ff6a00'); decklab.setPref('borderAngle', 90); }); await page.waitForTimeout(150);
+    const fr = await ev(() => ({ bg: getComputedStyle(document.querySelector('[data-out=main] .win.active')).backgroundImage }));
+    const conf = await ev(() => { decklab.openSettings('card.main.module.settings'); return true; }) && await (async () => { await page.waitForTimeout(350); await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.windows"]').click()); await page.waitForTimeout(250); return ev(() => document.querySelector('[data-entity="panel.main.settings"] pre.conf')?.textContent || ''); })();
+    check('port P5: the focus frame is a gradient of its two colours at its angle on the active window', /linear-gradient\(90deg/.test(fr.bg) && /135, 160, 244/.test(fr.bg), fr.bg.slice(0, 160));
+    check('port P5: hyprland.conf gets col.active_border and col.inactive_border', /general:col\.active_border = 0xee87a0f4 0xeeff6a00 90deg/.test(conf) && /general:col\.inactive_border = 0xee/.test(conf), conf.split('\n').filter(l => /col\./.test(l)).join(' | '));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]')?.click()); await page.waitForTimeout(250);
+    // P5 · the frame's thickness
+    await ev(() => decklab.setPref('frame', 20)); await page.waitForTimeout(300);
+    check('port P5: « Épaisseur du cadre » sets the frame around the screen', await ev(() => decklab.store.frame('main').insets.bottom === 20 && decklab.scene().outputs.main.metrics.border === 20));
+    await ev(() => decklab.setPref('frame', 10));
+    // P5 · the flights' tempo and the turn
+    await ev(() => { decklab.setPref('flightMs', 640); decklab.setPref('flip', false); });
+    const fl = await ev(() => { const F = decklab.views.find(x => x.id === 'main').flights, a = F.contract('desktop.window', 'deck.stash.card'), b = F.contract('deck.hand.card', 'desktop.window'); return { dur: a && a.dur, turn: b && b.turn }; });
+    check('port P5: « Durée des vols » 640 ms doubles every flight; « La carte se retourne » off lands a card unturned', fl.dur === 680 && fl.turn === 'none', JSON.stringify(fl));
+    await ev(() => { decklab.setPref('flightMs', 320); decklab.setPref('flip', true); });
+    // P6 · hidden until the edge
+    await page.mouse.move(ob.x + ob.width * 0.4, ob.y + ob.height * 0.3, { steps: 2 });
+    await ev(() => decklab.setPref('deckHides', true)); await page.waitForTimeout(1400);
+    const hid = await ev(() => { const v = decklab.views.find(x => x.id === 'main'); return { show: v.deckShow, inert: document.querySelector('[data-out=main] .deck').hasAttribute('inert') }; });
+    check('port P6: « Masqué jusqu\'au bord »: away from its edge the Deck withdraws, inert', hid.show === 0 && hid.inert, JSON.stringify(hid));
+    await page.mouse.move(ob.x + ob.width * 0.4, ob.y + ob.height - 2, { steps: 3 }); await page.waitForTimeout(700);
+    const up = await ev(() => { const v = decklab.views.find(x => x.id === 'main'); return { show: v.deckShow, inert: document.querySelector('[data-out=main] .deck').hasAttribute('inert') }; });
+    check('port P6: the pointer at the edge brings it up', up.show === 1 && !up.inert, JSON.stringify(up));
+    check('port P6: the live checks stay green with a withdrawing Deck', (await green()).length === 0, JSON.stringify(await green()));
+    await ev(() => decklab.setPref('deckHides', false));
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(500);
     check('port: the lab is back as it was, the live checks green', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await green()).length === 0, JSON.stringify(await green()));
   }

@@ -43,9 +43,8 @@ export const WAITS = {
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
-  deck: 'le Deck masqué jusqu’au bord, la forme des modules, la pastille et l’étalement de la cache.',
+  deck: 'la forme des modules et l’étalement de la cache au survol.',
   surfaces: 'la politique du centre de notifications et des toasts.',
-  behaviour: 'l’inclinaison d’une carte portée et le temps de pose sur la cache.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
@@ -100,6 +99,7 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = `<h3 class="grp">Place</h3>`
       + row('Bord du Deck', seg('deckEdge', prefs.deckEdge, [['auto', 'Auto'], ['bottom', 'Bas'], ['top', 'Haut'], ['left', 'Gauche'], ['right', 'Droite']]), `Ici : ${{ bottom: 'en bas', top: 'en haut', left: 'à gauche', right: 'à droite' }[edgeNow]}. Le bord de la Bar reste le sien : le Deck prend alors le bord opposé.`)
       + row('Réserver sa place', sw('reserveDeck', prefs.reserveDeck), 'Les fenêtres lui laissent sa bande, au lieu de passer dessous.')
+      + row('Masqué jusqu’au bord', sw('deckHides', prefs.deckHides), 'Le Deck se retire dans le cadre ; le pointeur au bord le fait monter.')
       + `<h3 class="grp">Cartes</h3>`
       + row('Forme des cartes', seg('cardForm', prefs.cardForm, [['tile', 'Tuile'], ['playing', 'Carte'], ['tarot', 'Tarot']]), 'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.')
       + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
@@ -177,9 +177,11 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Appui pour saisir', rng('holdMs', prefs.holdMs, 80, 600, 10, ' ms'), 'Un appui maintenu aussi longtemps soulève la carte.')
       + row('Tolérance du clic', rng('slop', prefs.slop, 2, 20, 1, ' px'), 'Un pointeur qui bouge moins reste un clic.')
       + row('Sortie du Deck', rng('breakout', prefs.breakout, 20, 160, 5, ' px'), 'Une carte qu’on range et qui sort du Deck d’autant est saisie.')
+      + row('Inclinaison en vol', rng('tilt', prefs.tilt, 0, 1.5, 0.05, ''), 'Une carte portée penche dans le sens où elle va.')
+      + row('Durée des vols', rng('flightMs', prefs.flightMs, 150, 1200, 10, ' ms'), 'Le tempo de tous les vols ; 320 ms : comme ils sont déclarés. Un contrat réglé dans Mouvements garde sa part.')
+      + row('La carte se retourne en fenêtre', sw('flip', prefs.flip), 'Sinon, elle atterrit sans se retourner.')
       + `<h3 class="grp">Les fenêtres</h3>`
-      + row('Appui sur une fenêtre', rng('winHoldMs', prefs.winHoldMs, 250, 1200, 10, ' ms'), 'Un appui maintenu sur la barre de titre prend la fenêtre en carte.')
-      + building(page);
+      + row('Appui sur une fenêtre', rng('winHoldMs', prefs.winHoldMs, 250, 1200, 10, ' ms'), 'Un appui maintenu sur la barre de titre prend la fenêtre en carte.');
   } else if (page === 'dictation') {
     // 8x, the shell's (DICTATION-UX-02): where the bubble stands
     body = `<h3 class="grp">La bulle</h3>`
@@ -199,7 +201,10 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = `<h3 class="grp">La matière</h3>`
       + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')
       + row('Arrondi', rng('round', shape.round, 6, 12, 1, ' px', 'shape'), 'Rayon minimal des bosses.')
-      + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'));
+      + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'))
+      + `<h3 class="grp">Le cadre</h3>`
+      + row('Épaisseur du cadre', rng('frame', prefs.frame, 4, 24, 1, ' px'), 'La matière autour de l’écran, hors de la Bar.')
+      + row('Arrondi du cadre', rng('holeRadius', shape.holeRadius, 8, 40, 1, ' px', 'shape'), 'Le rayon des coins du trou où vivent les fenêtres.');
   } else if (page === 'windows') {
     body = windowsPage(wm, prefs);
   } else if (page === 'controls') {
@@ -284,6 +289,13 @@ function windowsPage(wm, prefs) {
     h += row(OPTION_LABELS[k], ctl, k === 'followMouse' ? `follow_mouse ${v} · ${FOLLOW_HINTS[v] || ''}` : '');
   }
   h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Super+Ctrl+flèches.');
+  // the v2's focus frame (col.active_border, col.inactive_border)
+  const col = (key, v) => by => `<input type="color" class="scol" tabindex="-1" value="${v}" aria-labelledby="${by}" data-entity="${P}.${key}" data-pref="${key}">`;
+  h += `<h3 class="grp">Cadre de focus</h3>`
+    + row('Active, première couleur', col('borderA', prefs.borderA), 'col.active_border : un dégradé de deux couleurs.')
+    + row('Active, seconde couleur', col('borderB', prefs.borderB))
+    + row('Angle du dégradé', rng('borderAngle', prefs.borderAngle, 0, 360, 5, '°'))
+    + row('Inactive', col('borderInactive', prefs.borderInactive), 'col.inactive_border');
   h += `<h3 class="grp">Règles d’application</h3>`;
   wm.rules.forEach((r, i) => {
     const app = APPS.find(x => x[0] === r.app), noWs = r.ws == null || r.ws === '';
@@ -300,7 +312,7 @@ function windowsPage(wm, prefs) {
   const free = APPS.filter(([a]) => a !== 'appstack' && a !== 'settings' && !wm.rules.some(r => r.app === a));
   if (free.length) h += row('Nouvelle règle pour', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.ruleapp" data-ruleapp>${free.map(([a, label]) => `<option value="${a}">${label}</option>`).join('')}</select>`
     + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.ruleadd" data-ruleadd>Ajouter</button></span>`);
-  h += `<h3 class="grp">hyprland.conf</h3><pre class="conf" aria-label="Lignes écrites dans hyprland.conf">${configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder }).join('\n')}</pre>`;
+  h += `<h3 class="grp">hyprland.conf</h3><pre class="conf" aria-label="Lignes écrites dans hyprland.conf">${configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder, border: { a: prefs.borderA, b: prefs.borderB, angle: prefs.borderAngle, inactive: prefs.borderInactive } }).join('\n')}</pre>`;
   return h;
 }
 

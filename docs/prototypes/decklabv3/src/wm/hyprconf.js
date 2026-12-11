@@ -79,7 +79,12 @@ export function ruleLines(rules, classOf = a => a) {
   }
   return out;
 }
-export const configLines = (cfg, rules, opts = {}) => [...optionLines(cfg), ...ruleLines(rules, opts.classOf), ...(opts.resizeOnBorder != null ? [`general:resize_on_border = ${conf(opts.resizeOnBorder)}`] : [])];
+// the focus frame (the v2's, v2:src/ui/00b-wmopts.js:68): the active
+// border, a gradient of two colours at an angle, and the inactive one
+// (Hyprland's 0xAARRGGBB form, alpha ee as the v2 wrote it)
+const hyprColour = hex => `0xee${hex.slice(1).toLowerCase()}`;
+export const borderLines = b => [`general:col.active_border = ${hyprColour(b.a)} ${hyprColour(b.b)} ${b.angle}deg`, `general:col.inactive_border = ${hyprColour(b.inactive)}`];
+export const configLines = (cfg, rules, opts = {}) => [...optionLines(cfg), ...(opts.border ? borderLines(opts.border) : []), ...ruleLines(rules, opts.classOf), ...(opts.resizeOnBorder != null ? [`general:resize_on_border = ${conf(opts.resizeOnBorder)}`] : [])];
 
 // An option line read back from hyprland.conf (an import of a hand edit):
 // [cfg key, value] when the path is one of ours and the value is one its
