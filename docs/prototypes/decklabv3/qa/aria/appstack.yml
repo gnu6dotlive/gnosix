@@ -9,6 +9,7 @@
     - tab "Développement"
     - tab "Multimédia"
     - tab "Système"
+    - tab "Jokers"
   - tabpanel:
     - heading "C–M" [level=3]
     - button "Calculatrice"

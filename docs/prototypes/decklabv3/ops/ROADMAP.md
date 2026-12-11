@@ -26,6 +26,7 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **8o** | Contrôles : macros et commandes | `Q-11` | M | `DL-011` |
 | **8s** | Habillage de simulation (page Labo) | `Q-06` | M | complète `DL-005` |
 | **8t** | Outillage : CI locale, textes, totaux, baseline | — | S | `DL-016`, `DL-017`, `DL-018`, `DL-009` |
+| **8u** | Rubrique « ★ Jokers » de l'AppStack | `Q-16`, `Q-19` | S | lève la limite de 8o |
 
 ---
 
@@ -244,8 +245,9 @@ seuls trois lanceurs agissent, codés en dur.
 | O9 | Supprimer une macro retire ses raccourcis et ses jokers. Tout est en français et en anglais ; les cibles et les noms accessibles suivent. | `04-panels.js:228` |
 | O10 | La recherche dans la table (v2) : un champ filtre les raccourcis par nom, id d'action ou touches ; un groupe vide se cache ; « Aucun raccourci ne correspond » le dit. Une peinture : la page ne change pas de taille. | `bindsHTML` |
 
-**Limite (écrite, non portée).** La rubrique « ★ Jokers » de l'AppStack de la v2 n'est pas portée :
-l'AppStack de la v3 suit le catalogue du shell (8n) ; un joker s'arme depuis Contrôles.
+**Limite (écrite, non portée) — levée en 8u (`Q-19`).** La rubrique « ★ Jokers » de l'AppStack de la
+v2 n'était pas portée : l'AppStack de la v3 suit le catalogue du shell (8n) ; un joker s'armait depuis
+Contrôles. 8u l'ajoute comme une rubrique de plus, hors de « Tout ».
 
 **Risques.** La table est aussi la source du bloc `hyprland.conf` ; une action composée ne doit pas
 produire une ligne Hyprland invalide.
@@ -436,5 +438,47 @@ figées. Pas de comparaison de pixels (`Q-18`).
 
 **Risques.** Le script ne doit pas devenir une CI distante ; il reste local. Le chemin du navigateur
 doit rester paramétrable.
+
+**Taille : S.**
+
+## 8u — Rubrique « ★ Jokers » de l'AppStack
+
+**Fait (2026-12-10).** K1–K8 tenus et prouvés par la QA « tranche 8u » et `tests/appstack.test.js` ;
+`tools/ci.sh` sort en 0 : node 181/181, QA 1494/1494 sur les trois graines ;
+la baseline ARIA de l'AppStack gagne l'onglet « Jokers » (une ligne, relue). En chemin : le nom visible
+d'un joker de la main était sa clé (`joker:macro.focus-mode`) quand la carte était assez large pour
+le montrer ; c'est maintenant le nom de sa macro.
+
+**Décidé (2026-12-10).** `Q-19` : l'opérateur demande la rubrique (« Joker ») ; elle suit la v2.
+Elle lève la limite écrite en 8o.
+
+**Objectif.** Rendre les jokers trouvables et armables depuis l'AppStack, comme dans la v2, sans
+toucher au catalogue du shell (8n) : la rubrique est une rubrique de plus, elle n'entre pas dans
+« Tout ».
+
+**Dépendances.** `Q-16` (8o : macros, jokers), 8n (l'AppStack).
+
+**Les faits (OBSERVÉ 2026-12-10).** La v2 : la catégorie `jokers` vient en dernier sur le rail, après
+les catégories, son libellé précédé de « ★ » (`v2:src/ui/04-panels.js:22`, `:26`) ; elle liste les
+macros de la table, filtrées par la recherche sur leur nom, clé `joker:<macro>`
+(`v2:src/ui/04-panels.js:13-17`) ; une catégorie vide est marquée, pas retirée ; « Tout » ne liste que
+les apps. Activer un joker de l'AppStack joue sa macro (`v2:src/ui/06-actions.js:219`) ; porté dans la
+main, il s'arme ; déposé sur le bureau, il se joue (`v2:src/cards.js:83-100`). La v3 : la clé, la
+face et `runMacro` existent depuis 8o ; l'AppStack ne liste que les apps.
+
+**Parité à tenir (K1–K8).**
+
+| | Invariant | Source |
+|---|---|---|
+| K1 | Le rail : « ★ Jokers » en dernier, après « Tout » et les quatre familles ; toujours présent, même sans macro (alors marqué vide, et la grille dit qu'une macro se crée dans Réglages › Contrôles). « Tout » ne liste pas les jokers. | `v2:src/ui/04-panels.js:22` |
+| K2 | La rubrique : une tuile par macro de la table, dans l'ordre de la table, sans en-tête de lettre ; la face est celle du joker de la main (l'icône de la macro, le rose des jokers), le nom celui de la macro. | `v2:src/ui/04-panels.js:17` |
+| K3 | La recherche : sur le nom, avec le score du shell ; le rail compte les jokers trouvés comme les autres rubriques ; dans un autre mode `@`, un joker ne correspond à rien (il n'a qu'un nom). | `v2:src/ui/04-panels.js:14` |
+| K4 | Activer une tuile (clic, Entrée, Entrée dans le champ sur le premier résultat) joue la macro (O3) ; l'AppStack se ferme ou reste comme après un lancement (`asCloseOnLaunch`). | `v2:src/ui/06-actions.js:219` |
+| K5 | Les actions d'une tuile (clic droit, Menu, Maj+F10) : « Jouer le joker », « Armer partout » et « Armer ici » ou « Désarmer », « Modifier la macro… ». | O8, N3 |
+| K6 | Portée dans la main, la tuile arme le joker à l'endroit du dépôt ; sur le bureau, la macro se joue là (O8) ; lâchée dans l'AppStack, rien. Un joker de la main déposé sur l'AppStack se désarme, et l'avis donne le nom de la macro. | `v2:src/cards.js:83-100` |
+| K7 | La marque « armée », le clavier (zones, flèches, Échap), les noms accessibles et l'anglais sont ceux des tuiles d'apps. La baseline ARIA de l'AppStack gagne l'onglet. | N2, N10, `Q-18` |
+| K8 | La table fait foi : une macro renommée renomme sa tuile, une macro supprimée la retire, une nouvelle entre. | O9 |
+
+**Limites (écrites).** Les jokers ne comptent pas dans « Fréquentes » (une rubrique de « Tout »).
 
 **Taille : S.**

@@ -560,7 +560,7 @@ Ferme `DL-011` (#55). La référence est la v2 ; la décision est `Q-16` (comme 
 - **Le joker.** Une carte de la main dont la clé est `joker:<macro>` : J10 vaut pour lui sans règle de plus (une seule main commune, l'ordre, la portée). Un clic le joue ; sa fiche dit « Jouer le joker », « Modifier la macro… », « Désarmer » ; déposé sur le bureau, sa première fenêtre s'ouvre là et l'étape d'espace est sautée. Il n'a pas de mode rejoindre/lancer.
 - **Contrôles.** Les macros (nom, étapes, jouer, joker, supprimer, nouvelle), les commandes (nom, ligne, exécuter, supprimer, nouvelle), la commande de repli des lanceurs, et la recherche dans la table. Chaque modification fait une révision et réécrit le bloc quand ses lignes changent ; renommer une macro renomme ses jokers (une peinture).
 - **Un défaut trouvé en chemin.** L'enveloppe était mesurée à `max-content`, puis posée plus étroite : une ligne de commande longue perdait sa dernière ligne dans le centre des notifications. La hauteur est maintenant mesurée une seconde fois, à la largeur qui sera la sienne.
-- **Non porté.** Les reçus de la v2 (absents de la v3 depuis 8g) et la rubrique « ★ Jokers » de l'AppStack (la v3 suit le catalogue du shell ; un joker s'arme dans Contrôles).
+- **Non porté.** Les reçus de la v2 (absents de la v3 depuis 8g) et la rubrique « ★ Jokers » de l'AppStack (la v3 suit le catalogue du shell ; un joker s'arme dans Contrôles) — portée depuis en 8u.
 
 ## Tranche 8t : l'outillage
 
@@ -570,6 +570,16 @@ Ferme `DL-009` (#53), `DL-016` (#60), `DL-017` (#61) et `DL-018` (#62). La déci
 - **Un total stable.** `view.checks()` sautait la ligne « contour régulier côté Bar » quand la Bar n'avait pas de profil : le total dépendait de la graine. Les lignes sont désormais fixes. Le même passage a montré deux contrôles « paint » qui échouaient quand la minute tournait : les chiffres de Space Grotesk n'ont pas tous la même largeur, la taille de l'horloge changeait, et une taille mesurée est une topologie. L'horloge a des chiffres à chasse fixe ; sa largeur, et donc la forme de la Bar, ne bougent plus à la minute. Et une sortie allumée mesurait son horloge au tic suivant, jusqu'à une seconde plus tard, en pleine interaction : elle la mesure désormais avec la sortie, comme au chargement.
 - **Les attentes vraies.** Deux entrées `WAITS` (Langue, Comportement) n'étaient jamais affichées ; elles le sont, et un test node lie chaque entrée à sa page. Le repli « Contrôles sans table », jamais atteint dans le labo, cachait en test une page sans contrôle reconnu (« Attend : undefined ») ; il est retiré et le test reconnaît les contrôles de la table.
 - **La baseline ARIA.** Un labo neuf, dans son propre contexte : l'arbre de rôles et de noms de cinq surfaces, comparé ligne à ligne à `qa/aria/*.yml`. La baseline a été relue avant d'entrer dans le dépôt. Elle a montré que le nom d'un préréglage collait son nom et son indice (« Gnosix les défauts ») : le nom est maintenant « Gnosix », l'indice sa description (la baseline suit). Les pages du labo gardent « labo » dans leur nom (« Fenêtres labo ») : le badge porte une information réelle.
+
+## Tranche 8u : la rubrique « ★ Jokers » de l'AppStack
+
+Lève la limite écrite en 8o. La référence est la v2 ; la décision est `Q-19` (la demande de l'opérateur). La parité est dans `ROADMAP.md` (K1–K8).
+
+- **Une rubrique de plus, pas un catalogue de plus.** `stackContent` reçoit les macros de la table (`jokers`) à côté du catalogue du shell, et les range dans une seule rubrique, la dernière du rail, toujours offerte (vide, elle est marquée et la grille dit où une macro se crée). « Tout » reste le catalogue des apps : la règle de 8n (une catégorie sans app n'est pas offerte) vaut toujours pour les quatre familles.
+- **La même tuile.** Un joker de l'AppStack est la tuile d'une app avec la clé de la main (`joker:<macro>`) : la marque « armée », le clavier (zones, flèches, Échap), le glisser et les actions passent par le même code. Ce qui diffère est dit à un seul endroit : la face (l'icône de la macro, le rose des jokers), le nom (celui de la macro, échappé : c'est l'opérateur qui l'écrit), les actions (« Jouer le joker », armer ou désarmer, « Modifier la macro… ») et l'activation, qui joue la macro au lieu de lancer une app.
+- **La recherche.** Le nom, avec le score du shell ; dans un autre mode `@`, un joker ne correspond à rien, il n'a pas d'autre champ. Le rail compte les jokers trouvés comme les autres rubriques.
+- **Le dépôt.** Porté dans la main, il s'arme à l'endroit du dépôt ; sur le bureau, la macro se joue là, sans son étape d'espace (O8) ; un joker de la main déposé sur l'AppStack se désarme, et l'avis donne désormais le nom de la macro (il donnait sa clé).
+- **Un défaut trouvé en chemin.** Le nom visible d'un joker de la main était sa clé quand la carte était assez large pour le montrer : la vue lisait le nom d'une app. Il lit maintenant celui de la macro, comme son nom accessible.
 
 ## Tranche 8s : l'habillage du labo
 

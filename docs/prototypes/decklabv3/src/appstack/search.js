@@ -6,7 +6,10 @@
 // 2026-11-12: the modes are hidden and proposed on `@`), the sections from
 // `deck/stack_content.rs` (the frequent row, then A–Z under grouped letter
 // headings; while searching, no heading and no empty column). The lab's
-// categories are v2's four suits (`v2:src/catalog.js:4`).
+// categories are v2's four suits (`v2:src/catalog.js:4`). The last rubric,
+// « ★ Jokers », is v2's too (8u, `v2:src/ui/04-panels.js:13-22`): the
+// macros of the table, searched by name, never in « Tout ».
+export const JOKERS = 'jokers';
 
 // The modes, in the shell's order (U02): letter, key, label (French; the
 // English comes from the i18n catalogue), the catalogue field it reads.
@@ -112,27 +115,36 @@ export const initial = name => { const c = String(name).normalize('NFD').replace
 
 // What the AppStack holds. catalog: [{ id, name, cat, … }] in display
 // language; opts: { text, cat ('all' or a category), hidden: Set, frequency:
-// { id: launches }, cols, cats: the category order }.
+// { id: launches }, cols, cats: the category order, jokers: [{ id, name }]
+// in table order, id = `joker:<macro>` }.
 // Returns the intent, the proposals, the rail (with counts while searching),
 // the sections ({ heading, ids }) and the flat order of the tiles (the cursor's).
 export function stackContent(catalog, opts) {
-  const { text = '', cat = 'all', hidden = new Set(), frequency = {}, cols = 6, cats = [] } = opts;
+  const { text = '', cat = 'all', hidden = new Set(), frequency = {}, cols = 6, cats = [], jokers = [] } = opts;
   const apps = catalog.filter(a => !hidden.has(a.id));
   const intent = fieldIntent(text);
   const query = intent.kind === 'search' ? intent.query : intent.kind === 'unknown' ? null : parseQuery('');
   const searching = intent.kind === 'search';
   const scored = query ? apps.map(a => [a, searchScore(a, query)]).filter(([, s]) => s != null) : [];
+  // a joker has only a name: another mode finds none (K3)
+  const jscored = query && (query.mode === 'n' || !query.text) ? jokers.map(j => [j, query.text ? fuzzyScore(j.name, query.text) : 0]).filter(([, s]) => s != null) : [];
   const inCat = c => c === 'all' ? () => true : a => a.cat === c;
   // the rail: All, then the categories that hold an application (a category
   // the catalogue has none of is not offered); counts only while searching
   const present = cats.filter(c => apps.some(a => a.cat === c));
-  const rail = ['all', ...present].map(c => {
-    const count = scored.filter(([a]) => inCat(c)(a)).length;
+  // and « ★ Jokers » last, always (K1): with no macro it is marked empty
+  const rail = ['all', ...present, JOKERS].map(c => {
+    const count = c === JOKERS ? jscored.length : scored.filter(([a]) => inCat(c)(a)).length;
+    if (c === JOKERS && !searching && intent.kind !== 'unknown') return { cat: c, count: null, empty: !jokers.length };
     return { cat: c, count: searching || intent.kind === 'unknown' ? count : null, empty: (searching || intent.kind === 'unknown') && !count };
   });
   const scope = rail.some(r => r.cat === cat) ? cat : 'all';
   let sections;
-  if (searching || intent.kind === 'unknown') {
+  if (scope === JOKERS) {
+    // table order while browsing, the score while searching; no heading (K2)
+    const hits = searching ? [...jscored].sort(([a, x], [b, y]) => y - x || jokers.indexOf(a) - jokers.indexOf(b)) : jscored;
+    sections = [{ heading: null, ids: hits.map(([j]) => j.id) }];
+  } else if (searching || intent.kind === 'unknown') {
     const hits = scored.filter(([a]) => inCat(scope)(a)).sort(([a, x], [b, y]) => y - x || byName(a, b)).map(([a]) => a.id);
     sections = [{ heading: null, ids: hits }];
   } else {

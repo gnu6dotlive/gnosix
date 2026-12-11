@@ -632,8 +632,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await shot('8n-search');
     // N5: the rail counts while searching, an empty category is dimmed
     const rail = await ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .asrail [data-cat]`)].map(n => [n.dataset.cat, n.querySelector('.cn')?.textContent, n.classList.contains('empty')]), AS);
-    check('8n N5: the rail: All first, the suits, counts while searching, an empty one dimmed',
-      rail[0][0] === 'all' && rail.length === 5 && rail.every(([, c]) => c != null) && rail.some(([, c, e]) => c === '0' && e) && rail.find(r => r[0] === 'system')[1] === '1', JSON.stringify(rail));
+    check('8n N5: the rail: All first, the suits, counts while searching, an empty one dimmed (8u: « ★ Jokers » last)',
+      rail[0][0] === 'all' && rail.length === 6 && rail[5][0] === 'jokers' && rail.every(([, c]) => c != null) && rail.some(([, c, e]) => c === '0' && e) && rail.find(r => r[0] === 'system')[1] === '1', JSON.stringify(rail));
     // N2: Enter launches the first result, and (N1) the AppStack closes
     const w0 = await wins();
     await page.keyboard.press('Enter'); await page.waitForTimeout(500);
@@ -892,7 +892,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     const ma = await page.locator('[data-entity="card.main.module.apps"]').boundingBox();
     await page.mouse.click(ma.x + ma.width / 2, ma.y + ma.height / 2); await page.waitForTimeout(350);
     check('the AppStack is English', await ev(() => document.querySelector('.appstack h2')?.textContent === 'Applications' && document.querySelector('.appstack input').placeholder === 'Search for an application'
-      && [...document.querySelectorAll('.appstack .asrail .cl')].map(n => n.textContent).join() === 'All,Internet,Development,Multimedia,System'), await ev(() => [...document.querySelectorAll('.appstack .asrail .cl')].map(n => n.textContent).join()));
+      && [...document.querySelectorAll('.appstack .asrail .cl')].map(n => n.textContent).join() === 'All,Internet,Development,Multimedia,System,Jokers'), await ev(() => [...document.querySelectorAll('.appstack .asrail .cl')].map(n => n.textContent).join()));
     await page.keyboard.press('Escape'); await page.waitForTimeout(150);
     await ev(() => document.querySelector('[data-entity="mod.main.session"]').click()); await page.waitForTimeout(300);
     check('the session panel and the calendar are English', await ev(() => [...document.querySelectorAll('.envelope .eb')].slice(0, 5).map(n => n.textContent).join() === 'Lock,Sleep,Log out,Reboot,Power off'
@@ -1709,6 +1709,147 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('8o: the table is back to its origin', (await reg()).actions['macro.focus-mode'].name === 'Mode focus' && await ev(() => decklab.scene().entities['card.main.macro.focus-mode']?.label === 'Mode focus'));
   }
 
+  // ---- tranche 8u: the AppStack's « ★ Jokers » rubric (the v2's, Q-19, K1–K8) ----
+  {
+    const AS = 'appstack.main', JT = `${AS}.app.joker.macro.focus-mode`, JM = `${AS}.app.joker.macro.morning`;
+    const winsAt = await ev(() => Object.keys(decklab.wm.windows));
+    const stateOf = () => ev(id => decklab.scene().entities[id]?.state, AS);
+    const active = () => ev(() => document.activeElement?.dataset?.entity || null);
+    const tiles = () => ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .astile`)].map(n => n.dataset.app), AS);
+    const railOf = () => ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .asrail [data-cat]`)].map(n => [n.dataset.cat, n.textContent.trim(), n.classList.contains('empty')]), AS);
+    const jokersIn = out => ev(o => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === o && e.macro).map(e => e.macro).sort(), out);
+    const jokerCard = (m, out = 'main') => ev(([mm, o]) => Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.output === o && e.macro === mm)?.id || null, [m, out]);
+    // opened with its last search forgotten (the AppStack keeps it per output)
+    const openStack = async () => { await page.mouse.move(700, 300); await page.keyboard.press('Control+Space'); await page.waitForTimeout(350); await page.locator(`[data-entity="${AS}.q"]`).fill(''); await page.waitForTimeout(150); };
+    await ev(() => decklab.setPref('dnd', false));
+    await page.keyboard.press('Alt+1'); await page.waitForTimeout(200);
+    await openStack();
+    // K1: the rubric, last, always; « Tout » holds no joker
+    const r0 = await railOf();
+    check('8u K1: « ★ Jokers » is the rail\'s last rubric', r0.at(-1)[0] === 'jokers' && r0.at(-1)[1] === '★Jokers' && !r0.at(-1)[2], JSON.stringify(r0));
+    check('8u K1: « Tout » lists no joker', !(await tiles()).some(a => a.startsWith('joker:')));
+    // K2: the macros, in table order, named, with their face
+    await page.locator(`[data-entity="${AS}.cat.jokers"]`).click(); await page.waitForTimeout(250);
+    check('8u K2: the rubric lists the macros in the table\'s order', JSON.stringify(await tiles()) === '["joker:macro.focus-mode","joker:macro.morning"]', JSON.stringify(await tiles()));
+    check('8u K2/K7: a tile is named by its macro, « joker », and armed when it is', await ev(([a, b]) => document.querySelector(`[data-entity="${a}"]`).getAttribute('aria-label') === 'Mode focus, joker, armée'
+      && document.querySelector(`[data-entity="${b}"]`).getAttribute('aria-label') === 'Matin, joker' && !!document.querySelector(`[data-entity="${a}"] .mk.armed`) && !document.querySelector(`[data-entity="${b}"] .mk.armed`), [JT, JM]));
+    check('8u K2: no letter heading; the face is the joker\'s (its pink)', await ev(([id, t]) => !document.querySelector(`[data-entity="${id}"] .assec h3`)
+      && getComputedStyle(document.querySelector(`[data-entity="${t}"] .face`)).getPropertyValue('--app').trim().toLowerCase() === decklab.tokens['app-joker'].toLowerCase(), [AS, JT]));
+    await shot('8u-jokers');
+    // K3: searched by name, counted; another mode finds none
+    await page.locator(`[data-entity="${AS}.q"]`).fill('mat'); await page.waitForTimeout(200);
+    check('8u K3: searched by name, counted on the rail', JSON.stringify(await tiles()) === '["joker:macro.morning"]' && (await railOf()).at(-1)[1] === '★Jokers1', JSON.stringify([await tiles(), (await railOf()).at(-1)]));
+    await page.locator(`[data-entity="${AS}.q"]`).fill('@e mat'); await page.waitForTimeout(200);
+    check('8u K3: in another mode a joker matches nothing', (await tiles()).length === 0 && (await railOf()).at(-1)[2]);
+    await page.locator(`[data-entity="${AS}.q"]`).fill(''); await page.waitForTimeout(200);
+    // K5: the actions of a joker tile
+    await page.locator(`[data-entity="${JM}"]`).click({ button: 'right' }); await page.waitForTimeout(250);
+    const acts = await ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .asact [data-act]`)].map(n => n.dataset.act), AS);
+    check('8u K5: a joker\'s actions: play, arm (everywhere, here), edit its macro', JSON.stringify(acts) === '["play","arm","armlocal","editmacro"]', JSON.stringify(acts));
+    await shot('8u-joker-actions');
+    // K5: arm everywhere: the common hand of every output
+    await page.locator(`[data-entity="${AS}.act.arm"]`).click(); await page.waitForTimeout(300);
+    check('8u K5: « Armer partout » arms the joker in every hand', JSON.stringify(await jokersIn('main')) === '["macro.focus-mode","macro.morning"]'
+      && JSON.stringify(await jokersIn('side')) === '["macro.focus-mode","macro.morning"]'
+      && await ev(id => decklab.scene().entities[id]?.scope === 'common' && decklab.scene().entities[id]?.label === 'Matin', await jokerCard('macro.morning')), JSON.stringify([await jokersIn('main'), await jokersIn('side')]));
+    check('8u K5: … the notice names the macro', await ev(() => decklab.notices().list[0]?.title === 'Matin' && decklab.notices().list[0]?.body === 'Armée partout'));
+    check('8u K5: the keyboard goes to the first action, now « Désarmer partout »', (await active()) === `${AS}.act.play` && await ev(id => !!document.querySelector(`[data-entity="${id}.act.disarm"]`), AS));
+    await page.locator(`[data-entity="${AS}.act.disarm"]`).click(); await page.waitForTimeout(300);
+    check('8u K5: « Désarmer partout » takes it out of every hand', JSON.stringify(await jokersIn('main')) === '["macro.focus-mode"]' && await ev(() => decklab.notices().list[0]?.title === 'Matin'));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    // K6: carried into the hand, it arms there
+    const hand = await ev(() => { const r = document.querySelector('[data-entity="card.main.1"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await grab(`[data-entity="${JM}"] .face`);
+    await page.mouse.move(hand.x, hand.y, { steps: 15 }); await page.waitForTimeout(150);
+    await page.mouse.up(); await page.waitForTimeout(400);
+    check('8u K6: a joker tile dropped in the hand arms it there', JSON.stringify(await jokersIn('main')) === '["macro.focus-mode","macro.morning"]');
+    // K6: a hand joker dropped on the AppStack is disarmed, the notice names it
+    if (!(await ev(id => !!decklab.scene().entities[id], AS))) await openStack();
+    const asBox = await ev(id => { const r = document.querySelector(`[data-entity="${id}"] .asgrid`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, AS);
+    await grab(`[data-entity="${await jokerCard('macro.morning')}"]`);
+    await page.mouse.move(asBox.x, asBox.y, { steps: 15 }); await page.waitForTimeout(150);
+    await page.mouse.up(); await page.waitForTimeout(400);
+    check('8u K6: a hand joker dropped on the AppStack is disarmed; the notice names its macro', JSON.stringify(await jokersIn('main')) === '["macro.focus-mode"]'
+      && await ev(() => decklab.notices().list[0]?.title === 'Matin'), JSON.stringify(await ev(() => decklab.notices().list[0])));
+    // K4: a click plays the macro; the AppStack closes as after a launch
+    if (!(await ev(id => !!decklab.scene().entities[id], AS))) await openStack();
+    await page.locator(`[data-entity="${AS}.cat.jokers"]`).click(); await page.waitForTimeout(200);
+    const n0 = await ev(() => Object.keys(decklab.wm.windows).length);
+    await page.locator(`[data-entity="${JM}"]`).click(); await page.waitForTimeout(900);
+    const played = await ev(n => ({ ws: decklab.scene().outputs.main.ws.active, apps: Object.values(decklab.wm.windows).slice(n).map(w => w.app + '@' + w.ws), head: decklab.notices().list.map(x => x.title) }), n0);
+    check('8u K4: a click on a joker tile plays its macro (« ★ Matin »: workspace 1, Navigateur, Fichiers)', played.head.includes('★ Matin') && JSON.stringify(played.apps) === '["browser@1","files@1"]', JSON.stringify(played));
+    check('8u K4: … and the AppStack closes, as after a launch', !(await ev(id => !!decklab.scene().entities[id], AS)));
+    // K6: dropped on the desktop, it plays there (the workspace step skipped)
+    await page.keyboard.press('Alt+2'); await page.waitForTimeout(200);
+    await openStack();
+    await page.locator(`[data-entity="${AS}.cat.jokers"]`).click(); await page.waitForTimeout(200);
+    const n1 = await ev(() => Object.keys(decklab.wm.windows).length);
+    const desk = await ev(() => { const r = document.querySelector('[data-out="main"]').getBoundingClientRect(); return { x: r.left + r.width * 0.75, y: r.top + r.height * 0.3 }; });
+    await grab(`[data-entity="${JM}"] .face`);
+    await page.mouse.move(desk.x, desk.y, { steps: 15 }); await page.waitForTimeout(100);
+    await page.mouse.up(); await page.waitForTimeout(900);
+    const dropped = await ev(n => ({ ws: decklab.scene().outputs.main.ws.active, apps: Object.values(decklab.wm.windows).slice(n).map(w => w.app + '@' + w.ws) }), n1);
+    check('8u K6: dropped on the desktop, the macro plays there (workspace 2 kept)', dropped.ws === 2 && JSON.stringify(dropped.apps) === '["browser@2","files@2"]', JSON.stringify(dropped));
+    // K4 by the keyboard: Enter in the field on the first result
+    await openStack();
+    await page.locator(`[data-entity="${AS}.cat.jokers"]`).click(); await page.waitForTimeout(150);
+    await page.locator(`[data-entity="${AS}.q"]`).fill('focus'); await page.waitForTimeout(150);
+    await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+    check('8u K4: Enter in the field plays the first joker found', await ev(() => decklab.notices().list.some(x => x.title === '★ Mode focus')));
+    await page.waitForTimeout(800);
+    await ev(() => decklab.setPref('dnd', false));
+    await page.keyboard.press('Alt+1'); await page.waitForTimeout(200);
+    // K5: « Modifier la macro… » gives way to the Réglages, on the macro
+    await openStack();
+    await page.locator(`[data-entity="${AS}.cat.jokers"]`).click(); await page.waitForTimeout(150);
+    await page.locator(`[data-entity="${JM}"]`).click({ button: 'right' }); await page.waitForTimeout(200);
+    await page.locator(`[data-entity="${AS}.act.editmacro"]`).click(); await page.waitForTimeout(450);
+    check('8u K5: « Modifier la macro… » closes the AppStack and opens Contrôles on the macro', !(await ev(id => !!decklab.scene().entities[id], AS))
+      && await ev(() => decklab.scene().entities['panel.main.settings']?.page === 'controls' && document.activeElement?.dataset.entity === 'panel.main.settings.mac.macro.morning.ctlname'));
+    // K8: the table decides: renamed, the tile follows; a new macro enters; deleted, it leaves
+    await page.keyboard.press('Control+a'); await page.keyboard.type('Aube'); await page.keyboard.press('Tab'); await page.waitForTimeout(250);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.new"]').click()); await page.waitForTimeout(300);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    await openStack();
+    await page.locator(`[data-entity="${AS}.cat.jokers"]`).click(); await page.waitForTimeout(200);
+    check('8u K8: a renamed macro renames its tile; a new one enters', JSON.stringify(await tiles()) === '["joker:macro.focus-mode","joker:macro.morning","joker:macro.m1"]'
+      && await ev(t => document.querySelector(`[data-entity="${t}"] .an`).textContent === 'Aube', JM), JSON.stringify(await tiles()));
+    // K7: the keyboard: Tab to the rail, End reaches the rubric, Right into its tiles
+    await page.locator(`[data-entity="${AS}.cat.all"]`).focus(); await page.keyboard.press('End'); await page.waitForTimeout(150);
+    check('8u K7: End in the rail reaches « ★ Jokers »', (await stateOf()).cat === 'jokers' && (await active()) === `${AS}.cat.jokers`);
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100);
+    check('8u K7: Right goes into its tiles', (await active()) === JT, String(await active()));
+    // K7: English
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    check('8u K7: English: the rubric and its actions', await ev(id => document.querySelector(`[data-entity="${id}.cat.jokers"]`).textContent.trim() === '★Jokers', AS));
+    await page.locator(`[data-entity="${JT}"]`).click({ button: 'right' }); await page.waitForTimeout(200);
+    check('8u K7: … « Play the joker »', await ev(id => /Play the joker/.test(document.querySelector(`[data-entity="${id}"] .asact`).textContent), AS));
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    await live('8u: the jokers rubric');
+    // K1: with no macro, the rubric stays, marked empty, and says where one is made
+    await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const settingsCard = await ev(() => Object.values(decklab.scene().entities).find(e => (e.kind === 'deckmodule' || e.kind === 'module') && e.module === 'settings' && e.output === 'main').id);
+    const controlsPage = async () => { await ev(c => decklab.openSettings(c), settingsCard); await ev(() => decklab.store.dispatch({ type: 'entity.set', id: 'panel.main.settings', patch: { page: 'controls' } })); await page.waitForTimeout(400); };
+    await controlsPage();
+    for (const id of ['macro.focus-mode', 'macro.morning', 'macro.m1']) { await ev(i => document.querySelector(`[data-entity="panel.main.settings.mac.${i}.del"]`)?.click(), id); await page.waitForTimeout(250); }
+    check('8u K1: (the table has no macro left)', await ev(() => Object.values(decklab.controls().reg.actions).every(a => a.kind !== 'macro')));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    await openStack();
+    await page.locator(`[data-entity="${AS}.cat.jokers"]`).click(); await page.waitForTimeout(200);
+    check('8u K1: with no macro the rubric stays, marked empty, and says where one is made', (await railOf()).at(-1)[2] && (await tiles()).length === 0
+      && await ev(id => /Réglages › Contrôles › Macros en crée une/.test(document.querySelector(`[data-entity="${id}"] .asgrid`).textContent), AS));
+    await shot('8u-jokers-empty');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    // the lab back to its origin: the table, the joker of « Mode focus » (last of the common hand)
+    await ev(keep => { decklab.setPref('dnd', false); for (const id of Object.keys(decklab.wm.windows)) if (!keep.includes(id)) decklab.closeWindow(id); }, winsAt);
+    await ev(() => decklab.ctlReset());
+    await controlsPage();
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.macro.focus-mode.joker"]').click()); await page.waitForTimeout(250);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    await page.keyboard.press('Alt+1'); await page.waitForTimeout(200);
+    check('8u: the table and the hand are back to their origin', await ev(() => decklab.controls().reg.actions['macro.morning'].name === 'Matin' && decklab.scene().entities[Object.keys(decklab.scene().entities).find(k => decklab.scene().entities[k].macro === 'macro.focus-mode' && decklab.scene().entities[k].output === 'main')]?.scope === 'common'
+      && !Object.values(decklab.scene().entities).some(e => e.macro === 'macro.morning') && !decklab.scene().entities['appstack.main']));
+  }
   // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----
   {
     const T = () => ev(() => decklab.store.topologyRevision);

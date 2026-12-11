@@ -1,6 +1,6 @@
 # decklabv3 — STATUS
 
-**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8t (outillage : `tools/ci.sh`, total stable, baseline ARIA), sur la forge. **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8u (la rubrique « ★ Jokers » de l'AppStack), sur la forge ; `main` contient jusqu'à 8t (MR !2). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
 **Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
 **Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
 
@@ -8,16 +8,15 @@
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
-| Construction | page de **466 KiB**, **32 modules**, **69 icônes** | `python3 build.py` |
-| Tests node | **179 / 179**, dans 24 fichiers | `node --test tests/` |
+| Construction | page de **469 KiB**, **32 modules**, **69 icônes** | `python3 build.py` |
+| Tests node | **181 / 181**, dans 24 fichiers | `node --test tests/` |
 | Chaîne locale | `tools/ci.sh` : build, node, QA × 3, `check_ops.py`, code de sortie 0 | `tools/ci.sh` |
-| QA navigateur, graine 2026 | **1448 / 1448** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
-| QA navigateur, graines 7 et 99 | **1448 / 1448** (le même total, 8t) | idem |
+| QA navigateur, graine 2026 | **1494 / 1494** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graines 7 et 99 | **1494 / 1494** (le même total) | idem |
 
-Le total de la QA varie d'une unité selon la graine : `live()` ajoute un contrôle par ligne de
-`decklab.checks()`, et une ligne de profil de rail peut manquer quand une Bar est entièrement cachée
-à la fin du fuzz. Aucun contrôle n'échoue. C'est consigné comme `DL-016` (HYPOTHÈSE sur la cause
-exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'outillage (8t) ; ils sont à refaire à chaque tranche.
+Le total de la QA est le même sur les trois graines depuis 8t (`DL-016` : les lignes de
+`decklab.checks()` sont fixes). Les chiffres ci-dessus sont ceux du 2026-12-10, après la rubrique
+« ★ Jokers » (8u) ; ils sont à refaire à chaque tranche.
 
 ## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
 
@@ -27,7 +26,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'outillage (8t)
   J10 (`CAP-03`, `CAP-05`, `CAP-06`, `CAP-07`).
 - **Les modules (8j)** : déplacement et réordonnancement Deck↔Bar ; place gardée par sortie et restaurable depuis Réglages › Deck (`CAP-10`).
 - **Les composants (8r, accepté)** : « Matière et congé » dans les Réglages ; « Instrument » sur Fenêtres, Mouvements et Contrôles ; jetons Anthracite/Orange Signal, contrastes mesurés, focus creusé et cibles 32 px. Le code, la QA et la revue de perception sur captures sont validés ; `DL-006` est terminé dans le registre local.
-- **L'AppStack (8n)** : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (`Q-13`) (`CAP-08`).
+- **L'AppStack (8n)** : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (`Q-13`) ; la rubrique « ★ Jokers » de la v2, dernière du rail, hors de « Tout » (8u, `Q-19`) (`CAP-08`).
 - **L'outillage (8t)** : `tools/ci.sh` (une commande, un code de sortie), un total de QA identique sur les trois graines, des attentes « Attend : » liées à leur page, et la baseline ARIA de cinq surfaces (`Q-18`, `qa/aria/`).
 - **L'habillage (8s)**, d'après la v2 : une barre latérale à droite de la scène (les vérifications vivantes, six préréglages) et Réglages › Labo (mouvement réduit, aide, réinitialiser, copier, JSON) ; les réglages sont gardés d'une session à l'autre (`Q-06` C, `Q-17`, `CAP-26`).
 - **Les contrôles (8o)**, d'après la v2 : les macros (pas à pas, jokers dans la main), les commandes et la recherche dans la table ; lanceurs, commandes et macros agissent dans le labo (`Q-16`, `CAP-19`).

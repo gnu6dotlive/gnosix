@@ -13,7 +13,7 @@ import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS 
 import { deckTargets, deckGeometry, cardAt, groupGaps, DECK } from './deck-layout.js';
 import { approach } from './ease.js';
 import { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } from './seed.js';
-import { stackContent, MODES } from '../appstack/search.js';
+import { stackContent, MODES, JOKERS } from '../appstack/search.js';
 // the AppStack's columns (the shell's: at most six)
 const STACK_COLS = 6;
 import { createFlights } from './flights.js';
@@ -28,6 +28,8 @@ export const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad
 // A card's sheet: its actions (the labels are the menu items' names).
 export const SHEET_ITEMS = [['open', 'Ouvrir', () => icon('app-window')], ['new', 'Nouvelle fenêtre', () => icon('plus')], ['pin', 'Épingler au Deck', () => icon('pin')], ['stash', 'Ranger dans la cache', () => icon('archive')]];
 const NS = 'http://www.w3.org/2000/svg';
+// a name the operator typed (a macro's), into markup
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
 export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}) } = {}) {
@@ -125,7 +127,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>${c.kind === 'card' ? `<span class="mode" aria-hidden="true">${icon('plus')}</span>` : ''}`; }
       n.style.setProperty('--app', appColor(c.app));
       const nm = n.querySelector('.nm');
-      nm.textContent = c.app ? appName(c.app) : tr(c.label);
+      // a joker's name is its macro's (8u: its key is not a name)
+      nm.textContent = c.macro ? tr(c.label) : c.app ? appName(c.app) : tr(c.label);
       // the name's own width, measured once per topology: shown only where the
       // card is wide enough to hold it whole (never an ellipsis)
       nm.style.display = '';
@@ -546,8 +549,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   function stackOf(a) {
     const st = a.state || {}, hidden = new Set(prefs.hiddenApps || []);
     const catalog = catalogApps().map(id => ({ id, name: appName(id), catLabel: tr(CATEGORIES.find(c => c[0] === APP_META[id].cat)[1]), ...APP_META[id], keywords: APP_META[id].keywords.map(tr) }));
-    return stackContent(catalog, { text: st.text || '', cat: st.cat || 'all', hidden, frequency: stackFreq(), cols: STACK_COLS, cats: CATEGORIES.map(c => c[0]), label: m => tr(m[2]) });
+    return stackContent(catalog, { text: st.text || '', cat: st.cat || 'all', hidden, frequency: stackFreq(), cols: STACK_COLS, cats: CATEGORIES.map(c => c[0]), label: m => tr(m[2]), jokers: stackJokers() });
   }
+  // the macros of the table, in its order: the « ★ Jokers » rubric (8u, K2)
+  const stackJokers = () => Object.entries(controls()?.reg.actions || {}).filter(([, x]) => x.kind === 'macro').map(([id, x]) => ({ id: 'joker:' + id, macro: id, name: tr(x.name), icon: x.icon }));
   v.stackOf = id => { const a = store.scene.entities[id]; return a ? stackOf(a) : null; };
   function renderAppStack(a, n) {
     if (!n.querySelector('.asfield') || n.dataset.lang !== getLang()) {
@@ -562,7 +567,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const armed = new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === outputId).map(e => e.app));
     const open = new Set(Object.values(wm.windows).map(w => w.app));
     // nothing it shows has changed: the nodes (and the focus in them) stay
-    const key = JSON.stringify([st, [...armed], prefs.asShowOpen ? [...open] : 0, c.order, c.rail, c.proposals, getLang()]);
+    const jokers = stackJokers(), jk = id => jokers.find(j => j.id === id);
+    const key = JSON.stringify([st, [...armed], prefs.asShowOpen ? [...open] : 0, c.order, c.rail, c.proposals, getLang(), jokers]);
     if (n.dataset.rkey === key) return;
     n.dataset.rkey = key;
     // the focus inside is given back to the same item once redrawn
@@ -574,24 +580,29 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     n.querySelector('.asprop').hidden = c.intent !== 'proposing';
     n.querySelector('.asbody').hidden = c.intent === 'proposing';
     // the rail: All, then the suits that hold an application; counts while searching
-    n.querySelector('.asrail').innerHTML = c.rail.map(r => { const cat = CATEGORIES.find(x => x[0] === r.cat), label = r.cat === 'all' ? tr('Tout') : tr(cat[1]);
-      return `<button type="button" role="tab" tabindex="-1" data-entity="${a.id}.cat.${r.cat}" data-cat="${r.cat}" aria-selected="${r.cat === c.scope}" class="${r.empty ? 'empty' : ''}"><span class="suit" aria-hidden="true">${cat ? cat[2] : ''}</span><span class="cl">${label}</span>${r.count != null ? `<span class="cn">${r.count}</span>` : ''}</button>`; }).join('');
+    // (« ★ Jokers » last, K1)
+    n.querySelector('.asrail').innerHTML = c.rail.map(r => { const cat = CATEGORIES.find(x => x[0] === r.cat), label = r.cat === 'all' ? tr('Tout') : r.cat === JOKERS ? tr('Jokers') : tr(cat[1]);
+      return `<button type="button" role="tab" tabindex="-1" data-entity="${a.id}.cat.${r.cat}" data-cat="${r.cat}" aria-selected="${r.cat === c.scope}" class="${r.empty ? 'empty' : ''}"><span class="suit" aria-hidden="true">${cat ? cat[2] : r.cat === JOKERS ? '★' : ''}</span><span class="cl">${label}</span>${r.count != null ? `<span class="cn">${r.count}</span>` : ''}</button>`; }).join('');
     // the grid: sections (the frequent row, the letters) or the results
     const tile = (id, fq) => { const marks = (armed.has(id) ? `<span class="mk armed" title="${tr('Armée dans la main')}">${icon('cards')}</span>` : '') + (prefs.asShowOpen && open.has(id) ? `<span class="mk open" title="${tr('Ouverte')}">${icon('app-window')}</span>` : '');
-      const name = appName(id), state = [armed.has(id) ? tr('armée') : '', prefs.asShowOpen && open.has(id) ? tr('ouverte') : ''].filter(Boolean).join(', ');
-      return `<button type="button" class="astile${st.menu === id ? ' menu' : ''}" tabindex="-1" data-entity="${a.id}.app.${id}${fq ? '.fq' : ''}" data-app="${id}" aria-label="${name}${state ? ', ' + state : ''}"><span class="face" style="--app:${appColor(id)}"><span class="pip">${appIcon(id)}</span></span><span class="an">${name}</span><span class="marks">${marks}</span></button>`; };
+      // a joker: its macro's name and icon, « joker » in its name (the hand's, K2, K7)
+      const j = jk(id), name = j ? esc(j.name) : appName(id), state = [j ? 'joker' : '', armed.has(id) ? tr('armée') : '', prefs.asShowOpen && open.has(id) ? tr('ouverte') : ''].filter(Boolean).join(', ');
+      return `<button type="button" class="astile${st.menu === id ? ' menu' : ''}" tabindex="-1" data-entity="${a.id}.app.${id.replace(':', '.')}${fq ? '.fq' : ''}" data-app="${id}" aria-label="${name}${state ? ', ' + state : ''}"><span class="face" style="--app:${appColor(id)}"><span class="pip">${j ? macroIcon(j.icon) : appIcon(id)}</span></span><span class="an">${name}</span><span class="marks">${marks}</span></button>`; };
     const cols = Math.max(1, Math.min(STACK_COLS, c.searching ? c.order.length : STACK_COLS));
     n.querySelector('.asgrid').innerHTML = c.order.length
       ? c.sections.filter(sec => sec.ids.length).map(sec => `<div class="assec">${sec.heading ? `<h3>${sec.frequent ? tr(sec.heading) : sec.heading}</h3>` : ''}<div class="astiles" style="--cols:${cols}">${sec.ids.map(id => tile(id, sec.frequent)).join('')}</div></div>`).join('')
-      : `<p class="note">${tr(c.intent === 'unknown' ? 'Ce mode n’existe pas : rien n’est cherché.' : 'Aucun résultat.')}</p>`;
+      : `<p class="note">${tr(c.intent === 'unknown' ? 'Ce mode n’existe pas : rien n’est cherché.' : c.scope === JOKERS && !jokers.length ? 'Aucune macro : Réglages › Contrôles › Macros en crée une.' : 'Aucun résultat.')}</p>`;
     // a card's actions (its fiche, in the AppStack: one shape), N3
     const act = n.querySelector('.asact');
     act.hidden = !st.menu;
     if (st.menu) {
       const id = st.menu, isArmed = armed.has(id), common = Object.values(store.scene.entities).some(e => e.kind === 'card' && e.app === id && e.scope === 'common');
-      const items = [['new', 'Nouvelle fenêtre', () => icon('plus')], ...(isArmed ? [['disarm', common ? 'Désarmer partout' : 'Désarmer', () => icon('archive')]] : [['arm', 'Armer partout', () => icon('cards')], ['armlocal', 'Armer ici', () => icon('map-pin')]])];
-      act.setAttribute('aria-label', appName(id));
-      act.innerHTML = `<span class="aname">${appName(id)}</span>` + items.map(([k, label, ic]) => `<button type="button" tabindex="-1" data-entity="${a.id}.act.${k}" data-act="${k}" data-app="${id}">${ic()}<span>${tr(label)}</span></button>`).join('');
+      // a joker's (K5): play it, arm or disarm it, edit its macro
+      const arms = isArmed ? [['disarm', common ? 'Désarmer partout' : 'Désarmer', () => icon('archive')]] : [['arm', 'Armer partout', () => icon('cards')], ['armlocal', 'Armer ici', () => icon('map-pin')]];
+      const items = jk(id) ? [['play', 'Jouer le joker', () => icon('player-play')], ...arms, ['editmacro', 'Modifier la macro…', () => icon('edit')]] : [['new', 'Nouvelle fenêtre', () => icon('plus')], ...(isArmed ? [['disarm', common ? 'Désarmer partout' : 'Désarmer', () => icon('archive')]] : [['arm', 'Armer partout', () => icon('cards')], ['armlocal', 'Armer ici', () => icon('map-pin')]])];
+      const aname = jk(id) ? esc(jk(id).name) : appName(id);
+      act.setAttribute('aria-label', aname);
+      act.innerHTML = `<span class="aname">${aname}</span>` + items.map(([k, label, ic]) => `<button type="button" tabindex="-1" data-entity="${a.id}.act.${k}" data-act="${k}" data-app="${id}">${ic()}<span>${tr(label)}</span></button>`).join('');
     }
     // the shape changes only when the grid does (N12): its signature
     n.dataset.sig = [c.intent === 'proposing' ? 'p' + c.proposals.length : '', st.menu ? 'm' : '', c.rail.map(r => r.cat + (r.count != null ? '#' : '')).join(','), cols, c.sections.filter(x => x.ids.length).map(x => (x.heading ? 'h' : '') + x.ids.length).join(',')].join('|');
