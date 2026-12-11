@@ -102,20 +102,23 @@ export function envelopeSpan({ len, alongLen, anchor, snap = true, snapPx = 40, 
 // toward the other end of the side (TOAST_END from it); when it would meet the
 // envelope it stands after it, or else before it, or is not drawn.
 export const TOAST_END = 48, TOAST_GAP = 40;
-export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder }) {
+export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder, drawn = null }) {
   const list = [], flush = { a: d, b: d };
   if (d > 0.01) list.push({ lo: 0, hi: len, H: () => d });
-  let box = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null;
+  let box = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null, target = null;
   if (envelope) {
     const pad = ENVELOPE_PAD, alongLen = envelope.along + 2 * pad, depth = envelope.across + 2 * pad;
     span = envelopeSpan({ len, alongLen, anchor, snap, snapPx, corner, shoulder });
-    const { a, b } = span;
-    // flush: the matter runs past the corner, so the hole's arc there gives way
-    list.push(blockContributor({ a: span.flush < 0 ? -40 : a, b: span.flush > 0 ? len + 40 : b, top: d + depth, rc: 10 }));
-    if (span.flush < 0) flush.a = d + depth;
-    if (span.flush > 0) flush.b = d + depth;
-    box = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
-    envA = a; envB = b;
+    // where it stands, as matter (flush: the matter runs past the corner, so
+    // the hole's arc there gives way) and as its content box; `drawn` is the
+    // same, part way through a glide (Q-32)
+    target = { ma: span.flush < 0 ? -40 : span.a, mb: span.flush > 0 ? len + 40 : span.b, ba: span.a + pad, bb: span.b - pad, depth };
+    const g = drawn || target;
+    list.push(blockContributor({ a: g.ma, b: g.mb, top: d + g.depth, rc: 10 }));
+    if (g.ma < 0) flush.a = d + g.depth;
+    if (g.mb > len) flush.b = d + g.depth;
+    box = { a: g.ba, b: g.bb, bottom: d + pad, top: d + g.depth - pad };
+    envA = g.ba - pad; envB = g.bb + pad;
   }
   if (toast) {
     const pad = ENVELOPE_PAD, alongLen = toast.along + 2 * pad, depth = toast.across + 2 * pad;
@@ -129,7 +132,7 @@ export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx
       toastBox = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
     }
   }
-  return { list, flush, box, toastBox, span };
+  return { list, flush, box, toastBox, span, target };
 }
 
 // A toast's face: the app's mark (or the notice's icon), its title and body.

@@ -64,6 +64,7 @@ const EN = {
   // settings: controls, options, hints
   'Côté de la Bar': 'Bar side', 'Gauche': 'Left', 'Haut': 'Top', 'Droite': 'Right',
   'Délai avant de cacher': 'Delay before hiding', 'Délai de survol': 'Hover delay',
+  'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides and its content passes along; 0: a cut. Instant under reduced motion.',
   'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
   // the port campaign (2026-12-11): Apparence, the Bar's thickness, the Deck's place
   'La matière': 'The material', 'Teinte': 'Tint', 'Graphite': 'Graphite', 'Ardoise produit': 'Product slate', 'Opacité': 'Opacity',

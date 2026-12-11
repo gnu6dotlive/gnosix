@@ -60,3 +60,5 @@
     - switch "Panneaux collés au coin Le panneau se tient à son module ; près d’un coin, il s’y soude." [checked]
     - text: Distance de collage
     - slider "Distance de collage": "40"
+    - text: "Glissement du panneau D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit."
+    - 'slider "Glissement du panneau D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit."': "140"

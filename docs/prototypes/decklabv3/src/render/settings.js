@@ -4,6 +4,7 @@
 // semantic: radio groups, switches, labelled ranges.
 import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
+import { flightContracts } from '../motion/motion.js';
 import { WM_OPTIONS, OPTION_LABELS, FOLLOW_HINTS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
 import { APPS, appName, catalogApps, macroIcon } from './seed.js';
 import { TOKENS } from './tokens.js';
@@ -91,7 +92,8 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'))
       + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
-      + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap));
+      + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap))
+      + row('Glissement du panneau', rng('envGlideMs', prefs.envGlideMs, 0, 300, 10, ' ms'), 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.');
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
     const fan = prefs.composition === 'fan';
@@ -217,7 +219,7 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     const turns = [['none', 'Aucune'], ['flipX', 'Retournée'], ['flipY', 'Basculée'], ['fold', 'Pliée']];
     body = row('Retuilage au lancement', rng('retileMs', prefs.retileMs, 0, 200, 10, ' ms'), 'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.')
       + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu. Ce qui est réglé ici se pose sur le contrat déclaré.</p>`
-      + [...motion.contracts.values()].filter(c => c.from !== 'desktop.layout').map((c, i) => {
+      + flightContracts(motion).map((c, i) => {
         const key = `${c.from}->${c.to}`, o = (prefs.motion || {})[key] || {}, cur = { ...c, ...o }, id = `mot${i}`;
         return `<h3 class="grp mot"><code>${ends(c.from)} → ${ends(c.to)}</code>${Object.keys(o).length ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.${id}.reset" data-motreset="${key}">Rétablir</button>` : ''}</h3>`
           + row('Durée', rng(`${id}.dur`, cur.dur, 60, 1200, 10, ' ms', `mot`))

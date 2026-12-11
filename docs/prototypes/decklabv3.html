@@ -173,6 +173,9 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 #notice{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+/* Q-32: the strip of a glide, the next content and the old face side by side, moved whole (no fade) */
+.envelope>:not(.envold){translate:var(--envx,0) var(--envy,0)}
+.envelope>.envold{position:absolute;left:0;top:0;display:flex;flex-direction:column;gap:10px;pointer-events:none;translate:var(--oldx,0) var(--oldy,0)}
 .envelope .eb .ti{width:18px;height:18px;flex:none}
 /* the envelope's panel: its own class (the Réglages' .panel is absolute) */
 .envelope .epanel{display:flex;flex-direction:column;gap:2px;min-height:0}
@@ -2117,7 +2120,13 @@ const PLACES = Object.freeze([
   'appstack.card', 'bar.ws', 'discard', 'surface.panel', 'held.card', 'held.window',
   // the layout of a workspace: the windows already there, sliding to their new tiles
   'desktop.layout',
+  // the Bar's envelope, from one module to the next (Q-32)
+  'bar.envelope',
 ]);
+// the layout motions: each has its own row in Mouvements (a duration), not
+// a flight's (path, turn)
+const LAYOUT_PLACES = ['desktop.layout', 'bar.envelope'];
+const flightContracts = reg => [...reg.contracts.values()].filter(c => !LAYOUT_PLACES.includes(c.from));
 const TURNS = ['none', 'flipX', 'flipY', 'fold'];
 const PATHS = ['straight', 'arc'];
 const EASES = {
@@ -2273,6 +2282,9 @@ function defaultContracts(reg = createRegistry()) {
   // launches, the windows already on the workspace slide to their new tiles,
   // and have arrived before the card lands
   defineContract(reg, { from: 'desktop.layout', to: 'desktop.layout', dur: 140, ease: 'out', props: ['x', 'y', 'w', 'h'] });
+  // the envelope gliding from one module to the next (Q-32): its frame, place
+  // and size, and its content passing on a strip, at one tempo
+  defineContract(reg, { from: 'bar.envelope', to: 'bar.envelope', dur: 140, ease: 'out', props: ['x', 'y', 'w', 'h'] });
   defineContract(reg, { from: '*', to: '*', dur: 260, props: ['x', 'y', 'w', 'h', 'rot'] });
   return reg;
 }
@@ -2292,7 +2304,7 @@ function retileRect(from, to, c, dur, elapsed) {
   return { ...to, x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w), h: mix(from.h, to.h) };
 }
 
-return { PLACES, TURNS, PATHS, EASES, contractKey, checkContract, createRegistry, defineContract, resolveContract, reducedContract, drawnRect, faceAt, createFlight, stepFlight, takeover, carryFlight, defaultContracts, RETILE_MARGIN, retileDuration, retileRect };
+return { PLACES, LAYOUT_PLACES, flightContracts, TURNS, PATHS, EASES, contractKey, checkContract, createRegistry, defineContract, resolveContract, reducedContract, drawnRect, faceAt, createFlight, stepFlight, takeover, carryFlight, defaultContracts, RETILE_MARGIN, retileDuration, retileRect };
 })();
 
 /* ===== icons.js ===== */
@@ -2446,6 +2458,7 @@ const EN = {
   // settings: controls, options, hints
   'Côté de la Bar': 'Bar side', 'Gauche': 'Left', 'Haut': 'Top', 'Droite': 'Right',
   'Délai avant de cacher': 'Delay before hiding', 'Délai de survol': 'Hover delay',
+  'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides and its content passes along; 0: a cut. Instant under reduced motion.',
   'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
   // the port campaign (2026-12-11): Apparence, the Bar's thickness, the Deck's place
   'La matière': 'The material', 'Teinte': 'Tint', 'Graphite': 'Graphite', 'Ardoise produit': 'Product slate', 'Opacité': 'Opacity',
@@ -3446,7 +3459,7 @@ const HEX_PREFS = ['borderA', 'borderB', 'borderInactive'];
 const POLICIES = ['outside', 'leave', 'idle', 'persist'];
 // the values a setting may take (8v, V8): a stored value outside them is dropped
 const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES };
-const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24] };
+const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24], envGlideMs: [0, 300] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -4320,20 +4333,23 @@ function envelopeSpan({ len, alongLen, anchor, snap = true, snapPx = 40, corner 
 // toward the other end of the side (TOAST_END from it); when it would meet the
 // envelope it stands after it, or else before it, or is not drawn.
 const TOAST_END = 48, TOAST_GAP = 40;
-function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder }) {
+function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder, drawn = null }) {
   const list = [], flush = { a: d, b: d };
   if (d > 0.01) list.push({ lo: 0, hi: len, H: () => d });
-  let box = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null;
+  let box = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null, target = null;
   if (envelope) {
     const pad = ENVELOPE_PAD, alongLen = envelope.along + 2 * pad, depth = envelope.across + 2 * pad;
     span = envelopeSpan({ len, alongLen, anchor, snap, snapPx, corner, shoulder });
-    const { a, b } = span;
-    // flush: the matter runs past the corner, so the hole's arc there gives way
-    list.push(blockContributor({ a: span.flush < 0 ? -40 : a, b: span.flush > 0 ? len + 40 : b, top: d + depth, rc: 10 }));
-    if (span.flush < 0) flush.a = d + depth;
-    if (span.flush > 0) flush.b = d + depth;
-    box = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
-    envA = a; envB = b;
+    // where it stands, as matter (flush: the matter runs past the corner, so
+    // the hole's arc there gives way) and as its content box; `drawn` is the
+    // same, part way through a glide (Q-32)
+    target = { ma: span.flush < 0 ? -40 : span.a, mb: span.flush > 0 ? len + 40 : span.b, ba: span.a + pad, bb: span.b - pad, depth };
+    const g = drawn || target;
+    list.push(blockContributor({ a: g.ma, b: g.mb, top: d + g.depth, rc: 10 }));
+    if (g.ma < 0) flush.a = d + g.depth;
+    if (g.mb > len) flush.b = d + g.depth;
+    box = { a: g.ba, b: g.bb, bottom: d + pad, top: d + g.depth - pad };
+    envA = g.ba - pad; envB = g.bb + pad;
   }
   if (toast) {
     const pad = ENVELOPE_PAD, alongLen = toast.along + 2 * pad, depth = toast.across + 2 * pad;
@@ -4347,7 +4363,7 @@ function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corne
       toastBox = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
     }
   }
-  return { list, flush, box, toastBox, span };
+  return { list, flush, box, toastBox, span, target };
 }
 
 // A toast's face: the app's mark (or the notice's icon), its title and body.
@@ -4854,6 +4870,7 @@ __m['render/settings.js'] = (() => {
 // semantic: radio groups, switches, labelled ranges.
 const { moduleEntity } = __m['tx/tx.js'];
 const { icon } = __m['icons.js'];
+const { flightContracts } = __m['motion/motion.js'];
 const { WM_OPTIONS, OPTION_LABELS, FOLLOW_HINTS, configLines, RULE_SIZE } = __m['wm/hyprconf.js'];
 const { APPS, appName, catalogApps, macroIcon } = __m['render/seed.js'];
 const { TOKENS } = __m['render/tokens.js'];
@@ -4941,7 +4958,8 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'))
       + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
-      + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap));
+      + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap))
+      + row('Glissement du panneau', rng('envGlideMs', prefs.envGlideMs, 0, 300, 10, ' ms'), 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.');
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
     const fan = prefs.composition === 'fan';
@@ -5067,7 +5085,7 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
     const turns = [['none', 'Aucune'], ['flipX', 'Retournée'], ['flipY', 'Basculée'], ['fold', 'Pliée']];
     body = row('Retuilage au lancement', rng('retileMs', prefs.retileMs, 0, 200, 10, ' ms'), 'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.')
       + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu. Ce qui est réglé ici se pose sur le contrat déclaré.</p>`
-      + [...motion.contracts.values()].filter(c => c.from !== 'desktop.layout').map((c, i) => {
+      + flightContracts(motion).map((c, i) => {
         const key = `${c.from}->${c.to}`, o = (prefs.motion || {})[key] || {}, cur = { ...c, ...o }, id = `mot${i}`;
         return `<h3 class="grp mot"><code>${ends(c.from)} → ${ends(c.to)}</code>${Object.keys(o).length ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.${id}.reset" data-motreset="${key}">Rétablir</button>` : ''}</h3>`
           + row('Durée', rng(`${id}.dur`, cur.dur, 60, 1200, 10, ' ms', `mot`))
@@ -5410,7 +5428,7 @@ const { stackContent, MODES, JOKERS } = __m['appstack/search.js'];
 const STACK_COLS = 6;
 const { createFlights } = __m['render/flights.js'];
 const { windowFace } = __m['render/wincontent.js'];
-const { resolveContract, retileDuration, retileRect } = __m['motion/motion.js'];
+const { resolveContract, retileDuration, retileRect, EASES } = __m['motion/motion.js'];
 const { moduleEntity } = __m['tx/tx.js'];
 const { drawnRect } = __m['motion/motion.js'];
 const { stashList } = __m['wm/wm.js'];
@@ -5563,7 +5581,17 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       if (!n) { n = el('div', 'envelope'); surfaces.append(n); nodes.set(env.id, n); }
       project(n, env);
       n.setAttribute('aria-label', tr(ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''));
-      if (n.dataset.tab !== env.tab) renderEnvelope(env, n);
+      if (n.dataset.tab !== env.tab) {
+        // a glide from one module to the next: the content in place leaves on
+        // a strip while the next one comes in (Q-32, the shell's FOCUS-01B);
+        // the old face is a copy, hidden and inert
+        const was = n.dataset.tab, keep = was && prefs.envGlideMs > 0 && n.style.visibility !== 'hidden' && n.offsetWidth;
+        n.querySelector(':scope > .envold')?.remove();
+        const old = keep ? el('div', 'envold') : null;
+        if (old) { old.innerHTML = [...n.children].map(c => c.outerHTML).join(''); old.setAttribute('aria-hidden', 'true'); old.inert = true; Object.assign(old.style, { width: n.style.width, height: n.style.height }); }
+        renderEnvelope(env, n);
+        if (old) { n.append(old); v.strip = { old, from: was, to: env.tab, pending: true }; } else v.strip = null;
+      }
     }
     for (const m of entitiesOf('module', barE?.id)) {
       const mn = nodes.get(m.id), open = envelopes.some(e => e.tab === m.module);
@@ -5687,8 +5715,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const horizR = isHorizontal(T.rail);
     const toast = T.toasts[0];
     const along = s => s && { along: horizR ? s.w : s.h, across: horizR ? s.h : s.w };
-    const rc = railContributors({ len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size), anchor: env ? moduleAnchor(T, env) : null,
-      snap: prefs.cornerSnap, snapPx: prefs.cornerSnapPx, corner: SHAPE.holeRadius, shoulder: SHAPE.fillet });
+    const railArgs = { len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size), anchor: env ? moduleAnchor(T, env) : null,
+      snap: prefs.cornerSnap, snapPx: prefs.cornerSnapPx, corner: SHAPE.holeRadius, shoulder: SHAPE.fillet };
+    let rc = railContributors(railArgs);
+    v.railArgs = railArgs;
+    rc = glideFrame(T, env, rc, reduced) || rc;
     let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
     if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
     const profiles = {};
@@ -5826,6 +5857,55 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   // The Bar's reveal (BAR-03A): shown while the pointer is on its edge or in
   // it or in its envelope, while the keyboard is in it, or always; it hides
   // barHideMs after the pointer leaves. Its panels open on a hover dwell.
+  // ---- the envelope's glide (Q-32): from where it is drawn to where it
+  // stands, along the declared contract, in place of a cut ----
+  const GEO = ['ma', 'mb', 'ba', 'bb', 'depth'];
+  const sameGeo = (a, b) => GEO.every(k => Math.abs(a[k] - b[k]) < 0.25);
+  v.glide = null; v.envDrawn = null;
+  function glideFrame(T, env, rc, reduced) {
+    const tgt = rc.target;
+    if (!env || !tgt || !rc.box) { v.envDrawn = null; v.glide = null; endStrip(); return null; }
+    const now = performance.now(), goal = v.glide ? v.glide.to : v.envDrawn;
+    if (!v.envDrawn || v.envDrawnId !== env.id) { v.envDrawn = tgt; v.envDrawnId = env.id; v.glide = null; }
+    else if (!sameGeo(goal, tgt) || v.strip?.pending) {
+      const c = resolveContract(motion, 'bar.envelope', 'bar.envelope', overrides());
+      const dur = c && !reduced ? (prefs.envGlideMs ?? c.dur) : 0;
+      if (dur > 0) {
+        v.glide = { from: { ...v.envDrawn }, to: tgt, t0: now, dur, c };
+        if (v.strip?.pending) {
+          const a0 = anchorOf(T, v.strip.from), a1 = anchorOf(T, v.strip.to);
+          Object.assign(v.strip, { pending: false, sign: a1 >= a0 ? 1 : -1, oldAlong: v.envDrawn.bb - v.envDrawn.ba, newAlong: tgt.bb - tgt.ba });
+        }
+      } else { v.glide = null; v.envDrawn = tgt; endStrip(); }
+    }
+    if (!v.glide) { v.envDrawn = tgt; endStrip(); return null; }
+    const G = v.glide, p = Math.min(1, (now - G.t0) / G.dur), e = EASES[G.c.ease](p);
+    G.to = tgt;
+    const drawn = Object.fromEntries(GEO.map(k => [k, G.from[k] + (tgt[k] - G.from[k]) * e]));
+    v.envDrawn = drawn;
+    stripFrame(T, e);
+    if (p >= 1) { v.glide = null; v.envDrawn = tgt; endStrip(); return null; }
+    return railContributors({ ...v.railArgs, drawn });
+  }
+  // the strip: rigid, the old content and the next side by side, the box a
+  // window panning over them; the next comes in from its module's side
+  function stripFrame(T, e) {
+    const S = v.strip, n = S && nodes.get(`env.${outputId}`);
+    if (!S || S.pending || !n) return;
+    const oldOff = S.sign > 0 ? -e * S.oldAlong : e * S.newAlong, newOff = S.sign > 0 ? (1 - e) * S.oldAlong : -(1 - e) * S.newAlong;
+    const [tx, ty] = T.Frail.t;
+    n.style.setProperty('--envx', newOff * tx + 'px'); n.style.setProperty('--envy', newOff * ty + 'px');
+    n.style.setProperty('--oldx', oldOff * tx + 'px'); n.style.setProperty('--oldy', oldOff * ty + 'px');
+  }
+  function endStrip() {
+    if (!v.strip) return;
+    const n = nodes.get(`env.${outputId}`);
+    v.strip.old.remove();
+    if (n) for (const k of ['--envx', '--envy', '--oldx', '--oldy']) n.style.removeProperty(k);
+    v.strip = null;
+  }
+  // where a Bar module's centre is along the rail (its envelope's anchor)
+  const anchorOf = (T, tab) => moduleAnchor(T, { tab });
   v.deckShow = 1;
   function deckHideFrame(T, dt, reduced, O) {
     let target = 1;
@@ -6329,7 +6409,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const tn = v.topo?.toasts[0] && nodes.get(v.topo.toasts[0].id);
       if (tn && v.last.toastBox && (tn.scrollHeight > tn.clientHeight + 1 || tn.scrollWidth > tn.clientWidth + 1)) cut.push(`${tn.dataset.entity}: contenu coupé (${tn.scrollWidth}×${tn.scrollHeight} dans ${tn.clientWidth}×${tn.clientHeight})`);
       const en = v.last.env && nodes.get(v.last.env.id);
-      if (en && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
+      if (en && !v.glide && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
     }
     for (const n of surfaces.querySelectorAll('.envelope [data-entity], .panel [data-entity]')) if (n.offsetHeight && n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
     for (const p of v.topo.panels) {
@@ -6502,7 +6582,7 @@ __m['render/main.js'] = (() => {
 // window.decklab.
 const { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules } = __m['tx/tx.js'];
 const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } = __m['wm/wm.js'];
-const { defaultContracts } = __m['motion/motion.js'];
+const { defaultContracts, flightContracts } = __m['motion/motion.js'];
 const { APPS, APP_META, appName, appIcon, appColor, isJoker } = __m['render/seed.js'];
 const { seed, addOutput, OUTPUT_SPECS } = __m['render/seed.js'];
 const { icon } = __m['icons.js'];
@@ -6625,6 +6705,8 @@ const prefs = {
   // 9d, the v2's: the envelope stands at its module; near a corner (its edge
   // within cornerSnapPx of it) it fuses with that corner (Q-29)
   cornerSnap: true, cornerSnapPx: 40,
+  // Q-32: the envelope glides from one module to the next (0: a cut)
+  envGlideMs: 140,
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,
@@ -8266,7 +8348,7 @@ function setting(p, ds, val, repaint = true) {
 // there (the layout motion has its own row); the operator's values lie over
 // the declared contract and a value that would break it is refused whole
 // by resolveContract
-const tunableContracts = () => [...motion.contracts.values()].filter(c => c.from !== 'desktop.layout');
+const tunableContracts = () => flightContracts(motion);
 function tuneContract(id, val) {
   const [, i, f] = id.match(/^mot(\d+)\.(dur|path|turn)$/) || [];
   const c = tunableContracts()[+i];

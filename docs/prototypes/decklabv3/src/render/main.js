@@ -3,7 +3,7 @@
 // window.decklab.
 import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules } from '../tx/tx.js';
 import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } from '../wm/wm.js';
-import { defaultContracts } from '../motion/motion.js';
+import { defaultContracts, flightContracts } from '../motion/motion.js';
 import { APPS, APP_META, appName, appIcon, appColor, isJoker } from './seed.js';
 import { seed, addOutput, OUTPUT_SPECS } from './seed.js';
 import { icon } from '../icons.js';
@@ -126,6 +126,8 @@ const prefs = {
   // 9d, the v2's: the envelope stands at its module; near a corner (its edge
   // within cornerSnapPx of it) it fuses with that corner (Q-29)
   cornerSnap: true, cornerSnapPx: 40,
+  // Q-32: the envelope glides from one module to the next (0: a cut)
+  envGlideMs: 140,
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,
@@ -1767,7 +1769,7 @@ function setting(p, ds, val, repaint = true) {
 // there (the layout motion has its own row); the operator's values lie over
 // the declared contract and a value that would break it is refused whole
 // by resolveContract
-const tunableContracts = () => [...motion.contracts.values()].filter(c => c.from !== 'desktop.layout');
+const tunableContracts = () => flightContracts(motion);
 function tuneContract(id, val) {
   const [, i, f] = id.match(/^mot(\d+)\.(dur|path|turn)$/) || [];
   const c = tunableContracts()[+i];

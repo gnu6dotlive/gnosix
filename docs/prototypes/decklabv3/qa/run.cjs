@@ -2584,6 +2584,22 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('port P6: the pointer at the edge brings it up', up.show === 1 && !up.inert, JSON.stringify(up));
     check('port P6: the live checks stay green with a withdrawing Deck', (await green()).length === 0, JSON.stringify(await green()));
     await ev(() => decklab.setPref('deckHides', false));
+    // P7 · the envelope glides from one module to the next, its content on a strip (Q-32)
+    await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); decklab.setPref('envGlideMs', 300); }); await page.waitForTimeout(200);
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(500);
+    const gl = await ev(() => new Promise(res => {
+      const out = []; document.querySelector('[data-entity="mod.main.clock"]').click();
+      const t0 = performance.now(), tick = () => { const n = document.querySelector('[data-out=main] .envelope'), r = n.getBoundingClientRect(), v = decklab.views.find(x => x.id === 'main');
+        out.push({ t: performance.now() - t0, top: r.top, h: r.height, old: !!n.querySelector(':scope > .envold'), glide: !!v.glide, oldHidden: n.querySelector(':scope > .envold')?.getAttribute('aria-hidden') === 'true' });
+        if (performance.now() - t0 < 500) requestAnimationFrame(tick); else res(out); }; requestAnimationFrame(tick); }));
+    const mid = gl.filter(x => x.glide), tops = new Set(mid.map(x => Math.round(x.top)));
+    check('port P7: from one module to the next the envelope glides (place and size between the two), not a cut', mid.length > 5 && tops.size > 3, JSON.stringify(gl.slice(0, 3)));
+    check('port P7: its old content passes on a strip, hidden from assistive technology, and leaves when it lands', mid.every(x => x.old && x.oldHidden) && !gl.at(-1).old && !gl.at(-1).glide, JSON.stringify(gl.at(-1)));
+    check('port P7: landed, the live checks are green', (await green()).length === 0, JSON.stringify(await green()));
+    await ev(() => decklab.setPref('envGlideMs', 0));
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(60);
+    check('port P7: « Glissement du panneau » 0: a cut, as before', await ev(() => !decklab.views.find(x => x.id === 'main').glide && !document.querySelector('[data-out=main] .envelope > .envold')));
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(200);
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(500);
     check('port: the lab is back as it was, the live checks green', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await green()).length === 0, JSON.stringify(await green()));
   }

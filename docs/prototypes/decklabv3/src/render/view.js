@@ -19,7 +19,7 @@ import { stackContent, MODES, JOKERS } from '../appstack/search.js';
 const STACK_COLS = 6;
 import { createFlights } from './flights.js';
 import { windowFace } from './wincontent.js';
-import { resolveContract, retileDuration, retileRect } from '../motion/motion.js';
+import { resolveContract, retileDuration, retileRect, EASES } from '../motion/motion.js';
 import { moduleEntity } from '../tx/tx.js';
 import { drawnRect } from '../motion/motion.js';
 import { stashList } from '../wm/wm.js';
@@ -172,7 +172,17 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       if (!n) { n = el('div', 'envelope'); surfaces.append(n); nodes.set(env.id, n); }
       project(n, env);
       n.setAttribute('aria-label', tr(ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''));
-      if (n.dataset.tab !== env.tab) renderEnvelope(env, n);
+      if (n.dataset.tab !== env.tab) {
+        // a glide from one module to the next: the content in place leaves on
+        // a strip while the next one comes in (Q-32, the shell's FOCUS-01B);
+        // the old face is a copy, hidden and inert
+        const was = n.dataset.tab, keep = was && prefs.envGlideMs > 0 && n.style.visibility !== 'hidden' && n.offsetWidth;
+        n.querySelector(':scope > .envold')?.remove();
+        const old = keep ? el('div', 'envold') : null;
+        if (old) { old.innerHTML = [...n.children].map(c => c.outerHTML).join(''); old.setAttribute('aria-hidden', 'true'); old.inert = true; Object.assign(old.style, { width: n.style.width, height: n.style.height }); }
+        renderEnvelope(env, n);
+        if (old) { n.append(old); v.strip = { old, from: was, to: env.tab, pending: true }; } else v.strip = null;
+      }
     }
     for (const m of entitiesOf('module', barE?.id)) {
       const mn = nodes.get(m.id), open = envelopes.some(e => e.tab === m.module);
@@ -296,8 +306,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const horizR = isHorizontal(T.rail);
     const toast = T.toasts[0];
     const along = s => s && { along: horizR ? s.w : s.h, across: horizR ? s.h : s.w };
-    const rc = railContributors({ len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size), anchor: env ? moduleAnchor(T, env) : null,
-      snap: prefs.cornerSnap, snapPx: prefs.cornerSnapPx, corner: SHAPE.holeRadius, shoulder: SHAPE.fillet });
+    const railArgs = { len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size), anchor: env ? moduleAnchor(T, env) : null,
+      snap: prefs.cornerSnap, snapPx: prefs.cornerSnapPx, corner: SHAPE.holeRadius, shoulder: SHAPE.fillet };
+    let rc = railContributors(railArgs);
+    v.railArgs = railArgs;
+    rc = glideFrame(T, env, rc, reduced) || rc;
     let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
     if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
     const profiles = {};
@@ -435,6 +448,55 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   // The Bar's reveal (BAR-03A): shown while the pointer is on its edge or in
   // it or in its envelope, while the keyboard is in it, or always; it hides
   // barHideMs after the pointer leaves. Its panels open on a hover dwell.
+  // ---- the envelope's glide (Q-32): from where it is drawn to where it
+  // stands, along the declared contract, in place of a cut ----
+  const GEO = ['ma', 'mb', 'ba', 'bb', 'depth'];
+  const sameGeo = (a, b) => GEO.every(k => Math.abs(a[k] - b[k]) < 0.25);
+  v.glide = null; v.envDrawn = null;
+  function glideFrame(T, env, rc, reduced) {
+    const tgt = rc.target;
+    if (!env || !tgt || !rc.box) { v.envDrawn = null; v.glide = null; endStrip(); return null; }
+    const now = performance.now(), goal = v.glide ? v.glide.to : v.envDrawn;
+    if (!v.envDrawn || v.envDrawnId !== env.id) { v.envDrawn = tgt; v.envDrawnId = env.id; v.glide = null; }
+    else if (!sameGeo(goal, tgt) || v.strip?.pending) {
+      const c = resolveContract(motion, 'bar.envelope', 'bar.envelope', overrides());
+      const dur = c && !reduced ? (prefs.envGlideMs ?? c.dur) : 0;
+      if (dur > 0) {
+        v.glide = { from: { ...v.envDrawn }, to: tgt, t0: now, dur, c };
+        if (v.strip?.pending) {
+          const a0 = anchorOf(T, v.strip.from), a1 = anchorOf(T, v.strip.to);
+          Object.assign(v.strip, { pending: false, sign: a1 >= a0 ? 1 : -1, oldAlong: v.envDrawn.bb - v.envDrawn.ba, newAlong: tgt.bb - tgt.ba });
+        }
+      } else { v.glide = null; v.envDrawn = tgt; endStrip(); }
+    }
+    if (!v.glide) { v.envDrawn = tgt; endStrip(); return null; }
+    const G = v.glide, p = Math.min(1, (now - G.t0) / G.dur), e = EASES[G.c.ease](p);
+    G.to = tgt;
+    const drawn = Object.fromEntries(GEO.map(k => [k, G.from[k] + (tgt[k] - G.from[k]) * e]));
+    v.envDrawn = drawn;
+    stripFrame(T, e);
+    if (p >= 1) { v.glide = null; v.envDrawn = tgt; endStrip(); return null; }
+    return railContributors({ ...v.railArgs, drawn });
+  }
+  // the strip: rigid, the old content and the next side by side, the box a
+  // window panning over them; the next comes in from its module's side
+  function stripFrame(T, e) {
+    const S = v.strip, n = S && nodes.get(`env.${outputId}`);
+    if (!S || S.pending || !n) return;
+    const oldOff = S.sign > 0 ? -e * S.oldAlong : e * S.newAlong, newOff = S.sign > 0 ? (1 - e) * S.oldAlong : -(1 - e) * S.newAlong;
+    const [tx, ty] = T.Frail.t;
+    n.style.setProperty('--envx', newOff * tx + 'px'); n.style.setProperty('--envy', newOff * ty + 'px');
+    n.style.setProperty('--oldx', oldOff * tx + 'px'); n.style.setProperty('--oldy', oldOff * ty + 'px');
+  }
+  function endStrip() {
+    if (!v.strip) return;
+    const n = nodes.get(`env.${outputId}`);
+    v.strip.old.remove();
+    if (n) for (const k of ['--envx', '--envy', '--oldx', '--oldy']) n.style.removeProperty(k);
+    v.strip = null;
+  }
+  // where a Bar module's centre is along the rail (its envelope's anchor)
+  const anchorOf = (T, tab) => moduleAnchor(T, { tab });
   v.deckShow = 1;
   function deckHideFrame(T, dt, reduced, O) {
     let target = 1;
@@ -938,7 +1000,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const tn = v.topo?.toasts[0] && nodes.get(v.topo.toasts[0].id);
       if (tn && v.last.toastBox && (tn.scrollHeight > tn.clientHeight + 1 || tn.scrollWidth > tn.clientWidth + 1)) cut.push(`${tn.dataset.entity}: contenu coupé (${tn.scrollWidth}×${tn.scrollHeight} dans ${tn.clientWidth}×${tn.clientHeight})`);
       const en = v.last.env && nodes.get(v.last.env.id);
-      if (en && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
+      if (en && !v.glide && v.last.env.fit !== 'scroll' && (en.scrollHeight > en.clientHeight + 1 || en.scrollWidth > en.clientWidth + 1)) cut.push(`${v.last.env.id}: contenu coupé (${en.scrollWidth}×${en.scrollHeight} dans ${en.clientWidth}×${en.clientHeight})`);
     }
     for (const n of surfaces.querySelectorAll('.envelope [data-entity], .panel [data-entity]')) if (n.offsetHeight && n.offsetHeight < 24) small.push(`${n.dataset.entity}: ${n.offsetHeight} px de haut`);
     for (const p of v.topo.panels) {
