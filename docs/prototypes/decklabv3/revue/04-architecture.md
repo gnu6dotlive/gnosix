@@ -562,6 +562,16 @@ Ferme `DL-011` (#55). La référence est la v2 ; la décision est `Q-16` (comme 
 - **Un défaut trouvé en chemin.** L'enveloppe était mesurée à `max-content`, puis posée plus étroite : une ligne de commande longue perdait sa dernière ligne dans le centre des notifications. La hauteur est maintenant mesurée une seconde fois, à la largeur qui sera la sienne.
 - **Non porté.** Les reçus de la v2 (absents de la v3 depuis 8g) et la rubrique « ★ Jokers » de l'AppStack (la v3 suit le catalogue du shell ; un joker s'arme dans Contrôles).
 
+## Tranche 8s : l'habillage du labo
+
+Ferme `DL-005` (#49), avec 8k pour la sortie unique. La référence est l'inspecteur de la v2 ; les décisions sont `Q-06` C (une barre latérale fine et une page Labo) et `Q-17` (les préréglages). La parité est dans `ROADMAP.md` (H1–H9).
+
+- **La barre latérale.** Une colonne à droite de la scène, hors des sorties : la scène se met à l'échelle de ce qui reste. Les vérifications sont les lignes de `decklab.checks()`, les mêmes que lit la QA ; elles sont une peinture, deux fois par seconde et seulement ouvertes. Les préréglages sont l'état par défaut plus leurs valeurs, appliqués en une passe ; celui en vigueur est marqué. Aucun réglage n'y vit : ils restent dans leurs pages.
+- **Réglages › Labo.** Sous À propos : les cinq catégories restent celles du shell, et la page prend la voix Instrument des pages du labo. Elle porte le seul réglage du labo seul (le mouvement réduit), l'aide, Réinitialiser, Copier et le JSON.
+- **La mémoire.** Les réglages et le côté de la Bar de chaque sortie sont gardés (`decklabv3.prefs`), comme dans la v2 ; une valeur inconnue ou d'un autre type est jetée. La langue, les sorties, le wm, la table et la disposition gardaient déjà leur clé.
+- **Deux défauts trouvés en chemin.** `checkInvariants` disposait chaque espace dans l'aire qu'on lui donnait, et réécrivait au passage le sens des partages : un espace portrait vérifié dans l'aire principale changeait de sens. C'était invisible tant qu'on vérifiait rarement ; la barre latérale vérifie deux fois par seconde. La vérification remet désormais l'arbre tel quel (test `tests/wm.test.js`). Et `tr()` traduit par sous-chaînes : le JSON de la page Labo perdait `resizeOnBorder` (« Bord » → « Border »). Il est posé après la traduction.
+- **Non porté.** Les préréglages Tuiles, Éventail et Tarot, les faces sombres de « Bar en haut », `follow_mouse 2` et les inactives grisées de « Master », le modificateur du labo et les guides de la v2.
+
 ## Tranche 8q : les formes de cache et les modes de carte
 
 Ferme `DL-013` (#57) et `DL-014` (#58). La référence est la v2 (le shell n'a pas de cache). La parité est dans `ROADMAP.md` (C1–C4, S1–S8) ; la forme de la cache est la décision `Q-15` de l'opérateur.

@@ -16,6 +16,33 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .top h1{font-size:var(--t-l);margin:0;font-weight:600}
 #ro{font:var(--t-xs) var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stage{position:relative;overflow:hidden;display:grid;place-items:center;padding:16px}
+/* the lab's sidebar (8s): beside the stage, never over an output */
+.work{display:grid;grid-template-columns:minmax(0,1fr) 232px;min-height:0}
+#side{overflow:auto;border-left:1px solid var(--line-soft);padding:12px 12px 16px;display:flex;flex-direction:column;gap:14px;font:var(--t-s)/1.4 var(--sans)}
+#side summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-weight:600;color:var(--ink);border-radius:var(--r-control);padding:4px 6px;margin:0 -6px}
+#side summary .cs{font-weight:400;color:var(--ink-2)}
+#side h2{margin:0 0 8px;font:600 var(--t-s) var(--sans)}
+#side .chks{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+#side .chk{display:grid;grid-template-columns:14px minmax(0,1fr);column-gap:6px;align-items:start;font-size:var(--t-xs);color:var(--ink-2)}
+#side .chk .ti{width:14px;height:14px;margin-top:1px}
+#side .chk.ok .ti{color:var(--tertiary)}
+#side .chk.bad{color:var(--ink)}
+#side .chk.bad .ti{color:var(--alert)}
+#side .chk small{grid-column:2;font:var(--t-xs) var(--mono);color:var(--alert);overflow-wrap:anywhere}
+#side .presets{display:flex;flex-direction:column;gap:4px}
+#side .preset{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:40px;padding:5px 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-s) var(--sans);text-align:left;cursor:pointer}
+#side .preset small{font-size:var(--t-xs);color:var(--ink-2)}
+#side .preset:hover{background:var(--surface-2)}
+#side .preset[aria-pressed=true]{background:var(--well);box-shadow:inset 2px 0 0 var(--primary),inset 0 1px 0 var(--line-light)}
+#side .note{margin:6px 0 0;font-size:var(--t-xs);color:var(--ink-2)}
+#side kbd{font:var(--t-xs) var(--mono);padding:0 4px;border-radius:var(--r-badge);background:var(--surface-2);color:var(--ink)}
+#side :focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
+/* Réglages › Labo (8s) */
+.panel pre.json{margin:8px 0 4px;padding:8px 10px;border-radius:var(--r-control);background:var(--well);font:var(--t-xs)/1.45 var(--mono);color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere;max-width:520px}
+.panel .help{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:0;max-width:540px;font:var(--t-s)/1.45 var(--sans)}
+.panel .help dt{font-weight:600;color:var(--ink)}
+.panel .help dd{margin:0;color:var(--ink-2)}
+.panel .labsaid{align-self:center;font:var(--t-s) var(--sans);color:var(--ink-2)}
 #holder{position:relative}
 .out{position:absolute;transform-origin:0 0;overflow:hidden;border-radius:var(--r-surface);background:var(--wallpaper);user-select:none}
 .material{position:absolute;inset:0;pointer-events:none}
@@ -332,12 +359,15 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 <body>
 <div class="app">
   <header class="top"><h1>decklabv3</h1><span id="ro" aria-live="off"></span></header>
+  <div class="work">
   <main id="stage"><div id="holder"></div><svg id="holdRing" viewBox="0 0 44 44" aria-hidden="true"><circle class="b" cx="22" cy="22" r="19"/><circle class="p" cx="22" cy="22" r="19" transform="rotate(-90 22 22)"/></svg></main>
+  <aside id="side" aria-label="Labo"></aside>
+  </div>
   <div id="lock" role="dialog" aria-modal="true" aria-label="Session verrouillée" hidden></div>
   <div id="notice" role="status" aria-live="polite"></div>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-back-up":"M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","chevron-down":"M6 9l6 6l6 -6","chevron-right":"M9 6l6 6l-6 6","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","copy-plus":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1 M11 14h6 M14 11v6","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","edit":"M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1 M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415 M16 5l3 3","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","joker":"M5 17.5a1.5 1.5 0 0 1 1.5 -1.5h11a1.5 1.5 0 0 1 1.5 1.5a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5 M12 16q -2.5 -8 -6 -8q -2.5 0 -3 2c2.953 .31 3.308 3.33 4 6 M12 16q 2.5 -8 6 -8q 2.5 0 3 2c-2.953 .31 -3.308 3.33 -4 6 M9 9.5q 2 -3.5 3 -3.5t 3 3.5","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","player-play":"M7 4v16l13 -8l-13 -8","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","sparkles":"M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6","sun":"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7","target":"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","terminal":"M5 7l5 5l-5 5 M12 19l7 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-back-up":"M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","check":"M5 12l5 5l10 -10","chevron-down":"M6 9l6 6l6 -6","chevron-right":"M9 6l6 6l-6 6","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","copy":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1","copy-plus":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1 M11 14h6 M14 11v6","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","edit":"M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1 M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415 M16 5l3 3","flask":"M9 3l6 0 M10 9l4 0 M10 3v6l-4 11a.7 .7 0 0 0 .5 1h11a.7 .7 0 0 0 .5 -1l-4 -11v-6","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","joker":"M5 17.5a1.5 1.5 0 0 1 1.5 -1.5h11a1.5 1.5 0 0 1 1.5 1.5a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5 M12 16q -2.5 -8 -6 -8q -2.5 0 -3 2c2.953 .31 3.308 3.33 4 6 M12 16q 2.5 -8 6 -8q 2.5 0 3 2c-2.953 .31 -3.308 3.33 -4 6 M9 9.5q 2 -3.5 3 -3.5t 3 3.5","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","player-play":"M7 4v16l13 -8l-13 -8","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","restore":"M3.06 13a9 9 0 1 0 .49 -4.087 M3 4.001v5h5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","sparkles":"M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6","sun":"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7","target":"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","terminal":"M5 7l5 5l-5 5 M12 19l7 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -1882,6 +1912,11 @@ function workspacesInUse(wm) {
 }
 
 /* ---------- invariants (used by the tests and the lab's live checks) ---------- */
+function keepTree(tree) {
+  const kept = [];
+  (function walk(n) { if (!n) return; kept.push([n, n.dir, n.rect]); walk(n.a); walk(n.b); })(tree);
+  return () => { for (const [n, d, r] of kept) { if (d === undefined) delete n.dir; else n.dir = d; if (r === undefined) delete n.rect; else n.rect = r; } };
+}
 function checkInvariants(wm, area) {
   const errors = [];
   const seen = new Map();
@@ -1912,7 +1947,12 @@ function checkInvariants(wm, area) {
   if (wm.focus && wm.windows[wm.focus]?.ws === STASH) errors.push('focus on a folded window');
   if (area) for (const wsId of Object.keys(wm.ws)) {
     if (wsId === STASH) continue;
+    // a check reads: the layout it measures writes each split's shape and
+    // box into the tree, so they are put back (8s: the sidebar checks twice
+    // a second, in the main output's area, every workspace)
+    const back = keepTree(wm.ws[wsId].tree);
     const rects = layoutWorkspace(wm, wsId === SPECIAL ? SPECIAL : +wsId, area);
+    back();
     const ids = tiledIds(wm, wsId === SPECIAL ? SPECIAL : +wsId).filter(id => !wm.windows[id].pseudo && wm.ws[wsId].fullscreen !== id);
     for (let i = 0; i < ids.length; i++) {
       const a = rects[ids[i]];
@@ -2446,6 +2486,33 @@ const EN = {
   // accessibility state
   'armée': 'armed', 'propre à cet écran': 'local to this screen', 'rangée': 'stashed',
   'en cours': 'running', 'épinglée': 'pinned', ' dans la pile': ' in the pile',
+  // 8s: the lab's sidebar, its checks, its presets, Réglages › Labo
+  'Vérifications': 'Checks', ' en défaut': ' failing', 'tout va bien': 'all good',
+  'scène cohérente': 'scene consistent', 'aucune transaction mal classée': 'no misclassified transaction',
+  'wm cohérent': 'wm consistent', 'main commune et cartes locales (J10)': 'common hand and local cards (J10)',
+  'modules : une fois chacun, dans la Bar ou le Deck': 'modules: once each, in the Bar or the Deck',
+  'notifications cohérentes': 'notifications consistent', 'cache : ses piles suivent sa forme (8q)': 'cache: its piles follow its form (8q)',
+  'table des raccourcis cohérente': 'shortcut table consistent', 'le focus est quelque part de réel': 'the focus is somewhere real',
+  ': cibles à leur taille minimale': ': targets at their minimum size', ': contour régulier côté Bar': ': regular contour on the Bar side',
+  ': contour régulier': ': regular contour', ': les surfaces contiennent leur contenu': ': surfaces contain their content',
+  ': marge au-dessus des cartes': ': margin above the cards',
+  'Labo': 'Lab', 'Mouvement': 'Motion', 'Préréglages': 'Presets', 'les défauts': 'the defaults', 'la maîtresse au centre': 'the master in the centre',
+  'Bar en haut': 'Top Bar', 'la Bar au bord haut': 'the Bar on the top edge', 'Bar toujours là': 'Bar always there',
+  'la Bar ne se cache pas': 'the Bar does not hide', 'Cache par app': 'Cache per app', 'une pile par app': 'one pile per app',
+  'Panneaux au clic': 'Panels on click', 'un clic ouvre un panneau de la Bar': 'a click opens a Bar panel',
+  'Un préréglage garde la langue, le mouvement réduit, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.': 'A preset keeps the language, the reduced motion, “Do not disturb” and your lists. The settings live in their pages.',
+  ' passe du shell à ce panneau, et retour.': ' goes from the shell to this panel, and back.',
+  'Page du labo seul : elle n’existera pas dans le shell.': 'A page of the lab alone: it will not exist in the shell.',
+  'Mouvement réduit': 'Reduced motion', 'Suivre le système': 'Follow the system', 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.': 'Always: flights, retiling and macros go straight to the end, whatever the system says.',
+  'Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.': 'Reset puts every setting back to its default. The language, the reduced motion, “Do not disturb” and your lists (rules, hidden apps, shortcuts, outputs) stay.',
+  'Réinitialiser les réglages': 'Reset the settings', 'Copier les réglages': 'Copy the settings', 'Les réglages en JSON': 'The settings as JSON',
+  'Copié.': 'Copied.', 'Copie refusée : le JSON est ci-dessous.': 'Copy refused: the JSON is below.',
+  'Aide': 'Help', 'Une carte armée': 'An armed card', 'un clic la rejoint ou la lance (un réglage par app) ; Maj+clic lance toujours.': 'a click joins or launches it (a setting per app); Shift+click always launches.',
+  'Saisir': 'Grab', 'un appui maintenu prend la carte (l’anneau) ; déposée sur une tuile ou un espace, elle s’ouvre là ; dans la main, elle s’arme ; sur l’AppStack, elle se désarme.': 'a press and hold takes the card (the ring); dropped on a tile or a workspace, it opens there; in the hand, it is armed; on the AppStack, it is disarmed.',
+  'Fiche': 'Sheet', 'clic droit, ou Maj+F10 au clavier, sur une carte ou une pile de la cache.': 'right click, or Shift+F10 on the keyboard, on a card or a pile of the cache.',
+  'Super+Tab range la fenêtre active ; Super+Maj+Tab sort la dernière.': 'Super+Tab stashes the active window; Super+Shift+Tab draws the last one.',
+  'Clavier': 'Keyboard', 'Alt tient lieu de Super ; Tab et les flèches parcourent le shell, Échap revient en arrière ; Ctrl+Espace ouvre l’AppStack ; F6 passe à la barre latérale.': 'Alt stands for Super; Tab and the arrows walk the shell, Escape goes back; Ctrl+Space opens the AppStack; F6 goes to the sidebar.',
+  'Raccourcis': 'Shortcuts', 'tous dans Réglages › Contrôles, qui écrit aussi le bloc de hyprland.conf.': 'all in Settings › Controls, which also writes the hyprland.conf block.',
   // the readout
   'rév. ': 'rev. ', 'topologie ': 'topology ', 'violations ': 'violations ', 'forme ': 'shape ',
 };
@@ -2570,6 +2637,82 @@ function addOutput(store, out) {
   return true;
 }
 return { APPS, CATEGORIES, APP_META, catalogApps, appIcon, isJoker, MACRO_ICONS, macroIcon, MODULE_ICONS, MODULE_FACES, appColor, appName, OUTPUT_SPECS, seed, addOutput };
+})();
+
+/* ===== lab/presets.js ===== */
+__m['lab/presets.js'] = (() => {
+// The lab's presets (8s, Q-17): the v2's that still mean something here
+// (Gnosix, Master, Bar en haut) and snapshots of v3 settings. A preset is
+// the defaults plus its values, applied at once; it keeps the language, the
+// reduced motion, « Ne pas déranger » and the user's lists (window rules,
+// notification rules, hidden apps, the shortcut table, the outputs).
+// Pure: the caller owns prefs, the wm and the scene.
+
+// what a preset or a reset never touches
+const KEPT_PREFS = ['lang', 'dnd', 'notifRules', 'hiddenApps', 'reducedMotion'];
+const REDUCED_MOTION = ['system', 'always'];
+
+const PRESETS = [
+  { id: 'gnosix', name: 'Gnosix', hint: 'les défauts' },
+  { id: 'master', name: 'Master', hint: 'la maîtresse au centre', wm: { layout: 'master', orientation: 'center' } },
+  { id: 'topbar', name: 'Bar en haut', hint: 'la Bar au bord haut', rail: 'top' },
+  { id: 'barAlways', name: 'Bar toujours là', hint: 'la Bar ne se cache pas', prefs: { barReveal: 'always' } },
+  { id: 'stashPerApp', name: 'Cache par app', hint: 'une pile par app', prefs: { stashForm: 'perApp' } },
+  { id: 'clickPanels', name: 'Panneaux au clic', hint: 'un clic ouvre un panneau de la Bar', prefs: { barPanelOpen: 'click' } },
+];
+
+const clone = v => JSON.parse(JSON.stringify(v));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// the settings a preset sets: every pref but the kept ones
+function tunables(prefs) {
+  return Object.fromEntries(Object.entries(prefs).filter(([k]) => !KEPT_PREFS.includes(k)).map(([k, v]) => [k, clone(v)]));
+}
+
+// d = { prefs, wm, rails }: the lab's defaults (rails: output → its side)
+function presetState(id, d) {
+  const p = PRESETS.find(x => x.id === id);
+  if (!p) return null;
+  const rails = Object.fromEntries(Object.entries(d.rails).map(([o, r]) => [o, p.rail || r]));
+  return { prefs: { ...tunables(d.prefs), ...clone(p.prefs || {}) }, wm: { ...clone(d.wm), ...clone(p.wm || {}) }, rails };
+}
+
+// the preset the current state is, or null; only the outputs switched on count
+function matchPreset(cur, d) {
+  for (const p of PRESETS) {
+    const s = presetState(p.id, d);
+    if (!Object.keys(s.prefs).every(k => same(cur.prefs[k], s.prefs[k]))) continue;
+    if (!Object.keys(s.wm).every(k => same(cur.wm[k], s.wm[k]))) continue;
+    if (!Object.keys(cur.rails).every(o => cur.rails[o] === s.rails[o])) continue;
+    return p.id;
+  }
+  return null;
+}
+
+// a stored set of prefs, cleaned: an unknown key or a value of another type
+// than its default is dropped; the language is stored apart
+function cleanPrefs(raw, defaults) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === 'lang' || !(k in defaults)) continue;
+    const d = defaults[k];
+    const ok = Array.isArray(d) ? Array.isArray(v) && v.every(x => typeof x === 'string')
+      : d && typeof d === 'object' ? v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(x => typeof x === 'string')
+      : typeof v === typeof d && (typeof v !== 'number' || Number.isFinite(v));
+    if (k === 'reducedMotion' && !REDUCED_MOTION.includes(v)) continue;
+    if (ok) out[k] = clone(v);
+  }
+  return out;
+}
+
+// stored sides of the Bar: an output the lab knows, a side it has
+const RAILS = ['left', 'top', 'right'];
+function cleanRails(raw, outputs) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([o, r]) => outputs.includes(o) && RAILS.includes(r)));
+}
+return { KEPT_PREFS, REDUCED_MOTION, PRESETS, tunables, presetState, matchPreset, cleanPrefs, RAILS, cleanRails };
 })();
 
 /* ===== topology/material.js ===== */
@@ -4196,6 +4339,7 @@ const { icon } = __m['icons.js'];
 const { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } = __m['wm/hyprconf.js'];
 const { APPS, appName, catalogApps, macroIcon } = __m['render/seed.js'];
 const { TOKENS } = __m['render/tokens.js'];
+const { tunables } = __m['lab/presets.js'];
 const { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } = __m['controls/controls.js'];
 
 const SET_CATS = [
@@ -4203,9 +4347,11 @@ const SET_CATS = [
   ['connectivity', 'Connectivité', ['network', 'bluetooth']],
   ['system', 'Système', ['display', 'audio', 'power', 'updates', 'lang', 'lock', 'apps', 'notifications']],
   ['shell', 'Shell', ['bar', 'deck', 'surfaces', 'behaviour', 'dictation', 'plugins', 'advanced', 'windows', 'motion', 'controls']],
-  ['about', 'À propos', ['about']],
+  ['about', 'À propos', ['about', 'lab']],
 ];
-const LAB_PAGES = ['windows', 'motion', 'controls'];
+// the lab's own pages: three proposals for the shell, and Labo (8s), which
+// belongs to the lab alone
+const LAB_PAGES = ['windows', 'motion', 'controls', 'lab'];
 const pageVoice = page => LAB_PAGES.includes(page) ? 'instrument' : 'matter';
 const PAGES = SET_CATS.flatMap(([, , p]) => p);
 const PAGE = {
@@ -4217,7 +4363,7 @@ const PAGE = {
   bar: ['Bar', () => icon('layout-sidebar')], deck: ['Deck', () => icon('cards')], surfaces: ['Surfaces', () => icon('layers-subtract')],
   behaviour: ['Comportement', () => icon('pointer')], dictation: ['Dictée', () => icon('microphone')], plugins: ['Extensions', () => icon('puzzle')],
   advanced: ['Avancé', () => icon('adjustments-horizontal')], windows: ['Fenêtres', () => icon('app-window')], motion: ['Mouvements', () => icon('route')],
-  controls: ['Contrôles', () => icon('keyboard')], about: ['À propos', () => icon('info-circle')],
+  controls: ['Contrôles', () => icon('keyboard')], lab: ['Labo', () => icon('flask')], about: ['À propos', () => icon('info-circle')],
 };
 const WAITS = {
   appearance: 'la teinte et l’opacité de la matière, la face des cartes.',
@@ -4328,13 +4474,41 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
     body = row('Retuilage au lancement', rng('retileMs', prefs.retileMs, 0, 200, 10, ' ms'), 'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.')
       + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
       `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
-  } else if (page === 'about') {
+  } else if (page === 'lab') body = labPage(prefs);
+  else if (page === 'about') {
     body = `<div class="about">${icon('cube')}<span><b>Gnosix 26.11 « Ardoise »</b><small>decklabv3 · laboratoire du shell</small></span></div>`
       + row('Sorties', () => `<span class="mono">${Object.values(scene.outputs).map(o => `${o.id} ${o.rect.w}×${o.rect.h}`).join(' · ')}</span>`)
       + row('Fenêtres', () => `<span class="mono">${Object.keys(wm.windows).length}</span>`);
   } else body = building(page);
-  const lab = LAB_PAGES.includes(page) ? `<p class="note">Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ${PAGE[page][0]}.</p>` : '';
+  const lab = page === 'lab' ? `<p class="note">Page du labo seul : elle n’existera pas dans le shell.</p>`
+    : LAB_PAGES.includes(page) ? `<p class="note">Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ${PAGE[page][0]}.</p>` : '';
   return `<h2 class="ptitle" id="${P}.title">${PAGE[page][0]}</h2>${lab}${body}`;
+}
+
+// Réglages › Labo (8s H6): what belongs to the lab alone (the reduced
+// motion), the help, the reset and the copy of every setting, their JSON.
+// No setting of another page is repeated here.
+const HELP = [
+  ['Une carte armée', 'un clic la rejoint ou la lance (un réglage par app) ; Maj+clic lance toujours.'],
+  ['Saisir', 'un appui maintenu prend la carte (l’anneau) ; déposée sur une tuile ou un espace, elle s’ouvre là ; dans la main, elle s’arme ; sur l’AppStack, elle se désarme.'],
+  ['Fiche', 'clic droit, ou Maj+F10 au clavier, sur une carte ou une pile de la cache.'],
+  ['Cache', 'Super+Tab range la fenêtre active ; Super+Maj+Tab sort la dernière.'],
+  ['Clavier', 'Alt tient lieu de Super ; Tab et les flèches parcourent le shell, Échap revient en arrière ; Ctrl+Espace ouvre l’AppStack ; F6 passe à la barre latérale.'],
+  ['Raccourcis', 'tous dans Réglages › Contrôles, qui écrit aussi le bloc de hyprland.conf.'],
+];
+// the settings in force as JSON: one text for the page and decklab.labJSON()
+const labJSON = (prefs, wm, scene) => JSON.stringify({ prefs: tunables(prefs), wm: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rails: Object.fromEntries(Object.entries(scene.outputs).map(([o, x]) => [o, x.rail])) }, null, 2);
+// the JSON is put in after the translation: tr() replaces substrings, and a
+// key such as resizeOnBorder would not survive it
+function fillLab(root, { prefs, wm, scene }) {
+  for (const j of root.querySelectorAll('pre.json[data-json]')) j.textContent = labJSON(prefs, wm, scene);
+}
+function labPage(prefs) {
+  return `<h3 class="grp">Mouvement</h3>` + row('Mouvement réduit', seg('reducedMotion', prefs.reducedMotion, [['system', 'Suivre le système'], ['always', 'Toujours']]), 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.')
+    + `<h3 class="grp">Aide</h3><dl class="help">${HELP.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`
+    + `<h3 class="grp">Réglages</h3><p class="note">Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.</p>`
+    + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labreset" data-labact="reset">${icon('restore')}<span>Réinitialiser les réglages</span></button><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labcopy" data-labact="copy">${icon('copy')}<span>Copier les réglages</span></button><span class="labsaid" data-labcopied role="status"></span></div>`
+    + `<pre class="json" data-json aria-label="Les réglages en JSON"></pre>`;
 }
 
 // Réglages › Fenêtres: the wm's options (one table, wm/hyprconf.js), the
@@ -4494,10 +4668,10 @@ function settingsHTML(panelId, page, ctx) {
   const head = `<div class="sethead"><h2 id="${panelId}.name">Réglages</h2><button type="button" class="sx" tabindex="-1" data-entity="${panelId}.close" data-close aria-label="Fermer les Réglages">${icon('x')}</button></div>`;
   // a category never splits across two columns of the nav
   const nav = SET_CATS.map(([, label, pages]) => `<div class="cat"><h3>${label}</h3>${pages.map(p =>
-    `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
+    `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) && p !== 'lab' ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
   return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" data-page="${page}" data-voice="${pageVoice(page)}" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
 }
-return { SET_CATS, LAB_PAGES, pageVoice, PAGES, pageHTML, filterTable, settingsHTML };
+return { SET_CATS, LAB_PAGES, pageVoice, PAGES, pageHTML, labJSON, fillLab, filterTable, settingsHTML };
 })();
 
 /* ===== render/view.js ===== */
@@ -4525,7 +4699,7 @@ const { resolveContract, retileDuration, retileRect } = __m['motion/motion.js'];
 const { moduleEntity } = __m['tx/tx.js'];
 const { drawnRect } = __m['motion/motion.js'];
 const { stashList } = __m['wm/wm.js'];
-const { settingsHTML, pageHTML, pageVoice, PAGES, filterTable } = __m['render/settings.js'];
+const { settingsHTML, pageHTML, pageVoice, PAGES, filterTable, fillLab } = __m['render/settings.js'];
 const { getLang, tr } = __m['render/i18n.js'];
 
 const SHAPE = { margin: 6, fillet: 24, round: 8, holeRadius: 18, sheetPad: 10, panelPad: 14, panelGap: 16 };
@@ -4916,6 +5090,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   function renderPanel(p, n = nodes.get(p.id)) {
     if (!n) return;
     n.innerHTML = tr(settingsHTML(p.id, p.page, panelCtx(p)));
+    fillLab(n, panelCtx(p));
     n.dataset.page = p.page;
     layoutPanel(p, n);
   }
@@ -4924,6 +5099,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const pg = n.querySelector('.setpage');
     pg.dataset.page = p.page; pg.dataset.voice = pageVoice(p.page);
     pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
+    fillLab(pg, panelCtx(p));
     filterTable(pg);
     pg.scrollTop = 0;
     for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
@@ -5018,11 +5194,12 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     Object.assign(pg.style, { overflowY: 'visible', height: 'auto', width: 'max-content', alignSelf: 'start' });
     const navW = Math.ceil(nav.offsetWidth);
     let pageW = 0, pageH = 0;
-    for (const page of PAGES) { pg.dataset.page = page; pg.dataset.voice = pageVoice(page); pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
+    for (const page of PAGES) { pg.dataset.page = page; pg.dataset.voice = pageVoice(page); pg.innerHTML = tr(pageHTML(page, panelCtx(p))); fillLab(pg, panelCtx(p)); pageW = Math.max(pageW, Math.ceil(pg.offsetWidth)); }
     pg.style.width = pageW + 'px';
-    for (const page of PAGES) { pg.dataset.page = page; pg.dataset.voice = pageVoice(page); pg.innerHTML = tr(pageHTML(page, panelCtx(p))); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
+    for (const page of PAGES) { pg.dataset.page = page; pg.dataset.voice = pageVoice(page); pg.innerHTML = tr(pageHTML(page, panelCtx(p))); fillLab(pg, panelCtx(p)); pageH = Math.max(pageH, Math.ceil(pg.scrollHeight)); }
     pg.dataset.page = p.page; pg.dataset.voice = pageVoice(p.page);
     pg.innerHTML = tr(pageHTML(p.page, panelCtx(p)));
+    fillLab(pg, panelCtx(p));
     const gap = SHAPE.panelGap, hole = { w: T.F.len - 2 * SHAPE.round - 2 * SHAPE.panelPad, h: (T.R.y1 - T.R.y0) * 0.72 };
     // the nav: one column, or as many as it takes to fit the height
     let nav0 = null;
@@ -5368,9 +5545,11 @@ const { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, module
 const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } = __m['wm/wm.js'];
 const { defaultContracts } = __m['motion/motion.js'];
 const { APPS, APP_META, appName, appIcon, appColor } = __m['render/seed.js'];
-const { seed, addOutput } = __m['render/seed.js'];
+const { seed, addOutput, OUTPUT_SPECS } = __m['render/seed.js'];
+const { icon } = __m['icons.js'];
+const { PRESETS, presetState, matchPreset, cleanPrefs, cleanRails, tunables } = __m['lab/presets.js'];
 const { createView, SHAPE } = __m['render/view.js'];
-const { filterTable } = __m['render/settings.js'];
+const { filterTable, labJSON: labJSONOf } = __m['render/settings.js'];
 const { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } = __m['wm/hyprconf.js'];
 const { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } = __m['controls/controls.js'];
 const { key: a11yKey, surfaceStack, regions, lightDismiss } = __m['a11y/a11y.js'];
@@ -5397,6 +5576,13 @@ const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
 const OUT_KEY = 'decklabv3.outputs';
 const SAVED_SIDE = (() => { try { return localStorage.getItem(OUT_KEY) === 'main,side'; } catch (e) { return false; } })();
 seed(store, wm, { outputs: SAVED_SIDE ? ['main', 'side'] : ['main'] });
+// the lab's settings are remembered (8s H5, the v2's): the prefs and the
+// side of each output's Bar; a stored value that does not check is dropped
+const PREFS_KEY = 'decklabv3.prefs';
+const SAVED_PREFS = (() => { try { const v = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
+const railsKept = cleanRails(SAVED_PREFS.rails, Object.keys(OUTPUT_SPECS));
+const keepRail = id => { const r = railsKept[id]; if (r && store.scene.outputs[id] && store.scene.outputs[id].rail !== r) store.dispatch({ type: 'output.set', id, patch: { rail: r } }); };
+for (const id of Object.keys(store.scene.outputs)) keepRail(id);
 // the modules' place, per output (8j): kept when a module is moved, put back
 // on the seed at start and when an output comes back; a bad record is ignored
 const MOD_KEY = 'decklabv3.modules';
@@ -5419,6 +5605,8 @@ try {
 // the wm's options and the rules per app (Réglages › Fenêtres), remembered
 // apart from the layout; a stored set that does not check is dropped whole
 const WM_KEY = 'decklabv3.wm', WM_CFG0 = WM_DEFAULTS;
+// the lab's own defaults for the wm's options (a preset starts from them)
+const WM_LAB0 = Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]]));
 const DEFAULT_RULES = [{ app: 'calc', float: true, w: 360, h: 520 }, { app: 'mail', ws: 3, silent: true }];
 wm.rules = JSON.parse(JSON.stringify(DEFAULT_RULES));
 try {
@@ -5429,7 +5617,7 @@ try {
     for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k]) wm.cfg[k] = raw.cfg[k];
   } else if (raw) localStorage.removeItem(WM_KEY);
 } catch (e) { localStorage.removeItem(WM_KEY); }
-const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); };
+const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); markPreset(); };
 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
@@ -5467,8 +5655,20 @@ const prefs = {
   // a press on the hand keeps the AppStack open, so a card can be carried
   // into it to disarm it (v2's gesture; Q-14: a setting, on by default)
   asKeepOnHand: true,
+  // 8s: the lab's reduced motion, the system's or always (v2's toggle)
+  reducedMotion: 'system',
   lang: SAVED_LANG,
 };
+const PREF0 = JSON.parse(JSON.stringify(prefs));
+let checksHTML = '';
+Object.assign(prefs, cleanPrefs(SAVED_PREFS.prefs, PREF0));
+function savePrefs() {
+  for (const [id, o] of Object.entries(store.scene.outputs)) railsKept[id] = o.rail;
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify({ prefs: Object.fromEntries(Object.entries(prefs).filter(([k]) => k !== 'lang')), rails: railsKept })); } catch (e) {}
+  markPreset();
+}
+// the system's reduced motion, or the lab's « toujours » (8s H7)
+const motionReduced = () => prefs.reducedMotion === 'always' || reduced.matches;
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
 // Réglages › Contrôles and the signed block in hyprland.conf, after the wm's
 // options and rules; remembered, and a stored set that does not check is dropped
@@ -5492,7 +5692,7 @@ const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
@@ -5524,11 +5724,13 @@ function setPref(k, val) {
   prefs[k] = val; applyPrefs();
   if (k === 'resizeOnBorder') syncCtl();
   if (k === 'stashForm' || k === 'stashCap') syncStash();
-  // a toast that may no longer show leaves (a critical may stay through « Ne pas déranger »)
-  if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') {
-    for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast') { const n = noticeById(notices, t.notice); if (!n || !toastable(prefs, n)) dropToast(t.output); }
-    syncNotifs();
-  }
+  if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') toastsFollow();
+  savePrefs();
+}
+// a toast that may no longer show leaves (a critical may stay through « Ne pas déranger »)
+function toastsFollow() {
+  for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast') { const n = noticeById(notices, t.notice); if (!n || !toastable(prefs, n)) dropToast(t.output); }
+  syncNotifs();
 }
 // the language is semantics: every surface is re-rendered and re-measured
 function applyLang(value) {
@@ -5545,6 +5747,7 @@ function applyLang(value) {
   noticeEl.textContent = '';
   afterTopology();
   readout();
+  renderSide();
 }
 const viewOf = out => views.find(v => v.id === out);
 
@@ -5557,6 +5760,7 @@ function setOutput(id, on) {
   if (id === 'main' || !!store.scene.outputs[id] === !!on || gesture()) return false;
   if (on) {
     if (!addOutput(store, id)) return false;
+    keepRail(id);
     placeModules(id);
     const v = makeView(id); views.push(v); wireView(v);
   } else {
@@ -5701,6 +5905,7 @@ function sessionAct(k) {
   notify({ icon: 'power', title: label, body: 'Simulé dans le labo' });
 }
 
+let shellFocus = null;
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
   // the lock screen: Enter or Escape unlocks, nothing else reaches the shell
@@ -5742,6 +5947,16 @@ document.addEventListener('keydown', ev => {
     runAction(bound.action);
     return;
   }
+  // F6 goes from the shell to the lab's sidebar and back (8s H9); in the
+  // sidebar the page's own keys hold, Escape gives the shell back
+  const inSide = document.activeElement?.closest?.('#side');
+  if (ev.key === 'F6' || (inSide && ev.key === 'Escape')) {
+    ev.preventDefault();
+    if (inSide) focusEntity(shellFocus && document.querySelector(`#holder [data-entity="${CSS.escape(shellFocus)}"]`) ? shellFocus : moduleEntity(store.scene, kbOut, 'session')?.id);
+    else { shellFocus = document.activeElement?.dataset?.entity || null; document.querySelector('#side summary')?.focus(); }
+    return;
+  }
+  if (inSide) return;
   if (stackKey(ev)) return;
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
@@ -6793,6 +7008,14 @@ function panelAct(n) {
   }
   if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined || n.dataset.ctlname || n.dataset.ctlcmd || n.dataset.ctlstep || n.dataset.ctlfilter !== undefined) return;
   if (n.dataset.ctl) { ctlAct(pid, n); return; }
+  // Réglages › Labo (8s H6): reset every setting, or copy them
+  if (n.dataset.labact === 'reset') { applyLabState(presetState('gnosix', labDefaults())); focusEntity(n.dataset.entity); return; }
+  if (n.dataset.labact === 'copy') {
+    const said = document.querySelector(`[data-entity="${pid}"] [data-labcopied]`);
+    Promise.resolve(navigator.clipboard?.writeText(labJSON())).then(() => true, () => false)
+      .then(ok => { if (said) said.textContent = tr(ok && navigator.clipboard ? 'Copié.' : 'Copie refusée : le JSON est ci-dessous.'); });
+    return;
+  }
   // the modules back where the seed puts them, on every output
   if (n.dataset.modreset !== undefined) {
     try { localStorage.removeItem(MOD_KEY); } catch (e) {}
@@ -6823,7 +7046,7 @@ function setting(p, ds, val, repaint = true) {
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   // an app shown in the AppStack or hidden from it (N11)
   if (ds.hide) { const app = ds.hide.slice(3), on = val === true || val === 'true'; setPref('hiddenApps', on ? prefs.hiddenApps.filter(x => x !== app) : [...new Set([...prefs.hiddenApps, app])]); return; }
-  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
+  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) { apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); savePrefs(); } }
   else if (ds.state) {
     const [mod, k] = ds.state.split('.'), id = moduleEntity(store.scene, p.output, mod).id, st = { ...store.scene.entities[id].state };
     st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
@@ -6851,7 +7074,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); }
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
 });
@@ -6999,7 +7222,7 @@ function afterTopology() {
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(64, now - last); last = now;
-  for (const v of views) v.frame(dt, reduced.matches);
+  for (const v of views) v.frame(dt, motionReduced());
   readout();
   requestAnimationFrame(loop);
 }
@@ -7131,7 +7354,7 @@ function runMacro(id, where = {}) {
     let w = {};
     if (a && (a.kind === 'launch' || a.kind === 'command')) { w = first ? where : where.t ? { t: where.t } : {}; first = false; }
     if (!runAction(step, w)) skipped.push(actionLabel(ctl.reg, step, appName));
-    if (reduced.matches) next(); else setTimeout(next, 160);
+    if (motionReduced()) next(); else setTimeout(next, 160);
   };
   next();
   return true;
@@ -7305,6 +7528,64 @@ function recordKey(ev) {
   done();
 }
 
+// ---- the lab's sidebar (8s, Q-06 C): its checks and its presets, beside
+// the stage and never over an output; the settings live in their pages ----
+const escH = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const labDefaults = () => ({ prefs: PREF0, wm: WM_LAB0, rails: Object.fromEntries(Object.keys(store.scene.outputs).map(o => [o, OUTPUT_SPECS[o].rail])) });
+function labState() {
+  return {
+    prefs: tunables(prefs),
+    wm: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])),
+    rails: Object.fromEntries(Object.entries(store.scene.outputs).map(([o, x]) => [o, x.rail])),
+  };
+}
+function renderSide() {
+  const open = document.getElementById('checks')?.open ?? true;
+  document.getElementById('side').innerHTML = tr(`<details id="checks"${open ? ' open' : ''}><summary><span>Vérifications</span><span class="cs"></span></summary><div class="chks" role="list"></div></details>`
+    + `<section class="pre" aria-labelledby="pre-h"><h2 id="pre-h">Préréglages</h2><div class="presets">${PRESETS.map(p => `<button type="button" class="preset" data-preset="${p.id}" aria-pressed="false"><b>${p.name}</b><small>${p.hint}</small></button>`).join('')}</div>`
+    + `<p class="note">Un préréglage garde la langue, le mouvement réduit, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.</p></section>`
+    + `<p class="note keys"><kbd>F6</kbd> passe du shell à ce panneau, et retour.</p>`);
+  checksHTML = '';
+  markPreset(); renderChecks();
+}
+function markPreset() {
+  const side = document.getElementById('side');
+  if (!side || !side.firstChild) return; // drawn at the end of start-up
+  const on = matchPreset(labState(), labDefaults());
+  for (const b of side.querySelectorAll('[data-preset]')) b.setAttribute('aria-pressed', String(b.dataset.preset === on));
+}
+// the rows of decklab.checks(), the ones the QA reads; a paint, at most
+// twice a second and only open (the v2's)
+function renderChecks() {
+  const d = document.getElementById('checks');
+  if (!d || !d.open || !window.decklab) return;
+  const rows = window.decklab.checks(), bad = rows.filter(r => r.errors.length).length;
+  const html = rows.map(r => `<div class="chk ${r.errors.length ? 'bad' : 'ok'}" role="listitem">${r.errors.length ? icon('x') : icon('check')}<span>${escH(tr(r.name))}</span>${r.errors.length ? `<small>${escH(r.errors[0])}</small>` : ''}</div>`).join('');
+  const sum = tr(bad ? `${bad} en défaut` : 'tout va bien');
+  if (d.querySelector('.cs').textContent !== sum) d.querySelector('.cs').textContent = sum;
+  if (html !== checksHTML) { checksHTML = html; d.querySelector('.chks').innerHTML = html; }
+}
+setInterval(renderChecks, 500);
+// a preset or a reset: every setting at once, in one pass; the language,
+// the reduced motion, « Ne pas déranger » and the user's lists stay (Q-17)
+function applyLabState(st) {
+  if (!st || gesture()) return false;
+  for (const [k, v] of Object.entries(st.prefs)) prefs[k] = JSON.parse(JSON.stringify(v));
+  for (const [k] of WM_OPTIONS) wm.cfg[k] = st.wm[k];
+  const rails = Object.entries(st.rails).filter(([o, r]) => store.scene.outputs[o] && store.scene.outputs[o].rail !== r);
+  if (rails.length) apply(rails.map(([id, rail]) => ({ type: 'output.set', id, patch: { rail } })));
+  saveWm(); syncStash(); toastsFollow();
+  applyPrefs(); savePrefs(); readout();
+  return true;
+}
+const applyPreset = id => applyLabState(presetState(id, labDefaults()));
+document.getElementById('side').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-preset]');
+  if (b) applyPreset(b.dataset.preset);
+});
+// the settings as JSON (Réglages › Labo, the v2's « Copier »)
+const labJSON = () => labJSONOf(prefs, wm, store.scene);
+
 function readout() {
   const ro = document.getElementById('ro');
   const avg = v => v.profileMs.length ? v.profileMs.reduce((a, b) => a + b, 0) / v.profileMs.length : 0;
@@ -7342,6 +7623,7 @@ window.decklab = {
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, ctlReset, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
+  presets: () => PRESETS.map(p => p.id), applyPreset, applyLabState, labState, preset: () => matchPreset(labState(), labDefaults()), labJSON, motionReduced,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };
 
@@ -7392,6 +7674,7 @@ addEventListener('beforeunload', saveLayout);
 // at load, not discovered a second later
 applyPrefs();
 notify({ app: 'chat', title: '#gnosix', body: 'Bienvenue dans le labo.' }, { toast: false });
+renderSide();
 fit();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(loop);

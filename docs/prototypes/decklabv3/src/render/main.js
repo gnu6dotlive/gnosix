@@ -5,9 +5,11 @@ import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, modul
 import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
 import { APPS, APP_META, appName, appIcon, appColor } from './seed.js';
-import { seed, addOutput } from './seed.js';
+import { seed, addOutput, OUTPUT_SPECS } from './seed.js';
+import { icon } from '../icons.js';
+import { PRESETS, presetState, matchPreset, cleanPrefs, cleanRails, tunables } from '../lab/presets.js';
 import { createView, SHAPE } from './view.js';
-import { filterTable } from './settings.js';
+import { filterTable, labJSON as labJSONOf } from './settings.js';
 import { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
 import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } from '../controls/controls.js';
 import { key as a11yKey, surfaceStack, regions, lightDismiss } from '../a11y/a11y.js';
@@ -34,6 +36,13 @@ const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
 const OUT_KEY = 'decklabv3.outputs';
 const SAVED_SIDE = (() => { try { return localStorage.getItem(OUT_KEY) === 'main,side'; } catch (e) { return false; } })();
 seed(store, wm, { outputs: SAVED_SIDE ? ['main', 'side'] : ['main'] });
+// the lab's settings are remembered (8s H5, the v2's): the prefs and the
+// side of each output's Bar; a stored value that does not check is dropped
+const PREFS_KEY = 'decklabv3.prefs';
+const SAVED_PREFS = (() => { try { const v = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
+const railsKept = cleanRails(SAVED_PREFS.rails, Object.keys(OUTPUT_SPECS));
+const keepRail = id => { const r = railsKept[id]; if (r && store.scene.outputs[id] && store.scene.outputs[id].rail !== r) store.dispatch({ type: 'output.set', id, patch: { rail: r } }); };
+for (const id of Object.keys(store.scene.outputs)) keepRail(id);
 // the modules' place, per output (8j): kept when a module is moved, put back
 // on the seed at start and when an output comes back; a bad record is ignored
 const MOD_KEY = 'decklabv3.modules';
@@ -56,6 +65,8 @@ try {
 // the wm's options and the rules per app (Réglages › Fenêtres), remembered
 // apart from the layout; a stored set that does not check is dropped whole
 const WM_KEY = 'decklabv3.wm', WM_CFG0 = WM_DEFAULTS;
+// the lab's own defaults for the wm's options (a preset starts from them)
+const WM_LAB0 = Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]]));
 const DEFAULT_RULES = [{ app: 'calc', float: true, w: 360, h: 520 }, { app: 'mail', ws: 3, silent: true }];
 wm.rules = JSON.parse(JSON.stringify(DEFAULT_RULES));
 try {
@@ -66,7 +77,7 @@ try {
     for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k]) wm.cfg[k] = raw.cfg[k];
   } else if (raw) localStorage.removeItem(WM_KEY);
 } catch (e) { localStorage.removeItem(WM_KEY); }
-const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); };
+const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); markPreset(); };
 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
@@ -104,8 +115,20 @@ const prefs = {
   // a press on the hand keeps the AppStack open, so a card can be carried
   // into it to disarm it (v2's gesture; Q-14: a setting, on by default)
   asKeepOnHand: true,
+  // 8s: the lab's reduced motion, the system's or always (v2's toggle)
+  reducedMotion: 'system',
   lang: SAVED_LANG,
 };
+const PREF0 = JSON.parse(JSON.stringify(prefs));
+let checksHTML = '';
+Object.assign(prefs, cleanPrefs(SAVED_PREFS.prefs, PREF0));
+function savePrefs() {
+  for (const [id, o] of Object.entries(store.scene.outputs)) railsKept[id] = o.rail;
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify({ prefs: Object.fromEntries(Object.entries(prefs).filter(([k]) => k !== 'lang')), rails: railsKept })); } catch (e) {}
+  markPreset();
+}
+// the system's reduced motion, or the lab's « toujours » (8s H7)
+const motionReduced = () => prefs.reducedMotion === 'always' || reduced.matches;
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
 // Réglages › Contrôles and the signed block in hyprland.conf, after the wm's
 // options and rules; remembered, and a stored set that does not check is dropped
@@ -129,7 +152,7 @@ const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
@@ -161,11 +184,13 @@ function setPref(k, val) {
   prefs[k] = val; applyPrefs();
   if (k === 'resizeOnBorder') syncCtl();
   if (k === 'stashForm' || k === 'stashCap') syncStash();
-  // a toast that may no longer show leaves (a critical may stay through « Ne pas déranger »)
-  if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') {
-    for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast') { const n = noticeById(notices, t.notice); if (!n || !toastable(prefs, n)) dropToast(t.output); }
-    syncNotifs();
-  }
+  if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') toastsFollow();
+  savePrefs();
+}
+// a toast that may no longer show leaves (a critical may stay through « Ne pas déranger »)
+function toastsFollow() {
+  for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast') { const n = noticeById(notices, t.notice); if (!n || !toastable(prefs, n)) dropToast(t.output); }
+  syncNotifs();
 }
 // the language is semantics: every surface is re-rendered and re-measured
 function applyLang(value) {
@@ -182,6 +207,7 @@ function applyLang(value) {
   noticeEl.textContent = '';
   afterTopology();
   readout();
+  renderSide();
 }
 const viewOf = out => views.find(v => v.id === out);
 
@@ -194,6 +220,7 @@ function setOutput(id, on) {
   if (id === 'main' || !!store.scene.outputs[id] === !!on || gesture()) return false;
   if (on) {
     if (!addOutput(store, id)) return false;
+    keepRail(id);
     placeModules(id);
     const v = makeView(id); views.push(v); wireView(v);
   } else {
@@ -338,6 +365,7 @@ function sessionAct(k) {
   notify({ icon: 'power', title: label, body: 'Simulé dans le labo' });
 }
 
+let shellFocus = null;
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
   // the lock screen: Enter or Escape unlocks, nothing else reaches the shell
@@ -379,6 +407,16 @@ document.addEventListener('keydown', ev => {
     runAction(bound.action);
     return;
   }
+  // F6 goes from the shell to the lab's sidebar and back (8s H9); in the
+  // sidebar the page's own keys hold, Escape gives the shell back
+  const inSide = document.activeElement?.closest?.('#side');
+  if (ev.key === 'F6' || (inSide && ev.key === 'Escape')) {
+    ev.preventDefault();
+    if (inSide) focusEntity(shellFocus && document.querySelector(`#holder [data-entity="${CSS.escape(shellFocus)}"]`) ? shellFocus : moduleEntity(store.scene, kbOut, 'session')?.id);
+    else { shellFocus = document.activeElement?.dataset?.entity || null; document.querySelector('#side summary')?.focus(); }
+    return;
+  }
+  if (inSide) return;
   if (stackKey(ev)) return;
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
@@ -1430,6 +1468,14 @@ function panelAct(n) {
   }
   if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined || n.dataset.ctlname || n.dataset.ctlcmd || n.dataset.ctlstep || n.dataset.ctlfilter !== undefined) return;
   if (n.dataset.ctl) { ctlAct(pid, n); return; }
+  // Réglages › Labo (8s H6): reset every setting, or copy them
+  if (n.dataset.labact === 'reset') { applyLabState(presetState('gnosix', labDefaults())); focusEntity(n.dataset.entity); return; }
+  if (n.dataset.labact === 'copy') {
+    const said = document.querySelector(`[data-entity="${pid}"] [data-labcopied]`);
+    Promise.resolve(navigator.clipboard?.writeText(labJSON())).then(() => true, () => false)
+      .then(ok => { if (said) said.textContent = tr(ok && navigator.clipboard ? 'Copié.' : 'Copie refusée : le JSON est ci-dessous.'); });
+    return;
+  }
   // the modules back where the seed puts them, on every output
   if (n.dataset.modreset !== undefined) {
     try { localStorage.removeItem(MOD_KEY); } catch (e) {}
@@ -1460,7 +1506,7 @@ function setting(p, ds, val, repaint = true) {
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   // an app shown in the AppStack or hidden from it (N11)
   if (ds.hide) { const app = ds.hide.slice(3), on = val === true || val === 'true'; setPref('hiddenApps', on ? prefs.hiddenApps.filter(x => x !== app) : [...new Set([...prefs.hiddenApps, app])]); return; }
-  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
+  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) { apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); savePrefs(); } }
   else if (ds.state) {
     const [mod, k] = ds.state.split('.'), id = moduleEntity(store.scene, p.output, mod).id, st = { ...store.scene.entities[id].state };
     st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
@@ -1488,7 +1534,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); }
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
 });
@@ -1636,7 +1682,7 @@ function afterTopology() {
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(64, now - last); last = now;
-  for (const v of views) v.frame(dt, reduced.matches);
+  for (const v of views) v.frame(dt, motionReduced());
   readout();
   requestAnimationFrame(loop);
 }
@@ -1768,7 +1814,7 @@ function runMacro(id, where = {}) {
     let w = {};
     if (a && (a.kind === 'launch' || a.kind === 'command')) { w = first ? where : where.t ? { t: where.t } : {}; first = false; }
     if (!runAction(step, w)) skipped.push(actionLabel(ctl.reg, step, appName));
-    if (reduced.matches) next(); else setTimeout(next, 160);
+    if (motionReduced()) next(); else setTimeout(next, 160);
   };
   next();
   return true;
@@ -1942,6 +1988,64 @@ function recordKey(ev) {
   done();
 }
 
+// ---- the lab's sidebar (8s, Q-06 C): its checks and its presets, beside
+// the stage and never over an output; the settings live in their pages ----
+const escH = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const labDefaults = () => ({ prefs: PREF0, wm: WM_LAB0, rails: Object.fromEntries(Object.keys(store.scene.outputs).map(o => [o, OUTPUT_SPECS[o].rail])) });
+function labState() {
+  return {
+    prefs: tunables(prefs),
+    wm: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])),
+    rails: Object.fromEntries(Object.entries(store.scene.outputs).map(([o, x]) => [o, x.rail])),
+  };
+}
+function renderSide() {
+  const open = document.getElementById('checks')?.open ?? true;
+  document.getElementById('side').innerHTML = tr(`<details id="checks"${open ? ' open' : ''}><summary><span>Vérifications</span><span class="cs"></span></summary><div class="chks" role="list"></div></details>`
+    + `<section class="pre" aria-labelledby="pre-h"><h2 id="pre-h">Préréglages</h2><div class="presets">${PRESETS.map(p => `<button type="button" class="preset" data-preset="${p.id}" aria-pressed="false"><b>${p.name}</b><small>${p.hint}</small></button>`).join('')}</div>`
+    + `<p class="note">Un préréglage garde la langue, le mouvement réduit, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.</p></section>`
+    + `<p class="note keys"><kbd>F6</kbd> passe du shell à ce panneau, et retour.</p>`);
+  checksHTML = '';
+  markPreset(); renderChecks();
+}
+function markPreset() {
+  const side = document.getElementById('side');
+  if (!side || !side.firstChild) return; // drawn at the end of start-up
+  const on = matchPreset(labState(), labDefaults());
+  for (const b of side.querySelectorAll('[data-preset]')) b.setAttribute('aria-pressed', String(b.dataset.preset === on));
+}
+// the rows of decklab.checks(), the ones the QA reads; a paint, at most
+// twice a second and only open (the v2's)
+function renderChecks() {
+  const d = document.getElementById('checks');
+  if (!d || !d.open || !window.decklab) return;
+  const rows = window.decklab.checks(), bad = rows.filter(r => r.errors.length).length;
+  const html = rows.map(r => `<div class="chk ${r.errors.length ? 'bad' : 'ok'}" role="listitem">${r.errors.length ? icon('x') : icon('check')}<span>${escH(tr(r.name))}</span>${r.errors.length ? `<small>${escH(r.errors[0])}</small>` : ''}</div>`).join('');
+  const sum = tr(bad ? `${bad} en défaut` : 'tout va bien');
+  if (d.querySelector('.cs').textContent !== sum) d.querySelector('.cs').textContent = sum;
+  if (html !== checksHTML) { checksHTML = html; d.querySelector('.chks').innerHTML = html; }
+}
+setInterval(renderChecks, 500);
+// a preset or a reset: every setting at once, in one pass; the language,
+// the reduced motion, « Ne pas déranger » and the user's lists stay (Q-17)
+function applyLabState(st) {
+  if (!st || gesture()) return false;
+  for (const [k, v] of Object.entries(st.prefs)) prefs[k] = JSON.parse(JSON.stringify(v));
+  for (const [k] of WM_OPTIONS) wm.cfg[k] = st.wm[k];
+  const rails = Object.entries(st.rails).filter(([o, r]) => store.scene.outputs[o] && store.scene.outputs[o].rail !== r);
+  if (rails.length) apply(rails.map(([id, rail]) => ({ type: 'output.set', id, patch: { rail } })));
+  saveWm(); syncStash(); toastsFollow();
+  applyPrefs(); savePrefs(); readout();
+  return true;
+}
+const applyPreset = id => applyLabState(presetState(id, labDefaults()));
+document.getElementById('side').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-preset]');
+  if (b) applyPreset(b.dataset.preset);
+});
+// the settings as JSON (Réglages › Labo, the v2's « Copier »)
+const labJSON = () => labJSONOf(prefs, wm, store.scene);
+
 function readout() {
   const ro = document.getElementById('ro');
   const avg = v => v.profileMs.length ? v.profileMs.reduce((a, b) => a + b, 0) / v.profileMs.length : 0;
@@ -1979,6 +2083,7 @@ window.decklab = {
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, ctlReset, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
+  presets: () => PRESETS.map(p => p.id), applyPreset, applyLabState, labState, preset: () => matchPreset(labState(), labDefaults()), labJSON, motionReduced,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };
 
@@ -2029,6 +2134,7 @@ addEventListener('beforeunload', saveLayout);
 // at load, not discovered a second later
 applyPrefs();
 notify({ app: 'chat', title: '#gnosix', body: 'Bienvenue dans le labo.' }, { toast: false });
+renderSide();
 fit();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(loop);

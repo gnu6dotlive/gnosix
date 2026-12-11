@@ -350,8 +350,46 @@ le construire.
 ne duplique pas les réglages existants ; si un inspecteur, il ne capture pas le pointeur et respecte
 les surfaces.
 
+**Décidé (2026-12-10).** `Q-17` : les préréglages de la v2 qui ont encore un sens (Gnosix, Master,
+et Bar en haut, la v3 ayant le côté de la Bar par sortie), plus des instantanés des réglages de la
+v3 ; Tuiles, Éventail et Tarot sont des limites écrites.
+
+**Fait (2026-12-10).** H1–H9 tenus et prouvés par la QA « tranche 8s » et `tests/presets.test.js` ;
+`DL-005` done. En chemin : `checkInvariants` ne réécrit plus les arbres qu'il mesure (la barre
+latérale vérifie deux fois par seconde ; un espace portrait mesuré dans l'aire principale changeait
+de sens de partage) ; le JSON de Labo est posé après la traduction (`tr()` remplace des sous-chaînes).
+
+**Les faits (OBSERVÉ 2026-12-10).** La v2 : un inspecteur à droite de la scène (`v2:template.html:416`)
+avec les vérifications vivantes (`v2:src/ui/09b-checks.js:22`, neuf lignes, rafraîchies toutes les
+500 ms, seulement ouvertes), six préréglages (`v2:src/ui/00-core.js:60`, appliqués par
+`v2:src/ui/10-inspector.js:61` : défauts + valeurs, langue et règles gardées), tous les réglages,
+Réinitialiser, Copier le JSON, l'aide ; les réglages sont gardés (`v2:src/ui/00-core.js:68`). La v3 :
+l'en-tête et le relevé seulement (`v3:template.html:334`) ; `decklab.checks()` existe pour la QA mais
+ne se voit pas ; ses réglages ne sont pas gardés d'une session à l'autre (seuls la langue, les sorties,
+le wm, la table, les modules et la disposition le sont).
+
+**Parité à tenir (H1–H9).**
+
+| | Invariant | Source |
+|---|---|---|
+| H1 | Une barre latérale fine à droite de la scène, hors des sorties : elle ne couvre jamais une sortie ; la scène se met à l'échelle de ce qui reste. | `v2:template.html:416` |
+| H2 | Vérifications : les lignes de `decklab.checks()` (celles que lit la QA), ✓ ou ✗ et la première erreur ; le résumé « n en défaut » ou « tout va bien » ; rafraîchies au plus deux fois par seconde, seulement ouvertes. Une peinture : elles ne touchent pas la scène. | `v2:src/ui/09b-checks.js:76` |
+| H3 | Préréglages (Q-17) : « Gnosix » (les défauts) et « Master » (disposition master, maîtresse au centre) de la v2 ; « Bar toujours là », « Cache par app », « Panneaux au clic » pour la v3. Un préréglage = les défauts + ses valeurs, appliqués d'un coup (une passe). Il garde la langue et les listes de l'utilisateur : règles de fenêtres, règles de notifications, apps masquées, table des raccourcis, sorties. | `v2:src/ui/10-inspector.js:64` |
+| H4 | Le préréglage qui correspond aux réglages courants est marqué (`aria-pressed`) ; sinon aucun. | v3 |
+| H5 | Les réglages sont gardés d'une session à l'autre ; une valeur gardée inconnue ou du mauvais type est jetée. | `v2:src/ui/00-core.js:68` |
+| H6 | Réglages › Labo, une page du labo seul (jamais dans le shell), sous « À propos » (les cinq catégories du shell restent cinq) : elle ne reprend aucun réglage d'une autre page. Elle porte « Mouvement réduit » (suivre le système, ou toujours), Réinitialiser les réglages (langue et listes gardées), Copier les réglages, leur JSON, et l'aide. | `v2:template.html:420` |
+| H7 | « Mouvement réduit : toujours » vaut le réglage du système pour tout le labo (vols, retuilage, macros). | `v2:src/ui/10-inspector.js:110` |
+| H8 | L'aide dit les gestes vrais de la v3 ; les raccourcis renvoient à Contrôles, qui en est la source. | `v2:src/i18n.js:6` |
+| H9 | Tout est en français et en anglais ; la barre latérale se parcourt au clavier ; ses noms accessibles suivent. | 8i, 8r |
+
+**Limites (écrites, non portées).** Préréglages Tuiles, Éventail, Tarot : leurs réglages (forme des
+cartes, éventail) n'existent pas dans la v3. « Bar en haut » ne porte pas les faces sombres des
+cartes (absentes de la v3). « Master » ne porte ni `follow_mouse 2` ni les inactives grisées (absents de la v3). Le modificateur du labo
+(Ctrl+Alt, verrou) et les guides de la v2 ne sont pas portés. Les réglages de la v2 restent dans
+leurs pages (Affichage pour l'écran 2, Langue pour la langue) : Labo ne les duplique pas.
+
 **Risques.** L'inspecteur de la v2 était un outil de mise au point ; le porter tel quel recréerait une
-seconde grammaire. La recommandation est une page Labo.
+seconde grammaire. Les réglages vivent dans leurs pages ; la barre latérale n'en porte aucun.
 
 **Taille : M.**
 

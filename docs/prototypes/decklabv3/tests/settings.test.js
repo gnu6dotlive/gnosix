@@ -14,9 +14,10 @@ const ctx = () => {
     scene: store.scene, wm: createWM(), output: 'main', motion: defaultContracts(), shape: { fillet: 24, round: 8, margin: 6 }, pid: 'panel.main.settings' };
 };
 
-test('the shell’s structure: 5 categories, 23 pages, each page once', () => {
+test('the shell’s structure: 5 categories, its 20 pages plus the lab’s, each page once', () => {
   assert.equal(SET_CATS.length, 5);
-  assert.equal(PAGES.length, 23);
+  assert.equal(PAGES.length, 20 + LAB_PAGES.length);
+  assert.deepEqual(LAB_PAGES, ['windows', 'motion', 'controls', 'lab']);
   assert.equal(new Set(PAGES).size, PAGES.length);
   for (const p of LAB_PAGES) assert.ok(PAGES.includes(p), p);
 });
@@ -54,7 +55,7 @@ test('the nav marks one current page, and every entity id is the panel’s', () 
   for (const m of h.matchAll(/data-entity="([^"]+)"/g)) assert.ok(m[1].startsWith('panel.main.settings.'), m[1]);
 });
 
-test('only Fenêtres, Mouvements and Contrôles use the Instrument voice', () => {
+test('only the lab’s pages (Fenêtres, Mouvements, Contrôles, Labo) use the Instrument voice', () => {
   for (const page of PAGES) {
     const h = settingsHTML('panel.main.settings', page, ctx());
     assert.match(h, new RegExp(`data-page="${page}" data-voice="${LAB_PAGES.includes(page) ? 'instrument' : 'matter'}"`), page);

@@ -39,7 +39,7 @@ production : c'est un contrat borné, exercé ici.
 | **CAP-23** | Disposition retenue au rechargement | ✅ | ✅ | QUALIFIED | QA « mémoire »<br>`v3:src/render/main.js:34` | `localStorage`, import vérifié entier, cache resynchronisée. |
 | **CAP-24** | Fuzz et invariants | ◐ | ✅ | non revendiqué | tests `tests/fuzz.test.js`<br>QA « fuzz »<br>`v3:tests/fuzz.test.js:1` · `v3:qa/run.cjs:1050` | 3 × 2 000 intentions en node ; 400 pas d'utilisateur dans le navigateur ; graine réglable. |
 | **CAP-25** | Accessibilité : rôles, clavier, contraste | ◐ | ✅ | SOURCE-QUALIFIED | tests `tests/a11y.test.js`<br>QA « cibles à leur taille minimale », « contraste »<br>`v3:src/a11y/a11y.js:1` | Rôles projetés depuis le type ; ordre par région ; 8 paires de contraste. Pas de revue au lecteur d'écran. |
-| **CAP-26** | Habillage de simulation (inspecteur, préréglages) | ✅ | ✖ | sans objet | `v2:template.html:412` · `v2:src/ui/10-inspector.js:61` · `v3:template.html:234` | La v2 a une barre latérale et six préréglages ; la v3 n'a que l'en-tête et le relevé (DL-005). |
+| **CAP-26** | Habillage de simulation (inspecteur, préréglages) | ✅ | ✅ | sans objet | tests `tests/presets.test.js`<br>QA « tranche 8s »<br>`v2:template.html:412` · `v2:src/ui/10-inspector.js:61` · `v3:template.html:364` · `v3:src/lab/presets.js:12` | 8s (`Q-06` C, `Q-17`) : barre latérale (vérifications, six préréglages) et Réglages › Labo ; Tuiles, Éventail, Tarot non portés (DL-005). |
 | **CAP-27** | Une seule sortie par défaut | ✖ | ✖ | non revendiqué | `v3:src/render/seed.js:25` · `v2:src/ui/00-core.js:58` | Les deux labos démarrent avec la sortie portrait ; la QA suppose deux sorties (DL-005). |
 
 ## Ce que la matrice ne dit pas
@@ -53,8 +53,8 @@ production : c'est un contrat borné, exercé ici.
 
 ## Les cinq écarts qui comptent
 
-1. **L'habillage de simulation** (`DL-005`) : le nombre de sorties est corrigé, le choix d'habillage reste ouvert.
+1. ~~**L'habillage de simulation** (`DL-005`)~~ : sortie unique en 8k, barre latérale et page Labo en 8s.
 2. ~~**AppStack** (`DL-010`)~~ : fait en 8n.
-3. **Contrôles** (`DL-011`) : macros, commandes et recherche manquent encore.
+3. ~~**Contrôles** (`DL-011`)~~ : faits en 8o.
 4. ~~**Notifications** (`DL-012`)~~ : fait en 8p, d'après le shell.
 5. **La revue visuelle automatisée** (`DL-018`) : pas de comparaison d'images ni d'instantané d'arbre d'accessibilité.

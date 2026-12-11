@@ -1,6 +1,6 @@
 # decklabv3 — STATUS
 
-**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8o (macros, jokers, commandes), sur la forge. **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8s (habillage : barre latérale et page Labo), sur la forge. **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
 **Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
 **Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
 
@@ -8,15 +8,15 @@
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
-| Construction | page de **444 KiB**, **31 modules**, **65 icônes** | `python3 build.py` |
-| Tests node | **173 / 173**, dans 23 fichiers | `node --test tests/` |
-| QA navigateur, graine 2026 | **1317 / 1317** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
-| QA navigateur, graines 7 et 99 | **1316 / 1316** (7) et **1317 / 1317** (99) | idem |
+| Construction | page de **465 KiB**, **32 modules**, **69 icônes** | `python3 build.py` |
+| Tests node | **178 / 178**, dans 24 fichiers | `node --test tests/` |
+| QA navigateur, graine 2026 | **1349 / 1349** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graines 7 et 99 | **1350 / 1350** (7) et **1349 / 1349** (99) | idem |
 
 Le total de la QA varie d'une unité selon la graine : `live()` ajoute un contrôle par ligne de
 `decklab.checks()`, et une ligne de profil de rail peut manquer quand une Bar est entièrement cachée
 à la fin du fuzz. Aucun contrôle n'échoue. C'est consigné comme `DL-016` (HYPOTHÈSE sur la cause
-exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après les contrôles (8o) ; ils sont à refaire à chaque tranche.
+exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'habillage (8s) ; ils sont à refaire à chaque tranche.
 
 ## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
 
@@ -27,6 +27,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après les contrôles (
 - **Les modules (8j)** : déplacement et réordonnancement Deck↔Bar ; place gardée par sortie et restaurable depuis Réglages › Deck (`CAP-10`).
 - **Les composants (8r, accepté)** : « Matière et congé » dans les Réglages ; « Instrument » sur Fenêtres, Mouvements et Contrôles ; jetons Anthracite/Orange Signal, contrastes mesurés, focus creusé et cibles 32 px. Le code, la QA et la revue de perception sur captures sont validés ; `DL-006` est terminé dans le registre local.
 - **L'AppStack (8n)** : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (`Q-13`) (`CAP-08`).
+- **L'habillage (8s)**, d'après la v2 : une barre latérale à droite de la scène (les vérifications vivantes, six préréglages) et Réglages › Labo (mouvement réduit, aide, réinitialiser, copier, JSON) ; les réglages sont gardés d'une session à l'autre (`Q-06` C, `Q-17`, `CAP-26`).
 - **Les contrôles (8o)**, d'après la v2 : les macros (pas à pas, jokers dans la main), les commandes et la recherche dans la table ; lanceurs, commandes et macros agissent dans le labo (`Q-16`, `CAP-19`).
 - **La cache et les cartes (8q)**, d'après la v2 : « Un paquet » ou « Une pile par app », chaque pile avec sa fiche (`Q-15`) ; le mode de carte rejoindre/lancer, Maj+clic lance (`CAP-04`, `CAP-07`).
 - **Les notifications (8p)**, d'après le shell : une règle par application, la critique qui passe « Ne pas déranger », les actions, le centre groupé par application (`CAP-20`).
@@ -50,7 +51,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après les contrôles (
 | ~~Surface au survol qui ne se ferme pas~~ fermé en 8i | `DL-002` | v2 seulement (gelée) |
 | ~~Pas de fermeture au clic extérieur~~ fermé en 8i | `DL-003` | v2 seulement (gelée) |
 | ~~Trait séparateur dans le Deck~~ v3 : espace ou sillon (8l) | `DL-004` | v2 seulement (gelée) |
-| Habillage de simulation (8s) ; une seule sortie par défaut : faite en 8k | `DL-005` | v2 et v3 |
+| ~~Habillage de simulation~~ fait en 8s (barre latérale, page Labo) ; une seule sortie par défaut : faite en 8k | `DL-005` | v2 seulement (gelée) |
 | ~~Refonte des composants~~ acceptée en 8r | `DL-006` | v2 seulement (gelée) |
 | ~~Modules entre Deck et Bar~~ faits en 8j : deux types, conversion, sans anneau | `DL-007` | v2 seulement (gelée) |
 | ~~Retuilage après le lancer~~ fermé en 8m : motion de 140 ms finie avant l'atterrissage | `DL-008` | v2 seulement (gelée) |

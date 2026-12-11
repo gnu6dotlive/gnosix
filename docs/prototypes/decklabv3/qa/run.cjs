@@ -274,7 +274,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('the Réglages module card opens a panel out of the Deck, not a window', !!p && p.attachedTo === 'deck.main' && p.anchor === 'card.main.module.settings' && (await ev(() => Object.keys(decklab.wm.windows).length)) === w0);
     check('the panel was measured and negotiated at open', !!p?.size && !!p.layout && ['fit', 'columns', 'scroll'].includes(p.fit), JSON.stringify(p?.layout));
     check('it is a dialog named by its heading', await ev(id => { const n = document.querySelector(`[data-entity="${id}"]`); return n.getAttribute('role') === 'dialog' && document.getElementById(n.getAttribute('aria-labelledby'))?.textContent === 'Réglages'; }, P));
-    check('5 categories, 23 pages in the nav', await ev(id => document.querySelectorAll(`[data-entity="${id}"] .setnav h3`).length === 5 && document.querySelectorAll(`[data-entity="${id}"] .setnav [data-page]`).length === 23, P));
+    check('5 categories, 24 pages in the nav (the shell\'s 20, the lab\'s 4)', await ev(id => document.querySelectorAll(`[data-entity="${id}"] .setnav h3`).length === 5 && document.querySelectorAll(`[data-entity="${id}"] .setnav [data-page]`).length === 24, P));
   }
   await shot('70-settings-bar');
   await live('Réglages ouverts');
@@ -293,10 +293,10 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
         const targets = [...root.querySelectorAll('[role=radio], [role=switch], input[type=range], .btn, .chord, select')];
         return { voice: root.dataset.voice, short: targets.filter(n => n.offsetHeight < 32).map(n => `${n.dataset.entity || n.tagName}:${n.offsetHeight}`) };
       }, [P, pg]);
-      const voice = ['windows', 'motion', 'controls'].includes(pg) ? 'instrument' : 'matter';
+      const voice = ['windows', 'motion', 'controls', 'lab'].includes(pg) ? 'instrument' : 'matter';
       if (design.voice !== voice || design.short.length) bad.push(`${pg}: component language or 32 px target ${JSON.stringify(design)}`);
     }
-    check('all 23 pages: contained, regular, titled, correct component language, 32 px controls', !bad.length, bad.slice(0, 2).join(' | '));
+    check('all 24 pages: contained, regular, titled, correct component language, 32 px controls', !bad.length, bad.slice(0, 2).join(' | '));
     // the clock's own size may change on the minute (a topology input by design): not the page's doing
     const topo = await ev(n => decklab.store.log.slice(n).filter(x => x.topology && !/^mod\.\w+\.clock$/.test(x.id || '')), log0);
     check('changing page is paint: no topology revision, same size', !topo.length && JSON.stringify((await panel()).size) === size0, JSON.stringify(topo.slice(0, 3)));
@@ -918,7 +918,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(1000);
     const after = norm(await ev(() => decklab.layout()));
     const stashAfter = await ev(() => decklab.scene().entities['stash.main']?.state);
-    check('every workspace keeps its layout across a reload', before === after, JSON.stringify({ before: before.length, after: after.length }));
+    { let i = 0; while (i < before.length && before[i] === after[i]) i++;
+      check('every workspace keeps its layout across a reload', before === after, JSON.stringify({ at: i, before: before.slice(Math.max(0, i - 80), i + 60), after: after.slice(Math.max(0, i - 80), i + 60) })); }
     check('the cache keeps its count and top card across a reload', JSON.stringify(stashBefore) === JSON.stringify(stashAfter), JSON.stringify({ stashBefore, stashAfter }));
   }
 
@@ -1442,6 +1443,112 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
     await page.waitForTimeout(200);
     await ev(() => decklab.setPref('toastMs', 4200));
+  }
+
+  // ---- tranche 8s: the lab's sidebar (checks, presets) and Réglages › Labo (Q-06 C, Q-17, H1–H9) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    const kept0 = await ev(() => ({ lang: decklab.prefs.lang, rules: JSON.stringify(decklab.wm.rules), reg: JSON.stringify({ a: decklab.controls().reg.actions, b: decklab.controls().reg.binds }), outs: Object.keys(decklab.scene().outputs).join() }));
+    await ev(() => decklab.setPref('dnd', true));
+    // H1: beside the stage, never over an output
+    const geo = await ev(() => { const s = document.getElementById('side').getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect();
+      const outs = [...document.querySelectorAll('.out')].map(n => n.getBoundingClientRect());
+      return { w: s.width, beside: s.left >= st.right - 1, clear: outs.every(o => o.right <= s.left + 0.5) }; });
+    check('8s H1: a thin sidebar beside the stage, clear of every output', geo.w > 150 && geo.w < 280 && geo.beside && geo.clear, JSON.stringify(geo));
+    // H2: the rows of decklab.checks(), as the QA reads them
+    await page.waitForTimeout(600);
+    const rows = await ev(() => { const c = decklab.checks(), r = [...document.querySelectorAll('#checks .chk')];
+      return { n: c.length, shown: r.length, same: r.every((x, i) => x.classList.contains(c[i].errors.length ? 'bad' : 'ok')), sum: document.querySelector('#checks .cs').textContent, bad: c.filter(x => x.errors.length).length }; });
+    check('8s H2: the sidebar shows every check, each with its state', rows.n > 8 && rows.shown === rows.n && rows.same, JSON.stringify(rows));
+    check('8s H2: its summary says all is well, or how many fail', rows.sum === (rows.bad ? `${rows.bad} en défaut` : 'tout va bien'), rows.sum);
+    const rev0 = await ev(() => decklab.store.topologyRevision);
+    await page.waitForTimeout(1100);
+    check('8s H2: the checks are a paint: the scene does not move while they refresh', (await ev(() => decklab.store.topologyRevision)) === rev0);
+    // H3/H4: the presets of Q-17, applied at once, the one in force marked
+    const click = id => ev(i => document.querySelector(`#side [data-preset="${i}"]`).click(), id);
+    const pressed = () => ev(() => [...document.querySelectorAll('#side [data-preset][aria-pressed=true]')].map(b => b.dataset.preset).join());
+    check('8s H3: six presets, the v2\'s first', (await ev(() => [...document.querySelectorAll('#side [data-preset]')].map(b => b.dataset.preset).join())) === 'gnosix,master,topbar,barAlways,stashPerApp,clickPanels');
+    await click('gnosix'); await page.waitForTimeout(300);
+    check('8s H4: « Gnosix » puts the defaults back and is marked', (await ev(() => decklab.preset())) === 'gnosix' && (await pressed()) === 'gnosix');
+    await click('master'); await page.waitForTimeout(400);
+    check('8s H3: « Master »: the master layout, centred', await ev(() => decklab.wm.cfg.layout === 'master' && decklab.wm.cfg.orientation === 'center') && (await pressed()) === 'master');
+    await click('topbar'); await page.waitForTimeout(500);
+    check('8s H3: « Bar en haut »: the Bar on the top edge of every output, the rest the defaults', await ev(() => Object.values(decklab.scene().outputs).every(o => o.rail === 'top') && decklab.wm.cfg.layout === 'dwindle'));
+    await shot('8s-topbar');
+    await click('barAlways'); await page.waitForTimeout(500);
+    check('8s H3: « Bar toujours là »: shown and reserving, the rail back on the left', await ev(() => decklab.prefs.barReveal === 'always' && decklab.scene().entities['bar.main'].reserves && decklab.scene().outputs.main.rail === 'left'));
+    await click('stashPerApp'); await page.waitForTimeout(300);
+    check('8s H3: « Cache par app »: one pile per app', await ev(() => decklab.prefs.stashForm === 'perApp' && decklab.prefs.barReveal === 'hover'));
+    await click('clickPanels'); await page.waitForTimeout(300);
+    check('8s H3: « Panneaux au clic »: a click opens a Bar panel', await ev(() => decklab.prefs.barPanelOpen === 'click' && decklab.prefs.stashForm === 'pile') && (await pressed()) === 'clickPanels');
+    const kept1 = await ev(() => ({ lang: decklab.prefs.lang, rules: JSON.stringify(decklab.wm.rules), reg: JSON.stringify({ a: decklab.controls().reg.actions, b: decklab.controls().reg.binds }), outs: Object.keys(decklab.scene().outputs).join() }));
+    check('8s H3: a preset keeps the language, the rules, the shortcut table, the outputs and « Ne pas déranger »', JSON.stringify(kept1) === JSON.stringify(kept0) && await ev(() => decklab.prefs.dnd === true));
+    await ev(() => decklab.setPref('retileMs', 0)); await page.waitForTimeout(100);
+    check('8s H4: a setting changed by hand: no preset is marked', (await ev(() => decklab.preset())) === null && (await pressed()) === '');
+    check('8s: presets leave every check green', (await ev(() => decklab.checks().filter(c => c.errors.length).map(c => c.name))).length === 0);
+    // H5: remembered, and a stored value that does not check is dropped
+    await click('topbar'); await page.waitForTimeout(300);
+    await ev(() => decklab.setPref('barHideMs', 900));
+    const storage = await ev(() => JSON.stringify({ ...localStorage }));
+    const ctx3 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    await ctx3.addInitScript(s => { const o = JSON.parse(s); for (const k in o) localStorage.setItem(k, o[k]); }, storage);
+    const p3 = await ctx3.newPage(); await p3.goto(page.url()); await p3.waitForTimeout(700);
+    const back = await p3.evaluate(() => ({ hide: decklab.prefs.barHideMs, rail: decklab.scene().outputs.main.rail, dnd: decklab.prefs.dnd }));
+    await ctx3.close();
+    check('8s H5: a new page of the lab finds its settings and the Bar\'s side', back.hide === 900 && back.rail === 'top' && back.dnd === true, JSON.stringify(back));
+    const ctx4 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    await ctx4.addInitScript(() => localStorage.setItem('decklabv3.prefs', JSON.stringify({ prefs: { barReveal: 5, nope: 1, stashCap: 6, reducedMotion: 'sometimes' }, rails: { main: 'down' } })));
+    const p4 = await ctx4.newPage(); await p4.goto(page.url()); await p4.waitForTimeout(700);
+    const bad = await p4.evaluate(() => ({ reveal: decklab.prefs.barReveal, cap: decklab.prefs.stashCap, nope: 'nope' in decklab.prefs, rm: decklab.prefs.reducedMotion, rail: decklab.scene().outputs.main.rail, ok: decklab.checks().every(c => !c.errors.length) }));
+    await ctx4.close();
+    check('8s H5: a stored value that does not check is dropped, the others kept', bad.reveal === 'hover' && bad.cap === 6 && !bad.nope && bad.rm === 'system' && bad.rail === 'left' && bad.ok, JSON.stringify(bad));
+    // H6: Réglages › Labo, the lab's alone, repeating no other page
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.lab"]').click()); await page.waitForTimeout(200);
+    const lab = await ev(() => { const pg = document.querySelector('[data-entity="panel.main.settings"] .setpage');
+      return { voice: pg.dataset.voice, cat: document.querySelector('[data-entity="panel.main.settings.nav.lab"]').closest('.cat').querySelector('h3').textContent,
+        prefs: [...new Set([...pg.querySelectorAll('[data-pref]')].map(n => n.dataset.pref))].join(), json: pg.querySelector('pre.json')?.textContent === decklab.labJSON(),
+        help: pg.querySelectorAll('.help dt').length, f6: pg.querySelector('.help').textContent.includes('F6'), reset: !!pg.querySelector('[data-labact=reset]'), copy: !!pg.querySelector('[data-labact=copy]') }; });
+    check('8s H6: Réglages › Labo, under À propos, in the lab\'s voice', lab.voice === 'instrument' && lab.cat === 'À propos', JSON.stringify(lab));
+    check('8s H6: it holds one setting of its own (the reduced motion) and repeats no other page', lab.prefs === 'reducedMotion');
+    check('8s H6: its JSON is the settings in force; reset and copy are there', lab.json && lab.reset && lab.copy);
+    check('8s H8: its help says the v3\'s gestures, F6 included', lab.help === 6 && lab.f6);
+    await shot('8s-lab');
+    await ev(() => decklab.setPref('barReveal', 'always'));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.labreset"]').click()); await page.waitForTimeout(300);
+    check('8s H6: « Réinitialiser les réglages »: the defaults, the language and « Ne pas déranger » kept', await ev(() => decklab.preset() === 'gnosix' && decklab.prefs.dnd === true && decklab.prefs.lang === 'fr'));
+    check('8s H6: … and the JSON shown follows', await ev(() => document.querySelector('[data-entity="panel.main.settings"] pre.json').textContent === decklab.labJSON()));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.labcopy"]').click()); await page.waitForTimeout(300);
+    check('8s H6: « Copier les réglages » says what happened', /Copié\.|Copie refusée/.test(await ev(() => document.querySelector('[data-entity="panel.main.settings"] [data-labcopied]').textContent)));
+    // H7: « toujours » reduces the motion for the whole lab
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.reducedMotion.always"]').click()); await page.waitForTimeout(150);
+    check('8s H7: « Mouvement réduit : toujours » reduces every motion', await ev(() => decklab.motionReduced() === true && decklab.prefs.reducedMotion === 'always'));
+    check('8s H7: a preset keeps it', await ev(() => { decklab.applyPreset('master'); const ok = decklab.prefs.reducedMotion === 'always'; decklab.applyPreset('gnosix'); return ok; }));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.reducedMotion.system"]').click()); await page.waitForTimeout(150);
+    check('8s H7: « Suivre le système » gives it back to the system', await ev(() => decklab.motionReduced() === false));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(200);
+    // H9: F6 goes to the sidebar and back; its own keys hold there
+    await ev(() => document.querySelector('[data-entity="card.main.1"]').focus());
+    await page.keyboard.press('F6'); await page.waitForTimeout(80);
+    check('8s H9: F6 goes to the sidebar', await ev(() => document.activeElement?.tagName === 'SUMMARY' && !!document.activeElement.closest('#side')));
+    await page.keyboard.press('Tab'); await page.waitForTimeout(80);
+    check('8s H9: Tab walks the sidebar (a preset)', await ev(() => document.activeElement?.dataset?.preset === 'gnosix'));
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+    check('8s H9: Enter applies a preset from the keyboard', (await ev(() => decklab.preset())) === 'master');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(80);
+    check('8s H9: Escape gives the shell back, where the keyboard was', await ev(() => document.activeElement?.dataset?.entity === 'card.main.1'));
+    // English
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(700);
+    const en = await ev(() => ({ sum: document.querySelector('#checks summary span').textContent, top: document.querySelector('#side [data-preset=topbar] b').textContent, cs: document.querySelector('#checks .cs').textContent, row: document.querySelector('#checks .chk span').textContent }));
+    check('8s H9: the sidebar in English', en.sum === 'Checks' && en.top === 'Top Bar' && en.cs === 'all good' && en.row === 'scene consistent', JSON.stringify(en));
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.lab"]').click()); await page.waitForTimeout(200);
+    check('8s H9: Labo in English, its JSON untouched by the translation', await ev(() => document.querySelector('[data-entity="panel.main.settings"] .ptitle').textContent === 'Lab' && document.querySelector('[data-entity="panel.main.settings"] pre.json').textContent === decklab.labJSON()));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(200);
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    // back as it was before the section
+    await ev(st => { decklab.applyLabState(st); decklab.setPref('dnd', false); }, st0); await page.waitForTimeout(400);
+    check('8s: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0));
   }
 
   // ---- tranche 8o: macros, jokers and commands in the one table (the v2's, Q-16, O1–O9) ----

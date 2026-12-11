@@ -504,18 +504,23 @@
     "id": "CAP-26",
     "name": "Habillage de simulation (inspecteur, préréglages)",
     "v2": "yes",
-    "v3": "no",
+    "v3": "yes",
     "shell": "n/a",
     "proof": {
-      "tests": [],
-      "qa": [],
+      "tests": [
+        "tests/presets.test.js"
+      ],
+      "qa": [
+        "tranche 8s"
+      ],
       "refs": [
         "v2:template.html:412",
         "v2:src/ui/10-inspector.js:61",
-        "v3:template.html:234"
+        "v3:template.html:364",
+        "v3:src/lab/presets.js:12"
       ]
     },
-    "note": "La v2 a une barre latérale et six préréglages ; la v3 n'a que l'en-tête et le relevé (DL-005)."
+    "note": "8s (Q-06 C, Q-17) : barre latérale (vérifications, six préréglages) et Réglages › Labo ; Tuiles, Éventail, Tarot non portés (DL-005)."
   },
   {
     "id": "CAP-27",

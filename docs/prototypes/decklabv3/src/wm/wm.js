@@ -895,6 +895,11 @@ export function workspacesInUse(wm) {
 }
 
 /* ---------- invariants (used by the tests and the lab's live checks) ---------- */
+function keepTree(tree) {
+  const kept = [];
+  (function walk(n) { if (!n) return; kept.push([n, n.dir, n.rect]); walk(n.a); walk(n.b); })(tree);
+  return () => { for (const [n, d, r] of kept) { if (d === undefined) delete n.dir; else n.dir = d; if (r === undefined) delete n.rect; else n.rect = r; } };
+}
 export function checkInvariants(wm, area) {
   const errors = [];
   const seen = new Map();
@@ -925,7 +930,12 @@ export function checkInvariants(wm, area) {
   if (wm.focus && wm.windows[wm.focus]?.ws === STASH) errors.push('focus on a folded window');
   if (area) for (const wsId of Object.keys(wm.ws)) {
     if (wsId === STASH) continue;
+    // a check reads: the layout it measures writes each split's shape and
+    // box into the tree, so they are put back (8s: the sidebar checks twice
+    // a second, in the main output's area, every workspace)
+    const back = keepTree(wm.ws[wsId].tree);
     const rects = layoutWorkspace(wm, wsId === SPECIAL ? SPECIAL : +wsId, area);
+    back();
     const ids = tiledIds(wm, wsId === SPECIAL ? SPECIAL : +wsId).filter(id => !wm.windows[id].pseudo && wm.ws[wsId].fullscreen !== id);
     for (let i = 0; i < ids.length; i++) {
       const a = rects[ids[i]];

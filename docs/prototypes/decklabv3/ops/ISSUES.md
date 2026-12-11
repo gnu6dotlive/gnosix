@@ -14,7 +14,7 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-002** | I2 | Une surface ouverte au survol ne se ferme pas quand le pointeur s'éloigne | bogue | ABSENT | OBSERVÉ | 8i | done (8i) |
 | **DL-003** | I3 | AppStack, Contrôles et Réglages ne se ferment pas sur un clic sur le bureau | bogue | OBSERVÉ | OBSERVÉ | 8i | done (8i) |
 | **DL-004** | I4 | Retirer le trait séparateur entre les jetons et les cartes d'application | refonte | OBSERVÉ | ABSENT | 8l | done (8l) |
-| **DL-005** | I5 | Revoir l'habillage de simulation ; une seule sortie par défaut | refonte | OBSERVÉ | OBSERVÉ | 8k | open |
+| **DL-005** | I5 | Revoir l'habillage de simulation ; une seule sortie par défaut | refonte | OBSERVÉ | OBSERVÉ | 8k | done (8k, 8s) |
 | **DL-006** | I6 | Refonte des composants : boutons, bordures, puces, interrupteurs, glissières | refonte | OBSERVÉ | OBSERVÉ | 8r | done (8r) |
 | **DL-007** | I7 | Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar | manque | OBSERVÉ | OBSERVÉ | 8j | done (8j) |
 | **DL-008** | I8 | Le retuilage doit se voir avant que la carte touche le sol | bogue | OBSERVÉ | OBSERVÉ | 8m | done (8m) |
@@ -93,7 +93,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-005 — Revoir l'habillage de simulation ; une seule sortie par défaut
 
-**Signalement :** I5. **Type :** refonte. **Statut :** open. **Tranche :** 8k. **Issue :** #49.
+**Signalement :** I5. **Type :** refonte. **Statut :** done (8k, 8s). **Tranche :** 8k, 8s. **Issue :** #49.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -104,6 +104,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 **Références.** `v2:template.html:412` · `v2:src/ui/10-inspector.js:61` · `v3:template.html:234` · `v3:src/render/seed.js:25`.
 
 **Critère d'acceptation.** Une seule sortie au démarrage ; la page Affichage permet d'activer la portrait (et « aucune ») ; la QA paramètre le nombre de sorties. L'habillage de simulation est décidé : rien, une page Labo dans les Réglages, ou un inspecteur.
+
+**Implémentation 8s (2026-12-10, QUALIFIÉE).** `Q-06` C et `Q-17`. Une barre latérale fine à droite de la scène (`v3:template.html:364`), hors des sorties : les vérifications de `decklab.checks()` (une peinture, deux fois par seconde, seulement ouvertes ; `v3:src/render/main.js:2002`) et six préréglages (`v3:src/lab/presets.js:12`) : Gnosix, Master, Bar en haut (v2), Bar toujours là, Cache par app, Panneaux au clic (v3), appliqués d'un coup (`v3:src/render/main.js:2031`), la langue, le mouvement réduit, « Ne pas déranger » et les listes gardés ; celui en vigueur marqué. Réglages › Labo, sous À propos (`v3:src/render/settings.js:174`) : le mouvement réduit (système ou toujours), l'aide, Réinitialiser, Copier et le JSON. Les réglages et le côté de la Bar sont gardés d'une session à l'autre, une valeur fausse jetée. F6 passe du shell à la barre latérale. Limites : Tuiles, Éventail, Tarot ; le modificateur et les guides de la v2. La sortie unique est faite en 8k.
 
 ### DL-006 — Refonte des composants : boutons, bordures, puces, interrupteurs, glissières
 

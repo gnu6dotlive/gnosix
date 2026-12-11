@@ -7,6 +7,7 @@ import { icon } from '../icons.js';
 import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
 import { APPS, appName, catalogApps, macroIcon } from './seed.js';
 import { TOKENS } from './tokens.js';
+import { tunables } from '../lab/presets.js';
 import { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } from '../controls/controls.js';
 
 export const SET_CATS = [
@@ -14,9 +15,11 @@ export const SET_CATS = [
   ['connectivity', 'Connectivité', ['network', 'bluetooth']],
   ['system', 'Système', ['display', 'audio', 'power', 'updates', 'lang', 'lock', 'apps', 'notifications']],
   ['shell', 'Shell', ['bar', 'deck', 'surfaces', 'behaviour', 'dictation', 'plugins', 'advanced', 'windows', 'motion', 'controls']],
-  ['about', 'À propos', ['about']],
+  ['about', 'À propos', ['about', 'lab']],
 ];
-export const LAB_PAGES = ['windows', 'motion', 'controls'];
+// the lab's own pages: three proposals for the shell, and Labo (8s), which
+// belongs to the lab alone
+export const LAB_PAGES = ['windows', 'motion', 'controls', 'lab'];
 export const pageVoice = page => LAB_PAGES.includes(page) ? 'instrument' : 'matter';
 export const PAGES = SET_CATS.flatMap(([, , p]) => p);
 const PAGE = {
@@ -28,7 +31,7 @@ const PAGE = {
   bar: ['Bar', () => icon('layout-sidebar')], deck: ['Deck', () => icon('cards')], surfaces: ['Surfaces', () => icon('layers-subtract')],
   behaviour: ['Comportement', () => icon('pointer')], dictation: ['Dictée', () => icon('microphone')], plugins: ['Extensions', () => icon('puzzle')],
   advanced: ['Avancé', () => icon('adjustments-horizontal')], windows: ['Fenêtres', () => icon('app-window')], motion: ['Mouvements', () => icon('route')],
-  controls: ['Contrôles', () => icon('keyboard')], about: ['À propos', () => icon('info-circle')],
+  controls: ['Contrôles', () => icon('keyboard')], lab: ['Labo', () => icon('flask')], about: ['À propos', () => icon('info-circle')],
 };
 const WAITS = {
   appearance: 'la teinte et l’opacité de la matière, la face des cartes.',
@@ -139,13 +142,41 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = row('Retuilage au lancement', rng('retileMs', prefs.retileMs, 0, 200, 10, ' ms'), 'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.')
       + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
       `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
-  } else if (page === 'about') {
+  } else if (page === 'lab') body = labPage(prefs);
+  else if (page === 'about') {
     body = `<div class="about">${icon('cube')}<span><b>Gnosix 26.11 « Ardoise »</b><small>decklabv3 · laboratoire du shell</small></span></div>`
       + row('Sorties', () => `<span class="mono">${Object.values(scene.outputs).map(o => `${o.id} ${o.rect.w}×${o.rect.h}`).join(' · ')}</span>`)
       + row('Fenêtres', () => `<span class="mono">${Object.keys(wm.windows).length}</span>`);
   } else body = building(page);
-  const lab = LAB_PAGES.includes(page) ? `<p class="note">Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ${PAGE[page][0]}.</p>` : '';
+  const lab = page === 'lab' ? `<p class="note">Page du labo seul : elle n’existera pas dans le shell.</p>`
+    : LAB_PAGES.includes(page) ? `<p class="note">Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ${PAGE[page][0]}.</p>` : '';
   return `<h2 class="ptitle" id="${P}.title">${PAGE[page][0]}</h2>${lab}${body}`;
+}
+
+// Réglages › Labo (8s H6): what belongs to the lab alone (the reduced
+// motion), the help, the reset and the copy of every setting, their JSON.
+// No setting of another page is repeated here.
+const HELP = [
+  ['Une carte armée', 'un clic la rejoint ou la lance (un réglage par app) ; Maj+clic lance toujours.'],
+  ['Saisir', 'un appui maintenu prend la carte (l’anneau) ; déposée sur une tuile ou un espace, elle s’ouvre là ; dans la main, elle s’arme ; sur l’AppStack, elle se désarme.'],
+  ['Fiche', 'clic droit, ou Maj+F10 au clavier, sur une carte ou une pile de la cache.'],
+  ['Cache', 'Super+Tab range la fenêtre active ; Super+Maj+Tab sort la dernière.'],
+  ['Clavier', 'Alt tient lieu de Super ; Tab et les flèches parcourent le shell, Échap revient en arrière ; Ctrl+Espace ouvre l’AppStack ; F6 passe à la barre latérale.'],
+  ['Raccourcis', 'tous dans Réglages › Contrôles, qui écrit aussi le bloc de hyprland.conf.'],
+];
+// the settings in force as JSON: one text for the page and decklab.labJSON()
+export const labJSON = (prefs, wm, scene) => JSON.stringify({ prefs: tunables(prefs), wm: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rails: Object.fromEntries(Object.entries(scene.outputs).map(([o, x]) => [o, x.rail])) }, null, 2);
+// the JSON is put in after the translation: tr() replaces substrings, and a
+// key such as resizeOnBorder would not survive it
+export function fillLab(root, { prefs, wm, scene }) {
+  for (const j of root.querySelectorAll('pre.json[data-json]')) j.textContent = labJSON(prefs, wm, scene);
+}
+function labPage(prefs) {
+  return `<h3 class="grp">Mouvement</h3>` + row('Mouvement réduit', seg('reducedMotion', prefs.reducedMotion, [['system', 'Suivre le système'], ['always', 'Toujours']]), 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.')
+    + `<h3 class="grp">Aide</h3><dl class="help">${HELP.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`
+    + `<h3 class="grp">Réglages</h3><p class="note">Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.</p>`
+    + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labreset" data-labact="reset">${icon('restore')}<span>Réinitialiser les réglages</span></button><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labcopy" data-labact="copy">${icon('copy')}<span>Copier les réglages</span></button><span class="labsaid" data-labcopied role="status"></span></div>`
+    + `<pre class="json" data-json aria-label="Les réglages en JSON"></pre>`;
 }
 
 // Réglages › Fenêtres: the wm's options (one table, wm/hyprconf.js), the
@@ -305,6 +336,6 @@ export function settingsHTML(panelId, page, ctx) {
   const head = `<div class="sethead"><h2 id="${panelId}.name">Réglages</h2><button type="button" class="sx" tabindex="-1" data-entity="${panelId}.close" data-close aria-label="Fermer les Réglages">${icon('x')}</button></div>`;
   // a category never splits across two columns of the nav
   const nav = SET_CATS.map(([, label, pages]) => `<div class="cat"><h3>${label}</h3>${pages.map(p =>
-    `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
+    `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) && p !== 'lab' ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
   return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" data-page="${page}" data-voice="${pageVoice(page)}" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
 }

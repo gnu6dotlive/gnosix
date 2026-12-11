@@ -111,7 +111,7 @@
     "cause_text": "La v3 a supprimé l'inspecteur avec la réécriture ; son seul habillage est `h1` + `#ro`. La graine crée `main` et `side` ; la QA et la page Affichage supposent deux sorties.",
     "acceptance": "Une seule sortie au démarrage ; la page Affichage permet d'activer la portrait (et « aucune ») ; la QA paramètre le nombre de sorties. L'habillage de simulation est décidé : rien, une page Labo dans les Réglages, ou un inspecteur.",
     "tranche": "8k",
-    "status": "open",
+    "status": "done",
     "github": 49
   },
   {
