@@ -119,6 +119,9 @@ const prefs = {
   // a press on the hand keeps the AppStack open, so a card can be carried
   // into it to disarm it (v2's gesture; Q-14: a setting, on by default)
   asKeepOnHand: true,
+  // 8w, the v2's: a card grabbed closes the other surfaces (Q-02); off, its
+  // output's surfaces stay open while it is carried, its sheets aside
+  closeOnGrab: true,
   // 8s: the lab's reduced motion, the system's or always (v2's toggle)
   reducedMotion: 'system',
   lang: SAVED_LANG,
@@ -578,7 +581,8 @@ function pointerFocus(ev) {
   // a field with something typed in it keeps the keyboard until a click or
   // Escape (v2's fieldHold)
   const ae = document.activeElement;
-  if (prefs.fieldHold && ae?.matches?.('.appstack input') && ae.value) return;
+  // (8w, W1: every text field of the lab, as in the v2: a search, a name, a command)
+  if (prefs.fieldHold && ae?.matches?.('#holder input:not([type=range]):not([type=checkbox]):not([type=radio])') && ae.value) return;
   if (focusBy === 'kb' && pin) {
     if (Math.hypot(ev.clientX - pin.x, ev.clientY - pin.y) < prefs.retakePx) return;
     if (!prefs.mouseRefocus) {
@@ -641,7 +645,10 @@ function dismissFor(target) {
   for (let n = target.closest?.('[data-entity]'); n; n = n.parentElement?.closest('[data-entity]')) ids.push(n.dataset.entity);
   // Q-14: a press on a hand card leaves its output's AppStack open
   const hand = target.closest?.('.deck .card[data-kind="card"]'), on = hand && store.scene.entities[hand.dataset.entity]?.output;
-  return lightDismiss(store.scene, ids).filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on));
+  // 8w (W3): « Fermer les surfaces quand une carte est saisie » off: a press
+  // on a Deck card leaves its output's surfaces open, its sheets aside
+  const item = !prefs.closeOnGrab && target.closest?.('.deck .card, .deck .stash'), at = item && store.scene.entities[item.dataset.entity]?.output;
+  return lightDismiss(store.scene, ids).filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on) && !(at && s.kind !== 'sheet' && s.output === at));
 }
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   if (gesture()) return;
@@ -696,6 +703,8 @@ function lift() {
   const n = drag.node, r = n.getBoundingClientRect(), cs = getComputedStyle(n);
   const c = document.createElement('div');
   c.className = 'held';
+  // the held card keeps the Deck's form and face (8v)
+  c.dataset.form = prefs.cardForm; c.dataset.face = prefs.cardFace;
   c.style.setProperty('--app', n.style.getPropertyValue('--app'));
   c.style.borderRadius = cs.borderRadius;
   c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
@@ -740,7 +749,7 @@ addEventListener('pointermove', ev => {
   if (drag.g.phase === 'grabbed') lift();
   // a card carried out of the AppStack: it stays open while the card is
   // inside it, and closes when the card leaves (v2)
-  if (drag.stack && drag.clone && store.scene.entities[drag.stack] && !inStack(drag.stack, ev.clientX, ev.clientY)) apply([{ type: 'entity.remove', id: drag.stack }]);
+  if (prefs.closeOnGrab && drag.stack && drag.clone && store.scene.entities[drag.stack] && !inStack(drag.stack, ev.clientX, ev.clientY)) apply([{ type: 'entity.remove', id: drag.stack }]);
   if (drag.g.phase === 'grabbed' || drag.g.phase === 'reorder') {
     drag.target = targetAt(ev.clientX, ev.clientY);
     if (drag.g.phase === 'grabbed') {
@@ -1064,6 +1073,9 @@ function grabWindowCard() {
   const cw = cardW() * k, ch = cardH() * k;
   const clone = document.createElement('div');
   clone.className = 'held';
+  // a window folded into a card takes the Deck's form and face (8v)
+  clone.dataset.form = prefs.cardForm; clone.dataset.face = prefs.cardFace;
+  clone.style.borderRadius = (prefs.cardForm === 'tile' ? 12 : 5) * k + 'px';
   clone.style.width = cw + 'px'; clone.style.height = ch + 'px';
   clone.style.setProperty('--app', appColor(w.app));
   clone.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(w.app)}</span>`;

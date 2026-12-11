@@ -28,6 +28,7 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **8t** | Outillage : CI locale, textes, totaux, baseline | — | S | `DL-016`, `DL-017`, `DL-018`, `DL-009` |
 | **8u** | Rubrique « ★ Jokers » de l'AppStack | `Q-16`, `Q-19` | S | lève la limite de 8o |
 | **8v** | Deck : forme des cartes, éventail | `Q-17`, `Q-20` | M | `WAITS.deck` ; préréglages Tuiles, Éventail, Tarot |
+| **8w** | Focus et fiches : champ rempli, surfaces à la saisie | `Q-02`, `Q-14` | S | les ◐ de `parite-v2.md` (focus au pointeur, fiches) |
 
 ---
 
@@ -534,3 +535,36 @@ Le shell : la vague soulève les cartes près du pointeur, sans les incliner
 forme fixe), les formes des modules (`moduleForm`) et le dos des cartes de la v2 ne sont pas portés.
 
 **Taille : M.**
+
+## 8w — Focus et fiches : champ rempli, surfaces à la saisie
+
+**Fait (2026-12-10).** W1–W5 tenus (`tools/ci.sh` : node 185/185, QA 1551/1551 sur les trois graines), prouvés par la QA « tranche 8w ». Aucune décision nouvelle : le réglage, activé par défaut, est `Q-02` tel quel ; « l'AppStack reste ouvert » était déjà `Q-14`.
+En chemin : la carte tenue en main (et celle qui sort d'une fenêtre) était un clone sans la forme ni la face du Deck (8v) ; elle les porte maintenant, avec l'arrondi. Le titre « Le curseur » de Réglages › Comportement restait en français ; la QA lit désormais les titres de la page en anglais.
+
+**Objectif.** Fermer les deux ◐ restants de `parite-v2.md` côté focus et fiches : un champ rempli garde
+le clavier partout (pas seulement dans l'AppStack), et « Fermer les surfaces quand une carte est saisie »
+devient un réglage, comme dans la v2.
+
+**Dépendances.** `Q-02` (la fermeture au clic extérieur, 8i), `Q-14` (l'AppStack reste ouvert sur un
+appui de la main).
+
+**Les faits (OBSERVÉ 2026-12-10).** La v2 : `fieldHold` vaut pour tout champ de texte rempli de l'écran
+(`v2:src/ui/08-input.js:116`) ; `closeOnGrab` (activé par défaut) ferme, à la saisie d'une carte, toutes
+les surfaces sauf celle d'où vient la carte, qui se ferme quand le pointeur en sort ; désactivé, seule la
+fiche du Deck se ferme (`v2:src/ui/07-gesture.js:101-120`, Réglages › Comportement
+`v2:src/ui/04-panels.js:398`). La v3 : `fieldHold` ne vaut que pour le champ de l'AppStack
+(`v3:src/render/main.js:581`) ; un appui sur une carte ferme les surfaces (Q-02), sauf l'AppStack sur la
+main (Q-14) ; une tuile portée hors de l'AppStack le ferme (`v3:src/render/main.js:745`) ; aucun réglage.
+« L'AppStack reste ouvert » est déjà porté (Q-14, `asKeepOnHand`) : la ligne de `parite-v2.md` est périmée.
+
+**Parité à tenir (W1–W5).**
+
+| | Invariant | Source |
+|---|---|---|
+| W1 | Un champ de texte rempli garde le clavier contre le curseur, où qu'il soit : la recherche de l'AppStack, la recherche de la table des raccourcis, le nom d'une macro, la ligne d'une commande. Un clic ou Échap le libère ; un champ vide ne retient rien. | `v2:src/ui/08-input.js:116` |
+| W2 | Réglages › Comportement : « Fermer les surfaces quand une carte est saisie », activé par défaut (c'est `Q-02` : rien ne change par défaut). | `v2:src/ui/04-panels.js:398` |
+| W3 | Désactivé : un appui sur une carte du Deck laisse ouvertes les surfaces de sa sortie (panneau, enveloppe, AppStack) ; seules les fiches se ferment (une fiche appartient à une carte) ; une tuile portée hors de l'AppStack le laisse ouvert. Un appui ailleurs (bureau, fenêtre) ferme comme avant. | `v2:src/ui/07-gesture.js:103` |
+| W4 | Activé : la v3 d'aujourd'hui, inchangée (les contrôles de 8i, 8n et Q-14 passent tels quels). | `Q-02` |
+| W5 | Le réglage est gardé, en français et en anglais ; `parite-v2.md` dit vrai (« L'AppStack reste ouvert » : Q-14). | 8s H8 |
+
+**Taille : S.**

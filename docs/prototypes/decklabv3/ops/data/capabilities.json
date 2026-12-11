@@ -117,14 +117,16 @@
       ],
       "qa": [
         "fiche",
-        "Échap"
+        "Échap",
+        "tranche 8w"
       ],
       "refs": [
         "v3:src/render/main.js:332",
+        "v3:src/render/main.js:643",
         "v3:src/a11y/a11y.js:71"
       ]
     },
-    "note": "La v3 n'a pas le closeOnGrab de la v2 ; un clic extérieur ne ferme pas la fiche (DL-003)."
+    "note": "Un clic extérieur ferme la fiche depuis 8i (DL-003 fermé). Depuis 8w, le closeOnGrab de la v2 est un réglage (activé par défaut, Q-02) ; désactivé, seules les fiches se ferment à la saisie d'une carte."
   },
   {
     "id": "CAP-07",
@@ -297,14 +299,16 @@
     "proof": {
       "tests": [],
       "qa": [
-        "focus au pointeur"
+        "focus au pointeur",
+        "tranche 8w"
       ],
       "refs": [
         "v3:src/render/main.js:409",
+        "v3:src/render/main.js:585",
         "v2:src/ui/08-input.js:82"
       ]
     },
-    "note": "Portée tout/fenêtres/non, épinglage, reprise à 8 px. Le conflit avec la Bar est DL-002."
+    "note": "Portée tout/fenêtres/non, épinglage, reprise à 8 px. Le conflit avec la Bar est résolu en 8i par focusBy. Depuis 8w, tout champ de texte rempli garde le clavier (fieldHold)."
   },
   {
     "id": "CAP-16",

@@ -571,6 +571,15 @@ Ferme `DL-009` (#53), `DL-016` (#60), `DL-017` (#61) et `DL-018` (#62). La déci
 - **Les attentes vraies.** Deux entrées `WAITS` (Langue, Comportement) n'étaient jamais affichées ; elles le sont, et un test node lie chaque entrée à sa page. Le repli « Contrôles sans table », jamais atteint dans le labo, cachait en test une page sans contrôle reconnu (« Attend : undefined ») ; il est retiré et le test reconnaît les contrôles de la table.
 - **La baseline ARIA.** Un labo neuf, dans son propre contexte : l'arbre de rôles et de noms de cinq surfaces, comparé ligne à ligne à `qa/aria/*.yml`. La baseline a été relue avant d'entrer dans le dépôt. Elle a montré que le nom d'un préréglage collait son nom et son indice (« Gnosix les défauts ») : le nom est maintenant « Gnosix », l'indice sa description (la baseline suit). Les pages du labo gardent « labo » dans leur nom (« Fenêtres labo ») : le badge porte une information réelle.
 
+## Tranche 8w : un champ rempli, les surfaces à la saisie
+
+Ferme les deux ◐ de `parite-v2.md` côté focus et fiches. La référence est la v2 ; les décisions sont `Q-02` (la fermeture au clic extérieur) et `Q-14` (l'AppStack reste ouvert sur un appui de la main). La parité est dans `ROADMAP.md` (W1–W5).
+
+- **Un champ rempli, où qu'il soit.** La retenue du clavier valait pour la seule recherche de l'AppStack ; elle vaut pour tout champ de texte rempli, comme dans la v2 : la recherche des raccourcis, le nom d'une macro, une commande. Les curseurs, cases et boutons radio n'en sont pas. Un champ vide ne retient rien ; un clic ou Échap libère.
+- **Un réglage, pas une seconde règle.** « Fermer les surfaces quand une carte est saisie » est activé par défaut : c'est `Q-02` tel quel, et les contrôles de 8i, 8n et `Q-14` passent sans changer. Désactivé, un appui sur une carte du Deck laisse les surfaces de sa sortie ouvertes, sauf les fiches (une fiche appartient à une carte), et une tuile portée hors de l'AppStack le laisse ouvert. Une seule fonction, `dismissFor`, en décide.
+- **Un défaut trouvé en chemin (8v).** La carte tenue en main était un clone sans la forme ni la face du Deck : une tuile ou une face sombre redevenait, à la saisie, une carte ivoire. Le clone, et celui qui sort d'une fenêtre, portent maintenant la forme, la face et l'arrondi courants.
+- **Une traduction manquante.** Le titre « Le curseur » de Réglages › Comportement n'avait pas d'entrée anglaise ; la QA lit désormais les titres de cette page en anglais.
+
 ## Tranche 8v : la forme des cartes et l'éventail
 
 Porte la page Deck de la v2 ; lève les préréglages laissés en limite en 8s. La décision est `Q-20` (une rangée droite par défaut, comme la v2 et le shell ; l'éventail en réglage). La parité est dans `ROADMAP.md` (V1–V10).

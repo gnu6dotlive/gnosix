@@ -78,23 +78,26 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
 /* 8v: the v2's forms and faces. A card carries its corners (initial and suit);
    a tarot card its name under a rule; a tile is a dark square, the icon in the
-   app's colour, no corners, no name; a dark face (not for a tile) */
-.deck .card .idx{position:absolute;display:none;flex-direction:column;align-items:center;gap:1px;font:700 10px/1 var(--sans);color:var(--card-ink)}
-.deck .card .idx i{font-style:normal;font-size:9px}
-.deck .card .idx.red{color:var(--suit-red)}
-.deck .card .idx.tl{left:3px;top:3px}
-.deck .card .idx.br{right:3px;bottom:3px;rotate:180deg}
-.deck[data-form=playing] .card .idx,.deck[data-form=tarot] .card .idx{display:flex}
-.deck[data-form=tarot] .card .pip{margin-bottom:16px}
-.deck[data-form=tarot] .card .idx.br{display:none}
+   app's colour, no corners, no name; a dark face (not for a tile). The same
+   rules hold for the card in the Deck and for the card held (the clone carries
+   the Deck's data-form and data-face) */
+:is(.deck .card,.held) .idx{position:absolute;display:none;flex-direction:column;align-items:center;gap:1px;font:700 10px/1 var(--sans);color:var(--card-ink)}
+:is(.deck .card,.held) .idx i{font-style:normal;font-size:9px}
+:is(.deck .card,.held) .idx.red{color:var(--suit-red)}
+:is(.deck .card,.held) .idx.tl{left:3px;top:3px}
+:is(.deck .card,.held) .idx.br{right:3px;bottom:3px;rotate:180deg}
+:is(.deck[data-form=playing] .card,.deck[data-form=tarot] .card,.held[data-form=playing],.held[data-form=tarot]) .idx{display:flex}
+:is(.deck[data-form=tarot] .card,.held[data-form=tarot]) .idx.br{display:none}
 .deck .card.named .idx.br{display:none}
+:is(.deck[data-form=tarot] .card,.held[data-form=tarot]) .pip{margin-bottom:16px}
 .deck[data-form=tarot] .card .nm{bottom:5px;font:600 8px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;border-top:1px solid currentColor;padding-top:3px;transform-origin:50% 100%}
-.deck[data-face=dark]:not([data-form=tile]) .card{background:var(--surface-2);border-color:var(--edge)}
-.deck[data-face=dark]:not([data-form=tile]) .card .nm,.deck[data-face=dark]:not([data-form=tile]) .card .idx{color:var(--ink)}
-.deck[data-face=dark]:not([data-form=tile]) .card .idx.red{color:var(--suit-red-dark)}
-.deck[data-form=tile] .card{background:var(--surface-2);border-color:var(--edge-soft)}
-.deck[data-form=tile] .card .pip{width:64%;background:transparent;color:var(--app)}
+:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])){background:var(--surface-2);border-color:var(--edge)}
+:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])) :is(.nm,.idx){color:var(--ink)}
+:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])) .idx.red{color:var(--suit-red-dark)}
+:is(.deck[data-form=tile] .card,.held[data-form=tile]){background:var(--surface-2);border-color:var(--edge-soft)}
+:is(.deck[data-form=tile] .card,.held[data-form=tile]) .pip{width:64%;background:transparent;color:var(--app)}
 .deck[data-form=tile] .card .nm{display:none !important}
+.held .mode{display:none}
 .deck[data-face=dark]:not([data-form=tile]) .stash,.deck[data-form=tile] .stash{background:color-mix(in srgb,var(--surface-2) 85%,var(--surface));border-color:var(--edge-light)}
 .deck[data-face=dark]:not([data-form=tile]) .stash .count,.deck[data-form=tile] .stash .count,.deck[data-face=dark]:not([data-form=tile]) .stash.empty .pip,.deck[data-form=tile] .stash.empty .pip{color:var(--ink)}
 .deck[data-form=tile] .stash .pip{width:64%;background:transparent;color:var(--app)}
@@ -2483,6 +2486,9 @@ const EN = {
   'Catégories': 'Categories', 'Aucun mode ne correspond.': 'No mode matches.',
   'Ce mode n’existe pas : rien n’est cherché.': 'This mode does not exist: nothing is searched.',
   'Aucune macro : Réglages › Contrôles › Macros en crée une.': 'No macro: Settings › Controls › Macros makes one.',
+  'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.': 'A search, a name, a command: the cursor does not take it back; a click or Escape releases it.',
+  'Fermer les surfaces quand une carte est saisie': 'Close the surfaces when a card is grabbed', 'Les cartes': 'The cards', 'Le curseur': 'The cursor',
+  'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.': 'Otherwise the screen’s surfaces stay open while a card is carried; only its sheet closes.',
   'Forme des cartes': 'Card form', 'Face des cartes': 'Card face', 'Taille des cartes': 'Card size', 'Grossissement au survol': 'Magnification on hover',
   'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.': 'A square tile, a playing card, or a tall tarot card bearing its name.',
   'Une tuile n’a pas de face.': 'A tile has no face.', 'Composition de la main': 'Composition of the hand',
@@ -2510,8 +2516,6 @@ const EN = {
   'Plus tard': 'Later',
   'Pour y glisser une carte de la main et la désarmer.': 'To carry a hand card into it and disarm it.',
   'Un champ rempli garde le clavier': 'A filled field keeps the keyboard',
-  'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.': 'The cursor does not take it back; a click or Escape frees it.',
-  'le bord du Deck et la forme de ses cartes.': 'the Deck’s edge and the shape of its cards.',
   'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.': 'how surfaces coexist; today, a click outside closes them all.',
   'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.': 'The windows already there slide into place before the card touches down; the retile always ends 40 ms before the landing. 0: a jump.',
   'Le pointeur posé dessus le retient.': 'The pointer resting on it holds it.',
@@ -4552,7 +4556,9 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
       + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
       + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus))
-      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
+      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
+      + `<h3 class="grp">Les cartes</h3>`
+      + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
       + building(page);
   } else if (page === 'apps') {
     const hidden = prefs.hiddenApps || [];
@@ -5786,6 +5792,9 @@ const prefs = {
   // a press on the hand keeps the AppStack open, so a card can be carried
   // into it to disarm it (v2's gesture; Q-14: a setting, on by default)
   asKeepOnHand: true,
+  // 8w, the v2's: a card grabbed closes the other surfaces (Q-02); off, its
+  // output's surfaces stay open while it is carried, its sheets aside
+  closeOnGrab: true,
   // 8s: the lab's reduced motion, the system's or always (v2's toggle)
   reducedMotion: 'system',
   lang: SAVED_LANG,
@@ -6245,7 +6254,8 @@ function pointerFocus(ev) {
   // a field with something typed in it keeps the keyboard until a click or
   // Escape (v2's fieldHold)
   const ae = document.activeElement;
-  if (prefs.fieldHold && ae?.matches?.('.appstack input') && ae.value) return;
+  // (8w, W1: every text field of the lab, as in the v2: a search, a name, a command)
+  if (prefs.fieldHold && ae?.matches?.('#holder input:not([type=range]):not([type=checkbox]):not([type=radio])') && ae.value) return;
   if (focusBy === 'kb' && pin) {
     if (Math.hypot(ev.clientX - pin.x, ev.clientY - pin.y) < prefs.retakePx) return;
     if (!prefs.mouseRefocus) {
@@ -6308,7 +6318,10 @@ function dismissFor(target) {
   for (let n = target.closest?.('[data-entity]'); n; n = n.parentElement?.closest('[data-entity]')) ids.push(n.dataset.entity);
   // Q-14: a press on a hand card leaves its output's AppStack open
   const hand = target.closest?.('.deck .card[data-kind="card"]'), on = hand && store.scene.entities[hand.dataset.entity]?.output;
-  return lightDismiss(store.scene, ids).filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on));
+  // 8w (W3): « Fermer les surfaces quand une carte est saisie » off: a press
+  // on a Deck card leaves its output's surfaces open, its sheets aside
+  const item = !prefs.closeOnGrab && target.closest?.('.deck .card, .deck .stash'), at = item && store.scene.entities[item.dataset.entity]?.output;
+  return lightDismiss(store.scene, ids).filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on) && !(at && s.kind !== 'sheet' && s.output === at));
 }
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   if (gesture()) return;
@@ -6363,6 +6376,8 @@ function lift() {
   const n = drag.node, r = n.getBoundingClientRect(), cs = getComputedStyle(n);
   const c = document.createElement('div');
   c.className = 'held';
+  // the held card keeps the Deck's form and face (8v)
+  c.dataset.form = prefs.cardForm; c.dataset.face = prefs.cardFace;
   c.style.setProperty('--app', n.style.getPropertyValue('--app'));
   c.style.borderRadius = cs.borderRadius;
   c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
@@ -6407,7 +6422,7 @@ addEventListener('pointermove', ev => {
   if (drag.g.phase === 'grabbed') lift();
   // a card carried out of the AppStack: it stays open while the card is
   // inside it, and closes when the card leaves (v2)
-  if (drag.stack && drag.clone && store.scene.entities[drag.stack] && !inStack(drag.stack, ev.clientX, ev.clientY)) apply([{ type: 'entity.remove', id: drag.stack }]);
+  if (prefs.closeOnGrab && drag.stack && drag.clone && store.scene.entities[drag.stack] && !inStack(drag.stack, ev.clientX, ev.clientY)) apply([{ type: 'entity.remove', id: drag.stack }]);
   if (drag.g.phase === 'grabbed' || drag.g.phase === 'reorder') {
     drag.target = targetAt(ev.clientX, ev.clientY);
     if (drag.g.phase === 'grabbed') {
@@ -6731,6 +6746,9 @@ function grabWindowCard() {
   const cw = cardW() * k, ch = cardH() * k;
   const clone = document.createElement('div');
   clone.className = 'held';
+  // a window folded into a card takes the Deck's form and face (8v)
+  clone.dataset.form = prefs.cardForm; clone.dataset.face = prefs.cardFace;
+  clone.style.borderRadius = (prefs.cardForm === 'tile' ? 12 : 5) * k + 'px';
   clone.style.width = cw + 'px'; clone.style.height = ch + 'px';
   clone.style.setProperty('--app', appColor(w.app));
   clone.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(w.app)}</span>`;

@@ -78,23 +78,26 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card .nm{position:absolute;bottom:4px;left:50%;translate:-50% 0;width:max-content;font-size:var(--t-xs);color:var(--card-ink);white-space:nowrap}
 /* 8v: the v2's forms and faces. A card carries its corners (initial and suit);
    a tarot card its name under a rule; a tile is a dark square, the icon in the
-   app's colour, no corners, no name; a dark face (not for a tile) */
-.deck .card .idx{position:absolute;display:none;flex-direction:column;align-items:center;gap:1px;font:700 10px/1 var(--sans);color:var(--card-ink)}
-.deck .card .idx i{font-style:normal;font-size:9px}
-.deck .card .idx.red{color:var(--suit-red)}
-.deck .card .idx.tl{left:3px;top:3px}
-.deck .card .idx.br{right:3px;bottom:3px;rotate:180deg}
-.deck[data-form=playing] .card .idx,.deck[data-form=tarot] .card .idx{display:flex}
-.deck[data-form=tarot] .card .pip{margin-bottom:16px}
-.deck[data-form=tarot] .card .idx.br{display:none}
+   app's colour, no corners, no name; a dark face (not for a tile). The same
+   rules hold for the card in the Deck and for the card held (the clone carries
+   the Deck's data-form and data-face) */
+:is(.deck .card,.held) .idx{position:absolute;display:none;flex-direction:column;align-items:center;gap:1px;font:700 10px/1 var(--sans);color:var(--card-ink)}
+:is(.deck .card,.held) .idx i{font-style:normal;font-size:9px}
+:is(.deck .card,.held) .idx.red{color:var(--suit-red)}
+:is(.deck .card,.held) .idx.tl{left:3px;top:3px}
+:is(.deck .card,.held) .idx.br{right:3px;bottom:3px;rotate:180deg}
+:is(.deck[data-form=playing] .card,.deck[data-form=tarot] .card,.held[data-form=playing],.held[data-form=tarot]) .idx{display:flex}
+:is(.deck[data-form=tarot] .card,.held[data-form=tarot]) .idx.br{display:none}
 .deck .card.named .idx.br{display:none}
+:is(.deck[data-form=tarot] .card,.held[data-form=tarot]) .pip{margin-bottom:16px}
 .deck[data-form=tarot] .card .nm{bottom:5px;font:600 8px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;border-top:1px solid currentColor;padding-top:3px;transform-origin:50% 100%}
-.deck[data-face=dark]:not([data-form=tile]) .card{background:var(--surface-2);border-color:var(--edge)}
-.deck[data-face=dark]:not([data-form=tile]) .card .nm,.deck[data-face=dark]:not([data-form=tile]) .card .idx{color:var(--ink)}
-.deck[data-face=dark]:not([data-form=tile]) .card .idx.red{color:var(--suit-red-dark)}
-.deck[data-form=tile] .card{background:var(--surface-2);border-color:var(--edge-soft)}
-.deck[data-form=tile] .card .pip{width:64%;background:transparent;color:var(--app)}
+:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])){background:var(--surface-2);border-color:var(--edge)}
+:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])) :is(.nm,.idx){color:var(--ink)}
+:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])) .idx.red{color:var(--suit-red-dark)}
+:is(.deck[data-form=tile] .card,.held[data-form=tile]){background:var(--surface-2);border-color:var(--edge-soft)}
+:is(.deck[data-form=tile] .card,.held[data-form=tile]) .pip{width:64%;background:transparent;color:var(--app)}
 .deck[data-form=tile] .card .nm{display:none !important}
+.held .mode{display:none}
 .deck[data-face=dark]:not([data-form=tile]) .stash,.deck[data-form=tile] .stash{background:color-mix(in srgb,var(--surface-2) 85%,var(--surface));border-color:var(--edge-light)}
 .deck[data-face=dark]:not([data-form=tile]) .stash .count,.deck[data-form=tile] .stash .count,.deck[data-face=dark]:not([data-form=tile]) .stash.empty .pip,.deck[data-form=tile] .stash.empty .pip{color:var(--ink)}
 .deck[data-form=tile] .stash .pip{width:64%;background:transparent;color:var(--app)}
