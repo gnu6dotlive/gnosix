@@ -46,7 +46,6 @@ export const WAITS = {
   deck: 'le bord du Deck (il suit aujourd’hui la Bar de sa sortie).',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
-  dictation: 'la bulle simulée et ses trois formes.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
@@ -138,6 +137,12 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + `<h3 class="grp">Les cartes</h3>`
       + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
       + building(page);
+  } else if (page === 'dictation') {
+    // 8x, the shell's (DICTATION-UX-02): where the bubble stands
+    body = `<h3 class="grp">La bulle</h3>`
+      + row('La bulle de dictée', seg('dictBubble', prefs.dictBubble, [['companion', 'Suit le pointeur'], ['card', 'Sur la carte du micro'], ['corner', 'Dans un coin']]))
+      + `<p class="note">Sur la carte, elle sort du Deck ; ancrée, elle reste sur l’écran où la dictée a commencé. Elle ne prend jamais un clic.</p>`
+      + row('Distance au pointeur', rng('dictGap', prefs.dictGap, 8, 48, 4, ' px', 'pref', prefs.dictBubble !== 'companion'));
   } else if (page === 'apps') {
     const hidden = prefs.hiddenApps || [];
     body = `<h3 class="grp">AppStack</h3>`
@@ -190,7 +195,8 @@ export function fillLab(root, { prefs, wm, scene }) {
   for (const j of root.querySelectorAll('pre.json[data-json]')) j.textContent = labJSON(prefs, wm, scene);
 }
 function labPage(prefs) {
-  return `<h3 class="grp">Mouvement</h3>` + row('Mouvement réduit', seg('reducedMotion', prefs.reducedMotion, [['system', 'Suivre le système'], ['always', 'Toujours']]), 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.')
+  return `<h3 class="grp">Dictée</h3>` + row('Un éditeur de dictée est là', sw('dictPublisher', prefs.dictPublisher), 'Le labo simule Handy ; sans lui, la carte du micro dit qu’elle est indisponible.')
+    + `<h3 class="grp">Mouvement</h3>` + row('Mouvement réduit', seg('reducedMotion', prefs.reducedMotion, [['system', 'Suivre le système'], ['always', 'Toujours']]), 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.')
     + `<h3 class="grp">Aide</h3><dl class="help">${HELP.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`
     + `<h3 class="grp">Réglages</h3><p class="note">Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.</p>`
     + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labreset" data-labact="reset">${icon('restore')}<span>Réinitialiser les réglages</span></button><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labcopy" data-labact="copy">${icon('copy')}<span>Copier les réglages</span></button><span class="labsaid" data-labcopied role="status"></span></div>`

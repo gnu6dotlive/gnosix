@@ -29,6 +29,7 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **8u** | Rubrique « ★ Jokers » de l'AppStack | `Q-16`, `Q-19` | S | lève la limite de 8o |
 | **8v** | Deck : forme des cartes, éventail | `Q-17`, `Q-20` | M | `WAITS.deck` ; préréglages Tuiles, Éventail, Tarot |
 | **8w** | Focus et fiches : champ rempli, surfaces à la saisie | `Q-02`, `Q-14` | S | les ◐ de `parite-v2.md` (focus au pointeur, fiches) |
+| **8x** | Dictée : la carte du micro et sa bulle | `Q-07`, `Q-21` | M | `WAITS.dictation` ; le ◐ « la carte Dictée » de `parite-v2.md` |
 
 ---
 
@@ -568,3 +569,53 @@ main (Q-14) ; une tuile portée hors de l'AppStack le ferme (`v3:src/render/main
 | W5 | Le réglage est gardé, en français et en anglais ; `parite-v2.md` dit vrai (« L'AppStack reste ouvert » : Q-14). | 8s H8 |
 
 **Taille : S.**
+
+## 8x — Dictée : la carte du micro et sa bulle
+
+**Fait (2026-12-11).** X1–X10 tenus (`tools/ci.sh` : node 199/199, QA 1584/1584 sur les trois graines), prouvés par la QA « tranche 8x » et `tests/dictation.test.js` (les tests du shell, portés) ; la baseline ARIA de la sortie gagne `button "Dictée"` (relue). Les contrôles de 8j et 8s suivent : la rangée des modules est celle du shell (Dictée, Réglages, Applications) et Réglages › Labo porte deux réglages du labo seul (l'éditeur simulé, le mouvement réduit).
+En chemin : sur la carte, quand une fiche, un panneau ou l'AppStack tient déjà le Deck, la bulle prend le coin (deux extrusions se seraient recouvertes) ; l'aide de la forme de la bulle est une note sous sa rangée (trois choix longs écrasaient la colonne du libellé).
+
+**Objectif.** Porter la carte Dictée de la v2 et du shell (le dernier ◐ de la ligne « Cartes-modules du
+Deck » de `parite-v2.md`) et la bulle du shell (`DICTATION-UX-02`), que la v2 n'avait pas simulée
+(`WAITS.dictation` : « la bulle simulée et ses trois formes »).
+
+**Dépendances.** `Q-07` (les modules entre Deck et Bar, 8j), `Q-21` (le mouvement de la bulle, décidé le 2026-12-11).
+
+**Les faits (OBSERVÉ 2026-12-11).** La v2 : une carte-module `mod:mic` (icône `microphone`, action
+`dictation.toggle`) qui bascule l'état et prend la classe `rec` (`v2:src/catalog.js:34`,
+`v2:src/ui/02-deck.js:377`) ; un point dans la Bar pendant l'écoute (`v2:src/ui/05-bar.js:81`) ; Super+D
+(`v2:src/controls.js:93`) ; Réglages › Dictée : la forme de la bulle, « suit le pointeur » par défaut, « sur
+la carte du micro », « dans un coin » (`v2:src/ui/00-core.js:34`, `v2:src/ui/04-panels.js:402`) ; la bulle
+elle-même n'existe pas. Le shell : les modules du Deck sont, dans l'ordre, Dictée, Réglages, AppStack ;
+seule la Dictée peut quitter le Deck (`shell:crates/gnos-ux-gpui/src/deck/modules.rs:28`, `:65`) ; la carte
+montre ce que l'éditeur publie : indisponible (un clic est refusé, un reçu dit pourquoi), au repos, à
+l'écoute, en transcription (`shell:crates/gnos-ux-gpui/src/deck/modules.rs:189`) ; la bulle : trois formes,
+compagnon par défaut (suit le pointeur), sur la carte, dans le coin ; une sortie à la fois (celle du
+pointeur) ; jamais hors de la place libre ; elle s'ouvre vers l'intérieur ; elle ne prend aucun clic ;
+une bulle ancrée reste sur la sortie où la dictée a commencé ; sans carte, elle va au coin ; le compagnon
+garde ses côtés tant qu'ils tiennent (`shell:crates/gnos-ux-gpui/src/dictation_bubble.rs:103`) ; un
+en-tête, un minuteur et le texte, tapé à 45 caractères par seconde au moins, rattrapé en 0,35 s, aussitôt
+en mouvement réduit (`shell:crates/gnos-ux-gpui/src/dictation_bubble.rs:228`) ; le point de l'écoute
+respire (opacité, 1,4 s) et les parties entrent l'une après l'autre (opacité) (`:245`, `:260`). La v3 :
+la page Dictée attend, Super+D est dans la table sans effet, aucune carte.
+
+**Parité à tenir (X1–X10).**
+
+| | Invariant | Source |
+|---|---|---|
+| X1 | La carte Dictée est une carte-module du Deck, la première des modules (Dictée, Réglages, Applications), icône `microphone` ; elle se porte entre le Deck et la Bar comme les autres (8j) et « Rétablir la place d'origine » la remet. | `shell:…/deck/modules.rs:28`, `Q-07` |
+| X2 | Ses états, ceux du shell : indisponible, au repos, à l'écoute, en transcription. À l'écoute et en transcription, la carte est marquée (la classe `rec` de la v2). Indisponible, un clic est refusé et un avis dit pourquoi. Le labo simule l'éditeur (Réglages › Labo : « Un éditeur de dictée est là », activé par défaut). | `shell:…/deck/modules.rs:189`, `v2:src/ui/02-deck.js:377` |
+| X3 | Un clic sur la carte, ou Super+D (la table), bascule : au repos → à l'écoute → en transcription (simulée, brève) → au repos. Le texte simulé arrive par morceaux, comme Handy. | `shell:…/deck/modules.rs:240`, `v2:src/controls.js:93` |
+| X4 | La place de la bulle est la fonction pure du shell, portée telle quelle (`place`), avec ses tests : compagnon, sur la carte, coin ; Deck en bas, en haut ou de côté. | `shell:…/dictation_bubble.rs:103` |
+| X5 | Ses règles : une sortie à la fois (celle du pointeur) ; jamais sur la Bar ni le Deck ; elle s'ouvre vers l'intérieur ; elle ne prend aucun clic ; ancrée, elle reste sur la sortie de départ ; sans carte dans ce Deck, elle va au coin ; le compagnon garde ses côtés tant qu'ils tiennent. | `shell:…/dictation_bubble.rs:9` |
+| X6 | Son contenu : le point, l'état, le minuteur, le texte ; la machine à écrire du shell (45 car./s au moins, rattrapage en 0,35 s, aussitôt en mouvement réduit). | `shell:…/dictation_bubble.rs:228` |
+| X7 | Son mouvement (`Q-21`) : elle grandit depuis l'endroit où elle se tient, sans fondu ; sur la carte, elle sort de la carte du micro, une matière avec le Deck ; ses parties se découvrent par une découpe dans l'ordre du shell (en-tête, minuteur, texte) et se recouvrent dans l'ordre inverse ; le point respire par l'échelle (1,4 s), immobile en mouvement réduit ; le compagnon suit le pointeur sur un ressort. | `Q-21`, `shell:…/dictation_bubble.rs:260` |
+| X8 | Pendant l'écoute, la Bar le montre (le point de la v2, dans l'état du système). | `v2:src/ui/05-bar.js:81` |
+| X9 | Accessibilité : la carte dit son nom et son état (`aria-pressed` à l'écoute) ; la bulle annonce l'état, pas chaque lettre ; la baseline ARIA du Deck gagne la carte (relue). | `Q-18` |
+| X10 | Réglages › Dictée agit (la forme de la bulle) ; son « Attend : » tombe ; français et anglais ; le réglage est gardé et une valeur inconnue est jetée (8s H8). La QA prouve chaque forme et chaque état sur les trois graines. | `WAITS`, 8s H8 |
+
+**Limites (écrites).** Retirer la carte du Deck (le shell le permet pour la seule Dictée) attend un
+retrait de module que la v3 n'a pas ; le module Dictée posé sur le bureau (`places = ["deck", "desktop"]`)
+n'est pas porté.
+
+**Taille : M.**

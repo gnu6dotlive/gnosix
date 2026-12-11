@@ -571,6 +571,16 @@ Ferme `DL-009` (#53), `DL-016` (#60), `DL-017` (#61) et `DL-018` (#62). La déci
 - **Les attentes vraies.** Deux entrées `WAITS` (Langue, Comportement) n'étaient jamais affichées ; elles le sont, et un test node lie chaque entrée à sa page. Le repli « Contrôles sans table », jamais atteint dans le labo, cachait en test une page sans contrôle reconnu (« Attend : undefined ») ; il est retiré et le test reconnaît les contrôles de la table.
 - **La baseline ARIA.** Un labo neuf, dans son propre contexte : l'arbre de rôles et de noms de cinq surfaces, comparé ligne à ligne à `qa/aria/*.yml`. La baseline a été relue avant d'entrer dans le dépôt. Elle a montré que le nom d'un préréglage collait son nom et son indice (« Gnosix les défauts ») : le nom est maintenant « Gnosix », l'indice sa description (la baseline suit). Les pages du labo gardent « labo » dans leur nom (« Fenêtres labo ») : le badge porte une information réelle.
 
+## Tranche 8x : la dictée, la carte du micro et sa bulle
+
+Porte la carte Dictée de la v2 et du shell, et la bulle du shell que la v2 attendait. Les décisions sont `Q-07` (les modules, 8j) et `Q-21` (le mouvement de la bulle). La parité est dans `ROADMAP.md` (X1–X10).
+
+- **Ce que publie l'éditeur, pas un réglage.** La carte montre les états du shell (indisponible, au repos, à l'écoute, en transcription) ; le labo n'a pas Handy, il simule un éditeur (Réglages › Labo), et sans lui un clic est refusé avec un avis, comme le reçu du shell. L'état n'est pas dans la scène : basculer n'est ni une topologie ni une peinture de la scène, la vue le lit à chaque image.
+- **La place du shell, portée telle quelle.** `place` (compagnon, carte, coin ; Deck en bas, en haut ou de côté) et ses tests viennent de `dictation_bubble.rs` ; la machine à écrire et les tours des parties aussi.
+- **Une divergence assumée (`Q-21`).** Le shell fait entrer les parties et respirer le point par l'opacité ; la v3 ne fond rien. Sur la carte, la bulle est un bloc du profil du Deck, comme une fiche : la matière l'extrude, les contrôles vivants (contour régulier, confinement) la mesurent. Ailleurs, elle est une surface à elle, qui grandit par une découpe depuis le bord d'où elle pend. Le point respire par l'échelle.
+- **Des règles ajoutées par la v3.** Sur la carte, quand un autre bloc tient déjà le Deck (une fiche, un panneau, l'AppStack), la bulle prend le coin, comme sans sa carte : deux extrusions côte à côte se seraient recouvertes. Le module, porté dans la Bar, bascule la même dictée.
+- **Non porté.** Retirer la carte du Deck (le shell le permet pour la seule Dictée) et le module Dictée posé sur le bureau.
+
 ## Tranche 8w : un champ rempli, les surfaces à la saisie
 
 Ferme les deux ◐ de `parite-v2.md` côté focus et fiches. La référence est la v2 ; les décisions sont `Q-02` (la fermeture au clic extérieur) et `Q-14` (l'AppStack reste ouvert sur un appui de la main). La parité est dans `ROADMAP.md` (W1–W5).

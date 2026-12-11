@@ -19,6 +19,7 @@ import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
 import { cardDims } from './deck-layout.js';
+import { dictFace, activation, nextState, scriptText } from './dictation.js';
 import { stashPiles, pileId, pileFor, STASH_CAP } from '../scene/stash.js';
 import { setLang, getLang, tr } from './i18n.js';
 import { createNotices, addNotice, dismissNotice, clearNotices, noticeErrors, admit, toastable, invokeAction, dismissGroup, noticeById } from '../notify/notify.js';
@@ -122,6 +123,9 @@ const prefs = {
   // 8w, the v2's: a card grabbed closes the other surfaces (Q-02); off, its
   // output's surfaces stay open while it is carried, its sheets aside
   closeOnGrab: true,
+  // 8x, the shell's (DICTATION-UX-02): the bubble's form, the companion's
+  // distance from the pointer; the lab's own: a simulated publisher is there
+  dictBubble: 'companion', dictGap: 20, dictPublisher: true,
   // 8s: the lab's reduced motion, the system's or always (v2's toggle)
   reducedMotion: 'system',
   lang: SAVED_LANG,
@@ -159,7 +163,7 @@ const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
@@ -191,6 +195,7 @@ function setPref(k, val) {
   prefs[k] = val; applyPrefs();
   if (k === 'resizeOnBorder') syncCtl();
   if (k === 'stashForm' || k === 'stashCap') syncStash();
+  if (k === 'dictPublisher' && !val) dictSet('idle');
   if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') toastsFollow();
   savePrefs();
 }
@@ -502,6 +507,8 @@ function onClick(n) {
   // the Deck's module cards open their surface; an app card opens its app
   // a module, in the Deck or the Bar (8j): the Réglages open their panel, the
   // AppStack toggles; a module with a panel opens the envelope on it
+  // the microphone toggles the dictation, in the Deck or the Bar (8x)
+  if ((e?.kind === 'deckmodule' || e?.kind === 'module') && e.module === 'dictation') { dictToggle(); return; }
   if ((e?.kind === 'deckmodule' || e?.kind === 'module') && (e.module === 'settings' || e.module === 'appstack')) {
     if (e.module === 'settings') openSettings(e.id);
     else { const id = toggleAppStack(e.output); if (id) focusField(id); }
@@ -1749,8 +1756,37 @@ function showWs(n) {
   if (out.ws.active !== n) apply([{ type: 'output.set', id: kbOut, patch: { ws: { ...out.ws, previous: out.ws.active, active: n } } }]);
   return true;
 }
+// ---- the dictation (8x): a simulated publisher (the lab has no Handy) and
+// the shell's states (HANDY-03); the bubble is the views' motion, not the scene's
+const dict = { state: 'idle', since: 0, startedOn: null, ticks: 0, timer: 0, done: 0 };
+const dictNow = () => ({ face: dictFace(prefs.dictPublisher, dict.state), since: dict.since, startedOn: dict.startedOn,
+  text: scriptText(getLang(), dict.ticks), form: prefs.dictBubble, gap: prefs.dictGap });
+function dictSet(state) {
+  clearInterval(dict.timer); clearTimeout(dict.done);
+  dict.state = state;
+  // listening: the dictation starts on the pointer's output (or the keyboard's);
+  // the publisher's text arrives about once a second, as Handy's does
+  if (state === 'recording') {
+    dict.since = performance.now(); dict.ticks = 0;
+    dict.startedOn = views.find(v => v.pointer)?.id || kbOut;
+    dict.timer = setInterval(() => { dict.ticks++; }, 1000);
+  }
+  // writing out: brief, then back at rest (the bubble closes)
+  if (state === 'transcribing') dict.done = setTimeout(() => dictSet('idle'), 900);
+}
+// a click on the card, the Bar's module or Super+D: the publisher toggles; with
+// no publisher, nothing is sent and a notice says why (the shell's receipt)
+function dictToggle() {
+  if (activation(dictFace(prefs.dictPublisher, dict.state)).refused) {
+    notify({ icon: 'microphone', title: 'Dictée', body: 'Aucun éditeur de dictée : Handy n’est pas là (Réglages › Labo le simule).' });
+    return false;
+  }
+  dictSet(nextState(dict.state));
+  return true;
+}
 const DIRS = { l: [-40, 0], r: [40, 0], u: [0, -40], d: [0, 40] };
 const LAB = {
+  'dictation.toggle': () => dictToggle(),
   'appstack.toggle': () => { const id = toggleAppStack(kbOut); if (id) focusField(id); return true; },
   'settings.open': () => {
     const id = `panel.${kbOut}.settings`, card = `card.${kbOut}.module.settings`;
@@ -2090,6 +2126,7 @@ function readout() {
 
 window.decklab = {
   tokens: TOKENS,
+  dictation: () => ({ ...dictNow(), state: dict.state }), dictToggle, dictTick: n => { dict.ticks += n; },
   moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); saveModules(); clock(); return true; },
   modulesKept: () => keptModules(),
   store, wm, views,

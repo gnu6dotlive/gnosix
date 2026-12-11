@@ -163,6 +163,20 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .stash .count{position:absolute;bottom:4px;right:6px;font:600 var(--t-xs) var(--sans);color:var(--card-ink)}
 
 .sheet{position:absolute;pointer-events:auto;column-gap:12px}
+/* 8x: the dictation's bubble (the shell's DICTATION-UX-02; Q-21: it grows by a cut, nothing fades) */
+.dictbubble{position:absolute;pointer-events:none;box-sizing:border-box;padding:12px 16px;display:flex;flex-direction:column;gap:6px;color:var(--ink);font:var(--t-s)/20px var(--sans)}
+.dictbubble.free{background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--edge-soft);border-radius:var(--r-surface);padding:12px 20px}
+.dictbubble .bh{display:flex;align-items:center;gap:8px;height:28px;flex-shrink:0}
+.dictbubble .dot{width:8px;height:8px;border-radius:var(--r-dot);background:var(--primary);flex-shrink:0}
+.dictbubble[data-face=transcribing] .dot{background:var(--ink-2)}
+.dictbubble .st{font-weight:600}
+.dictbubble .tm{margin-left:auto;color:var(--ink-2);font-variant-numeric:tabular-nums;font-size:var(--t-xs)}
+.dictbubble .tx{margin:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.deck .card.deckmodule.rec,.bar .module.rec{box-shadow:inset 0 0 0 2px var(--primary)}
+.deck .card.deckmodule.rec .pip,.bar .module.rec{color:var(--primary)}
+.deck .card.deckmodule.off .pip,.bar .module.off{color:var(--ink-2)}
+.bar .module.mic{position:relative}
+.bar .module.mic::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:var(--r-dot);background:var(--primary)}
 .sheet .mi{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;padding:0 10px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:var(--t-m) var(--sans);text-align:left;white-space:nowrap;cursor:pointer;break-inside:avoid}
 .sheet .mi .ti{width:18px;height:18px;flex:none}
 /* a mode of the card (8q): a radio item, its state a filled dot */
@@ -2488,6 +2502,13 @@ const EN = {
   'Aucune macro : Réglages › Contrôles › Macros en crée une.': 'No macro: Settings › Controls › Macros makes one.',
   'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.': 'A search, a name, a command: the cursor does not take it back; a click or Escape releases it.',
   'Fermer les surfaces quand une carte est saisie': 'Close the surfaces when a card is grabbed', 'Les cartes': 'The cards', 'Le curseur': 'The cursor',
+  // 8x: the dictation
+  'En écoute': 'Listening', 'Transcription…': 'Transcribing…',
+  'Aucun éditeur de dictée : Handy n’est pas là (Réglages › Labo le simule).': 'No dictation publisher: Handy is not there (Settings › Lab simulates it).',
+  'La bulle de dictée': 'The dictation bubble', 'La bulle': 'The bubble', 'Suit le pointeur': 'Follows the pointer', 'Sur la carte du micro': 'On the microphone card', 'Dans un coin': 'In a corner',
+  'Sur la carte, elle sort du Deck ; ancrée, elle reste sur l’écran où la dictée a commencé. Elle ne prend jamais un clic.': 'On the card, it comes out of the Deck; anchored, it stays on the screen where the dictation began. It never takes a click.',
+  'Distance au pointeur': 'Distance from the pointer',
+  'Un éditeur de dictée est là': 'A dictation publisher is there', 'Le labo simule Handy ; sans lui, la carte du micro dit qu’elle est indisponible.': 'The lab simulates Handy; without it, the microphone card says it is unavailable.',
   'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.': 'Otherwise the screen’s surfaces stay open while a card is carried; only its sheet closes.',
   'Forme des cartes': 'Card form', 'Face des cartes': 'Card face', 'Taille des cartes': 'Card size', 'Grossissement au survol': 'Magnification on hover',
   'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.': 'A square tile, a playing card, or a tall tarot card bearing its name.',
@@ -2623,9 +2644,9 @@ const isJoker = key => typeof key === 'string' && key.startsWith('joker:');
 const MACRO_ICONS = { target: () => icon('target'), sun: () => icon('sun'), sparkles: () => icon('sparkles'), joker: () => icon('joker') };
 const macroIcon = name => (MACRO_ICONS[name] || MACRO_ICONS.joker)();
 // the Bar's modules: the Gnosix cube on the Session button
-const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
+const MODULE_ICONS = { dictation: () => icon('microphone'), session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
 // a module's face as a Deck card (8j: any module may sit in the Deck)
-const MODULE_FACES = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
+const MODULE_FACES = { dictation: () => icon('microphone'), session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
 const appColor = app => isJoker(app) ? TOKENS['app-joker'] : (APPS.find(a => a[0] === app) || [, , TOKENS['ink-2']])[2];
 const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
@@ -2661,8 +2682,10 @@ function seedOutput(d, out, common, labels = {}) {
   });
   // the Deck's module cards, as in the shell (DECK-MOD-01A/B): they sit at the
   // end of the row, open their surface on a click, and are never armed cards
-  d({ type: 'entity.add', entity: { id: `card.${out}.module.settings`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'settings', module: 'settings', order: 90, label: 'Réglages' } });
-  d({ type: 'entity.add', entity: { id: `card.${out}.module.apps`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'appstack', module: 'appstack', order: 91, label: 'Applications' } });
+  // the microphone first, as in the shell (Dictée, Réglages, Applications, 8x)
+  d({ type: 'entity.add', entity: { id: `card.${out}.module.dictation`, kind: 'deckmodule', output: out, within: `deck.${out}`, module: 'dictation', order: 90, label: 'Dictée' } });
+  d({ type: 'entity.add', entity: { id: `card.${out}.module.settings`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'settings', module: 'settings', order: 91, label: 'Réglages' } });
+  d({ type: 'entity.add', entity: { id: `card.${out}.module.apps`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'appstack', module: 'appstack', order: 92, label: 'Applications' } });
 }
 const dispatcher = store => intent => { const r = store.dispatch(intent); if (!r.ok) throw new Error(r.errors.join('; ')); };
 
@@ -2687,6 +2710,117 @@ function addOutput(store, out) {
 return { APPS, CATEGORIES, APP_META, catalogApps, appIcon, isJoker, MACRO_ICONS, macroIcon, MODULE_ICONS, MODULE_FACES, appColor, appName, OUTPUT_SPECS, seed, addOutput };
 })();
 
+/* ===== render/dictation.js ===== */
+__m['render/dictation.js'] = (() => {
+// The dictation (8x): the microphone's card, its states and its bubble, as
+// pure functions. The place of the bubble is the shell's, ported as is
+// (shell:crates/gnos-ux-gpui/src/dictation_bubble.rs, DICTATION-UX-02); its
+// motion is Q-21: it grows, its parts are uncovered by a cut, the dot
+// breathes by its scale. Nothing here fades.
+
+// The bubble's forms (Réglages › Dictée), the shell's order: the companion
+// follows the pointer (the default), the other two are anchored.
+const BUBBLE_FORMS = ['companion', 'card', 'corner'];
+// Space kept between the bubble and what it stands beside.
+const BUBBLE_GAP = 12;
+// The companion's distance from the pointer's tip (the shell's tunable).
+const POINTER_GAP = [8, 48];
+// The surface (shell:desktop_layer.rs:49): its width, padding and header.
+const BUBBLE = Object.freeze({ w: 420, pad: 12, header: 28, lines: 3, line: 20 });
+
+// The card's states (HANDY-03): the card shows only what a publisher
+// published; with none, a click is refused and a notice says why.
+const FACES = ['unavailable', 'idle', 'recording', 'transcribing'];
+const dictFace = (publisher, state) => !publisher ? 'unavailable' : state === 'recording' || state === 'transcribing' ? state : 'idle';
+const isLive = face => face === 'recording' || face === 'transcribing';
+// what a click asks: a toggle, or nothing (and why)
+const activation = face => face === 'unavailable' ? { refused: 'no_publisher' } : { toggle: true };
+// the toggle's next state: idle → recording → transcribing; a toggle while
+// transcribing is the publisher's to decide (Handy cancels it): back to idle
+const nextState = state => state === 'recording' ? 'transcribing' : state === 'transcribing' ? 'idle' : 'recording';
+
+// Where the bubble stands on one output, or null when it is not there.
+// input: { form, free: [l, t, r, b], pointer: [x, y] | null, startedHere,
+// card: [x, y, w, h] | null, deckOnTop, deckBeside: true (left) | false
+// (right) | null, size: [w, h], pointerGap, sides: [right, below] | null }
+// → { x, y, growsDown, rightOfPointer }
+function place(i) {
+  const [left, top, right, bottom] = i.free, [w, h] = i.size;
+  const clampX = x => Math.max(Math.min(x, right - BUBBLE_GAP - w), left + BUBBLE_GAP);
+  const clampY = y => Math.max(Math.min(y, bottom - BUBBLE_GAP - h), top + BUBBLE_GAP);
+  const at = (x, y, growsDown, rightOfPointer = true) => ({ x, y, growsDown, rightOfPointer });
+  const corner = () => {
+    // beside a Deck on a side edge: the top corner away from it
+    if (i.deckBeside != null) return at(clampX(i.deckBeside ? right - BUBBLE_GAP - w : left + BUBBLE_GAP), clampY(top + BUBBLE_GAP), true);
+    const x = right - BUBBLE_GAP - w;
+    return i.deckOnTop ? at(clampX(x), clampY(bottom - BUBBLE_GAP - h), false) : at(clampX(x), clampY(top + BUBBLE_GAP), true);
+  };
+  if (i.form === 'card' || i.form === 'corner') {
+    if (!i.startedHere) return null;
+    if (i.form === 'corner' || !i.card) return corner();
+    const [cx, cy, cw, ch] = i.card;
+    if (i.deckBeside != null) return at(clampX(i.deckBeside ? cx + cw + BUBBLE_GAP : cx - BUBBLE_GAP - w), clampY(cy), true);
+    const x = clampX(cx + cw / 2 - w / 2);
+    return i.deckOnTop ? at(x, Math.max(cy + ch + BUBBLE_GAP, top + BUBBLE_GAP), true) : at(x, Math.min(cy - BUBBLE_GAP - h, bottom - BUBBLE_GAP - h), false);
+  }
+  // the companion: below and right of the tip by default; a side that does
+  // not fit gives way to the other; a side already taken is kept while it fits
+  if (!i.pointer) return null;
+  const [px, py] = i.pointer, gap = i.pointerGap;
+  const fitsRight = px + gap + w <= right - BUBBLE_GAP, fitsLeft = px - gap - w >= left + BUBBLE_GAP;
+  const fitsBelow = py + gap + h <= bottom - BUBBLE_GAP, fitsAbove = py - gap - h >= top + BUBBLE_GAP;
+  const [wasRight, wasBelow] = i.sides || [true, true];
+  const onRight = wasRight ? fitsRight || !fitsLeft : !fitsLeft && fitsRight;
+  const below = wasBelow ? fitsBelow || !fitsAbove : !fitsAbove && fitsBelow;
+  return at(clampX(onRight ? px + gap : px - gap - w), clampY(below ? py + gap : py - gap - h), below, onRight);
+}
+
+// The typewriter (the shell's): a steady pace that speeds up with the
+// backlog; a shorter target (the publisher replacing its text) is taken at
+// once, and so is everything under reduced motion.
+const TYPE_MIN_CPS = 45;
+const TYPE_CATCH_UP_S = 0.35;
+function typewriterStep(shown, target, dt, instant) {
+  if (instant || !Number.isFinite(shown) || target <= shown) return target;
+  const rate = Math.max(TYPE_MIN_CPS, (target - shown) / TYPE_CATCH_UP_S);
+  return Math.min(shown + rate * Math.max(0, dt), target);
+}
+
+// The listening dot's breath (Q-21: its scale, not its opacity): one cycle
+// every 1.4 s between full size and 55 %; still under reduced motion.
+const PULSE_PERIOD_S = 1.4;
+function breath(seconds, reduced) {
+  if (reduced || !Number.isFinite(seconds)) return 1;
+  const phase = ((seconds / PULSE_PERIOD_S) % 1 + 1) % 1;
+  return 0.55 + 0.45 * (0.5 + 0.5 * Math.cos(2 * Math.PI * phase));
+}
+
+// The parts' turns in the opening (the shell's spans): the header, then the
+// timer, then the text; closing retraces them, the text leaving first. Q-21:
+// the value is how much of the part is uncovered, never an opacity.
+const SPANS = Object.freeze({ header: [0.15, 0.5], timer: [0.3, 0.5], text: [0.45, 0.55] });
+function stagger(openness, start, span) {
+  if (span <= 0) return openness >= start ? 1 : 0;
+  return Math.min(1, Math.max(0, (openness - start) / span));
+}
+
+// The content's inset in a rounded surface (concentric rule): five eighths
+// of the effective radius, at least 16 px.
+const contentInset = (radius, height) => Math.max(Math.max(0, Math.min(radius, height / 2)) * 0.625, 16);
+
+// The simulated publisher's text (the lab has no Handy): phrases published
+// about once a second, as Handy does.
+const SCRIPT = {
+  fr: ['Bonjour à toutes et à tous,', ' voici le point de la semaine.', ' Le Deck porte maintenant la carte du micro,', ' et la bulle suit le pointeur', ' sans jamais couvrir la Bar.'],
+  en: ['Hello everyone,', ' here is this week’s update.', ' The Deck now carries the microphone card,', ' and the bubble follows the pointer', ' without ever covering the Bar.'],
+};
+// the text published after n ticks
+const scriptText = (lang, n) => (SCRIPT[lang] || SCRIPT.fr).slice(0, Math.max(0, n)).join('');
+// the timer, m:ss
+const elapsed = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, '0')}`;
+return { BUBBLE_FORMS, BUBBLE_GAP, POINTER_GAP, BUBBLE, FACES, dictFace, isLive, activation, nextState, place, TYPE_MIN_CPS, TYPE_CATCH_UP_S, typewriterStep, PULSE_PERIOD_S, breath, SPANS, stagger, contentInset, SCRIPT, scriptText, elapsed };
+})();
+
 /* ===== lab/presets.js ===== */
 __m['lab/presets.js'] = (() => {
 // The lab's presets (8s, Q-17): the v2's that still mean something here
@@ -2695,6 +2829,7 @@ __m['lab/presets.js'] = (() => {
 // reduced motion, « Ne pas déranger » and the user's lists (window rules,
 // notification rules, hidden apps, the shortcut table, the outputs).
 // Pure: the caller owns prefs, the wm and the scene.
+const { BUBBLE_FORMS, POINTER_GAP } = __m['render/dictation.js'];
 
 // what a preset or a reset never touches
 const KEPT_PREFS = ['lang', 'dnd', 'notifRules', 'hiddenApps', 'reducedMotion'];
@@ -2714,8 +2849,8 @@ const PRESETS = [
 ];
 
 // the values a setting may take (8v, V8): a stored value outside them is dropped
-const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'] };
-const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30] };
+const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS };
+const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -4468,7 +4603,6 @@ const WAITS = {
   deck: 'le bord du Deck (il suit aujourd’hui la Bar de sa sortie).',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
-  dictation: 'la bulle simulée et ses trois formes.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
@@ -4560,6 +4694,12 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + `<h3 class="grp">Les cartes</h3>`
       + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
       + building(page);
+  } else if (page === 'dictation') {
+    // 8x, the shell's (DICTATION-UX-02): where the bubble stands
+    body = `<h3 class="grp">La bulle</h3>`
+      + row('La bulle de dictée', seg('dictBubble', prefs.dictBubble, [['companion', 'Suit le pointeur'], ['card', 'Sur la carte du micro'], ['corner', 'Dans un coin']]))
+      + `<p class="note">Sur la carte, elle sort du Deck ; ancrée, elle reste sur l’écran où la dictée a commencé. Elle ne prend jamais un clic.</p>`
+      + row('Distance au pointeur', rng('dictGap', prefs.dictGap, 8, 48, 4, ' px', 'pref', prefs.dictBubble !== 'companion'));
   } else if (page === 'apps') {
     const hidden = prefs.hiddenApps || [];
     body = `<h3 class="grp">AppStack</h3>`
@@ -4612,7 +4752,8 @@ function fillLab(root, { prefs, wm, scene }) {
   for (const j of root.querySelectorAll('pre.json[data-json]')) j.textContent = labJSON(prefs, wm, scene);
 }
 function labPage(prefs) {
-  return `<h3 class="grp">Mouvement</h3>` + row('Mouvement réduit', seg('reducedMotion', prefs.reducedMotion, [['system', 'Suivre le système'], ['always', 'Toujours']]), 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.')
+  return `<h3 class="grp">Dictée</h3>` + row('Un éditeur de dictée est là', sw('dictPublisher', prefs.dictPublisher), 'Le labo simule Handy ; sans lui, la carte du micro dit qu’elle est indisponible.')
+    + `<h3 class="grp">Mouvement</h3>` + row('Mouvement réduit', seg('reducedMotion', prefs.reducedMotion, [['system', 'Suivre le système'], ['always', 'Toujours']]), 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.')
     + `<h3 class="grp">Aide</h3><dl class="help">${HELP.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`
     + `<h3 class="grp">Réglages</h3><p class="note">Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.</p>`
     + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labreset" data-labact="reset">${icon('restore')}<span>Réinitialiser les réglages</span></button><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labcopy" data-labact="copy">${icon('copy')}<span>Copier les réglages</span></button><span class="labsaid" data-labcopied role="status"></span></div>`
@@ -4797,6 +4938,7 @@ const { isHorizontal, toRail } = __m['topology/rail.js'];
 const { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } = __m['render/bar.js'];
 const { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions } = __m['render/deck-layout.js'];
 const { approach } = __m['render/ease.js'];
+const { place, typewriterStep, breath, stagger, SPANS, BUBBLE, BUBBLE_GAP, elapsed, isLive } = __m['render/dictation.js'];
 const { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } = __m['render/seed.js'];
 const { stackContent, MODES, JOKERS } = __m['appstack/search.js'];
 // the AppStack's columns (the shell's: at most six)
@@ -4817,7 +4959,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}) } = {}) {
+function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, dictation = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}) } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, drawn: {}, retile: null, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -5054,6 +5196,10 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const box = { a: aa + pad, b: b - pad, bottom: base + pad, top: base + pad + a.size.h };
       blocks.push({ sh: a, a: aa, b, top: box.top + pad, box });
     }
+    // the dictation's bubble (8x): on the card, a block of the Deck's own
+    // matter out of the microphone's card (Q-21); elsewhere a surface of its own
+    const dictBlock = bubbleFrame(T, ids, geo, dt, reduced);
+    if (dictBlock) blocks.push(dictBlock);
     const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     // the Bar: revealed by a motion; its band and its envelope are the rail
     // side of the one shape
@@ -5099,6 +5245,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.querySelector('.count').textContent = st.count > 1 ? st.count : '';
     }
     for (const k of blocks) {
+      if (k.sh.kind === 'dictation') continue;
       const n = nodes.get(k.sh.id);
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
@@ -5116,7 +5263,10 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const [x0, y0] = toScreen(T.Frail, rc.toastBox.a, rc.toastBox.top), [x1, y1] = toScreen(T.Frail, rc.toastBox.b, rc.toastBox.bottom);
       Object.assign(toastNode.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
     } else if (toastNode) toastNode.style.visibility = 'hidden';
-    v.last = { geo, prof, blocks, railProf, railBox: rc.box, toastBox: rc.toastBox, env };
+    v.bandD = d;
+    bubblePaint(T, reduced);
+    // (the bubble's block is measured once it is grown whole)
+    v.last = { geo, prof, blocks: blocks.filter(k => k.sh.kind !== 'dictation' || k.grown), railProf, railBox: rc.box, toastBox: rc.toastBox, env };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -5461,6 +5611,114 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     return drawnRect(x, y, 2 * c.a, 2 * c.b, 1, screenRotation(T.F, c.th));
   };
 
+  // ---- the dictation's bubble (8x, the shell's DICTATION-UX-02; Q-21) ----
+  // One output at a time; it takes no click; it grows out of where it stands
+  // and its parts are uncovered by a cut, never faded. On the card, it is an
+  // extrusion of the Deck (a block of its profile); in the companion and
+  // corner forms, a surface of its own placed by the shell's `place`.
+  const bub = { node: null, open: 0, mode: null, shown: 0, since: -1, text: '', face: 'idle', x: null, y: null, sides: null, rect: null, from: 'bottom', W: BUBBLE.w, H: 0, sig: '' };
+  function bubbleNode() {
+    if (bub.node) return bub.node;
+    const n = el('div', 'dictbubble');
+    n.innerHTML = '<div class="bh"><span class="dot" aria-hidden="true"></span><span class="st" role="status"></span><span class="tm" aria-hidden="true"></span></div><p class="tx"><span></span></p>';
+    surfaces.append(n); bub.node = n;
+    return n;
+  }
+  function bubbleFrame(T, ids, geo, dt, reduced) {
+    const D = dictation();
+    // the card's face (and the Bar's mark while listening), as published
+    const face = D?.face || 'idle', live = isLive(face), sig = `${face}|${store.topologyRevision}|${store.revision}`;
+    if (bub.sig !== sig) {
+      bub.sig = sig;
+      for (const [id, n] of nodes) {
+        const e = store.scene.entities[id];
+        if (e?.module === 'dictation') { n.classList.toggle('rec', live); n.classList.toggle('off', face === 'unavailable'); n.dataset.dict = face; n.setAttribute('aria-pressed', String(live)); }
+        else if (e?.module === 'status') n.classList.toggle('mic', face === 'recording');
+      }
+    }
+    if (!D) return null;
+    if (live) {
+      bub.face = face; bub.text = D.text;
+      if (bub.since !== D.since) { bub.since = D.since; bub.shown = 0; bub.sides = null; bub.x = null; }
+    }
+    if (!live && !bub.mode) return null;
+    const n = bubbleNode();
+    // the room the shell leaves free here: the hole, less the Deck and the Bar's band
+    const deckTop = Math.max(0, ...geo.map(g => g.v + g.b)) + SHAPE.margin;
+    const free = [T.R.x0, T.R.y0, T.R.x1, T.R.y1];
+    const cut = (side, d) => { if (side === 'bottom') free[3] -= d; else if (side === 'top') free[1] += d; else if (side === 'left') free[0] += d; else free[2] -= d; };
+    cut(T.side, deckTop); if (v.bandD) cut(T.rail, v.bandD);
+    // its content: the state, the timer, the text (typed, its last lines in view)
+    bub.shown = typewriterStep(bub.shown, bub.text.length, dt / 1000, reduced);
+    const W = Math.max(160, Math.min(BUBBLE.w, free[2] - free[0] - 2 * BUBBLE_GAP));
+    n.style.width = W + 'px';
+    n.querySelector('.st').textContent = tr(bub.face === 'transcribing' ? 'Transcription…' : 'En écoute');
+    n.querySelector('.tm').textContent = elapsed((performance.now() - bub.since) / 1000);
+    const span = n.querySelector('.tx span'), shownText = bub.text.slice(0, Math.floor(bub.shown));
+    if (span.textContent !== shownText) span.textContent = shownText;
+    const textH = shownText ? Math.min(span.offsetHeight, BUBBLE.lines * BUBBLE.line) : 0;
+    n.querySelector('.tx').style.height = textH + 'px';
+    const H = 2 * BUBBLE.pad + BUBBLE.header + (textH ? 6 + textH : 0);
+    bub.W = W; bub.H = H;
+    // where: extruded from the card (the card form, its card in this Deck,
+    // the dictation begun here, no other block standing on the Deck), else the
+    // shell's place (a card form without its card takes the corner)
+    const here = D.startedOn === outputId, ci = ids.indexOf(`card.${outputId}.module.dictation`), c = ci >= 0 ? geo[ci] : null;
+    const crowded = T.panels.length + T.appstacks.length + T.sheets.length > 0;
+    let mode = null, anchor = null;
+    if (live && D.form === 'card' && c && here && !crowded) mode = 'card';
+    else if (live) {
+      anchor = place({ form: D.form, free, pointer: v.pointer && [v.pointer.x, v.pointer.y], startedHere: here, card: null,
+        deckOnTop: T.side === 'top', deckBeside: T.side === 'left' ? true : T.side === 'right' ? false : null, size: [W, H], pointerGap: D.gap, sides: bub.sides });
+      if (anchor) mode = 'free';
+    }
+    // a change of place closes the bubble where it is before it opens anew
+    let target = mode ? 1 : 0;
+    if (bub.mode && mode !== bub.mode && bub.open > 0.01) target = 0;
+    else if (mode !== bub.mode) { bub.mode = mode; bub.x = null; }
+    bub.open = approach(bub.open, target, dt, target ? 70 : 55, reduced);
+    if (!target && bub.open < 0.01) { bub.open = 0; bub.mode = null; n.style.display = 'none'; return null; }
+    n.style.display = '';
+    n.classList.toggle('free', bub.mode === 'free');
+    if (bub.mode === 'free') {
+      if (anchor) {
+        bub.sides = [anchor.rightOfPointer, anchor.growsDown];
+        // the companion follows the pointer with a slight delay (a spring)
+        bub.x = bub.x == null ? anchor.x : approach(bub.x, anchor.x, dt, 60, reduced);
+        bub.y = bub.y == null ? anchor.y : approach(bub.y, anchor.y, dt, 60, reduced);
+        bub.from = anchor.growsDown ? 'top' : 'bottom';
+      }
+      bub.rect = { x: bub.x, y: bub.y, w: W, h: H };
+      return null;
+    }
+    // (its card gone while it closes: it goes at once, with nothing to grow from)
+    if (!c) { bub.open = 0; bub.mode = null; n.style.display = 'none'; return null; }
+    // on the card: a block of the Deck's profile, across the Deck's side
+    const horiz = T.side === 'top' || T.side === 'bottom', pad = SHAPE.sheetPad;
+    const along = (horiz ? W : H) + 2 * pad, across = horiz ? H : W;
+    const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - along, c.u - along / 2)), b = a + along;
+    const box = { a: a + pad, b: b - pad, bottom: deckTop + pad, top: deckTop + pad + across };
+    const [x0, y0] = toScreen(T.F, box.a, box.top), [x1, y1] = toScreen(T.F, box.b, box.bottom);
+    bub.rect = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+    bub.from = T.side;
+    return { sh: { id: null, kind: 'dictation' }, a, b, top: deckTop + bub.open * (across + 2 * pad), box, grown: bub.open > 0.999 };
+  }
+  // the bubble's paint: its place, the cut that grows it from the edge it
+  // hangs from, its parts uncovered in turn, the dot's breath (Q-21)
+  function bubblePaint(T, reduced) {
+    const n = bub.node;
+    if (!n || !bub.mode || !bub.rect) return;
+    const r = bub.rect, o = bub.open, round = bub.mode === 'free' ? ' round var(--r-surface)' : '';
+    Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+    const gone = { top: `0 0 ${(1 - o) * r.h}px 0`, bottom: `${(1 - o) * r.h}px 0 0 0`, left: `0 ${(1 - o) * r.w}px 0 0`, right: `0 0 0 ${(1 - o) * r.w}px` }[bub.from];
+    n.style.clipPath = `inset(${gone}${round})`;
+    const part = (sel, [s0, span]) => { n.querySelector(sel).style.clipPath = `inset(0 ${(1 - stagger(o, s0, span)) * 100}% 0 0)`; };
+    part('.st', SPANS.header); part('.tm', SPANS.timer); part('.tx', SPANS.text);
+    const dot = n.querySelector('.dot');
+    dot.style.scale = String(stagger(o, ...SPANS.header) * (bub.face === 'recording' ? breath(performance.now() / 1000, reduced) : 1));
+    n.dataset.face = bub.face; n.dataset.mode = bub.mode;
+  }
+
   // pointer → the side's frame → the hover wave (local state: a motion)
   root.addEventListener('pointermove', ev => {
     const T = v.topo; if (!T) return;
@@ -5692,6 +5950,7 @@ const { withMode, fieldIntent } = __m['appstack/search.js'];
 const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
 const { cardDims } = __m['render/deck-layout.js'];
+const { dictFace, activation, nextState, scriptText } = __m['render/dictation.js'];
 const { stashPiles, pileId, pileFor, STASH_CAP } = __m['scene/stash.js'];
 const { setLang, getLang, tr } = __m['render/i18n.js'];
 const { createNotices, addNotice, dismissNotice, clearNotices, noticeErrors, admit, toastable, invokeAction, dismissGroup, noticeById } = __m['notify/notify.js'];
@@ -5795,6 +6054,9 @@ const prefs = {
   // 8w, the v2's: a card grabbed closes the other surfaces (Q-02); off, its
   // output's surfaces stay open while it is carried, its sheets aside
   closeOnGrab: true,
+  // 8x, the shell's (DICTATION-UX-02): the bubble's form, the companion's
+  // distance from the pointer; the lab's own: a simulated publisher is there
+  dictBubble: 'companion', dictGap: 20, dictPublisher: true,
   // 8s: the lab's reduced motion, the system's or always (v2's toggle)
   reducedMotion: 'system',
   lang: SAVED_LANG,
@@ -5832,7 +6094,7 @@ const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
@@ -5864,6 +6126,7 @@ function setPref(k, val) {
   prefs[k] = val; applyPrefs();
   if (k === 'resizeOnBorder') syncCtl();
   if (k === 'stashForm' || k === 'stashCap') syncStash();
+  if (k === 'dictPublisher' && !val) dictSet('idle');
   if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') toastsFollow();
   savePrefs();
 }
@@ -6175,6 +6438,8 @@ function onClick(n) {
   // the Deck's module cards open their surface; an app card opens its app
   // a module, in the Deck or the Bar (8j): the Réglages open their panel, the
   // AppStack toggles; a module with a panel opens the envelope on it
+  // the microphone toggles the dictation, in the Deck or the Bar (8x)
+  if ((e?.kind === 'deckmodule' || e?.kind === 'module') && e.module === 'dictation') { dictToggle(); return; }
   if ((e?.kind === 'deckmodule' || e?.kind === 'module') && (e.module === 'settings' || e.module === 'appstack')) {
     if (e.module === 'settings') openSettings(e.id);
     else { const id = toggleAppStack(e.output); if (id) focusField(id); }
@@ -7422,8 +7687,37 @@ function showWs(n) {
   if (out.ws.active !== n) apply([{ type: 'output.set', id: kbOut, patch: { ws: { ...out.ws, previous: out.ws.active, active: n } } }]);
   return true;
 }
+// ---- the dictation (8x): a simulated publisher (the lab has no Handy) and
+// the shell's states (HANDY-03); the bubble is the views' motion, not the scene's
+const dict = { state: 'idle', since: 0, startedOn: null, ticks: 0, timer: 0, done: 0 };
+const dictNow = () => ({ face: dictFace(prefs.dictPublisher, dict.state), since: dict.since, startedOn: dict.startedOn,
+  text: scriptText(getLang(), dict.ticks), form: prefs.dictBubble, gap: prefs.dictGap });
+function dictSet(state) {
+  clearInterval(dict.timer); clearTimeout(dict.done);
+  dict.state = state;
+  // listening: the dictation starts on the pointer's output (or the keyboard's);
+  // the publisher's text arrives about once a second, as Handy's does
+  if (state === 'recording') {
+    dict.since = performance.now(); dict.ticks = 0;
+    dict.startedOn = views.find(v => v.pointer)?.id || kbOut;
+    dict.timer = setInterval(() => { dict.ticks++; }, 1000);
+  }
+  // writing out: brief, then back at rest (the bubble closes)
+  if (state === 'transcribing') dict.done = setTimeout(() => dictSet('idle'), 900);
+}
+// a click on the card, the Bar's module or Super+D: the publisher toggles; with
+// no publisher, nothing is sent and a notice says why (the shell's receipt)
+function dictToggle() {
+  if (activation(dictFace(prefs.dictPublisher, dict.state)).refused) {
+    notify({ icon: 'microphone', title: 'Dictée', body: 'Aucun éditeur de dictée : Handy n’est pas là (Réglages › Labo le simule).' });
+    return false;
+  }
+  dictSet(nextState(dict.state));
+  return true;
+}
 const DIRS = { l: [-40, 0], r: [40, 0], u: [0, -40], d: [0, 40] };
 const LAB = {
+  'dictation.toggle': () => dictToggle(),
   'appstack.toggle': () => { const id = toggleAppStack(kbOut); if (id) focusField(id); return true; },
   'settings.open': () => {
     const id = `panel.${kbOut}.settings`, card = `card.${kbOut}.module.settings`;
@@ -7763,6 +8057,7 @@ function readout() {
 
 window.decklab = {
   tokens: TOKENS,
+  dictation: () => ({ ...dictNow(), state: dict.state }), dictToggle, dictTick: n => { dict.ticks += n; },
   moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); saveModules(); clock(); return true; },
   modulesKept: () => keptModules(),
   store, wm, views,

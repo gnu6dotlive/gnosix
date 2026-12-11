@@ -206,6 +206,13 @@ const EN = {
   'Aucune macro : Réglages › Contrôles › Macros en crée une.': 'No macro: Settings › Controls › Macros makes one.',
   'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.': 'A search, a name, a command: the cursor does not take it back; a click or Escape releases it.',
   'Fermer les surfaces quand une carte est saisie': 'Close the surfaces when a card is grabbed', 'Les cartes': 'The cards', 'Le curseur': 'The cursor',
+  // 8x: the dictation
+  'En écoute': 'Listening', 'Transcription…': 'Transcribing…',
+  'Aucun éditeur de dictée : Handy n’est pas là (Réglages › Labo le simule).': 'No dictation publisher: Handy is not there (Settings › Lab simulates it).',
+  'La bulle de dictée': 'The dictation bubble', 'La bulle': 'The bubble', 'Suit le pointeur': 'Follows the pointer', 'Sur la carte du micro': 'On the microphone card', 'Dans un coin': 'In a corner',
+  'Sur la carte, elle sort du Deck ; ancrée, elle reste sur l’écran où la dictée a commencé. Elle ne prend jamais un clic.': 'On the card, it comes out of the Deck; anchored, it stays on the screen where the dictation began. It never takes a click.',
+  'Distance au pointeur': 'Distance from the pointer',
+  'Un éditeur de dictée est là': 'A dictation publisher is there', 'Le labo simule Handy ; sans lui, la carte du micro dit qu’elle est indisponible.': 'The lab simulates Handy; without it, the microphone card says it is unavailable.',
   'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.': 'Otherwise the screen’s surfaces stay open while a card is carried; only its sheet closes.',
   'Forme des cartes': 'Card form', 'Face des cartes': 'Card face', 'Taille des cartes': 'Card size', 'Grossissement au survol': 'Magnification on hover',
   'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.': 'A square tile, a playing card, or a tall tarot card bearing its name.',

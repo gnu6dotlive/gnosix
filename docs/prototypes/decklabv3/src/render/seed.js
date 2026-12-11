@@ -39,9 +39,9 @@ export const isJoker = key => typeof key === 'string' && key.startsWith('joker:'
 export const MACRO_ICONS = { target: () => icon('target'), sun: () => icon('sun'), sparkles: () => icon('sparkles'), joker: () => icon('joker') };
 export const macroIcon = name => (MACRO_ICONS[name] || MACRO_ICONS.joker)();
 // the Bar's modules: the Gnosix cube on the Session button
-export const MODULE_ICONS = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
+export const MODULE_ICONS = { dictation: () => icon('microphone'), session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
 // a module's face as a Deck card (8j: any module may sit in the Deck)
-export const MODULE_FACES = { session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
+export const MODULE_FACES = { dictation: () => icon('microphone'), session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
 export const appColor = app => isJoker(app) ? TOKENS['app-joker'] : (APPS.find(a => a[0] === app) || [, , TOKENS['ink-2']])[2];
 export const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
@@ -77,8 +77,10 @@ function seedOutput(d, out, common, labels = {}) {
   });
   // the Deck's module cards, as in the shell (DECK-MOD-01A/B): they sit at the
   // end of the row, open their surface on a click, and are never armed cards
-  d({ type: 'entity.add', entity: { id: `card.${out}.module.settings`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'settings', module: 'settings', order: 90, label: 'Réglages' } });
-  d({ type: 'entity.add', entity: { id: `card.${out}.module.apps`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'appstack', module: 'appstack', order: 91, label: 'Applications' } });
+  // the microphone first, as in the shell (Dictée, Réglages, Applications, 8x)
+  d({ type: 'entity.add', entity: { id: `card.${out}.module.dictation`, kind: 'deckmodule', output: out, within: `deck.${out}`, module: 'dictation', order: 90, label: 'Dictée' } });
+  d({ type: 'entity.add', entity: { id: `card.${out}.module.settings`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'settings', module: 'settings', order: 91, label: 'Réglages' } });
+  d({ type: 'entity.add', entity: { id: `card.${out}.module.apps`, kind: 'deckmodule', output: out, within: `deck.${out}`, app: 'appstack', module: 'appstack', order: 92, label: 'Applications' } });
 }
 const dispatcher = store => intent => { const r = store.dispatch(intent); if (!r.ok) throw new Error(r.errors.join('; ')); };
 

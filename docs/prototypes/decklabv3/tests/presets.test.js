@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PRESETS, KEPT_PREFS, presetState, matchPreset, tunables, cleanPrefs, cleanRails, CHOICES, RANGES } from '../src/lab/presets.js';
 
 const D = {
-  prefs: { barReveal: 'hover', barPanelOpen: 'hover', stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
+  prefs: { barReveal: 'hover', barPanelOpen: 'hover', stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, dictBubble: 'companion', dictGap: 20, dictPublisher: true, hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
   wm: { layout: 'dwindle', gapsIn: 6, orientation: 'left' },
   rails: { main: 'left', side: 'right' },
 };
@@ -59,4 +59,9 @@ test('8v V8: a stored card setting outside its values is dropped', () => {
   assert.deepEqual(cleanPrefs({ cardForm: 'hexagon', cardFace: 'dark', composition: 'spiral', cardSize: 200, magnify: 1.8, fanRot: -3 }, D.prefs), { cardFace: 'dark', magnify: 1.8 });
   for (const [k, vals] of Object.entries(CHOICES)) for (const v of vals) assert.deepEqual(cleanPrefs({ [k]: v }, D.prefs), { [k]: v }, k + ' ' + v);
   for (const [k, ends] of Object.entries(RANGES)) for (const v of ends) assert.deepEqual(cleanPrefs({ [k]: v }, D.prefs), { [k]: v }, k + ' ' + v);
+});
+
+test('8x X10: the bubble\'s form and distance are kept; an unknown form or a distance out of range is dropped', () => {
+  assert.deepEqual(cleanPrefs({ dictBubble: 'balloon', dictGap: 4, dictPublisher: 'yes' }, D.prefs), {});
+  assert.deepEqual(cleanPrefs({ dictBubble: 'corner', dictGap: 32, dictPublisher: false }, D.prefs), { dictBubble: 'corner', dictGap: 32, dictPublisher: false });
 });

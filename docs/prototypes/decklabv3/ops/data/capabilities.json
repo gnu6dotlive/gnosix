@@ -177,7 +177,7 @@
   },
   {
     "id": "CAP-09",
-    "name": "Cartes-modules du Deck (Réglages, Applications)",
+    "name": "Cartes-modules du Deck (Dictée, Réglages, Applications)",
     "v2": "partial",
     "v3": "yes",
     "shell": "qualified",
@@ -185,14 +185,15 @@
       "tests": [],
       "qa": [
         "clics",
-        "cartes-modules"
+        "cartes-modules",
+        "tranche 8x"
       ],
       "refs": [
         "v3:src/scene/kinds.js:7",
         "v3:src/render/seed.js:41"
       ]
     },
-    "note": "La v2 les portait comme jetons ; la v3 en fait un type `deckmodule`."
+    "note": "La v2 les portait comme jetons ; la v3 en fait un type `deckmodule`. Depuis 8x, la carte Dictée, la première, comme dans le shell."
   },
   {
     "id": "CAP-10",
@@ -544,5 +545,28 @@
       ]
     },
     "note": "Les deux labos démarrent avec la sortie portrait ; la QA suppose deux sorties (DL-005)."
+  },
+  {
+    "id": "CAP-28",
+    "name": "Dictée : la carte du micro et sa bulle",
+    "v2": "partial",
+    "v3": "yes",
+    "shell": "source-qualified",
+    "proof": {
+      "tests": [
+        "tests/dictation.test.js"
+      ],
+      "qa": [
+        "tranche 8x"
+      ],
+      "refs": [
+        "v3:src/render/dictation.js:33",
+        "v3:src/render/view.js:701",
+        "v3:src/render/main.js:1779",
+        "shell:crates/gnos-ux-gpui/src/dictation_bubble.rs:103",
+        "v2:src/catalog.js:34"
+      ]
+    },
+    "note": "La v2 : la carte et la forme de la bulle, sans bulle. La v3 (8x) : les états du shell (indisponible, repos, écoute, transcription) sur un éditeur simulé, Super+D, le point de la Bar ; la bulle du shell (place porté avec ses tests), compagnon, carte ou coin ; elle grandit sans fondu et, sur la carte, sort du Deck (Q-21, divergence écrite)."
   }
 ]
