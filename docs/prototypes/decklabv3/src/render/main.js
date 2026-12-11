@@ -18,6 +18,7 @@ import { press, step, slotAt, DRAG } from '../gesture/drag.js';
 import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
+import { secondRect, SCREEN2_DESC } from '../topology/outputs.js';
 import { cardDims } from './deck-layout.js';
 import { dictFace, activation, nextState, scriptText } from './dictation.js';
 import { stashPiles, pileId, pileFor, STASH_CAP } from '../scene/stash.js';
@@ -33,14 +34,16 @@ applyTokens(document.documentElement);
 
 const store = createStore();
 const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
-// the outputs switched on (Q-05 A: main only by default), remembered
-const OUT_KEY = 'decklabv3.outputs';
-const SAVED_SIDE = (() => { try { return localStorage.getItem(OUT_KEY) === 'main,side'; } catch (e) { return false; } })();
-seed(store, wm, { outputs: SAVED_SIDE ? ['main', 'side'] : ['main'] });
 // the lab's settings are remembered (8s H5, the v2's): the prefs and the
 // side of each output's Bar; a stored value that does not check is dropped
 const PREFS_KEY = 'decklabv3.prefs';
 const SAVED_PREFS = (() => { try { const v = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
+// the second screen (Q-05 A: none by default; 8z: its form and side are
+// prefs); a lab that remembered the portrait switched on by the old key keeps it
+const SCREEN0 = { screen2: 'off', screen2Side: 'right', ...cleanPrefs(SAVED_PREFS.prefs, { screen2: 'off', screen2Side: 'right' }) };
+try { if (!SAVED_PREFS.prefs?.screen2 && localStorage.getItem('decklabv3.outputs') === 'main,side') SCREEN0.screen2 = 'portrait'; } catch (e) {}
+const screenSpec = (form, side) => ({ rect: secondRect(form, side, OUTPUT_SPECS.main.rect), desc: SCREEN2_DESC[form] });
+seed(store, wm, SCREEN0.screen2 === 'off' ? { outputs: ['main'] } : { outputs: ['main', 'side'], specs: { side: screenSpec(SCREEN0.screen2, SCREEN0.screen2Side) } });
 const railsKept = cleanRails(SAVED_PREFS.rails, Object.keys(OUTPUT_SPECS));
 const keepRail = id => { const r = railsKept[id]; if (r && store.scene.outputs[id] && store.scene.outputs[id].rail !== r) store.dispatch({ type: 'output.set', id, patch: { rail: r } }); };
 for (const id of Object.keys(store.scene.outputs)) keepRail(id);
@@ -126,11 +129,14 @@ const prefs = {
   // 8x, the shell's (DICTATION-UX-02): the bubble's form, the companion's
   // distance from the pointer; the lab's own: a simulated publisher is there
   dictBubble: 'companion', dictGap: 20, dictPublisher: true,
+  // 8z, the v2's: the second screen, none (Q-05 A) or a monitor's form, and
+  // its side of the main one; a preset keeps them (the outputs, Q-17)
+  screen2: SCREEN0.screen2, screen2Side: SCREEN0.screen2Side,
   // 8s: the lab's reduced motion, the system's or always (v2's toggle)
   reducedMotion: 'system',
   lang: SAVED_LANG,
 };
-const PREF0 = JSON.parse(JSON.stringify(prefs));
+const PREF0 = { ...JSON.parse(JSON.stringify(prefs)), screen2: 'off', screen2Side: 'right' };
 let checksHTML = '';
 Object.assign(prefs, cleanPrefs(SAVED_PREFS.prefs, PREF0));
 function savePrefs() {
@@ -230,8 +236,11 @@ const viewOf = out => views.find(v => v.id === out);
 // workspace's windows stay in the wm, reachable from the other output.
 function setOutput(id, on) {
   if (id === 'main' || !!store.scene.outputs[id] === !!on || gesture()) return false;
+  // the pref is the one truth of the second screen (8z): on is its form, or
+  // the portrait when it said none; off is none
+  prefs.screen2 = on ? (prefs.screen2 === 'off' ? 'portrait' : prefs.screen2) : 'off';
   if (on) {
-    if (!addOutput(store, id)) return false;
+    if (!addOutput(store, id, screenSpec(prefs.screen2, prefs.screen2Side))) return false;
     keepRail(id);
     placeModules(id);
     const v = makeView(id); views.push(v); wireView(v);
@@ -244,10 +253,27 @@ function setOutput(id, on) {
     if (kbOut === id) kbOut = 'main';
     if (lost) focusEntity(moduleEntity(store.scene, 'main', 'session')?.id);
   }
-  try { localStorage.setItem(OUT_KEY, Object.keys(store.scene.outputs).join(',')); } catch (e) {}
+  try { localStorage.removeItem('decklabv3.outputs'); } catch (e) {}
+  savePrefs();
   fit(); afterTopology(); syncNotifs(); repaintPanels(); readout();
   // an output switched on has its clock measured now, not at the next tick
   if (on) clock();
+  return true;
+}
+// the second screen's form or side changed (8z, Q-23): none switches it off;
+// a form switches it on, or resizes it in place (one output.set): its Bar,
+// its Deck, its hand and its windows stay and reflow, as a mode change does
+function setScreen2(form, side) {
+  if (gesture()) return false;
+  const on = form !== 'off', o = store.scene.outputs.side;
+  prefs.screen2Side = side;
+  if (!on) return o ? setOutput('side', false) : (prefs.screen2 = 'off', savePrefs(), repaintPanels(), true);
+  prefs.screen2 = form;
+  if (!o) return setOutput('side', true);
+  const spec = screenSpec(form, side);
+  if (JSON.stringify(spec.rect) !== JSON.stringify(o.rect) || spec.desc !== o.desc) apply([{ type: 'output.set', id: 'side', patch: spec }]);
+  savePrefs();
+  fit(); afterTopology(); repaintPanels(); readout();
   return true;
 }
 
@@ -1548,6 +1574,7 @@ function panelAct(n) {
 function setting(p, ds, val, repaint = true) {
   if (ds.pref === 'lang') { applyLang(val); return; }
   if (ds.outputs) { setOutput(ds.outputs, val === true || val === 'true'); return; }
+  if (ds.pref === 'screen2' || ds.pref === 'screen2Side') { setScreen2(ds.pref === 'screen2' ? val : prefs.screen2, ds.pref === 'screen2Side' ? val : prefs.screen2Side); return; }
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   // an app shown in the AppStack or hidden from it (N11)
   if (ds.hide) { const app = ds.hide.slice(3), on = val === true || val === 'true'; setPref('hiddenApps', on ? prefs.hiddenApps.filter(x => x !== app) : [...new Set([...prefs.hiddenApps, app])]); return; }
@@ -2154,7 +2181,7 @@ window.decklab = {
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
   focusBy: () => focusBy,
   closeWindow: id => { closeWindow(wm, id); syncStash(); saveLayout(); },
-  setOutput,
+  setOutput, setScreen2,
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, ctlReset, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,

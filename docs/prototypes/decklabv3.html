@@ -580,6 +580,21 @@ function createOutput({ id, desc = id, rect, scale = 1, rail = 'left', metrics =
   return { id, desc, rect: { ...rect }, scale, rail, metrics: { ...metrics }, ws: { active: ws, previous: ws, special: false } };
 }
 
+// The second screen (8z, the v2's): none, or a portrait, landscape or QHD
+// monitor, right or left of the main one, 48 px apart, centres level.
+const SCREEN2 = { portrait: [1080, 1920], landscape: [1920, 1080], qhd: [2560, 1440] };
+const SCREEN2_FORMS = ['off', 'portrait', 'landscape', 'qhd'];
+const SCREEN2_SIDES = ['right', 'left'];
+const OUT_GAP = 48;
+const SCREEN2_DESC = { portrait: 'Moniteur portrait', landscape: 'Moniteur paysage', qhd: 'Moniteur QHD' };
+// the second output's rectangle beside a main one, or null when it is off
+function secondRect(form, side, main = { x: 0, y: 0, w: 1920, h: 1080 }) {
+  const d = SCREEN2[form];
+  if (!d) return null;
+  const [w, h] = d;
+  return { x: side === 'left' ? main.x - w - OUT_GAP : main.x + main.w + OUT_GAP, y: main.y + Math.round((main.h - h) / 2), w, h };
+}
+
 // What an entity reserves on its output: { edge, thickness } or null.
 //   bar  — the rail's thickness on the rail's side, when it reserves (always
 //          shown, or barRevealReserves); a hover Bar overlays the windows.
@@ -614,7 +629,7 @@ function resolveFrame(output, entities, border = BORDER_THICKNESS) {
     drawerEdge: edge => edge === output.rail ? opposite(edge) : edge,
   };
 }
-return { createOutput, reservationOf, resolveFrame };
+return { createOutput, SCREEN2, SCREEN2_FORMS, SCREEN2_SIDES, OUT_GAP, SCREEN2_DESC, secondRect, reservationOf, resolveFrame };
 })();
 
 /* ===== tx/tx.js ===== */
@@ -2494,7 +2509,10 @@ const EN = {
   'Afficher les toasts': 'Show toasts',
   'Durée d’un toast': 'Toast duration',
   'Retuilage au lancement': 'Retile on launch',
-  'Une seule sortie au démarrage ; la portrait s’allume ici, avec sa Bar et son Deck.': 'One output at start; the portrait one is switched on here, with its Bar and its Deck.',
+  // 8z: the second screen
+  'Second écran': 'Second screen', 'Côté du second écran': 'Second screen side', 'Portrait': 'Portrait', 'Paysage': 'Landscape', 'QHD': 'QHD',
+  'À droite': 'On the right', 'À gauche': 'On the left', 'Moniteur paysage': 'Landscape monitor', 'Moniteur QHD': 'QHD monitor',
+  'Aucun au démarrage. Portrait 1080×1920, paysage 1920×1080, QHD 2560×1440 : l’écran s’allume avec sa Bar et son Deck ; changer sa forme le redimensionne, sa main et ses fenêtres restent.': 'None at start. Portrait 1080×1920, landscape 1920×1080, QHD 2560×1440: the screen comes on with its Bar and its Deck; changing its form resizes it, its hand and its windows stay.',
   'Place des modules': 'The modules’ place', 'Rétablir la place d’origine': 'Restore the original place',
   'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.': 'A module is carried between the Bar and the Deck; its place is kept. Here, all go back where the seed puts them.',
   'Entre les groupes': 'Between the groups', 'Un espace': 'A space', 'Un sillon': 'A groove',
@@ -2664,8 +2682,9 @@ const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
 
 const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système'], ['notifs', 'Notifications']];
 
-// The outputs the lab knows. Only `main` starts on (Q-05 A): the portrait
-// output is switched on in Réglages › Affichage, as a monitor is plugged in.
+// The outputs the lab knows. Only `main` starts on (Q-05 A): the second
+// output is switched on in Réglages › Affichage, as a monitor is plugged in;
+// its form and side are settings (8z), this rectangle the portrait's at right.
 const OUTPUT_SPECS = {
   main: { id: 'main', desc: 'Moniteur principal', rect: { x: 0, y: 0, w: 1920, h: 1080 }, rail: 'left', ws: 1 },
   side: { id: 'side', desc: 'Moniteur portrait', rect: { x: 1968, y: -420, w: 1080, h: 1920 }, rail: 'right', ws: 2 },
@@ -2679,8 +2698,8 @@ const LOCAL = { side: ['photos'] };
 
 // One output with its Bar, its modules, its Deck, its hand (the common apps
 // given, in their order, then its local ones) and its module cards.
-function seedOutput(d, out, common, labels = {}) {
-  d({ type: 'output.add', output: OUTPUT_SPECS[out] });
+function seedOutput(d, out, common, labels = {}, spec = {}) {
+  d({ type: 'output.add', output: { ...OUTPUT_SPECS[out], ...spec } });
   d({ type: 'entity.add', entity: { id: `bar.${out}`, kind: 'bar', output: out, reserves: true, label: 'Bar' } });
   MODULES.forEach(([m, label], i) => d({ type: 'entity.add', entity: { id: `mod.${out}.${m}`, kind: 'module', output: out, within: `bar.${out}`, module: m, label, order: i,
     ...(m === 'status' ? { state: { wifi: 'gnu6-lab', bt: true, volume: 62, power: 'secteur' } } : m === 'notifs' ? { state: { count: 0, dnd: false } } : {}) } }));
@@ -2701,9 +2720,10 @@ function seedOutput(d, out, common, labels = {}) {
 }
 const dispatcher = store => intent => { const r = store.dispatch(intent); if (!r.ok) throw new Error(r.errors.join('; ')); };
 
-function seed(store, wm, { outputs = ['main'] } = {}) {
+// specs: an output's own rectangle and name (8z: the second screen's form)
+function seed(store, wm, { outputs = ['main'], specs = {} } = {}) {
   const d = dispatcher(store);
-  for (const out of ['main', ...outputs.filter(o => o !== 'main' && OUTPUT_SPECS[o])]) seedOutput(d, out, COMMON);
+  for (const out of ['main', ...outputs.filter(o => o !== 'main' && OUTPUT_SPECS[o])]) seedOutput(d, out, COMMON, {}, specs[out]);
   d({ type: 'entity.add', entity: { id: 'stash.main', kind: 'stash', output: 'main', within: 'deck.main', order: 100, label: 'Cache', state: { count: 0 } } });
   for (const app of ['files', 'terminal', 'code']) openWindow(wm, app);
   for (const app of ['chat', 'music']) openWindow(wm, app, { ws: 2 });
@@ -2712,11 +2732,11 @@ function seed(store, wm, { outputs = ['main'] } = {}) {
 
 // An output switched on later: its common hand is main's, in main's order
 // (armed cards included), so the one common hand holds (J10).
-function addOutput(store, out) {
+function addOutput(store, out, spec = {}) {
   if (!OUTPUT_SPECS[out] || store.scene.outputs[out]) return false;
   const mine = Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.output === 'main' && e.scope === 'common')
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  seedOutput(dispatcher(store), out, mine.map(e => e.app), Object.fromEntries(mine.map(e => [e.app, e.label])));
+  seedOutput(dispatcher(store), out, mine.map(e => e.app), Object.fromEntries(mine.map(e => [e.app, e.label])), spec);
   return true;
 }
 return { APPS, CATEGORIES, APP_META, catalogApps, appIcon, isJoker, MACRO_ICONS, macroIcon, MODULE_ICONS, MODULE_FACES, appColor, appName, OUTPUT_SPECS, seed, addOutput };
@@ -2842,9 +2862,11 @@ __m['lab/presets.js'] = (() => {
 // notification rules, hidden apps, the shortcut table, the outputs).
 // Pure: the caller owns prefs, the wm and the scene.
 const { BUBBLE_FORMS, POINTER_GAP } = __m['render/dictation.js'];
+const { SCREEN2_FORMS, SCREEN2_SIDES } = __m['topology/outputs.js'];
 
 // what a preset or a reset never touches
-const KEPT_PREFS = ['lang', 'dnd', 'notifRules', 'hiddenApps', 'reducedMotion'];
+// (8z: the second screen is the outputs, a monitor plugged in, so it stays)
+const KEPT_PREFS = ['lang', 'dnd', 'notifRules', 'hiddenApps', 'reducedMotion', 'screen2', 'screen2Side'];
 const REDUCED_MOTION = ['system', 'always'];
 
 const PRESETS = [
@@ -2861,7 +2883,7 @@ const PRESETS = [
 ];
 
 // the values a setting may take (8v, V8): a stored value outside them is dropped
-const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS };
+const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES };
 const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP };
 
 const clone = v => JSON.parse(JSON.stringify(v));
@@ -4694,7 +4716,11 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
     const k = Math.min(360 / (x1 - x0), 170 / (y1 - y0));
     body = `<div class="monmap" role="img" aria-label="Disposition des sorties : ${outs.map(o => `${o.desc} ${o.rect.w}×${o.rect.h}`).join(', ')}" style="width:${(x1 - x0) * k}px;height:${(y1 - y0) * k}px">${outs.map(o =>
       `<div class="mon${o.id === output ? ' on' : ''}" style="left:${(o.rect.x - x0) * k}px;top:${(o.rect.y - y0) * k}px;width:${o.rect.w * k}px;height:${o.rect.h * k}px"><b>${o.desc}</b><small>${o.rect.w}×${o.rect.h} · espace ${o.ws.active}</small></div>`).join('')}</div>`
-      + row('Moniteur portrait', sw('side', !!scene.outputs.side, 'outputs', output === 'side'), 'Une seule sortie au démarrage ; la portrait s’allume ici, avec sa Bar et son Deck.')
+      // 8z, the v2's: the second screen's form, none by default (Q-05 A), and
+      // its side when there is one (Q-23: a form changed resizes it in place)
+      + row('Second écran', seg('screen2', prefs.screen2, [['off', 'Aucun'], ['portrait', 'Portrait'], ['landscape', 'Paysage'], ['qhd', 'QHD']]))
+      + `<p class="note">Aucun au démarrage. Portrait 1080×1920, paysage 1920×1080, QHD 2560×1440 : l’écran s’allume avec sa Bar et son Deck ; changer sa forme le redimensionne, sa main et ses fenêtres restent.</p>`
+      + (prefs.screen2 !== 'off' ? row('Côté du second écran', seg('screen2Side', prefs.screen2Side, [['right', 'À droite'], ['left', 'À gauche']])) : '')
       + building(page);
   } else if (page === 'audio') {
     body = row('Volume', rng('status.volume', st.volume, 0, 100, 1, ' %', 'state')) + row('Muet', sw('status.muted', st.muted, 'state')) + building(page);
@@ -5984,6 +6010,7 @@ const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
 const { withMode, fieldIntent } = __m['appstack/search.js'];
 const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
+const { secondRect, SCREEN2_DESC } = __m['topology/outputs.js'];
 const { cardDims } = __m['render/deck-layout.js'];
 const { dictFace, activation, nextState, scriptText } = __m['render/dictation.js'];
 const { stashPiles, pileId, pileFor, STASH_CAP } = __m['scene/stash.js'];
@@ -5999,14 +6026,16 @@ applyTokens(document.documentElement);
 
 const store = createStore();
 const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
-// the outputs switched on (Q-05 A: main only by default), remembered
-const OUT_KEY = 'decklabv3.outputs';
-const SAVED_SIDE = (() => { try { return localStorage.getItem(OUT_KEY) === 'main,side'; } catch (e) { return false; } })();
-seed(store, wm, { outputs: SAVED_SIDE ? ['main', 'side'] : ['main'] });
 // the lab's settings are remembered (8s H5, the v2's): the prefs and the
 // side of each output's Bar; a stored value that does not check is dropped
 const PREFS_KEY = 'decklabv3.prefs';
 const SAVED_PREFS = (() => { try { const v = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
+// the second screen (Q-05 A: none by default; 8z: its form and side are
+// prefs); a lab that remembered the portrait switched on by the old key keeps it
+const SCREEN0 = { screen2: 'off', screen2Side: 'right', ...cleanPrefs(SAVED_PREFS.prefs, { screen2: 'off', screen2Side: 'right' }) };
+try { if (!SAVED_PREFS.prefs?.screen2 && localStorage.getItem('decklabv3.outputs') === 'main,side') SCREEN0.screen2 = 'portrait'; } catch (e) {}
+const screenSpec = (form, side) => ({ rect: secondRect(form, side, OUTPUT_SPECS.main.rect), desc: SCREEN2_DESC[form] });
+seed(store, wm, SCREEN0.screen2 === 'off' ? { outputs: ['main'] } : { outputs: ['main', 'side'], specs: { side: screenSpec(SCREEN0.screen2, SCREEN0.screen2Side) } });
 const railsKept = cleanRails(SAVED_PREFS.rails, Object.keys(OUTPUT_SPECS));
 const keepRail = id => { const r = railsKept[id]; if (r && store.scene.outputs[id] && store.scene.outputs[id].rail !== r) store.dispatch({ type: 'output.set', id, patch: { rail: r } }); };
 for (const id of Object.keys(store.scene.outputs)) keepRail(id);
@@ -6092,11 +6121,14 @@ const prefs = {
   // 8x, the shell's (DICTATION-UX-02): the bubble's form, the companion's
   // distance from the pointer; the lab's own: a simulated publisher is there
   dictBubble: 'companion', dictGap: 20, dictPublisher: true,
+  // 8z, the v2's: the second screen, none (Q-05 A) or a monitor's form, and
+  // its side of the main one; a preset keeps them (the outputs, Q-17)
+  screen2: SCREEN0.screen2, screen2Side: SCREEN0.screen2Side,
   // 8s: the lab's reduced motion, the system's or always (v2's toggle)
   reducedMotion: 'system',
   lang: SAVED_LANG,
 };
-const PREF0 = JSON.parse(JSON.stringify(prefs));
+const PREF0 = { ...JSON.parse(JSON.stringify(prefs)), screen2: 'off', screen2Side: 'right' };
 let checksHTML = '';
 Object.assign(prefs, cleanPrefs(SAVED_PREFS.prefs, PREF0));
 function savePrefs() {
@@ -6196,8 +6228,11 @@ const viewOf = out => views.find(v => v.id === out);
 // workspace's windows stay in the wm, reachable from the other output.
 function setOutput(id, on) {
   if (id === 'main' || !!store.scene.outputs[id] === !!on || gesture()) return false;
+  // the pref is the one truth of the second screen (8z): on is its form, or
+  // the portrait when it said none; off is none
+  prefs.screen2 = on ? (prefs.screen2 === 'off' ? 'portrait' : prefs.screen2) : 'off';
   if (on) {
-    if (!addOutput(store, id)) return false;
+    if (!addOutput(store, id, screenSpec(prefs.screen2, prefs.screen2Side))) return false;
     keepRail(id);
     placeModules(id);
     const v = makeView(id); views.push(v); wireView(v);
@@ -6210,10 +6245,27 @@ function setOutput(id, on) {
     if (kbOut === id) kbOut = 'main';
     if (lost) focusEntity(moduleEntity(store.scene, 'main', 'session')?.id);
   }
-  try { localStorage.setItem(OUT_KEY, Object.keys(store.scene.outputs).join(',')); } catch (e) {}
+  try { localStorage.removeItem('decklabv3.outputs'); } catch (e) {}
+  savePrefs();
   fit(); afterTopology(); syncNotifs(); repaintPanels(); readout();
   // an output switched on has its clock measured now, not at the next tick
   if (on) clock();
+  return true;
+}
+// the second screen's form or side changed (8z, Q-23): none switches it off;
+// a form switches it on, or resizes it in place (one output.set): its Bar,
+// its Deck, its hand and its windows stay and reflow, as a mode change does
+function setScreen2(form, side) {
+  if (gesture()) return false;
+  const on = form !== 'off', o = store.scene.outputs.side;
+  prefs.screen2Side = side;
+  if (!on) return o ? setOutput('side', false) : (prefs.screen2 = 'off', savePrefs(), repaintPanels(), true);
+  prefs.screen2 = form;
+  if (!o) return setOutput('side', true);
+  const spec = screenSpec(form, side);
+  if (JSON.stringify(spec.rect) !== JSON.stringify(o.rect) || spec.desc !== o.desc) apply([{ type: 'output.set', id: 'side', patch: spec }]);
+  savePrefs();
+  fit(); afterTopology(); repaintPanels(); readout();
   return true;
 }
 
@@ -7514,6 +7566,7 @@ function panelAct(n) {
 function setting(p, ds, val, repaint = true) {
   if (ds.pref === 'lang') { applyLang(val); return; }
   if (ds.outputs) { setOutput(ds.outputs, val === true || val === 'true'); return; }
+  if (ds.pref === 'screen2' || ds.pref === 'screen2Side') { setScreen2(ds.pref === 'screen2' ? val : prefs.screen2, ds.pref === 'screen2Side' ? val : prefs.screen2Side); return; }
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
   // an app shown in the AppStack or hidden from it (N11)
   if (ds.hide) { const app = ds.hide.slice(3), on = val === true || val === 'true'; setPref('hiddenApps', on ? prefs.hiddenApps.filter(x => x !== app) : [...new Set([...prefs.hiddenApps, app])]); return; }
@@ -8120,7 +8173,7 @@ window.decklab = {
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
   focusBy: () => focusBy,
   closeWindow: id => { closeWindow(wm, id); syncStash(); saveLayout(); },
-  setOutput,
+  setOutput, setScreen2,
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
   openSheet, act, prefs, setPref, ctlReset, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,

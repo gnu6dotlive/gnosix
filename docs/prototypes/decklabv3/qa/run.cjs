@@ -1131,19 +1131,20 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(350);
     await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.display"]').click());
     await page.waitForTimeout(150);
-    const sw = () => ev(() => document.querySelector('[data-entity="panel.main.settings.side"]')?.getAttribute('aria-checked'));
-    check('Réglages › Affichage has a switch for the portrait monitor, on', (await sw()) === 'true');
-    await ev(() => document.querySelector('[data-entity="panel.main.settings.side"]').click());
+    // (8z: the switch became the v2's « Second écran », none or a form)
+    const sw = () => ev(() => document.querySelector('[data-pref="screen2"][aria-checked="true"]')?.dataset.value);
+    check('Réglages › Affichage says the second screen: portrait', (await sw()) === 'portrait');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.screen2.off"]').click());
     await page.waitForTimeout(500);
-    const off = await ev(() => ({ outs: Object.keys(decklab.scene().outputs).join(), views: document.querySelectorAll('.out').length, side: Object.values(decklab.scene().entities).filter(e => e.output === 'side').length, kb: decklab.keyboard().output, mons: document.querySelectorAll('.panel .monmap .mon').length, ws2: Object.values(decklab.wm.windows).filter(w => w.ws === 2).length, saved: localStorage.getItem('decklabv3.outputs') }));
-    check('switched off: the output, its view and its entities go; its windows stay on their workspace', off.outs === 'main' && off.views === 1 && off.side === 0 && off.kb === 'main' && off.mons === 1 && off.ws2 > 0 && off.saved === 'main', JSON.stringify(off));
+    const off = await ev(() => ({ outs: Object.keys(decklab.scene().outputs).join(), views: document.querySelectorAll('.out').length, side: Object.values(decklab.scene().entities).filter(e => e.output === 'side').length, kb: decklab.keyboard().output, mons: document.querySelectorAll('.panel .monmap .mon').length, ws2: Object.values(decklab.wm.windows).filter(w => w.ws === 2).length, saved: JSON.parse(localStorage.getItem('decklabv3.prefs')).prefs.screen2 }));
+    check('switched off: the output, its view and its entities go; its windows stay on their workspace', off.outs === 'main' && off.views === 1 && off.side === 0 && off.kb === 'main' && off.mons === 1 && off.ws2 > 0 && off.saved === 'off', JSON.stringify(off));
     await live('une sortie');
     await shot('90-one-output');
-    check('the switch says off; the focus stays in the Réglages', (await sw()) === 'false' && /^panel\.main\.settings\./.test(await focused()), String(await focused()));
-    await ev(() => document.querySelector('[data-entity="panel.main.settings.side"]').click());
+    check('the seg says none, the side is not asked; the focus stays in the Réglages', (await sw()) === 'off' && await ev(() => !document.querySelector('[data-pref="screen2Side"]')) && /^panel\.main\.settings\./.test(await focused()), String(await focused()));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.screen2.portrait"]').click());
     await page.waitForTimeout(600);
-    const on = await ev(() => { const hand = o => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === o && e.scope === 'common').sort((a, b) => a.order - b.order).map(e => e.app).join(); return { outs: Object.keys(decklab.scene().outputs).join(), views: document.querySelectorAll('.out').length, same: hand('main') === hand('side'), saved: localStorage.getItem('decklabv3.outputs') }; });
-    check('switched on again: the portrait output comes back with main\'s common hand', on.outs === 'main,side' && on.views === 2 && on.same && on.saved === 'main,side', JSON.stringify(on));
+    const on = await ev(() => { const hand = o => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === o && e.scope === 'common').sort((a, b) => a.order - b.order).map(e => e.app).join(); return { outs: Object.keys(decklab.scene().outputs).join(), views: document.querySelectorAll('.out').length, same: hand('main') === hand('side'), saved: JSON.parse(localStorage.getItem('decklabv3.prefs')).prefs.screen2 }; });
+    check('switched on again: the portrait output comes back with main\'s common hand', on.outs === 'main,side' && on.views === 2 && on.same && on.saved === 'portrait', JSON.stringify(on));
     await live('deux sorties de nouveau');
     await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
     await page.waitForTimeout(200);
@@ -2226,6 +2227,78 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
     check('8y: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await cfg('followMouse')) === 1 && (await cfg('dimInactive')) === false);
+  }
+  // ---- tranche 8z: the second screen's form and side (the v2's, Z1–Z8; Q-23) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    const side = () => ev(() => { const o = decklab.scene().outputs.side; const v = decklab.views.find(x => x.id === 'side'); return o ? { rect: o.rect, desc: o.desc, rail: o.rail, w: v && parseFloat(v.root.style.width), h: v && parseFloat(v.root.style.height), label: v?.root.getAttribute('aria-label') } : null; });
+    const ents = () => ev(() => Object.keys(decklab.scene().entities).filter(k => decklab.scene().entities[k].output === 'side').sort().join());
+    const text = () => ev(() => document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent);
+    const pick = async (k, v) => { await ev(e => document.querySelector(`[data-entity="panel.main.settings.${e}"]`).click(), `${k}.${v}`); await page.waitForTimeout(400); };
+    const clean = async () => (await ev(() => decklab.checks().filter(c => c.errors.length).map(c => c.name + ': ' + c.errors[0])));
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.display"]').click()); await page.waitForTimeout(250);
+    // Z2: the v2's two segs, in their order; the side only with a screen
+    const segs = await ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage'); return { forms: [...p.querySelectorAll('[data-pref=screen2]')].map(n => n.dataset.value + ':' + n.getAttribute('aria-checked')).join(), sides: [...p.querySelectorAll('[data-pref=screen2Side]')].map(n => n.dataset.value + ':' + n.getAttribute('aria-checked')).join(), sw: !!p.querySelector('[data-outputs]') }; });
+    check('8z Z2: « Second écran »: aucun, portrait, paysage, QHD (portrait here); « Côté »: right, left; no switch left', segs.forms === 'off:false,portrait:true,landscape:false,qhd:false' && segs.sides === 'right:true,left:false' && !segs.sw, JSON.stringify(segs));
+    // Z3: a form changed resizes the screen in place: the same entities, the same view, no output removed
+    const e0 = await ents(), v0 = await ev(() => { const v = decklab.views.find(x => x.id === 'side'); v.root.dataset.z = 'kept'; return v.root.dataset.z; });
+    const ws0 = await ev(() => decklab.scene().outputs.side.ws.active);
+    await pick('screen2', 'landscape');
+    let S = await side();
+    check('8z Z3: « Paysage »: the screen is 1920×1080, right of main, 48 px apart, centres level', JSON.stringify(S.rect) === JSON.stringify({ x: 1968, y: 0, w: 1920, h: 1080 }) && S.w === 1920 && S.h === 1080 && S.desc === 'Moniteur paysage' && S.label === 'Moniteur paysage', JSON.stringify(S));
+    check('8z Z3 (Q-23): resized in place: its Bar, Deck, hand and modules stay; the same view; its workspace kept', (await ents()) === e0 && v0 === 'kept' && await ev(() => decklab.views.find(x => x.id === 'side').root.dataset.z === 'kept') && (await ev(() => decklab.scene().outputs.side.ws.active)) === ws0);
+    check('8z Z3: its windows reflow inside it', await ev(() => { const v = decklab.views.find(x => x.id === 'side'), r = v.root.getBoundingClientRect(); return [...v.root.querySelectorAll('.win')].every(n => { const b = n.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1 && b.top >= r.top - 1 && b.bottom <= r.bottom + 1; }); }));
+    check('8z Z3: every check green after the resize', (await clean()).length === 0, (await clean()).join(' | '));
+    check('8z Z7: the map in Affichage draws it', /Moniteur paysage1920×1080/.test(await text()));
+    await shot('8z-landscape');
+    // Z4: the side: left of main, the Bar where it was
+    await pick('screen2Side', 'left');
+    S = await side();
+    check('8z Z4: « À gauche »: the screen left of main, 48 px apart; its Bar keeps its side', S.rect.x === -1968 && S.rect.y === 0 && S.rail === 'right' && (await ents()) === e0, JSON.stringify(S));
+    check('8z Z4: on the stage it is drawn left of main', await ev(() => { const a = decklab.views.find(x => x.id === 'side').root.getBoundingClientRect(), b = decklab.views.find(x => x.id === 'main').root.getBoundingClientRect(); return a.right < b.left; }));
+    await pick('screen2', 'qhd');
+    S = await side();
+    check('8z Z3: « QHD »: 2560×1440, left, centres level; checks green', JSON.stringify(S.rect) === JSON.stringify({ x: -2608, y: -180, w: 2560, h: 1440 }) && (await clean()).length === 0, JSON.stringify(S) + (await clean()).join());
+    await shot('8z-qhd-left');
+    // Z5: kept by a new page of the lab, in its form and side
+    const storage = await ev(() => JSON.stringify({ ...localStorage }));
+    const ctx5 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    await ctx5.addInitScript(s => { const o = JSON.parse(s); for (const k in o) localStorage.setItem(k, o[k]); }, storage);
+    const p5 = await ctx5.newPage(); await p5.goto(page.url()); await p5.waitForTimeout(700);
+    const back = await p5.evaluate(() => ({ rect: decklab.scene().outputs.side?.rect, views: document.querySelectorAll('.out').length, ok: decklab.checks().every(c => !c.errors.length) }));
+    await ctx5.close();
+    check('8z Z5: a new page finds the QHD screen on the left', JSON.stringify(back.rect) === JSON.stringify({ x: -2608, y: -180, w: 2560, h: 1440 }) && back.views === 2 && back.ok, JSON.stringify(back));
+    // Z5: the old key still says the portrait (a lab that remembered it keeps it); a bad stored form is dropped
+    const ctx6 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    await ctx6.addInitScript(() => { localStorage.setItem('decklabv3.outputs', 'main,side'); localStorage.setItem('decklabv3.prefs', JSON.stringify({ prefs: { screen2Side: 'up' } })); });
+    const p6 = await ctx6.newPage(); await p6.goto(page.url()); await p6.waitForTimeout(700);
+    const old = await p6.evaluate(() => ({ rect: decklab.scene().outputs.side?.rect, f: decklab.prefs.screen2, sd: decklab.prefs.screen2Side }));
+    await ctx6.close();
+    check('8z Z5: the old « main,side » key means the portrait at right; a bad side is dropped', JSON.stringify(old.rect) === JSON.stringify({ x: 1968, y: -420, w: 1080, h: 1920 }) && old.f === 'portrait' && old.sd === 'right', JSON.stringify(old));
+    // Z6: a preset keeps the second screen (the outputs, Q-17)
+    await ev(() => decklab.applyPreset('topbar')); await page.waitForTimeout(400);
+    S = await side();
+    check('8z Z6: a preset keeps the second screen, its form and side', S && S.rect.w === 2560 && S.rect.x < 0 && await ev(() => decklab.prefs.screen2 === 'qhd' && decklab.prefs.screen2Side === 'left'));
+    await ev(() => decklab.applyPreset('gnosix')); await page.waitForTimeout(400);
+    // Z8: English
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.display"]').click()); await page.waitForTimeout(250);
+    const en = await text();
+    check('8z Z8: English', /Second screen/.test(en) && /Landscape/.test(en) && /Second screen side/.test(en) && /On the left/.test(en) && /QHD monitor2560×1440/.test(en) && /changing its form resizes it/.test(en), en.slice(0, 300));
+    await shot('8z-en');
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    // back: none, then the portrait at right (an output switched on again, 8k)
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.display"]').click()); await page.waitForTimeout(250);
+    await pick('screen2', 'off');
+    check('8z Z2: « Aucun » switches it off and hides the side', (await side()) === null && await ev(() => !document.querySelector('[data-pref=screen2Side]')));
+    await ev(() => decklab.setScreen2('portrait', 'right')); await page.waitForTimeout(500);
+    S = await side();
+    check('8z: back to the portrait at right', JSON.stringify(S.rect) === JSON.stringify({ x: 1968, y: -420, w: 1080, h: 1920 }) && S.desc === 'Moniteur portrait');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
+    check('8z: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await clean()).length === 0);
   }
   // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----
   {

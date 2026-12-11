@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PRESETS, KEPT_PREFS, presetState, matchPreset, tunables, cleanPrefs, cleanRails, CHOICES, RANGES } from '../src/lab/presets.js';
 
 const D = {
-  prefs: { barReveal: 'hover', barPanelOpen: 'hover', stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, dictBubble: 'companion', dictGap: 20, dictPublisher: true, hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
+  prefs: { barReveal: 'hover', barPanelOpen: 'hover', stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, dictBubble: 'companion', dictGap: 20, dictPublisher: true, screen2: 'off', screen2Side: 'right', hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
   wm: { layout: 'dwindle', gapsIn: 6, orientation: 'left' },
   rails: { main: 'left', side: 'right' },
 };
@@ -11,7 +11,8 @@ const cur = s => ({ prefs: s.prefs, wm: s.wm, rails: s.rails });
 
 test('8s H3: the presets of Q-17, the v2\'s first (Gnosix, Master, Bar en haut), then the v3\'s', () => {
   assert.deepEqual(PRESETS.map(p => p.id), ['gnosix', 'master', 'topbar', 'barAlways', 'stashPerApp', 'clickPanels', 'tiles', 'fan', 'tarot']);
-  assert.deepEqual(KEPT_PREFS, ['lang', 'dnd', 'notifRules', 'hiddenApps', 'reducedMotion']);
+  // (8z: the second screen is the outputs, which a preset keeps)
+  assert.deepEqual(KEPT_PREFS, ['lang', 'dnd', 'notifRules', 'hiddenApps', 'reducedMotion', 'screen2', 'screen2Side']);
 });
 
 test('8s H3: a preset is the defaults plus its values; it never carries a kept pref', () => {
@@ -65,4 +66,10 @@ test('8v V8: a stored card setting outside its values is dropped', () => {
 test('8x X10: the bubble\'s form and distance are kept; an unknown form or a distance out of range is dropped', () => {
   assert.deepEqual(cleanPrefs({ dictBubble: 'balloon', dictGap: 4, dictPublisher: 'yes' }, D.prefs), {});
   assert.deepEqual(cleanPrefs({ dictBubble: 'corner', dictGap: 32, dictPublisher: false }, D.prefs), { dictBubble: 'corner', dictGap: 32, dictPublisher: false });
+});
+
+test('8z Z5: the second screen\'s form and side are kept when they check; a preset never carries them', () => {
+  assert.deepEqual(cleanPrefs({ screen2: 'qhd', screen2Side: 'left' }, D.prefs), { screen2: 'qhd', screen2Side: 'left' });
+  assert.deepEqual(cleanPrefs({ screen2: 'ultrawide', screen2Side: 'up' }, D.prefs), {});
+  for (const p of PRESETS) assert.ok(!('screen2' in presetState(p.id, D).prefs) && !('screen2Side' in presetState(p.id, D).prefs), p.id);
 });

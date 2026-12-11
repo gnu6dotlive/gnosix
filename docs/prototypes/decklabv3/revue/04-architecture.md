@@ -571,6 +571,16 @@ Ferme `DL-009` (#53), `DL-016` (#60), `DL-017` (#61) et `DL-018` (#62). La déci
 - **Les attentes vraies.** Deux entrées `WAITS` (Langue, Comportement) n'étaient jamais affichées ; elles le sont, et un test node lie chaque entrée à sa page. Le repli « Contrôles sans table », jamais atteint dans le labo, cachait en test une page sans contrôle reconnu (« Attend : undefined ») ; il est retiré et le test reconnaît les contrôles de la table.
 - **La baseline ARIA.** Un labo neuf, dans son propre contexte : l'arbre de rôles et de noms de cinq surfaces, comparé ligne à ligne à `qa/aria/*.yml`. La baseline a été relue avant d'entrer dans le dépôt. Elle a montré que le nom d'un préréglage collait son nom et son indice (« Gnosix les défauts ») : le nom est maintenant « Gnosix », l'indice sa description (la baseline suit). Les pages du labo gardent « labo » dans leur nom (« Fenêtres labo ») : le badge porte une information réelle.
 
+## Tranche 8z : le second écran
+
+Lève le dernier ◐ de « Deux sorties » dans `parite-v2.md`. La référence est la v2 ; les décisions sont `Q-05` A (une sortie par défaut), `Q-17` (un préréglage garde les sorties) et `Q-23` (le redimensionnement sur place). La parité est dans `ROADMAP.md` (Z1–Z8).
+
+- **Un réglage, une vérité.** L'interrupteur devient les deux segments de la v2, « Second écran » et son côté. La forme et le côté sont des préférences gardées ; la clé `decklabv3.outputs` n'est plus écrite, seulement relue une fois (« main,side » vaut le portrait à droite). `decklab.setOutput` passe par la même préférence.
+- **La géométrie est pure.** `secondRect` (topologie) donne le rectangle de chaque forme et de chaque côté : 48 px, centres à niveau, comme la v2 ; le portrait à droite est le rectangle de la graine.
+- **Sur place (`Q-23`).** Une forme changée est un `output.set` : une transaction topologie. La vue relit la taille de sa sortie à chaque révision, la scène se remet à l'échelle, et la Bar, le Deck, la main, les modules et l'espace restent. La v2 retirait la sortie et la refaisait ; la v3 ne casse pas ce qui n'a pas à l'être.
+- **Une ligne fausse trouvée en chemin.** `CAP-27` disait encore que la v3 démarrait avec deux sorties ; c'est faux depuis 8k.
+- **Non porté.** Le côté de la Bar ne suit pas celui de l'écran (comme dans la v2).
+
 ## Tranche 8y : « Master » entier
 
 Lève la limite écrite en 8s. La référence est la v2 ; les décisions sont `Q-17` (les préréglages) et `Q-22` (`follow_mouse` commande le curseur). La parité est dans `ROADMAP.md` (Y1–Y8).

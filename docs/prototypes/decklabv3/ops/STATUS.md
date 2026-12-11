@@ -1,6 +1,6 @@
 # decklabv3 — STATUS
 
-**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8y (« Master » entier), sur la forge ; `main` contient jusqu'à 8w (MR !4) ; MR !5 (8x) ouverte. **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8z (le second écran) ; `main` contient jusqu'à 8y (MR !5). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
 **Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
 **Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
 
@@ -8,15 +8,15 @@
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
-| Construction | page de **506 KiB**, **33 modules**, **69 icônes** | `python3 build.py` |
-| Tests node | **200 / 200**, dans 25 fichiers | `node --test tests/` |
+| Construction | page de **509 KiB**, **33 modules**, **69 icônes** | `python3 build.py` |
+| Tests node | **203 / 203**, dans 25 fichiers | `node --test tests/` |
 | Chaîne locale | `tools/ci.sh` : build, node, QA × 3, `check_ops.py`, code de sortie 0 | `tools/ci.sh` |
-| QA navigateur, graine 2026 | **1601 / 1601** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
-| QA navigateur, graines 7 et 99 | **1601 / 1601** (le même total) | idem |
+| QA navigateur, graine 2026 | **1617 / 1617** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graines 7 et 99 | **1617 / 1617** (le même total) | idem |
 
 Le total de la QA est le même sur les trois graines depuis 8t (`DL-016` : les lignes de
-`decklab.checks()` sont fixes). Les chiffres ci-dessus sont ceux du 2026-12-10, après la rubrique
-« Master » entier (8y) ; ils sont à refaire à chaque tranche.
+`decklab.checks()` sont fixes). Les chiffres ci-dessus sont ceux du 2026-12-11, après le second
+écran (8z) ; ils sont à refaire à chaque tranche.
 
 ## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
 
@@ -24,6 +24,7 @@ Le total de la QA est le même sur les trois graines depuis 8t (`DL-016` : les l
   de survol est une motion, sans révision de topologie (`CAP-01`, `CAP-02`).
 - **Le Deck** : main commune et cartes locales, traversées de cartes et de fenêtres, cache, fiche,
   J10 (`CAP-03`, `CAP-05`, `CAP-06`, `CAP-07`) ; « Fermer les surfaces quand une carte est saisie » en réglage, activé par défaut (8w, `Q-02`) ; les formes de la v2 (tuile, carte, tarot), la face, la taille, une rangée par défaut et l'éventail en réglage (8v, `Q-20`).
+- **Le second écran (8z)** : aucun (le défaut, `Q-05` A), portrait, paysage ou QHD, à droite ou à gauche, comme dans la v2 ; une forme changée le redimensionne sur place, sa main et ses fenêtres restent (`Q-23`, `CAP-21`).
 - **« Master » entier (8y)** : `follow_mouse` (0–3) et le voile des fenêtres inactives, options du wm ; hors de 1, le curseur ne donne le clavier à rien (`Q-22`).
 - **La dictée (8x)** : la carte du micro, la première des modules comme dans le shell ; les états du shell sur un éditeur simulé ; la bulle du shell (compagnon, carte, coin), qui grandit sans fondu et sort du Deck sur la carte (`Q-21`, `CAP-28`).
 - **Les modules (8j)** : déplacement et réordonnancement Deck↔Bar ; place gardée par sortie et restaurable depuis Réglages › Deck (`CAP-10`).

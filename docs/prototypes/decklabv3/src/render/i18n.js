@@ -191,7 +191,10 @@ const EN = {
   'Afficher les toasts': 'Show toasts',
   'Durée d’un toast': 'Toast duration',
   'Retuilage au lancement': 'Retile on launch',
-  'Une seule sortie au démarrage ; la portrait s’allume ici, avec sa Bar et son Deck.': 'One output at start; the portrait one is switched on here, with its Bar and its Deck.',
+  // 8z: the second screen
+  'Second écran': 'Second screen', 'Côté du second écran': 'Second screen side', 'Portrait': 'Portrait', 'Paysage': 'Landscape', 'QHD': 'QHD',
+  'À droite': 'On the right', 'À gauche': 'On the left', 'Moniteur paysage': 'Landscape monitor', 'Moniteur QHD': 'QHD monitor',
+  'Aucun au démarrage. Portrait 1080×1920, paysage 1920×1080, QHD 2560×1440 : l’écran s’allume avec sa Bar et son Deck ; changer sa forme le redimensionne, sa main et ses fenêtres restent.': 'None at start. Portrait 1080×1920, landscape 1920×1080, QHD 2560×1440: the screen comes on with its Bar and its Deck; changing its form resizes it, its hand and its windows stay.',
   'Place des modules': 'The modules’ place', 'Rétablir la place d’origine': 'Restore the original place',
   'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.': 'A module is carried between the Bar and the Deck; its place is kept. Here, all go back where the seed puts them.',
   'Entre les groupes': 'Between the groups', 'Un espace': 'A space', 'Un sillon': 'A groove',

@@ -31,6 +31,7 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **8w** | Focus et fiches : champ rempli, surfaces à la saisie | `Q-02`, `Q-14` | S | les ◐ de `parite-v2.md` (focus au pointeur, fiches) |
 | **8x** | Dictée : la carte du micro et sa bulle | `Q-07`, `Q-21` | M | `WAITS.dictation` ; le ◐ « la carte Dictée » de `parite-v2.md` |
 | **8y** | « Master » entier : `follow_mouse`, fenêtres inactives voilées | `Q-17`, `Q-22` | S | la limite de 8s (« Master ») |
+| **8z** | Le second écran : forme et côté | `Q-05`, `Q-23` | S | le ◐ « Deux sorties » de `parite-v2.md` |
 
 ---
 
@@ -660,3 +661,38 @@ curseur donne le clavier selon « Le curseur donne le clavier » (tout, fenêtre
 
 **Taille : S.**
 
+## 8z — Le second écran : forme et côté
+
+**Fait (2026-12-11).** Z1–Z8 tenus (`tools/ci.sh` : node 203/203, QA 1617/1617 sur les trois graines), prouvés par la QA « tranche 8z », la QA « tranche 8k » (passée de l'interrupteur au réglage) et `tests/outputs.test.js`, `tests/presets.test.js`.
+En chemin : `CAP-27` disait encore que la v3 démarrait avec deux sorties ; c'est faux depuis 8k, la ligne est corrigée.
+
+**Objectif.** Lever le ◐ « Deux sorties » de `parite-v2.md` : la v2 choisit la forme du second écran et son
+côté ; la v3 n'a qu'un interrupteur pour la sortie portrait.
+
+**Dépendances.** `Q-05` A (une sortie par défaut), `Q-17` (un préréglage garde les sorties), `Q-23` (décidé le 2026-12-11).
+
+**Les faits (OBSERVÉ 2026-12-11).** La v2 : `screen2` (`off`, `portrait`, `landscape`, `qhd` ; défaut
+`portrait`) et `screen2Side` (`right`, `left`), deux segments de Réglages › Affichage, le côté seulement avec
+un écran (`v2:src/ui/04-panels.js:332-333`, `v2:src/ui/00-core.js:58`) ; les tailles 1080×1920, 1920×1080,
+2560×1440 ; l'écran à 48 px de la principale, centres à niveau (`v2:src/ui/10b-outputs.js:12`, `:136`) ; une
+forme changée retire la sortie et la refait (`v2:src/ui/10b-outputs.js:112`). La v3 : une sortie `main`
+au démarrage (`Q-05` A), un interrupteur « Moniteur portrait » dans Affichage (`v3:src/render/settings.js:111`),
+gardé dans `decklabv3.outputs` ; la sortie portrait à (1968, −420), Bar à droite (`v3:src/render/seed.js:54`).
+
+**Parité à tenir (Z1–Z8).**
+
+| | Invariant | Source |
+|---|---|---|
+| Z1 | Les formes de la v2 : aucun, portrait 1080×1920, paysage 1920×1080, QHD 2560×1440 ; à droite ou à gauche de la principale, à 48 px, centres à niveau. Une fonction pure (`secondRect`), testée. | `v2:src/ui/10b-outputs.js:12`, `:136` |
+| Z2 | Réglages › Affichage : le segment « Second écran » remplace l'interrupteur ; « Côté du second écran » n'apparaît qu'avec un écran. « Aucun » éteint la sortie comme avant (8k). | `v2:src/ui/04-panels.js:332` |
+| Z3 | Une forme changée sur un écran allumé le redimensionne sur place, en un `output.set` (`Q-23`) : sa Bar, son Deck, sa main, ses modules et son espace restent ; ses fenêtres se replacent dans la nouvelle aire ; les vérifications restent vertes. La v2 refaisait la sortie : divergence voulue. | `Q-23` |
+| Z4 | Le côté déplace l'écran, pas sa Bar (le côté de la Bar reste un réglage par sortie). | 8s, `Q-17` |
+| Z5 | Le défaut reste « Aucun » (`Q-05` A) ; la forme et le côté sont des réglages gardés ; une valeur inconnue est jetée ; l'ancienne clé `decklabv3.outputs` à « main,side » se lit comme le portrait à droite. | `Q-05`, 8s H5 |
+| Z6 | Un préréglage, la réinitialisation comprise, garde le second écran (ce sont les sorties, `Q-17`). | `Q-17` |
+| Z7 | La carte des sorties dessine la forme et le nom (« Moniteur paysage », « Moniteur QHD »). | `v3:src/render/settings.js:104` |
+| Z8 | Français et anglais ; la QA prouve chaque forme, les deux côtés, la relecture et le préréglage. | 8s H8 |
+
+**Limites (écrites).** Le côté de la Bar ne suit pas le côté de l'écran (comme dans la v2) ; une seule
+seconde sortie, comme dans la v2.
+
+**Taille : S.**
