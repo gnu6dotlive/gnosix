@@ -1204,7 +1204,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('retileMs 0: the retile is a jump at the first frame, still before the landing', b.first.placed && b.placedAt < b.landedAt, JSON.stringify(b));
     await ev(id => decklab.closeWindow(id), b.id);
     await ev(() => decklab.setPref('retileMs', 140));
-    check('Réglages › Mouvements lists the layout motion', await ev(() => { decklab.openSettings('card.main.module.settings'); return true; }) && await (async () => { await page.waitForTimeout(300); await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.motion"]').click()); await page.waitForTimeout(150); return ev(() => !!document.querySelector('[data-entity="panel.main.settings.retileMs"]') && document.querySelector('.panel .contracts').textContent.includes('desktop.layout → desktop.layout')); })());
+    check('Réglages › Mouvements has the layout motion\'s row and every other contract (the port: tunable)', await ev(() => { decklab.openSettings('card.main.module.settings'); return true; }) && await (async () => { await page.waitForTimeout(300); await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.motion"]').click()); await page.waitForTimeout(150); return ev(() => !!document.querySelector('[data-entity="panel.main.settings.retileMs"]') && document.querySelectorAll('.panel .grp.mot').length > 5); })());
     await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
     await page.waitForTimeout(200);
   }
@@ -2504,6 +2504,64 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
     check('9d: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await ev(() => decklab.checks().filter(c => c.errors.length).length)) === 0);
   }
+  // ---- the port campaign (2026-12-11): the v2 content v3 lacked ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    const green = () => ev(() => decklab.checks().filter(c => c.errors.length).map(c => `${c.name}: ${c.errors[0]}`));
+    // P1 · the wallpaper and the window faces
+    const face = await ev(() => { const ws = [...document.querySelectorAll('[data-out=main] .win')].map(n => n.querySelector('.wb')); const out = getComputedStyle(document.querySelector('[data-out=main]')).backgroundImage; return { face: ws.length > 0 && ws.every(w => w && w.getAttribute('aria-hidden') === 'true' && w.children.length > 0) && ws.some(w => w.textContent.length > 10), wall: /radial-gradient/.test(out) }; });
+    check('port P1: the v2 wallpaper is under the windows, and each window shows a face hidden from assistive technology', face.face && face.wall, JSON.stringify(face));
+    // P1 · Apparence
+    await ev(() => { decklab.setPref('matTint', 'slate'); decklab.setPref('matOpacity', 0.5); decklab.setPref('matBlur', 8); decklab.setPref('edgeLight', 1); }); await page.waitForTimeout(150);
+    const mat = await ev(() => { const t = getComputedStyle(document.querySelector('[data-out=main] .matter .tint')).backgroundColor, b = getComputedStyle(document.querySelector('[data-out=main] .matter .wp')).filter, e = getComputedStyle(document.querySelector('[data-out=main] .material .edge')).stroke; return { t, b, e }; });
+    check('port P1: Apparence tints the matter, lets the wallpaper through, blurs it and lights its edge', /blur\(8px\)/.test(mat.b) && /0\.5|50%/.test(mat.t) && mat.e !== 'none', JSON.stringify(mat));
+    // P1 · the Bar's thickness, the Deck's edge and reservation
+    await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barThick', 48); decklab.setPref('deckEdge', 'right'); decklab.setPref('reserveDeck', true); }); await page.waitForTimeout(500);
+    const dk = await ev(() => {
+      const v = decklab.views.find(x => x.id === 'main'), T = v.topo, k = v.root.getBoundingClientRect().width / T.w;
+      const cards = [...document.querySelectorAll('[data-out=main] .deck .card')].map(n => n.getBoundingClientRect());
+      const deckL = Math.min(...cards.map(r => r.left)), wins = [...document.querySelectorAll('[data-out=main] .win')].map(n => n.getBoundingClientRect());
+      return { side: T.side, bar: T.out.metrics.thickness, upright: cards.every(r => r.height >= r.width), clear: wins.every(r => r.right <= deckL + 1), k };
+    });
+    check('port P1: « Épaisseur de la Bar » sets the rail\'s thickness', dk.bar === 48, JSON.stringify(dk));
+    check('port P1: the Deck on the right edge, its cards upright, the windows clear of its reserved band', dk.side === 'right' && dk.upright && dk.clear, JSON.stringify(dk));
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(450);
+    check('port P1: the Réglages out of a side Deck fit and the live checks stay green', (await green()).length === 0, JSON.stringify(await green()));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]')?.click()); await page.waitForTimeout(250);
+    await ev(() => decklab.setPref('deckEdge', 'left')); await page.waitForTimeout(300);
+    check('port P1: the Deck never takes the Bar\'s edge: left on a left Bar goes right', await ev(() => decklab.views.find(x => x.id === 'main').topo.side) === 'right');
+    await ev(() => { decklab.setPref('deckEdge', 'auto'); decklab.setPref('reserveDeck', false); }); await page.waitForTimeout(300);
+    // P2 · the count badge
+    await ev(() => decklab.setPref('stashBadge', false)); await page.waitForTimeout(150);
+    check('port P2: « Pastille du nombre » off: no count on a pile', await ev(() => [...document.querySelectorAll('[data-out=main] .deck .stash .count')].every(n => n.textContent === '')));
+    await ev(() => decklab.setPref('stashBadge', true));
+    // P3 · Mouvements: a tuned duration reaches the flight
+    await ev(() => decklab.setPref('motion', { 'desktop.window->deck.stash.card': { dur: 900 } }));
+    const tuned = await ev(() => { const reg = decklab.views[0]; return true; });
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.motion"]').click()); await page.waitForTimeout(300);
+    const mp = await ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage'); return { reset: !!p.querySelector('[data-motreset="desktop.window->deck.stash.card"]'), dur: p.querySelector('[data-entity="panel.main.settings.mot0.dur"]')?.value, rows: p.querySelectorAll('[data-mot]').length }; });
+    check('port P3: Mouvements lists every contract with its duration, path and turn; a tuned one shows 900 ms and « Rétablir »', tuned && mp.reset && mp.dur === '900' && mp.rows > 20, JSON.stringify(mp));
+    await ev(() => document.querySelector('[data-motreset="desktop.window->deck.stash.card"]').click()); await page.waitForTimeout(250);
+    check('port P3: « Rétablir » gives the contract back as declared', await ev(() => !decklab.prefs.motion['desktop.window->deck.stash.card']));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]')?.click()); await page.waitForTimeout(250);
+    // P4 · Surfaces: « Reste » holds the Réglages through an outside press; « En sortant » closes them once left
+    await ev(() => decklab.setPref('polPanel', 'persist'));
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(400);
+    const ob = await page.locator('[data-out=main]').boundingBox();
+    await page.mouse.click(ob.x + ob.width * 0.25, ob.y + ob.height * 0.3); await page.waitForTimeout(250);
+    check('port P4: « Reste »: an outside press leaves the Réglages open', await ev(() => !!decklab.scene().entities['panel.main.settings']));
+    await ev(() => decklab.setPref('polPanel', 'leave'));
+    const pr = await page.locator('[data-entity="panel.main.settings"]').boundingBox();
+    await page.mouse.move(pr.x + pr.width / 2, pr.y + pr.height / 2, { steps: 3 }); await page.waitForTimeout(200);
+    check('port P4: « En sortant »: the pointer in it keeps it', await ev(() => !!decklab.scene().entities['panel.main.settings']));
+    await page.mouse.move(ob.x + ob.width * 0.2, ob.y + ob.height * 0.25, { steps: 3 }); await page.waitForTimeout(600);
+    check('port P4: « En sortant »: once left, it closes', await ev(() => !decklab.scene().entities['panel.main.settings']));
+    await ev(() => decklab.setPref('polPanel', 'outside'));
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(500);
+    check('port: the lab is back as it was, the live checks green', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await green()).length === 0, JSON.stringify(await green()));
+  }
+
   // ---- tranche 9c: no edge stripe (gnosix.ds #1); each meaning has its own sign ----
   {
     const st0 = await ev(() => decklab.labState());

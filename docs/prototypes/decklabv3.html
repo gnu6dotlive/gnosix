@@ -2452,6 +2452,22 @@ const EN = {
   ' Le bord de la Bar reste le sien : le Deck prend alors le bord opposé.': ' The Bar keeps its own edge: the Deck then takes the opposite one.',
   'Les fenêtres lui laissent sa bande, au lieu de passer dessous.': 'Windows leave it its band instead of passing under it.',
   'le Deck masqué jusqu’au bord, la forme des modules, la pastille et l’étalement de la cache.': 'the Deck hidden until the edge, the module form, the stash badge and spread.',
+  'La vague': 'The wave', 'Portée de la vague': 'Wave reach', ' cartes': ' cards', 'Combien de cartes autour du pointeur grossissent avec lui.': 'How many cards around the pointer grow with it.',
+  'Tempo': 'Tempo', 'La vitesse de la vague et de la sortie de la Bar.': 'The speed of the wave and of the Bar’s reveal.',
+  'Pastille du nombre': 'Count badge', 'Le nombre de fenêtres d’une pile, sur sa carte.': 'A pile’s window count, on its card.',
+  'Appui pour saisir': 'Press to grab', 'Un appui maintenu aussi longtemps soulève la carte.': 'A press held this long lifts the card.',
+  'Tolérance du clic': 'Click tolerance', 'Un pointeur qui bouge moins reste un clic.': 'A pointer that moves less is still a click.',
+  'Sortie du Deck': 'Out of the Deck', 'Une carte qu’on range et qui sort du Deck d’autant est saisie.': 'A card being reordered that leaves the Deck by this much is grabbed.',
+  'Les fenêtres': 'Windows', 'Appui sur une fenêtre': 'Press on a window', 'Un appui maintenu sur la barre de titre prend la fenêtre en carte.': 'A press held on the title bar takes the window as a card.',
+  'l’inclinaison d’une carte portée et le temps de pose sur la cache.': 'the tilt of a carried card and the dwell over the stash.',
+  'partout': 'anywhere', 'tout': 'any', 'Aucune': 'None', 'Retournée': 'Flipped', 'Basculée': 'Tipped', 'Pliée': 'Folded',
+  ' Ce qui est réglé ici se pose sur le contrat déclaré.': ' What is tuned here lies over the declared contract.',
+  'Durée': 'Duration', 'Trajet': 'Path', 'Droit': 'Straight', 'En arc': 'Arc', 'Bascule': 'Turn', 'Rétablir': 'Reset',
+  'Clic extérieur': 'Outside click', 'En sortant': 'On leave', 'Inactive': 'Idle', 'Reste': 'Stays',
+  'Comment chaque surface se ferme. Échap et son propre bouton la ferment toujours ; le clavier dedans la garde ouverte.': 'How each surface closes. Escape and its own button always close it; the keyboard in it keeps it open.',
+  'Fiches': 'Sheets', 'La fiche d’une carte ou d’une pile de la cache.': 'The sheet of a card or of a stash pile.',
+  'Délai d’inactivité': 'Idle delay', 'Pour une surface « Inactive » : le temps sans le pointeur avant qu’elle se ferme.': 'For an “Idle” surface: the time without the pointer before it closes.',
+  'la politique du centre de notifications et des toasts.': 'the policy of the notification centre and of toasts.',
   // what a window shows (sample content)
   'Téléchargements': 'Downloads', 'Vidéos': 'Videos', 'Documents': 'Documents', 'Images': 'Pictures',
   'On regarde le Deck ensemble ?': 'Shall we look at the Deck together?', 'Oui, la main en éventail d’abord.': 'Yes, the fanned hand first.',
@@ -3393,6 +3409,7 @@ __m['lab/presets.js'] = (() => {
 const { BUBBLE_FORMS, POINTER_GAP } = __m['render/dictation.js'];
 const { SCREEN2_FORMS, SCREEN2_SIDES } = __m['topology/outputs.js'];
 const { LAB_MODS } = __m['controls/controls.js'];
+const { PATHS, TURNS } = __m['motion/motion.js'];
 
 // what a preset or a reset never touches
 // (8z: the second screen is the outputs, a monitor plugged in, so it stays)
@@ -3413,9 +3430,10 @@ const PRESETS = [
   { id: 'tarot', name: 'Tarot', hint: 'de grandes cartes en éventail', prefs: { cardForm: 'tarot', cardSize: 44, composition: 'fan', fanArc: 0.5, fanRot: 6, magnify: 1.35 } },
 ];
 
+const POLICIES = ['outside', 'leave', 'idle', 'persist'];
 // the values a setting may take (8v, V8): a stored value outside them is dropped
-const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'] };
-const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72] };
+const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES };
+const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -3457,9 +3475,27 @@ function cleanPrefs(raw, defaults) {
       : d && typeof d === 'object' ? v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(x => typeof x === 'string')
       : typeof v === typeof d && (typeof v !== 'number' || Number.isFinite(v));
     if (k === 'reducedMotion' && !REDUCED_MOTION.includes(v)) continue;
+    if (k === 'motion') { const m = cleanMotion(v); if (m) out.motion = m; continue; }
     if (CHOICES[k] && !CHOICES[k].includes(v)) continue;
     if (RANGES[k] && !(v >= RANGES[k][0] && v <= RANGES[k][1])) continue;
     if (ok) out[k] = clone(v);
+  }
+  return out;
+}
+
+// the operator's tuning of the contracts (Mouvements): per key « from->to »,
+// a duration (60–1200 ms), a path and a turn the motion system knows
+function cleanMotion(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = {};
+  for (const [key, o] of Object.entries(v)) {
+    if (!/^[\w.*]+->[\w.*]+$/.test(key) || !o || typeof o !== 'object') continue;
+    const c = {};
+    if (Number.isFinite(o.dur) && o.dur >= 60 && o.dur <= 1200) c.dur = o.dur;
+    if (PATHS.includes(o.path)) c.path = o.path;
+    if (TURNS.includes(o.turn)) c.turn = o.turn;
+    if (Number.isFinite(o.arc) && Math.abs(o.arc) <= 120) c.arc = o.arc;
+    if (Object.keys(c).length) out[key] = c;
   }
   return out;
 }
@@ -3470,7 +3506,7 @@ function cleanRails(raw, outputs) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   return Object.fromEntries(Object.entries(raw).filter(([o, r]) => outputs.includes(o) && RAILS.includes(r)));
 }
-return { KEPT_PREFS, REDUCED_MOTION, PRESETS, CHOICES, RANGES, tunables, presetState, matchPreset, cleanPrefs, RAILS, cleanRails };
+return { KEPT_PREFS, REDUCED_MOTION, PRESETS, POLICIES, CHOICES, RANGES, tunables, presetState, matchPreset, cleanPrefs, cleanMotion, RAILS, cleanRails };
 })();
 
 /* ===== topology/material.js ===== */
@@ -4336,7 +4372,7 @@ function cardDims(form = 'playing', size = DECK.ta) {
 // their height runs along the side, their width across it.
 function deckOptions(p = {}, vert = false) {
   const [w, h] = cardDims(p.cardForm, p.cardSize ?? DECK.ta), [ta, na] = vert ? [h, w] : [w, h];
-  return { ...DECK, ta, na, magnify: p.magnify ?? DECK.magnify, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
+  return { ...DECK, ta, na, magnify: p.magnify ?? DECK.magnify, reach: p.reach ?? DECK.reach, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
 }
 
 // Each card's target { s, rot (degrees), lift } for a pointer at pointerU along
@@ -4832,8 +4868,8 @@ const WAITS = {
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
   deck: 'le Deck masqué jusqu’au bord, la forme des modules, la pastille et l’étalement de la cache.',
-  surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
-  behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
+  surfaces: 'la politique du centre de notifications et des toasts.',
+  behaviour: 'l’inclinaison d’une carte portée et le temps de pose sur la cache.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
@@ -4893,17 +4929,33 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
       + row('Taille des cartes', rng('cardSize', prefs.cardSize, 36, 72, 1, ' px'))
       + row('Grossissement au survol', rng('magnify', prefs.magnify, 1, 2.2, 0.05, ''))
+
       + `<h3 class="grp">Composition</h3>`
       + row('Composition de la main', seg('composition', prefs.composition, [['row', 'Rangée'], ['fan', 'Éventail']]), 'L’éventail n’incline que la main ; les cartes-modules et la cache restent droites.')
       + row('Arc de l’éventail', rng('fanArc', prefs.fanArc, 0, 1, 0.05, '', 'pref', !fan))
       + row('Rotation maximale', rng('fanRot', prefs.fanRot, 0, 20, 1, '°', 'pref', !fan))
       + row('Élévation au centre', rng('fanLift', prefs.fanLift, 0, 30, 1, ' px', 'pref', !fan))
+      + `<h3 class="grp">La vague</h3>`
+      + row('Portée de la vague', rng('reach', prefs.reach, 1, 5, 0.1, ' cartes'), 'Combien de cartes autour du pointeur grossissent avec lui.')
+      + row('Tempo', rng('tempo', prefs.tempo, 0.4, 2, 0.05, '×'), 'La vitesse de la vague et de la sortie de la Bar.')
       + `<h3 class="grp">Groupes</h3>`
       + row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
       + `<h3 class="grp">Cache</h3>`
       + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app']]), 'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.')
       + row('Piles au plus', rng('stashCap', prefs.stashCap, 2, 8, 1, '', 'pref', prefs.stashForm !== 'perApp'), 'Une pile par app seulement.')
+      + row('Pastille du nombre', sw('stashBadge', prefs.stashBadge), 'Le nombre de fenêtres d’une pile, sur sa carte.')
       + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.')
+      + building(page);
+  } else if (page === 'surfaces') {
+    // the v2's page (v2:src/ui/04-panels.js:380) over Q-02 A: a press
+    // outside closes every surface unless its policy holds it
+    const pols = [['outside', 'Clic extérieur'], ['leave', 'En sortant'], ['idle', 'Inactive'], ['persist', 'Reste']];
+    const any = ['polAppstack', 'polPanel', 'polSheet'].some(k => prefs[k] === 'idle');
+    body = `<p class="note">Comment chaque surface se ferme. Échap et son propre bouton la ferment toujours ; le clavier dedans la garde ouverte.</p>`
+      + row('AppStack', seg('polAppstack', prefs.polAppstack, pols))
+      + row('Réglages', seg('polPanel', prefs.polPanel, pols))
+      + row('Fiches', seg('polSheet', prefs.polSheet, pols), 'La fiche d’une carte ou d’une pile de la cache.')
+      + row('Délai d’inactivité', rng('polIdleMs', prefs.polIdleMs, 500, 8000, 250, ' ms', 'pref', !any), 'Pour une surface « Inactive » : le temps sans le pointeur avant qu’elle se ferme.')
       + building(page);
   } else if (page === 'display') {
     const outs = Object.values(scene.outputs);
@@ -4946,6 +4998,11 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
       + `<h3 class="grp">Les cartes</h3>`
       + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
+      + row('Appui pour saisir', rng('holdMs', prefs.holdMs, 80, 600, 10, ' ms'), 'Un appui maintenu aussi longtemps soulève la carte.')
+      + row('Tolérance du clic', rng('slop', prefs.slop, 2, 20, 1, ' px'), 'Un pointeur qui bouge moins reste un clic.')
+      + row('Sortie du Deck', rng('breakout', prefs.breakout, 20, 160, 5, ' px'), 'Une carte qu’on range et qui sort du Deck d’autant est saisie.')
+      + `<h3 class="grp">Les fenêtres</h3>`
+      + row('Appui sur une fenêtre', rng('winHoldMs', prefs.winHoldMs, 250, 1200, 10, ' ms'), 'Un appui maintenu sur la barre de titre prend la fenêtre en carte.')
       + building(page);
   } else if (page === 'dictation') {
     // 8x, the shell's (DICTATION-UX-02): where the bubble stands
@@ -4972,9 +5029,20 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
   } else if (page === 'controls') {
     body = controlsPage(controls);
   } else if (page === 'motion') {
+    // the v2's page (v2:src/ui/04-panels.js:471): every contract by its two
+    // ends, its duration, its path and its turn tuned here, laid over the
+    // declared contract (overrides, never a redefinition); one resets it
+    const ends = x => x === '*' ? 'partout' : x.replace(/\*/g, 'tout');
+    const turns = [['none', 'Aucune'], ['flipX', 'Retournée'], ['flipY', 'Basculée'], ['fold', 'Pliée']];
     body = row('Retuilage au lancement', rng('retileMs', prefs.retileMs, 0, 200, 10, ' ms'), 'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.')
-      + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
-      `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
+      + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu. Ce qui est réglé ici se pose sur le contrat déclaré.</p>`
+      + [...motion.contracts.values()].filter(c => c.from !== 'desktop.layout').map((c, i) => {
+        const key = `${c.from}->${c.to}`, o = (prefs.motion || {})[key] || {}, cur = { ...c, ...o }, id = `mot${i}`;
+        return `<h3 class="grp mot"><code>${ends(c.from)} → ${ends(c.to)}</code>${Object.keys(o).length ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.${id}.reset" data-motreset="${key}">Rétablir</button>` : ''}</h3>`
+          + row('Durée', rng(`${id}.dur`, cur.dur, 60, 1200, 10, ' ms', `mot`))
+          + row('Trajet', seg(`${id}.path`, cur.path, [['straight', 'Droit'], ['arc', 'En arc']], 'mot'))
+          + row('Bascule', seg(`${id}.turn`, cur.turn, turns, 'mot'));
+      }).join('');
   } else if (page === 'lab') body = labPage(prefs);
   else if (page === 'about') {
     body = `<div class="about">${icon('cube')}<span><b>Gnosix 26.11 « Ardoise »</b><small>decklabv3 · laboratoire du shell</small></span></div>`
@@ -5381,7 +5449,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     }
     if (v.topoAt === store.topologyRevision && v.topo) return v.topo;
     const out = store.scene.outputs[outputId], fr = store.frame(outputId), { w, h } = out.rect;
-    const ins = fr.insets;
+    // the hole is the frame less the reservations, but not the Deck's own:
+    // a Deck that reserves its band stands where it stands, only the windows'
+    // work area gives it room (v2:src/ui/01-windows.js:6)
+    const ins = { ...fr.insets };
+    for (const r of fr.reservations) if (r.id === `deck.${outputId}`) ins[r.edge] -= r.thickness;
     const R = { x0: ins.left, y0: ins.top, x1: w - ins.right, y1: h - ins.bottom };
     const barE = entitiesOf('bar')[0], deckE = entitiesOf('deck')[0];
     root.style.width = w + 'px'; root.style.height = h + 'px';
@@ -5525,7 +5597,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
       const cur = v.states.get(id) || { ...targets[i] };
-      const nxt = { s: approach(cur.s, targets[i].s, dt, 70, reduced), rot: approach(cur.rot, targets[i].rot, dt, 90, reduced), lift: approach(cur.lift, targets[i].lift, dt, 70, reduced) };
+      const k = 1 / (prefs.tempo || 1), nxt = { s: approach(cur.s, targets[i].s, dt, 70 * k, reduced), rot: approach(cur.rot, targets[i].rot, dt, 90 * k, reduced), lift: approach(cur.lift, targets[i].lift, dt, 70 * k, reduced) };
       v.states.set(id, nxt);
       return nxt;
     });
@@ -5607,7 +5679,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.classList.toggle('empty', !st.count);
       const pip = n.querySelector('.pip');
       if (pip.dataset.top !== (st.top || '')) { pip.dataset.top = st.top || ''; pip.innerHTML = st.top ? appIcon(st.top) : icon('archive'); }
-      n.querySelector('.count').textContent = st.count > 1 ? st.count : '';
+      n.querySelector('.count').textContent = st.count > 1 && prefs.stashBadge ? st.count : '';
     }
     for (const k of blocks) {
       if (k.sh.kind === 'dictation') continue;
@@ -5741,7 +5813,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       v.overActed = true;
       emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: moduleEntity(store.scene, outputId, v.overModule)?.id } }] : []) : [openEnvelope(v.overModule)]);
     }
-    v.barShow = approach(v.barShow, target, dt, 55, reduced);
+    v.barShow = approach(v.barShow, target, dt, 55 / (prefs.tempo || 1), reduced);
     if (Math.abs(v.barShow - target) < 1e-3) v.barShow = target;
     const off = (1 - v.barShow) * T.t;
     const tr = { left: `translateX(${-off}px)`, right: `translateX(${off}px)`, top: `translateY(${-off}px)`, bottom: `translateY(${off}px)` }[T.rail];
@@ -6378,9 +6450,9 @@ const { createView, SHAPE } = __m['render/view.js'];
 const { filterTable, labJSON: labJSONOf } = __m['render/settings.js'];
 const { WM_OPTIONS, optionOk, optionValue, rulesErrors, configLines, optionFromLine } = __m['wm/hyprconf.js'];
 const { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, superHeld, receiptOf, addReceipt, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } = __m['controls/controls.js'];
-const { key: a11yKey, surfaceStack, regions, lightDismiss } = __m['a11y/a11y.js'];
+const { key: a11yKey, surfaceStack, regions, lightDismiss, openersOf } = __m['a11y/a11y.js'];
 const { applyTokens, TOKENS } = __m['render/tokens.js'];
-const { press, step, slotAt, DRAG } = __m['gesture/drag.js'];
+const { press, step, slotAt } = __m['gesture/drag.js'];
 const { withMode, fieldIntent } = __m['appstack/search.js'];
 const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
@@ -6467,6 +6539,20 @@ const prefs = {
   // the Bar's: it then takes the opposite one) and whether it reserves its
   // band from the windows (v2:src/ui/00-core.js:84, 01-windows.js:6)
   barThick: RAIL_WIDTH, deckEdge: 'auto', reserveDeck: false,
+  // the v2's Deck tunables: the count on a pile, the wave's reach (in cards),
+  // the tempo of the wave and the Bar's reveal (1: as declared)
+  stashBadge: true, reach: 2.5, tempo: 1,
+  // the v2's gesture (Comportement): the press that lifts a card, the move
+  // that is still a click, the distance out of the Deck that grabs, the hold
+  // that takes a window as a card
+  holdMs: 180, slop: 6, breakout: 60, winHoldMs: 480,
+  // the v2's Mouvements: per contract, the operator's duration, path, turn
+  motion: {},
+  // the v2's Surfaces page: how each held surface closes. « outside » is
+  // Q-02 A (a press outside it); « persist » only by Escape or its own
+  // button; « leave » once the pointer has left it; « idle » after idleMs
+  // with the pointer away. The Bar's envelope has its own (Bar page).
+  polAppstack: 'outside', polPanel: 'outside', polSheet: 'outside', polIdleMs: 3000,
   barPanelOpen: 'hover', barPanelDwellMs: 180,
   // 9d, the v2's: the envelope stands at its module; near a corner (its edge
   // within cornerSnapPx of it) it fuses with that corner (Q-29)
@@ -6575,8 +6661,9 @@ const emit = intents => apply(intents);
 const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
-const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, labMod: prefs.labMod, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq,
+// the card's gesture, from the settings (v2's Comportement)
+const dragOpts = () => ({ holdMs: prefs.holdMs, slop: prefs.slop, breakout: prefs.breakout });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => prefs.motion, reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, labMod: prefs.labMod, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq,
   drawings: () => prefs.guides || prefs.heat || prefs.graph ? { guides: prefs.guides, heat: prefs.heat, graph: prefs.graph, focus: prefs.graph ? focusGraph(id) : null } : null });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
@@ -6601,14 +6688,16 @@ function applyPrefs() {
 // topology transaction, only when something changes
 const OPP = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
 const deckEdgeFor = rail => { const e = prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge; return e === rail ? OPP[rail] : e; };
-const deckDepth = () => 2 * DECK.pad + cardDims(prefs.cardForm, prefs.cardSize)[1];
+// the band a Deck reserves: its cards across the side and its pads (a card
+// stands upright on a left or right edge: its width is then across)
+const deckDepth = edge => 2 * DECK.pad + cardDims(prefs.cardForm, prefs.cardSize)[edge === 'left' || edge === 'right' ? 0 : 1];
 function syncFrames() {
   const txs = [];
   for (const [id, o] of Object.entries(store.scene.outputs)) {
     if (o.metrics.thickness !== prefs.barThick) txs.push({ type: 'output.set', id, patch: { metrics: { ...o.metrics, thickness: prefs.barThick } } });
     const d = store.scene.entities[`deck.${id}`];
     if (!d) continue;
-    const edge = deckEdgeFor(o.rail), reserves = prefs.reserveDeck ? { edge, thickness: deckDepth() } : false;
+    const edge = deckEdgeFor(o.rail), reserves = prefs.reserveDeck ? { edge, thickness: deckDepth(edge) } : false;
     if (d.edge !== edge || JSON.stringify(d.reserves || false) !== JSON.stringify(reserves)) txs.push({ type: 'entity.set', id: d.id, patch: { edge, reserves } });
   }
   if (txs.length) apply(txs);
@@ -7121,6 +7210,42 @@ function targetAt(cx, cy) {
   return deckTarget(o, cx, cy) || { kind: 'desktop', output: o, ws: store.scene.outputs[o].ws.active };
 }
 
+// ---- how a surface closes (Surfaces, the v2's policies over Q-02 A) ----
+const POLICY_PREF = { appstack: 'polAppstack', panel: 'polPanel', sheet: 'polSheet' };
+const policyOf = s => prefs[POLICY_PREF[s.kind]] || 'outside';
+// the surfaces under the pointer (and their openers), as the light dismiss
+// reads a press; « leave » closes once the pointer has been in it and left
+// for LEAVE_MS, « idle » once it has been away for polIdleMs
+const LEAVE_MS = 300;
+let overIds = [];
+const away = new Map();   // surface id → { t: since when the pointer is away, seen: it has been in }
+document.addEventListener('pointermove', ev => {
+  const ids = [];
+  for (let n = ev.target.closest?.('[data-entity]'); n; n = n.parentElement?.closest('[data-entity]')) ids.push(n.dataset.entity);
+  overIds = ids;
+}, true);
+function surfacePolicies(now) {
+  if (gesture()) return;
+  const gone = [];
+  for (const o of Object.keys(store.scene.outputs)) for (const s of surfaceStack(store.scene, o)) {
+    const pol = policyOf(s);
+    if (pol !== 'leave' && pol !== 'idle') { away.delete(s.id); continue; }
+    // (Q-03: a key holds it; the keyboard in it keeps it open)
+    const kbIn = focusBy === 'kb' && document.querySelector(`#holder [data-entity="${CSS.escape(s.id)}"]`)?.contains(document.activeElement);
+    const inside = kbIn || overIds.some(id => id === s.id || id.startsWith(s.id + '.') || openersOf(store.scene, s).includes(id));
+    const a = away.get(s.id) || { t: now, seen: false };
+    if (inside) { a.seen = true; a.t = now; }
+    away.set(s.id, a);
+    const wait = pol === 'leave' ? LEAVE_MS : prefs.polIdleMs;
+    if ((pol === 'idle' || a.seen) && !inside && now - a.t >= wait) gone.push(s);
+  }
+  for (const id of away.keys()) if (!store.scene.entities[id]) away.delete(id);
+  if (!gone.length) return;
+  const hadFocus = gone.some(s => document.querySelector(`#holder [data-entity="${CSS.escape(s.id)}"]`)?.contains(document.activeElement));
+  apply(gone.map(s => ({ type: 'entity.remove', id: s.id })));
+  if (hadFocus) { const back = gone.map(s => s.returnTo).find(id => store.scene.entities[id]); if (back) focusEntity(back); }
+}
+
 // ---- light dismiss (Q-02 A): a press outside a surface closes it ----
 // Every open surface the press is not in closes, on every output (the light
 // dismiss of the HTML popover), and the press goes on doing its work: on the
@@ -7135,7 +7260,7 @@ function dismissFor(target) {
   // 8w (W3): « Fermer les surfaces quand une carte est saisie » off: a press
   // on a Deck card leaves its output's surfaces open, its sheets aside
   const item = !prefs.closeOnGrab && target.closest?.('.deck .card, .deck .stash'), at = item && store.scene.entities[item.dataset.entity]?.output;
-  return lightDismiss(store.scene, ids).filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on) && !(at && s.kind !== 'sheet' && s.output === at));
+  return lightDismiss(store.scene, ids).filter(s => policyOf(s) === 'outside').filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on) && !(at && s.kind !== 'sheet' && s.output === at));
 }
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   if (gesture()) return;
@@ -7182,9 +7307,9 @@ document.getElementById('holder').addEventListener('pointerdown', ev => {
     g: press({ pile: 'deck', group: 'hand', index }, ev.clientX, ev.clientY, performance.now()) };
   drag.timer = setTimeout(() => {
     if (!drag || drag.g.phase !== 'pressed') return;
-    drag.g = step(drag.g, { type: 'tick', t: performance.now() });
+    drag.g = step(drag.g, { type: 'tick', t: performance.now() }, dragOpts());
     if (drag.g.phase === 'grabbed') lift();
-  }, DRAG.holdMs + 10);
+  }, prefs.holdMs + 10);
 });
 function lift() {
   if (!drag || drag.clone) return;
@@ -7233,7 +7358,7 @@ addEventListener('pointermove', ev => {
       outside = Math.max(0, toSide(T.F, (ev.clientX - r.left) / k, (ev.clientY - r.top) / k)[1]);
     }
   }
-  drag.g = step(drag.g, { type: 'move', x: ev.clientX, y: ev.clientY, t: performance.now(), outside });
+  drag.g = step(drag.g, { type: 'move', x: ev.clientX, y: ev.clientY, t: performance.now(), outside }, dragOpts());
   if (drag.g.phase === 'grabbed') lift();
   // a card carried out of the AppStack: it stays open while the card is
   // inside it, and closes when the card leaves (v2)
@@ -7271,8 +7396,8 @@ function finishDrag(ev, cancelled) {
   if (!d) return;
   drag = null;
   clearTimeout(d.timer);
-  const g = cancelled ? step(d.g, { type: 'cancel', t: performance.now() })
-    : step(d.g, { type: 'release', x: ev?.clientX ?? d.g.x, y: ev?.clientY ?? d.g.y, t: performance.now() });
+  const g = cancelled ? step(d.g, { type: 'cancel', t: performance.now() }, dragOpts())
+    : step(d.g, { type: 'release', x: ev?.clientX ?? d.g.x, y: ev?.clientY ?? d.g.y, t: performance.now() }, dragOpts());
   const held = !!d.clone;
   const rect = d.clone?.getBoundingClientRect() || d.r;
   d.clone?.remove();
@@ -7335,7 +7460,7 @@ function moduleTarget(d, cx, cy) {
 function moveModuleDrag(ev) {
   const d = mdrag;
   if (!d.clone) {
-    if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) <= DRAG.slop) return;
+    if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) <= prefs.slop) return;
     const n = d.node, r = n.getBoundingClientRect(), c = document.createElement('div');
     c.className = 'held mheld';
     c.style.setProperty('--app', n.style.getPropertyValue('--app'));
@@ -7531,7 +7656,7 @@ function startWindowHold(id, outId, ev) {
   const ring = document.getElementById('holdRing');
   const tick = () => {
     if (!winHold) return;
-    const p = Math.min(1, (performance.now() - winHold.t0) / WIN_HOLD_MS);
+    const p = Math.min(1, (performance.now() - winHold.t0) / prefs.winHoldMs);
     ring.style.display = 'block';
     ring.style.left = winHold.x + 'px'; ring.style.top = winHold.y + 'px';
     ring.querySelector('.p').style.strokeDashoffset = (119.4 * (1 - p)).toFixed(1);
@@ -7948,9 +8073,9 @@ function startStackDrag(tile, ev) {
     g: press({ pile: 'appstack' }, ev.clientX, ev.clientY, performance.now()) };
   drag.timer = setTimeout(() => {
     if (!drag || drag.g.phase !== 'pressed') return;
-    drag.g = step(drag.g, { type: 'tick', t: performance.now() });
+    drag.g = step(drag.g, { type: 'tick', t: performance.now() }, dragOpts());
     if (drag.g.phase === 'grabbed') lift();
-  }, DRAG.holdMs + 10);
+  }, prefs.holdMs + 10);
 }
 function dropStackCard(d, t, rect, ev) {
   const a = store.scene.entities[d.stack];
@@ -8019,6 +8144,8 @@ function panelAct(n) {
       : { app: 'mail', title: 'Courrier', body: 'Une notification d’essai.', actions: [['open', 'Ouvrir'], ['later', 'Plus tard']] });
     focusEntity(n.dataset.entity); return;
   }
+  // a contract tuned back to what it declares (Mouvements)
+  if (n.dataset.motreset) { const m = { ...prefs.motion }; delete m[n.dataset.motreset]; setPref('motion', m); focusEntity(`${pid}.nav.motion`); return; }
   // a rule for one application (P1)
   if (n.dataset.nrule) { setPref('notifRules', { ...prefs.notifRules, [n.dataset.nrule.slice(3)]: n.dataset.value }); focusEntity(n.dataset.entity); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
@@ -8028,6 +8155,7 @@ function panelAct(n) {
 // one control, one change: a lab pref, an output's field, a module's state
 // (paint), the wm's layout, or the shape's own radii
 function setting(p, ds, val, repaint = true) {
+  if (ds.mot) { tuneContract(ds.mot, val); if (repaint) repaintPanels(); return; }
   if (ds.pref === 'lang') { applyLang(val); return; }
   if (ds.outputs) { setOutput(ds.outputs, val === true || val === 'true'); return; }
   if (ds.pref === 'screen2' || ds.pref === 'screen2Side') { setScreen2(ds.pref === 'screen2' ? val : prefs.screen2, ds.pref === 'screen2Side' ? val : prefs.screen2Side); return; }
@@ -8054,6 +8182,20 @@ function setting(p, ds, val, repaint = true) {
   else if (ds.shape) SHAPE[ds.shape] = +val;
   if (repaint) repaintPanels();
 }
+// Mouvements (the v2's): mot<i>.<field> tunes the i-th contract listed
+// there (the layout motion has its own row); the operator's values lie over
+// the declared contract and a value that would break it is refused whole
+// by resolveContract
+const tunableContracts = () => [...motion.contracts.values()].filter(c => c.from !== 'desktop.layout');
+function tuneContract(id, val) {
+  const [, i, f] = id.match(/^mot(\d+)\.(dur|path|turn)$/) || [];
+  const c = tunableContracts()[+i];
+  if (!c) return;
+  const key = `${c.from}->${c.to}`, o = { ...(prefs.motion[key] || {}), [f]: f === 'dur' ? +val : val };
+  if (f === 'path' && val === 'arc' && !c.arc && o.arc == null) o.arc = 36;
+  prefs.motion = { ...prefs.motion, [key]: o };
+  savePrefs();
+}
 // a range acts as it moves: its value is shown, its change applied
 document.getElementById('holder').addEventListener('input', ev => {
   const n = ev.target;
@@ -8064,7 +8206,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
   if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize') syncFrames(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
-  else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
+  else if (n.dataset.state || n.dataset.wm || n.dataset.rule || n.dataset.mot) setting(p, n.dataset, n.value, false);
 });
 // a range of the wm or a rule changes the lines written: drawn again once it rests
 document.getElementById('holder').addEventListener('change', ev => {
@@ -8211,6 +8353,7 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min(64, now - last); last = now;
   for (const v of views) v.frame(dt, motionReduced());
+  surfacePolicies(now);
   readout();
   requestAnimationFrame(loop);
 }

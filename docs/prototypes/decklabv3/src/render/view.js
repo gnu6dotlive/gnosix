@@ -96,7 +96,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     }
     if (v.topoAt === store.topologyRevision && v.topo) return v.topo;
     const out = store.scene.outputs[outputId], fr = store.frame(outputId), { w, h } = out.rect;
-    const ins = fr.insets;
+    // the hole is the frame less the reservations, but not the Deck's own:
+    // a Deck that reserves its band stands where it stands, only the windows'
+    // work area gives it room (v2:src/ui/01-windows.js:6)
+    const ins = { ...fr.insets };
+    for (const r of fr.reservations) if (r.id === `deck.${outputId}`) ins[r.edge] -= r.thickness;
     const R = { x0: ins.left, y0: ins.top, x1: w - ins.right, y1: h - ins.bottom };
     const barE = entitiesOf('bar')[0], deckE = entitiesOf('deck')[0];
     root.style.width = w + 'px'; root.style.height = h + 'px';
@@ -240,7 +244,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
       const cur = v.states.get(id) || { ...targets[i] };
-      const nxt = { s: approach(cur.s, targets[i].s, dt, 70, reduced), rot: approach(cur.rot, targets[i].rot, dt, 90, reduced), lift: approach(cur.lift, targets[i].lift, dt, 70, reduced) };
+      const k = 1 / (prefs.tempo || 1), nxt = { s: approach(cur.s, targets[i].s, dt, 70 * k, reduced), rot: approach(cur.rot, targets[i].rot, dt, 90 * k, reduced), lift: approach(cur.lift, targets[i].lift, dt, 70 * k, reduced) };
       v.states.set(id, nxt);
       return nxt;
     });
@@ -322,7 +326,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.classList.toggle('empty', !st.count);
       const pip = n.querySelector('.pip');
       if (pip.dataset.top !== (st.top || '')) { pip.dataset.top = st.top || ''; pip.innerHTML = st.top ? appIcon(st.top) : icon('archive'); }
-      n.querySelector('.count').textContent = st.count > 1 ? st.count : '';
+      n.querySelector('.count').textContent = st.count > 1 && prefs.stashBadge ? st.count : '';
     }
     for (const k of blocks) {
       if (k.sh.kind === 'dictation') continue;
@@ -456,7 +460,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       v.overActed = true;
       emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: moduleEntity(store.scene, outputId, v.overModule)?.id } }] : []) : [openEnvelope(v.overModule)]);
     }
-    v.barShow = approach(v.barShow, target, dt, 55, reduced);
+    v.barShow = approach(v.barShow, target, dt, 55 / (prefs.tempo || 1), reduced);
     if (Math.abs(v.barShow - target) < 1e-3) v.barShow = target;
     const off = (1 - v.barShow) * T.t;
     const tr = { left: `translateX(${-off}px)`, right: `translateX(${off}px)`, top: `translateY(${-off}px)`, bottom: `translateY(${off}px)` }[T.rail];

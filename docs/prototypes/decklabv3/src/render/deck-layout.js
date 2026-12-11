@@ -19,7 +19,7 @@ export function cardDims(form = 'playing', size = DECK.ta) {
 // their height runs along the side, their width across it.
 export function deckOptions(p = {}, vert = false) {
   const [w, h] = cardDims(p.cardForm, p.cardSize ?? DECK.ta), [ta, na] = vert ? [h, w] : [w, h];
-  return { ...DECK, ta, na, magnify: p.magnify ?? DECK.magnify, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
+  return { ...DECK, ta, na, magnify: p.magnify ?? DECK.magnify, reach: p.reach ?? DECK.reach, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
 }
 
 // Each card's target { s, rot (degrees), lift } for a pointer at pointerU along

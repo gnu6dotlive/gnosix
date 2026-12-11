@@ -44,8 +44,8 @@ export const WAITS = {
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
   deck: 'le Deck masqué jusqu’au bord, la forme des modules, la pastille et l’étalement de la cache.',
-  surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
-  behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
+  surfaces: 'la politique du centre de notifications et des toasts.',
+  behaviour: 'l’inclinaison d’une carte portée et le temps de pose sur la cache.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
@@ -105,17 +105,33 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
       + row('Taille des cartes', rng('cardSize', prefs.cardSize, 36, 72, 1, ' px'))
       + row('Grossissement au survol', rng('magnify', prefs.magnify, 1, 2.2, 0.05, ''))
+
       + `<h3 class="grp">Composition</h3>`
       + row('Composition de la main', seg('composition', prefs.composition, [['row', 'Rangée'], ['fan', 'Éventail']]), 'L’éventail n’incline que la main ; les cartes-modules et la cache restent droites.')
       + row('Arc de l’éventail', rng('fanArc', prefs.fanArc, 0, 1, 0.05, '', 'pref', !fan))
       + row('Rotation maximale', rng('fanRot', prefs.fanRot, 0, 20, 1, '°', 'pref', !fan))
       + row('Élévation au centre', rng('fanLift', prefs.fanLift, 0, 30, 1, ' px', 'pref', !fan))
+      + `<h3 class="grp">La vague</h3>`
+      + row('Portée de la vague', rng('reach', prefs.reach, 1, 5, 0.1, ' cartes'), 'Combien de cartes autour du pointeur grossissent avec lui.')
+      + row('Tempo', rng('tempo', prefs.tempo, 0.4, 2, 0.05, '×'), 'La vitesse de la vague et de la sortie de la Bar.')
       + `<h3 class="grp">Groupes</h3>`
       + row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
       + `<h3 class="grp">Cache</h3>`
       + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app']]), 'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.')
       + row('Piles au plus', rng('stashCap', prefs.stashCap, 2, 8, 1, '', 'pref', prefs.stashForm !== 'perApp'), 'Une pile par app seulement.')
+      + row('Pastille du nombre', sw('stashBadge', prefs.stashBadge), 'Le nombre de fenêtres d’une pile, sur sa carte.')
       + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.')
+      + building(page);
+  } else if (page === 'surfaces') {
+    // the v2's page (v2:src/ui/04-panels.js:380) over Q-02 A: a press
+    // outside closes every surface unless its policy holds it
+    const pols = [['outside', 'Clic extérieur'], ['leave', 'En sortant'], ['idle', 'Inactive'], ['persist', 'Reste']];
+    const any = ['polAppstack', 'polPanel', 'polSheet'].some(k => prefs[k] === 'idle');
+    body = `<p class="note">Comment chaque surface se ferme. Échap et son propre bouton la ferment toujours ; le clavier dedans la garde ouverte.</p>`
+      + row('AppStack', seg('polAppstack', prefs.polAppstack, pols))
+      + row('Réglages', seg('polPanel', prefs.polPanel, pols))
+      + row('Fiches', seg('polSheet', prefs.polSheet, pols), 'La fiche d’une carte ou d’une pile de la cache.')
+      + row('Délai d’inactivité', rng('polIdleMs', prefs.polIdleMs, 500, 8000, 250, ' ms', 'pref', !any), 'Pour une surface « Inactive » : le temps sans le pointeur avant qu’elle se ferme.')
       + building(page);
   } else if (page === 'display') {
     const outs = Object.values(scene.outputs);
@@ -158,6 +174,11 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
       + `<h3 class="grp">Les cartes</h3>`
       + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
+      + row('Appui pour saisir', rng('holdMs', prefs.holdMs, 80, 600, 10, ' ms'), 'Un appui maintenu aussi longtemps soulève la carte.')
+      + row('Tolérance du clic', rng('slop', prefs.slop, 2, 20, 1, ' px'), 'Un pointeur qui bouge moins reste un clic.')
+      + row('Sortie du Deck', rng('breakout', prefs.breakout, 20, 160, 5, ' px'), 'Une carte qu’on range et qui sort du Deck d’autant est saisie.')
+      + `<h3 class="grp">Les fenêtres</h3>`
+      + row('Appui sur une fenêtre', rng('winHoldMs', prefs.winHoldMs, 250, 1200, 10, ' ms'), 'Un appui maintenu sur la barre de titre prend la fenêtre en carte.')
       + building(page);
   } else if (page === 'dictation') {
     // 8x, the shell's (DICTATION-UX-02): where the bubble stands
@@ -184,9 +205,20 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
   } else if (page === 'controls') {
     body = controlsPage(controls);
   } else if (page === 'motion') {
+    // the v2's page (v2:src/ui/04-panels.js:471): every contract by its two
+    // ends, its duration, its path and its turn tuned here, laid over the
+    // declared contract (overrides, never a redefinition); one resets it
+    const ends = x => x === '*' ? 'partout' : x.replace(/\*/g, 'tout');
+    const turns = [['none', 'Aucune'], ['flipX', 'Retournée'], ['flipY', 'Basculée'], ['fold', 'Pliée']];
     body = row('Retuilage au lancement', rng('retileMs', prefs.retileMs, 0, 200, 10, ' ms'), 'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.')
-      + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
-      `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
+      + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu. Ce qui est réglé ici se pose sur le contrat déclaré.</p>`
+      + [...motion.contracts.values()].filter(c => c.from !== 'desktop.layout').map((c, i) => {
+        const key = `${c.from}->${c.to}`, o = (prefs.motion || {})[key] || {}, cur = { ...c, ...o }, id = `mot${i}`;
+        return `<h3 class="grp mot"><code>${ends(c.from)} → ${ends(c.to)}</code>${Object.keys(o).length ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.${id}.reset" data-motreset="${key}">Rétablir</button>` : ''}</h3>`
+          + row('Durée', rng(`${id}.dur`, cur.dur, 60, 1200, 10, ' ms', `mot`))
+          + row('Trajet', seg(`${id}.path`, cur.path, [['straight', 'Droit'], ['arc', 'En arc']], 'mot'))
+          + row('Bascule', seg(`${id}.turn`, cur.turn, turns, 'mot'));
+      }).join('');
   } else if (page === 'lab') body = labPage(prefs);
   else if (page === 'about') {
     body = `<div class="about">${icon('cube')}<span><b>Gnosix 26.11 « Ardoise »</b><small>decklabv3 · laboratoire du shell</small></span></div>`

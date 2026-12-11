@@ -12,9 +12,9 @@ import { createView, SHAPE } from './view.js';
 import { filterTable, labJSON as labJSONOf } from './settings.js';
 import { WM_OPTIONS, optionOk, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
 import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, superHeld, receiptOf, addReceipt, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } from '../controls/controls.js';
-import { key as a11yKey, surfaceStack, regions, lightDismiss } from '../a11y/a11y.js';
+import { key as a11yKey, surfaceStack, regions, lightDismiss, openersOf } from '../a11y/a11y.js';
 import { applyTokens, TOKENS } from './tokens.js';
-import { press, step, slotAt, DRAG } from '../gesture/drag.js';
+import { press, step, slotAt } from '../gesture/drag.js';
 import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
@@ -101,6 +101,20 @@ const prefs = {
   // the Bar's: it then takes the opposite one) and whether it reserves its
   // band from the windows (v2:src/ui/00-core.js:84, 01-windows.js:6)
   barThick: RAIL_WIDTH, deckEdge: 'auto', reserveDeck: false,
+  // the v2's Deck tunables: the count on a pile, the wave's reach (in cards),
+  // the tempo of the wave and the Bar's reveal (1: as declared)
+  stashBadge: true, reach: 2.5, tempo: 1,
+  // the v2's gesture (Comportement): the press that lifts a card, the move
+  // that is still a click, the distance out of the Deck that grabs, the hold
+  // that takes a window as a card
+  holdMs: 180, slop: 6, breakout: 60, winHoldMs: 480,
+  // the v2's Mouvements: per contract, the operator's duration, path, turn
+  motion: {},
+  // the v2's Surfaces page: how each held surface closes. « outside » is
+  // Q-02 A (a press outside it); « persist » only by Escape or its own
+  // button; « leave » once the pointer has left it; « idle » after idleMs
+  // with the pointer away. The Bar's envelope has its own (Bar page).
+  polAppstack: 'outside', polPanel: 'outside', polSheet: 'outside', polIdleMs: 3000,
   barPanelOpen: 'hover', barPanelDwellMs: 180,
   // 9d, the v2's: the envelope stands at its module; near a corner (its edge
   // within cornerSnapPx of it) it fuses with that corner (Q-29)
@@ -209,8 +223,9 @@ const emit = intents => apply(intents);
 const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
-const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, labMod: prefs.labMod, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq,
+// the card's gesture, from the settings (v2's Comportement)
+const dragOpts = () => ({ holdMs: prefs.holdMs, slop: prefs.slop, breakout: prefs.breakout });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => prefs.motion, reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, labMod: prefs.labMod, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq,
   drawings: () => prefs.guides || prefs.heat || prefs.graph ? { guides: prefs.guides, heat: prefs.heat, graph: prefs.graph, focus: prefs.graph ? focusGraph(id) : null } : null });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
@@ -235,14 +250,16 @@ function applyPrefs() {
 // topology transaction, only when something changes
 const OPP = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
 const deckEdgeFor = rail => { const e = prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge; return e === rail ? OPP[rail] : e; };
-const deckDepth = () => 2 * DECK.pad + cardDims(prefs.cardForm, prefs.cardSize)[1];
+// the band a Deck reserves: its cards across the side and its pads (a card
+// stands upright on a left or right edge: its width is then across)
+const deckDepth = edge => 2 * DECK.pad + cardDims(prefs.cardForm, prefs.cardSize)[edge === 'left' || edge === 'right' ? 0 : 1];
 function syncFrames() {
   const txs = [];
   for (const [id, o] of Object.entries(store.scene.outputs)) {
     if (o.metrics.thickness !== prefs.barThick) txs.push({ type: 'output.set', id, patch: { metrics: { ...o.metrics, thickness: prefs.barThick } } });
     const d = store.scene.entities[`deck.${id}`];
     if (!d) continue;
-    const edge = deckEdgeFor(o.rail), reserves = prefs.reserveDeck ? { edge, thickness: deckDepth() } : false;
+    const edge = deckEdgeFor(o.rail), reserves = prefs.reserveDeck ? { edge, thickness: deckDepth(edge) } : false;
     if (d.edge !== edge || JSON.stringify(d.reserves || false) !== JSON.stringify(reserves)) txs.push({ type: 'entity.set', id: d.id, patch: { edge, reserves } });
   }
   if (txs.length) apply(txs);
@@ -755,6 +772,42 @@ function targetAt(cx, cy) {
   return deckTarget(o, cx, cy) || { kind: 'desktop', output: o, ws: store.scene.outputs[o].ws.active };
 }
 
+// ---- how a surface closes (Surfaces, the v2's policies over Q-02 A) ----
+const POLICY_PREF = { appstack: 'polAppstack', panel: 'polPanel', sheet: 'polSheet' };
+const policyOf = s => prefs[POLICY_PREF[s.kind]] || 'outside';
+// the surfaces under the pointer (and their openers), as the light dismiss
+// reads a press; « leave » closes once the pointer has been in it and left
+// for LEAVE_MS, « idle » once it has been away for polIdleMs
+const LEAVE_MS = 300;
+let overIds = [];
+const away = new Map();   // surface id → { t: since when the pointer is away, seen: it has been in }
+document.addEventListener('pointermove', ev => {
+  const ids = [];
+  for (let n = ev.target.closest?.('[data-entity]'); n; n = n.parentElement?.closest('[data-entity]')) ids.push(n.dataset.entity);
+  overIds = ids;
+}, true);
+function surfacePolicies(now) {
+  if (gesture()) return;
+  const gone = [];
+  for (const o of Object.keys(store.scene.outputs)) for (const s of surfaceStack(store.scene, o)) {
+    const pol = policyOf(s);
+    if (pol !== 'leave' && pol !== 'idle') { away.delete(s.id); continue; }
+    // (Q-03: a key holds it; the keyboard in it keeps it open)
+    const kbIn = focusBy === 'kb' && document.querySelector(`#holder [data-entity="${CSS.escape(s.id)}"]`)?.contains(document.activeElement);
+    const inside = kbIn || overIds.some(id => id === s.id || id.startsWith(s.id + '.') || openersOf(store.scene, s).includes(id));
+    const a = away.get(s.id) || { t: now, seen: false };
+    if (inside) { a.seen = true; a.t = now; }
+    away.set(s.id, a);
+    const wait = pol === 'leave' ? LEAVE_MS : prefs.polIdleMs;
+    if ((pol === 'idle' || a.seen) && !inside && now - a.t >= wait) gone.push(s);
+  }
+  for (const id of away.keys()) if (!store.scene.entities[id]) away.delete(id);
+  if (!gone.length) return;
+  const hadFocus = gone.some(s => document.querySelector(`#holder [data-entity="${CSS.escape(s.id)}"]`)?.contains(document.activeElement));
+  apply(gone.map(s => ({ type: 'entity.remove', id: s.id })));
+  if (hadFocus) { const back = gone.map(s => s.returnTo).find(id => store.scene.entities[id]); if (back) focusEntity(back); }
+}
+
 // ---- light dismiss (Q-02 A): a press outside a surface closes it ----
 // Every open surface the press is not in closes, on every output (the light
 // dismiss of the HTML popover), and the press goes on doing its work: on the
@@ -769,7 +822,7 @@ function dismissFor(target) {
   // 8w (W3): « Fermer les surfaces quand une carte est saisie » off: a press
   // on a Deck card leaves its output's surfaces open, its sheets aside
   const item = !prefs.closeOnGrab && target.closest?.('.deck .card, .deck .stash'), at = item && store.scene.entities[item.dataset.entity]?.output;
-  return lightDismiss(store.scene, ids).filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on) && !(at && s.kind !== 'sheet' && s.output === at));
+  return lightDismiss(store.scene, ids).filter(s => policyOf(s) === 'outside').filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on) && !(at && s.kind !== 'sheet' && s.output === at));
 }
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   if (gesture()) return;
@@ -816,9 +869,9 @@ document.getElementById('holder').addEventListener('pointerdown', ev => {
     g: press({ pile: 'deck', group: 'hand', index }, ev.clientX, ev.clientY, performance.now()) };
   drag.timer = setTimeout(() => {
     if (!drag || drag.g.phase !== 'pressed') return;
-    drag.g = step(drag.g, { type: 'tick', t: performance.now() });
+    drag.g = step(drag.g, { type: 'tick', t: performance.now() }, dragOpts());
     if (drag.g.phase === 'grabbed') lift();
-  }, DRAG.holdMs + 10);
+  }, prefs.holdMs + 10);
 });
 function lift() {
   if (!drag || drag.clone) return;
@@ -867,7 +920,7 @@ addEventListener('pointermove', ev => {
       outside = Math.max(0, toSide(T.F, (ev.clientX - r.left) / k, (ev.clientY - r.top) / k)[1]);
     }
   }
-  drag.g = step(drag.g, { type: 'move', x: ev.clientX, y: ev.clientY, t: performance.now(), outside });
+  drag.g = step(drag.g, { type: 'move', x: ev.clientX, y: ev.clientY, t: performance.now(), outside }, dragOpts());
   if (drag.g.phase === 'grabbed') lift();
   // a card carried out of the AppStack: it stays open while the card is
   // inside it, and closes when the card leaves (v2)
@@ -905,8 +958,8 @@ function finishDrag(ev, cancelled) {
   if (!d) return;
   drag = null;
   clearTimeout(d.timer);
-  const g = cancelled ? step(d.g, { type: 'cancel', t: performance.now() })
-    : step(d.g, { type: 'release', x: ev?.clientX ?? d.g.x, y: ev?.clientY ?? d.g.y, t: performance.now() });
+  const g = cancelled ? step(d.g, { type: 'cancel', t: performance.now() }, dragOpts())
+    : step(d.g, { type: 'release', x: ev?.clientX ?? d.g.x, y: ev?.clientY ?? d.g.y, t: performance.now() }, dragOpts());
   const held = !!d.clone;
   const rect = d.clone?.getBoundingClientRect() || d.r;
   d.clone?.remove();
@@ -969,7 +1022,7 @@ function moduleTarget(d, cx, cy) {
 function moveModuleDrag(ev) {
   const d = mdrag;
   if (!d.clone) {
-    if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) <= DRAG.slop) return;
+    if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) <= prefs.slop) return;
     const n = d.node, r = n.getBoundingClientRect(), c = document.createElement('div');
     c.className = 'held mheld';
     c.style.setProperty('--app', n.style.getPropertyValue('--app'));
@@ -1165,7 +1218,7 @@ function startWindowHold(id, outId, ev) {
   const ring = document.getElementById('holdRing');
   const tick = () => {
     if (!winHold) return;
-    const p = Math.min(1, (performance.now() - winHold.t0) / WIN_HOLD_MS);
+    const p = Math.min(1, (performance.now() - winHold.t0) / prefs.winHoldMs);
     ring.style.display = 'block';
     ring.style.left = winHold.x + 'px'; ring.style.top = winHold.y + 'px';
     ring.querySelector('.p').style.strokeDashoffset = (119.4 * (1 - p)).toFixed(1);
@@ -1582,9 +1635,9 @@ function startStackDrag(tile, ev) {
     g: press({ pile: 'appstack' }, ev.clientX, ev.clientY, performance.now()) };
   drag.timer = setTimeout(() => {
     if (!drag || drag.g.phase !== 'pressed') return;
-    drag.g = step(drag.g, { type: 'tick', t: performance.now() });
+    drag.g = step(drag.g, { type: 'tick', t: performance.now() }, dragOpts());
     if (drag.g.phase === 'grabbed') lift();
-  }, DRAG.holdMs + 10);
+  }, prefs.holdMs + 10);
 }
 function dropStackCard(d, t, rect, ev) {
   const a = store.scene.entities[d.stack];
@@ -1653,6 +1706,8 @@ function panelAct(n) {
       : { app: 'mail', title: 'Courrier', body: 'Une notification d’essai.', actions: [['open', 'Ouvrir'], ['later', 'Plus tard']] });
     focusEntity(n.dataset.entity); return;
   }
+  // a contract tuned back to what it declares (Mouvements)
+  if (n.dataset.motreset) { const m = { ...prefs.motion }; delete m[n.dataset.motreset]; setPref('motion', m); focusEntity(`${pid}.nav.motion`); return; }
   // a rule for one application (P1)
   if (n.dataset.nrule) { setPref('notifRules', { ...prefs.notifRules, [n.dataset.nrule.slice(3)]: n.dataset.value }); focusEntity(n.dataset.entity); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
@@ -1662,6 +1717,7 @@ function panelAct(n) {
 // one control, one change: a lab pref, an output's field, a module's state
 // (paint), the wm's layout, or the shape's own radii
 function setting(p, ds, val, repaint = true) {
+  if (ds.mot) { tuneContract(ds.mot, val); if (repaint) repaintPanels(); return; }
   if (ds.pref === 'lang') { applyLang(val); return; }
   if (ds.outputs) { setOutput(ds.outputs, val === true || val === 'true'); return; }
   if (ds.pref === 'screen2' || ds.pref === 'screen2Side') { setScreen2(ds.pref === 'screen2' ? val : prefs.screen2, ds.pref === 'screen2Side' ? val : prefs.screen2Side); return; }
@@ -1688,6 +1744,20 @@ function setting(p, ds, val, repaint = true) {
   else if (ds.shape) SHAPE[ds.shape] = +val;
   if (repaint) repaintPanels();
 }
+// Mouvements (the v2's): mot<i>.<field> tunes the i-th contract listed
+// there (the layout motion has its own row); the operator's values lie over
+// the declared contract and a value that would break it is refused whole
+// by resolveContract
+const tunableContracts = () => [...motion.contracts.values()].filter(c => c.from !== 'desktop.layout');
+function tuneContract(id, val) {
+  const [, i, f] = id.match(/^mot(\d+)\.(dur|path|turn)$/) || [];
+  const c = tunableContracts()[+i];
+  if (!c) return;
+  const key = `${c.from}->${c.to}`, o = { ...(prefs.motion[key] || {}), [f]: f === 'dur' ? +val : val };
+  if (f === 'path' && val === 'arc' && !c.arc && o.arc == null) o.arc = 36;
+  prefs.motion = { ...prefs.motion, [key]: o };
+  savePrefs();
+}
 // a range acts as it moves: its value is shown, its change applied
 document.getElementById('holder').addEventListener('input', ev => {
   const n = ev.target;
@@ -1698,7 +1768,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
   if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize') syncFrames(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
-  else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
+  else if (n.dataset.state || n.dataset.wm || n.dataset.rule || n.dataset.mot) setting(p, n.dataset, n.value, false);
 });
 // a range of the wm or a rule changes the lines written: drawn again once it rests
 document.getElementById('holder').addEventListener('change', ev => {
@@ -1845,6 +1915,7 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min(64, now - last); last = now;
   for (const v of views) v.frame(dt, motionReduced());
+  surfacePolicies(now);
   readout();
   requestAnimationFrame(loop);
 }

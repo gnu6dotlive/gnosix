@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PRESETS, KEPT_PREFS, presetState, matchPreset, tunables, cleanPrefs, cleanRails, CHOICES, RANGES } from '../src/lab/presets.js';
 
 const D = {
-  prefs: { barReveal: 'hover', barPanelOpen: 'hover', cornerSnap: true, cornerSnapPx: 40, matTint: 'graphite', matOpacity: 0.84, matBlur: 22, edgeLight: 0.36, barThick: 60, deckEdge: 'auto', reserveDeck: false, stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, dictBubble: 'companion', dictGap: 20, dictPublisher: true, screen2: 'off', screen2Side: 'right', labMod: 'ALT', guides: false, heat: false, graph: false, hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
+  prefs: { barReveal: 'hover', barPanelOpen: 'hover', cornerSnap: true, cornerSnapPx: 40, matTint: 'graphite', matOpacity: 0.84, matBlur: 22, edgeLight: 0.36, barThick: 60, deckEdge: 'auto', reserveDeck: false, stashBadge: true, reach: 2.5, tempo: 1, holdMs: 180, slop: 6, breakout: 60, winHoldMs: 480, motion: {}, polAppstack: 'outside', polPanel: 'outside', polSheet: 'outside', polIdleMs: 3000, stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, dictBubble: 'companion', dictGap: 20, dictPublisher: true, screen2: 'off', screen2Side: 'right', labMod: 'ALT', guides: false, heat: false, graph: false, hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
   wm: { layout: 'dwindle', gapsIn: 6, orientation: 'left' },
   rails: { main: 'left', side: 'right' },
 };
