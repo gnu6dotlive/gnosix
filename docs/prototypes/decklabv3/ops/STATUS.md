@@ -8,7 +8,7 @@
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
-| Construction | page de **465 KiB**, **32 modules**, **69 icônes** | `python3 build.py` |
+| Construction | page de **466 KiB**, **32 modules**, **69 icônes** | `python3 build.py` |
 | Tests node | **179 / 179**, dans 24 fichiers | `node --test tests/` |
 | Chaîne locale | `tools/ci.sh` : build, node, QA × 3, `check_ops.py`, code de sortie 0 | `tools/ci.sh` |
 | QA navigateur, graine 2026 | **1448 / 1448** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |

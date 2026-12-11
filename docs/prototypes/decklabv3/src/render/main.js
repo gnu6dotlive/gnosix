@@ -2004,7 +2004,7 @@ function labState() {
 function renderSide() {
   const open = document.getElementById('checks')?.open ?? true;
   document.getElementById('side').innerHTML = tr(`<details id="checks"${open ? ' open' : ''}><summary><span>Vérifications</span><span class="cs"></span></summary><div class="chks" role="list"></div></details>`
-    + `<section class="pre" aria-labelledby="pre-h"><h2 id="pre-h">Préréglages</h2><div class="presets">${PRESETS.map(p => `<button type="button" class="preset" data-preset="${p.id}" aria-pressed="false"><b>${p.name}</b><small>${p.hint}</small></button>`).join('')}</div>`
+    + `<section class="pre" aria-labelledby="pre-h"><h2 id="pre-h">Préréglages</h2><div class="presets">${PRESETS.map(p => `<button type="button" class="preset" data-preset="${p.id}" aria-pressed="false" aria-labelledby="pre-${p.id}-n" aria-describedby="pre-${p.id}-h"><b id="pre-${p.id}-n">${p.name}</b><small id="pre-${p.id}-h">${p.hint}</small></button>`).join('')}</div>`
     + `<p class="note">Un préréglage garde la langue, le mouvement réduit, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.</p></section>`
     + `<p class="note keys"><kbd>F6</kbd> passe du shell à ce panneau, et retour.</p>`);
   checksHTML = '';
