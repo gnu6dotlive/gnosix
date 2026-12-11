@@ -1546,7 +1546,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
         prefs: [...new Set([...pg.querySelectorAll('[data-pref]')].map(n => n.dataset.pref))].join(), json: pg.querySelector('pre.json')?.textContent === decklab.labJSON(),
         help: pg.querySelectorAll('.help dt').length, f6: pg.querySelector('.help').textContent.includes('F6'), reset: !!pg.querySelector('[data-labact=reset]'), copy: !!pg.querySelector('[data-labact=copy]') }; });
     check('8s H6: Réglages › Labo, under À propos, in the lab\'s voice', lab.voice === 'instrument' && lab.cat === 'À propos', JSON.stringify(lab));
-    check('8s H6: it holds the settings of the lab alone (the simulated dictation publisher, 8x; the reduced motion) and repeats no other page', lab.prefs === 'dictPublisher,reducedMotion', lab.prefs);
+    check('8s H6: it holds the settings of the lab alone (its Super and drawings, 9a; the simulated dictation publisher, 8x; the reduced motion) and repeats no other page', lab.prefs === 'labMod,guides,heat,graph,dictPublisher,reducedMotion', lab.prefs);
     check('8s H6: its JSON is the settings in force; reset and copy are there', lab.json && lab.reset && lab.copy);
     check('8s H8: its help says the v3\'s gestures, F6 included', lab.help === 6 && lab.f6);
     await shot('8s-lab');
@@ -2299,6 +2299,116 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
     check('8z: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await clean()).length === 0);
+  }
+  // ---- tranche 9a: the lab's Super and its drawings (the v2's, A1–A8; G1–G6) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    const ws = () => ev(() => decklab.scene().outputs.main.ws.active);
+    const btn = () => ev(() => { const b = document.getElementById('superBtn'); return { text: b.textContent, pressed: b.getAttribute('aria-pressed') }; });
+    const openLab = async () => { await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350); await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.lab"]').click()); await page.waitForTimeout(250); };
+    const close = async () => { await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]')?.click()); await page.waitForTimeout(250); };
+    const winBox = () => ev(() => { const n = [...document.querySelectorAll('[data-out="main"] .win')].find(w => w.style.visibility !== 'hidden'); const r = n.getBoundingClientRect(); return { id: n.dataset.win, x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const carrying = id => ev(i => document.querySelector(`.win[data-win="${i}"]`)?.style.zIndex === '40', id);
+    const toWs = async (mods, n) => { await page.mouse.move(700, 300); await page.waitForTimeout(80); await page.keyboard.press(`${mods}${n}`); await page.waitForTimeout(250); };
+    // A1: the header's button, Alt by default
+    check('9a A1: the header has the « Super » latch: « Super = Alt », not pressed', JSON.stringify(await btn()) === JSON.stringify({ text: 'Super = Alt', pressed: 'false' }), JSON.stringify(await btn()));
+    // A2: Réglages › Labo: the v2's three modes, then the drawings
+    await openLab();
+    const lab = await ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage'); return { mods: [...p.querySelectorAll('[data-pref=labMod]')].map(n => n.dataset.value + ':' + n.getAttribute('aria-checked')).join(), draws: ['guides', 'heat', 'graph'].map(k => p.querySelector(`[data-pref=${k}]`)?.getAttribute('aria-checked')).join(), grps: [...p.querySelectorAll('h3.grp')].map(h => h.textContent).join() }; });
+    check('9a A2: Labo: « Super dans le labo » Alt (on), Ctrl+Alt, button only; « Tracés »: three switches, off', lab.mods === 'ALT:true,CTRL+ALT:false,LATCH:false' && lab.draws === 'false,false,false' && /Super,Tracés,Dictée/.test(lab.grps), JSON.stringify(lab));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.labMod.CTRL+ALT"]').click()); await page.waitForTimeout(200);
+    check('9a A2: Ctrl+Alt chosen: the button says it, the help says it', (await btn()).text === 'Super = Ctrl+Alt' && await ev(() => /Ctrl\+Alt tient lieu de Super/.test(document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent)));
+    await close();
+    // A3: under Ctrl+Alt, Alt alone is not Super; Ctrl+Alt is
+    const w0 = await ws();
+    await toWs('Alt+', 3);
+    check('9a A3: under Ctrl+Alt, Alt+3 does nothing', (await ws()) === w0, `${w0} → ${await ws()}`);
+    await toWs('Control+Alt+', 3);
+    check('9a A3: … and Ctrl+Alt+3 is Super+3 (workspace 3)', (await ws()) === 3);
+    await toWs('Control+Alt+', w0);
+    // A4: under Ctrl+Alt, Alt+drag does not carry a window, Ctrl+Alt+drag does
+    let W = await winBox();
+    await page.mouse.move(W.x, W.y, { steps: 3 }); await page.keyboard.down('Alt'); await page.mouse.down(); await page.mouse.move(W.x + 60, W.y + 40, { steps: 6 }); await page.waitForTimeout(120);
+    const altCarry = await carrying(W.id);
+    await page.mouse.up(); await page.keyboard.up('Alt'); await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    W = await winBox();
+    await page.mouse.move(W.x, W.y, { steps: 3 }); await page.keyboard.down('Control'); await page.keyboard.down('Alt'); await page.mouse.down(); await page.mouse.move(W.x + 60, W.y + 40, { steps: 6 }); await page.waitForTimeout(120);
+    const caCarry = await carrying(W.id);
+    await page.keyboard.press('Escape'); await page.mouse.up(); await page.keyboard.up('Alt'); await page.keyboard.up('Control'); await page.waitForTimeout(300);
+    check('9a A4: under Ctrl+Alt, Alt+drag leaves the window, Ctrl+Alt+drag carries it', !altCarry && caCarry, JSON.stringify({ altCarry, caCarry }));
+    // A5: button only: Alt is Alt; the latch holds Super for one chord, then lets go
+    await ev(() => decklab.setPref('labMod', 'LATCH')); await page.waitForTimeout(100);
+    check('9a A5: « Bouton seulement »: the button says « Super »', (await btn()).text === 'Super');
+    await toWs('Alt+', 3);
+    check('9a A5: Alt+3 does nothing', (await ws()) === w0);
+    await page.click('#superBtn'); await page.waitForTimeout(100);
+    check('9a A5: a click latches it (pressed)', (await btn()).pressed === 'true');
+    await toWs('', 3);
+    check('9a A5: latched, 3 is Super+3; the latch lets go after the chord', (await ws()) === 3 && (await btn()).pressed === 'false', JSON.stringify(await btn()));
+    await toWs('', 1);
+    check('9a A5: … and only one chord: 1 alone is 1 again', (await ws()) === 3);
+    await page.click('#superBtn'); await page.waitForTimeout(80); await toWs('', w0);
+    // A5: one press: latched, a press on a window carries it, and the latch lets go when it is up
+    await page.click('#superBtn'); await page.waitForTimeout(80);
+    W = await winBox();
+    await page.mouse.move(W.x, W.y, { steps: 3 }); await page.mouse.down(); await page.mouse.move(W.x + 60, W.y + 40, { steps: 6 }); await page.waitForTimeout(120);
+    const latchCarry = await carrying(W.id);
+    await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(250);
+    check('9a A5: latched, a press carries a window; up, the latch lets go', latchCarry && (await btn()).pressed === 'false', JSON.stringify({ latchCarry, b: await btn() }));
+    // A5: Contrôles names the lab's Super
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.controls"]').click()); await page.waitForTimeout(250);
+    check('9a A5: Contrôles: « Dans le labo, le bouton Super tient lieu de Super »', await ev(() => /Dans le labo, le bouton Super tient lieu de Super\./.test(document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent)));
+    await close();
+    await ev(() => decklab.setPref('labMod', 'ALT')); await page.waitForTimeout(100);
+    await toWs('Alt+', 3);
+    check('9a A1: back on Alt, Alt+3 is Super+3 again (every gesture of the QA stands on it)', (await ws()) === 3 && (await btn()).text === 'Super = Alt');
+    await toWs('Alt+', w0);
+    // G2: the guides: the frame, the work area, one outline per Deck item, on every output
+    await ev(() => decklab.setPref('guides', true)); await page.waitForTimeout(250);
+    const g = await ev(() => decklab.views.map(v => ({ out: v.id, frame: v.root.querySelectorAll('.labdraw .g-frame').length, area: v.root.querySelectorAll('.labdraw .g-area').length, cards: v.root.querySelectorAll('.labdraw .g-card').length, n: v.last.geo.length, pe: getComputedStyle(v.root.querySelector('.labdraw')).pointerEvents, hid: v.root.querySelector('.labdraw').getAttribute('aria-hidden') })));
+    check('9a G2: guides on every output: the frame, the area, an outline per Deck item; never a target, hidden from the tree', g.length === 2 && g.every(x => x.frame === 1 && x.area === 1 && x.cards === x.n && x.n > 0 && x.pe === 'none' && x.hid === 'true'), JSON.stringify(g));
+    check('9a G2: a click on a card still reaches the card', await ev(() => { const c = document.querySelector('[data-out="main"] .deck .card'), r = c.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.card') === c; }));
+    // G3: the heat: dots along the contour, none under the margin; the shortest written
+    await ev(() => decklab.setPref('heat', true)); await page.waitForTimeout(250);
+    const h = await ev(() => { const v = decklab.views.find(x => x.id === 'main'), d = v.root.querySelector('.labdraw'); return { dots: d.querySelectorAll('circle').length, bad: d.querySelectorAll('.h-bad').length, text: d.querySelector('text')?.textContent || '' }; });
+    check('9a G3: the heat: dots on the contour, none under the margin, the shortest written', h.dots > 20 && h.bad === 0 && /marge la plus courte \d+\.\d\d px · voulue 6 px/.test(h.text), JSON.stringify(h));
+    await shot('9a-guides-heat');
+    // G4: the focus graph: from the card that has the keyboard, the arrows the model gives
+    await ev(() => decklab.setPref('graph', true));
+    await ev(() => document.querySelector('[data-out="main"] .deck .card[data-kind=card]').focus()); await page.waitForTimeout(250);
+    const fg = await ev(() => { const d = decklab.views.find(x => x.id === 'main').root.querySelector('.labdraw'); return { nodes: d.querySelectorAll('.f-node').length, from: d.querySelectorAll('.f-from').length, edges: d.querySelectorAll('.f-edge').length, keys: [...d.querySelectorAll('.f-key')].map(t => t.textContent).sort().join('') }; });
+    check('9a G4: the focus graph: the places, the one with the keyboard, its arrows (← → in the Deck row)', fg.nodes > 5 && fg.from === 1 && fg.edges >= 2 && /←/.test(fg.keys) && /→/.test(fg.keys), JSON.stringify(fg));
+    const before = await ev(() => document.activeElement?.dataset?.entity);
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(250);
+    const moved = await ev(() => document.activeElement?.dataset?.entity);
+    check('9a G4: the arrow follows the drawing: → moves the focus, and the graph moves with it', moved && moved !== before && await ev(() => decklab.views.find(x => x.id === 'main').root.querySelectorAll('.labdraw .f-from').length === 1));
+    check('9a G5: every check green with the three drawings on', (await ev(() => decklab.checks().filter(c => c.errors.length).map(c => c.name))).length === 0);
+    await shot('9a-graph');
+    // G6: kept by a new page; a preset keeps them
+    await ev(() => decklab.setPref('labMod', 'CTRL+ALT'));
+    const storage = await ev(() => JSON.stringify({ ...localStorage }));
+    const ctx7 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    await ctx7.addInitScript(s => { const o = JSON.parse(s); for (const k in o) localStorage.setItem(k, o[k]); }, storage);
+    const p7 = await ctx7.newPage(); await p7.goto(page.url()); await p7.waitForTimeout(700);
+    const back = await p7.evaluate(() => ({ mod: decklab.prefs.labMod, btn: document.getElementById('superBtn').textContent, frames: document.querySelectorAll('.labdraw .g-frame').length, dots: document.querySelectorAll('.labdraw circle').length }));
+    await ctx7.close();
+    check('9a G6: a new page finds the lab\'s Super and its drawings', back.mod === 'CTRL+ALT' && back.btn === 'Super = Ctrl+Alt' && back.frames === 2 && back.dots > 0, JSON.stringify(back));
+    await ev(() => decklab.applyPreset('tiles')); await page.waitForTimeout(300);
+    check('9a G6: a preset keeps them', await ev(() => decklab.prefs.labMod === 'CTRL+ALT' && decklab.prefs.guides && decklab.prefs.heat && decklab.prefs.graph));
+    // A7/G7: English
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    await openLab();
+    const en = await ev(() => document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent);
+    check('9a A7: English (Labo)', /Super in the lab/.test(en) && /Button only/.test(en) && /Drawings/.test(en) && /Geometry guides/.test(en) && /Margin heat/.test(en) && /Focus graph/.test(en) && /Ctrl\+Alt stands for Super/.test(en) && await ev(() => /shortest margin [\d.]+ px · wanted 6 px/.test(document.querySelector('.labdraw text')?.textContent || '')), en.slice(0, 300));
+    await shot('9a-en');
+    await close();
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    for (const k of ['guides', 'heat', 'graph']) await ev(key => decklab.setPref(key, false), k);
+    await ev(() => decklab.setPref('labMod', 'ALT')); await page.waitForTimeout(250);
+    check('9a: off, no drawing is left', await ev(() => [...document.querySelectorAll('.labdraw')].every(d => d.innerHTML === '')));
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
+    check('9a: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await ev(() => decklab.checks().filter(c => c.errors.length).length)) === 0);
   }
   // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----
   {

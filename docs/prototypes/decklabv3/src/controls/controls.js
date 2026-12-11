@@ -41,12 +41,27 @@ export function keyName(code) {
 // The chord of a key event. In the lab, Alt stands for Super (the live
 // session's compositor keeps Super): Alt and Meta give SUPER, so the lab has
 // no ALT of its own.
-export function chordOfEvent(ev) {
+// The lab's Super (9a, the v2's « Super dans le labo »): Alt, Ctrl+Alt, or
+// the latch button only; the Meta key is Super in every mode. The latch
+// (the header's « Super » button) holds Super for one chord or one press.
+export const LAB_MODS = ['ALT', 'CTRL+ALT', 'LATCH'];
+export function superHeld(ev, mode = 'ALT', latch = false) {
+  if (latch || ev.metaKey) return true;
+  if (mode === 'ALT') return !!ev.altKey;
+  if (mode === 'CTRL+ALT') return !!(ev.ctrlKey && ev.altKey);
+  return false;
+}
+// A key event as a chord of the table: the keys that make the lab's Super are
+// Super, not themselves (v2 modsFromEvent)
+export function chordOfEvent(ev, mode = 'ALT', latch = false) {
   const key = keyName(ev.code);
   if (!key) return null;
   const mods = [];
-  if (ev.altKey || ev.metaKey) mods.push('SUPER');
-  if (ev.ctrlKey) mods.push('CTRL');
+  // the keys the mode turns into Super: Alt; Ctrl and Alt together; none
+  const both = mode === 'CTRL+ALT' && ev.ctrlKey && ev.altKey;
+  if (superHeld(ev, mode, latch)) mods.push('SUPER');
+  if (ev.ctrlKey && !both) mods.push('CTRL');
+  if (ev.altKey && !(mode === 'ALT' || both)) mods.push('ALT');
   if (ev.shiftKey) mods.push('SHIFT');
   return { mods, key };
 }

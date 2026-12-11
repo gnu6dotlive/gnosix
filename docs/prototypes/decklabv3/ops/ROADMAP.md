@@ -32,6 +32,7 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **8x** | Dictée : la carte du micro et sa bulle | `Q-07`, `Q-21` | M | `WAITS.dictation` ; le ◐ « la carte Dictée » de `parite-v2.md` |
 | **8y** | « Master » entier : `follow_mouse`, fenêtres inactives voilées | `Q-17`, `Q-22` | S | la limite de 8s (« Master ») |
 | **8z** | Le second écran : forme et côté | `Q-05`, `Q-23` | S | le ◐ « Deux sorties » de `parite-v2.md` |
+| **9a** | Le Super du labo et ses tracés | `Q-24`, `Q-25` | M | la limite de 8s (modificateur, guides) |
 
 ---
 
@@ -391,7 +392,7 @@ le wm, la table, les modules et la disposition le sont).
 
 **Limites (écrites, non portées) — en partie levées en 8v.** Préréglages Tuiles, Éventail, Tarot et
 les faces sombres de « Bar en haut » : portés en 8v (`Q-20`), avec leurs réglages. « Master » entier (`follow_mouse 2`, les inactives voilées) : porté en 8y (`Q-22`). Le modificateur du labo
-(Ctrl+Alt, verrou) et les guides de la v2 ne sont pas portés. Les réglages de la v2 restent dans
+(Ctrl+Alt, verrou) et les guides de la v2 : portés en 9a (`Q-24`, `Q-25`). Les réglages de la v2 restent dans
 leurs pages (Affichage pour l'écran 2, Langue pour la langue) : Labo ne les duplique pas.
 
 **Risques.** L'inspecteur de la v2 était un outil de mise au point ; le porter tel quel recréerait une
@@ -696,3 +697,48 @@ gardé dans `decklabv3.outputs` ; la sortie portrait à (1968, −420), Bar à d
 seconde sortie, comme dans la v2.
 
 **Taille : S.**
+
+## 9a — Le Super du labo et ses tracés
+
+**Fait (2026-12-11).** A1–A7 et G1–G7 tenus (`tools/ci.sh` : node 210/210, QA 1642/1642 sur les trois graines), prouvés par la QA « tranche 9a », `tests/labmod.test.js` et `tests/overlays.test.js` ; la baseline ARIA de la barre latérale suit (la note des préréglages, relue) ; le contrôle 8s H6 suit (les réglages de Labo).
+En chemin : l'étiquette de la chaleur, posée dans le coin du cadre comme dans la v2, couvrait le titre d'une fenêtre ; elle est posée au-dessus du début du contour du Deck.
+
+**Objectif.** Lever la limite écrite en 8s : la v3 a Alt pour seul Super et aucun des tracés de la v2.
+
+**Dépendances.** `Q-17` (un préréglage garde l'instrument du labo), `Q-24` et `Q-25` (décidés le 2026-12-11).
+
+**Les faits (OBSERVÉ 2026-12-11).** La v2 : `labMod` (`ALT` par défaut, `CTRL+ALT`, `LATCH`), « Super dans le
+labo » (`v2:src/ui/00-core.js:56`, `v2:src/ui/10-inspector.js:30`) ; `superHeld` et `modsFromEvent`
+(`v2:src/ui/06-actions.js:99-112`) : les touches du mode deviennent Super, le verrou tient Super ; le bouton
+`#superBtn` de l'en-tête dit le mode et bascule le verrou (`v2:src/ui/10-inspector.js:100`,
+`v2:src/ui/11-main.js:78`), relâché après un raccourci ou un appui (`v2:src/ui/08-input.js:136`, `:212`) ;
+`ctl.recording` et `ctl.bindsNote` nomment le mode (`v2:src/ui/04-panels.js:118-119`). Les tracés :
+`guides`, `heat`, `graph`, trois interrupteurs (`v2:src/ui/10-inspector.js:6`, `:22`), dessinés dans `#guides`
+(`v2:src/ui/09-frame.js:144`). La v3 : Alt (ou Meta) est Super partout, en dur
+(`v3:src/controls/controls.js:44`, `v3:src/render/main.js:444`, `:702-707`) ; aucun tracé.
+
+**Parité à tenir.**
+
+| | Invariant | Source |
+|---|---|---|
+| A1 | « Super dans le labo » : Alt (défaut), Ctrl+Alt, bouton seulement ; Meta est Super dans chaque mode. Une seule fonction (`superHeld`) décide, pour les raccourcis, l'appui sur une fenêtre, le bord et les onglets. | `v2:src/ui/06-actions.js:99`, `Q-24` |
+| A2 | Les touches du mode sont Super, pas elles-mêmes : sous Ctrl+Alt, Alt seul reste Alt ; sous bouton seulement, Alt reste Alt. Testé. | `v2:src/ui/06-actions.js:105` |
+| A3 | Le réglage est dans Réglages › Labo (groupe « Super »), dit ce qu'il fait, et l'aide de Labo nomme le Super en vigueur. | `Q-06`, `Q-24` |
+| A4 | Le bouton « Super » de l'en-tête dit le mode (« Super = Alt ») et bascule le verrou (`aria-pressed`) ; verrouillé, il tient Super pour un raccourci ou un appui, puis lâche. | `v2:src/ui/08-input.js:136` |
+| A5 | Contrôles et sa note d'enregistrement nomment le Super en vigueur ; un raccourci enregistré sans lui est refusé avec ce nom. | `v2:src/ui/04-panels.js:118` |
+| A6 | Le réglage est gardé, une valeur inconnue est jetée ; un préréglage et la réinitialisation le gardent (l'instrument du labo, `Q-17`). | 8s H5 |
+| A7 | Français et anglais. | 8s H8 |
+| G1 | Les trois tracés de la v2 : guides de géométrie, chaleur de la marge, graphe du focus ; trois interrupteurs de Réglages › Labo (« Tracés »), éteints par défaut, gardés, qu'un préréglage ne touche pas. | `Q-25` |
+| G2 | Les guides : le cadre dans ses réservations, l'aire des fenêtres, le contour de chaque carte à sa marge ; sur chaque sortie. | `v2:src/ui/09-frame.js:163` |
+| G3 | La chaleur : le contour du Deck, chaque point coloré par sa distance à la carte la plus proche (sous la marge, juste, assez ; le seuil de la vérification) ; la plus courte écrite. Elle lit le profil unique. | `v2:src/ui/09-frame.js:147` |
+| G4 | Le graphe du focus : les places du modèle clavier, celle qui a le clavier, une flèche vers où mène chaque touche fléchée, demandé au même `a11yKey` que les touches. | `v2:src/ui/09-frame.js:181` |
+| G5 | Une couche par sortie, au-dessus de tout, sans cible (`pointer-events: none`), cachée de l'arbre ; couleurs des jetons ; écrite seulement quand elle change ; les vérifications restent vertes. | lab rules |
+| G6 | Gardés par une nouvelle page ; un préréglage les garde. | 8s H5 |
+| G7 | Français et anglais. | 8s H8 |
+
+**Limites (écrites).** Sous Ctrl+Alt, les raccourcis Super+Ctrl de la table ne se tapent pas (Ctrl est déjà
+pris par le Super), comme dans la v2 ; le verrou ou Alt les donnent. Les autres instruments de la v2
+(`shellInGraph`, `shellRing`) ne sont pas portés.
+
+**Taille : M.**
+

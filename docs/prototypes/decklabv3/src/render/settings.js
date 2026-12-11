@@ -185,12 +185,16 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
 // Réglages › Labo (8s H6): what belongs to the lab alone (the reduced
 // motion), the help, the reset and the copy of every setting, their JSON.
 // No setting of another page is repeated here.
-const HELP = [
+// the lab's Super, named in a sentence (9a): Alt, Ctrl+Alt or the button
+export const SUPER_NAME = { ALT: 'Alt', 'CTRL+ALT': 'Ctrl+Alt', LATCH: 'le bouton Super' };
+const superName = mode => SUPER_NAME[mode] || 'Alt';
+const capFirst = t => t[0].toUpperCase() + t.slice(1);
+const HELP = mode => [
   ['Une carte armée', 'un clic la rejoint ou la lance (un réglage par app) ; Maj+clic lance toujours.'],
   ['Saisir', 'un appui maintenu prend la carte (l’anneau) ; déposée sur une tuile ou un espace, elle s’ouvre là ; dans la main, elle s’arme ; sur l’AppStack, elle se désarme.'],
   ['Fiche', 'clic droit, ou Maj+F10 au clavier, sur une carte ou une pile de la cache.'],
   ['Cache', 'Super+Tab range la fenêtre active ; Super+Maj+Tab sort la dernière.'],
-  ['Clavier', 'Alt tient lieu de Super ; Tab et les flèches parcourent le shell, Échap revient en arrière ; Ctrl+Espace ouvre l’AppStack ; F6 passe à la barre latérale.'],
+  ['Clavier', `${capFirst(superName(mode))} tient lieu de Super ; Tab et les flèches parcourent le shell, Échap revient en arrière ; Ctrl+Espace ouvre l’AppStack ; F6 passe à la barre latérale.`],
   ['Raccourcis', 'tous dans Réglages › Contrôles, qui écrit aussi le bloc de hyprland.conf.'],
 ];
 // the settings in force as JSON: one text for the page and decklab.labJSON()
@@ -201,10 +205,17 @@ export function fillLab(root, { prefs, wm, scene }) {
   for (const j of root.querySelectorAll('pre.json[data-json]')) j.textContent = labJSON(prefs, wm, scene);
 }
 function labPage(prefs) {
-  return `<h3 class="grp">Dictée</h3>` + row('Un éditeur de dictée est là', sw('dictPublisher', prefs.dictPublisher), 'Le labo simule Handy ; sans lui, la carte du micro dit qu’elle est indisponible.')
+  return `<h3 class="grp">Super</h3>`
+    + row('Super dans le labo', seg('labMod', prefs.labMod, [['ALT', 'Alt'], ['CTRL+ALT', 'Ctrl+Alt'], ['LATCH', 'Bouton seulement']]))
+    + `<p class="note">Le navigateur garde la touche Super : le labo la remplace. Le bouton « Super » de l’en-tête la tient pour un raccourci ou un appui, quel que soit ce réglage.</p>`
+    + `<h3 class="grp">Tracés</h3>`
+    + row('Guides de géométrie', sw('guides', prefs.guides), 'Le cadre réservé, l’aire des fenêtres, la marge de chaque carte.')
+    + row('Chaleur de la marge', sw('heat', prefs.heat), 'Le contour du Deck, coloré par sa distance aux cartes : vert, assez ; orange, juste ; rouge, sous la marge.')
+    + row('Graphe du focus', sw('graph', prefs.graph), 'Où mène chaque flèche, depuis ce qui a le clavier.')
+    + `<h3 class="grp">Dictée</h3>` + row('Un éditeur de dictée est là', sw('dictPublisher', prefs.dictPublisher), 'Le labo simule Handy ; sans lui, la carte du micro dit qu’elle est indisponible.')
     + `<h3 class="grp">Mouvement</h3>` + row('Mouvement réduit', seg('reducedMotion', prefs.reducedMotion, [['system', 'Suivre le système'], ['always', 'Toujours']]), 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.')
-    + `<h3 class="grp">Aide</h3><dl class="help">${HELP.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`
-    + `<h3 class="grp">Réglages</h3><p class="note">Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.</p>`
+    + `<h3 class="grp">Aide</h3><dl class="help">${HELP(prefs.labMod).map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`
+    + `<h3 class="grp">Réglages</h3><p class="note">Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, le Super du labo, les tracés, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.</p>`
     + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labreset" data-labact="reset">${icon('restore')}<span>Réinitialiser les réglages</span></button><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labcopy" data-labact="copy">${icon('copy')}<span>Copier les réglages</span></button><span class="labsaid" data-labcopied role="status"></span></div>`
     + `<pre class="json" data-json aria-label="Les réglages en JSON"></pre>`;
 }
@@ -224,7 +235,7 @@ function windowsPage(wm, prefs) {
     const ctl = kind === 'seg' ? seg(k, v, a[0], 'wm') : kind === 'switch' ? sw(k, v, 'wm') : rng(k, v, a[0], a[1], a[2], a[3], 'wm', dis);
     h += row(OPTION_LABELS[k], ctl, k === 'followMouse' ? `follow_mouse ${v} · ${FOLLOW_HINTS[v] || ''}` : '');
   }
-  h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Alt+Ctrl+flèches.');
+  h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Super+Ctrl+flèches.');
   h += `<h3 class="grp">Règles d’application</h3>`;
   wm.rules.forEach((r, i) => {
     const app = APPS.find(x => x[0] === r.app), noWs = r.ws == null || r.ws === '';
@@ -260,8 +271,8 @@ function controlsPage(c) {
   const blk = readBlock(conf), edited = blk.found && !blk.intact;
   const rows = classify(reg, parseBinds(conf)), stateOf = new Map(rows.filter(r => r.bind).map(r => [r.bind, r.state]));
   const drift = driftRows(reg, conf);
-  const recNote = `<p class="recnote" role="status">${rec?.note ? esc(rec.note) : 'Appuyez sur le raccourci, Alt pour Super ; Échap annule.'}</p>`;
-  let h = `<p class="note">Dans le labo, Alt tient lieu de Super. Une ligne marquée « labo » agit ici ; les autres sont écrites pour Hyprland.</p>`;
+  const recNote = `<p class="recnote" role="status">${rec?.note ? esc(rec.note) : `Appuyez sur le raccourci, ${superName(c.labMod)} pour Super ; Échap annule.`}</p>`;
+  let h = `<p class="note">Dans le labo, ${superName(c.labMod)} tient lieu de Super. Une ligne marquée « labo » agit ici ; les autres sont écrites pour Hyprland.</p>`;
   // the block and its signature
   h += `<h3 class="grp">Le bloc signé</h3><div class="blkst${edited ? ' bad' : ''}">${edited ? icon('alert-triangle') : icon('signature')}<span><b>${!blk.found ? 'Bloc absent' : edited ? 'Retouché à la main' : `Bloc intact · révision ${blk.rev}`}</b>`
     + `<small class="mono">sha256 ${esc((blk.sig || '').slice(0, 16))}…</small></span></div>`;

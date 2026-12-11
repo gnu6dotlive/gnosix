@@ -32,7 +32,7 @@ const EN = {
   'Largeur': 'Width', 'Hauteur': 'Height', 'Épinglée': 'Pinned', 'Suit l’espace affiché.': 'Follows the shown workspace.',
   'Sans y aller': 'Silently', 'Espace de travail': 'Workspace', 'Aucun': 'None', 'Spécial': 'Special', 'Nouvelle règle pour': 'New rule for', 'Ajouter': 'Add',
   'Lignes écrites dans hyprland.conf': 'Lines written in hyprland.conf', 'Redimensionner au bord': 'Resize on border',
-  'Au clavier : Alt+Ctrl+flèches.': 'From the keyboard: Alt+Ctrl+arrows.',
+  'Au clavier : Super+Ctrl+flèches.': 'From the keyboard: Super+Ctrl+arrows.',
   'Ouvrir': 'Open', 'Nouvelle fenêtre': 'New window', 'Épingler au Deck': 'Pin to the Deck',
   'Un clic rejoint l’instance': 'A click joins the instance', 'Un clic lance une instance': 'A click launches an instance',
   'Forme de la cache': 'Stash form', 'Un paquet': 'One pack', 'Une pile par app': 'One pile per app', 'Piles au plus': 'Piles at most',
@@ -100,7 +100,6 @@ const EN = {
   'les sorties et entrées audio simulées.': 'the simulated audio outputs and inputs.',
   'les règles par application.': 'per-application rules.',
   // Réglages › Contrôles
-  'Dans le labo, Alt tient lieu de Super. Une ligne marquée « labo » agit ici ; les autres sont écrites pour Hyprland.': 'In the lab, Alt stands for Super. A row marked “lab” acts here; the others are written for Hyprland.',
   'Le bloc signé': 'The signed block',
   'Bloc absent': 'No block',
   'Retouché à la main': 'Edited by hand',
@@ -133,13 +132,11 @@ const EN = {
   'Appuyez…': 'Press…',
   'Changer le raccourci : ': 'Change the shortcut: ',
   'Retirer le raccourci': 'Remove the shortcut',
-  'Appuyez sur le raccourci, Alt pour Super ; Échap annule.': 'Press the shortcut, Alt for Super; Escape cancels.',
   'Nouveau raccourci': 'New shortcut',
   'Pour l’action': 'For the action',
   'Enregistrer': 'Record',
   'Rétablir la table d’origine': 'Restore the original table',
   'Le bloc écrit dans hyprland.conf': 'The block written in hyprland.conf',
-  'Un raccourci du labo commence par Alt (le Super du labo).': 'A lab shortcut starts with Alt (the lab’s Super).',
   ' : déjà pris par ': ': already taken by ',
   ' est aussi dans votre hyprland.conf : voir les écarts.': ' is also in your hyprland.conf: see the drift.',
   'Ouvrir l’AppStack': 'Open the AppStack',
@@ -281,22 +278,38 @@ const EN = {
   'Bar en haut': 'Top Bar', 'la Bar au bord haut': 'the Bar on the top edge', 'Bar toujours là': 'Bar always there',
   'la Bar ne se cache pas': 'the Bar does not hide', 'Cache par app': 'Cache per app', 'une pile par app': 'one pile per app',
   'Panneaux au clic': 'Panels on click', 'un clic ouvre un panneau de la Bar': 'a click opens a Bar panel',
-  'Un préréglage garde la langue, le mouvement réduit, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.': 'A preset keeps the language, the reduced motion, “Do not disturb” and your lists. The settings live in their pages.',
+  'Un préréglage garde la langue, le mouvement réduit, le Super du labo, les tracés, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.': 'A preset keeps the language, the reduced motion, the lab’s Super, the drawings, “Do not disturb” and your lists. The settings live in their pages.',
   ' passe du shell à ce panneau, et retour.': ' goes from the shell to this panel, and back.',
   'Page du labo seul : elle n’existera pas dans le shell.': 'A page of the lab alone: it will not exist in the shell.',
   'Mouvement réduit': 'Reduced motion', 'Suivre le système': 'Follow the system', 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.': 'Always: flights, retiling and macros go straight to the end, whatever the system says.',
-  'Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.': 'Reset puts every setting back to its default. The language, the reduced motion, “Do not disturb” and your lists (rules, hidden apps, shortcuts, outputs) stay.',
+  'Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, le Super du labo, les tracés, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.': 'Reset puts every setting back to its default. The language, the reduced motion, the lab’s Super, the drawings, “Do not disturb” and your lists (rules, hidden apps, shortcuts, outputs) stay.',
+  // 9a: the lab's Super and its drawings
+  'Super dans le labo': 'Super in the lab', 'Bouton seulement': 'Button only', 'Tracés': 'Drawings',
+  'Le navigateur garde la touche Super : le labo la remplace. Le bouton « Super » de l’en-tête la tient pour un raccourci ou un appui, quel que soit ce réglage.': 'The browser keeps the Super key: the lab stands in for it. The header’s “Super” button holds it for one shortcut or one press, whatever this setting.',
+  'Guides de géométrie': 'Geometry guides', 'Le cadre réservé, l’aire des fenêtres, la marge de chaque carte.': 'The reserved frame, the windows’ area, each card’s margin.',
+  'Chaleur de la marge': 'Margin heat', 'Le contour du Deck, coloré par sa distance aux cartes : vert, assez ; orange, juste ; rouge, sous la marge.': 'The Deck’s contour, coloured by its distance to the cards: green, enough; orange, just; red, under the margin.',
+  'Graphe du focus': 'Focus graph', 'Où mène chaque flèche, depuis ce qui a le clavier.': 'Where each arrow leads, from what has the keyboard.',
+  'Tient Super pour un raccourci ou un appui': 'Holds Super for one shortcut or one press',
+  'marge la plus courte ': 'shortest margin ', ' px · voulue ': ' px · wanted ',
   'Réinitialiser les réglages': 'Reset the settings', 'Copier les réglages': 'Copy the settings', 'Les réglages en JSON': 'The settings as JSON',
   'Copié.': 'Copied.', 'Copie refusée : le JSON est ci-dessous.': 'Copy refused: the JSON is below.',
   'Aide': 'Help', 'Une carte armée': 'An armed card', 'un clic la rejoint ou la lance (un réglage par app) ; Maj+clic lance toujours.': 'a click joins or launches it (a setting per app); Shift+click always launches.',
   'Saisir': 'Grab', 'un appui maintenu prend la carte (l’anneau) ; déposée sur une tuile ou un espace, elle s’ouvre là ; dans la main, elle s’arme ; sur l’AppStack, elle se désarme.': 'a press and hold takes the card (the ring); dropped on a tile or a workspace, it opens there; in the hand, it is armed; on the AppStack, it is disarmed.',
   'Fiche': 'Sheet', 'clic droit, ou Maj+F10 au clavier, sur une carte ou une pile de la cache.': 'right click, or Shift+F10 on the keyboard, on a card or a pile of the cache.',
   'Super+Tab range la fenêtre active ; Super+Maj+Tab sort la dernière.': 'Super+Tab stashes the active window; Super+Shift+Tab draws the last one.',
-  'Clavier': 'Keyboard', 'Alt tient lieu de Super ; Tab et les flèches parcourent le shell, Échap revient en arrière ; Ctrl+Espace ouvre l’AppStack ; F6 passe à la barre latérale.': 'Alt stands for Super; Tab and the arrows walk the shell, Escape goes back; Ctrl+Space opens the AppStack; F6 goes to the sidebar.',
+  'Clavier': 'Keyboard',
   'Raccourcis': 'Shortcuts', 'tous dans Réglages › Contrôles, qui écrit aussi le bloc de hyprland.conf.': 'all in Settings › Controls, which also writes the hyprland.conf block.',
   // the readout
   'rév. ': 'rev. ', 'topologie ': 'topology ', 'violations ': 'violations ', 'forme ': 'shape ',
 };
+// 9a: the sentences that name the lab's Super, one per mode
+for (const [fr, en] of [['Alt', 'Alt'], ['Ctrl+Alt', 'Ctrl+Alt'], ['le bouton Super', 'the Super button']]) {
+  const cap = t => t[0].toUpperCase() + t.slice(1);
+  EN[`Dans le labo, ${fr} tient lieu de Super. Une ligne marquée « labo » agit ici ; les autres sont écrites pour Hyprland.`] = `In the lab, ${en} stands for Super. A row marked “lab” acts here; the others are written for Hyprland.`;
+  EN[`Appuyez sur le raccourci, ${fr} pour Super ; Échap annule.`] = `Press the shortcut, ${en} for Super; Escape cancels.`;
+  EN[`Un raccourci du labo commence par ${fr} (le Super du labo).`] = `A lab shortcut starts with ${en} (the lab’s Super).`;
+  EN[`${cap(fr)} tient lieu de Super ; Tab et les flèches parcourent le shell, Échap revient en arrière ; Ctrl+Espace ouvre l’AppStack ; F6 passe à la barre latérale.`] = `${cap(en)} stands for Super; Tab and the arrows walk the shell, Escape goes back; Ctrl+Space opens the AppStack; F6 goes to the sidebar.`;
+}
 
 let lang = 'fr';
 

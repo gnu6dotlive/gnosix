@@ -11,7 +11,7 @@ import { PRESETS, presetState, matchPreset, cleanPrefs, cleanRails, tunables } f
 import { createView, SHAPE } from './view.js';
 import { filterTable, labJSON as labJSONOf } from './settings.js';
 import { WM_OPTIONS, optionOk, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
-import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } from '../controls/controls.js';
+import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, superHeld, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } from '../controls/controls.js';
 import { key as a11yKey, surfaceStack, regions, lightDismiss } from '../a11y/a11y.js';
 import { applyTokens, TOKENS } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
@@ -19,6 +19,7 @@ import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
 import { secondRect, SCREEN2_DESC } from '../topology/outputs.js';
+import { ARROWS } from '../lab/overlays.js';
 import { cardDims } from './deck-layout.js';
 import { dictFace, activation, nextState, scriptText } from './dictation.js';
 import { stashPiles, pileId, pileFor, STASH_CAP } from '../scene/stash.js';
@@ -132,11 +133,30 @@ const prefs = {
   // 8z, the v2's: the second screen, none (Q-05 A) or a monitor's form, and
   // its side of the main one; a preset keeps them (the outputs, Q-17)
   screen2: SCREEN0.screen2, screen2Side: SCREEN0.screen2Side,
+  // 9a, the v2's: the lab's Super (Alt, Ctrl+Alt, or the header's button
+  // only) and its three drawings over every output (geometry guides, the
+  // margin's heat, the focus graph); the lab's own, kept by a preset
+  labMod: 'ALT', guides: false, heat: false, graph: false,
   // 8s: the lab's reduced motion, the system's or always (v2's toggle)
   reducedMotion: 'system',
   lang: SAVED_LANG,
 };
 const PREF0 = { ...JSON.parse(JSON.stringify(prefs)), screen2: 'off', screen2Side: 'right' };
+// ---- the lab's Super (9a, the v2's): the setting's keys, the Meta key, or
+// the latch, which the header's button holds for one chord or one press ----
+const MOD_KEYS = ['Alt', 'Control', 'Shift', 'Meta', 'AltGraph'];
+const MOD_NOTE = {
+  ALT: 'Un raccourci du labo commence par Alt (le Super du labo).',
+  'CTRL+ALT': 'Un raccourci du labo commence par Ctrl+Alt (le Super du labo).',
+  LATCH: 'Un raccourci du labo commence par le bouton Super (le Super du labo).',
+};
+let latch = false;
+const isSuper = ev => superHeld(ev, prefs.labMod, latch);
+const superBtn = document.getElementById('superBtn');
+function setLatch(on) { latch = !!on; superBtn.setAttribute('aria-pressed', String(latch)); }
+const superText = () => tr(prefs.labMod === 'LATCH' ? 'Super' : `Super = ${prefs.labMod === 'ALT' ? 'Alt' : 'Ctrl+Alt'}`);
+function paintSuper() { superBtn.innerHTML = `${icon('command')}<span>${superText()}</span>`; superBtn.title = tr('Tient Super pour un raccourci ou un appui'); }
+superBtn.addEventListener('click', () => setLatch(!latch));
 let checksHTML = '';
 Object.assign(prefs, cleanPrefs(SAVED_PREFS.prefs, PREF0));
 function savePrefs() {
@@ -169,7 +189,8 @@ const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, labMod: prefs.labMod, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq,
+  drawings: () => prefs.guides || prefs.heat || prefs.graph ? { guides: prefs.guides, heat: prefs.heat, graph: prefs.graph, focus: prefs.graph ? focusGraph(id) : null } : null });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
@@ -202,6 +223,7 @@ function setPref(k, val) {
   if (k === 'resizeOnBorder') syncCtl();
   if (k === 'stashForm' || k === 'stashCap') syncStash();
   if (k === 'dictPublisher' && !val) dictSet('idle');
+  if (k === 'labMod') { setLatch(false); paintSuper(); }
   if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') toastsFollow();
   savePrefs();
 }
@@ -226,6 +248,7 @@ function applyLang(value) {
   afterTopology();
   readout();
   renderSide();
+  paintSuper();
 }
 const viewOf = out => views.find(v => v.id === out);
 
@@ -441,7 +464,9 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && winResize) { ev.preventDefault(); cancelWindowResize(); return; }
   // the table's shortcuts (Alt is the lab's Super): a chord the table binds
   // runs its action when this lab has it; a held key repeats only a resize
-  const ch = ev.altKey || ev.metaKey ? chordOfEvent(ev) : null, bound = ch && bindFor(ctl.reg, ch.mods, ch.key);
+  // (9a: the lab's Super is a setting; the latch holds it for one chord)
+  const ch = isSuper(ev) && !MOD_KEYS.includes(ev.key) ? chordOfEvent(ev, prefs.labMod, latch) : null, bound = ch && bindFor(ctl.reg, ch.mods, ch.key);
+  if (ch && latch) setLatch(false);
   if (bound && labActions().has(bound.action) && (!ev.repeat || bound.action.startsWith('wm.resize.'))) {
     ev.preventDefault();
     runAction(bound.action);
@@ -493,6 +518,20 @@ document.addEventListener('keydown', ev => {
   focusBy = 'kb'; pin = lastPointer ? { ...lastPointer } : null;
 });
 
+// the focus graph (9a, the v2's): every place of this output the keyboard
+// model knows, the one that has the focus, and where each arrow leads from
+// it, asked of the same a11yKey the keys use (nothing is moved)
+function focusGraph(out) {
+  const v = viewOf(out);
+  if (!v) return null;
+  const opts = { items: v.items(), axes: axesOf(out) }, regs = regions(store.scene, out, opts);
+  const cur = document.activeElement?.dataset?.entity, reg = cur && regs.find(r => r.items.includes(cur));
+  const nodes = regs.flatMap(r => r.items);
+  if (!reg) return { nodes, from: null, to: {} };
+  const st = { ...kb[out], region: reg.region, index: reg.items.indexOf(cur) }, to = {};
+  for (const k of Object.keys(ARROWS)) { const r = a11yKey(store.scene, out, st, k, opts); if (r.focus && r.focus !== cur) to[k] = r.focus; }
+  return { nodes, from: cur, to };
+}
 // the envelope's arrows go every way (tabs in a row, panel items in a column)
 const axesOf = out => Object.fromEntries(Object.values(store.scene.entities).filter(e => e.output === out && e.kind === 'envelope').map(e => [e.id, 'both']));
 
@@ -699,12 +738,13 @@ document.getElementById('holder').addEventListener('pointerdown', ev => {
   if (ev.button !== 0 || drag || mdrag || winDrag || winHold || winCard || winResize) return;
   // a window's border resizes it (before the hold and the drag: the band
   // reaches into the gap, where no window would catch the press)
-  if (!ev.altKey && startWindowResize(ev)) return;
+  const sup = isSuper(ev);
+  if (!sup && startWindowResize(ev)) return;
   // a group's tab shows its member (no hold, no drag starts on a tab)
-  const tab = !ev.altKey && ev.target.closest('.gtab');
+  const tab = !sup && ev.target.closest('.gtab');
   if (tab) { focusWindow(wm, tab.dataset.gtab); ev.preventDefault(); return; }
-  // Alt is the lab's Super: a window moves, and crosses outputs, under it
-  if (ev.altKey) {
+  // under the lab's Super (Alt by default, 9a), a window moves, and crosses outputs
+  if (sup) {
     const win = ev.target.closest('.win');
     if (win) { startWindowDrag(win.dataset.win, win.closest('.out').dataset.out, ev); return; }
   }
@@ -801,6 +841,8 @@ addEventListener('pointerup', ev => {
   if (mdrag) { finishModuleDrag(ev, false); return; }
   if (drag) finishDrag(ev, false);
 });
+// the latch holds Super for one press (the v2's): released when it is up
+addEventListener('pointerup', ev => { if (latch && !ev.target.closest?.('#superBtn')) setLatch(false); });
 addEventListener('pointercancel', ev => {
   if (winResize) { cancelWindowResize(); return; }
   if (winCard) { const d = winCard; winCard = null; returnWindowCard(d); return; }
@@ -2075,9 +2117,11 @@ function recordKey(ev) {
   const rec = ctl.rec, reg = ctl.reg;
   const done = () => { ctl.rec = null; remeasurePanels(); repaintPanels(); const id = rec.index >= 0 ? `${rec.pid}.k${rec.index}` : `${rec.pid}.k${reg.binds.length - 1}`; focusEntity(document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`) ? id : rec.back); };
   if (ev.key === 'Escape') { ctl.rec = null; repaintPanels(); focusEntity(rec.back); return; }
-  const ch = chordOfEvent(ev);
+  if (MOD_KEYS.includes(ev.key)) return;
+  const ch = chordOfEvent(ev, prefs.labMod, latch);
   if (!ch) return;
-  if (!ch.mods.includes('SUPER')) { rec.note = 'Un raccourci du labo commence par Alt (le Super du labo).'; repaintPanels(); return; }
+  if (latch) setLatch(false);
+  if (!ch.mods.includes('SUPER')) { rec.note = MOD_NOTE[prefs.labMod]; repaintPanels(); return; }
   const b = rec.index >= 0 ? reg.binds[rec.index] : null;
   const taken = conflictsFor(reg, parseBinds(ctl.conf), ch.mods, ch.key, b);
   const mine = taken.find(c => c.by === 'gnosix');
@@ -2104,7 +2148,7 @@ function renderSide() {
   const open = document.getElementById('checks')?.open ?? true;
   document.getElementById('side').innerHTML = tr(`<details id="checks"${open ? ' open' : ''}><summary><span>Vérifications</span><span class="cs"></span></summary><div class="chks" role="list"></div></details>`
     + `<section class="pre" aria-labelledby="pre-h"><h2 id="pre-h">Préréglages</h2><div class="presets">${PRESETS.map(p => `<button type="button" class="preset" data-preset="${p.id}" aria-pressed="false" aria-labelledby="pre-${p.id}-n" aria-describedby="pre-${p.id}-h"><b id="pre-${p.id}-n">${p.name}</b><small id="pre-${p.id}-h">${p.hint}</small></button>`).join('')}</div>`
-    + `<p class="note">Un préréglage garde la langue, le mouvement réduit, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.</p></section>`
+    + `<p class="note">Un préréglage garde la langue, le mouvement réduit, le Super du labo, les tracés, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.</p></section>`
     + `<p class="note keys"><kbd>F6</kbd> passe du shell à ce panneau, et retour.</p>`);
   checksHTML = '';
   markPreset(); renderChecks();
@@ -2237,6 +2281,7 @@ addEventListener('beforeunload', saveLayout);
 applyPrefs();
 notify({ app: 'chat', title: '#gnosix', body: 'Bienvenue dans le labo.' }, { toast: false });
 renderSide();
+paintSuper();
 fit();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(loop);
