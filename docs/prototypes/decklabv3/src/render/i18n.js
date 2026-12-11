@@ -203,6 +203,7 @@ const EN = {
   'Rechercher une application': 'Search for an application', 'Modes de recherche': 'Search modes',
   'Catégories': 'Categories', 'Aucun mode ne correspond.': 'No mode matches.',
   'Ce mode n’existe pas : rien n’est cherché.': 'This mode does not exist: nothing is searched.',
+  'Aucune macro : Réglages › Contrôles › Macros en crée une.': 'No macro: Settings › Controls › Macros makes one.',
   'Aucun résultat.': 'No results.', 'Armée dans la main': 'Armed in the hand', 'Ouverte': 'Open', 'ouverte': 'open',
   'Fréquentes': 'Frequent', 'Internet': 'Internet', 'Développement': 'Development', 'Multimédia': 'Multimedia',
   'Nom générique': 'Generic name', 'Nom': 'Name', 'Catégorie': 'Category', 'Mots-clés': 'Keywords',

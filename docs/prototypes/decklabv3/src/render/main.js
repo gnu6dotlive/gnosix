@@ -4,7 +4,7 @@
 import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules } from '../tx/tx.js';
 import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
-import { APPS, APP_META, appName, appIcon, appColor } from './seed.js';
+import { APPS, APP_META, appName, appIcon, appColor, isJoker } from './seed.js';
 import { seed, addOutput, OUTPUT_SPECS } from './seed.js';
 import { icon } from '../icons.js';
 import { PRESETS, presetState, matchPreset, cleanPrefs, cleanRails, tunables } from '../lab/presets.js';
@@ -791,7 +791,7 @@ function finishDrag(ev, cancelled) {
     if (t.output !== e.output || t.index !== (e.order ?? 0)) apply([{ type: 'hand.place', id: e.id, to: t.output, deck: `deck.${t.output}`, at: t.index }]);
   } else if (g.result?.kind === 'drop' && t.kind === 'appstack') {
     const e = store.scene.entities[d.id];
-    if (e) { apply([{ type: 'hand.disarm', id: e.id }]); notify({ app: e.app, title: frName(e.app), body: e.scope === 'common' ? 'Désarmée partout' : 'Désarmée sur cet écran' }); }
+    if (e) { apply([{ type: 'hand.disarm', id: e.id }]); notify(cardNotice(e.app, e.label, e.scope === 'common' ? 'Désarmée partout' : 'Désarmée sur cet écran')); }
   } else if (g.result?.kind === 'drop' && t.kind === 'desktop') {
     launchAt(d, t, rect);
   }
@@ -1269,6 +1269,13 @@ function closeStack(id) {
 function launchFromStack(id, app, tileNode) {
   const a = store.scene.entities[id];
   if (!a) return;
+  // a joker plays its macro (8u, K4), and the AppStack does as after a launch
+  if (isJoker(app)) {
+    runMacro(app.slice(6));
+    if (prefs.asCloseOnLaunch) apply([{ type: 'entity.remove', id }]);
+    else viewOf(a.output)?.renderStacks();
+    return;
+  }
   const face = tileNode?.querySelector('.face'), r = face?.getBoundingClientRect();
   stackFreq[app] = (stackFreq[app] || 0) + 1;
   const t = { output: a.output, ws: store.scene.outputs[a.output].ws.active };
@@ -1277,13 +1284,16 @@ function launchFromStack(id, app, tileNode) {
   if (prefs.asCloseOnLaunch) apply([{ type: 'entity.remove', id }]);
   else viewOf(a.output)?.renderStacks();
 }
+// a card's name and its notice's head: a joker's is its macro's (8u)
+const jokerName = app => ctl.reg.actions[app.slice(6)]?.name || app;
+const cardNotice = (app, label, body) => isJoker(app) ? { icon: 'joker', title: label || jokerName(app), body } : { app, title: frName(app), body };
 function armFromStack(a, app, scope, at = null) {
-  apply([{ type: 'hand.arm', app, label: appName(app), scope, output: a.output }]);
+  apply([{ type: 'hand.arm', app, label: isJoker(app) ? jokerName(app) : appName(app), scope, output: a.output }]);
   if (at != null) {
     const c = Object.values(store.scene.entities).find(x => x.kind === 'card' && x.output === a.output && x.app === app);
     if (c) apply([{ type: 'hand.place', id: c.id, to: a.output, deck: `deck.${a.output}`, at }]);
   }
-  notify({ app, title: frName(app), body: scope === 'common' ? 'Armée partout' : 'Armée sur cet écran' });
+  notify(cardNotice(app, null, scope === 'common' ? 'Armée partout' : 'Armée sur cet écran'));
 }
 function appstackAct(id, n) {
   const a = store.scene.entities[id];
@@ -1294,15 +1304,17 @@ function appstackAct(id, n) {
   if (ds.mode) { stackState(id, { text: withMode(st.text || '', ds.mode), menu: null }); focusField(id); return; }
   if (ds.act) {
     const app = ds.app;
-    if (ds.act === 'new') { launchFromStack(id, app, document.querySelector(`#holder [data-entity="${CSS.escape(`${id}.app.${app}`)}"]`)); return; }
+    if (ds.act === 'new' || ds.act === 'play') { launchFromStack(id, app, document.querySelector(`#holder [data-entity="${CSS.escape(`${id}.app.${app.replace(':', '.')}`)}"]`)); return; }
+    // « Modifier la macro… » (K5): the AppStack gives way to the Réglages
+    if (ds.act === 'editmacro') { apply([{ type: 'entity.remove', id }]); editMacro({ output: a.output, macro: app.slice(6) }); return; }
     if (ds.act === 'arm' || ds.act === 'armlocal') armFromStack(a, app, ds.act === 'arm' ? 'common' : 'local');
     if (ds.act === 'disarm') {
       const c = Object.values(store.scene.entities).find(x => x.kind === 'card' && x.output === a.output && x.app === app);
-      if (c) { apply([{ type: 'hand.disarm', id: c.id }]); notify({ app, title: frName(app), body: c.scope === 'common' ? 'Désarmée partout' : 'Désarmée sur cet écran' }); }
+      if (c) { apply([{ type: 'hand.disarm', id: c.id }]); notify(cardNotice(app, c.label, c.scope === 'common' ? 'Désarmée partout' : 'Désarmée sur cet écran')); }
     }
     // the actions change with the state: the keyboard goes to the first one
     viewOf(a.output)?.renderStacks();
-    focusEntity(`${id}.act.new`);
+    focusEntity(`${id}.act.${isJoker(app) ? 'play' : 'new'}`);
     return;
   }
   if (ds.app) launchFromStack(id, ds.app, n);
@@ -1435,7 +1447,11 @@ function dropStackCard(d, t, rect, ev) {
   const a = store.scene.entities[d.stack];
   if (a && ev && inStack(a.id, ev.clientX, ev.clientY)) return;
   if (t.kind === 'deck' && t.group === 'hand') armFromStack({ output: t.output }, d.app, 'common', t.index);
-  else if (t.kind === 'desktop') {
+  else if (t.kind === 'desktop' && isJoker(d.app)) {
+    // a joker played where it is let go (K6, O8)
+    runMacro(d.app.slice(6), { node: d.node, t, r: rect });
+    if (a && prefs.asCloseOnLaunch) apply([{ type: 'entity.remove', id: a.id }]);
+  } else if (t.kind === 'desktop') {
     stackFreq[d.app] = (stackFreq[d.app] || 0) + 1;
     launchApp(d.app, d.node, t, rect, 'appstack.card');
     if (a && prefs.asCloseOnLaunch) apply([{ type: 'entity.remove', id: a.id }]);

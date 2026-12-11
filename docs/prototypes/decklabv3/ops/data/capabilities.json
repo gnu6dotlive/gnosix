@@ -160,15 +160,16 @@
       ],
       "qa": [
         "tranche 8n",
-        "7g (réécrite en 8n)"
+        "7g (réécrite en 8n)",
+        "tranche 8u"
       ],
       "refs": [
-        "v3:src/appstack/search.js:118",
-        "v3:src/render/view.js:536",
+        "v3:src/appstack/search.js:122",
+        "v3:src/render/view.js:545",
         "v2:src/ui/04-panels.js:21"
       ]
     },
-    "note": "La v3 (8n) : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (Q-13). Désarmer en glissant dans l'AppStack (v2) : Q-14, réglage activé par défaut."
+    "note": "La v3 (8n) : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (Q-13). Désarmer en glissant dans l'AppStack (v2) : Q-14, réglage activé par défaut. La rubrique « ★ Jokers » de la v2 (8u, Q-19) : la dernière du rail, hors de « Tout », les macros de la table ; jouer, armer, désarmer, modifier, porter."
   },
   {
     "id": "CAP-09",

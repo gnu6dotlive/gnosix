@@ -50,7 +50,9 @@ const CATS = ['internet', 'dev', 'media', 'system'];
 test('8n N5/N7: browsing shows the frequent row, then A–Z under grouped letters; no empty category', () => {
   const c = stackContent(CAT, { cats: CATS, cols: 3, frequency: { terminal: 3, code: 1 } });
   assert.equal(c.intent, 'browse');
-  assert.deepEqual(c.rail.map(r => r.cat), ['all', 'internet', 'dev', 'system'], 'media holds nothing: not offered');
+  // (8u K1: « ★ Jokers » is always last, marked empty when the table has no macro)
+  assert.deepEqual(c.rail.map(r => r.cat), ['all', 'internet', 'dev', 'system', 'jokers'], 'media holds nothing: not offered');
+  assert.equal(c.rail.at(-1).empty, true);
   assert.ok(c.rail.every(r => r.count === null), 'no counts while browsing');
   assert.deepEqual(c.sections[0], { heading: 'Fréquentes', ids: ['terminal', 'code'], frequent: true });
   const letters = c.sections.slice(1);
@@ -92,4 +94,29 @@ test('8n N11: a hidden app is not offered, nor counted', () => {
   assert.ok(!c.order.includes('code'));
   const b = stackContent(CAT, { cats: CATS, hidden: new Set(['code', 'terminal']) });
   assert.ok(!b.rail.some(r => r.cat === 'dev'), 'a category left empty by hiding is not offered');
+});
+
+const JK = [{ id: 'joker:macro.focus-mode', name: 'Mode focus' }, { id: 'joker:macro.morning', name: 'Matin' }];
+
+test('8u K1/K2: « ★ Jokers » last, always; its tiles in table order; never in « Tout »', () => {
+  const all = stackContent(CAT, { cats: CATS, jokers: JK });
+  assert.equal(all.rail.at(-1).cat, 'jokers');
+  assert.equal(all.rail.at(-1).empty, false);
+  assert.ok(!all.order.some(id => id.startsWith('joker:')), 'Tout lists the apps only');
+  const j = stackContent(CAT, { cats: CATS, jokers: JK, cat: 'jokers' });
+  assert.equal(j.scope, 'jokers');
+  assert.deepEqual(j.sections, [{ heading: null, ids: ['joker:macro.focus-mode', 'joker:macro.morning'] }]);
+  const none = stackContent(CAT, { cats: CATS, jokers: [], cat: 'jokers' });
+  assert.equal(none.scope, 'jokers', 'the rubric stays, even empty');
+  assert.deepEqual(none.order, []);
+});
+
+test('8u K3: searched by name with the shell score, counted on the rail; another mode finds none', () => {
+  const s = stackContent(CAT, { cats: CATS, jokers: JK, text: 'mat' });
+  assert.equal(s.rail.at(-1).count, 1);
+  assert.equal(stackContent(CAT, { cats: CATS, jokers: JK, text: 'mat', cat: 'jokers' }).order[0], 'joker:macro.morning');
+  const e = stackContent(CAT, { cats: CATS, jokers: JK, text: '@e mat', cat: 'jokers' });
+  assert.deepEqual(e.order, []);
+  assert.equal(e.rail.at(-1).empty, true);
+  assert.deepEqual(stackContent(CAT, { cats: CATS, jokers: JK, text: '@zz x', cat: 'jokers' }).order, []);
 });
