@@ -18,16 +18,16 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-006** | I6 | Refonte des composants : boutons, bordures, puces, interrupteurs, glissières | refonte | OBSERVÉ | OBSERVÉ | 8r | done (8r) |
 | **DL-007** | I7 | Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar | manque | OBSERVÉ | OBSERVÉ | 8j | done (8j) |
 | **DL-008** | I8 | Le retuilage doit se voir avant que la carte touche le sol | bogue | OBSERVÉ | OBSERVÉ | 8m | done (8m) |
-| **DL-009** | — | Textes « Attend : » périmés dans les Réglages | dette | ABSENT | OBSERVÉ | 8t | open |
+| **DL-009** | — | Textes « Attend : » périmés dans les Réglages | dette | ABSENT | OBSERVÉ | 8t | done (8t) |
 | **DL-010** | — | AppStack : recherche, catégories, modes de la v2 | manque | OBSERVÉ | QUALIFIÉ | 8n | done (8n) |
 | **DL-011** | — | Contrôles : macros, commandes et recherche de la v2 | manque | OBSERVÉ | ABSENT | 8o | done |
 | **DL-012** | — | Notifications : règles par application, actions, groupement | manque | ABSENT | QUALIFIÉ | 8p | done (8p) |
 | **DL-013** | — | Formes de cache de la v2 | manque | OBSERVÉ | ABSENT | 8q | done |
 | **DL-014** | — | Modes de carte : rejoindre ou lancer | manque | OBSERVÉ | PARTIEL | 8q | done |
 | **DL-015** | — | Deux labos, deux titres, un seul servi : la confusion est possible | dette | OBSERVÉ | OBSERVÉ | 8k | done (8k) |
-| **DL-016** | — | Le nombre de contrôles de la QA dépend de la graine | dette | ABSENT | OBSERVÉ | 8t | open |
-| **DL-017** | — | Pas de script de CI locale ni de conteneur figé | dette | ABSENT | OBSERVÉ | 8t | open |
-| **DL-018** | — | Pas de comparaison visuelle ni d'instantané de l'arbre d'accessibilité | dette | ABSENT | OBSERVÉ | 8t | open |
+| **DL-016** | — | Le nombre de contrôles de la QA dépend de la graine | dette | ABSENT | OBSERVÉ | 8t | done (8t) |
+| **DL-017** | — | Pas de script de CI locale ni de conteneur figé | dette | ABSENT | OBSERVÉ | 8t | done (8t) |
+| **DL-018** | — | Pas de comparaison visuelle ni d'instantané de l'arbre d'accessibilité | dette | ABSENT | OBSERVÉ | 8t | done (8t) |
 | **DL-019** | — | La v3 n'est pas servie ; `deck.lab.local` sert encore la v2 | dette | OBSERVÉ | OBSERVÉ | 8k | done (8k) |
 ## Les signalements, un par un
 
@@ -155,7 +155,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-009 — Textes « Attend : » périmés dans les Réglages
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #53.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** done (8t). **Tranche :** 8t. **Issue :** #53.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -166,6 +166,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 **Références.** `v3:src/render/settings.js:35` · `v3:src/render/settings.js:37`.
 
 **Critère d'acceptation.** Chaque entrée de `WAITS` décrit ce qui manque encore ; un contrôle de la QA ou de `check_ops.py` signale une attente qui contredit une capacité ✅.
+
+**Implémentation 8t (2026-12-10, QUALIFIÉE).** Les entrées de Langue (la région, la disposition du clavier) et de Comportement (les délais du maintien, de la saisie et du dépôt, fixes dans le labo) n'étaient jamais affichées : elles le sont, sous les réglages réels de leurs pages, et disent ce qui manque encore. Un test node (`tests/settings.test.js`) refuse une entrée qu'aucune page n'affiche et une page en construction sans entrée ; le repli « Contrôles sans table » (jamais atteint dans le labo, il affichait « Attend : undefined » en test) est retiré.
 
 ### DL-010 — AppStack : recherche, catégories, modes de la v2
 
@@ -263,7 +265,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-016 — Le nombre de contrôles de la QA dépend de la graine
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #60.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** done (8t). **Tranche :** 8t. **Issue :** #60.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -275,9 +277,11 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Le total est stable (une ligne toujours présente, ou un total annoncé par section) ; `STATUS.md` et `QA-STRATEGY.md` donnent les totaux observés.
 
+**Implémentation 8t (2026-12-10, QUALIFIÉE).** La cause est confirmée dans le code : `view.checks()` n'ajoutait « contour régulier côté Bar » que si la Bar avait un profil. Les lignes sont désormais les mêmes à chaque appel (une ligne sans rien à mesurer est là, sans erreur). En chemin, deux contrôles « paint » échouaient quand la minute tournait : la largeur de l'horloge changeait avec ses chiffres, et sa taille mesurée est une topologie. L'horloge a des chiffres à chasse fixe (`tabular-nums`) : sa largeur ne bouge plus, la Bar non plus. Une sortie allumée mesure son horloge tout de suite, plus au tic suivant.
+
 ### DL-017 — Pas de script de CI locale ni de conteneur figé
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #61.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** done (8t). **Tranche :** 8t. **Issue :** #61.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -289,9 +293,11 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Un script décrit (et, quand l'opérateur l'autorise, écrit hors de `src/`) exécute build, tests, QA sur trois graines et `check_ops.py`, avec un code de sortie unique ; les dépendances sont figées ou conteneurisées.
 
+**Implémentation 8t (2026-12-10, QUALIFIÉE).** `tools/ci.sh` exécute build, tests node, QA sur 2026, 7 et 99 et `check_ops.py`, avec un seul code de sortie et un résumé par étape ; il affiche les versions de node, python, Playwright et Chromium. Le navigateur et Playwright se passent par `DECKLAB_CHROME` et `DECKLAB_PLAYWRIGHT` (lus aussi par `qa/run.cjs`), les sorties par `DECKLAB_QA_OUT`. Limite : pas de conteneur, les versions sont notées, pas figées.
+
 ### DL-018 — Pas de comparaison visuelle ni d'instantané de l'arbre d'accessibilité
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #62.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** done (8t). **Tranche :** 8t. **Issue :** #62.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -302,6 +308,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 **Références.** `v3:qa/run.cjs:28`.
 
 **Critère d'acceptation.** Décider d'une baseline (pixels ou structure ARIA) et de sa tolérance ; sinon, l'écrire comme limite dans STATUS et RISKS.
+
+**Implémentation 8t (2026-12-10, QUALIFIÉE).** `Q-18` : la baseline est l'arbre ARIA. La QA ouvre un labo neuf dans son propre contexte et compare exactement l'arbre de la sortie, de la fiche d'une carte, de l'AppStack, des Réglages et de la barre latérale à `qa/aria/*.yml` (l'heure normalisée) ; un écart échoue et écrit l'arbre vu à côté des captures ; `QA_ARIA_UPDATE=1` réécrit la baseline, à relire avant de la committer. Les pixels ne sont pas comparés (limite écrite dans `STATUS.md` et `RISKS.md`).
 
 ### DL-019 — La v3 n'est pas servie ; `deck.lab.local` sert encore la v2
 

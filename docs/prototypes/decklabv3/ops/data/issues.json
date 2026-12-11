@@ -205,7 +205,7 @@
     "cause_text": "Les tranches 8b et 7g ont livré ces fonctions sans mettre à jour les textes d'attente. Ils ne sont plus affichés (les pages ont un corps réel), mais restent une affirmation fausse dans le code.",
     "acceptance": "Chaque entrée de `WAITS` décrit ce qui manque encore ; un contrôle de la QA ou de `check_ops.py` signale une attente qui contredit une capacité ✅.",
     "tranche": "8t",
-    "status": "open",
+    "status": "done",
     "github": 53
   },
   {
@@ -362,7 +362,7 @@
     "cause_text": "`live()` ajoute un contrôle par ligne de `decklab.checks()` ; une ligne de profil de rail peut manquer quand une Bar est entièrement cachée à la fin du fuzz. Le total varie donc d'une unité. Aucun contrôle n'échoue.",
     "acceptance": "Le total est stable (une ligne toujours présente, ou un total annoncé par section) ; `STATUS.md` et `QA-STRATEGY.md` donnent les totaux observés.",
     "tranche": "8t",
-    "status": "open",
+    "status": "done",
     "github": 60
   },
   {
@@ -383,7 +383,7 @@
     "cause_text": "Le chemin du navigateur est codé en dur (avec un argv de secours), la graine est une variable d'environnement, et rien n'exécute build + tests + QA + `check_ops.py` d'un seul tenant.",
     "acceptance": "Un script décrit (et, quand l'opérateur l'autorise, écrit hors de `src/`) exécute build, tests, QA sur trois graines et `check_ops.py`, avec un code de sortie unique ; les dépendances sont figées ou conteneurisées.",
     "tranche": "8t",
-    "status": "open",
+    "status": "done",
     "github": 61
   },
   {
@@ -404,7 +404,7 @@
     "cause_text": "Les contrôles sont géométriques et sémantiques, pas perceptuels ; une régression de rendu ou de nom accessible peut passer.",
     "acceptance": "Décider d'une baseline (pixels ou structure ARIA) et de sa tolérance ; sinon, l'écrire comme limite dans STATUS et RISKS.",
     "tranche": "8t",
-    "status": "open",
+    "status": "done",
     "github": 62
   },
   {

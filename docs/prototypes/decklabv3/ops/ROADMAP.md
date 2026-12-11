@@ -407,6 +407,33 @@ seconde grammaire. Les réglages vivent dans leurs pages ; la barre latérale n'
 - Les textes « Attend : » sont vrais.
 - Une baseline visuelle/ARIA est décidée, ou la limite est écrite dans `STATUS.md` et `RISKS.md`.
 
+**Fait (2026-12-10).** T1–T6 tenus : `tools/ci.sh` sort en 0, QA 1448/1448 sur les trois graines ;
+`DL-009`, `DL-016`, `DL-017`, `DL-018` done. En chemin : l'horloge à chasse fixe, et mesurée dès
+qu'une sortie s'allume (deux contrôles « paint » dépendaient de la minute).
+
+**Décidé (2026-12-10).** `Q-18` : la baseline est l'arbre ARIA (rôles et noms des surfaces clés),
+comparé exactement à des fichiers versionnés ; les pixels restent une limite écrite.
+
+**Les faits (OBSERVÉ 2026-12-10).** Trois commandes manuelles (build, tests, QA) plus `check_ops.py` ;
+le navigateur se passe en argument de `qa/run.cjs`. Le total de la QA varie d'une unité selon la
+graine (1349/1350/1349 après 8s) : `view.checks()` n'ajoute la ligne « contour régulier côté Bar »
+que si la Bar a un profil, et une Bar cachée entière n'en a pas (`DL-016`, la cause passe de
+HYPOTHÈSE à QUALIFIÉ). Les entrées `WAITS` de Langue et Comportement ne sont jamais affichées.
+
+**Parité et contrat (T1–T6).**
+
+| | Invariant | Source |
+|---|---|---|
+| T1 | `tools/ci.sh` exécute, dans l'ordre, build, tests node, QA sur les graines 2026, 7 et 99, et `check_ops.py` ; un seul code de sortie (0 seulement si tout passe) ; un résumé par étape. Local seulement. | `DL-017` |
+| T2 | Le navigateur et Playwright se passent par `DECKLAB_CHROME` et `DECKLAB_PLAYWRIGHT` (ou les arguments) ; les sorties de la QA vont hors du dépôt (`DECKLAB_QA_OUT`). Le script affiche les versions (node, python, Playwright, Chromium). | `DL-017` |
+| T3 | `decklab.checks()` donne les mêmes lignes à chaque appel ; une ligne sans rien à mesurer est là, sans erreur. Le total de la QA est le même pour les trois graines. | `DL-016` |
+| T4 | Chaque entrée `WAITS` est affichée par sa page et dit ce qui manque encore ; un test node refuse une entrée qu'aucune page n'affiche, et une page en construction sans entrée. | `DL-009` |
+| T5 | Baseline ARIA (`Q-18`) : la QA prend, dans un contexte neuf, l'arbre ARIA de la sortie, de la fiche d'une carte, de l'AppStack, des Réglages et de la barre latérale, et le compare exactement à `qa/aria/*.yml` (l'heure normalisée). Un écart échoue et écrit l'arbre vu à côté des captures ; `QA_ARIA_UPDATE=1` réécrit la baseline, à relire avant de la committer. Une baseline absente échoue. | `DL-018` |
+| T6 | `STATUS.md` et `QA-STRATEGY.md` donnent les totaux observés ; `RISKS.md` écrit la limite des pixels. | `DL-016`, `DL-018` |
+
+**Limites (écrites).** Pas de conteneur : les versions sont affichées et notées dans `DEVOPS.md`, pas
+figées. Pas de comparaison de pixels (`Q-18`).
+
 **Risques.** Le script ne doit pas devenir une CI distante ; il reste local. Le chemin du navigateur
 doit rester paramétrable.
 

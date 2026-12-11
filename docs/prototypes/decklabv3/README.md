@@ -18,7 +18,8 @@ a pure scene engine, with a renderer that only projects it.
 | `src/render/` | one view per output, projecting the store: frame and Bar from the topology, roles and names from the entity kinds, the Deck's hover wave as a motion (the shape follows it each frame, no topology revision), windows from the wm | tranche 4 |
 | `src/icons.js` | Tabler icons only, inlined at build time from `crates/gnos-icons` | tranche 4 |
 | `build.py` | one offline page (`../decklabv3.html`); every module keeps its own scope; imports resolved at build time; unknown names, cycles and unknown icons stop the build | tranche 4 |
-| `qa/run.cjs` | browser QA: roles, live shape checks while hovering, the 1000-title bench, the rail move, the cost of the shape | tranche 4 |
+| `qa/run.cjs` | browser QA: roles, live shape checks while hovering, the 1000-title bench, the rail move, the cost of the shape; the ARIA baseline (`qa/aria/*.yml`, Q-18) of the output, a sheet, the AppStack, the Réglages and the sidebar, compared exactly (`QA_ARIA_UPDATE=1` rewrites it) | tranches 4, 8t |
+| `tools/ci.sh` | the local chain in one command: build, node tests, QA on seeds 2026/7/99, `check_ops.py`; one exit code, a summary per step, the versions printed; `DECKLAB_CHROME`, `DECKLAB_PLAYWRIGHT`, `DECKLAB_QA_OUT`, `DECKLAB_SEEDS` | tranche 8t |
 | `src/motion/motion.js` | motion contracts, hardened: duplicates refused, `held.window` and `held.card` distinct, the face as a continuous phase (a takeover keeps rect, rotation, face and turn, and lands flat), flights holding their entity and output ids, carried by translation, starting from the drawn rect. The views play them from tranche 7 (cards opening windows, the stash); a layout motion `desktop.layout` (a launch's retile: the windows already there slide to their new tiles and are in place before the card lands; `retileMs`, capped 40 ms before the landing; tranche 8m) | tranche 5 |
 | `src/a11y/a11y.js` | the keyboard model from the topology (Tab between regions — open surface, Bar, Deck, windows — arrows along each region's axis, Home/End, memory per region), Escape on a surface stack per output with the focus given back, names composed from the state, WCAG contrast; the light dismiss (a press closes every open surface it is not in, a surface's own opener left to the click; tranche 8i) | tranche 6 |
 | `src/render/flights.js` | the flight runtime of an output: plays the contracts (one object, one flight; takeover by key), faces scaled from their natural size | tranche 7a |
@@ -46,10 +47,11 @@ a pure scene engine, with a renderer that only projects it.
 | `src/render/tokens.js` | the design tokens (Anthracite + Signal Orange, semantic/app colors, radii, type and material edges) set as CSS variables at start; measured contrast pairs; « Matière et congé » controls and the Instrument page voice | tranches 6, 8r |
 
 ```
+tools/ci.sh                 # all of it, one exit code (or the steps below)
 node --test tests/          # the engine, in node
 python3 build.py            # ../decklabv3.html
 node qa/run.cjs <out-dir>   # the page, in a headless browser
 ```
 
-decklabv2 stays frozen as the reference until the parity suite (tranche 7) is green.
+decklabv2 is frozen and archived; decklabv3 is the daily lab (8k).
 The parity with the v2 is tracked in `parite-v2.md` (what is covered, what is missing, the decisions to take).

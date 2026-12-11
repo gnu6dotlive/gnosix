@@ -562,6 +562,15 @@ Ferme `DL-011` (#55). La référence est la v2 ; la décision est `Q-16` (comme 
 - **Un défaut trouvé en chemin.** L'enveloppe était mesurée à `max-content`, puis posée plus étroite : une ligne de commande longue perdait sa dernière ligne dans le centre des notifications. La hauteur est maintenant mesurée une seconde fois, à la largeur qui sera la sienne.
 - **Non porté.** Les reçus de la v2 (absents de la v3 depuis 8g) et la rubrique « ★ Jokers » de l'AppStack (la v3 suit le catalogue du shell ; un joker s'arme dans Contrôles).
 
+## Tranche 8t : l'outillage
+
+Ferme `DL-009` (#53), `DL-016` (#60), `DL-017` (#61) et `DL-018` (#62). La décision est `Q-18` (la baseline est l'arbre ARIA). Le contrat est dans `ROADMAP.md` (T1–T6).
+
+- **Une commande.** `tools/ci.sh` enchaîne build, tests node, QA sur les trois graines et `check_ops.py`, joue toutes les étapes même après un échec (le résumé dit tout ce qui casse) et sort en 0 seulement si tout passe. Les chemins du navigateur et de Playwright, et le dossier des sorties, sont des variables ; les versions sont affichées. Pas de conteneur : c'est une limite écrite.
+- **Un total stable.** `view.checks()` sautait la ligne « contour régulier côté Bar » quand la Bar n'avait pas de profil : le total dépendait de la graine. Les lignes sont désormais fixes. Le même passage a montré deux contrôles « paint » qui échouaient quand la minute tournait : les chiffres de Space Grotesk n'ont pas tous la même largeur, la taille de l'horloge changeait, et une taille mesurée est une topologie. L'horloge a des chiffres à chasse fixe ; sa largeur, et donc la forme de la Bar, ne bougent plus à la minute. Et une sortie allumée mesurait son horloge au tic suivant, jusqu'à une seconde plus tard, en pleine interaction : elle la mesure désormais avec la sortie, comme au chargement.
+- **Les attentes vraies.** Deux entrées `WAITS` (Langue, Comportement) n'étaient jamais affichées ; elles le sont, et un test node lie chaque entrée à sa page. Le repli « Contrôles sans table », jamais atteint dans le labo, cachait en test une page sans contrôle reconnu (« Attend : undefined ») ; il est retiré et le test reconnaît les contrôles de la table.
+- **La baseline ARIA.** Un labo neuf, dans son propre contexte : l'arbre de rôles et de noms de cinq surfaces, comparé ligne à ligne à `qa/aria/*.yml`. La baseline a été relue avant d'entrer dans le dépôt. Elle montre deux choses à reprendre plus tard, sans être des défauts de 8t : le nom d'un préréglage colle son nom et son indice (« Gnosix les défauts »), et les pages du labo portent « labo » dans leur nom (« Fenêtres labo »).
+
 ## Tranche 8s : l'habillage du labo
 
 Ferme `DL-005` (#49), avec 8k pour la sortie unique. La référence est l'inspecteur de la v2 ; les décisions sont `Q-06` C (une barre latérale fine et une page Labo) et `Q-17` (les préréglages). La parité est dans `ROADMAP.md` (H1–H9).

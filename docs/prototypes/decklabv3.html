@@ -65,7 +65,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .bar .module{min-width:40px;min-height:40px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:500 var(--t-s) var(--sans);padding:0 6px;cursor:pointer}
 
 .bar .module .ti{width:22px;height:22px;display:block;margin:auto}
-.bar .module[data-module=clock]{font:600 var(--t-s)/1.1 var(--sans);white-space:normal;max-width:54px}
+.bar .module[data-module=clock]{font:600 var(--t-s)/1.1 var(--sans);font-variant-numeric:tabular-nums;white-space:normal;max-width:54px}
 .deck{position:absolute;inset:0;pointer-events:none}
 .deck .card{position:absolute;left:0;top:0;transform-origin:50% 50%;pointer-events:auto;border:1px solid var(--edge-warm);background:var(--ivory);padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:var(--shadow-card)}
 
@@ -2327,7 +2327,6 @@ const EN = {
   'Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ': 'Lab-only page: it does not exist in the shell. Proposal for Shell › ',
   'Sorties': 'Outputs',
   'Langue': 'Language', 'Le labo change de langue immédiatement.': 'The lab switches language immediately.',
-  'La région et la disposition du clavier viendront avec le shell.': 'Region and keyboard layout will come with the shell.',
   'Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.': 'Every motion of an object between two shell places is a contract declared by its two ends. It keeps its form: never a fade.',
   'decklabv3 · laboratoire du shell': 'decklabv3 · shell laboratory',
   'Disposition des sorties : ': 'Output layout: ', 'espace ': 'workspace ',
@@ -2443,6 +2442,7 @@ const EN = {
   'Entre les groupes': 'Between the groups', 'Un espace': 'A space', 'Un sillon': 'A groove',
   'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.': 'Between the hand, the module cards and the cache: a space, or a groove in the matter. Never a line.',
   'la région et la disposition du clavier.': 'the region and the keyboard layout.',
+  'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).': 'the delays of holding, grabbing and dropping cards (fixed in the lab).',
   'les applications par défaut.': 'the default applications.',
   // the AppStack (8n)
   'Rechercher une application': 'Search for an application', 'Modes de recherche': 'Search modes',
@@ -4365,6 +4365,8 @@ const PAGE = {
   advanced: ['Avancé', () => icon('adjustments-horizontal')], windows: ['Fenêtres', () => icon('app-window')], motion: ['Mouvements', () => icon('route')],
   controls: ['Contrôles', () => icon('keyboard')], lab: ['Labo', () => icon('flask')], about: ['À propos', () => icon('info-circle')],
 };
+// what a page still waits for: every entry is shown by its page, and a page
+// under construction has one (tests/settings.test.js, 8t, DL-009)
 const WAITS = {
   appearance: 'la teinte et l’opacité de la matière, la face des cartes.',
   wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
@@ -4375,7 +4377,7 @@ const WAITS = {
   apps: 'les applications par défaut.',
   deck: 'le bord du Deck et la forme de ses cartes.',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
-  behaviour: 'le maintien, la saisie et le dépôt des cartes.',
+  behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
   dictation: 'la bulle simulée et ses trois formes.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
@@ -4445,13 +4447,14 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + building(page);
   } else if (page === 'lang') {
     body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
-      + `<p class="note">La région et la disposition du clavier viendront avec le shell.</p>`;
+      + building(page);
   } else if (page === 'behaviour') {
     body = `<h3 class="grp">Le curseur</h3>`
       + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
       + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
       + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus))
-      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.');
+      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
+      + building(page);
   } else if (page === 'apps') {
     const hidden = prefs.hiddenApps || [];
     body = `<h3 class="grp">AppStack</h3>`
@@ -4556,7 +4559,6 @@ const kbd = b => [...MOD_ORDER.filter(m => b.mods.includes(m)).map(m => MOD_CAP[
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const STATE_LABEL = { owned: 'géré', adopted: 'adopté', external: 'externe', conflict: 'conflit', missing: 'manquant' };
 function controlsPage(c) {
-  if (!c) return building('controls');
   const { reg, conf, config, rec, lab } = c;
   const blk = readBlock(conf), edited = blk.found && !blk.intact;
   const rows = classify(reg, parseBinds(conf)), stateOf = new Map(rows.filter(r => r.bind).map(r => [r.bind, r.state]));
@@ -4671,7 +4673,7 @@ function settingsHTML(panelId, page, ctx) {
     `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) && p !== 'lab' ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
   return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" data-page="${page}" data-voice="${pageVoice(page)}" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
 }
-return { SET_CATS, LAB_PAGES, pageVoice, PAGES, pageHTML, labJSON, fillLab, filterTable, settingsHTML };
+return { SET_CATS, LAB_PAGES, pageVoice, PAGES, WAITS, pageHTML, labJSON, fillLab, filterTable, settingsHTML };
 })();
 
 /* ===== render/view.js ===== */
@@ -5345,11 +5347,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   // live checks on what is on screen now
   function checks() {
     topology();
+    // the same rows every time (8t, DL-016): a row with nothing to measure
+    // (no profile yet, a Bar hidden whole) is there, without an error
     const rows = [];
-    if (v.last?.prof) {
-      rows.push({ name: `${outputId}: contour régulier`, errors: regularityErrors(v.last.prof.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
-      rows.push({ name: `${outputId}: marge au-dessus des cartes`, errors: marginErrors(v.last.prof.v, v.last.geo, SHAPE.margin) });
-    }
+    rows.push({ name: `${outputId}: contour régulier`, errors: v.last?.prof ? regularityErrors(v.last.prof.v, { fillet: SHAPE.fillet, round: SHAPE.round }) : [] });
+    rows.push({ name: `${outputId}: marge au-dessus des cartes`, errors: v.last?.prof ? marginErrors(v.last.prof.v, v.last.geo, SHAPE.margin) : [] });
     const small = [];
     for (const [id, n] of nodes) {
       const need = KINDS[store.scene.entities[id]?.kind]?.minTarget || 0;
@@ -5363,8 +5365,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const n = nodes.get(k.sh.id);
       if (n && k.sh.fit !== 'scroll' && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)) cut.push(`${k.sh.id}: contenu coupé (${n.scrollWidth}×${n.scrollHeight} dans ${n.clientWidth}×${n.clientHeight})`);
     }
+    rows.push({ name: `${outputId}: contour régulier côté Bar`, errors: v.last?.railProf ? regularityErrors(v.last.railProf.v, { fillet: SHAPE.fillet, round: SHAPE.round }) : [] });
     if (v.last?.railProf) {
-      rows.push({ name: `${outputId}: contour régulier côté Bar`, errors: regularityErrors(v.last.railProf.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
       if (v.last.railBox) cut.push(...containErrors(v.last.railProf.v, v.last.railBox));
       if (v.last.toastBox) cut.push(...containErrors(v.last.railProf.v, v.last.toastBox));
       const tn = v.topo?.toasts[0] && nodes.get(v.topo.toasts[0].id);
@@ -5774,6 +5776,8 @@ function setOutput(id, on) {
   }
   try { localStorage.setItem(OUT_KEY, Object.keys(store.scene.outputs).join(',')); } catch (e) {}
   fit(); afterTopology(); syncNotifs(); repaintPanels(); readout();
+  // an output switched on has its clock measured now, not at the next tick
+  if (on) clock();
   return true;
 }
 

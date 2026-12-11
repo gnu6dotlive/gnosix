@@ -33,7 +33,9 @@ const PAGE = {
   advanced: ['Avancé', () => icon('adjustments-horizontal')], windows: ['Fenêtres', () => icon('app-window')], motion: ['Mouvements', () => icon('route')],
   controls: ['Contrôles', () => icon('keyboard')], lab: ['Labo', () => icon('flask')], about: ['À propos', () => icon('info-circle')],
 };
-const WAITS = {
+// what a page still waits for: every entry is shown by its page, and a page
+// under construction has one (tests/settings.test.js, 8t, DL-009)
+export const WAITS = {
   appearance: 'la teinte et l’opacité de la matière, la face des cartes.',
   wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
   power: 'la batterie, les profils d’énergie et « rester éveillé ».',
@@ -43,7 +45,7 @@ const WAITS = {
   apps: 'les applications par défaut.',
   deck: 'le bord du Deck et la forme de ses cartes.',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
-  behaviour: 'le maintien, la saisie et le dépôt des cartes.',
+  behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
   dictation: 'la bulle simulée et ses trois formes.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
@@ -113,13 +115,14 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + building(page);
   } else if (page === 'lang') {
     body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
-      + `<p class="note">La région et la disposition du clavier viendront avec le shell.</p>`;
+      + building(page);
   } else if (page === 'behaviour') {
     body = `<h3 class="grp">Le curseur</h3>`
       + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
       + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
       + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus))
-      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.');
+      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
+      + building(page);
   } else if (page === 'apps') {
     const hidden = prefs.hiddenApps || [];
     body = `<h3 class="grp">AppStack</h3>`
@@ -224,7 +227,6 @@ const kbd = b => [...MOD_ORDER.filter(m => b.mods.includes(m)).map(m => MOD_CAP[
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const STATE_LABEL = { owned: 'géré', adopted: 'adopté', external: 'externe', conflict: 'conflit', missing: 'manquant' };
 function controlsPage(c) {
-  if (!c) return building('controls');
   const { reg, conf, config, rec, lab } = c;
   const blk = readBlock(conf), edited = blk.found && !blk.intact;
   const rows = classify(reg, parseBinds(conf)), stateOf = new Map(rows.filter(r => r.bind).map(r => [r.bind, r.state]));

@@ -667,11 +667,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   // live checks on what is on screen now
   function checks() {
     topology();
+    // the same rows every time (8t, DL-016): a row with nothing to measure
+    // (no profile yet, a Bar hidden whole) is there, without an error
     const rows = [];
-    if (v.last?.prof) {
-      rows.push({ name: `${outputId}: contour régulier`, errors: regularityErrors(v.last.prof.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
-      rows.push({ name: `${outputId}: marge au-dessus des cartes`, errors: marginErrors(v.last.prof.v, v.last.geo, SHAPE.margin) });
-    }
+    rows.push({ name: `${outputId}: contour régulier`, errors: v.last?.prof ? regularityErrors(v.last.prof.v, { fillet: SHAPE.fillet, round: SHAPE.round }) : [] });
+    rows.push({ name: `${outputId}: marge au-dessus des cartes`, errors: v.last?.prof ? marginErrors(v.last.prof.v, v.last.geo, SHAPE.margin) : [] });
     const small = [];
     for (const [id, n] of nodes) {
       const need = KINDS[store.scene.entities[id]?.kind]?.minTarget || 0;
@@ -685,8 +685,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const n = nodes.get(k.sh.id);
       if (n && k.sh.fit !== 'scroll' && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1)) cut.push(`${k.sh.id}: contenu coupé (${n.scrollWidth}×${n.scrollHeight} dans ${n.clientWidth}×${n.clientHeight})`);
     }
+    rows.push({ name: `${outputId}: contour régulier côté Bar`, errors: v.last?.railProf ? regularityErrors(v.last.railProf.v, { fillet: SHAPE.fillet, round: SHAPE.round }) : [] });
     if (v.last?.railProf) {
-      rows.push({ name: `${outputId}: contour régulier côté Bar`, errors: regularityErrors(v.last.railProf.v, { fillet: SHAPE.fillet, round: SHAPE.round }) });
       if (v.last.railBox) cut.push(...containErrors(v.last.railProf.v, v.last.railBox));
       if (v.last.toastBox) cut.push(...containErrors(v.last.railProf.v, v.last.toastBox));
       const tn = v.topo?.toasts[0] && nodes.get(v.topo.toasts[0].id);

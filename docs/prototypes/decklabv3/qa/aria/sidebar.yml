@@ -1,0 +1,28 @@
+- complementary "Labo":
+  - group:
+    - text: Vérifications tout va bien
+    - list:
+      - listitem: scène cohérente
+      - listitem: aucune transaction mal classée
+      - listitem: wm cohérent
+      - listitem: main commune et cartes locales (J10)
+      - listitem: "modules : une fois chacun, dans la Bar ou le Deck"
+      - listitem: notifications cohérentes
+      - listitem: "cache : ses piles suivent sa forme (8q)"
+      - listitem: table des raccourcis cohérente
+      - listitem: le focus est quelque part de réel
+      - listitem: "main: contour régulier"
+      - listitem: "main: marge au-dessus des cartes"
+      - listitem: "main: cibles à leur taille minimale"
+      - listitem: "main: contour régulier côté Bar"
+      - listitem: "main: les surfaces contiennent leur contenu"
+  - region "Préréglages":
+    - heading "Préréglages" [level=2]
+    - button "Gnosix les défauts" [pressed]
+    - button "Master la maîtresse au centre"
+    - button "Bar en haut la Bar au bord haut"
+    - button "Bar toujours là la Bar ne se cache pas"
+    - button "Cache par app une pile par app"
+    - button "Panneaux au clic un clic ouvre un panneau de la Bar"
+    - paragraph: Un préréglage garde la langue, le mouvement réduit, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.
+  - paragraph: F6 passe du shell à ce panneau, et retour.

@@ -82,7 +82,6 @@ const EN = {
   'Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ': 'Lab-only page: it does not exist in the shell. Proposal for Shell › ',
   'Sorties': 'Outputs',
   'Langue': 'Language', 'Le labo change de langue immédiatement.': 'The lab switches language immediately.',
-  'La région et la disposition du clavier viendront avec le shell.': 'Region and keyboard layout will come with the shell.',
   'Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.': 'Every motion of an object between two shell places is a contract declared by its two ends. It keeps its form: never a fade.',
   'decklabv3 · laboratoire du shell': 'decklabv3 · shell laboratory',
   'Disposition des sorties : ': 'Output layout: ', 'espace ': 'workspace ',
@@ -198,6 +197,7 @@ const EN = {
   'Entre les groupes': 'Between the groups', 'Un espace': 'A space', 'Un sillon': 'A groove',
   'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.': 'Between the hand, the module cards and the cache: a space, or a groove in the matter. Never a line.',
   'la région et la disposition du clavier.': 'the region and the keyboard layout.',
+  'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).': 'the delays of holding, grabbing and dropping cards (fixed in the lab).',
   'les applications par défaut.': 'the default applications.',
   // the AppStack (8n)
   'Rechercher une application': 'Search for an application', 'Modes de recherche': 'Search modes',

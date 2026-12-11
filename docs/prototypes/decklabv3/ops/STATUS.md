@@ -1,6 +1,6 @@
 # decklabv3 — STATUS
 
-**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8s (habillage : barre latérale et page Labo), sur la forge. **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8t (outillage : `tools/ci.sh`, total stable, baseline ARIA), sur la forge. **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
 **Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
 **Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
 
@@ -9,14 +9,15 @@
 | Contrôle | Résultat | Commande |
 |---|---|---|
 | Construction | page de **465 KiB**, **32 modules**, **69 icônes** | `python3 build.py` |
-| Tests node | **178 / 178**, dans 24 fichiers | `node --test tests/` |
-| QA navigateur, graine 2026 | **1349 / 1349** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
-| QA navigateur, graines 7 et 99 | **1350 / 1350** (7) et **1349 / 1349** (99) | idem |
+| Tests node | **179 / 179**, dans 24 fichiers | `node --test tests/` |
+| Chaîne locale | `tools/ci.sh` : build, node, QA × 3, `check_ops.py`, code de sortie 0 | `tools/ci.sh` |
+| QA navigateur, graine 2026 | **1448 / 1448** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graines 7 et 99 | **1448 / 1448** (le même total, 8t) | idem |
 
 Le total de la QA varie d'une unité selon la graine : `live()` ajoute un contrôle par ligne de
 `decklab.checks()`, et une ligne de profil de rail peut manquer quand une Bar est entièrement cachée
 à la fin du fuzz. Aucun contrôle n'échoue. C'est consigné comme `DL-016` (HYPOTHÈSE sur la cause
-exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'habillage (8s) ; ils sont à refaire à chaque tranche.
+exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'outillage (8t) ; ils sont à refaire à chaque tranche.
 
 ## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
 
@@ -27,6 +28,7 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'habillage (8s)
 - **Les modules (8j)** : déplacement et réordonnancement Deck↔Bar ; place gardée par sortie et restaurable depuis Réglages › Deck (`CAP-10`).
 - **Les composants (8r, accepté)** : « Matière et congé » dans les Réglages ; « Instrument » sur Fenêtres, Mouvements et Contrôles ; jetons Anthracite/Orange Signal, contrastes mesurés, focus creusé et cibles 32 px. Le code, la QA et la revue de perception sur captures sont validés ; `DL-006` est terminé dans le registre local.
 - **L'AppStack (8n)** : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (`Q-13`) (`CAP-08`).
+- **L'outillage (8t)** : `tools/ci.sh` (une commande, un code de sortie), un total de QA identique sur les trois graines, des attentes « Attend : » liées à leur page, et la baseline ARIA de cinq surfaces (`Q-18`, `qa/aria/`).
 - **L'habillage (8s)**, d'après la v2 : une barre latérale à droite de la scène (les vérifications vivantes, six préréglages) et Réglages › Labo (mouvement réduit, aide, réinitialiser, copier, JSON) ; les réglages sont gardés d'une session à l'autre (`Q-06` C, `Q-17`, `CAP-26`).
 - **Les contrôles (8o)**, d'après la v2 : les macros (pas à pas, jokers dans la main), les commandes et la recherche dans la table ; lanceurs, commandes et macros agissent dans le labo (`Q-16`, `CAP-19`).
 - **La cache et les cartes (8q)**, d'après la v2 : « Un paquet » ou « Une pile par app », chaque pile avec sa fiche (`Q-15`) ; le mode de carte rejoindre/lancer, Maj+clic lance (`CAP-04`, `CAP-07`).
@@ -62,9 +64,9 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'habillage (8s)
 | ~~Formes de cache~~ faites en 8q : paquet ou pile par app (`Q-15`) | `DL-013` | — |
 | ~~Modes de carte (rejoindre/lancer)~~ faits en 8q (J1 de la v2) | `DL-014` | — |
 | ~~Deux labos, deux titres~~ v3 quotidienne, v2 marquée archive (8k) | `DL-015` | — |
-| Total de QA dépendant de la graine | `DL-016` | v3 |
-| Pas de CI locale ni de conteneur | `DL-017` | v3 |
-| Pas de baseline visuelle ni ARIA | `DL-018` | v3 |
+| ~~Total de QA dépendant de la graine~~ lignes fixes en 8t | `DL-016` | — |
+| ~~Pas de CI locale~~ `tools/ci.sh` en 8t ; pas de conteneur (limite) | `DL-017` | v3 (conteneur) |
+| ~~Pas de baseline ARIA~~ faite en 8t (`Q-18`) ; pas de baseline de pixels (limite) | `DL-018` | v3 (pixels) |
 | ~~v3 non servie~~ `deck.lab.local` sert la v3, `labctl verify` le contrôle (8k) | `DL-019` | — |
 
 ## Limites connues, à ne pas promouvoir
@@ -76,9 +78,13 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'habillage (8s)
   cibles) ; l'usage réel par une personne avec un lecteur d'écran n'est pas revendiqué, comme pour le
   shell (`shell:docs/status/STATUS.md:51`).
 - **Pas de test sur deux navigateurs.** La QA vise le Chromium sans tête épinglé par le chemin de
-  `v3:qa/run.cjs:6`.
-- **Pas de comparaison visuelle.** Les captures sont écrites, jamais comparées (`DL-018`).
-- **La v2 est gelée** (D6) et reste la référence servie ; ses défauts d'onglet figé et de groupe
+  `v3:qa/run.cjs:9` (ou `DECKLAB_CHROME`).
+- **Pas de comparaison de pixels** (`Q-18`). L'arbre ARIA des surfaces clés est comparé à une
+  baseline (`qa/aria/`) ; les captures sont écrites et se regardent à chaque tranche, sans comparaison
+  automatique.
+- **Pas de conteneur.** `tools/ci.sh` affiche les versions de node, python, Playwright et Chromium ;
+  elles ne sont pas figées (`DL-017`).
+- **La v2 est gelée** (D6) : archive, plus servie (`deck.lab.local` sert la v3 depuis 8k) ; ses défauts d'onglet figé et de groupe
   écrasé n'ont pas été corrigés ici.
 - **Les chiffres de forme** (coût du profil) sont ceux de la QA et du journal ; ils ne sont pas un
   budget de production.

@@ -234,6 +234,8 @@ function setOutput(id, on) {
   }
   try { localStorage.setItem(OUT_KEY, Object.keys(store.scene.outputs).join(',')); } catch (e) {}
   fit(); afterTopology(); syncNotifs(); repaintPanels(); readout();
+  // an output switched on has its clock measured now, not at the next tick
+  if (on) clock();
   return true;
 }
 

@@ -1,9 +1,12 @@
 // decklabv3 — asserting QA in a headless browser. Exit code 1 on any failure.
 //   node qa/run.cjs <out-dir> [playwright-core path] [chromium path]
+//   (or DECKLAB_PLAYWRIGHT, DECKLAB_CHROME; QA_FUZZ_SEED picks the fuzz;
+//   QA_ARIA_UPDATE=1 rewrites the ARIA baseline in qa/aria/, to be read
+//   before it is committed)
 const path = require('path');
 const fs = require('fs');
-const PW = process.argv[3] || '/usr/lib/node_modules/@playwright/cli/node_modules/playwright-core';
-const CHROME = process.argv[4] || process.env.HOME + '/.cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-linux64/chrome-headless-shell';
+const PW = process.argv[3] || process.env.DECKLAB_PLAYWRIGHT || '/usr/lib/node_modules/@playwright/cli/node_modules/playwright-core';
+const CHROME = process.argv[4] || process.env.DECKLAB_CHROME || process.env.HOME + '/.cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-linux64/chrome-headless-shell';
 const OUT = process.argv[2] || 'qa-out';
 const PAGE = 'file://' + path.resolve(__dirname, '../../decklabv3.html');
 const { chromium } = require(PW);
@@ -29,6 +32,37 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   const live = async label => {
     for (const row of await ev(() => decklab.checks())) check(`${label}: ${row.name}`, !row.errors.length, row.errors.slice(0, 2).join('; '));
   };
+
+  // ---- 8t T5 (Q-18): the ARIA baseline. A fresh lab, in its own context
+  // (no seed, no stored state), and the tree of roles and names of its key
+  // surfaces, compared exactly with qa/aria/*.yml; the time is normalised ----
+  {
+    const ARIA = path.resolve(__dirname, 'aria'), update = process.env.QA_ARIA_UPDATE === '1';
+    const ctxA = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    const pa = await ctxA.newPage();
+    await pa.goto(PAGE); await pa.waitForTimeout(800);
+    const norm = t => t.replace(/\b\d{1,2}:\d{2}\b/g, 'HH:MM');
+    const base = async (name, sel) => {
+      const seen = norm(await pa.locator(sel).first().ariaSnapshot()) + '\n', file = path.join(ARIA, `${name}.yml`);
+      if (update) { fs.mkdirSync(ARIA, { recursive: true }); fs.writeFileSync(file, seen); }
+      const want = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+      if (want !== seen) fs.writeFileSync(path.join(OUT, `aria-${name}.yml`), seen);
+      const a = (want || '').split('\n'), b = seen.split('\n'), i = a.findIndex((l, k) => l !== b[k]);
+      check(`8t T5: the ARIA tree of ${name} is the baseline's`, want === seen, want === null ? `no baseline ${name}.yml` : `line ${i + 1}: « ${a[i] ?? ''} » became « ${b[i] ?? ''} »`);
+    };
+    await base('output', '[data-out=main]');
+    await pa.evaluate(() => decklab.openSheet('card.main.1')); await pa.waitForTimeout(300);
+    await base('sheet', '[data-entity="sheet.card.main.1"]');
+    await pa.keyboard.press('Escape'); await pa.waitForTimeout(200);
+    await pa.evaluate(() => decklab.toggleAppStack('main')); await pa.waitForTimeout(400);
+    await base('appstack', '[data-out=main] .appstack');
+    await pa.keyboard.press('Escape'); await pa.waitForTimeout(200);
+    await pa.evaluate(() => decklab.openSettings('card.main.module.settings')); await pa.waitForTimeout(400);
+    await base('settings', '[data-entity="panel.main.settings"]');
+    await pa.waitForTimeout(600);
+    await base('sidebar', '#side');
+    await ctxA.close();
+  }
 
   // Q-05 A: one output at start; the QA switches the portrait one on (the rest
   // of the run is about two outputs, the section 8k switches it off and on)
@@ -65,7 +99,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await shot('01-rest');
 
   // the hover wave: the shape follows the animated cards, with no topology revision
-  const before = await ev(() => decklab.store.topologyRevision);
+  const before = await ev(() => decklab.store.topologyRevision), logAt = await ev(() => decklab.store.log.length);
   const card = page.locator('[data-entity="card.main.2"]');
   const b = await card.boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
@@ -73,7 +107,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await live('hover on the second card');
   check('no card name pokes out of its card while hovering', (await nameCut()) === 0);
   check('the hovered card shows its name whole', await ev(() => document.querySelector('[data-entity="card.main.2"] .nm').style.display !== 'none'));
-  check('the hover wave is a motion: no topology revision', (await ev(() => decklab.store.topologyRevision)) === before);
+  check('the hover wave is a motion: no topology revision', (await ev(() => decklab.store.topologyRevision)) === before,
+    JSON.stringify(await ev(n => decklab.store.log.slice(n).filter(e => e.cls === 'topology' || e.topology).map(e => `${e.type} ${e.id || ''}`), logAt)));
   await shot('02-hover-second-card');
   for (const i of [1, 4, 6]) {
     const c = await page.locator(`[data-entity="card.main.${i}"]`).boundingBox();
