@@ -27,6 +27,8 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **8s** | Habillage de simulation (page Labo) | `Q-06` | M | complète `DL-005` |
 | **8t** | Outillage : CI locale, textes, totaux, baseline | — | S | `DL-016`, `DL-017`, `DL-018`, `DL-009` |
 | **8u** | Rubrique « ★ Jokers » de l'AppStack | `Q-16`, `Q-19` | S | lève la limite de 8o |
+| **8v** | Deck : forme des cartes, éventail | `Q-17`, `Q-20` | M | `WAITS.deck` ; préréglages Tuiles, Éventail, Tarot |
+| **8w** | Focus et fiches : champ rempli, surfaces à la saisie | `Q-02`, `Q-14` | S | les ◐ de `parite-v2.md` (focus au pointeur, fiches) |
 
 ---
 
@@ -384,9 +386,8 @@ le wm, la table, les modules et la disposition le sont).
 | H8 | L'aide dit les gestes vrais de la v3 ; les raccourcis renvoient à Contrôles, qui en est la source. | `v2:src/i18n.js:6` |
 | H9 | Tout est en français et en anglais ; la barre latérale se parcourt au clavier ; ses noms accessibles suivent. | 8i, 8r |
 
-**Limites (écrites, non portées).** Préréglages Tuiles, Éventail, Tarot : leurs réglages (forme des
-cartes, éventail) n'existent pas dans la v3. « Bar en haut » ne porte pas les faces sombres des
-cartes (absentes de la v3). « Master » ne porte ni `follow_mouse 2` ni les inactives grisées (absents de la v3). Le modificateur du labo
+**Limites (écrites, non portées) — en partie levées en 8v.** Préréglages Tuiles, Éventail, Tarot et
+les faces sombres de « Bar en haut » : portés en 8v (`Q-20`), avec leurs réglages. « Master » ne porte ni `follow_mouse 2` ni les inactives grisées (absents de la v3). Le modificateur du labo
 (Ctrl+Alt, verrou) et les guides de la v2 ne sont pas portés. Les réglages de la v2 restent dans
 leurs pages (Affichage pour l'écran 2, Langue pour la langue) : Labo ne les duplique pas.
 
@@ -480,5 +481,90 @@ face et `runMacro` existent depuis 8o ; l'AppStack ne liste que les apps.
 | K8 | La table fait foi : une macro renommée renomme sa tuile, une macro supprimée la retire, une nouvelle entre. | O9 |
 
 **Limites (écrites).** Les jokers ne comptent pas dans « Fréquentes » (une rubrique de « Tout »).
+
+**Taille : S.**
+
+## 8v — Deck : forme des cartes, éventail
+
+**Fait (2026-12-10).** V1–V10 tenus (`tools/ci.sh` : node 185/185, QA 1538/1538 sur les trois graines), prouvés par la QA « tranche 8v », `tests/deck-layout.test.js` et
+`tests/presets.test.js` ; la baseline ARIA de la barre latérale gagne Tuiles, Éventail et Tarot (relue).
+En chemin : sur une page de Réglages plus haute que sa place, les rangées se tassaient et leurs
+textes se chevauchaient (la page Deck l'a montré) ; une rangée ne rétrécit plus, la page défile. Sur
+une carte, un nom affiché prend le pied de la carte et le coin du bas s'efface.
+
+**Décidé (2026-12-10).** `Q-20` : la main est une rangée droite par défaut, comme la v2 et le shell ;
+l'éventail est un réglage (« Composition »), qui n'incline que la main. La v3 inclinait toujours
+toutes les cartes du Deck : c'était une divergence, elle est levée.
+
+**Objectif.** Porter les formes de carte et la composition de la v2 dans Réglages › Deck, et avec
+elles les trois préréglages laissés en limite en 8s (Tuiles, Éventail, Tarot) et les faces sombres de
+« Bar en haut ».
+
+**Dépendances.** `Q-17` (les préréglages, 8s), `Q-20`. La page Deck (`WAITS.deck` : « le bord du
+Deck et la forme de ses cartes »).
+
+**Les faits (OBSERVÉ 2026-12-10).** La v2 : `cardForm` (tuile, carte, tarot ; défaut carte),
+`cardFace` (ivoire, sombre), `cardSize` (36–72 px, défaut 48), `composition` (rangée, éventail ;
+défaut rangée), `arc` .6, `maxRot` 9°, `centerLift` 12 px, `magnify` 1.5
+(`v2:src/ui/00-core.js:39-40`) ; les dimensions : tuile c×c, carte c×1,4c, tarot c×1,75c
+(`v2:src/ui/00-core.js:104-105`) ; l'éventail n'incline que la main (`v2:src/ui/02-deck.js:166-187`) ;
+les faces : la carte porte l'initiale et la couleur (♦♠♥♣, ♦♥ rouges) dans deux coins et l'icône au
+centre, le tarot y ajoute le nom sous un filet, la tuile est un carré sombre arrondi à l'icône colorée,
+sans face (`v2:src/ui/02-deck.js:280-311`) ; la page Deck : forme, composition, face, marge,
+grossissement (`v2:src/ui/04-panels.js:368-377`) ; les préréglages (`v2:src/ui/00-core.js:62-66`).
+Le shell : la vague soulève les cartes près du pointeur, sans les incliner
+(`shell:crates/gnos-ux-gpui/src/deck/wave.rs:565`). La v3 : une seule face (ivoire, pastille, nom),
+48×67, et un éventail permanent sur tous les éléments (`v3:src/render/deck-layout.js:20`).
+
+**Parité à tenir (V1–V10).**
+
+| | Invariant | Source |
+|---|---|---|
+| V1 | La composition : « Rangée » par défaut (aucune inclinaison, aucune élévation), « Éventail » en réglage. L'éventail n'incline et n'élève que les cartes de la main ; les cartes-modules et la cache restent droites. | `Q-20`, `v2:src/ui/02-deck.js:166` |
+| V2 | La forme : « Tuile » (c×c), « Carte » (c×1,4c, défaut), « Tarot » (c×1,75c) ; la taille c de 36 à 72 px (défaut 48). Toutes les cartes du Deck prennent ces dimensions (la rangée a un seul pas). | `v2:src/ui/00-core.js:104` |
+| V3 | Les faces : la carte garde la face de la v3 (ivoire, pastille, nom) et gagne les deux coins de la v2 (initiale et couleur de sa catégorie, ♦♥ en rouge) ; le tarot y ajoute le nom sous un filet ; la tuile est un carré sombre arrondi à l'icône colorée, sans coins ni nom. Un joker garde sa face (l'icône de sa macro, le rose) dans chaque forme. | `v2:src/ui/02-deck.js:296-311` |
+| V4 | La face « Ivoire » ou « Sombre » ; sans effet sur la tuile (le réglage est grisé, comme dans la v2). Les couleurs viennent de `tokens.js` ; les contrastes des faces sombres sont mesurés. | `v2:src/ui/10-inspector.js:94` |
+| V5 | Le grossissement de la vague, de 1 à 2,2 (défaut 1,5) ; l'arc, la rotation maximale et l'élévation de l'éventail en réglages, grisés en rangée. | `v2:src/ui/04-panels.js:377`, `10-inspector.js:93` |
+| V6 | Changer de forme, de taille ou de composition change la rangée : comme la vague, elle se recalcule à chaque image (un mouvement, pas une renégociation) et les noms des cartes sont remesurés ; le profil suit, et les contrôles vivants (contour régulier, marge, cibles minimales, contenu) restent verts pour chaque combinaison. Les vols (lancer, ranger, sortir de la cache) partent et arrivent aux dimensions courantes. | `CAP-01` |
+| V7 | Les préréglages : « Tuiles » (tuile), « Éventail » (éventail : arc .7, 10°, 14 px), « Tarot » (tarot, 44 px, éventail : arc .5, 6°, grossissement 1,35) ; « Bar en haut » gagne les faces sombres. Un préréglage garde la langue et les listes (8s). | `v2:src/ui/00-core.js:62-66`, `Q-17` |
+| V8 | Les réglages sont gardés (`decklabv3.prefs`) ; une valeur inconnue est jetée ; le JSON de Réglages › Labo les montre. | 8s H8 |
+| V9 | Réglages › Deck agit ; son « Attend : » ne garde que le bord du Deck. Le français et l'anglais ; les noms accessibles des cartes ne changent pas avec la forme (la forme est visuelle). | `WAITS`, T4 |
+| V10 | La baseline ARIA des cartes ne change pas (la forme est visuelle) ; celle de la barre latérale gagne les trois préréglages. La QA prouve chaque forme, chaque face et chaque composition sur les trois graines. | `Q-18` |
+
+**Limites (écrites).** La marge et le lissage par préréglage de « Tuiles » (la v3 a une marge de
+forme fixe), les formes des modules (`moduleForm`) et le dos des cartes de la v2 ne sont pas portés.
+
+**Taille : M.**
+
+## 8w — Focus et fiches : champ rempli, surfaces à la saisie
+
+**Fait (2026-12-10).** W1–W5 tenus (`tools/ci.sh` : node 185/185, QA 1551/1551 sur les trois graines), prouvés par la QA « tranche 8w ». Aucune décision nouvelle : le réglage, activé par défaut, est `Q-02` tel quel ; « l'AppStack reste ouvert » était déjà `Q-14`.
+En chemin : la carte tenue en main (et celle qui sort d'une fenêtre) était un clone sans la forme ni la face du Deck (8v) ; elle les porte maintenant, avec l'arrondi. Le titre « Le curseur » de Réglages › Comportement restait en français ; la QA lit désormais les titres de la page en anglais.
+
+**Objectif.** Fermer les deux ◐ restants de `parite-v2.md` côté focus et fiches : un champ rempli garde
+le clavier partout (pas seulement dans l'AppStack), et « Fermer les surfaces quand une carte est saisie »
+devient un réglage, comme dans la v2.
+
+**Dépendances.** `Q-02` (la fermeture au clic extérieur, 8i), `Q-14` (l'AppStack reste ouvert sur un
+appui de la main).
+
+**Les faits (OBSERVÉ 2026-12-10).** La v2 : `fieldHold` vaut pour tout champ de texte rempli de l'écran
+(`v2:src/ui/08-input.js:116`) ; `closeOnGrab` (activé par défaut) ferme, à la saisie d'une carte, toutes
+les surfaces sauf celle d'où vient la carte, qui se ferme quand le pointeur en sort ; désactivé, seule la
+fiche du Deck se ferme (`v2:src/ui/07-gesture.js:101-120`, Réglages › Comportement
+`v2:src/ui/04-panels.js:398`). La v3 : `fieldHold` ne vaut que pour le champ de l'AppStack
+(`v3:src/render/main.js:581`) ; un appui sur une carte ferme les surfaces (Q-02), sauf l'AppStack sur la
+main (Q-14) ; une tuile portée hors de l'AppStack le ferme (`v3:src/render/main.js:745`) ; aucun réglage.
+« L'AppStack reste ouvert » est déjà porté (Q-14, `asKeepOnHand`) : la ligne de `parite-v2.md` est périmée.
+
+**Parité à tenir (W1–W5).**
+
+| | Invariant | Source |
+|---|---|---|
+| W1 | Un champ de texte rempli garde le clavier contre le curseur, où qu'il soit : la recherche de l'AppStack, la recherche de la table des raccourcis, le nom d'une macro, la ligne d'une commande. Un clic ou Échap le libère ; un champ vide ne retient rien. | `v2:src/ui/08-input.js:116` |
+| W2 | Réglages › Comportement : « Fermer les surfaces quand une carte est saisie », activé par défaut (c'est `Q-02` : rien ne change par défaut). | `v2:src/ui/04-panels.js:398` |
+| W3 | Désactivé : un appui sur une carte du Deck laisse ouvertes les surfaces de sa sortie (panneau, enveloppe, AppStack) ; seules les fiches se ferment (une fiche appartient à une carte) ; une tuile portée hors de l'AppStack le laisse ouvert. Un appui ailleurs (bureau, fenêtre) ferme comme avant. | `v2:src/ui/07-gesture.js:103` |
+| W4 | Activé : la v3 d'aujourd'hui, inchangée (les contrôles de 8i, 8n et Q-14 passent tels quels). | `Q-02` |
+| W5 | Le réglage est gardé, en français et en anglais ; `parite-v2.md` dit vrai (« L'AppStack reste ouvert » : Q-14). | 8s H8 |
 
 **Taille : S.**

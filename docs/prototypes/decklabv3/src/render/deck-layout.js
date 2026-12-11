@@ -2,21 +2,41 @@
 // the pointer (the hover wave); the view eases its animated state towards them
 // (a motion: the shape follows, nothing is renegotiated). Values are v2's.
 
-export const DECK = Object.freeze({ ta: 48, na: 67, gap: 10, pad: 10, magnify: 1.5, reach: 2.5, maxRot: 9, arc: 0.6, centerLift: 12, radius: 5 });
+// A row by default (Q-20, the v2's and the shell's): `fan` turns the hand
+// into the v2's fan (arc, maxRot, centerLift).
+export const DECK = Object.freeze({ ta: 48, na: 67, gap: 10, pad: 10, magnify: 1.5, reach: 2.5, fan: false, maxRot: 9, arc: 0.6, centerLift: 12, radius: 5 });
+
+// The card's forms (8v, the v2's `cardDims`): a tile is square, a card 1.4
+// times as tall, a tarot card 1.75 times; the size is the card's width.
+export const CARD_FORMS = ['tile', 'playing', 'tarot'];
+export const CARD_SIZE = [36, 72];
+export function cardDims(form = 'playing', size = DECK.ta) {
+  return form === 'tile' ? [size, size] : [size, Math.round(size * (form === 'tarot' ? 1.75 : 1.4))];
+}
+// The row's options from the settings (Réglages › Deck): the form, the size,
+// the wave's magnification and the composition with its fan.
+export function deckOptions(p = {}) {
+  const [ta, na] = cardDims(p.cardForm, p.cardSize ?? DECK.ta);
+  return { ...DECK, ta, na, magnify: p.magnify ?? DECK.magnify, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
+}
 
 // Each card's target { s, rot (degrees), lift } for a pointer at pointerU along
-// the side (null: no hover).
-export function deckTargets(n, len, pointerU, o = DECK, gaps = null) {
+// the side (null: no hover). `fanned` says which cards the fan takes (the
+// hand: the modules and the cache stay straight, v2 `02-deck.js:167`).
+export function deckTargets(n, len, pointerU, o = DECK, gaps = null, fanned = null) {
   const gap = i => gaps?.[i] ?? o.gap, pitch = o.ta + o.gap;
   let total = n * o.ta; for (let i = 0; i < n - 1; i++) total += gap(i);
-  const start = (len - total) / 2, mid = (n - 1) / 2;
+  const start = (len - total) / 2;
+  const fan = Array.from({ length: n }, (_, i) => !!o.fan && (!fanned || !!fanned[i]));
+  const order = fan.map((f, i) => f ? i : -1).filter(i => i >= 0), mid = (order.length - 1) / 2;
   let at = start;
   return Array.from({ length: n }, (_, i) => {
     const u0 = at + o.ta / 2;
     at += o.ta + gap(i);
     const d = pointerU == null ? Infinity : Math.abs(pointerU - u0) / pitch;
     const k = Math.max(0, 1 - d / o.reach);
-    const t = mid ? (i - mid) / mid : 0;
+    if (!fan[i]) return { s: 1 + (o.magnify - 1) * k * k, rot: 0, lift: 0 };
+    const t = mid ? (order.indexOf(i) - mid) / mid : 0;
     return { s: 1 + (o.magnify - 1) * k * k, rot: o.maxRot * o.arc * t, lift: o.centerLift * o.arc * (1 - t * t) };
   });
 }

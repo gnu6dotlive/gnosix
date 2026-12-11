@@ -20,9 +20,12 @@
     - heading "Préréglages" [level=2]
     - button "Gnosix" [pressed]: Gnosix les défauts
     - button "Master": Master la maîtresse au centre
-    - button "Bar en haut": Bar en haut la Bar au bord haut
+    - button "Bar en haut": Bar en haut la Bar au bord haut, faces sombres
     - button "Bar toujours là": Bar toujours là la Bar ne se cache pas
     - button "Cache par app": Cache par app une pile par app
     - button "Panneaux au clic": Panneaux au clic un clic ouvre un panneau de la Bar
+    - button "Tuiles": Tuiles des cartes carrées
+    - button "Éventail": Éventail la main en éventail
+    - button "Tarot": Tarot de grandes cartes en éventail
     - paragraph: Un préréglage garde la langue, le mouvement réduit, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.
   - paragraph: F6 passe du shell à ce panneau, et retour.

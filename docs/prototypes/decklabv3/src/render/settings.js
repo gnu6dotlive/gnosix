@@ -43,7 +43,7 @@ export const WAITS = {
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
-  deck: 'le bord du Deck et la forme de ses cartes.',
+  deck: 'le bord du Deck (il suit aujourd’hui la Bar de sa sortie).',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
   behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
   dictation: 'la bulle simulée et ses trois formes.',
@@ -83,7 +83,20 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
   } else if (page === 'deck') {
-    body = row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
+    // 8v (V1–V5): the cards' form, face and size, the wave, the composition
+    const fan = prefs.composition === 'fan';
+    body = `<h3 class="grp">Cartes</h3>`
+      + row('Forme des cartes', seg('cardForm', prefs.cardForm, [['tile', 'Tuile'], ['playing', 'Carte'], ['tarot', 'Tarot']]), 'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.')
+      + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
+      + row('Taille des cartes', rng('cardSize', prefs.cardSize, 36, 72, 1, ' px'))
+      + row('Grossissement au survol', rng('magnify', prefs.magnify, 1, 2.2, 0.05, ''))
+      + `<h3 class="grp">Composition</h3>`
+      + row('Composition de la main', seg('composition', prefs.composition, [['row', 'Rangée'], ['fan', 'Éventail']]), 'L’éventail n’incline que la main ; les cartes-modules et la cache restent droites.')
+      + row('Arc de l’éventail', rng('fanArc', prefs.fanArc, 0, 1, 0.05, '', 'pref', !fan))
+      + row('Rotation maximale', rng('fanRot', prefs.fanRot, 0, 20, 1, '°', 'pref', !fan))
+      + row('Élévation au centre', rng('fanLift', prefs.fanLift, 0, 30, 1, ' px', 'pref', !fan))
+      + `<h3 class="grp">Groupes</h3>`
+      + row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
       + `<h3 class="grp">Cache</h3>`
       + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app']]), 'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.')
       + row('Piles au plus', rng('stashCap', prefs.stashCap, 2, 8, 1, '', 'pref', prefs.stashForm !== 'perApp'), 'Une pile par app seulement.')
@@ -121,7 +134,9 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
       + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
       + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus))
-      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
+      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
+      + `<h3 class="grp">Les cartes</h3>`
+      + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
       + building(page);
   } else if (page === 'apps') {
     const hidden = prefs.hiddenApps || [];

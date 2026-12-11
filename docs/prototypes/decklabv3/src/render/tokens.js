@@ -15,6 +15,8 @@ export const TOKENS = Object.freeze({
   'app-music': '#f7768e', 'app-chat': '#2ac3de', 'app-settings': '#e0af68', 'app-photos': '#f5c2e7',
   'app-notes': '#a6e3a1', 'app-mail': '#89b4fa', 'app-calc': '#fab387', 'app-appstack': '#ff8e40', 'app-joker': '#f5b2e0',
   wallpaper: '#20262d',
+  // 8v: the red suits (♦ ♥) on an ivory face and on a dark one
+  'suit-red': '#b3261e', 'suit-red-dark': '#ffb4ab',
   'r-card': '6px', 'r-control': '6px', 'r-surface': '20px', 'r-window': '10px',
   'r-app-icon': '8px', 'r-badge': '4px', 'r-pip': '30%', 'r-dot': '50%',
   't-xs': '11px', 't-s': '12.5px', 't-m': '14px', 't-l': '16px',
@@ -30,6 +32,8 @@ export const CONTRAST_PAIRS = [
   ['ink-2', 'win-bar', 4.5, 'titre de fenêtre'],
   ['ink', 'surface-2', 4.5, 'texte d’un contrôle creusé'],
   ['card-ink', 'ivory', 4.5, 'nom sur une carte'],
+  ['suit-red', 'ivory', 4.5, 'coin rouge d’une carte'],
+  ['suit-red-dark', 'surface-2', 4.5, 'coin rouge d’une face sombre'],
   ['on-primary', 'primary', 4.5, 'texte sur la bosse active'],
   ['primary', 'surface', 4.5, 'texte sélectionné sur la matière'],
   ['primary', 'well', 4.5, 'texte sélectionné dans un creux'],
@@ -41,6 +45,9 @@ export const CONTRAST_PAIRS = [
   ['warn', 'surface', 4.5, 'état d’avertissement'],
   ...['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings', 'photos', 'notes', 'mail', 'calc', 'appstack', 'joker']
     .map(app => ['card-ink', `app-${app}`, 3, `icône ${app}`]),
+  // a tile (8v): the app's colour is the icon, on the dark square
+  ...['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings', 'photos', 'notes', 'mail', 'calc', 'appstack', 'joker']
+    .map(app => [`app-${app}`, 'surface-2', 3, `icône ${app} sur une tuile`]),
 ];
 
 export function applyTokens(root) {

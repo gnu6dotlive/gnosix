@@ -18,7 +18,7 @@ import { press, step, slotAt, DRAG } from '../gesture/drag.js';
 import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
-import { DECK } from './deck-layout.js';
+import { cardDims } from './deck-layout.js';
 import { stashPiles, pileId, pileFor, STASH_CAP } from '../scene/stash.js';
 import { setLang, getLang, tr } from './i18n.js';
 import { createNotices, addNotice, dismissNotice, clearNotices, noticeErrors, admit, toastable, invokeAction, dismissGroup, noticeById } from '../notify/notify.js';
@@ -108,6 +108,10 @@ const prefs = {
   // between the Deck's groups (hand, modules, cache): a named space, or a
   // groove in the matter (Q-10 C); never a drawn line
   deckGroups: 'space',
+  // 8v, the v2's: the cards' form and face, their size, the wave's
+  // magnification; a row by default, the fan a setting (Q-20, the hand only)
+  cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5,
+  composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12,
   // the AppStack (8n, v2's): a launch closes it; « armée » is the only mark
   // unless « ouverte » is asked for (Q-13); hidden apps are not listed (N11);
   // a field with text in it keeps the keyboard from the cursor (fieldHold)
@@ -115,6 +119,9 @@ const prefs = {
   // a press on the hand keeps the AppStack open, so a card can be carried
   // into it to disarm it (v2's gesture; Q-14: a setting, on by default)
   asKeepOnHand: true,
+  // 8w, the v2's: a card grabbed closes the other surfaces (Q-02); off, its
+  // output's surfaces stay open while it is carried, its sheets aside
+  closeOnGrab: true,
   // 8s: the lab's reduced motion, the system's or always (v2's toggle)
   reducedMotion: 'system',
   lang: SAVED_LANG,
@@ -574,7 +581,8 @@ function pointerFocus(ev) {
   // a field with something typed in it keeps the keyboard until a click or
   // Escape (v2's fieldHold)
   const ae = document.activeElement;
-  if (prefs.fieldHold && ae?.matches?.('.appstack input') && ae.value) return;
+  // (8w, W1: every text field of the lab, as in the v2: a search, a name, a command)
+  if (prefs.fieldHold && ae?.matches?.('#holder input:not([type=range]):not([type=checkbox]):not([type=radio])') && ae.value) return;
   if (focusBy === 'kb' && pin) {
     if (Math.hypot(ev.clientX - pin.x, ev.clientY - pin.y) < prefs.retakePx) return;
     if (!prefs.mouseRefocus) {
@@ -637,7 +645,10 @@ function dismissFor(target) {
   for (let n = target.closest?.('[data-entity]'); n; n = n.parentElement?.closest('[data-entity]')) ids.push(n.dataset.entity);
   // Q-14: a press on a hand card leaves its output's AppStack open
   const hand = target.closest?.('.deck .card[data-kind="card"]'), on = hand && store.scene.entities[hand.dataset.entity]?.output;
-  return lightDismiss(store.scene, ids).filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on));
+  // 8w (W3): « Fermer les surfaces quand une carte est saisie » off: a press
+  // on a Deck card leaves its output's surfaces open, its sheets aside
+  const item = !prefs.closeOnGrab && target.closest?.('.deck .card, .deck .stash'), at = item && store.scene.entities[item.dataset.entity]?.output;
+  return lightDismiss(store.scene, ids).filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on) && !(at && s.kind !== 'sheet' && s.output === at));
 }
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   if (gesture()) return;
@@ -692,6 +703,8 @@ function lift() {
   const n = drag.node, r = n.getBoundingClientRect(), cs = getComputedStyle(n);
   const c = document.createElement('div');
   c.className = 'held';
+  // the held card keeps the Deck's form and face (8v)
+  c.dataset.form = prefs.cardForm; c.dataset.face = prefs.cardFace;
   c.style.setProperty('--app', n.style.getPropertyValue('--app'));
   c.style.borderRadius = cs.borderRadius;
   c.style.width = r.width + 'px'; c.style.height = r.height + 'px';
@@ -736,7 +749,7 @@ addEventListener('pointermove', ev => {
   if (drag.g.phase === 'grabbed') lift();
   // a card carried out of the AppStack: it stays open while the card is
   // inside it, and closes when the card leaves (v2)
-  if (drag.stack && drag.clone && store.scene.entities[drag.stack] && !inStack(drag.stack, ev.clientX, ev.clientY)) apply([{ type: 'entity.remove', id: drag.stack }]);
+  if (prefs.closeOnGrab && drag.stack && drag.clone && store.scene.entities[drag.stack] && !inStack(drag.stack, ev.clientX, ev.clientY)) apply([{ type: 'entity.remove', id: drag.stack }]);
   if (drag.g.phase === 'grabbed' || drag.g.phase === 'reorder') {
     drag.target = targetAt(ev.clientX, ev.clientY);
     if (drag.g.phase === 'grabbed') {
@@ -1041,10 +1054,12 @@ function cancelWindowHold() {
   winHold = null;
   document.getElementById('holdRing').style.display = 'none';
 }
-const cardFaceHTML = app => `<div class="card fc" style="--app:${appColor(app)}"><span class="pip" aria-hidden="true">${appIcon(app)}</span></div>`;
+// a card in flight has the Deck's current form, size and face (8v, V6)
+const cardW = () => cardDims(prefs.cardForm, prefs.cardSize)[0], cardH = () => cardDims(prefs.cardForm, prefs.cardSize)[1];
+const cardFaceHTML = app => `<div class="card fc f-${prefs.cardForm}${prefs.cardFace === 'dark' ? ' dark' : ''}" style="--app:${appColor(app)}"><span class="pip" aria-hidden="true">${appIcon(app)}</span></div>`;
 const cloneRectIn = (outId, cx, cy) => {
   const p = localOf(outId, cx, cy);
-  return p && { x: p.x - DECK.ta / 2, y: p.y - DECK.na / 2, w: DECK.ta, h: DECK.na, rot: 0 };
+  return p && { x: p.x - cardW() / 2, y: p.y - cardH() / 2, w: cardW(), h: cardH(), rot: 0 };
 };
 function grabWindowCard() {
   const h = winHold;
@@ -1055,9 +1070,12 @@ function grabWindowCard() {
   const k = v.root.getBoundingClientRect().width / T.w;
   stashWindow(wm, h.id);
   syncStash();
-  const cw = DECK.ta * k, ch = DECK.na * k;
+  const cw = cardW() * k, ch = cardH() * k;
   const clone = document.createElement('div');
   clone.className = 'held';
+  // a window folded into a card takes the Deck's form and face (8v)
+  clone.dataset.form = prefs.cardForm; clone.dataset.face = prefs.cardFace;
+  clone.style.borderRadius = (prefs.cardForm === 'tile' ? 12 : 5) * k + 'px';
   clone.style.width = cw + 'px'; clone.style.height = ch + 'px';
   clone.style.setProperty('--app', appColor(w.app));
   clone.innerHTML = `<span class="pip" aria-hidden="true">${appIcon(w.app)}</span>`;
@@ -1067,7 +1085,7 @@ function grabWindowCard() {
   // the window folds into the held card (one object, two states)
   v.flights.play('win:' + h.id, 'desktop.window', 'held.card', {
     source: { ...r, rot: 0 }, target: () => cloneRectIn(h.out, winCard?.x ?? h.x, winCard?.y ?? h.y),
-    faces: [faceOfWindow(h.id, r), [cardFaceHTML(w.app), DECK.ta, DECK.na]],
+    faces: [faceOfWindow(h.id, r), [cardFaceHTML(w.app), cardW(), cardH()]],
     hide: on => { clone.style.visibility = on ? 'hidden' : ''; },
     entity: h.id, output: h.out,
   });
@@ -1089,7 +1107,7 @@ function settleWindowCard(d) {
   const stashId = stashFor(d.app);
   if (v && from && store.scene.entities[stashId]?.output === out) {
     v.topology();
-    const face = [cardFaceHTML(d.app), DECK.ta, DECK.na];
+    const face = [cardFaceHTML(d.app), cardW(), cardH()];
     v.flights.play('win:' + d.id, 'held.card', 'deck.stash.card', {
       source: from, target: () => v.cardRect(stashId), faces: [face, face], entity: d.id, output: v.id,
     });
@@ -1107,7 +1125,7 @@ function drawWindowCard(d, t) {
   d.clone.remove();
   v.flights.play('win:' + d.id, 'held.card', 'desktop.window', {
     source: from, target: () => v.winRect(d.id),
-    faces: [[cardFaceHTML(d.app), DECK.ta, DECK.na], faceOfWindow(d.id, v.winRect(d.id) || { w: 800, h: 500 })],
+    faces: [[cardFaceHTML(d.app), cardW(), cardH()], faceOfWindow(d.id, v.winRect(d.id) || { w: 800, h: 500 })],
     hide: on => on ? v.hidden.add(d.id) : v.hidden.delete(d.id), entity: d.id, output: v.id,
   });
 }
@@ -1121,7 +1139,7 @@ function returnWindowCard(d) {
   d.clone.remove();
   if (v && from && r) v.flights.play('win:' + d.id, 'held.card', 'desktop.window', {
     source: from, target: () => v.winRect(d.id),
-    faces: [[cardFaceHTML(d.app), DECK.ta, DECK.na], faceOfWindow(d.id, r)],
+    faces: [[cardFaceHTML(d.app), cardW(), cardH()], faceOfWindow(d.id, r)],
     hide: on => on ? v.hidden.add(d.id) : v.hidden.delete(d.id), entity: d.id, output: v.id,
   });
 }
