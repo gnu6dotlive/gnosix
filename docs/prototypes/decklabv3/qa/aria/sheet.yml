@@ -1,0 +1,8 @@
+- menu "Actions de Fichiers":
+  - menuitem "Ouvrir"
+  - menuitem "Nouvelle fenêtre"
+  - menuitem "Épingler au Deck"
+  - menuitem "Ranger dans la cache"
+  - menuitemradio "Un clic rejoint l’instance" [checked]
+  - menuitemradio "Un clic lance une instance"
+  - menuitem "Désarmer partout"

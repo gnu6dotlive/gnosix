@@ -15,9 +15,9 @@
 | R6 | **La confusion v2/v3** fait perdre du temps et fausse les retours | élevée | moyen | `Q-01` : un labo quotidien, l'autre marqué archive ; titre, bandeau, lien ; `DL-015`, `DL-019` |
 | R7 | **Le labo est pris pour le shell** (sur-revendication) | moyenne | élevé | vocabulaire d'état ; `STATUS.md` dit « labo » ; aucune capacité du labo n'est présentée comme PROVEN du shell |
 | R8 | **La dette de test du rendu** : `main.js` et `view.js` ne sont prouvés que par la QA navigateur | élevée | moyen | extraire les décisions pures (politiques, focus) en modules testables ; ne pas attendre le portage |
-| R9 | **La QA dépend de la machine** (chemin du navigateur, `playwright-core` hors dépôt, pas de conteneur) | élevée | moyen | `DL-017` : script unique, chemins paramétrables, conteneur figé si un jour |
-| R10 | **Le total de QA varie** (736/737) et masque une régression | moyenne | moyen | `DL-016` : stabiliser la ligne ou annoncer le total par section |
-| R11 | **Pas de baseline visuelle/ARIA** : une régression de rendu ou de nom passe | moyenne | moyen | `DL-018` : baseline ou limite écrite |
+| R9 | **La QA dépend de la machine** (chemin du navigateur, `playwright-core` hors dépôt, pas de conteneur) | moyenne | moyen | 8t : `tools/ci.sh` et chemins paramétrables (`DECKLAB_CHROME`, `DECKLAB_PLAYWRIGHT`), versions affichées ; **pas de conteneur** (limite écrite) |
+| R10 | **Le total de QA varie** (736/737) et masque une régression | faible | moyen | 8t : `decklab.checks()` donne les mêmes lignes à chaque appel ; l'horloge à chasse fixe ne fait plus tourner la topologie à la minute |
+| R11 | **Pas de baseline visuelle** : une régression de rendu passe ; un nom ou un rôle, non (baseline ARIA, 8t) | moyenne | moyen | `Q-18` : arbre ARIA comparé exactement ; **les pixels ne sont pas comparés** (limite écrite) : les captures se regardent à chaque tranche |
 | R12 | **Le temps** : les tranches 8j et 8r sont longues et dépendent de décisions | moyenne | moyen | ordonner : 8i et 8m d'abord (petits, visibles), 8j et 8r ensuite ; ne pas paralléliser deux tranches qui touchent `main.js` |
 | R13 | **La dette documentaire** : cette suite périme vite | élevée | faible | `00-INDEX.md` nomme qui met à jour quoi ; `check_ops.py` casse quand un renvoi meurt |
 | R14 | **La perte de disposition** : un instantané corrompu ou une migration de format | faible | moyen | `importLayout` refuse en bloc et garde la graine (7h) ; toute nouvelle forme de cache ou de module doit rester dans le schéma vérifié |

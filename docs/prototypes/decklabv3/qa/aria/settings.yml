@@ -1,0 +1,56 @@
+- dialog "Réglages":
+  - navigation "Pages des Réglages":
+    - heading "Réglages" [level=2]
+    - button "Fermer les Réglages"
+    - heading "Apparence" [level=3]
+    - button "Apparence"
+    - button "Fond d’écran et style"
+    - heading "Connectivité" [level=3]
+    - button "Réseau"
+    - button "Bluetooth"
+    - heading "Système" [level=3]
+    - button "Affichage"
+    - button "Audio"
+    - button "Alimentation"
+    - button "Mises à jour"
+    - button "Langue et région"
+    - button "Verrouillage"
+    - button "Applications"
+    - button "Notifications"
+    - heading "Shell" [level=3]
+    - button "Bar"
+    - button "Deck"
+    - button "Surfaces"
+    - button "Comportement"
+    - button "Dictée"
+    - button "Extensions"
+    - button "Avancé"
+    - button "Fenêtres labo"
+    - button "Mouvements labo"
+    - button "Contrôles labo"
+    - heading "À propos" [level=3]
+    - button "À propos"
+    - button "Labo"
+  - region "Bar":
+    - heading "Bar" [level=2]
+    - heading "Affichage" [level=3]
+    - text: Côté de la Bar
+    - radiogroup "Côté de la Bar":
+      - radio "Gauche" [checked]
+      - radio "Haut"
+      - radio "Droite"
+    - text: Affichage
+    - radiogroup "Affichage":
+      - radio "Au survol" [checked]
+      - radio "Toujours"
+    - text: "Réserver sa place Au survol seulement : les fenêtres lui laissent sa bande."
+    - 'switch "Réserver sa place Au survol seulement : les fenêtres lui laissent sa bande."'
+    - text: Délai avant de cacher
+    - slider "Délai avant de cacher": "450"
+    - heading "Panneaux" [level=3]
+    - text: Ouvrir un panneau
+    - radiogroup "Ouvrir un panneau":
+      - radio "Au survol" [checked]
+      - radio "Au clic"
+    - text: Délai de survol
+    - slider "Délai de survol": "180"

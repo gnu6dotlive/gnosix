@@ -5,7 +5,9 @@
 import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
 import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
-import { APPS, appName } from './seed.js';
+import { APPS, appName, catalogApps, macroIcon } from './seed.js';
+import { TOKENS } from './tokens.js';
+import { tunables } from '../lab/presets.js';
 import { GROUPS, MOD_ORDER, actionLabel, bindLine, chordLabel, classify, driftRows, handEdits, modsOf, parseBinds, readBlock } from '../controls/controls.js';
 
 export const SET_CATS = [
@@ -13,9 +15,12 @@ export const SET_CATS = [
   ['connectivity', 'Connectivité', ['network', 'bluetooth']],
   ['system', 'Système', ['display', 'audio', 'power', 'updates', 'lang', 'lock', 'apps', 'notifications']],
   ['shell', 'Shell', ['bar', 'deck', 'surfaces', 'behaviour', 'dictation', 'plugins', 'advanced', 'windows', 'motion', 'controls']],
-  ['about', 'À propos', ['about']],
+  ['about', 'À propos', ['about', 'lab']],
 ];
-export const LAB_PAGES = ['windows', 'motion', 'controls'];
+// the lab's own pages: three proposals for the shell, and Labo (8s), which
+// belongs to the lab alone
+export const LAB_PAGES = ['windows', 'motion', 'controls', 'lab'];
+export const pageVoice = page => LAB_PAGES.includes(page) ? 'instrument' : 'matter';
 export const PAGES = SET_CATS.flatMap(([, , p]) => p);
 const PAGE = {
   appearance: ['Apparence', () => icon('palette')], wallpaper: ['Fond d’écran et style', () => icon('photo')],
@@ -26,26 +31,28 @@ const PAGE = {
   bar: ['Bar', () => icon('layout-sidebar')], deck: ['Deck', () => icon('cards')], surfaces: ['Surfaces', () => icon('layers-subtract')],
   behaviour: ['Comportement', () => icon('pointer')], dictation: ['Dictée', () => icon('microphone')], plugins: ['Extensions', () => icon('puzzle')],
   advanced: ['Avancé', () => icon('adjustments-horizontal')], windows: ['Fenêtres', () => icon('app-window')], motion: ['Mouvements', () => icon('route')],
-  controls: ['Contrôles', () => icon('keyboard')], about: ['À propos', () => icon('info-circle')],
+  controls: ['Contrôles', () => icon('keyboard')], lab: ['Labo', () => icon('flask')], about: ['À propos', () => icon('info-circle')],
 };
-const WAITS = {
+// what a page still waits for: every entry is shown by its page, and a page
+// under construction has one (tests/settings.test.js, 8t, DL-009)
+export const WAITS = {
   appearance: 'la teinte et l’opacité de la matière, la face des cartes.',
   wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
   power: 'la batterie, les profils d’énergie et « rester éveillé ».',
   updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
-  apps: 'les applications par défaut et les réglages de l’AppStack.',
-  deck: 'le bord du Deck, la forme de ses cartes et celle de la cache.',
+  apps: 'les applications par défaut.',
+  deck: 'le bord du Deck et la forme de ses cartes.',
   surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
-  behaviour: 'le maintien, la saisie et le dépôt des cartes.',
+  behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
   dictation: 'la bulle simulée et ses trois formes.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
   bluetooth: 'les appareils simulés et leur appairage.',
   audio: 'les sorties et entrées audio simulées.',
-  notifications: 'les règles par application.',
+  notifications: 'le vrai service : le shell reçoit org.freedesktop.Notifications ; ici, le labo simule ses notifications.',
 };
 
 let P = 'set', uid = 0;
@@ -77,6 +84,10 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
   } else if (page === 'deck') {
     body = row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
+      + `<h3 class="grp">Cache</h3>`
+      + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app']]), 'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.')
+      + row('Piles au plus', rng('stashCap', prefs.stashCap, 2, 8, 1, '', 'pref', prefs.stashForm !== 'perApp'), 'Une pile par app seulement.')
+      + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.')
       + building(page);
   } else if (page === 'display') {
     const outs = Object.values(scene.outputs);
@@ -97,16 +108,30 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = row('Ne pas déranger', sw('dnd', prefs.dnd), 'Les notifications restent dans le centre, sans toast.')
       + row('Afficher les toasts', sw('toasts', prefs.toasts, 'pref', prefs.dnd))
       + row('Durée d’un toast', rng('toastMs', prefs.toastMs, 2000, 10000, 200, ' ms', 'pref', prefs.dnd || !prefs.toasts), 'Le pointeur posé dessus le retient.')
-      + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifytest" data-notifytest>Envoyer une notification d’essai</button></div>`
+      + row('Les alertes critiques passent', sw('critThroughDnd', prefs.critThroughDnd, 'pref', !prefs.dnd), 'Une alerte critique montre son toast malgré « Ne pas déranger ».')
+      + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifytest" data-notifytest>Envoyer une notification d’essai</button><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.notifycrit" data-notifytest="critical">Envoyer une alerte critique</button></div>`
+      + `<h3 class="grp">Par application</h3><p class="note">Silencieuse : pas de toast, gardée dans le centre. Coupée : pas gardée du tout.</p>`
+      + catalogApps().map(a => row(appName(a), seg(`nr-${a}`, (prefs.notifRules || {})[a] || 'show', [['show', 'Afficher'], ['silent', 'Silencieuse'], ['off', 'Coupée']], 'nrule'))).join('')
       + building(page);
   } else if (page === 'lang') {
     body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
-      + `<p class="note">La région et la disposition du clavier viendront avec le shell.</p>`;
+      + building(page);
   } else if (page === 'behaviour') {
     body = `<h3 class="grp">Le curseur</h3>`
       + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
       + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
-      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus));
+      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus))
+      + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
+      + building(page);
+  } else if (page === 'apps') {
+    const hidden = prefs.hiddenApps || [];
+    body = `<h3 class="grp">AppStack</h3>`
+      + row('Fermer après un lancement', sw('asCloseOnLaunch', prefs.asCloseOnLaunch))
+      + row('Un appui sur la main le garde ouvert', sw('asKeepOnHand', prefs.asKeepOnHand), 'Pour y glisser une carte de la main et la désarmer.')
+      + row('Marquer les applications ouvertes', sw('asShowOpen', prefs.asShowOpen), 'La marque « armée » est toujours là ; celle-ci s’y ajoute. Le Deck ne montre jamais ce qui tourne.')
+      + `<h3 class="grp">Montrées dans l’AppStack</h3>`
+      + catalogApps().map(id => row(appName(id), sw(`as-${id}`, !hidden.includes(id), 'hide'))).join('')
+      + building(page);
   } else if (page === 'advanced') {
     body = `<h3 class="grp">La matière</h3>`
       + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')
@@ -120,13 +145,41 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = row('Retuilage au lancement', rng('retileMs', prefs.retileMs, 0, 200, 10, ' ms'), 'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.')
       + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
       `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
-  } else if (page === 'about') {
+  } else if (page === 'lab') body = labPage(prefs);
+  else if (page === 'about') {
     body = `<div class="about">${icon('cube')}<span><b>Gnosix 26.11 « Ardoise »</b><small>decklabv3 · laboratoire du shell</small></span></div>`
       + row('Sorties', () => `<span class="mono">${Object.values(scene.outputs).map(o => `${o.id} ${o.rect.w}×${o.rect.h}`).join(' · ')}</span>`)
       + row('Fenêtres', () => `<span class="mono">${Object.keys(wm.windows).length}</span>`);
   } else body = building(page);
-  const lab = LAB_PAGES.includes(page) ? `<p class="note">Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ${PAGE[page][0]}.</p>` : '';
+  const lab = page === 'lab' ? `<p class="note">Page du labo seul : elle n’existera pas dans le shell.</p>`
+    : LAB_PAGES.includes(page) ? `<p class="note">Page propre au labo : elle n’existe pas dans le shell. Proposition pour Shell › ${PAGE[page][0]}.</p>` : '';
   return `<h2 class="ptitle" id="${P}.title">${PAGE[page][0]}</h2>${lab}${body}`;
+}
+
+// Réglages › Labo (8s H6): what belongs to the lab alone (the reduced
+// motion), the help, the reset and the copy of every setting, their JSON.
+// No setting of another page is repeated here.
+const HELP = [
+  ['Une carte armée', 'un clic la rejoint ou la lance (un réglage par app) ; Maj+clic lance toujours.'],
+  ['Saisir', 'un appui maintenu prend la carte (l’anneau) ; déposée sur une tuile ou un espace, elle s’ouvre là ; dans la main, elle s’arme ; sur l’AppStack, elle se désarme.'],
+  ['Fiche', 'clic droit, ou Maj+F10 au clavier, sur une carte ou une pile de la cache.'],
+  ['Cache', 'Super+Tab range la fenêtre active ; Super+Maj+Tab sort la dernière.'],
+  ['Clavier', 'Alt tient lieu de Super ; Tab et les flèches parcourent le shell, Échap revient en arrière ; Ctrl+Espace ouvre l’AppStack ; F6 passe à la barre latérale.'],
+  ['Raccourcis', 'tous dans Réglages › Contrôles, qui écrit aussi le bloc de hyprland.conf.'],
+];
+// the settings in force as JSON: one text for the page and decklab.labJSON()
+export const labJSON = (prefs, wm, scene) => JSON.stringify({ prefs: tunables(prefs), wm: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rails: Object.fromEntries(Object.entries(scene.outputs).map(([o, x]) => [o, x.rail])) }, null, 2);
+// the JSON is put in after the translation: tr() replaces substrings, and a
+// key such as resizeOnBorder would not survive it
+export function fillLab(root, { prefs, wm, scene }) {
+  for (const j of root.querySelectorAll('pre.json[data-json]')) j.textContent = labJSON(prefs, wm, scene);
+}
+function labPage(prefs) {
+  return `<h3 class="grp">Mouvement</h3>` + row('Mouvement réduit', seg('reducedMotion', prefs.reducedMotion, [['system', 'Suivre le système'], ['always', 'Toujours']]), 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.')
+    + `<h3 class="grp">Aide</h3><dl class="help">${HELP.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>`
+    + `<h3 class="grp">Réglages</h3><p class="note">Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.</p>`
+    + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labreset" data-labact="reset">${icon('restore')}<span>Réinitialiser les réglages</span></button><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.labcopy" data-labact="copy">${icon('copy')}<span>Copier les réglages</span></button><span class="labsaid" data-labcopied role="status"></span></div>`
+    + `<pre class="json" data-json aria-label="Les réglages en JSON"></pre>`;
 }
 
 // Réglages › Fenêtres: the wm's options (one table, wm/hyprconf.js), the
@@ -146,7 +199,7 @@ function windowsPage(wm, prefs) {
   h += `<h3 class="grp">Règles d’application</h3>`;
   wm.rules.forEach((r, i) => {
     const app = APPS.find(x => x[0] === r.app), noWs = r.ws == null || r.ws === '';
-    h += `<div class="rule"><div class="rhead"><span class="asi" style="--app:${app?.[2] || '#a9a9b3'}">${app ? app[3]() : ''}</span><b id="${P}.r${i}.name">${app?.[1] || r.app}</b>`
+    h += `<div class="rule"><div class="rhead"><span class="asi" style="--app:${app?.[2] || TOKENS['ink-2']}">${app ? app[3]() : ''}</span><b id="${P}.r${i}.name">${app?.[1] || r.app}</b>`
       + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.r${i}.remove" data-ruleremove="${i}" aria-label="Retirer la règle" aria-describedby="${P}.r${i}.name">${icon('trash')}</button></div>`
       + row('Flottante', sw(`r${i}.float`, r.float, 'rule'))
       + row('Largeur', rng(`r${i}.w`, r.w || wm.cfg.floatW, RULE_SIZE.min, RULE_SIZE.max, 20, ' px', 'rule', !r.float))
@@ -174,7 +227,6 @@ const kbd = b => [...MOD_ORDER.filter(m => b.mods.includes(m)).map(m => MOD_CAP[
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const STATE_LABEL = { owned: 'géré', adopted: 'adopté', external: 'externe', conflict: 'conflit', missing: 'manquant' };
 function controlsPage(c) {
-  if (!c) return building('controls');
   const { reg, conf, config, rec, lab } = c;
   const blk = readBlock(conf), edited = blk.found && !blk.intact;
   const rows = classify(reg, parseBinds(conf)), stateOf = new Map(rows.filter(r => r.bind).map(r => [r.bind, r.state]));
@@ -203,31 +255,89 @@ function controlsPage(c) {
       + (r.state === 'conflict' ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.d${j}.release" data-ctl="release" data-row="${j}" aria-describedby="${P}.d${j}.line">Libérer</button>` : '')
       + `</div></div>`;
   });
-  // the table, by group
+  // the table, by group, and its search (the v2's, 8o): a name, an action id or keys
+  h += `<h3 class="grp">La table</h3><input type="search" class="tf find" tabindex="-1" spellcheck="false" data-entity="${P}.ctlfilter" data-ctlfilter value="${esc(c.filter || '')}" aria-label="Chercher un raccourci" placeholder="Chercher : un nom, une action, des touches">`
+    + `<p class="note" role="status" data-ctlnone hidden>Aucun raccourci ne correspond.</p>`;
   for (const [g, gl] of GROUPS) {
     const list = reg.binds.map((b, i) => [b, i]).filter(([b]) => reg.actions[b.action]?.group === g);
     if (!list.length) continue;
-    h += `<h3 class="grp">${gl}</h3>`;
+    h += `<section class="kgroup"><h3 class="grp">${gl}</h3>`;
     for (const [b, i] of list) {
       const st = stateOf.get(b), recording = rec && rec.index === i;
-      h += `<div class="srow kb"><span class="sl" id="${P}.k${i}.name">${esc(actionLabel(reg, b.action, appName))}${lab.has(b.action) ? ' <i class="lab">labo</i>' : ''}${st && st !== 'owned' ? ` <span class="st st-${st}">${STATE_LABEL[st]}</span>` : ''}</span>`
+      h += `<div class="srow kb" data-q="${esc(`${b.action} ${chordLabel(b.mods, b.key)}`)}"><span class="sl" id="${P}.k${i}.name">${esc(actionLabel(reg, b.action, appName))}${lab.has(b.action) ? ' <i class="lab">labo</i>' : ''}${st && st !== 'owned' ? ` <span class="st st-${st}">${STATE_LABEL[st]}</span>` : ''}</span>`
         + `<span class="kbs"><button type="button" class="chord${recording ? ' rec' : ''}" tabindex="-1" data-entity="${P}.k${i}" data-ctl="record" data-bind="${i}" aria-pressed="${!!recording}" aria-label="Changer le raccourci : ${chordLabel(b.mods, b.key)}" aria-describedby="${P}.k${i}.name">${recording ? 'Appuyez…' : kbd(b)}</button>`
         + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.k${i}.remove" data-ctl="unbind" data-bind="${i}" aria-label="Retirer le raccourci" aria-describedby="${P}.k${i}.name">${icon('x')}</button></span></div>`
         + (recording ? recNote : '');
     }
+    h += `</section>`;
   }
   const free = Object.keys(reg.actions).filter(id => reg.actions[id].kind !== 'adopted' && !reg.binds.some(b => b.action === id));
   if (free.length) h += `<h3 class="grp">Nouveau raccourci</h3>` + row('Pour l’action', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.bindact" data-ctlact>${free.map(id => `<option value="${id}"${rec?.action === id ? ' selected' : ''}>${esc(actionLabel(reg, id, appName))}</option>`).join('')}</select>`
     + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.bindadd" data-ctl="add"${rec && rec.index === -1 ? ' aria-pressed="true"' : ''}>${rec && rec.index === -1 ? 'Appuyez…' : 'Enregistrer'}</button></span>`) + (rec && rec.index === -1 ? recNote : '');
+  h += macrosSection(c) + commandsSection(c);
   h += `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.ctlreset" data-ctl="reset">Rétablir la table d’origine</button></div>`;
   h += `<h3 class="grp">gnosix.conf</h3><pre class="conf blk" aria-label="Le bloc écrit dans hyprland.conf">${esc((conf.match(/^# gnosix:begin[\s\S]*?^# gnosix:end$/m) || [''])[0])}</pre>`;
   return h;
+}
+
+// The v2's macros and commands (8o, Q-16): edited here, in the one table. A
+// change goes through the table: a new revision, the block written again.
+const chordOf = (reg, id) => { const b = reg.binds.find(x => x.action === id); return b ? `<span class="mono">${esc(chordLabel(b.mods, b.key))}</span>` : '<em>Aucun raccourci</em>'; };
+const fieldOf = (id, value, label, kind) => `<input type="text" class="tf${kind === 'ctlcmd' ? ' mono' : ''}" tabindex="-1" spellcheck="false" value="${esc(value)}" aria-label="${label}" data-entity="${P}.${id}.${kind}" data-${kind}="${id.replace(/^(mac|cmd)\./, '')}">`;
+function macrosSection({ reg, hand = new Set() }) {
+  const macros = Object.entries(reg.actions).filter(([, a]) => a.kind === 'macro');
+  const steps = Object.keys(reg.actions).filter(id => !['macro', 'adopted'].includes(reg.actions[id].kind));
+  let h = `<h3 class="grp">Macros</h3><p class="note">Une macro joue ses étapes l’une après l’autre. Son joker est une carte de la main ; déposé sur le bureau, sa première fenêtre s’ouvre là.</p>`;
+  for (const [id, m] of macros) {
+    const k = `mac.${id}`;
+    h += `<div class="macro" role="group" aria-labelledby="${P}.${k}.title"><div class="mh"><span class="jicon" aria-hidden="true">${macroIcon(m.icon)}</span><span class="sr" id="${P}.${k}.title">Macro ${esc(m.name)}</span>`
+      + fieldOf(k, m.name, 'Nom de la macro', 'ctlname')
+      + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.${k}.run" data-ctl="mrun" data-act="${id}">${icon('player-play')}<span>Jouer</span></button>`
+      + `<span class="jk" id="${P}.${k}.jl">Joker dans le Deck</span><button type="button" class="ssw" role="switch" tabindex="-1" aria-checked="${hand.has('joker:' + id)}" aria-labelledby="${P}.${k}.jl" aria-describedby="${P}.${k}.title" data-entity="${P}.${k}.joker" data-ctl="mjoker" data-act="${id}"><i aria-hidden="true"></i></button>`
+      + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.${k}.del" data-ctl="mdel" data-act="${id}" aria-label="Supprimer la macro" aria-describedby="${P}.${k}.title">${icon('trash')}</button></div>`
+      + `<ol class="steps" aria-label="Étapes">${m.steps.map((st, i) => `<li class="chip"><span>${esc(actionLabel(reg, st, appName))}</span><button type="button" class="sx" tabindex="-1" data-entity="${P}.${k}.s${i}" data-ctl="mstepdel" data-act="${id}" data-step="${i}" aria-label="Retirer l’étape ${i + 1}">${icon('x')}</button></li>`).join('')}</ol>`
+      + `<span class="addrule"><select tabindex="-1" aria-label="Ajouter une étape" data-entity="${P}.${k}.add" data-ctlstep="${id}"><option value="">+ étape…</option>${steps.map(a => `<option value="${a}">${esc(actionLabel(reg, a, appName))}</option>`).join('')}</select></span>`
+      + `<small class="note">Raccourci : ${chordOf(reg, id)}</small></div>`;
+  }
+  return h + `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.mac.new" data-ctl="mnew">${icon('plus')}<span>Nouvelle macro</span></button></div>`;
+}
+function commandsSection({ reg }) {
+  let h = `<h3 class="grp">Commandes</h3><p class="note">Une commande est une ligne de shell ; son raccourci porte un repli (« || commande ») qui marche même si le shell est arrêté. Le labo ne lance rien : il ouvre l’app d’un programme connu, sinon il montre la commande.</p>`;
+  for (const [id, a] of Object.entries(reg.actions).filter(([, x]) => x.kind === 'command')) {
+    const k = `cmd.${id}`;
+    h += `<div class="cmd" role="group" aria-labelledby="${P}.${k}.title"><span class="sr" id="${P}.${k}.title">Commande ${esc(a.name || id)}</span>` + fieldOf(k, a.name || id, 'Nom de la commande', 'ctlname') + fieldOf(k, a.cmd, 'Ligne de commande', 'ctlcmd')
+      + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.${k}.run" data-ctl="crun" data-act="${id}">${icon('terminal')}<span>Exécuter</span></button>`
+      + `<button type="button" class="sx" tabindex="-1" data-entity="${P}.${k}.del" data-ctl="cdel" data-act="${id}" aria-label="Supprimer la commande" aria-describedby="${P}.${k}.title">${icon('trash')}</button>`
+      + `<small class="note">Raccourci : ${chordOf(reg, id)}</small></div>`;
+  }
+  h += `<div class="acts"><button type="button" class="btn alt" tabindex="-1" data-entity="${P}.cmd.new" data-ctl="cnew">${icon('plus')}<span>Nouvelle commande</span></button></div>`;
+  h += `<h3 class="grp">Lanceurs</h3>`;
+  for (const [id, a] of Object.entries(reg.actions).filter(([, x]) => x.kind === 'launch'))
+    h += row(actionLabel(reg, id, appName), () => fieldOf(`cmd.${id}`, a.cmd, `Commande de repli : ${actionLabel(reg, id, appName)}`, 'ctlcmd'));
+  return h;
+}
+
+// The table's search, on the page as drawn (its own language): a row shows
+// when its name, its action id or its keys hold the text; a group with no
+// row left hides. A paint: the page keeps its size (it scrolls).
+export function filterTable(root) {
+  const f = root?.querySelector('[data-ctlfilter]');
+  if (!f) return;
+  const q = f.value.trim().toLowerCase();
+  let shown = 0;
+  for (const g of root.querySelectorAll('.kgroup')) {
+    let any = false;
+    for (const r of g.querySelectorAll('.srow.kb')) { const ok = !q || `${r.textContent} ${r.dataset.q}`.toLowerCase().includes(q); r.hidden = !ok; any ||= ok; shown += ok; }
+    g.hidden = !any;
+  }
+  const none = root.querySelector('[data-ctlnone]');
+  if (none) none.hidden = shown > 0;
 }
 
 export function settingsHTML(panelId, page, ctx) {
   const head = `<div class="sethead"><h2 id="${panelId}.name">Réglages</h2><button type="button" class="sx" tabindex="-1" data-entity="${panelId}.close" data-close aria-label="Fermer les Réglages">${icon('x')}</button></div>`;
   // a category never splits across two columns of the nav
   const nav = SET_CATS.map(([, label, pages]) => `<div class="cat"><h3>${label}</h3>${pages.map(p =>
-    `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
-  return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
+    `<button type="button" class="nv" tabindex="-1" data-entity="${panelId}.nav.${p}" data-page="${p}" aria-current="${p === page ? 'page' : 'false'}">${PAGE[p][1]()}<span>${PAGE[p][0]}</span>${LAB_PAGES.includes(p) && p !== 'lab' ? '<i class="lab">labo</i>' : ''}</button>`).join('')}</div>`).join('');
+  return `<nav class="setnav" aria-label="Pages des Réglages">${head}${nav}</nav><div class="setpage" data-page="${page}" data-voice="${pageVoice(page)}" role="region" aria-labelledby="${panelId}.title">${pageHTML(page, { ...ctx, pid: panelId })}</div>`;
 }

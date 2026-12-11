@@ -35,10 +35,39 @@ const withEntity = (s, e) => ({ ...s, entities: { ...s.entities, [e.id]: e } });
 const MODULE_KINDS = ['module', 'deckmodule'];
 // a Deck's modules sit after its hand and before its cache
 export const DECKMODULE_ORDER = 90;
+// the cache's piles follow the module cards (8q)
+export const STASH_ORDER = 100;
 // (the AppStack's Deck card keeps its seed id, card.<out>.module.apps)
 export const moduleId = (out, m, kind) => kind === 'module' ? `mod.${out}.${m}` : `card.${out}.module.${m === 'appstack' ? 'apps' : m}`;
 // a module of an output, wherever it is (the Bar or the Deck)
 export const moduleEntity = (scene, out, m) => Object.values(scene.entities).find(e => MODULE_KINDS.includes(e.kind) && e.output === out && e.module === m) || null;
+// the place of an output's modules, as kept between sessions: the Bar's
+// modules and the Deck's module cards, each list in its order
+export function moduleLayout(scene, out) {
+  const of = kind => Object.values(scene.entities).filter(e => e.kind === kind && e.output === out)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id)).map(e => e.module);
+  return { bar: of('module'), deck: of('deckmodule') };
+}
+// the intents that put an output's modules back where a kept layout says: a
+// module it names is placed (or converted) at its rank, one it does not name
+// stays where it is, after them; an unknown or repeated name is ignored
+export function restoreModules(scene, out, layout) {
+  if (!layout || !Array.isArray(layout.bar) || !Array.isArray(layout.deck)) return [];
+  const kind = {};
+  for (const e of Object.values(scene.entities)) if (MODULE_KINDS.includes(e.kind) && e.output === out) kind[e.module] = e.kind;
+  const seen = new Set(), intents = [];
+  for (const [to, k, names] of [['bar', 'module', layout.bar], ['deck', 'deckmodule', layout.deck]]) {
+    let at = 0;
+    for (const m of names) {
+      if (typeof m !== 'string' || !kind[m] || seen.has(m)) continue;
+      seen.add(m);
+      const id = moduleId(out, m, kind[m]);
+      intents.push(kind[m] === k ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at });
+      kind[m] = k; at++;
+    }
+  }
+  return intents;
+}
 const modulesIn = (entities, within, kind) => Object.values(entities).filter(x => x.kind === kind && x.within === within)
   .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
 const renumber = (entities, list, kind) => list.forEach((x, k) => { entities[x.id] = { ...entities[x.id], order: (kind === 'deckmodule' ? DECKMODULE_ORDER : 0) + k }; });
@@ -131,9 +160,14 @@ export const INTENTS = {
       if (cards().some(e => e.app === i.app && e.scope === 'common')) return { ...s, entities };
     } else if (cards().some(e => e.app === i.app && e.output === i.output && e.scope !== 'common')) return s;
     if (cards().some(e => e.app === i.app && e.scope === 'common')) return s;
+    // the card's mode (join or launch, 8q) belongs to the app: a new card of
+    // an app already in a hand takes it
+    const mode = Object.values(s.entities).find(e => e.kind === 'card' && e.app === i.app && e.state?.mode)?.state.mode;
+    // a joker (8o) is keyed joker:<macro> and carries its macro
+    const macro = String(i.app).startsWith('joker:') ? i.app.slice(6) : null;
     for (const o of targets) {
-      const id = `card.${o}.app.${i.app}`;
-      if (!entities[id]) entities[id] = { id, kind: 'card', output: o, within: deckOf(o), app: i.app, label, scope: i.scope, order: 1e9 };
+      const id = `card.${o}.app.${String(i.app).replace(':', '.')}`;
+      if (!entities[id]) entities[id] = { id, kind: 'card', output: o, within: deckOf(o), app: i.app, label, scope: i.scope, order: 1e9, ...(mode ? { state: { mode } } : {}), ...(macro ? { macro } : {}) };
     }
     // renumber every Deck: the common cards first, the local ones after
     for (const o of outs) {
@@ -215,6 +249,23 @@ export const INTENTS = {
     list.splice(Math.max(0, Math.min(list.length, i.at ?? list.length)), 0, next);
     renumber(entities, list, to);
     return { ...s, entities, focus: s.focus === e.id ? id : s.focus };
+  } },
+  // the cache's piles on a Deck (8q, Q-15): a change of the set of piles is
+  // a topology (a card comes or goes); a count or a top card is a paint
+  // (entity.set state). The piles take the place of the cache's cards, in
+  // order after the module cards; a sheet of a pile that went goes with it.
+  'stash.piles': { cls: 'topology', apply: (s, i) => {
+    const deck = Object.values(s.entities).find(e => e.kind === 'deck' && e.output === i.output);
+    if (!deck || !Array.isArray(i.piles) || !i.piles.length) return s;
+    const entities = { ...s.entities }, keep = new Set(i.piles.map(p => p.id)), base = STASH_ORDER;
+    const old = Object.values(s.entities).filter(e => e.kind === 'stash' && e.within === deck.id);
+    for (const e of old) if (!keep.has(e.id)) delete entities[e.id];
+    for (const e of Object.values(entities)) if (e.kind === 'sheet' && s.entities[e.attachedTo]?.kind === 'stash' && !entities[e.attachedTo]) delete entities[e.id];
+    i.piles.forEach((p, k) => {
+      const was = s.entities[p.id];
+      entities[p.id] = { ...(was || {}), id: p.id, kind: 'stash', output: i.output, within: deck.id, order: base + k, label: 'Cache', title: p.title ?? null, state: p.state || { count: 0 } };
+    });
+    return { ...s, entities, focus: entities[s.focus] ? s.focus : null };
   } },
   'focus.set': { cls: 'paint', apply: (s, i) => ({ ...s, focus: i.id }) },
   'lang.set': { cls: 'semantics', apply: (s, i) => ({ ...s, lang: i.lang }) },

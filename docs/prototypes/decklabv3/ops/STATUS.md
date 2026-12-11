@@ -1,7 +1,6 @@
 # decklabv3 — STATUS
 
-**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** `216dee03`
-(`decklabv3 tranche 8h: notifications`). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 8t (outillage : `tools/ci.sh`, total stable, baseline ARIA), sur la forge. **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
 **Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
 **Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
 
@@ -9,15 +8,16 @@
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
-| Construction | page de **328 KiB**, **29 modules**, **51 icônes** | `python3 build.py` |
-| Tests node | **136 / 136** | `node --test tests/` |
-| QA navigateur, graine 2026 | **737 / 737** | `QA_FUZZ_SEED=2026 node qa/run.cjs <hors-dépôt>` |
-| QA navigateur, graines 7 et 99 | **736 / 736** | idem |
+| Construction | page de **466 KiB**, **32 modules**, **69 icônes** | `python3 build.py` |
+| Tests node | **179 / 179**, dans 24 fichiers | `node --test tests/` |
+| Chaîne locale | `tools/ci.sh` : build, node, QA × 3, `check_ops.py`, code de sortie 0 | `tools/ci.sh` |
+| QA navigateur, graine 2026 | **1448 / 1448** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graines 7 et 99 | **1448 / 1448** (le même total, 8t) | idem |
 
 Le total de la QA varie d'une unité selon la graine : `live()` ajoute un contrôle par ligne de
 `decklab.checks()`, et une ligne de profil de rail peut manquer quand une Bar est entièrement cachée
 à la fin du fuzz. Aucun contrôle n'échoue. C'est consigné comme `DL-016` (HYPOTHÈSE sur la cause
-exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à chaque tranche.
+exacte). Les chiffres ci-dessus sont ceux du 2026-12-10, après l'outillage (8t) ; ils sont à refaire à chaque tranche.
 
 ## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
 
@@ -25,6 +25,14 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à
   de survol est une motion, sans révision de topologie (`CAP-01`, `CAP-02`).
 - **Le Deck** : main commune et cartes locales, traversées de cartes et de fenêtres, cache, fiche,
   J10 (`CAP-03`, `CAP-05`, `CAP-06`, `CAP-07`).
+- **Les modules (8j)** : déplacement et réordonnancement Deck↔Bar ; place gardée par sortie et restaurable depuis Réglages › Deck (`CAP-10`).
+- **Les composants (8r, accepté)** : « Matière et congé » dans les Réglages ; « Instrument » sur Fenêtres, Mouvements et Contrôles ; jetons Anthracite/Orange Signal, contrastes mesurés, focus creusé et cibles 32 px. Le code, la QA et la revue de perception sur captures sont validés ; `DL-006` est terminé dans le registre local.
+- **L'AppStack (8n)** : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (`Q-13`) (`CAP-08`).
+- **L'outillage (8t)** : `tools/ci.sh` (une commande, un code de sortie), un total de QA identique sur les trois graines, des attentes « Attend : » liées à leur page, et la baseline ARIA de cinq surfaces (`Q-18`, `qa/aria/`).
+- **L'habillage (8s)**, d'après la v2 : une barre latérale à droite de la scène (les vérifications vivantes, six préréglages) et Réglages › Labo (mouvement réduit, aide, réinitialiser, copier, JSON) ; les réglages sont gardés d'une session à l'autre (`Q-06` C, `Q-17`, `CAP-26`).
+- **Les contrôles (8o)**, d'après la v2 : les macros (pas à pas, jokers dans la main), les commandes et la recherche dans la table ; lanceurs, commandes et macros agissent dans le labo (`Q-16`, `CAP-19`).
+- **La cache et les cartes (8q)**, d'après la v2 : « Un paquet » ou « Une pile par app », chaque pile avec sa fiche (`Q-15`) ; le mode de carte rejoindre/lancer, Maj+clic lance (`CAP-04`, `CAP-07`).
+- **Les notifications (8p)**, d'après le shell : une règle par application, la critique qui passe « Ne pas déranger », les actions, le centre groupé par application (`CAP-20`).
 - **La Bar** : révélation au survol, enveloppe, panneaux par module, notifications, toast
   (`CAP-11`, `CAP-12`, `CAP-20`).
 - **Les Réglages** : 5 catégories, 23 pages, contrôles sémantiques, pages qui agissent ou qui disent
@@ -45,20 +53,20 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à
 | ~~Surface au survol qui ne se ferme pas~~ fermé en 8i | `DL-002` | v2 seulement (gelée) |
 | ~~Pas de fermeture au clic extérieur~~ fermé en 8i | `DL-003` | v2 seulement (gelée) |
 | ~~Trait séparateur dans le Deck~~ v3 : espace ou sillon (8l) | `DL-004` | v2 seulement (gelée) |
-| Habillage de simulation (8s) ; une seule sortie par défaut : faite en 8k | `DL-005` | v2 et v3 |
-| Refonte des composants | `DL-006` | v2 et v3 |
+| ~~Habillage de simulation~~ fait en 8s (barre latérale, page Labo) ; une seule sortie par défaut : faite en 8k | `DL-005` | v2 seulement (gelée) |
+| ~~Refonte des composants~~ acceptée en 8r | `DL-006` | v2 seulement (gelée) |
 | ~~Modules entre Deck et Bar~~ faits en 8j : deux types, conversion, sans anneau | `DL-007` | v2 seulement (gelée) |
 | ~~Retuilage après le lancer~~ fermé en 8m : motion de 140 ms finie avant l'atterrissage | `DL-008` | v2 seulement (gelée) |
 | Textes d'attente : corrigés en 8l ; le contrôle automatique reste pour 8t | `DL-009` | v3 |
-| AppStack : recherche et catégories | `DL-010` | v2 seulement |
-| Contrôles : macros et commandes | `DL-011` | v2 seulement |
-| Notifications : règles par application | `DL-012` | v2 et shell, absent en v3 |
-| Formes de cache | `DL-013` | v2 seulement |
-| Modes de carte (rejoindre/lancer) | `DL-014` | v2, partiel en v3 |
+| ~~AppStack : recherche et catégories~~ fait en 8n ; désarmer en glissant dedans : Q-14 | `DL-010` | — |
+| ~~Contrôles : macros et commandes~~ faits en 8o (`Q-16`, joker compris) | `DL-011` | — |
+| ~~Notifications : règles par application~~ faites en 8p (d'après le shell ; la v2 ne les avait pas) | `DL-012` | — |
+| ~~Formes de cache~~ faites en 8q : paquet ou pile par app (`Q-15`) | `DL-013` | — |
+| ~~Modes de carte (rejoindre/lancer)~~ faits en 8q (J1 de la v2) | `DL-014` | — |
 | ~~Deux labos, deux titres~~ v3 quotidienne, v2 marquée archive (8k) | `DL-015` | — |
-| Total de QA dépendant de la graine | `DL-016` | v3 |
-| Pas de CI locale ni de conteneur | `DL-017` | v3 |
-| Pas de baseline visuelle ni ARIA | `DL-018` | v3 |
+| ~~Total de QA dépendant de la graine~~ lignes fixes en 8t | `DL-016` | — |
+| ~~Pas de CI locale~~ `tools/ci.sh` en 8t ; pas de conteneur (limite) | `DL-017` | v3 (conteneur) |
+| ~~Pas de baseline ARIA~~ faite en 8t (`Q-18`) ; pas de baseline de pixels (limite) | `DL-018` | v3 (pixels) |
 | ~~v3 non servie~~ `deck.lab.local` sert la v3, `labctl verify` le contrôle (8k) | `DL-019` | — |
 
 ## Limites connues, à ne pas promouvoir
@@ -70,9 +78,13 @@ exacte). Les chiffres ci-dessus sont ceux du 2026-12-10 ; ils sont à refaire à
   cibles) ; l'usage réel par une personne avec un lecteur d'écran n'est pas revendiqué, comme pour le
   shell (`shell:docs/status/STATUS.md:51`).
 - **Pas de test sur deux navigateurs.** La QA vise le Chromium sans tête épinglé par le chemin de
-  `v3:qa/run.cjs:6`.
-- **Pas de comparaison visuelle.** Les captures sont écrites, jamais comparées (`DL-018`).
-- **La v2 est gelée** (D6) et reste la référence servie ; ses défauts d'onglet figé et de groupe
+  `v3:qa/run.cjs:9` (ou `DECKLAB_CHROME`).
+- **Pas de comparaison de pixels** (`Q-18`). L'arbre ARIA des surfaces clés est comparé à une
+  baseline (`qa/aria/`) ; les captures sont écrites et se regardent à chaque tranche, sans comparaison
+  automatique.
+- **Pas de conteneur.** `tools/ci.sh` affiche les versions de node, python, Playwright et Chromium ;
+  elles ne sont pas figées (`DL-017`).
+- **La v2 est gelée** (D6) : archive, plus servie (`deck.lab.local` sert la v3 depuis 8k) ; ses défauts d'onglet figé et de groupe
   écrasé n'ont pas été corrigés ici.
 - **Les chiffres de forme** (coût du profil) sont ceux de la QA et du journal ; ils ne sont pas un
   budget de production.
@@ -95,7 +107,7 @@ l'activation d'espace et le cycle de session (`shell:docs/status/STATUS.md:26` �
 3. **Les notifications.** Le shell est le service `org.freedesktop.Notifications`, avec des règles par
    application ; la v3 simule une liste et un toast (`DL-012`).
 4. **Les modules du Deck.** Le shell a trois cartes-modules (AppStack, Réglages, micro) et un ordre
-   durable ; la v3 a deux cartes-modules, sans micro ; depuis 8j, les modules passent du Deck à la Bar et se réordonnent (`DL-007`), sans ordre durable.
+   durable ; la v3 a deux cartes-modules, sans micro ; depuis 8j, les modules passent du Deck à la Bar et se réordonnent (`DL-007`), et leur place est gardée.
 5. **La dictée, le fond d'écran, les modules de bureau** ne sont pas dans la v3.
 
 ## Frontière des affirmations

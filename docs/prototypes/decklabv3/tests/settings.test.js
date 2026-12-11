@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SET_CATS, LAB_PAGES, PAGES, pageHTML, settingsHTML } from '../src/render/settings.js';
+import { SET_CATS, LAB_PAGES, PAGES, WAITS, pageHTML, settingsHTML } from '../src/render/settings.js';
 import { createWM } from '../src/wm/wm.js';
 import { defaultContracts } from '../src/motion/motion.js';
 import { createStore } from '../src/tx/tx.js';
+import { defaultRegistry, writeBlock } from '../src/controls/controls.js';
 
 const ctx = () => {
   const store = createStore();
@@ -11,12 +12,14 @@ const ctx = () => {
   store.dispatch({ type: 'entity.add', entity: { id: 'bar.main', kind: 'bar', output: 'main' } });
   store.dispatch({ type: 'entity.add', entity: { id: 'mod.main.status', kind: 'module', output: 'main', within: 'bar.main', module: 'status', state: { wifi: null, bt: true, volume: 40 } } });
   return { prefs: { barReveal: 'always', barRevealReserves: false, barHideMs: 450, barPanelOpen: 'click', barPanelDwellMs: 180 },
-    scene: store.scene, wm: createWM(), output: 'main', motion: defaultContracts(), shape: { fillet: 24, round: 8, margin: 6 }, pid: 'panel.main.settings' };
+    scene: store.scene, wm: createWM(), output: 'main', motion: defaultContracts(), shape: { fillet: 24, round: 8, margin: 6 }, pid: 'panel.main.settings',
+    controls: (() => { const reg = defaultRegistry(); return { reg, conf: writeBlock(reg, '', []), config: [], lab: new Set(), hand: new Set() }; })() };
 };
 
-test('the shell’s structure: 5 categories, 23 pages, each page once', () => {
+test('the shell’s structure: 5 categories, its 20 pages plus the lab’s, each page once', () => {
   assert.equal(SET_CATS.length, 5);
-  assert.equal(PAGES.length, 23);
+  assert.equal(PAGES.length, 20 + LAB_PAGES.length);
+  assert.deepEqual(LAB_PAGES, ['windows', 'motion', 'controls', 'lab']);
   assert.equal(new Set(PAGES).size, PAGES.length);
   for (const p of LAB_PAGES) assert.ok(PAGES.includes(p), p);
 });
@@ -25,7 +28,7 @@ test('every page has a title and either controls or what it waits for', () => {
   for (const p of PAGES) {
     const h = pageHTML(p, ctx());
     assert.match(h, /class="ptitle" id="panel\.main\.settings\.title"/, p);
-    assert.ok(/data-(pref|out|state|wm|shape)=/.test(h) || /Attend :/.test(h) || /contracts|about/.test(h), `${p}: empty page`);
+    assert.ok(/data-(pref|out|state|wm|shape|ctl)=/.test(h) || /Attend :/.test(h) || /contracts|about/.test(h), `${p}: empty page`);
   }
 });
 
@@ -52,4 +55,17 @@ test('the nav marks one current page, and every entity id is the panel’s', () 
   const h = settingsHTML('panel.main.settings', 'audio', ctx());
   assert.equal((h.match(/aria-current="page"/g) || []).length, 1);
   for (const m of h.matchAll(/data-entity="([^"]+)"/g)) assert.ok(m[1].startsWith('panel.main.settings.'), m[1]);
+});
+
+test('only the lab’s pages (Fenêtres, Mouvements, Contrôles, Labo) use the Instrument voice', () => {
+  for (const page of PAGES) {
+    const h = settingsHTML('panel.main.settings', page, ctx());
+    assert.match(h, new RegExp(`data-page="${page}" data-voice="${LAB_PAGES.includes(page) ? 'instrument' : 'matter'}"`), page);
+  }
+});
+
+test('8t T4: every « Attend : » entry is shown by its page, and every page under construction has one (DL-009)', () => {
+  const shown = PAGES.filter(p => /Attend :/.test(pageHTML(p, ctx())));
+  assert.deepEqual(Object.keys(WAITS).sort(), shown.sort());
+  for (const [p, w] of Object.entries(WAITS)) assert.ok(w.length > 12 && w.endsWith('.'), `${p}: ${w}`);
 });

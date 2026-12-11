@@ -1,7 +1,7 @@
 # Stratégie de QA — couches, couverture, angles morts
 
-**Date :** 2026-12-10. **Chiffres de référence :** 136 tests node, QA 737/737 (graine 2026),
-736/736 (graines 7 et 99). Voir `STATUS.md` pour la date et la tête.
+**Date :** 2026-12-10. **Chiffres de référence (après 8t) :** 179 tests node, QA 1448/1448 sur
+les trois graines (2026, 7, 99), le même total ; `tools/ci.sh` les joue d'une commande. Voir `STATUS.md` pour la date et la tête.
 
 ## 1. Les couches
 
@@ -94,9 +94,9 @@ fermeture, focus) dans des modules testables en node.
 
 ## 4. Zones sans test, assumées
 
-- **La perception** : pas de comparaison d'images (`DL-018`).
-- **L'arbre d'accessibilité** : pas d'instantané ARIA ; les rôles et les noms sont vérifiés par la QA,
-  pas par un lecteur d'écran.
+- **La perception** : pas de comparaison d'images (`Q-18`, limite écrite) ; les captures se regardent.
+- **L'arbre d'accessibilité** : une baseline ARIA (`qa/aria/*.yml`, 8t) fixe les rôles et les noms de
+  la sortie, d'une fiche, de l'AppStack, des Réglages et de la barre latérale ; aucun lecteur d'écran.
 - **Le clavier réel d'un utilisateur** : la QA simule des événements ; les particularités de focus
   (par exemple `:focus-visible` selon le dernier périphérique) ne sont pas toutes couvertes — c'est
   précisément le conflit `DL-002`.
@@ -108,9 +108,10 @@ fermeture, focus) dans des modules testables en node.
 | Contrôle | Symptôme | Cause | État |
 |---|---|---|---|
 | Changement de page = paint | échouait quand la minute tournait | la taille de l'horloge est une entrée de topologie | corrigé en 8h : le journal porte l'id de l'entité et le contrôle ignore l'horloge |
-| Total de la QA | 737 ou 736 selon la graine | une ligne de profil de rail peut manquer quand une Bar est cachée | `DL-016`, HYPOTHÈSE, sans échec |
+| Total de la QA | 737 ou 736 selon la graine | une ligne de profil de rail manquait quand une Bar était cachée | corrigé en 8t (`DL-016`) : lignes fixes, 1448 sur les trois graines |
+| Survol et relevé = paint | échouaient quand la minute tournait, ou juste après l'allumage d'une sortie | la largeur de l'horloge changeait avec ses chiffres ; une sortie allumée mesurait son horloge au tic suivant | corrigé en 8t : chiffres à chasse fixe, horloge mesurée avec la sortie |
 | Attentes `waitForTimeout` | peut devenir lent sur une machine chargée | la QA attend des animations de 180–480 ms | à surveiller ; pas d'échec observé |
-| Captures | écrites, jamais comparées | pas de baseline | `DL-018` |
+| Captures | écrites, jamais comparées | `Q-18` : la baseline est l'arbre ARIA, pas les pixels | limite écrite |
 | Heure du calendrier / verrou | dépend de la date | locale du jour | testé par présence, pas par valeur exacte |
 
 ## 6. Ce qu'il faut ajouter, par priorité
@@ -119,5 +120,5 @@ fermeture, focus) dans des modules testables en node.
 2. **Un test de complétude du dictionnaire** : toute clé française rendue doit avoir une entrée, ou
    être listée comme identique ; la QA le fait déjà à l'écran, pas en node.
 3. **Un contrôle de cohérence des jetons** : aucune couleur/rayon en dur hors de `tokens.js`.
-4. **Une baseline** (pixels ou ARIA) ou une limite écrite.
-5. **Un total de QA annoncé par section**, pour que 736/737 ne soit plus ambigu.
+4. ~~**Une baseline**~~ : l'arbre ARIA en 8t (`Q-18`) ; les pixels restent une limite.
+5. ~~**Un total de QA stable**~~ : fait en 8t (lignes fixes).

@@ -32,6 +32,12 @@ recommandation marquée. Elles sont ordonnées pour être tranchées **une par u
 | 2026-12-10 | Q-09 : A — une motion de disposition déclarée de 120–160 ms, finie avant l'atterrissage de la carte ; la durée est un réglage. | questionnaire de l'opérateur |
 | 2026-12-10 | Q-10 : C (réglage) — le choix devient un réglage : un espace nommé par défaut, un sillon de matière en option. | questionnaire de l'opérateur |
 | 2026-12-10 | Q-11 : A — AppStack, puis notifications, puis cache et modes de carte, puis macros. | questionnaire de l'opérateur |
+| 2026-12-10 | Q-13 : l'AppStack ne montre que « armée » par défaut ; un réglage ajoute « ouverte » (la marque du shell, DECK-02 A04). Le Deck ne montre jamais ce qui tourne. | question de l'opérateur, tranche 8n |
+| 2026-12-10 | Q-14 : un appui sur une carte de la main garde l'AppStack ouvert, pour y glisser la carte et la désarmer (geste v2). C'est un réglage (« Un appui sur la main le garde ouvert »), activé par défaut ; ailleurs, Q-02 reste entière. | écart v2/Q-02 trouvé en 8n |
+| 2026-12-10 | Q-15 : la cache a deux formes, un réglage « Forme de la cache » : « Un paquet » (défaut) ou « Une pile par app » (une carte par app, plafonnée par « Piles au plus », le reste dans « + »), chaque pile avec sa fiche. Un changement de piles est une topologie. Pas de poche qui s'étale ; `sleeve`, `spines` et `row` de la v2 ne sont pas portés. | question de l'opérateur, tranche 8q |
+| 2026-12-10 | Q-16 : les macros entrent dans la table comme dans la v2 (action composée, jouée pas à pas, éditée dans Contrôles), joker compris : une carte de la main qui joue sa macro, déposée sur le bureau à l'endroit de sa première fenêtre. Les commandes deviennent éditables et jouables (simulées) ; les raccourcis des lanceurs, commandes et macros agissent dans le labo. | question de l'opérateur, tranche 8o |
+| 2026-12-10 | Q-17 : les préréglages de la barre latérale (8s) sont ceux de la v2 qui ont encore un sens, « Gnosix » (défauts), « Master » et « Bar en haut » (la question disait à tort que la v3 n'avait pas le côté de la Bar ; elle l'a, par sortie : il est porté, sans les faces sombres), plus des instantanés des réglages de la v3 (« Bar toujours là », « Cache par app », « Panneaux au clic ») ; Tuiles, Éventail et Tarot sont des limites écrites tant que leurs réglages n'existent pas. Un préréglage garde la langue et les listes de l'utilisateur. | question de l'opérateur, tranche 8s |
+| 2026-12-10 | Q-18 : la baseline de la QA (8t, DL-018) est l'arbre ARIA (rôles et noms) des surfaces clés — sortie, fiche, AppStack, Réglages, barre latérale —, comparé exactement à des fichiers versionnés ; les pixels ne sont pas comparés (limite écrite). | question de l'opérateur, tranche 8t |
 | 2026-12-10 | Q-12 : B — servir la v3 sur `deck.lab.local` et publier les `DL` en issues tout de suite. | questionnaire de l'opérateur |
 
 ---
@@ -159,6 +165,8 @@ ne les déplace pas du tout (`DL-007`).
 ### Q-08 — Quelle direction visuelle pour les composants ?
 
 **Décidé le 2026-12-10 :** **A + C local** — « Matière et congé » comme langue principale ; « Instrument » en variante locale pour `Fenêtres`, `Mouvements`, `Contrôles` ; B comme garde-fou de lisibilité.
+
+**Complément ratifié le 2026-12-10 pour 8r :** base Anthracite (`#111418`), accent Orange Signal (`#FF6A00`), rayons carte/contrôle/surface de 6/6/20 px. Space Grotesk reste la voix générale ; IBM Plex Mono porte les valeurs et libellés des pages Instrument.
 
 **Contexte.** `REDESIGN-BRIEF.md` propose trois directions. La v3 est encore proche de Material 3
 (interrupteur à pastille, segmenté pilule, bouton plein) et de caelestia (state layer, formes rondes).

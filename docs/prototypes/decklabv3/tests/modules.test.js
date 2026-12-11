@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seed } from '../src/render/seed.js';
-import { createStore, moduleErrors, moduleEntity, sceneErrors, handErrors } from '../src/tx/tx.js';
+import { createStore, moduleErrors, moduleEntity, sceneErrors, handErrors, moduleLayout, restoreModules } from '../src/tx/tx.js';
 import { createWM } from '../src/wm/wm.js';
 
 const fresh = () => { const st = createStore(), wm = createWM(); seed(st, wm, { outputs: ['main', 'side'] }); return st; };
@@ -49,4 +49,30 @@ test('module.convert refuses what is not a module, a same-kind conversion, or a 
   st.dispatch({ type: 'module.convert', id: 'mod.main.clock', to: 'bar' });
   st.dispatch({ type: 'module.convert', id: 'mod.main.clock', to: 'nowhere' });
   assert.equal(JSON.stringify(st.scene), before);
+});
+
+test('the modules\' place is kept: moduleLayout reads it, restoreModules puts it back on a fresh seed', () => {
+  const st = fresh();
+  st.dispatch({ type: 'module.convert', id: 'card.main.module.settings', to: 'bar', at: 1 });
+  st.dispatch({ type: 'module.convert', id: 'mod.main.clock', to: 'deck', at: 0 });
+  st.dispatch({ type: 'module.place', id: 'mod.main.notifs', at: 0 });
+  const kept = JSON.parse(JSON.stringify(moduleLayout(st.scene, 'main')));
+  assert.deepEqual(kept, { bar: ['notifs', 'session', 'settings', 'workspaces', 'status'], deck: ['clock', 'appstack'] });
+  const again = fresh();
+  for (const i of restoreModules(again.scene, 'main', kept)) again.dispatch(i);
+  assert.deepEqual(moduleLayout(again.scene, 'main'), kept);
+  assert.deepEqual(moduleLayout(again.scene, 'side'), moduleLayout(fresh().scene, 'side'), 'per output');
+  ok(again);
+});
+
+test('restoreModules: unknown, repeated and missing names are harmless', () => {
+  const st = fresh(), seeded = moduleLayout(st.scene, 'main');
+  assert.deepEqual(restoreModules(st.scene, 'main', null), []);
+  assert.deepEqual(restoreModules(st.scene, 'main', { bar: 'x', deck: [] }), []);
+  for (const i of restoreModules(st.scene, 'main', { bar: ['mic', 'clock', 'clock', 3], deck: ['clock', 'appstack'] })) st.dispatch(i);
+  const l = moduleLayout(st.scene, 'main');
+  assert.equal(l.bar[0], 'clock', 'named first, at its rank');
+  assert.deepEqual([...l.bar].sort(), [...seeded.bar].sort(), 'the others stay in the Bar');
+  assert.deepEqual(l.deck, ['appstack', 'settings']);
+  ok(st);
 });

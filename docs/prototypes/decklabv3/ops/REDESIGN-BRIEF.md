@@ -115,6 +115,9 @@ direction doit être ratifiée avant la tranche 8r (`Q-08`).
 - **Les états** : Focus, survol, pressé, désactivé, sélectionné, armé. Aujourd'hui, plusieurs sont
   confondus (fond + liseré). Il faut une **grammaire d'état** unique.
 
+**Résolu pour 8r (2026-12-10).** Palette Anthracite + Orange Signal ; rayons carte/contrôle/surface
+6/6/20 px ; Space Grotesk réellement disponible ; IBM Plex Mono réservé aux pages Instrument.
+
 ## 5. Comment le mesurer
 
 1. **Contraste** : les 8 paires de `v3:src/render/tokens.js:10` restent la base ; toute nouvelle paire

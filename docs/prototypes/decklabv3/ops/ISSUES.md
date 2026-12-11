@@ -14,20 +14,20 @@ signalements de l'opérateur ; les autres sont **trouvés par l'audit** et le di
 | **DL-002** | I2 | Une surface ouverte au survol ne se ferme pas quand le pointeur s'éloigne | bogue | ABSENT | OBSERVÉ | 8i | done (8i) |
 | **DL-003** | I3 | AppStack, Contrôles et Réglages ne se ferment pas sur un clic sur le bureau | bogue | OBSERVÉ | OBSERVÉ | 8i | done (8i) |
 | **DL-004** | I4 | Retirer le trait séparateur entre les jetons et les cartes d'application | refonte | OBSERVÉ | ABSENT | 8l | done (8l) |
-| **DL-005** | I5 | Revoir l'habillage de simulation ; une seule sortie par défaut | refonte | OBSERVÉ | OBSERVÉ | 8k | open |
-| **DL-006** | I6 | Refonte des composants : boutons, bordures, puces, interrupteurs, glissières | refonte | OBSERVÉ | OBSERVÉ | 8r | open |
+| **DL-005** | I5 | Revoir l'habillage de simulation ; une seule sortie par défaut | refonte | OBSERVÉ | OBSERVÉ | 8k | done (8k, 8s) |
+| **DL-006** | I6 | Refonte des composants : boutons, bordures, puces, interrupteurs, glissières | refonte | OBSERVÉ | OBSERVÉ | 8r | done (8r) |
 | **DL-007** | I7 | Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar | manque | OBSERVÉ | OBSERVÉ | 8j | done (8j) |
 | **DL-008** | I8 | Le retuilage doit se voir avant que la carte touche le sol | bogue | OBSERVÉ | OBSERVÉ | 8m | done (8m) |
-| **DL-009** | — | Textes « Attend : » périmés dans les Réglages | dette | ABSENT | OBSERVÉ | 8t | open |
-| **DL-010** | — | AppStack : recherche, catégories, modes de la v2 | manque | OBSERVÉ | ABSENT | 8n | open |
-| **DL-011** | — | Contrôles : macros, commandes et recherche de la v2 | manque | OBSERVÉ | ABSENT | 8o | open |
-| **DL-012** | — | Notifications : règles par application, actions, groupement | manque | OBSERVÉ | ABSENT | 8p | open |
-| **DL-013** | — | Formes de cache de la v2 | manque | OBSERVÉ | ABSENT | 8q | open |
-| **DL-014** | — | Modes de carte : rejoindre ou lancer | manque | OBSERVÉ | PARTIEL | 8q | open |
+| **DL-009** | — | Textes « Attend : » périmés dans les Réglages | dette | ABSENT | OBSERVÉ | 8t | done (8t) |
+| **DL-010** | — | AppStack : recherche, catégories, modes de la v2 | manque | OBSERVÉ | QUALIFIÉ | 8n | done (8n) |
+| **DL-011** | — | Contrôles : macros, commandes et recherche de la v2 | manque | OBSERVÉ | ABSENT | 8o | done |
+| **DL-012** | — | Notifications : règles par application, actions, groupement | manque | ABSENT | QUALIFIÉ | 8p | done (8p) |
+| **DL-013** | — | Formes de cache de la v2 | manque | OBSERVÉ | ABSENT | 8q | done |
+| **DL-014** | — | Modes de carte : rejoindre ou lancer | manque | OBSERVÉ | PARTIEL | 8q | done |
 | **DL-015** | — | Deux labos, deux titres, un seul servi : la confusion est possible | dette | OBSERVÉ | OBSERVÉ | 8k | done (8k) |
-| **DL-016** | — | Le nombre de contrôles de la QA dépend de la graine | dette | ABSENT | OBSERVÉ | 8t | open |
-| **DL-017** | — | Pas de script de CI locale ni de conteneur figé | dette | ABSENT | OBSERVÉ | 8t | open |
-| **DL-018** | — | Pas de comparaison visuelle ni d'instantané de l'arbre d'accessibilité | dette | ABSENT | OBSERVÉ | 8t | open |
+| **DL-016** | — | Le nombre de contrôles de la QA dépend de la graine | dette | ABSENT | OBSERVÉ | 8t | done (8t) |
+| **DL-017** | — | Pas de script de CI locale ni de conteneur figé | dette | ABSENT | OBSERVÉ | 8t | done (8t) |
+| **DL-018** | — | Pas de comparaison visuelle ni d'instantané de l'arbre d'accessibilité | dette | ABSENT | OBSERVÉ | 8t | done (8t) |
 | **DL-019** | — | La v3 n'est pas servie ; `deck.lab.local` sert encore la v2 | dette | OBSERVÉ | OBSERVÉ | 8k | done (8k) |
 ## Les signalements, un par un
 
@@ -93,7 +93,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-005 — Revoir l'habillage de simulation ; une seule sortie par défaut
 
-**Signalement :** I5. **Type :** refonte. **Statut :** open. **Tranche :** 8k. **Issue :** #49.
+**Signalement :** I5. **Type :** refonte. **Statut :** done (8k, 8s). **Tranche :** 8k, 8s. **Issue :** #49.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -105,9 +105,11 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Une seule sortie au démarrage ; la page Affichage permet d'activer la portrait (et « aucune ») ; la QA paramètre le nombre de sorties. L'habillage de simulation est décidé : rien, une page Labo dans les Réglages, ou un inspecteur.
 
+**Implémentation 8s (2026-12-10, QUALIFIÉE).** `Q-06` C et `Q-17`. Une barre latérale fine à droite de la scène (`v3:template.html:364`), hors des sorties : les vérifications de `decklab.checks()` (une peinture, deux fois par seconde, seulement ouvertes ; `v3:src/render/main.js:2002`) et six préréglages (`v3:src/lab/presets.js:12`) : Gnosix, Master, Bar en haut (v2), Bar toujours là, Cache par app, Panneaux au clic (v3), appliqués d'un coup (`v3:src/render/main.js:2031`), la langue, le mouvement réduit, « Ne pas déranger » et les listes gardés ; celui en vigueur marqué. Réglages › Labo, sous À propos (`v3:src/render/settings.js:174`) : le mouvement réduit (système ou toujours), l'aide, Réinitialiser, Copier et le JSON. Les réglages et le côté de la Bar sont gardés d'une session à l'autre, une valeur fausse jetée. F6 passe du shell à la barre latérale. Limites : Tuiles, Éventail, Tarot ; le modificateur et les guides de la v2. La sortie unique est faite en 8k.
+
 ### DL-006 — Refonte des composants : boutons, bordures, puces, interrupteurs, glissières
 
-**Signalement :** I6. **Type :** refonte. **Statut :** open. **Tranche :** 8r. **Issue :** #50.
+**Signalement :** I6. **Type :** refonte. **Statut :** done (8r, revue visuelle acceptée le 2026-12-10). **Tranche :** 8r. **Issue :** #50.
 
 **Versions :** v2 OBSERVÉ · v3 OBSERVÉ.
 
@@ -118,6 +120,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 **Références.** `v3:src/render/tokens.js:4` · `v3:template.html:77` · `v3:template.html:132` · `v3:template.html:143` · `ds:core/TOKENS.json:1` · `cael:shell/components/controls/ButtonBase.qml:1`.
 
 **Critère d'acceptation.** Une direction visuelle choisie ; les composants ne tirent que des jetons ; les paires de contraste, les cibles 24/32 px et la cohérence des rayons sont mesurées ; aucune transition CSS.
+
+**Implémentation 8r (2026-12-10, QUALIFIÉE et revue visuellement acceptée par l'opérateur).** La langue générale « Matière et congé » creuse le segmenté et l'interrupteur, relève le bouton primaire, façonne les puces en grains et remplace le contour de focus par un congé lumineux. Fenêtres, Mouvements et Contrôles prennent la voix Instrument. Anthracite + Orange Signal ; rayons 6/6/20 px ; toutes les couleurs et courbures fixes passent par `tokens.js`. Mesures : 149 tests Node, 920/920, 919/919, 920/920 ; polices résolues dans Chromium ; `check_ops` vert. Captures revues : `85-controls.png` et `84-rule-calc.png`.
 
 ### DL-007 — Les jetons se déplacent et se réordonnent sans l'anneau, et passent du Deck à la Bar
 
@@ -133,7 +137,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Décider le modèle (un type `module` à contenant Deck|Bar, ou deux types avec une transaction de déplacement). Les modules se déplacent et se réordonnent sans anneau ; seul l'anneau des cartes/fenêtres reste ; Deck→Bar et retour sont une transaction ; la scène, `KINDS`, `tx`, la QA et le shell (DECK-MOD-01) suivent.
 
-**Fait (2026-12-10, 8j).** `Q-07` B : deux types et `module.convert` ; `module.place` réordonne ; le geste porte le module dès le jeu de clic, sans anneau ; QA « tranche 8j » et `tests/modules.test.js`.
+**Fait (2026-12-10, 8j).** `Q-07` B : deux types et `module.convert` ; `module.place` réordonne ; le geste porte le module dès le jeu de clic, sans anneau ; QA « tranche 8j » et `tests/modules.test.js`. La place est gardée par sortie (`decklabv3.modules`) ; Réglages › Deck la rétablit. Vérification : 919/919 (2026), 918/918 (7), 919/919 (99).
 
 ### DL-008 — Le retuilage doit se voir avant que la carte touche le sol
 
@@ -151,7 +155,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-009 — Textes « Attend : » périmés dans les Réglages
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #53.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** done (8t). **Tranche :** 8t. **Issue :** #53.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -163,11 +167,13 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Chaque entrée de `WAITS` décrit ce qui manque encore ; un contrôle de la QA ou de `check_ops.py` signale une attente qui contredit une capacité ✅.
 
+**Implémentation 8t (2026-12-10, QUALIFIÉE).** Les entrées de Langue (la région, la disposition du clavier) et de Comportement (les délais du maintien, de la saisie et du dépôt, fixes dans le labo) n'étaient jamais affichées : elles le sont, sous les réglages réels de leurs pages, et disent ce qui manque encore. Un test node (`tests/settings.test.js`) refuse une entrée qu'aucune page n'affiche et une page en construction sans entrée ; le repli « Contrôles sans table » (jamais atteint dans le labo, il affichait « Attend : undefined » en test) est retiré.
+
 ### DL-010 — AppStack : recherche, catégories, modes de la v2
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8n. **Issue :** #54.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** done (8n). **Tranche :** 8n. **Issue :** #54.
 
-**Versions :** v2 OBSERVÉ · v3 ABSENT.
+**Versions :** v2 OBSERVÉ · v3 QUALIFIÉ (8n).
 
 **Reproduction.** Comparer les deux AppStack : la v2 cherche, filtre par catégorie et propose des modes ; la v3 liste les applications absentes avec deux boutons d'armement.
 
@@ -177,9 +183,11 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Recherche au clavier, catégories et modes dans l'AppStack ; les noms et les cibles suivent ; la QA couvre l'ouverture, la recherche et l'armement depuis un résultat.
 
+**Implémentation 8n (2026-12-10, QUALIFIÉE).** La parité est écrite avant le code (`ROADMAP.md`, N1–N12). `v3:src/appstack/search.js` porte du shell les modes `@`, le score flou et les sections ; `v3:src/render/view.js:536` dessine tout le catalogue en cartes, avec le rail des quatre couleurs de la v2, la marque « armée » (« ouverte » par réglage, `Q-13`) et les actions de carte ; `main.js` (`stackKey`, `startStackDrag`, `launchFromStack`) porte les gestes et le clavier. La QA « tranche 8n » couvre chaque invariant ; la section 7g est réécrite sur le nouveau modèle. Le désarmement par glisser dans l'AppStack (v2), d'abord empêché par `Q-02` A, est rendu par `Q-14` : un réglage activé par défaut garde l'AppStack ouvert à l'appui sur la main.
+
 ### DL-011 — Contrôles : macros, commandes et recherche de la v2
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8o. **Issue :** #55.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** done (8o). **Tranche :** 8o. **Issue :** #55.
 
 **Versions :** v2 OBSERVÉ · v3 ABSENT.
 
@@ -191,13 +199,15 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Décider si les macros entrent dans la table (action composée, pas à pas) ou restent hors du labo ; si elles entrent, la signature et les écarts les couvrent.
 
+**Implémentation 8o (2026-12-10, QUALIFIÉE).** `Q-16` : comme la v2, joker compris. Les macros sont des actions de la table (`kind: 'macro'`), refusées si une étape est inconnue ou est une macro (`v3:src/controls/controls.js:179`) ; leur ligne est un seul `exec` sans repli. Jouées pas à pas (`runMacro`, `v3:src/render/main.js:1755`), éditées dans Réglages › Contrôles avec les commandes et les lanceurs (`v3:src/render/settings.js:254`), cherchées dans la table (`filterTable`). Le joker est une carte de la main, clé `joker:<macro>` : clic, fiche, dépôt sur le bureau. Les raccourcis des lanceurs, commandes et macros agissent dans le labo (`runAction`). `tests/macros.test.js` et la QA « tranche 8o » (O1–O10). Les reçus de la v2 restent absents de la v3.
+
 ### DL-012 — Notifications : règles par application, actions, groupement
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8p. **Issue :** #56.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** done (8p). **Tranche :** 8p. **Issue :** #56.
 
-**Versions :** v2 OBSERVÉ · v3 ABSENT.
+**Versions :** v2 ABSENT (corrigé le 2026-12-10 : la v2 dit elle-même « Attend : les règles par application », `v2:src/i18n.js:150`) · v3 QUALIFIÉ (8p) · shell QUALIFIÉ.
 
-**Reproduction.** Le centre de la v3 n'a que « Ne pas déranger », « Tout effacer » et une liste ; la v2 et le shell ont des règles par application.
+**Reproduction.** Le centre de la v3 n'a que « Ne pas déranger », « Tout effacer » et une liste ; le shell a des règles par application (la v2, non).
 
 **Cause (QUALIFIÉ).** `notify.js` gère une liste unique ; les préférences par application et les actions dans une notification ne sont pas modélisées.
 
@@ -205,9 +215,11 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Règles par application (afficher, silencieux, toast), actions et groupement ; le shell reste la référence (STATUS : service `org.freedesktop.Notifications`).
 
+**Implémentation 8p (2026-12-10, QUALIFIÉE).** La parité est écrite avant le code (`ROADMAP.md`, P1–P9), d'après le shell (`gnos-notifications`), puisque la v2 n'a rien de cela. `v3:src/notify/notify.js` : `admit`, `toastable`, `pairActions`, `invokeAction`, `groupNotices`, `dismissGroup` ; le centre groupé dans `bar.js`, les actions sur le toast, la page Réglages › Notifications. `tests/notify-rules.test.js` reprend les cas du shell ; la QA « tranche 8p » couvre chaque invariant.
+
 ### DL-013 — Formes de cache de la v2
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8q. **Issue :** #57.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** done (8q). **Tranche :** 8q. **Issue :** #57.
 
 **Versions :** v2 OBSERVÉ · v3 ABSENT.
 
@@ -219,9 +231,11 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Choisir les formes à porter (au moins `pile` et `perApp`), les exposer dans Réglages › Deck, les mesurer et les couvrir par la QA.
 
+**Implémentation 8q (2026-12-10, QUALIFIÉE).** `Q-15` : « Un paquet » ou « Une pile par app », chaque pile avec sa fiche ; `sleeve`, `spines`, `row` non portés. `v3:src/scene/stash.js:17` (`stashPiles`, la logique de `stashItems` de la v2) ; la transaction topologique `stash.piles` (`v3:src/tx/tx.js:255`) ; `syncStash` et `stashFor` (`v3:src/render/main.js:1502`) ; la fiche d'une pile (`v3:src/render/view.js:593`) ; le contrôle vivant « cache : ses piles suivent sa forme ». `tests/stash.test.js` et la QA « tranche 8q » (S1–S8).
+
 ### DL-014 — Modes de carte : rejoindre ou lancer
 
-**Trouvé par l'audit.** **Type :** manque. **Statut :** open. **Tranche :** 8q. **Issue :** #58.
+**Trouvé par l'audit.** **Type :** manque. **Statut :** done (8q). **Tranche :** 8q. **Issue :** #58.
 
 **Versions :** v2 OBSERVÉ · v3 PARTIEL.
 
@@ -232,6 +246,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 **Références.** `v2:src/ui/06-actions.js:1` · `v3:src/render/main.js:357`.
 
 **Critère d'acceptation.** Un mode par carte (ou une règle par application) décide rejoindre/lancer ; la fiche et le clic gauche le suivent ; la QA couvre les deux.
+
+**Implémentation 8q (2026-12-10, QUALIFIÉE).** La décision J1 de la v2, telle quelle : le mode appartient à l'app (toutes ses cartes, repris à l'armement), rejoindre par défaut, Maj+clic lance. `joinTarget` (`v3:src/render/main.js:1538`) suit l'ordre de `joinOrLaunch` ; la fiche montre deux éléments radio qui la gardent ouverte (`v3:src/render/view.js:143`) ; la marque « + » d'une carte en mode lancer. QA « tranche 8q » (C1–C4).
 
 ### DL-015 — Deux labos, deux titres, un seul servi : la confusion est possible
 
@@ -249,7 +265,7 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 ### DL-016 — Le nombre de contrôles de la QA dépend de la graine
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #60.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** done (8t). **Tranche :** 8t. **Issue :** #60.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -261,9 +277,11 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Le total est stable (une ligne toujours présente, ou un total annoncé par section) ; `STATUS.md` et `QA-STRATEGY.md` donnent les totaux observés.
 
+**Implémentation 8t (2026-12-10, QUALIFIÉE).** La cause est confirmée dans le code : `view.checks()` n'ajoutait « contour régulier côté Bar » que si la Bar avait un profil. Les lignes sont désormais les mêmes à chaque appel (une ligne sans rien à mesurer est là, sans erreur). En chemin, deux contrôles « paint » échouaient quand la minute tournait : la largeur de l'horloge changeait avec ses chiffres, et sa taille mesurée est une topologie. L'horloge a des chiffres à chasse fixe (`tabular-nums`) : sa largeur ne bouge plus, la Bar non plus. Une sortie allumée mesure son horloge tout de suite, plus au tic suivant.
+
 ### DL-017 — Pas de script de CI locale ni de conteneur figé
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #61.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** done (8t). **Tranche :** 8t. **Issue :** #61.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -275,9 +293,11 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 
 **Critère d'acceptation.** Un script décrit (et, quand l'opérateur l'autorise, écrit hors de `src/`) exécute build, tests, QA sur trois graines et `check_ops.py`, avec un code de sortie unique ; les dépendances sont figées ou conteneurisées.
 
+**Implémentation 8t (2026-12-10, QUALIFIÉE).** `tools/ci.sh` exécute build, tests node, QA sur 2026, 7 et 99 et `check_ops.py`, avec un seul code de sortie et un résumé par étape ; il affiche les versions de node, python, Playwright et Chromium. Le navigateur et Playwright se passent par `DECKLAB_CHROME` et `DECKLAB_PLAYWRIGHT` (lus aussi par `qa/run.cjs`), les sorties par `DECKLAB_QA_OUT`. Limite : pas de conteneur, les versions sont notées, pas figées.
+
 ### DL-018 — Pas de comparaison visuelle ni d'instantané de l'arbre d'accessibilité
 
-**Trouvé par l'audit.** **Type :** dette. **Statut :** open. **Tranche :** 8t. **Issue :** #62.
+**Trouvé par l'audit.** **Type :** dette. **Statut :** done (8t). **Tranche :** 8t. **Issue :** #62.
 
 **Versions :** v2 ABSENT · v3 OBSERVÉ.
 
@@ -288,6 +308,8 @@ une cause `QUALIFIÉ` est lue dans le code, avec `fichier:ligne`.
 **Références.** `v3:qa/run.cjs:28`.
 
 **Critère d'acceptation.** Décider d'une baseline (pixels ou structure ARIA) et de sa tolérance ; sinon, l'écrire comme limite dans STATUS et RISKS.
+
+**Implémentation 8t (2026-12-10, QUALIFIÉE).** `Q-18` : la baseline est l'arbre ARIA. La QA ouvre un labo neuf dans son propre contexte et compare exactement l'arbre de la sortie, de la fiche d'une carte, de l'AppStack, des Réglages et de la barre latérale à `qa/aria/*.yml` (l'heure normalisée) ; un écart échoue et écrit l'arbre vu à côté des captures ; `QA_ARIA_UPDATE=1` réécrit la baseline, à relire avant de la committer. Les pixels ne sont pas comparés (limite écrite dans `STATUS.md` et `RISKS.md`).
 
 ### DL-019 — La v3 n'est pas servie ; `deck.lab.local` sert encore la v2
 

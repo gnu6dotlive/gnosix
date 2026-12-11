@@ -44,7 +44,7 @@ test('a key event gives the chord Hyprland names; Alt stands for Super', () => {
   assert.equal(C.keyName('PageDown'), 'Page_Down');
   // every key the table binds is one a key event can give
   const names = new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(c => 'Key' + c).concat([...'0123456789'].map(d => 'Digit' + d),
-    ['Space', 'Escape', 'Enter', 'Backspace', 'Tab', 'Backquote', 'Comma', 'Period', 'Equal', 'Minus', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown']).map(C.keyName));
+    ['Space', 'Escape', 'Enter', 'Backspace', 'Tab', 'Backquote', 'Comma', 'Period', 'Equal', 'Minus', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'], Array.from({ length: 12 }, (_, i) => 'F' + (i + 1))).map(C.keyName));
   for (const b of C.defaultRegistry().binds) assert.ok(names.has(b.key), b.key);
 });
 

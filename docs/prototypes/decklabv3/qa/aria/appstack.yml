@@ -1,0 +1,24 @@
+- dialog "Applications":
+  - heading "Applications" [level=2]
+  - button "Fermer"
+  - searchbox "Rechercher une application"
+  - text: Ctrl Espace
+  - tablist "Catégories":
+    - tab "Tout" [selected]
+    - tab "Internet"
+    - tab "Développement"
+    - tab "Multimédia"
+    - tab "Système"
+  - tabpanel:
+    - heading "C–M" [level=3]
+    - button "Calculatrice"
+    - button "Code, armée": Code
+    - button "Courrier"
+    - button "Discussion, armée": Discussion
+    - button "Fichiers, armée": Fichiers
+    - button "Musique, armée": Musique
+    - heading "N–T" [level=3]
+    - button "Navigateur, armée": Navigateur
+    - button "Notes"
+    - button "Photos"
+    - button "Terminal, armée": Terminal

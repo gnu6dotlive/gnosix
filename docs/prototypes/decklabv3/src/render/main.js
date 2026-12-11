@@ -1,22 +1,27 @@
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
-import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity } from '../tx/tx.js';
+import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules } from '../tx/tx.js';
 import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } from '../wm/wm.js';
 import { defaultContracts } from '../motion/motion.js';
-import { APPS, appName, appIcon, appColor } from './seed.js';
-import { seed, addOutput } from './seed.js';
+import { APPS, APP_META, appName, appIcon, appColor } from './seed.js';
+import { seed, addOutput, OUTPUT_SPECS } from './seed.js';
+import { icon } from '../icons.js';
+import { PRESETS, presetState, matchPreset, cleanPrefs, cleanRails, tunables } from '../lab/presets.js';
 import { createView, SHAPE } from './view.js';
+import { filterTable, labJSON as labJSONOf } from './settings.js';
 import { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
-import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF } from '../controls/controls.js';
+import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } from '../controls/controls.js';
 import { key as a11yKey, surfaceStack, regions, lightDismiss } from '../a11y/a11y.js';
-import { applyTokens } from './tokens.js';
+import { applyTokens, TOKENS } from './tokens.js';
 import { press, step, slotAt, DRAG } from '../gesture/drag.js';
+import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
 import { DECK } from './deck-layout.js';
+import { stashPiles, pileId, pileFor, STASH_CAP } from '../scene/stash.js';
 import { setLang, getLang, tr } from './i18n.js';
-import { createNotices, addNotice, dismissNotice, clearNotices, toastShows, noticeErrors } from '../notify/notify.js';
+import { createNotices, addNotice, dismissNotice, clearNotices, noticeErrors, admit, toastable, invokeAction, dismissGroup, noticeById } from '../notify/notify.js';
 
 // the lab remembers its language, as it remembers its layout
 const SAVED_LANG = (() => { try { return localStorage.getItem('decklabv3.lang') === 'en' ? 'en' : 'fr'; } catch (e) { return 'fr'; } })();
@@ -31,6 +36,24 @@ const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
 const OUT_KEY = 'decklabv3.outputs';
 const SAVED_SIDE = (() => { try { return localStorage.getItem(OUT_KEY) === 'main,side'; } catch (e) { return false; } })();
 seed(store, wm, { outputs: SAVED_SIDE ? ['main', 'side'] : ['main'] });
+// the lab's settings are remembered (8s H5, the v2's): the prefs and the
+// side of each output's Bar; a stored value that does not check is dropped
+const PREFS_KEY = 'decklabv3.prefs';
+const SAVED_PREFS = (() => { try { const v = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
+const railsKept = cleanRails(SAVED_PREFS.rails, Object.keys(OUTPUT_SPECS));
+const keepRail = id => { const r = railsKept[id]; if (r && store.scene.outputs[id] && store.scene.outputs[id].rail !== r) store.dispatch({ type: 'output.set', id, patch: { rail: r } }); };
+for (const id of Object.keys(store.scene.outputs)) keepRail(id);
+// the modules' place, per output (8j): kept when a module is moved, put back
+// on the seed at start and when an output comes back; a bad record is ignored
+const MOD_KEY = 'decklabv3.modules';
+const keptModules = () => { try { const v = JSON.parse(localStorage.getItem(MOD_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
+const placeModules = out => { for (const i of restoreModules(store.scene, out, keptModules()[out])) store.dispatch(i); };
+function saveModules() {
+  const all = keptModules();
+  for (const o of Object.keys(store.scene.outputs)) all[o] = moduleLayout(store.scene, o);
+  try { localStorage.setItem(MOD_KEY, JSON.stringify(all)); } catch (e) {}
+}
+for (const o of Object.keys(store.scene.outputs)) placeModules(o);
 store.dispatch({ type: 'lang.set', lang: SAVED_LANG });
 // the lab remembers its layout, as the shell does: a stored snapshot is data,
 // checked whole before it is applied; a bad one is dropped and the seed stays
@@ -42,6 +65,8 @@ try {
 // the wm's options and the rules per app (Réglages › Fenêtres), remembered
 // apart from the layout; a stored set that does not check is dropped whole
 const WM_KEY = 'decklabv3.wm', WM_CFG0 = WM_DEFAULTS;
+// the lab's own defaults for the wm's options (a preset starts from them)
+const WM_LAB0 = Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]]));
 const DEFAULT_RULES = [{ app: 'calc', float: true, w: 360, h: 520 }, { app: 'mail', ws: 3, silent: true }];
 wm.rules = JSON.parse(JSON.stringify(DEFAULT_RULES));
 try {
@@ -52,7 +77,7 @@ try {
     for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k]) wm.cfg[k] = raw.cfg[k];
   } else if (raw) localStorage.removeItem(WM_KEY);
 } catch (e) { localStorage.removeItem(WM_KEY); }
-const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); };
+const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); markPreset(); };
 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
@@ -71,14 +96,39 @@ const prefs = {
   resizeOnBorder: true,
   // notifications: « Ne pas déranger » silences the toasts, never the centre
   dnd: false, toasts: true, toastMs: 4200,
+  // 8p, the shell's: a rule per application (show, silent, off; none is
+  // show), and a critical passes « Ne pas déranger » unless this is off
+  notifRules: {}, critThroughDnd: true,
+  // 8q, the v2's: the cache's form (one pack, or one pile per app capped at
+  // stashCap piles, the rest in « + »), Q-15
+  stashForm: 'pile', stashCap: STASH_CAP.def,
   // a launch's retile: the windows already there slide to their new tiles,
   // in place before the card lands (Q-09 A); 0 is a jump
   retileMs: 140,
   // between the Deck's groups (hand, modules, cache): a named space, or a
   // groove in the matter (Q-10 C); never a drawn line
   deckGroups: 'space',
+  // the AppStack (8n, v2's): a launch closes it; « armée » is the only mark
+  // unless « ouverte » is asked for (Q-13); hidden apps are not listed (N11);
+  // a field with text in it keeps the keyboard from the cursor (fieldHold)
+  asCloseOnLaunch: true, asShowOpen: false, hiddenApps: [], fieldHold: true,
+  // a press on the hand keeps the AppStack open, so a card can be carried
+  // into it to disarm it (v2's gesture; Q-14: a setting, on by default)
+  asKeepOnHand: true,
+  // 8s: the lab's reduced motion, the system's or always (v2's toggle)
+  reducedMotion: 'system',
   lang: SAVED_LANG,
 };
+const PREF0 = JSON.parse(JSON.stringify(prefs));
+let checksHTML = '';
+Object.assign(prefs, cleanPrefs(SAVED_PREFS.prefs, PREF0));
+function savePrefs() {
+  for (const [id, o] of Object.entries(store.scene.outputs)) railsKept[id] = o.rail;
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify({ prefs: Object.fromEntries(Object.entries(prefs).filter(([k]) => k !== 'lang')), rails: railsKept })); } catch (e) {}
+  markPreset();
+}
+// the system's reduced motion, or the lab's « toujours » (8s H7)
+const motionReduced = () => prefs.reducedMotion === 'always' || reduced.matches;
 // ---- the shortcuts: one table (controls.js) drives the lab's keys,
 // Réglages › Contrôles and the signed block in hyprland.conf, after the wm's
 // options and rules; remembered, and a stored set that does not check is dropped
@@ -95,12 +145,14 @@ function saveCtl() { try { localStorage.setItem(CTL_KEY, JSON.stringify({ reg: c
 // the block follows the table and the wm, and is never written over a hand edit
 function syncCtl() { const r = syncBlock(ctl.reg, ctl.conf, wmConfig()); if (r.written) { ctl.conf = r.conf; saveCtl(); } }
 syncCtl();
+// a joker whose macro the stored table lacks leaves the hand (8o)
+for (const e of Object.values(store.scene.entities)) if (e.kind === 'card' && e.macro && !ctl.reg.actions[e.macro] && store.scene.entities[e.id]) store.dispatch({ type: 'hand.disarm', id: e.id });
 const emit = intents => apply(intents);
 const notices = createNotices();
 // the window being carried, if any: read by every view (the one it is in draws it)
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 const WIN_HOLD_MS = 480;
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: () => reduced.matches, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: LAB_ACTIONS }), notices: () => notices, focusBy: () => focusBy, busy: gesture });
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => ({}), reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
@@ -113,6 +165,8 @@ function applyPrefs() {
   }
   // an open envelope shows what a setting changed (« Ne pas déranger »)
   for (const e of Object.values(store.scene.entities)) if (e.kind === 'envelope') viewOf(e.output)?.renderEnvelope(e);
+  // an open AppStack shows what a setting changed (a mark, a hidden app)
+  for (const v of views) v.renderStacks();
   afterTopology();
   repaintPanels();
 }
@@ -126,7 +180,18 @@ function repaintPanels() {
     if (had && document.querySelector(`#holder [data-entity="${CSS.escape(had)}"]`)) focusEntity(had);
   }
 }
-function setPref(k, val) { prefs[k] = val; applyPrefs(); if (k === 'resizeOnBorder') syncCtl(); if (k === 'dnd' || k === 'toasts') { if (!toastShows(prefs)) dropToasts(); syncNotifs(); } }
+function setPref(k, val) {
+  prefs[k] = val; applyPrefs();
+  if (k === 'resizeOnBorder') syncCtl();
+  if (k === 'stashForm' || k === 'stashCap') syncStash();
+  if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') toastsFollow();
+  savePrefs();
+}
+// a toast that may no longer show leaves (a critical may stay through « Ne pas déranger »)
+function toastsFollow() {
+  for (const t of Object.values(store.scene.entities)) if (t.kind === 'toast') { const n = noticeById(notices, t.notice); if (!n || !toastable(prefs, n)) dropToast(t.output); }
+  syncNotifs();
+}
 // the language is semantics: every surface is re-rendered and re-measured
 function applyLang(value) {
   const l = value === 'en' ? 'en' : 'fr';
@@ -142,6 +207,7 @@ function applyLang(value) {
   noticeEl.textContent = '';
   afterTopology();
   readout();
+  renderSide();
 }
 const viewOf = out => views.find(v => v.id === out);
 
@@ -154,6 +220,8 @@ function setOutput(id, on) {
   if (id === 'main' || !!store.scene.outputs[id] === !!on || gesture()) return false;
   if (on) {
     if (!addOutput(store, id)) return false;
+    keepRail(id);
+    placeModules(id);
     const v = makeView(id); views.push(v); wireView(v);
   } else {
     dropToast(id);
@@ -166,6 +234,8 @@ function setOutput(id, on) {
   }
   try { localStorage.setItem(OUT_KEY, Object.keys(store.scene.outputs).join(',')); } catch (e) {}
   fit(); afterTopology(); syncNotifs(); repaintPanels(); readout();
+  // an output switched on has its clock measured now, not at the next tick
+  if (on) clock();
   return true;
 }
 
@@ -238,9 +308,12 @@ const frName = app => APPS.find(a => a[0] === app)?.[1] || app;
 const toastTimers = {};
 let liveTimer = 0;
 function notify(n, { toast = true, out = kbOut } = {}) {
+  // the application's rule first: off keeps nothing, silent keeps no toast
+  const how = admit(prefs, { app: n.app ?? null, urgency: n.urgency || 'normal' });
+  if (!how.keep) return null;
   const notice = addNotice(notices, n);
   syncNotifs();
-  if (toast && toastShows(prefs)) {
+  if (toast && how.toast) {
     showToast(out, notice);
     // one live region says it; the toast's face is not read twice
     // said once, then emptied (the region is no place to keep text)
@@ -294,6 +367,7 @@ function sessionAct(k) {
   notify({ icon: 'power', title: label, body: 'Simulé dans le labo' });
 }
 
+let shellFocus = null;
 const KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape']);
 document.addEventListener('keydown', ev => {
   // the lock screen: Enter or Escape unlocks, nothing else reaches the shell
@@ -310,7 +384,7 @@ document.addEventListener('keydown', ev => {
   if (ev.ctrlKey && ev.code === 'Space' && !ev.repeat) {
     ev.preventDefault();
     const id = toggleAppStack(kbOut);
-    if (id) focusEntity(`${id}.close`);
+    if (id) focusField(id);
     return;
   }
   // the keyboard's context menu (Shift+F10 or the ContextMenu key), as a right click
@@ -330,16 +404,29 @@ document.addEventListener('keydown', ev => {
   // the table's shortcuts (Alt is the lab's Super): a chord the table binds
   // runs its action when this lab has it; a held key repeats only a resize
   const ch = ev.altKey || ev.metaKey ? chordOfEvent(ev) : null, bound = ch && bindFor(ctl.reg, ch.mods, ch.key);
-  if (bound && LAB[bound.action] && (!ev.repeat || bound.action.startsWith('wm.resize.'))) {
+  if (bound && labActions().has(bound.action) && (!ev.repeat || bound.action.startsWith('wm.resize.'))) {
     ev.preventDefault();
-    LAB[bound.action]();
+    runAction(bound.action);
     return;
   }
+  // F6 goes from the shell to the lab's sidebar and back (8s H9); in the
+  // sidebar the page's own keys hold, Escape gives the shell back
+  const inSide = document.activeElement?.closest?.('#side');
+  if (ev.key === 'F6' || (inSide && ev.key === 'Escape')) {
+    ev.preventDefault();
+    if (inSide) focusEntity(shellFocus && document.querySelector(`#holder [data-entity="${CSS.escape(shellFocus)}"]`) ? shellFocus : moduleEntity(store.scene, kbOut, 'session')?.id);
+    else { shellFocus = document.activeElement?.dataset?.entity || null; document.querySelector('#side summary')?.focus(); }
+    return;
+  }
+  if (inSide) return;
+  if (stackKey(ev)) return;
   if (!KEYS.has(ev.key)) return;
   const ae = document.activeElement;
   // a range keeps its own keys along its axis; a radio group moves its
   // selection with them (the ARIA radio pattern)
   if (ae?.type === 'range' && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
+  // a text field (a macro's or a command's) keeps its caret keys
+  if ((ae?.type === 'text' || ae?.type === 'search') && ae.closest('.panel') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ev.key)) return;
   // a list keeps its own up and down (the app of a new rule)
   if (ae?.tagName === 'SELECT' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) return;
   if (ae?.getAttribute('role') === 'radio' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
@@ -379,7 +466,7 @@ function openSheet(cardId) {
   apply(open.map(e => ({ type: 'entity.remove', id: e.id })));
   if (!same) apply([{ type: 'entity.add', entity: { id: `sheet.${cardId}`, kind: 'sheet', output: card.output, attachedTo: cardId, openedAt: store.revision, label: 'Actions' } }]);
 }
-let suppressUntil = 0;
+let suppressUntil = 0, clickShift = false;
 document.getElementById('holder').addEventListener('click', ev => {
   // a press that lifted the card was not a click
   if (performance.now() < suppressUntil) return;
@@ -388,7 +475,9 @@ document.getElementById('holder').addEventListener('click', ev => {
   // opened from the keyboard (a click with no pointer), a surface takes the
   // focus on its first item (the menu-button pattern); from the mouse it does not
   const before = new Set(Object.keys(store.scene.entities));
+  clickShift = ev.shiftKey;
   onClick(n);
+  clickShift = false;
   if (ev.detail === 0) {
     const opened = Object.values(store.scene.entities).find(e => !before.has(e.id) && (e.kind === 'sheet' || e.kind === 'envelope' || e.kind === 'panel' || e.kind === 'appstack'));
     if (opened) {
@@ -398,6 +487,8 @@ document.getElementById('holder').addEventListener('click', ev => {
   }
 });
 function onClick(n) {
+  // a notification's action, in the centre or on a toast (P3, P5)
+  if (n.dataset.nact) { noticeAction(n); return; }
   const as = n.closest('.appstack');
   if (as) { appstackAct(as.dataset.entity, n); return; }
   const e = store.scene.entities[n.dataset.entity];
@@ -406,7 +497,7 @@ function onClick(n) {
   // AppStack toggles; a module with a panel opens the envelope on it
   if ((e?.kind === 'deckmodule' || e?.kind === 'module') && (e.module === 'settings' || e.module === 'appstack')) {
     if (e.module === 'settings') openSettings(e.id);
-    else toggleAppStack(e.output);
+    else { const id = toggleAppStack(e.output); if (id) focusField(id); }
     return;
   }
   if (e?.kind === 'deckmodule') {
@@ -416,7 +507,8 @@ function onClick(n) {
     else apply([{ type: 'entity.remove', id: env.id }]);
     return;
   }
-  if (e?.kind === 'card') { act(e.id, 'open'); return; }
+  // a card's click follows its mode; Shift launches (J1)
+  if (e?.kind === 'card') { act(e.id, clickShift ? 'new' : 'open'); return; }
   // a toast opens the notification centre on its output
   if (e?.kind === 'toast') { openCentre(e.output); return; }
   if (e?.kind === 'stash') { openSheet(e.id); return; }
@@ -433,12 +525,22 @@ function onClick(n) {
   const envId = n.closest('.envelope')?.dataset.entity;
   if (envId) { envelopeAct(envId, n); return; }
   if (n.closest('.panel')) { panelAct(n); return; }
+  // a card's mode: the sheet stays open, the item says it (J1)
+  if (n.getAttribute('role') === 'menuitemradio') {
+    const back = store.scene.entities[store.scene.entities[n.closest('.sheet')?.dataset.entity]?.attachedTo];
+    if (back?.kind === 'card') setCardMode(back.app, n.dataset.action.slice(5));
+    return;
+  }
   if (n.getAttribute('role') === 'menuitem') {
     const sheet = n.closest('.sheet')?.dataset.entity, back = store.scene.entities[sheet]?.attachedTo;
     const action = n.dataset.action;
     apply([{ type: 'entity.remove', id: sheet }]);
+    const wasStash = store.scene.entities[back]?.kind === 'stash';
     act(back, action);
-    if (back && store.scene.entities[back]) focusEntity(back);
+    // the focus goes back to the card, unless the action opened a panel on purpose (« Modifier la macro… »)
+    if (back && store.scene.entities[back] && !document.activeElement?.closest?.('.panel')) focusEntity(back);
+    // a pile that went with its last window: the focus stays in the cache (8q)
+    else if (wasStash) { const pile = Object.values(store.scene.entities).find(e => e.kind === 'stash'); if (pile) focusEntity(pile.id); }
   }
 }
 
@@ -469,6 +571,10 @@ function pointerFocus(ev) {
   // a surface that has the focus keeps it from the other output (C4)
   const sf = surfaceFocus();
   if (sf && n.out && n.out !== sf) return;
+  // a field with something typed in it keeps the keyboard until a click or
+  // Escape (v2's fieldHold)
+  const ae = document.activeElement;
+  if (prefs.fieldHold && ae?.matches?.('.appstack input') && ae.value) return;
   if (focusBy === 'kb' && pin) {
     if (Math.hypot(ev.clientX - pin.x, ev.clientY - pin.y) < prefs.retakePx) return;
     if (!prefs.mouseRefocus) {
@@ -506,13 +612,17 @@ function deckTarget(outId, cx, cy) {
   const geo = v.last?.geo || [];
   const hand = T.cards.filter(c => c.kind === 'card');
   const list = hand.map(c => ({ id: c.id, u: geo[T.cards.indexOf(c)]?.u ?? 0 }));
-  const stash = T.cards.find(c => c.kind === 'stash'), sg = stash && geo[T.cards.indexOf(stash)];
-  const group = sg && Math.abs(u - sg.u) <= sg.a && vv >= sg.v - sg.b && vv <= sg.v + sg.b ? 'stash' : 'hand';
+  // the cache: any of its piles (8q)
+  const inStash = T.cards.some((c, k) => { const g = c.kind === 'stash' && geo[k]; return g && Math.abs(u - g.u) <= g.a && vv >= g.v - g.b && vv <= g.v + g.b; });
+  const group = inStash ? 'stash' : 'hand';
   return { kind: 'deck', group, output: outId, index: slotAt(list, u, drag?.id) };
 }
 function targetAt(cx, cy) {
   const o = outputAt(cx, cy);
   if (!o) return null;
+  // an open AppStack takes a hand card back (v2: it disarms)
+  const as = `appstack.${o}`;
+  if (store.scene.entities[as] && inStack(as, cx, cy)) return { kind: 'appstack', output: o, id: as };
   return deckTarget(o, cx, cy) || { kind: 'desktop', output: o, ws: store.scene.outputs[o].ws.active };
 }
 
@@ -525,7 +635,9 @@ function targetAt(cx, cy) {
 function dismissFor(target) {
   const ids = [];
   for (let n = target.closest?.('[data-entity]'); n; n = n.parentElement?.closest('[data-entity]')) ids.push(n.dataset.entity);
-  return lightDismiss(store.scene, ids);
+  // Q-14: a press on a hand card leaves its output's AppStack open
+  const hand = target.closest?.('.deck .card[data-kind="card"]'), on = hand && store.scene.entities[hand.dataset.entity]?.output;
+  return lightDismiss(store.scene, ids).filter(s => !(prefs.asKeepOnHand && s.kind === 'appstack' && s.output === on));
 }
 document.getElementById('holder').addEventListener('pointerdown', ev => {
   if (gesture()) return;
@@ -557,6 +669,10 @@ document.getElementById('holder').addEventListener('pointerdown', ev => {
   // a module (the Bar's or the Deck's) moves straight away, without the ring
   const mn = ev.target.closest('.deck .card[data-kind=deckmodule], .bar .module');
   if (mn) { startModuleDrag(mn, ev); return; }
+  // an AppStack tile: pressed, it launches; moved or held, it is carried
+  // (the AppStack has no order of its own: a move grabs at once)
+  const tile = ev.target.closest('.appstack .astile');
+  if (tile) { startStackDrag(tile, ev); return; }
   const n = ev.target.closest('.deck .card');
   if (!n || n.dataset.kind !== 'card') return;
   const e = store.scene.entities[n.dataset.entity], v = e && viewOf(e.output), T = v?.topology();
@@ -618,6 +734,9 @@ addEventListener('pointermove', ev => {
   }
   drag.g = step(drag.g, { type: 'move', x: ev.clientX, y: ev.clientY, t: performance.now(), outside });
   if (drag.g.phase === 'grabbed') lift();
+  // a card carried out of the AppStack: it stays open while the card is
+  // inside it, and closes when the card leaves (v2)
+  if (drag.stack && drag.clone && store.scene.entities[drag.stack] && !inStack(drag.stack, ev.clientX, ev.clientY)) apply([{ type: 'entity.remove', id: drag.stack }]);
   if (drag.g.phase === 'grabbed' || drag.g.phase === 'reorder') {
     drag.target = targetAt(ev.clientX, ev.clientY);
     if (drag.g.phase === 'grabbed') {
@@ -659,6 +778,7 @@ function finishDrag(ev, cancelled) {
   if (g.result?.kind === 'cancel') return;
   const t = d.target;
   if (!t) return;
+  if (d.app) { dropStackCard(d, t, rect, ev); return; }
   if (t.kind === 'deck' && t.group === 'hand') {
     let e = store.scene.entities[d.id];
     if (!e) return;
@@ -669,6 +789,9 @@ function finishDrag(ev, cancelled) {
       if (!e) return;
     }
     if (t.output !== e.output || t.index !== (e.order ?? 0)) apply([{ type: 'hand.place', id: e.id, to: t.output, deck: `deck.${t.output}`, at: t.index }]);
+  } else if (g.result?.kind === 'drop' && t.kind === 'appstack') {
+    const e = store.scene.entities[d.id];
+    if (e) { apply([{ type: 'hand.disarm', id: e.id }]); notify({ app: e.app, title: frName(e.app), body: e.scope === 'common' ? 'Désarmée partout' : 'Désarmée sur cet écran' }); }
   } else if (g.result?.kind === 'drop' && t.kind === 'desktop') {
     launchAt(d, t, rect);
   }
@@ -738,6 +861,7 @@ function finishModuleDrag(ev, cancelled) {
   const same = (t.kind === 'bar') === (e.kind === 'module');
   if (same) { if (t.index !== modIndex(e)) apply([{ type: 'module.place', id: e.id, at: t.index }]); }
   else apply([{ type: 'module.convert', id: e.id, to: t.kind, at: t.index }]);
+  saveModules(); clock();
 }
 const modIndex = e => Object.values(store.scene.entities).filter(x => x.kind === e.kind && x.within === e.within).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).findIndex(x => x.id === e.id);
 
@@ -745,19 +869,26 @@ const modIndex = e => Object.values(store.scene.entities).filter(x => x.kind ===
 // workspace, and flies there from where the hand let it go
 function launchAt(d, t, r) {
   const e = store.scene.entities[d.id];
+  if (e?.macro) runMacro(e.macro, { node: d.node, t, r });
+  else if (e) launchApp(e.app, d.node, t, r, 'deck.hand.card');
+}
+// an app launched from a card (the hand's or the AppStack's) at rect r
+function launchApp(app, node, t, r, from) {
   const v = viewOf(t.output), T = v?.topology();
-  if (!e || !T) return;
+  if (!T) return null;
   const vr = v.root.getBoundingClientRect(), k = vr.width / T.w;
   const src = { x: (r.left - vr.left) / k, y: (r.top - vr.top) / k, w: r.width / k, h: r.height / k, rot: 0 };
-  v.startRetile('deck.hand.card');
-  const id = openWindow(wm, e.app, { ws: t.ws });
+  v.startRetile(from);
+  const id = openWindow(wm, app, { ws: t.ws });
   focusWindow(wm, id);
-  const face = [`<div class="card fc" style="--app:${d.node.style.getPropertyValue('--app')}">${d.node.innerHTML}</div>`, 48, 67];
-  v.flights.play(id, 'deck.hand.card', 'desktop.window', {
+  const face = [`<div class="card fc" style="--app:${node.style.getPropertyValue('--app')}">${node.innerHTML}</div>`, 48, 67];
+  v.flights.play(id, from, 'desktop.window', {
     source: src, target: () => v.winRect(id),
     faces: [face, faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
     hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
   });
+  saveLayout();
+  return id;
 }
 
 // ---- groups: one slot, its members as tabs ----
@@ -951,11 +1082,13 @@ function moveWindowCard(cx, cy) {
   d.target = out ? (deckTarget(out, cx, cy) || { kind: 'desktop', output: out, ws: store.scene.outputs[out].ws.active }) : null;
 }
 function settleWindowCard(d) {
-  const out = d.target?.output || d.out, v = viewOf(out), stashId = `stash.${out}`;
+  const out = d.target?.output || d.out, v = viewOf(out);
   const from = cloneRectIn(out, d.x, d.y);
   d.clone.remove();
   syncStash();
-  if (v && from && store.scene.entities[stashId]) {
+  const stashId = stashFor(d.app);
+  if (v && from && store.scene.entities[stashId]?.output === out) {
+    v.topology();
     const face = [cardFaceHTML(d.app), DECK.ta, DECK.na];
     v.flights.play('win:' + d.id, 'held.card', 'deck.stash.card', {
       source: from, target: () => v.cardRect(stashId), faces: [face, face], entity: d.id, output: v.id,
@@ -1025,7 +1158,7 @@ function envelopeAct(envId, n) {
   const env = store.scene.entities[envId], v = viewOf(env.output);
   const [group, what, arg] = (n.dataset.action || '').split('.');
   if (group === 'session') { sessionAct(what); return; }
-  if (group === 'notifs') { centreAct(envId, what, +arg); return; }
+  if (group === 'notifs') { centreAct(envId, what, arg); return; }
   if (group === 'ws') {
     const out = store.scene.outputs[env.output];
     apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: +what } } }]);
@@ -1049,11 +1182,21 @@ function openCentre(out) {
   else if (env.tab !== 'notifs' || !env.held) apply([{ type: 'entity.set', id: env.id, patch: { tab: 'notifs', held: true, size: null, returnTo: moduleEntity(store.scene, env.output, 'notifs')?.id } }]);
   return `env.${out}`;
 }
-function centreAct(envId, what, id) {
+function centreAct(envId, what, arg) {
+  const id = +arg;
   const ids = () => [...document.querySelectorAll(`#holder [data-entity^="${CSS.escape(envId)}.del"]`)].map(n => n.dataset.entity);
   let back = `${envId}.${what}`;
   if (what === 'dnd') setPref('dnd', !prefs.dnd);
   else if (what === 'clear') { clearNotices(notices); syncNotifs(); back = `${envId}.dnd`; }
+  // a group (P4): unfolded or folded (its shape changes: measured again), or
+  // closed at once
+  else if (what === 'group' || what === 'gclose') {
+    const env = store.scene.entities[envId], key = arg === '_' ? null : arg, open = new Set(env?.state?.open || []);
+    if (what === 'group') { open.has(arg) ? open.delete(arg) : open.add(arg); back = `${envId}.group.${arg}`; }
+    else { dismissGroup(notices, key); open.delete(arg); syncNotifs(); back = `${envId}.dnd`; }
+    // drawn with its new state first, then measured (the shape follows the content)
+    if (env) { store.dispatch({ type: 'entity.set', id: envId, patch: { state: { ...env.state, open: [...open] } } }); viewOf(env.output).renderEnvelope(store.scene.entities[envId]); apply([{ type: 'entity.set', id: envId, patch: { size: null } }]); }
+  }
   else if (what === 'del') {
     const list = ids(), i = list.indexOf(`${envId}.del${id}`);
     dismissNotice(notices, id);
@@ -1066,25 +1209,237 @@ function centreAct(envId, what, id) {
   focusEntity(back);
 }
 
-// ---- the AppStack: the apps not in this Deck's hand ----
+// An action invoked (P3): the notice closes unless it is resident. In the
+// lab, « open » brings its application (focused, or a new window); the other
+// keys only answer the application, which the lab does not run.
+function noticeAction(n) {
+  const [nid, key] = n.dataset.nact.split(':'), out = n.closest('.out')?.dataset.out || kbOut;
+  const r = invokeAction(notices, +nid, key);
+  if (!r) return;
+  if (key === 'open' && r.app) {
+    const ws = store.scene.outputs[out].ws.active, w = Object.values(wm.windows).find(x => x.app === r.app && x.ws === ws);
+    focusWindow(wm, w ? w.id : openWindow(wm, r.app, { ws }));
+    saveLayout();
+  }
+  syncNotifs();
+  const env = store.scene.entities[`env.${out}`];
+  if (env?.tab === 'notifs') { apply([{ type: 'entity.set', id: env.id, patch: { size: null } }]); focusEntity(`${env.id}.dnd`); }
+}
+
+// ---- the AppStack (8n): every app of the catalogue, as cards ----
+// Its state (the field's text, the category, the card whose actions show) is
+// a paint: typing never changes the topology; the view measures again only
+// when the grid changes shape (N12). The text and the category are kept per
+// output for the next opening (N10, v2's).
+const stackMem = {}, stackFreq = {};
 function toggleAppStack(outId = kbOut) {
   const id = `appstack.${outId}`, open = store.scene.entities[id];
   if (open) { apply([{ type: 'entity.remove', id }]); return false; }
   const deck = Object.values(store.scene.entities).find(e => e.kind === 'deck' && e.output === outId);
   if (!deck) return false;
-  apply([{ type: 'entity.add', entity: { id, kind: 'appstack', output: outId, attachedTo: deck.id, openedAt: store.revision, label: 'Applications' } }]);
+  const opener = moduleEntity(store.scene, outId, 'appstack')?.id;
+  apply([{ type: 'entity.add', entity: { id, kind: 'appstack', output: outId, attachedTo: deck.id, openedAt: store.revision, label: 'Applications', returnTo: opener, state: { text: '', cat: 'all', menu: null, ...stackMem[outId] } } }]);
   return id;
+}
+// the field is the AppStack's keyboard home: opened, it takes the keyboard
+function focusField(id) {
+  viewOf(store.scene.entities[id]?.output)?.renderStacks();
+  focusEntity(`${id}.q`);
+  const q = document.querySelector(`#holder [data-entity="${CSS.escape(id + '.q')}"]`);
+  if (q) q.setSelectionRange(q.value.length, q.value.length);
+}
+function stackState(id, patch) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  const st = { text: '', cat: 'all', menu: null, ...a.state, ...patch };
+  store.dispatch({ type: 'entity.set', id, patch: { state: st } });
+  stackMem[a.output] = { text: st.text, cat: st.cat };
+  viewOf(a.output)?.renderStacks();
+  // measured again only if the grid changed shape (the view compares)
+  afterTopology();
+}
+function closeStack(id) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  apply([{ type: 'entity.remove', id }]);
+  if (a.returnTo && store.scene.entities[a.returnTo]) focusEntity(a.returnTo);
+}
+// a tile launches its app on the output's workspace, flying from the tile;
+// the AppStack closes unless the setting keeps it (N1)
+function launchFromStack(id, app, tileNode) {
+  const a = store.scene.entities[id];
+  if (!a) return;
+  const face = tileNode?.querySelector('.face'), r = face?.getBoundingClientRect();
+  stackFreq[app] = (stackFreq[app] || 0) + 1;
+  const t = { output: a.output, ws: store.scene.outputs[a.output].ws.active };
+  if (face && r?.width) launchApp(app, face, t, r, 'appstack.card');
+  else { focusWindow(wm, openWindow(wm, app, { ws: t.ws })); saveLayout(); }
+  if (prefs.asCloseOnLaunch) apply([{ type: 'entity.remove', id }]);
+  else viewOf(a.output)?.renderStacks();
+}
+function armFromStack(a, app, scope, at = null) {
+  apply([{ type: 'hand.arm', app, label: appName(app), scope, output: a.output }]);
+  if (at != null) {
+    const c = Object.values(store.scene.entities).find(x => x.kind === 'card' && x.output === a.output && x.app === app);
+    if (c) apply([{ type: 'hand.place', id: c.id, to: a.output, deck: `deck.${a.output}`, at }]);
+  }
+  notify({ app, title: frName(app), body: scope === 'common' ? 'Armée partout' : 'Armée sur cet écran' });
 }
 function appstackAct(id, n) {
   const a = store.scene.entities[id];
   if (!a) return;
-  if (n.dataset.close !== undefined) { apply([{ type: 'entity.remove', id }]); return; }
-  const app = n.dataset.arm || n.dataset.armlocal;
-  if (!app) return;
-  apply([{ type: 'hand.arm', app, label: appName(app), scope: n.dataset.arm ? 'common' : 'local', output: a.output }]);
-  notify({ app, title: frName(app), body: n.dataset.arm ? 'Armée partout' : 'Armée sur cet écran' });
-  // the row left the list: the stack keeps a focusable control
-  focusEntity(`${id}.close`);
+  const st = a.state || {}, ds = n.dataset;
+  if (ds.close !== undefined) { closeStack(id); return; }
+  if (ds.cat) { stackState(id, { cat: ds.cat, menu: null }); focusEntity(n.dataset.entity); return; }
+  if (ds.mode) { stackState(id, { text: withMode(st.text || '', ds.mode), menu: null }); focusField(id); return; }
+  if (ds.act) {
+    const app = ds.app;
+    if (ds.act === 'new') { launchFromStack(id, app, document.querySelector(`#holder [data-entity="${CSS.escape(`${id}.app.${app}`)}"]`)); return; }
+    if (ds.act === 'arm' || ds.act === 'armlocal') armFromStack(a, app, ds.act === 'arm' ? 'common' : 'local');
+    if (ds.act === 'disarm') {
+      const c = Object.values(store.scene.entities).find(x => x.kind === 'card' && x.output === a.output && x.app === app);
+      if (c) { apply([{ type: 'hand.disarm', id: c.id }]); notify({ app, title: frName(app), body: c.scope === 'common' ? 'Désarmée partout' : 'Désarmée sur cet écran' }); }
+    }
+    // the actions change with the state: the keyboard goes to the first one
+    viewOf(a.output)?.renderStacks();
+    focusEntity(`${id}.act.new`);
+    return;
+  }
+  if (ds.app) launchFromStack(id, ds.app, n);
+}
+// the field: each keystroke is a paint (the actions of a card close)
+document.getElementById('holder').addEventListener('input', ev => {
+  const q = ev.target.closest?.('.appstack input');
+  if (!q) return;
+  stackState(q.closest('.appstack').dataset.entity, { text: q.value, menu: null });
+});
+// right click on a tile: its actions (N3)
+document.getElementById('holder').addEventListener('contextmenu', ev => {
+  const tile = ev.target.closest('.appstack .astile');
+  if (!tile || drag) return;
+  ev.preventDefault();
+  const id = tile.closest('.appstack').dataset.entity;
+  stackState(id, { menu: store.scene.entities[id]?.state?.menu === tile.dataset.app ? null : tile.dataset.app });
+});
+// The AppStack's keyboard (N2, N3, N10): the field, the `@` proposals, the
+// rail, the grid and a card's actions, a closed Tab loop; arrows move in two
+// dimensions in the grid; Enter in the field launches the first result;
+// Escape drops the `@` token, then a card's actions, then closes. A letter
+// typed outside the field goes into it (v2's).
+const STACK_ZONES = ['field', 'prop', 'rail', 'grid', 'act', 'head'];
+function stackKey(ev) {
+  const ae = document.activeElement, node = ae?.closest?.('.appstack');
+  if (!node) return false;
+  const id = node.dataset.entity, a = store.scene.entities[id];
+  if (!a) return false;
+  const st = a.state || {}, k = ev.key;
+  const zoneOf = el => el.matches('input') ? 'field' : el.closest('.asprop') ? 'prop' : el.closest('.asrail') ? 'rail' : el.closest('.asgrid') ? 'grid' : el.closest('.asact') ? 'act' : 'head';
+  const zone = zoneOf(ae);
+  const all = sel => [...node.querySelectorAll(sel)].filter(n => !n.closest('[hidden]'));
+  const members = z => ({ field: all('input'), prop: all('.asprop [data-mode]'), rail: all('.asrail [data-cat]'), grid: all('.astile'), act: all('.asact [data-act]'), head: all('[data-close]') })[z];
+  const kbTook = () => { focusBy = 'kb'; pin = lastPointer ? { ...lastPointer } : null; };
+  const go = n => { if (n) { focusEntity(n.dataset.entity); if (n.matches('input')) n.setSelectionRange(n.value.length, n.value.length); kbTook(); } ev.preventDefault(); return true; };
+  // the entry of a zone: the selected category, the tile whose actions show
+  const entry = z => z === 'rail' ? members(z).find(n => n.getAttribute('aria-selected') === 'true') || members(z)[0]
+    : z === 'grid' ? members(z).find(n => n.dataset.app === st.menu) || members(z)[0] : members(z)[0];
+  if ((k === 'ContextMenu' || (ev.shiftKey && k === 'F10')) && zone === 'grid') {
+    ev.preventDefault();
+    stackState(id, { menu: ae.dataset.app });
+    return go(members('act')[0]);
+  }
+  if (k === 'Escape') {
+    if (zone === 'act' || st.menu) { const app = st.menu; stackState(id, { menu: null }); return go(members('grid').find(n => n.dataset.app === app) || members('field')[0]); }
+    const t = String(st.text || '').trimStart();
+    if (t.startsWith('@')) {
+      const intent = fieldIntent(t);
+      stackState(id, { text: intent.kind === 'proposing' ? '' : t.replace(/^@\S*\s?/, '') });
+      return go(members('field')[0]);
+    }
+    ev.preventDefault();
+    closeStack(id);
+    return true;
+  }
+  if (k === 'Tab') {
+    const zones = STACK_ZONES.filter(z => members(z).length), i = zones.indexOf(zone);
+    const next = zones[(i + (ev.shiftKey ? -1 : 1) + zones.length) % zones.length];
+    return go(entry(next));
+  }
+  if (zone === 'field') {
+    const c = viewOf(a.output).stackOf(id);
+    if (k === 'Enter') {
+      ev.preventDefault();
+      if (c.intent === 'proposing') { if (c.proposals[0]) { stackState(id, { text: withMode(st.text || '', c.proposals[0]) }); go(members('field')[0]); } return true; }
+      if (c.order[0]) launchFromStack(id, c.order[0], members('grid')[0]);
+      return true;
+    }
+    if (k === 'ArrowDown') return go(c.intent === 'proposing' ? members('prop')[0] : entry('grid'));
+    return false;                         // the field keeps its own keys
+  }
+  // a printable key, elsewhere in the AppStack: into the field
+  if (k.length === 1 && !ev.ctrlKey && !ev.altKey && !ev.metaKey && k !== ' ') { const q = members('field')[0]; if (q) { focusEntity(q.dataset.entity); q.setSelectionRange(q.value.length, q.value.length); } return true; }
+  const list = members(zone), i = list.indexOf(ae);
+  if (zone === 'grid' && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) {
+    const near = nearest(ae, list, k);
+    if (near) return go(near);
+    if (k === 'ArrowLeft') return go(entry('rail'));
+    if (k === 'ArrowUp') return go(members('field')[0]);
+    ev.preventDefault();
+    return true;
+  }
+  if (zone === 'rail' && (k === 'ArrowUp' || k === 'ArrowDown' || k === 'Home' || k === 'End')) {
+    const j = k === 'Home' ? 0 : k === 'End' ? list.length - 1 : Math.max(0, Math.min(list.length - 1, i + (k === 'ArrowDown' ? 1 : -1)));
+    // a tab selects as it takes the focus (automatic activation)
+    stackState(id, { cat: list[j].dataset.cat, menu: null });
+    return go(members('rail')[j]);
+  }
+  if (zone === 'rail' && k === 'ArrowRight') return go(entry('grid'));
+  if (zone === 'prop' && (k === 'ArrowUp' || k === 'ArrowDown')) return go(k === 'ArrowUp' && i === 0 ? members('field')[0] : list[Math.max(0, Math.min(list.length - 1, i + (k === 'ArrowDown' ? 1 : -1)))]);
+  if (zone === 'act' && (k === 'ArrowLeft' || k === 'ArrowRight')) return go(list[(i + (k === 'ArrowRight' ? 1 : -1) + list.length) % list.length]);
+  if ((zone === 'grid' || zone === 'act' || zone === 'prop') && (k === 'Home' || k === 'End')) return go(k === 'Home' ? list[0] : list.at(-1));
+  if (KEYS.has(k)) { ev.preventDefault(); return true; }
+  return false;
+}
+// the tile nearest in a direction: on its row or column first, then by distance
+function nearest(from, list, k) {
+  const c = r => [r.left + r.width / 2, r.top + r.height / 2], [x0, y0] = c(from.getBoundingClientRect());
+  const [dx, dy] = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[k];
+  let best = null, bs = Infinity;
+  for (const n of list) {
+    if (n === from) continue;
+    const [x, y] = c(n.getBoundingClientRect()), along = (x - x0) * dx + (y - y0) * dy, across = Math.abs((x - x0) * dy + (y - y0) * dx);
+    if (along < 4) continue;
+    const s = along + across * 3;
+    if (s < bs) { bs = s; best = n; }
+  }
+  return best;
+}
+// a tile carried (N4): into the hand it arms there, on the desktop it
+// launches; let go inside the AppStack it stays where it was
+function inStack(id, x, y) {
+  const n = document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`), r = n?.getBoundingClientRect();
+  return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+function startStackDrag(tile, ev) {
+  const as = tile.closest('.appstack'), a = store.scene.entities[as.dataset.entity], face = tile.querySelector('.face');
+  if (!a || !face) return;
+  const r = face.getBoundingClientRect();
+  drag = { id: null, app: tile.dataset.app, stack: a.id, home: a.output, node: face, r, off: [ev.clientX - r.left, ev.clientY - r.top], clone: null, target: null,
+    g: press({ pile: 'appstack' }, ev.clientX, ev.clientY, performance.now()) };
+  drag.timer = setTimeout(() => {
+    if (!drag || drag.g.phase !== 'pressed') return;
+    drag.g = step(drag.g, { type: 'tick', t: performance.now() });
+    if (drag.g.phase === 'grabbed') lift();
+  }, DRAG.holdMs + 10);
+}
+function dropStackCard(d, t, rect, ev) {
+  const a = store.scene.entities[d.stack];
+  if (a && ev && inStack(a.id, ev.clientX, ev.clientY)) return;
+  if (t.kind === 'deck' && t.group === 'hand') armFromStack({ output: t.output }, d.app, 'common', t.index);
+  else if (t.kind === 'desktop') {
+    stackFreq[d.app] = (stackFreq[d.app] || 0) + 1;
+    launchApp(d.app, d.node, t, rect, 'appstack.card');
+    if (a && prefs.asCloseOnLaunch) apply([{ type: 'entity.remove', id: a.id }]);
+  }
 }
 
 // ---- the Réglages: a panel out of the Deck (DECK-PANEL-01) ----
@@ -1113,9 +1468,34 @@ function panelAct(n) {
     if (document.querySelector(`#holder [data-entity="${CSS.escape(back)}"]`)) focusEntity(back);
     return;
   }
-  if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined) return;
+  if (n.dataset.ruleapp !== undefined || n.dataset.ctlact !== undefined || n.dataset.ctlname || n.dataset.ctlcmd || n.dataset.ctlstep || n.dataset.ctlfilter !== undefined) return;
   if (n.dataset.ctl) { ctlAct(pid, n); return; }
-  if (n.dataset.notifytest !== undefined) { notify({ app: 'mail', title: 'Courrier', body: 'Une notification d’essai.' }); focusEntity(n.dataset.entity); return; }
+  // Réglages › Labo (8s H6): reset every setting, or copy them
+  if (n.dataset.labact === 'reset') { applyLabState(presetState('gnosix', labDefaults())); focusEntity(n.dataset.entity); return; }
+  if (n.dataset.labact === 'copy') {
+    const said = document.querySelector(`[data-entity="${pid}"] [data-labcopied]`);
+    Promise.resolve(navigator.clipboard?.writeText(labJSON())).then(() => true, () => false)
+      .then(ok => { if (said) said.textContent = tr(ok && navigator.clipboard ? 'Copié.' : 'Copie refusée : le JSON est ci-dessous.'); });
+    return;
+  }
+  // the modules back where the seed puts them, on every output
+  if (n.dataset.modreset !== undefined) {
+    try { localStorage.removeItem(MOD_KEY); } catch (e) {}
+    const fresh = createStore();
+    seed(fresh, createWM(), { outputs: Object.keys(store.scene.outputs) });
+    const back = Object.keys(store.scene.outputs).flatMap(o => restoreModules(store.scene, o, moduleLayout(fresh.scene, o)));
+    if (back.length) { apply(back); clock(); }
+    focusEntity(n.dataset.entity);
+    return;
+  }
+  if (n.dataset.notifytest !== undefined) {
+    notify(n.dataset.notifytest === 'critical'
+      ? { title: 'Batterie faible', body: 'Branchez le secteur.', icon: 'power', urgency: 'critical' }
+      : { app: 'mail', title: 'Courrier', body: 'Une notification d’essai.', actions: [['open', 'Ouvrir'], ['later', 'Plus tard']] });
+    focusEntity(n.dataset.entity); return;
+  }
+  // a rule for one application (P1)
+  if (n.dataset.nrule) { setPref('notifRules', { ...prefs.notifRules, [n.dataset.nrule.slice(3)]: n.dataset.value }); focusEntity(n.dataset.entity); return; }
   if (n.dataset.page) { lastPage = n.dataset.page; if (p.page !== n.dataset.page) store.dispatch({ type: 'entity.set', id: pid, patch: { page: n.dataset.page } }); focusEntity(n.dataset.entity); return; }
   const val = n.dataset.value ?? (n.getAttribute('role') === 'switch' ? n.getAttribute('aria-checked') !== 'true' : n.value);
   setting(p, n.dataset, val);
@@ -1126,7 +1506,9 @@ function setting(p, ds, val, repaint = true) {
   if (ds.pref === 'lang') { applyLang(val); return; }
   if (ds.outputs) { setOutput(ds.outputs, val === true || val === 'true'); return; }
   if (ds.pref) { const cur = prefs[ds.pref]; setPref(ds.pref, typeof cur === 'number' ? +val : val); return; }
-  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); }
+  // an app shown in the AppStack or hidden from it (N11)
+  if (ds.hide) { const app = ds.hide.slice(3), on = val === true || val === 'true'; setPref('hiddenApps', on ? prefs.hiddenApps.filter(x => x !== app) : [...new Set([...prefs.hiddenApps, app])]); return; }
+  if (ds.out) { const out = store.scene.outputs[p.output]; if (out[ds.out] !== val) { apply([{ type: 'output.set', id: p.output, patch: { [ds.out]: val } }]); savePrefs(); } }
   else if (ds.state) {
     const [mod, k] = ds.state.split('.'), id = moduleEntity(store.scene, p.output, mod).id, st = { ...store.scene.entities[id].state };
     st[k] = k === 'wifi' ? (val ? 'gnu6-lab' : null) : k === 'volume' ? +val : val;
@@ -1154,7 +1536,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) prefs[n.dataset.pref] = +n.value;
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule) setting(p, n.dataset, n.value, false);
 });
@@ -1166,11 +1548,58 @@ document.getElementById('holder').addEventListener('change', ev => {
 // ---- actions: the wm changes, the stash entity repaints, a contract flies ----
 const faceOfCard = (v, id) => { const n = v.nodes.get(id); return [`<div class="card fc" style="--app:${n.style.getPropertyValue('--app')}">${n.innerHTML}</div>`, n.offsetWidth, n.offsetHeight]; };
 const faceOfWindow = (wid, r) => [`<div class="win fw" style="--app:${getComputedStyle(document.documentElement).getPropertyValue('--primary')}"><div class="tb"><span class="dot"></span><span class="tt">${appName(wm.windows[wid].app)}</span></div></div>`, Math.max(1, r.w), Math.max(1, r.h)];
+// The cache's piles (8q, Q-15): « Un paquet » or « Une pile par app ». The
+// cache is one for all and lives on one output's Deck (its home). A change of
+// the set of piles is a topology (stash.piles); a count or a top, a paint.
+const stashHome = () => Object.values(store.scene.entities).find(e => e.kind === 'stash')?.output;
+const currentPiles = () => stashPiles(stashList(wm).map(id => ({ id, app: wm.windows[id].app })), prefs.stashForm, prefs.stashCap);
+// the pile an app's window folds into (or is in), on the home Deck
+function stashFor(app) {
+  const out = stashHome();
+  return out ? pileId(out, pileFor(currentPiles(), app).key) : null;
+}
 function syncStash() {
-  const list = stashList(wm), e = store.scene.entities['stash.main'];
-  if (!e) return;
-  const top = list.length ? wm.windows[list.at(-1)].app : null;
-  store.dispatch({ type: 'entity.set', id: 'stash.main', patch: { state: { count: list.length, top } } });
+  const out = stashHome();
+  if (!out) return;
+  const piles = currentPiles().map(p => ({
+    id: pileId(out, p.key), title: p.key === 'all' ? null : p.key === '+' ? 'Autres' : frName(p.key),
+    state: p.key === 'all' ? { count: p.count, top: p.top } : { count: p.count, top: p.top, pile: p.key },
+  }));
+  const have = Object.values(store.scene.entities).filter(e => e.kind === 'stash' && e.output === out).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(e => e.id);
+  if (have.join() !== piles.map(p => p.id).join()) { apply([{ type: 'stash.piles', output: out, piles }]); return; }
+  for (const p of piles) {
+    const e = store.scene.entities[p.id];
+    if (JSON.stringify(e.state) !== JSON.stringify(p.state) || (e.title ?? null) !== p.title) store.dispatch({ type: 'entity.set', id: p.id, patch: { state: p.state, title: p.title } });
+  }
+}
+// the cache's cards are its piles, in order, with their counts (8q)
+function stashErrors() {
+  const out = stashHome();
+  if (!out) return [];
+  const want = currentPiles(), have = Object.values(store.scene.entities).filter(e => e.kind === 'stash' && e.output === out).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (have.map(e => e.id).join() !== want.map(p => pileId(out, p.key)).join()) return [`piles ${have.map(e => e.id).join()} ≠ ${want.map(p => pileId(out, p.key)).join()}`];
+  return want.flatMap((p, k) => have[k].state?.count === p.count && (have[k].state?.top ?? null) === p.top ? [] : [`${have[k].id}: ${have[k].state?.count} ≠ ${p.count}`]);
+}
+// A card's mode (8q, the v2's J1): join (the default) or launch. It belongs
+// to the app: every card of the app carries it (a paint).
+const cardMode = app => Object.values(store.scene.entities).find(e => e.kind === 'card' && e.app === app && e.state?.mode)?.state.mode || 'join';
+function setCardMode(app, mode) {
+  for (const e of Object.values(store.scene.entities)) if (e.kind === 'card' && e.app === app) store.dispatch({ type: 'entity.set', id: e.id, patch: { state: { ...(e.state || {}), mode } } });
+}
+// A click on a card (J1): launch makes a new window; join takes the app's
+// window on this workspace, else its latest anywhere, else one from the cache
+// (drawn here), else a new one; on an app already focused, its next window.
+// The hand knows nothing of what runs: this is read from the wm at the click.
+function joinTarget(app, ws) {
+  const live = wm.history.map(id => wm.windows[id]).filter(w => w && w.app === app && w.ws !== 'stash');
+  for (const w of Object.values(wm.windows)) if (w.app === app && w.ws !== 'stash' && !live.includes(w)) live.push(w);
+  if (live.length) {
+    const cur = wm.focus && wm.windows[wm.focus]?.app === app;
+    const here = live.filter(w => w.ws === ws);
+    return { kind: 'window', id: (cur && live.length > 1 ? live[live.length - 1] : here[0] || live[0]).id };
+  }
+  const st = stashList(wm).filter(id => wm.windows[id].app === app);
+  return st.length ? { kind: 'cache', id: st.at(-1) } : null;
 }
 function act(hostId, action) {
   const host = store.scene.entities[hostId];
@@ -1179,7 +1608,9 @@ function act(hostId, action) {
   // a card armed in this same tick has no node yet: project the scene first
   v.topology();
   if (host.kind === 'card') {
-    if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); notify({ app: host.app, title: frName(host.app), body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' }); return; }
+    if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); notify(host.macro ? { icon: 'joker', title: host.label, body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' } : { app: host.app, title: frName(host.app), body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' }); return; }
+    // a joker plays its macro (a click, « Jouer ») or opens it in Contrôles (8o, O8)
+    if (host.macro) { if (action === 'editmacro') editMacro(host); else if (action === 'play' || action === 'open' || action === 'new') runMacro(host.macro); return; }
     const mine = Object.values(wm.windows).filter(w => w.app === host.app && w.ws === ws);
     if (action === 'pin') { store.dispatch({ type: 'entity.set', id: host.id, patch: { state: { ...(host.state || {}), pinned: !host.state?.pinned } } }); return; }
     if (action === 'stash') {
@@ -1191,12 +1622,13 @@ function act(hostId, action) {
       // the stash is one for all and lives on one output's Deck: from another
       // output the fold is played where the stash is, from the window's place
       // in that output's frame (it enters by the edge they share)
-      const sv = viewOf(store.scene.entities['stash.main']?.output);
+      const pile = stashFor(w.app), sv = viewOf(store.scene.entities[pile]?.output);
       if (from && sv) {
         const a = store.scene.outputs[v.id].rect, b = store.scene.outputs[sv.id].rect;
         const src = { ...from, x: from.x + a.x - b.x, y: from.y + a.y - b.y };
+        sv.topology();
         sv.flights.play(w.id, 'desktop.window', 'deck.stash.card', {
-          source: src, target: () => sv.cardRect('stash.main'), faces: [faceOfWindow(w.id, from), faceOfCard(sv, 'stash.main')],
+          source: src, target: () => sv.cardRect(pile), faces: [faceOfWindow(w.id, from), faceOfCard(sv, pile)],
           entity: w.id, output: sv.id,
         });
       }
@@ -1204,9 +1636,20 @@ function act(hostId, action) {
     }
     // the Réglages card opens its panel (the shell's Settings surface), not a window
     if (action === 'open' && host.app === 'settings') { openSettings(host.id); return; }
-    // open: the app's window here, or a new one; new: always a new one
-    let id = action === 'open' && mine[0]?.id;
-    if (!id) { v.startRetile('deck.hand.card'); id = openWindow(wm, host.app, { ws }); }
+    // open follows the card's mode (join or launch; Shift launches); new: always a new window
+    const join = action === 'open' && cardMode(host.app) === 'join' && joinTarget(host.app, ws);
+    if (join?.kind === 'window') {
+      const w = wm.windows[join.id];
+      // a window on another workspace or output: the wm goes there (no flight)
+      focusWindow(wm, join.id);
+      const o = Object.values(store.scene.outputs).find(x => x.ws.active === w.ws);
+      if (w.ws !== ws && !o && typeof w.ws === 'number') { const cur = store.scene.outputs[host.output].ws; apply([{ type: 'output.set', id: host.output, patch: { ws: { ...cur, previous: cur.active, active: w.ws } } }]); }
+      saveLayout();
+      return;
+    }
+    if (join?.kind === 'cache') { drawFromCache(join.id, v, ws); return; }
+    v.startRetile('deck.hand.card');
+    const id = openWindow(wm, host.app, { ws });
     focusWindow(wm, id);
     const from = v.cardRect(host.id);
     v.flights.play(id, 'deck.hand.card', 'desktop.window', {
@@ -1215,16 +1658,21 @@ function act(hostId, action) {
     });
     return;
   }
-  if (host.kind === 'stash' && action.startsWith('draw.')) {
-    const id = action.slice(5), from = v.cardRect(host.id);
-    v.startRetile('deck.stash.card');
-    drawWindow(wm, id, ws);
-    syncStash();
-    v.flights.play(id, 'deck.stash.card', 'desktop.window', {
-      source: from, target: () => v.winRect(id), faces: [faceOfCard(v, host.id), faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
-      hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
-    });
-  }
+  if (host.kind === 'stash' && action.startsWith('draw.')) drawFromCache(action.slice(5), v, ws, host.id);
+}
+// a window drawn out of the cache onto a workspace of v's output: it flies
+// from its pile (read before the draw: the pile may go with its last window)
+function drawFromCache(id, v, ws, pile = stashFor(wm.windows[id].app)) {
+  const sv = viewOf(store.scene.entities[pile]?.output) || v, from = sv.cardRect(pile), face = faceOfCard(sv, pile);
+  const b = store.scene.outputs[sv.id].rect, a = store.scene.outputs[v.id].rect;
+  v.startRetile('deck.stash.card');
+  drawWindow(wm, id, ws);
+  syncStash();
+  v.flights.play(id, 'deck.stash.card', 'desktop.window', {
+    source: from && { ...from, x: from.x + b.x - a.x, y: from.y + b.y - a.y }, target: () => v.winRect(id), faces: [face, faceOfWindow(id, v.winRect(id) || { w: 800, h: 500 })],
+    hide: on => on ? v.hidden.add(id) : v.hidden.delete(id), entity: id, output: v.id,
+  });
+  saveLayout();
 }
 
 // after a topology change, the views measure what is new (a sheet's content)
@@ -1236,7 +1684,7 @@ function afterTopology() {
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(64, now - last); last = now;
-  for (const v of views) v.frame(dt, reduced.matches);
+  for (const v of views) v.frame(dt, motionReduced());
   readout();
   requestAnimationFrame(loop);
 }
@@ -1269,7 +1717,7 @@ function showWs(n) {
 }
 const DIRS = { l: [-40, 0], r: [40, 0], u: [0, -40], d: [0, 40] };
 const LAB = {
-  'appstack.toggle': () => { const id = toggleAppStack(kbOut); if (id) focusEntity(`${id}.close`); return true; },
+  'appstack.toggle': () => { const id = toggleAppStack(kbOut); if (id) focusField(id); return true; },
   'settings.open': () => {
     const id = `panel.${kbOut}.settings`, card = `card.${kbOut}.module.settings`;
     if (store.scene.entities[id]) { apply([{ type: 'entity.remove', id }]); focusEntity(card); return true; }
@@ -1314,13 +1762,65 @@ const LAB = {
     [`wm.ws.${n}`, () => showWs(n)],
     [`wm.movetows.${n}`, onWin(id => moveToWorkspace(wm, id, n, false))],
   ])),
-  ...Object.fromEntries(['terminal', 'files', 'browser'].map(app => [`launch.${app}`, () => {
-    const id = openWindow(wm, app, { ws: store.scene.outputs[kbOut].ws.active });
-    focusWindow(wm, id); saveLayout();
-    return true;
-  }])),
 };
-const LAB_ACTIONS = new Set(Object.keys(LAB));
+// what acts in the lab: the simulated wm and shell actions, and every launch,
+// command and macro of the table (8o, O6)
+const RUNNABLE = ['launch', 'command', 'macro'];
+const labActions = () => new Set([...Object.keys(LAB), ...Object.keys(ctl.reg.actions).filter(id => RUNNABLE.includes(ctl.reg.actions[id].kind))]);
+
+// ---- the table's actions, run (8o, the v2's runAction, runCommand, runMacro) ----
+// where: { node, t, r } a card dropped on the desktop (its first window opens
+// there), { t } its place for the later steps, or nothing (the keyboard's output)
+function runAction(id, where = {}) {
+  const a = ctl.reg.actions[id];
+  if (!a) return false;
+  if (a.kind === 'launch') return launchAction(a.app, where);
+  if (a.kind === 'command') return runCommand(id, where);
+  if (a.kind === 'macro') return runMacro(id, where);
+  return LAB[id] ? LAB[id]() !== false : false;
+}
+function launchAction(app, where = {}) {
+  if (!APPS.some(x => x[0] === app)) return false;
+  if (where.node && where.t && where.r) return !!launchApp(app, where.node, where.t, where.r, 'deck.hand.card');
+  const ws = where.t?.ws ?? store.scene.outputs[kbOut].ws.active;
+  const id = openWindow(wm, app, { ws });
+  focusWindow(wm, id); saveLayout();
+  return true;
+}
+// a command: a program the lab knows opens its app; any other is shown, not run
+function runCommand(id, where = {}) {
+  const a = ctl.reg.actions[id], line = oneLine(a.cmd), bin = line.split(/\s+/)[0];
+  const known = Object.fromEntries([...Object.entries(APP_META).map(([app, m]) => [m.exec, app]),
+    ...Object.values(ctl.reg.actions).filter(x => x.kind === 'launch').map(x => [oneLine(x.cmd).split(/\s+/)[0], x.app])]);
+  if (known[bin]) return launchAction(known[bin], where);
+  notify({ icon: 'terminal', title: a.name || id, body: '$ ' + line });
+  return true;
+}
+// a macro: its steps one after the other, 160 ms apart (none in reduced
+// motion); dropped at a place, its first window opens there and a workspace
+// step is skipped (the place decides); a step the lab does not simulate is
+// skipped and said
+function runMacro(id, where = {}) {
+  const m = ctl.reg.actions[id];
+  if (!m || m.kind !== 'macro') return false;
+  notify({ icon: 'joker', title: `★ ${m.name}`, body: `${m.steps.length} étapes` });
+  const skipped = [];
+  let i = 0, first = true;
+  const next = () => {
+    if (i >= m.steps.length) {
+      if (skipped.length) notify({ icon: 'joker', title: `★ ${m.name}`, body: `Pas dans le labo : ${skipped.join(', ')}` });
+      return;
+    }
+    const step = m.steps[i++], a = ctl.reg.actions[step];
+    if (a?.kind === 'dispatch' && a.dispatcher === 'workspace' && where.t) { next(); return; }
+    let w = {};
+    if (a && (a.kind === 'launch' || a.kind === 'command')) { w = first ? where : where.t ? { t: where.t } : {}; first = false; }
+    if (!runAction(step, w)) skipped.push(actionLabel(ctl.reg, step, appName));
+    if (motionReduced()) next(); else setTimeout(next, 160);
+  };
+  next();
+  return true;
+}
 
 // ---- Réglages › Contrôles: record, remove, adopt, release, import ----
 // A change that alters the page's length measures the panels again.
@@ -1367,12 +1867,35 @@ function ctlAct(pid, n) {
     ctl.conf = writeBlock(reg, ctl.conf, wmConfig());
     saveCtl(); saveWm();
     back = `${pid}.blk.hand`;
-  } else if (what === 'reset') {
-    const rev = (readBlock(ctl.conf).rev || 1) + 1;
-    ctl.reg = defaultRegistry(); ctl.reg.rev = rev;
-    ctl.conf = writeBlock(ctl.reg, USER_CONF, wmConfig());
-    saveCtl();
-  }
+  } else if (what === 'mrun' || what === 'crun') { runAction(n.dataset.act); return; }
+  else if (what === 'mjoker') {
+    // the joker of a macro: in the common hand, or out of every hand (O7)
+    const id = n.dataset.act, cards = Object.values(store.scene.entities).filter(e => e.kind === 'card' && e.macro === id);
+    if (cards.length) disarmJokers(id);
+    else apply([{ type: 'hand.arm', app: 'joker:' + id, label: reg.actions[id].name, scope: 'common', output: store.scene.entities[pid].output }]);
+  } else if (what === 'mdel' || what === 'cdel') {
+    // gone with its shortcuts, its jokers, and the steps that named it (O9)
+    const id = n.dataset.act;
+    delete reg.actions[id];
+    reg.binds = reg.binds.filter(b => b.action !== id);
+    for (const a of Object.values(reg.actions)) if (a.kind === 'macro') a.steps = a.steps.filter(x => x !== id);
+    disarmJokers(id);
+    reg.rev++; syncCtl(); saveCtl();
+    back = what === 'mdel' ? `${pid}.mac.new` : `${pid}.cmd.new`;
+  } else if (what === 'mstepdel') {
+    reg.actions[n.dataset.act].steps.splice(+n.dataset.step, 1);
+    reg.rev++; syncCtl(); saveCtl();
+    const left = reg.actions[n.dataset.act].steps.length;
+    back = left ? `${pid}.mac.${n.dataset.act}.s${Math.min(+n.dataset.step, left - 1)}` : `${pid}.mac.${n.dataset.act}.add`;
+  } else if (what === 'mnew' || what === 'cnew') {
+    const kind = what === 'mnew' ? 'macro' : 'cmd';
+    let k = 1; while (reg.actions[`${kind}.${kind === 'macro' ? 'm' : 'c'}${k}`]) k++;
+    const id = `${kind}.${kind === 'macro' ? 'm' : 'c'}${k}`;
+    reg.actions[id] = kind === 'macro' ? { kind: 'macro', group: 'macros', name: `Macro ${k}`, icon: 'sparkles', steps: [] }
+      : { kind: 'command', group: 'commands', name: `Commande ${k}`, cmd: 'notify-send "Gnosix" "bonjour"' };
+    reg.rev++; syncCtl(); saveCtl();
+    back = `${pid}.${kind === 'macro' ? 'mac' : 'cmd'}.${id}.ctlname`;
+  } else if (what === 'reset') ctlReset();
   if (what !== 'record') remeasurePanels();
   repaintPanels();
   const there = id => document.querySelector(`#holder [data-entity="${CSS.escape(id)}"]`);
@@ -1381,6 +1904,73 @@ function ctlAct(pid, n) {
 // The next chord after a click on a shortcut (or « Enregistrer »): Alt stands
 // for Super; a chord the table already holds is refused, one the user's file
 // holds is taken and shown in the drift
+// the table of origin: a new revision, the block written again; the jokers
+// follow (a macro gone takes its jokers, a name comes back)
+function ctlReset() {
+  const rev = (readBlock(ctl.conf).rev || 1) + 1;
+  ctl.reg = defaultRegistry(); ctl.reg.rev = rev;
+  ctl.conf = writeBlock(ctl.reg, USER_CONF, wmConfig());
+  saveCtl();
+  for (const e of Object.values(store.scene.entities)) {
+    if (e.kind !== 'card' || !e.macro || !store.scene.entities[e.id]) continue;
+    const a = ctl.reg.actions[e.macro];
+    if (!a) disarmJokers(e.macro);
+    else if (e.label !== a.name) store.dispatch({ type: 'entity.set', id: e.id, patch: { label: a.name } });
+  }
+}
+// every joker of a macro leaves every hand
+function disarmJokers(id) {
+  let c;
+  while ((c = Object.values(store.scene.entities).find(e => e.kind === 'card' && e.macro === id))) apply([{ type: 'hand.disarm', id: c.id }]);
+}
+// a field of Contrôles changed (a name, a command line) or a step was added:
+// the table takes it, a new revision, the block written again when its lines change
+function ctlField(n) {
+  const reg = ctl.reg, pid = n.closest('.panel')?.dataset.entity;
+  let back = n.dataset.entity;
+  if (n.dataset.ctlname) {
+    const a = reg.actions[n.dataset.ctlname], v = n.value.trim();
+    if (!a || !v || a.name === v) { n.value = a?.name ?? ''; return; }
+    a.name = v;
+    // a renamed macro renames its jokers (a paint)
+    for (const e of Object.values(store.scene.entities)) if (e.kind === 'card' && e.macro === n.dataset.ctlname) store.dispatch({ type: 'entity.set', id: e.id, patch: { label: v } });
+  } else if (n.dataset.ctlcmd) {
+    const a = reg.actions[n.dataset.ctlcmd], v = oneLine(n.value);
+    if (!a || !v || a.cmd === v) { n.value = a?.cmd ?? ''; return; }
+    a.cmd = v;
+  } else if (n.dataset.ctlstep) {
+    if (!n.value || !reg.actions[n.value] || reg.actions[n.value].kind === 'macro') return;
+    reg.actions[n.dataset.ctlstep].steps.push(n.value);
+    back = `${pid}.mac.${n.dataset.ctlstep}.s${reg.actions[n.dataset.ctlstep].steps.length - 1}`;
+  } else return;
+  reg.rev++; syncCtl(); saveCtl();
+  remeasurePanels(); repaintPanels();
+  focusEntity(document.querySelector(`#holder [data-entity="${CSS.escape(back)}"]`) ? back : `${pid}.nav.controls`);
+}
+// the table's search filters as it is typed (a paint: no page drawn again)
+document.getElementById('holder').addEventListener('input', ev => {
+  const n = ev.target;
+  if (n.dataset?.ctlfilter === undefined || !n.closest('.panel')) return;
+  ctl.filter = n.value;
+  filterTable(n.closest('.setpage'));
+});
+document.getElementById('holder').addEventListener('change', ev => {
+  const n = ev.target;
+  if (n.closest?.('.panel') && (n.dataset.ctlname || n.dataset.ctlcmd || n.dataset.ctlstep)) ctlField(n);
+});
+// a joker's « Modifier la macro… »: Réglages › Contrôles, on its name
+function editMacro(card) {
+  const sc = Object.values(store.scene.entities).find(e => (e.kind === 'deckmodule' || e.kind === 'module') && e.module === 'settings' && e.output === card.output);
+  if (!sc) return;
+  lastPage = 'controls';
+  const pid = openSettings(sc.id);
+  if (store.scene.entities[pid].page !== 'controls') store.dispatch({ type: 'entity.set', id: pid, patch: { page: 'controls' } });
+  repaintPanels();
+  const field = `${pid}.mac.${card.macro}.ctlname`;
+  focusEntity(field);
+  // the page is long: the macro is brought into view once the panel has its size
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`#holder [data-entity="${CSS.escape(field)}"]`)?.scrollIntoView({ block: 'center' })));
+}
 function recordKey(ev) {
   ev.preventDefault();
   const rec = ctl.rec, reg = ctl.reg;
@@ -1400,6 +1990,64 @@ function recordKey(ev) {
   done();
 }
 
+// ---- the lab's sidebar (8s, Q-06 C): its checks and its presets, beside
+// the stage and never over an output; the settings live in their pages ----
+const escH = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const labDefaults = () => ({ prefs: PREF0, wm: WM_LAB0, rails: Object.fromEntries(Object.keys(store.scene.outputs).map(o => [o, OUTPUT_SPECS[o].rail])) });
+function labState() {
+  return {
+    prefs: tunables(prefs),
+    wm: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])),
+    rails: Object.fromEntries(Object.entries(store.scene.outputs).map(([o, x]) => [o, x.rail])),
+  };
+}
+function renderSide() {
+  const open = document.getElementById('checks')?.open ?? true;
+  document.getElementById('side').innerHTML = tr(`<details id="checks"${open ? ' open' : ''}><summary><span>Vérifications</span><span class="cs"></span></summary><div class="chks" role="list"></div></details>`
+    + `<section class="pre" aria-labelledby="pre-h"><h2 id="pre-h">Préréglages</h2><div class="presets">${PRESETS.map(p => `<button type="button" class="preset" data-preset="${p.id}" aria-pressed="false" aria-labelledby="pre-${p.id}-n" aria-describedby="pre-${p.id}-h"><b id="pre-${p.id}-n">${p.name}</b><small id="pre-${p.id}-h">${p.hint}</small></button>`).join('')}</div>`
+    + `<p class="note">Un préréglage garde la langue, le mouvement réduit, « Ne pas déranger » et vos listes. Les réglages vivent dans leurs pages.</p></section>`
+    + `<p class="note keys"><kbd>F6</kbd> passe du shell à ce panneau, et retour.</p>`);
+  checksHTML = '';
+  markPreset(); renderChecks();
+}
+function markPreset() {
+  const side = document.getElementById('side');
+  if (!side || !side.firstChild) return; // drawn at the end of start-up
+  const on = matchPreset(labState(), labDefaults());
+  for (const b of side.querySelectorAll('[data-preset]')) b.setAttribute('aria-pressed', String(b.dataset.preset === on));
+}
+// the rows of decklab.checks(), the ones the QA reads; a paint, at most
+// twice a second and only open (the v2's)
+function renderChecks() {
+  const d = document.getElementById('checks');
+  if (!d || !d.open || !window.decklab) return;
+  const rows = window.decklab.checks(), bad = rows.filter(r => r.errors.length).length;
+  const html = rows.map(r => `<div class="chk ${r.errors.length ? 'bad' : 'ok'}" role="listitem">${r.errors.length ? icon('x') : icon('check')}<span>${escH(tr(r.name))}</span>${r.errors.length ? `<small>${escH(r.errors[0])}</small>` : ''}</div>`).join('');
+  const sum = tr(bad ? `${bad} en défaut` : 'tout va bien');
+  if (d.querySelector('.cs').textContent !== sum) d.querySelector('.cs').textContent = sum;
+  if (html !== checksHTML) { checksHTML = html; d.querySelector('.chks').innerHTML = html; }
+}
+setInterval(renderChecks, 500);
+// a preset or a reset: every setting at once, in one pass; the language,
+// the reduced motion, « Ne pas déranger » and the user's lists stay (Q-17)
+function applyLabState(st) {
+  if (!st || gesture()) return false;
+  for (const [k, v] of Object.entries(st.prefs)) prefs[k] = JSON.parse(JSON.stringify(v));
+  for (const [k] of WM_OPTIONS) wm.cfg[k] = st.wm[k];
+  const rails = Object.entries(st.rails).filter(([o, r]) => store.scene.outputs[o] && store.scene.outputs[o].rail !== r);
+  if (rails.length) apply(rails.map(([id, rail]) => ({ type: 'output.set', id, patch: { rail } })));
+  saveWm(); syncStash(); toastsFollow();
+  applyPrefs(); savePrefs(); readout();
+  return true;
+}
+const applyPreset = id => applyLabState(presetState(id, labDefaults()));
+document.getElementById('side').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-preset]');
+  if (b) applyPreset(b.dataset.preset);
+});
+// the settings as JSON (Réglages › Labo, the v2's « Copier »)
+const labJSON = () => labJSONOf(prefs, wm, store.scene);
+
 function readout() {
   const ro = document.getElementById('ro');
   const avg = v => v.profileMs.length ? v.profileMs.reduce((a, b) => a + b, 0) / v.profileMs.length : 0;
@@ -1407,7 +2055,9 @@ function readout() {
 }
 
 window.decklab = {
-  moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); return true; },
+  tokens: TOKENS,
+  moduleDrop: (id, to, at) => { const e = store.scene.entities[id]; if (!e) return false; apply([(to === 'bar') === (e.kind === 'module') ? { type: 'module.place', id, at } : { type: 'module.convert', id, to, at }]); saveModules(); clock(); return true; },
+  modulesKept: () => keptModules(),
   store, wm, views,
   scene: () => store.scene,
   layout: () => exportLayout(wm),
@@ -1430,11 +2080,12 @@ window.decklab = {
   hover(outputId, u) { const v = views.find(x => x.id === outputId); v.hover = u; },
   keyboard: () => ({ output: kbOut, ...kb[kbOut] }),
   focusBy: () => focusBy,
-  closeWindow: id => { closeWindow(wm, id); saveLayout(); },
+  closeWindow: id => { closeWindow(wm, id); syncStash(); saveLayout(); },
   setOutput,
   modelChecks, controls: () => ctl, ctlSync: syncCtl, notify, notices: () => notices, openCentre,
-  openSheet, act, prefs, setPref, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
+  openSheet, act, prefs, setPref, ctlReset, openSettings, toggleAppStack, setLang: applyLang, apps: () => APPS.map(([id, name]) => ({ id, name })), shape: SHAPE,
   barShow: id => viewOf(id).barShow,
+  presets: () => PRESETS.map(p => p.id), applyPreset, applyLabState, labState, preset: () => matchPreset(labState(), labDefaults()), labJSON, motionReduced,
   flights: () => views.flatMap(v => [...v.flights.live.values()].map(F => ({ output: v.id, key: F.key, ...F.flight.last }))),
 };
 
@@ -1451,6 +2102,7 @@ function modelChecks() {
     { name: 'main commune et cartes locales (J10)', errors: handErrors(store.scene) },
     { name: 'modules : une fois chacun, dans la Bar ou le Deck', errors: moduleErrors(store.scene) },
     { name: 'notifications cohérentes', errors: notifErrors() },
+    { name: 'cache : ses piles suivent sa forme (8q)', errors: stashErrors() },
     { name: 'table des raccourcis cohérente', errors: [...registryErrors(ctl.reg), ...(readBlock(ctl.conf).found ? [] : ['the block is gone'])] },
     { name: 'le focus est quelque part de réel', errors: lost },
   ];
@@ -1460,7 +2112,8 @@ function notifErrors() {
   const e = noticeErrors(notices);
   for (const t of Object.values(store.scene.entities).filter(x => x.kind === 'toast')) {
     if (!notices.list.some(n => n.id === t.notice)) e.push(`${t.id}: its notice is gone`);
-    if (!toastShows(prefs)) e.push(`${t.id}: out under « Ne pas déranger »`);
+    const n = noticeById(notices, t.notice);
+    if (n && !toastable(prefs, n)) e.push(`${t.id}: a toast that may not show (rule, « Ne pas déranger »)`);
   }
   for (const m of Object.values(store.scene.entities).filter(x => (x.kind === 'module' || x.kind === 'deckmodule') && x.module === 'notifs'))
     if (m.state?.count !== notices.list.length) e.push(`${m.id}: count ${m.state?.count}, list ${notices.list.length}`);
@@ -1483,6 +2136,7 @@ addEventListener('beforeunload', saveLayout);
 // at load, not discovered a second later
 applyPrefs();
 notify({ app: 'chat', title: '#gnosix', body: 'Bienvenue dans le labo.' }, { toast: false });
+renderSide();
 fit();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(loop);

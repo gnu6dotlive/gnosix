@@ -169,6 +169,8 @@ pas.
 
 **Décidé (2026-12-10).** Q-11 A — premier des trous de parité.
 
+**Fait (2026-12-10).** N1–N12 tenus et prouvés par la QA « tranche 8n » ; `DL-010` done. Le désarmement par glisser dans l'AppStack (v2), qu'empêchait `Q-02` A, revient par `Q-14` (réglage, activé par défaut).
+
 **Objectif.** Porter la recherche, les catégories et les modes de la v2 (et du shell) dans l'AppStack
 de la v3.
 
@@ -183,6 +185,27 @@ taille).
 
 **Taille : M.**
 
+**Parité à tenir (relevée le 2026-12-10, avant le code).** La 7g avait remplacé l'AppStack de la v2 par
+une liste des applications absentes avec des boutons d'armement : ce n'était pas une décision, 8n
+rétablit le modèle de la v2, qui est aussi celui du shell. Chaque ligne est un contrôle de la QA.
+
+| # | Invariant | Source |
+|---|---|---|
+| N1 | Toutes les applications du catalogue, en cartes ; un clic lance (nouvelle fenêtre ici) et ferme l'AppStack, réglable (`asCloseOnLaunch`, vrai) | `v2:src/ui/06-actions.js:231`, shell D03 |
+| N2 | Entrée dans le champ lance le premier résultat (le curseur) ; les flèches déplacent un curseur 2D | `v2:src/ui/04-panels.js:42`, shell D03 |
+| N3 | Clic droit / Maj+F10 sur une carte : sa fiche — nouvelle fenêtre, armer partout, armer ici, ou désarmer (J10) | `v2:src/ui/03-surfaces.js:241` |
+| N4 | Maintenir une carte la saisit : déposée dans la main elle s'arme, sur le bureau elle se lance ; l'AppStack reste ouverte tant que la carte est dedans, se ferme quand elle en sort | `v2 QA « close on grab »`, shell DECK-01D |
+| N5 | Catégories en rail à gauche : Tout d'abord, puis les quatre couleurs (♦ Internet, ♠ Développement, ♥ Multimédia, ♣ Système) qui tiennent une application ; comptes pendant une recherche, catégorie vide grisée ; Maj+Tab depuis la grille | `v2:src/catalog.js:4`, shell APPSTACK-UX-02 |
+| N6 | Recherche floue, au nom par défaut ; `@` propose les neuf modes, un choix écrit son préfixe (`@c `…), un mode inconnu ne cherche rien | shell `stack_modes.rs`, `product_application_search.rs` |
+| N7 | Recherche vide : la rangée des plus lancées, puis A–Z sous des en-têtes de lettres groupées ; en recherche, ni en-tête ni colonne vide | shell `stack_content.rs` |
+| N8 | La marque « armée » sur une carte de l'AppStack ; rien sur ce qui tourne par défaut, un réglage l'ajoute (Q-13) ; le Deck ne montre jamais ce qui tourne | `v2:src/ui/04-panels.js:30`, Q-13 |
+| N9 | Un champ rempli garde le clavier contre le pointeur jusqu'à un clic ou Échap (`fieldHold`, vrai) | `v2:src/ui/08-input.js:114` |
+| N10 | Échap : retire d'abord le jeton `@…` en cours, sinon ferme ; le texte et la catégorie restent pour la prochaine ouverture | shell `stack_modes.rs`, `v2 S.query` |
+| N11 | Masquer une application de l'AppStack (réglage par application) | `v2:src/ui/04-panels.js:168` |
+| N12 | La frappe est une transaction de peinture ; la mesure ne se refait que si la grille change de forme | ROADMAP 8n (risque), ADR transactions |
+
+**Reporté :** les Jokers (macros) arrivent avec 8o ; les modes de carte rejoindre/lancer avec 8q.
+
 ## 8o — Contrôles : macros et commandes
 
 **Décidé (2026-12-10).** Q-11 A — dernier (macros, le plus risqué).
@@ -195,6 +218,35 @@ dans la table unique de la v3.
 **Critères d'acceptation.** Une action composée est déclarée dans la table ; le bloc signé et les
 écarts la couvrent ; le clavier et les reçus suivent ; sinon, la limite est écrite.
 
+**Décidé (2026-12-10).** `Q-16` : comme la v2, joker compris.
+
+**Fait (2026-12-10).** O1–O10 tenus et prouvés par la QA « tranche 8o » et `tests/macros.test.js` ; `DL-011` done.
+
+**Les faits (OBSERVÉ 2026-12-10).** La v2 : `kind: 'macro'` (`name`, `icon`, `steps`) dans la table
+(`v2:src/controls.js:85-88`), jouée pas à pas (`v2:src/ui/06-actions.js:31-48`), éditée dans
+Contrôles › Macros et Actions shell (`v2:src/ui/04-panels.js:123-145`, `218-240`), le joker dans la main
+(`v2:src/ui/00-core.js:112`, la fiche `v2:src/ui/03-surfaces.js:262-264`, le dépôt
+`v2:src/cards.js:91`). La v3 : deux commandes dans la table, sans éditeur ni exécution ; dans le labo,
+seuls trois lanceurs agissent, codés en dur.
+
+**Parité à tenir (O1–O9).**
+
+| | Invariant | Source |
+|---|---|---|
+| O1 | Une macro est une action de la table : `kind: 'macro'`, un nom, une icône, des étapes (des ids d'actions). Deux par défaut : « Mode focus » (espace 3, Terminal, Navigateur, Ne pas déranger ; Super+F1) et « Matin » (espace 1, Navigateur, Fichiers). | `v2:src/controls.js:85` |
+| O2 | Sa ligne Hyprland est valide : `exec, gnosix-ctl action macro.<id>`, sans repli. La table refuse une étape inconnue ou une macro dans une macro. | `bindLine`, risque de 8o |
+| O3 | Jouer une macro : ses étapes l'une après l'autre, 160 ms entre deux (0 avec le mouvement réduit), et un avis « ★ nom, n étapes ». Une étape que le labo ne simule pas est sautée, et l'avis le dit. | `runMacro` |
+| O4 | Contrôles › Macros : le nom, les étapes (retirer une étape, en ajouter une), Jouer, « Joker dans le Deck », Supprimer, Nouvelle macro. Toute modification passe par la table : révision, bloc réécrit. (Les reçus de la v2 n'existent pas dans la v3 depuis 8g ; ils restent hors de 8o.) | `macrosHTML` |
+| O5 | Contrôles › Commandes : le nom, la commande, Exécuter, Supprimer, Nouvelle commande ; la commande des lanceurs est éditable. Changer une commande change le repli `\|\|` du bloc. Exécuter : un programme connu ouvre son app ; sinon, un avis « $ commande » (simulé). | `commandsHTML`, `runCommand` |
+| O6 | Dans le labo, les raccourcis de la table agissent pour chaque lanceur, commande et macro, plus seulement trois lanceurs codés en dur. | DL-011 |
+| O7 | Le joker est une carte de la main : la clé `joker:<macro>`, commune par défaut pour « Mode focus », avec sa face (l'icône de la macro, le rose des jokers de la v2) et son nom. J10 vaut pour lui comme pour une app. | `00-core.js:112` |
+| O8 | Un clic sur le joker le joue. Sa fiche : « Jouer le joker », « Modifier la macro… » (Contrôles, sur la macro), « Désarmer ». Pas de mode rejoindre/lancer. Déposé sur le bureau, la première fenêtre de la macro s'ouvre là, et une étape d'espace est sautée. | `03-surfaces.js:262`, `cards.js:91` |
+| O9 | Supprimer une macro retire ses raccourcis et ses jokers. Tout est en français et en anglais ; les cibles et les noms accessibles suivent. | `04-panels.js:228` |
+| O10 | La recherche dans la table (v2) : un champ filtre les raccourcis par nom, id d'action ou touches ; un groupe vide se cache ; « Aucun raccourci ne correspond » le dit. Une peinture : la page ne change pas de taille. | `bindsHTML` |
+
+**Limite (écrite, non portée).** La rubrique « ★ Jokers » de l'AppStack de la v2 n'est pas portée :
+l'AppStack de la v3 suit le catalogue du shell (8n) ; un joker s'arme depuis Contrôles.
+
 **Risques.** La table est aussi la source du bloc `hyprland.conf` ; une action composée ne doit pas
 produire une ligne Hyprland invalide.
 
@@ -204,6 +256,8 @@ produire une ligne Hyprland invalide.
 
 **Décidé (2026-12-10).** Q-11 A — deuxième.
 
+**Fait (2026-12-10).** P1–P9 tenus et prouvés par la QA « tranche 8p » ; `DL-012` done. La v2 n'avait pas ces règles : DL-012 est corrigé (v2 ABSENT).
+
 **Objectif.** Rapprocher le centre de la v3 du service du shell : règles par application, actions,
 groupement.
 
@@ -212,6 +266,25 @@ groupement.
 **Critères d'acceptation.** Une règle par application (afficher, silencieux, toast) ; des actions dans
 une notification ; le groupement ; la QA couvre le centre et le toast.
 
+**La référence est le shell, pas la v2** (OBSERVÉ 2026-12-10). La v2 n'a que la liste, « Ne pas
+déranger », « Tout effacer » et la suppression ; sa page dit « Attend : les règles par application »
+(`v2:src/i18n.js:150`). La v3 a déjà tout cela depuis 8h. Le shell : `crates/gnos-notifications`
+(`prefs.rs`, `store.rs`, `model.rs`) et `crates/gnos-ux-gpui/src/notification_centre.rs`.
+
+**Parité à tenir (P1–P9).**
+
+| | Invariant | Source |
+|---|---|---|
+| P1 | Une règle par application : **Afficher** (défaut, et pour une app sans règle), **Silencieuse** (pas de toast, gardée dans le centre), **Coupée** (pas gardée du tout). | `prefs.rs` `AppRule` |
+| P2 | L'urgence (basse, normale, critique) ; une critique passe « Ne pas déranger » si « Les alertes critiques passent » est actif (défaut : actif). Une règle autre qu'Afficher n'a jamais de toast, même critique. | `prefs.rs` `toast_through` |
+| P3 | Des actions dans une notification (clé, libellé ; clé vide ou répétée ignorée). Les invoquer ferme la notification, sauf si elle est résidente. | `model.rs` `pair_actions`, `store.rs` N06 |
+| P4 | Le centre est groupé par application, dans l'ordre de première apparition des plus récentes. Un groupe replié montre ses trois plus récentes ; déplié, toutes avec leurs actions. Un groupe se ferme d'un coup. | `notification_centre.rs` N15, N16 |
+| P5 | Les actions sont aussi sur le toast. | `notification_toasts.rs` |
+| P6 | Ce que 8h a fixé reste : le centre est l'onglet Notifications de la Bar ; un toast est une entité de la forme, tenu sous le pointeur ; « Ne pas déranger », « Afficher les toasts », « Durée d'un toast » ; la suppression d'une notification ; le compte sur la cloche. | 8h |
+| P7 | Déplier un groupe change la forme : c'est une remesure ; le reste (compte, règle) est une peinture. | N12 de 8n |
+| P8 | Le labo ne revendique pas le service : la page dit que le shell reçoit `org.freedesktop.Notifications` et que le labo simule. | risque ci-dessous |
+| P9 | Tout est en français et en anglais ; les cibles et les noms accessibles suivent (`aria-expanded` sur un groupe). | 8b, 8r |
+
 **Risques.** Le shell est le service réel (`org.freedesktop.Notifications`) ; le labo ne doit pas
 revendiquer plus que sa simulation.
 
@@ -219,7 +292,10 @@ revendiquer plus que sa simulation.
 
 ## 8q — Formes de cache, modes de carte
 
-**Décidé (2026-12-10).** Q-11 A — troisième.
+**Décidé (2026-12-10).** Q-11 A — troisième. La forme de la cache : `Q-15`.
+
+**Fait (2026-12-10).** C1–C4 et S1–S8 tenus et prouvés par la QA « tranche 8q » et `tests/stash.test.js` ;
+`DL-013` et `DL-014` done.
 
 **Objectif.** Porter les formes de cache utiles (`pile`, `perApp`) et le mode de carte
 (rejoindre/lancer).
@@ -228,6 +304,33 @@ revendiquer plus que sa simulation.
 
 **Critères d'acceptation.** Les formes sont un réglage, mesurées ; le mode de carte est visible dans
 la fiche et le clic gauche ; la QA couvre les deux.
+
+**Les faits (OBSERVÉ 2026-12-10).** La référence est la v2 : le shell n'a pas de cache. La v2 a cinq
+formes (`pile`, `perApp`, `sleeve`, `spines`, `row` ; `v2:src/ui/02-deck.js:37-60`), `stashCap` 2–8
+(défaut 4) et le mode de carte J1 (`v2:src/ui/06-actions.js:241-258`, la fiche
+`v2:src/ui/03-surfaces.js:240-252`, le gestionnaire de cartes `v2:src/ui/04-panels.js:153`).
+
+**Parité à tenir — les modes de carte (C1–C4, décision J1 de la v2).**
+
+| | Invariant | Source |
+|---|---|---|
+| C1 | Un clic sur une carte suit son mode. **Lancer** : une nouvelle fenêtre. **Rejoindre** (défaut) : la fenêtre de l'app sur cet espace, sinon la plus récente ailleurs, sinon une tirée de la cache (ici), sinon une nouvelle ; sur l'app déjà au focus, sa fenêtre suivante. Maj+clic lance toujours. | `joinOrLaunch` |
+| C2 | Le mode appartient à l'app (la v2 le range par app) : toutes ses cartes le portent, une carte armée à nouveau le reprend. Il est une peinture. Une carte en mode lancer porte une petite marque « + ». | `S.armMode`, `02-deck.js:308` |
+| C3 | La fiche d'une carte armée montre le mode : deux éléments radio (« Un clic rejoint l'instance », « Un clic lance une instance ») ; les choisir garde la fiche ouverte. | `03-surfaces.js:248-249` |
+| C4 | La main ne sait rien de ce qui tourne : pas de liste d'instances dans la fiche ; le mode se lit dans le wm au clic seulement. | J1 |
+
+**Parité à tenir — la cache (S1–S8, `Q-15`).**
+
+| | Invariant | Source |
+|---|---|---|
+| S1 | Deux formes, un réglage dans Réglages › Deck : « Un paquet » (défaut, la v3 d'avant 8q) et « Une pile par app ». Les trois autres formes de la v2 ne sont pas portées (`Q-15`). | `STASH_FORMS` |
+| S2 | Un paquet : une carte, toutes les fenêtres rangées ; sa face est la dernière rangée ; vide, la carte dit que la cache est vide. | v3 7a |
+| S3 | Une pile par app : les apps dans l'ordre de leur premier rangement ; au-delà de « Piles au plus » (2–8, défaut 4), `cap − 1` piles d'app puis « + » qui tient le reste. | `stashItems` |
+| S4 | Un changement de l'ensemble des piles est une topologie (`stash.piles`) ; un compte ou une face, une peinture. Une fiche d'une pile qui part part avec elle. Le pli vole vers sa propre pile. | `Q-15`, N12 |
+| S5 | Chaque pile a sa fiche, qui liste ses fenêtres ; celle de « + », les apps qu'aucune autre pile ne tient. Pas de poche qui s'étale. | `Q-15` |
+| S6 | « Piles au plus » n'agit qu'avec une pile par app : ailleurs il est désactivé, non caché (la page est mesurée une fois). | v3 8b |
+| S7 | Une pile a un nom accessible : « Cache, <app> » ou « Cache, Autres » ; son compte est sa description. | 8r |
+| S8 | Ce que 7a et 8h ont fixé reste : ranger, ressortir, le dépôt d'une carte-fenêtre sur la cache, la mémoire au rechargement. Les piles restent après les cartes-modules. | 7a, 8j |
 
 **Risques.** Les formes de cache touchent le dessin de la poche et la mesure ; commencer par `pile`
 et `perApp`.
@@ -247,8 +350,46 @@ le construire.
 ne duplique pas les réglages existants ; si un inspecteur, il ne capture pas le pointeur et respecte
 les surfaces.
 
+**Décidé (2026-12-10).** `Q-17` : les préréglages de la v2 qui ont encore un sens (Gnosix, Master,
+et Bar en haut, la v3 ayant le côté de la Bar par sortie), plus des instantanés des réglages de la
+v3 ; Tuiles, Éventail et Tarot sont des limites écrites.
+
+**Fait (2026-12-10).** H1–H9 tenus et prouvés par la QA « tranche 8s » et `tests/presets.test.js` ;
+`DL-005` done. En chemin : `checkInvariants` ne réécrit plus les arbres qu'il mesure (la barre
+latérale vérifie deux fois par seconde ; un espace portrait mesuré dans l'aire principale changeait
+de sens de partage) ; le JSON de Labo est posé après la traduction (`tr()` remplace des sous-chaînes).
+
+**Les faits (OBSERVÉ 2026-12-10).** La v2 : un inspecteur à droite de la scène (`v2:template.html:416`)
+avec les vérifications vivantes (`v2:src/ui/09b-checks.js:22`, neuf lignes, rafraîchies toutes les
+500 ms, seulement ouvertes), six préréglages (`v2:src/ui/00-core.js:60`, appliqués par
+`v2:src/ui/10-inspector.js:61` : défauts + valeurs, langue et règles gardées), tous les réglages,
+Réinitialiser, Copier le JSON, l'aide ; les réglages sont gardés (`v2:src/ui/00-core.js:68`). La v3 :
+l'en-tête et le relevé seulement (`v3:template.html:334`) ; `decklab.checks()` existe pour la QA mais
+ne se voit pas ; ses réglages ne sont pas gardés d'une session à l'autre (seuls la langue, les sorties,
+le wm, la table, les modules et la disposition le sont).
+
+**Parité à tenir (H1–H9).**
+
+| | Invariant | Source |
+|---|---|---|
+| H1 | Une barre latérale fine à droite de la scène, hors des sorties : elle ne couvre jamais une sortie ; la scène se met à l'échelle de ce qui reste. | `v2:template.html:416` |
+| H2 | Vérifications : les lignes de `decklab.checks()` (celles que lit la QA), ✓ ou ✗ et la première erreur ; le résumé « n en défaut » ou « tout va bien » ; rafraîchies au plus deux fois par seconde, seulement ouvertes. Une peinture : elles ne touchent pas la scène. | `v2:src/ui/09b-checks.js:76` |
+| H3 | Préréglages (Q-17) : « Gnosix » (les défauts) et « Master » (disposition master, maîtresse au centre) de la v2 ; « Bar toujours là », « Cache par app », « Panneaux au clic » pour la v3. Un préréglage = les défauts + ses valeurs, appliqués d'un coup (une passe). Il garde la langue et les listes de l'utilisateur : règles de fenêtres, règles de notifications, apps masquées, table des raccourcis, sorties. | `v2:src/ui/10-inspector.js:64` |
+| H4 | Le préréglage qui correspond aux réglages courants est marqué (`aria-pressed`) ; sinon aucun. | v3 |
+| H5 | Les réglages sont gardés d'une session à l'autre ; une valeur gardée inconnue ou du mauvais type est jetée. | `v2:src/ui/00-core.js:68` |
+| H6 | Réglages › Labo, une page du labo seul (jamais dans le shell), sous « À propos » (les cinq catégories du shell restent cinq) : elle ne reprend aucun réglage d'une autre page. Elle porte « Mouvement réduit » (suivre le système, ou toujours), Réinitialiser les réglages (langue et listes gardées), Copier les réglages, leur JSON, et l'aide. | `v2:template.html:420` |
+| H7 | « Mouvement réduit : toujours » vaut le réglage du système pour tout le labo (vols, retuilage, macros). | `v2:src/ui/10-inspector.js:110` |
+| H8 | L'aide dit les gestes vrais de la v3 ; les raccourcis renvoient à Contrôles, qui en est la source. | `v2:src/i18n.js:6` |
+| H9 | Tout est en français et en anglais ; la barre latérale se parcourt au clavier ; ses noms accessibles suivent. | 8i, 8r |
+
+**Limites (écrites, non portées).** Préréglages Tuiles, Éventail, Tarot : leurs réglages (forme des
+cartes, éventail) n'existent pas dans la v3. « Bar en haut » ne porte pas les faces sombres des
+cartes (absentes de la v3). « Master » ne porte ni `follow_mouse 2` ni les inactives grisées (absents de la v3). Le modificateur du labo
+(Ctrl+Alt, verrou) et les guides de la v2 ne sont pas portés. Les réglages de la v2 restent dans
+leurs pages (Affichage pour l'écran 2, Langue pour la langue) : Labo ne les duplique pas.
+
 **Risques.** L'inspecteur de la v2 était un outil de mise au point ; le porter tel quel recréerait une
-seconde grammaire. La recommandation est une page Labo.
+seconde grammaire. Les réglages vivent dans leurs pages ; la barre latérale n'en porte aucun.
 
 **Taille : M.**
 
@@ -265,6 +406,33 @@ seconde grammaire. La recommandation est une page Labo.
 - Le total de la QA est stable ou annoncé par section.
 - Les textes « Attend : » sont vrais.
 - Une baseline visuelle/ARIA est décidée, ou la limite est écrite dans `STATUS.md` et `RISKS.md`.
+
+**Fait (2026-12-10).** T1–T6 tenus : `tools/ci.sh` sort en 0, QA 1448/1448 sur les trois graines ;
+`DL-009`, `DL-016`, `DL-017`, `DL-018` done. En chemin : l'horloge à chasse fixe, et mesurée dès
+qu'une sortie s'allume (deux contrôles « paint » dépendaient de la minute).
+
+**Décidé (2026-12-10).** `Q-18` : la baseline est l'arbre ARIA (rôles et noms des surfaces clés),
+comparé exactement à des fichiers versionnés ; les pixels restent une limite écrite.
+
+**Les faits (OBSERVÉ 2026-12-10).** Trois commandes manuelles (build, tests, QA) plus `check_ops.py` ;
+le navigateur se passe en argument de `qa/run.cjs`. Le total de la QA varie d'une unité selon la
+graine (1349/1350/1349 après 8s) : `view.checks()` n'ajoute la ligne « contour régulier côté Bar »
+que si la Bar a un profil, et une Bar cachée entière n'en a pas (`DL-016`, la cause passe de
+HYPOTHÈSE à QUALIFIÉ). Les entrées `WAITS` de Langue et Comportement ne sont jamais affichées.
+
+**Parité et contrat (T1–T6).**
+
+| | Invariant | Source |
+|---|---|---|
+| T1 | `tools/ci.sh` exécute, dans l'ordre, build, tests node, QA sur les graines 2026, 7 et 99, et `check_ops.py` ; un seul code de sortie (0 seulement si tout passe) ; un résumé par étape. Local seulement. | `DL-017` |
+| T2 | Le navigateur et Playwright se passent par `DECKLAB_CHROME` et `DECKLAB_PLAYWRIGHT` (ou les arguments) ; les sorties de la QA vont hors du dépôt (`DECKLAB_QA_OUT`). Le script affiche les versions (node, python, Playwright, Chromium). | `DL-017` |
+| T3 | `decklab.checks()` donne les mêmes lignes à chaque appel ; une ligne sans rien à mesurer est là, sans erreur. Le total de la QA est le même pour les trois graines. | `DL-016` |
+| T4 | Chaque entrée `WAITS` est affichée par sa page et dit ce qui manque encore ; un test node refuse une entrée qu'aucune page n'affiche, et une page en construction sans entrée. | `DL-009` |
+| T5 | Baseline ARIA (`Q-18`) : la QA prend, dans un contexte neuf, l'arbre ARIA de la sortie, de la fiche d'une carte, de l'AppStack, des Réglages et de la barre latérale, et le compare exactement à `qa/aria/*.yml` (l'heure normalisée). Un écart échoue et écrit l'arbre vu à côté des captures ; `QA_ARIA_UPDATE=1` réécrit la baseline, à relire avant de la committer. Une baseline absente échoue. | `DL-018` |
+| T6 | `STATUS.md` et `QA-STRATEGY.md` donnent les totaux observés ; `RISKS.md` écrit la limite des pixels. | `DL-016`, `DL-018` |
+
+**Limites (écrites).** Pas de conteneur : les versions sont affichées et notées dans `DEVOPS.md`, pas
+figées. Pas de comparaison de pixels (`Q-18`).
 
 **Risques.** Le script ne doit pas devenir une CI distante ; il reste local. Le chemin du navigateur
 doit rester paramétrable.

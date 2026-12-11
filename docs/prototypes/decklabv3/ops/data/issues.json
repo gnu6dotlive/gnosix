@@ -111,7 +111,7 @@
     "cause_text": "La v3 a supprimé l'inspecteur avec la réécriture ; son seul habillage est `h1` + `#ro`. La graine crée `main` et `side` ; la QA et la page Affichage supposent deux sorties.",
     "acceptance": "Une seule sortie au démarrage ; la page Affichage permet d'activer la portrait (et « aucune ») ; la QA paramètre le nombre de sorties. L'habillage de simulation est décidé : rien, une page Labo dans les Réglages, ou un inspecteur.",
     "tranche": "8k",
-    "status": "open",
+    "status": "done",
     "github": 49
   },
   {
@@ -136,7 +136,7 @@
     "cause_text": "Interrupteur 34×20 à pastille, segmenté à fond plein et sélection pilule, bouton primaire plein, glissière native `accent-color` : une grammaire proche de Material 3. caelestia ajoute StateLayer, radiusMorph et Material Symbols. gnosix.ds demande Anthracite/Shell White + Orange/Vert/Bleu, Space Grotesk, une seule autorité de courbure, pas de trait de shell indépendant.",
     "acceptance": "Une direction visuelle choisie ; les composants ne tirent que des jetons ; les paires de contraste, les cibles 24/32 px et la cohérence des rayons sont mesurées ; aucune transition CSS.",
     "tranche": "8r",
-    "status": "open",
+    "status": "done",
     "github": 50
   },
   {
@@ -205,7 +205,7 @@
     "cause_text": "Les tranches 8b et 7g ont livré ces fonctions sans mettre à jour les textes d'attente. Ils ne sont plus affichés (les pages ont un corps réel), mais restent une affirmation fausse dans le code.",
     "acceptance": "Chaque entrée de `WAITS` décrit ce qui manque encore ; un contrôle de la QA ou de `check_ops.py` signale une attente qui contredit une capacité ✅.",
     "tranche": "8t",
-    "status": "open",
+    "status": "done",
     "github": 53
   },
   {
@@ -216,19 +216,20 @@
     "found_by": "audit",
     "versions": {
       "v2": "observed",
-      "v3": "absent"
+      "v3": "qualified"
     },
     "reproduction": "Comparer les deux AppStack : la v2 cherche, filtre par catégorie et propose des modes ; la v3 liste les applications absentes avec deux boutons d'armement.",
     "cause": "qualified",
     "refs": [
       "v2:src/ui/04-panels.js:21",
       "v2:src/ui/04-panels.js:23",
-      "v3:src/render/view.js:441"
+      "v3:src/appstack/search.js:118",
+      "v3:src/render/view.js:536"
     ],
     "cause_text": "`renderAppStack` ne dessine qu'une liste plate. Le shell revendique la recherche, les modes et les catégories (STATUS).",
     "acceptance": "Recherche au clavier, catégories et modes dans l'AppStack ; les noms et les cibles suivent ; la QA couvre l'ouverture, la recherche et l'armement depuis un résultat.",
     "tranche": "8n",
-    "status": "open",
+    "status": "done",
     "github": 54
   },
   {
@@ -250,7 +251,7 @@
     "cause_text": "La table de la v3 est une seule source pour les touches, la page et le bloc signé, mais elle ne connaît que des actions simples.",
     "acceptance": "Décider si les macros entrent dans la table (action composée, pas à pas) ou restent hors du labo ; si elles entrent, la signature et les écarts les couvrent.",
     "tranche": "8o",
-    "status": "open",
+    "status": "done",
     "github": 55
   },
   {
@@ -260,19 +261,20 @@
     "type": "manque",
     "found_by": "audit",
     "versions": {
-      "v2": "observed",
-      "v3": "absent"
+      "v2": "absent",
+      "v3": "qualified"
     },
     "reproduction": "Le centre de la v3 n'a que « Ne pas déranger », « Tout effacer » et une liste ; la v2 et le shell ont des règles par application.",
     "cause": "qualified",
     "refs": [
       "v3:src/notify/notify.js:1",
-      "v3:src/render/bar.js:55"
+      "v3:src/render/bar.js:60",
+      "v2:src/i18n.js:150"
     ],
     "cause_text": "`notify.js` gère une liste unique ; les préférences par application et les actions dans une notification ne sont pas modélisées.",
     "acceptance": "Règles par application (afficher, silencieux, toast), actions et groupement ; le shell reste la référence (STATUS : service `org.freedesktop.Notifications`).",
     "tranche": "8p",
-    "status": "open",
+    "status": "done",
     "github": 56
   },
   {
@@ -294,7 +296,7 @@
     "cause_text": "La cache de la v3 est une seule carte empilée avec un compte ; le dessin de la poche existe déjà.",
     "acceptance": "Choisir les formes à porter (au moins `pile` et `perApp`), les exposer dans Réglages › Deck, les mesurer et les couvrir par la QA.",
     "tranche": "8q",
-    "status": "open",
+    "status": "done",
     "github": 57
   },
   {
@@ -316,7 +318,7 @@
     "cause_text": "`act` ouvre toujours ; il ne choisit pas entre rejoindre une fenêtre existante et en créer une.",
     "acceptance": "Un mode par carte (ou une règle par application) décide rejoindre/lancer ; la fiche et le clic gauche le suivent ; la QA couvre les deux.",
     "tranche": "8q",
-    "status": "open",
+    "status": "done",
     "github": 58
   },
   {
@@ -360,7 +362,7 @@
     "cause_text": "`live()` ajoute un contrôle par ligne de `decklab.checks()` ; une ligne de profil de rail peut manquer quand une Bar est entièrement cachée à la fin du fuzz. Le total varie donc d'une unité. Aucun contrôle n'échoue.",
     "acceptance": "Le total est stable (une ligne toujours présente, ou un total annoncé par section) ; `STATUS.md` et `QA-STRATEGY.md` donnent les totaux observés.",
     "tranche": "8t",
-    "status": "open",
+    "status": "done",
     "github": 60
   },
   {
@@ -381,7 +383,7 @@
     "cause_text": "Le chemin du navigateur est codé en dur (avec un argv de secours), la graine est une variable d'environnement, et rien n'exécute build + tests + QA + `check_ops.py` d'un seul tenant.",
     "acceptance": "Un script décrit (et, quand l'opérateur l'autorise, écrit hors de `src/`) exécute build, tests, QA sur trois graines et `check_ops.py`, avec un code de sortie unique ; les dépendances sont figées ou conteneurisées.",
     "tranche": "8t",
-    "status": "open",
+    "status": "done",
     "github": 61
   },
   {
@@ -402,7 +404,7 @@
     "cause_text": "Les contrôles sont géométriques et sémantiques, pas perceptuels ; une régression de rendu ou de nom accessible peut passer.",
     "acceptance": "Décider d'une baseline (pixels ou structure ARIA) et de sa tolérance ; sinon, l'écrire comme limite dans STATUS et RISKS.",
     "tranche": "8t",
-    "status": "open",
+    "status": "done",
     "github": 62
   },
   {

@@ -20,11 +20,11 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | **Redimensionnement au bord** (24–25) | ✅ 8d : le bord (5 px dedans, 6 px dans l'interstice) montre le curseur et déplace la cloison en direct ; une fenêtre flottante bouge le bord saisi ; Échap ou clic droit rendent la disposition ; Alt+Ctrl+flèches au clavier ; réglage « Redimensionner au bord » (page Fenêtres) | QA · redimensionnement |
 | **Déplacement de fenêtre** : aperçu exact, annulation (26, 79–82) | ✅ 7e : Alt+glisser (le Super du labo), reflow direct, Échap/clic droit rendent tout | QA · traversée de fenêtre |
 | **Options et règles** : bloc signé, flottante, épinglée, règle (27–30) | ✅ 8f : la page Fenêtres règle les options du wm depuis une seule table (`wm/hyprconf.js`), édite les règles par application (flottante, taille, épinglée, espace, sans y aller ; ajout et retrait) et montre les lignes de `hyprland.conf` ; options et règles retenues ; la calculatrice s'ouvre flottante en 360×520  ; 8g : le bloc est signé (sha256), les options et les règles d'abord | QA · règles ; QA · raccourcis |
-| **Deck et cache** : plier, poche, sortir, dessiner (31–39, 72, 95–97) | ✅ la pile, les vols, la fiche de cache, la carte pleine taille ; ◐ les formes de cache de la v2 (`perApp`, `sleeve`, `spines`, `row`) n'existent pas | QA · cache ; 7f |
-| **Modes de carte** : rejoindre / lancer (40–41) | ◐ la fiche offre Ouvrir/Nouvelle fenêtre ; pas de mode par carte | `main.js` `act` |
+| **Deck et cache** : plier, poche, sortir, dessiner (31–39, 72, 95–97) | ✅ la pile, les vols, la fiche de cache, la carte pleine taille ; 8q (`Q-15`) : « Un paquet » ou « Une pile par app » (plafonnée, le reste dans « + », une fiche par pile), un réglage de Réglages › Deck ; `sleeve`, `spines`, `row` non portés, par décision | QA · cache ; 7f ; « tranche 8q » ; `tests/stash.test.js` |
+| **Modes de carte** : rejoindre / lancer (40–41) | ✅ 8q : le mode J1 de la v2, par app ; rejoindre (défaut) suit l'ordre de `joinOrLaunch` (ici, ailleurs, la cache, une nouvelle ; la suivante si déjà au focus), lancer, Maj+clic lance ; deux éléments radio dans la fiche, la marque « + » sur la carte | QA · « tranche 8q » |
 | **Fiches** : clic droit, un menu à la fois, Échap, focus (42–48, 75–78, 83–85) | ✅ clic gauche = action de la carte, **clic droit** = fiche (7i), **Maj+F10** au clavier, Échap, focus rendu ; ◐ `closeOnGrab` et « l'AppStack reste ouvert » ne sont pas repris | QA · fiche ; 7i–7j |
 | **J10** : armer ici, désarmer dans la portée, ordre commun (49–55) | ✅ 7g : `hand.arm` / `hand.disarm`, portées commune et locale, ordre commun suivi | QA · AppStack |
-| **AppStack** : recherche, catégories, armement depuis la pile (v2) | ◐ 7g : une pile par sortie, armement partout/ici, désarmement ; pas de recherche ni de catégories | QA · AppStack |
+| **AppStack** : recherche, catégories, armement depuis la pile (v2) | ✅ 8n : tout le catalogue en cartes, recherche floue et modes `@` du shell, rail des quatre couleurs avec comptes, « Fréquentes » puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D, texte et catégorie gardés ; glisser une carte de la main dans l'AppStack la désarme (`Q-14`, réglage activé par défaut) | QA · tranche 8n (N1–N12) |
 | **Cartes-modules du Deck** : AppStack, Réglages, micro (shell DECK-MOD-01) | ✅ 7j : Réglages et Applications dans la rangée, clic pour ouvrir ; ◐ la carte Dictée n'est pas là | QA · clics |
 | **Deux sorties** : sortie portrait, focus au pointeur, J10 par sortie, traversées (56–63, 73–74) | ✅ ; ◐ la page Affichage dessine les sorties mais n'a pas le choix « aucune » (v2 : « off leaves one output ») | QA · deux sorties, 7d–7e |
 | **Bar au survol** : cacher, sortir, réserver (43–46, 64–69) | ✅ | QA · Bar |
@@ -35,7 +35,9 @@ Légende : ✅ couvert · ◐ partiel · ✖ absent · ⇄ divergent (une décis
 | **Rechargement** : disposition conservée (87) | ✅ 7h : `localStorage`, `importLayout` vérifié entier, cache recalculée | QA · mémoire |
 | **Langue** fr/en (98–99) | ✅ 8b : français et anglais, la page Langue bascule et retient le choix ; la QA balaie les 23 pages et les noms accessibles, seul « Français » et × restent | QA · langue |
 | **Contrôles** : table des raccourcis, enregistrement, conflits, bloc signé, adoption et libération, retouche importée (v2 `controls.js`) | ✅ 8g : une table pilote les touches du labo, la page et le bloc ; enregistrer (accord pris refusé, Échap), retirer, ajouter, rétablir ; écarts relus et classés, adopter ou libérer ; retouche montrée, importée ou réécrite, jamais écrasée ; ◐ macros, commandes, recherche et reçus de la v2 absents | QA · raccourcis ; `tests/controls.test.js` |
-| **Toasts et notifications** : armer, désarmer, quitter ; le centre, Ne pas déranger (v2) | ✅ 8h : un toast sort du rail (un bloc de la forme), le centre est l'onglet Notifications avec un module à cloche et compte ; Ne pas déranger, durée, essai ; armer, désarmer, fermer, session simulée, conflit de raccourci notifient ; ◐ pas de règles par application | QA · notifications ; `tests/notify.test.js` |
+| **Macros, jokers, commandes, recherche** (v2 `controls.js`, `06-actions.js` `runMacro`, `04-panels.js`) | ✅ 8o (`Q-16`) : macros dans la table, jouées pas à pas, éditées dans Contrôles ; le joker dans la main (clic, fiche, dépôt sur le bureau) ; commandes et lanceurs éditables, simulés ; la recherche dans la table. Non portés : les reçus, et la rubrique « ★ Jokers » de l'AppStack | QA · « tranche 8o » ; `tests/macros.test.js` |
+| **Inspecteur : vérifications, préréglages, réglages, JSON, aide** (v2 `09b-checks.js`, `10-inspector.js`, `00-core.js` `PRESETS`) | ✅ 8s (`Q-06` C, `Q-17`) : barre latérale (vérifications, six préréglages dont Gnosix, Master, Bar en haut) et Réglages › Labo (mouvement réduit, aide, réinitialiser, copier, JSON) ; réglages gardés. Non portés : Tuiles, Éventail, Tarot, le modificateur et les guides. |
+| **Toasts et notifications** : armer, désarmer, quitter ; le centre, Ne pas déranger (v2) | ✅ 8h : un toast sort du rail (un bloc de la forme), le centre est l'onglet Notifications avec un module à cloche et compte ; Ne pas déranger, durée, essai ; armer, désarmer, fermer, session simulée, conflit de raccourci notifient ; 8p (au-delà de la v2, d'après le shell) : règles par application, critique à travers « Ne pas déranger », actions, centre groupé | QA · notifications ; `tests/notify.test.js` |
 
 ## Ce qui est déjà couvert
 
@@ -46,8 +48,8 @@ forme. La suite v3 les exécute à chaque passage.
 
 ## Trous, par ordre de gêne
 
-1. **Formes de cache, recherche de l'AppStack** : du confort, pas des blocages.
-2. **Macros et commandes de la v2** (jokers, pas à pas, recherche dans la table) : la table de 8g n'en a pas.
+1. **Formes de cache** : du confort, pas un blocage (la recherche de l'AppStack est faite en 8n).
+2. ~~**Macros et commandes de la v2**~~ portées en 8o (`Q-16`).
 
 ## Décisions prises (2026-12-09)
 

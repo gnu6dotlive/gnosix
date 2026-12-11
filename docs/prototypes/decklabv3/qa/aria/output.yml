@@ -1,0 +1,20 @@
+- region "Moniteur principal":
+  - text: Fichiers Terminal Code
+  - img
+  - toolbar "Bar":
+    - button "Session"
+    - button "Espaces de travail"
+    - button "Horloge, HH:MM": HH:MM
+    - button "Wi-Fi gnu6-lab, Bluetooth activé, volume 62 %, secteur"
+    - button "Notifications, 1 notification"
+  - toolbar "Deck":
+    - button "Cache"
+    - button "Fichiers"
+    - button "Terminal"
+    - button "Code"
+    - button "Navigateur"
+    - button "Musique"
+    - button "Discussion"
+    - button "Mode focus, joker"
+    - button "Réglages"
+    - button "Applications"

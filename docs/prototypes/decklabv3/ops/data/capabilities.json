@@ -66,17 +66,22 @@
     "id": "CAP-04",
     "name": "Formes de cache (pile, perApp, sleeve, spines, row)",
     "v2": "yes",
-    "v3": "no",
+    "v3": "partial",
     "shell": "not-claimed",
     "proof": {
-      "tests": [],
-      "qa": [],
+      "tests": [
+        "tests/stash.test.js"
+      ],
+      "qa": [
+        "tranche 8q"
+      ],
       "refs": [
         "v2:src/ui/02-deck.js:44",
-        "v3:src/render/view.js:264"
+        "v3:src/scene/stash.js:17",
+        "v3:src/tx/tx.js:255"
       ]
     },
-    "note": "La v3 n'a que la pile ; le cran de la poche est dessiné, mais les cinq formes de la v2 manquent."
+    "note": "La v3 (8q, `Q-15`) : « Un paquet » ou « Une pile par app » (plafonnée, le reste dans « + »), chaque pile avec sa fiche ; un changement de piles est une topologie. `sleeve`, `spines` et `row` ne sont pas portés, par décision. Le shell n'a pas de cache."
   },
   {
     "id": "CAP-05",
@@ -121,40 +126,49 @@
   },
   {
     "id": "CAP-07",
-    "name": "J10 : armer et désarmer la main",
+    "name": "J10 : armer et désarmer la main ; J1 : rejoindre ou lancer",
     "v2": "yes",
     "v3": "yes",
     "shell": "qualified",
     "proof": {
       "tests": [
-        "tests/tx.test.js"
+        "tests/tx.test.js",
+        "tests/stash.test.js"
       ],
       "qa": [
         "AppStack",
-        "désarmer"
+        "désarmer",
+        "tranche 8q"
       ],
       "refs": [
         "v3:src/render/main.js:918",
+        "v3:src/render/main.js:1538",
         "v3:src/tx/tx.js:1"
       ]
     },
-    "note": "Portées commune et locale, désarmement selon la portée."
+    "note": "Portées commune et locale, désarmement selon la portée. Depuis 8q, le mode de carte de la v2 (J1) : rejoindre par défaut, lancer, Maj+clic lance ; deux éléments radio dans la fiche."
   },
   {
     "id": "CAP-08",
     "name": "AppStack : recherche et catégories",
     "v2": "yes",
-    "v3": "no",
+    "v3": "yes",
     "shell": "qualified",
     "proof": {
-      "tests": [],
-      "qa": [],
+      "tests": [
+        "tests/appstack.test.js"
+      ],
+      "qa": [
+        "tranche 8n",
+        "7g (réécrite en 8n)"
+      ],
       "refs": [
-        "v2:src/ui/04-panels.js:21",
-        "v3:src/render/view.js:441"
+        "v3:src/appstack/search.js:118",
+        "v3:src/render/view.js:536",
+        "v2:src/ui/04-panels.js:21"
       ]
     },
-    "note": "Le shell revendique la recherche, les modes et les catégories ; la v3 ne liste que les absentes."
+    "note": "La v3 (8n) : tout le catalogue en cartes, modes `@` et score du shell, rail des quatre couleurs, Fréquentes puis A–Z, actions de carte, porter vers la main ou le bureau, clavier 2D ; « armée » seule par défaut (Q-13). Désarmer en glissant dans l'AppStack (v2) : Q-14, réglage activé par défaut."
   },
   {
     "id": "CAP-09",
@@ -179,17 +193,26 @@
     "id": "CAP-10",
     "name": "Modules entre Deck et Bar (déplacement, réordonnancement)",
     "v2": "partial",
-    "v3": "no",
+    "v3": "yes",
     "shell": "qualified",
     "proof": {
-      "tests": [],
-      "qa": [],
+      "tests": [
+        "tests/modules.test.js"
+      ],
+      "qa": [
+        "tranche 8j",
+        "place gardée",
+        "nouvelle page",
+        "rétablir la place"
+      ],
       "refs": [
-        "v2:src/ui/07-gesture.js:54",
-        "v3:src/render/main.js:479"
+        "v3:src/tx/tx.js:44",
+        "v3:src/render/main.js:39",
+        "v3:src/render/main.js:739",
+        "v3:src/render/main.js:1132"
       ]
     },
-    "note": "La v2 déplace les jetons avec l'anneau de défausse ; la v3 ne saisit que les cartes d'application."
+    "note": "La v3 (8j) : deux types, `module.convert`, sans anneau ; la place est gardée par sortie et se rétablit dans Réglages › Deck. Avant : la v2 déplace les jetons avec l'anneau de défausse ; la v3 ne saisissait que les cartes d'application."
   },
   {
     "id": "CAP-11",
@@ -341,41 +364,47 @@
   },
   {
     "id": "CAP-19",
-    "name": "Table des raccourcis et bloc signé",
+    "name": "Table des raccourcis et bloc signé ; macros, jokers, commandes",
     "v2": "yes",
-    "v3": "partial",
+    "v3": "yes",
     "shell": "not-claimed",
     "proof": {
       "tests": [
-        "tests/controls.test.js"
+        "tests/controls.test.js",
+        "tests/macros.test.js"
       ],
       "qa": [
-        "raccourcis"
+        "raccourcis",
+        "tranche 8o"
       ],
       "refs": [
-        "v3:src/controls/controls.js:1"
+        "v3:src/controls/controls.js:1",
+        "v3:src/render/main.js:1726"
       ]
     },
-    "note": "55 actions sur 76 agissent dans le labo ; macros et commandes de la v2 absentes (DL-011)."
+    "note": "La v3 (8o, `Q-16`) : la table de la v2 avec ses macros (pas à pas, jokers dans la main) et ses commandes, éditées dans Réglages › Contrôles, et sa recherche ; les lanceurs, commandes et macros agissent dans le labo, les autres actions sont écrites pour Hyprland. Les reçus de la v2 ne sont pas portés."
   },
   {
     "id": "CAP-20",
-    "name": "Notifications : centre, toast, Ne pas déranger",
-    "v2": "yes",
-    "v3": "partial",
+    "name": "Notifications : centre, toast, Ne pas déranger, règles par application",
+    "v2": "partial",
+    "v3": "yes",
     "shell": "proven",
     "proof": {
       "tests": [
-        "tests/notify.test.js"
+        "tests/notify.test.js",
+        "tests/notify-rules.test.js"
       ],
       "qa": [
-        "notifications"
+        "notifications",
+        "tranche 8p"
       ],
       "refs": [
-        "v3:src/notify/notify.js:1"
+        "v3:src/notify/notify.js:1",
+        "v3:src/render/bar.js:60"
       ]
     },
-    "note": "Le shell est le service de notification de la session ; la v3 en simule le centre ; règles par application absentes (DL-012)."
+    "note": "Le shell est le service de notification de la session ; la v3 en simule le centre (8h) et, depuis 8p, les règles du shell : une par application (Afficher, Silencieuse, Coupée), la critique qui passe « Ne pas déranger », les actions (sur le toast et dans le centre ; une résidente reste), le centre groupé par application (trois en aperçu, dépliable, fermable). La v2 n'a ni règles, ni actions, ni groupes."
   },
   {
     "id": "CAP-21",
@@ -475,18 +504,23 @@
     "id": "CAP-26",
     "name": "Habillage de simulation (inspecteur, préréglages)",
     "v2": "yes",
-    "v3": "no",
+    "v3": "yes",
     "shell": "n/a",
     "proof": {
-      "tests": [],
-      "qa": [],
+      "tests": [
+        "tests/presets.test.js"
+      ],
+      "qa": [
+        "tranche 8s"
+      ],
       "refs": [
         "v2:template.html:412",
         "v2:src/ui/10-inspector.js:61",
-        "v3:template.html:234"
+        "v3:template.html:364",
+        "v3:src/lab/presets.js:12"
       ]
     },
-    "note": "La v2 a une barre latérale et six préréglages ; la v3 n'a que l'en-tête et le relevé (DL-005)."
+    "note": "8s (Q-06 C, Q-17) : barre latérale (vérifications, six préréglages) et Réglages › Labo ; Tuiles, Éventail, Tarot non portés (DL-005)."
   },
   {
     "id": "CAP-27",

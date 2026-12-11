@@ -236,3 +236,13 @@ test('toggleGroup skips ids already taken', () => {
   W.focusWindow(wm, b); W.toggleGroup(wm, b);
   assert.notEqual(wm.windows[b].group, wm.windows[a].group);
 });
+
+test('8s: checking the invariants reads the trees and never rewrites them (a portrait workspace checked in a landscape area)', () => {
+  const wm = W.createWM();
+  const PORTRAIT = { x: 0, y: 0, w: 1080, h: 1920 };
+  for (const app of ['a', 'b', 'c']) W.openWindow(wm, app, { ws: 2 });
+  W.layoutWorkspace(wm, 2, PORTRAIT);
+  const before = JSON.stringify(W.exportLayout(wm));
+  assert.deepEqual(W.checkInvariants(wm, AREA), []);
+  assert.equal(JSON.stringify(W.exportLayout(wm)), before);
+});

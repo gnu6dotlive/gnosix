@@ -105,8 +105,11 @@ export function defaultRegistry() {
       'launch.terminal': { kind: 'launch', app: 'terminal', cmd: 'kitty', group: 'apps' },
       'launch.files': { kind: 'launch', app: 'files', cmd: 'skwir', group: 'apps' },
       'launch.browser': { kind: 'launch', app: 'browser', cmd: 'firefox', group: 'apps' },
-      'cmd.screenshot': { kind: 'command', cmd: 'grim -g "$(slurp)" ~/Images/capture.png', group: 'commands' },
-      'cmd.colorpick': { kind: 'command', cmd: 'hyprpicker -a', group: 'commands' },
+      'cmd.screenshot': { kind: 'command', cmd: 'grim -g "$(slurp)" ~/Images/capture.png', group: 'commands', name: 'Capture de zone' },
+      'cmd.colorpick': { kind: 'command', cmd: 'hyprpicker -a', group: 'commands', name: 'Pipette' },
+      // the v2's macros (8o, Q-16): a composed action, played step by step
+      'macro.focus-mode': { kind: 'macro', group: 'macros', name: 'Mode focus', icon: 'target', steps: ['wm.ws.3', 'launch.terminal', 'launch.browser', 'notifications.dnd'] },
+      'macro.morning': { kind: 'macro', group: 'macros', name: 'Matin', icon: 'sun', steps: ['wm.ws.1', 'launch.browser', 'launch.files'] },
     },
     binds: [
       ['SUPER', 'Space', 'appstack.toggle'], ['SUPER', 'comma', 'settings.open'], ['SUPER', 'Escape', 'session.open'],
@@ -128,6 +131,7 @@ export function defaultRegistry() {
       ['SUPER', 'Tab', 'wm.stash'], ['SUPER SHIFT', 'Tab', 'deck.drawLast'],
       ['SUPER', 'Return', 'launch.terminal'], ['SUPER', 'E', 'launch.files'], ['SUPER', 'B', 'launch.browser'],
       ['SUPER SHIFT', 'P', 'cmd.screenshot'], ['SUPER SHIFT', 'C', 'cmd.colorpick'],
+      ['SUPER', 'F1', 'macro.focus-mode'],
     ].map(([m, key, action]) => ({ mods: m.split(' '), key, action, origin: 'owned' })),
   };
 }
@@ -135,7 +139,7 @@ export function defaultRegistry() {
 // The table's groups, in order, and every action's French label (the lab
 // translates it through tr(); a pattern keeps the label of a family whole).
 export const GROUPS = [['shell', 'Shell'], ['windows', 'Fenêtres'], ['focus', 'Focus et déplacement'], ['workspaces', 'Espaces de travail'],
-  ['groups', 'Groupes'], ['layout', 'Disposition Master'], ['deck', 'Deck'], ['apps', 'Applications'], ['commands', 'Commandes'], ['adopted', 'Adoptés de hyprland.conf']];
+  ['groups', 'Groupes'], ['layout', 'Disposition Master'], ['deck', 'Deck'], ['apps', 'Applications'], ['commands', 'Commandes'], ['macros', 'Macros'], ['adopted', 'Adoptés de hyprland.conf']];
 const LABELS = {
   'appstack.toggle': 'Ouvrir l’AppStack', 'settings.open': 'Ouvrir les Réglages', 'session.open': 'Menu de session',
   'notifications.toggle': 'Notifications', 'notifications.dnd': 'Ne pas déranger', 'dictation.toggle': 'Dictée',
@@ -157,6 +161,8 @@ export function actionLabel(reg, id, appName = a => a) {
   const a = reg.actions[id];
   if (!a) return id;
   if (a.kind === 'adopted') return `${a.dispatcher} ${a.arg}`.trim();
+  // a command or a macro is named by its user (the defaults are French, translated)
+  if ((a.kind === 'command' || a.kind === 'macro') && a.name) return a.kind === 'macro' ? `★ ${a.name}` : a.name;
   if (LABELS[id]) return LABELS[id];
   let m;
   if ((m = id.match(/^wm\.ws\.(\d+)$/))) return `Aller à l’espace ${m[1]}`;
@@ -185,6 +191,16 @@ export function registryErrors(reg) {
     if (seen.has(k)) e.push(`${chordLabel(b.mods, b.key)}: two binds`);
     seen.add(k);
   }
+  // a macro's steps are known actions, never a macro (its line stays one exec, 8o O2)
+  for (const [id, a] of Object.entries(reg.actions)) {
+    if (a?.kind === 'command' && typeof a.cmd !== 'string') e.push(`${id}: a command without its line`);
+    if (a?.kind !== 'macro') continue;
+    if (typeof a.name !== 'string' || !Array.isArray(a.steps)) { e.push(`${id}: a malformed macro`); continue; }
+    for (const st of a.steps) {
+      if (!reg.actions[st]) e.push(`${id}: unknown step ${st}`);
+      else if (reg.actions[st].kind === 'macro') e.push(`${id}: a macro in a macro (${st})`);
+    }
+  }
   return e;
 }
 export const bindFor = (reg, mods, key) => reg.binds.find(b => chordKey(b.mods, b.key) === chordKey(mods, key));
@@ -196,9 +212,11 @@ export function bindLine(reg, b) {
   if (b.origin === 'adopted' && b.raw) return `bind = ${mods}, ${b.key}, ${b.raw.dispatcher}, ${b.raw.arg}`.trimEnd();
   if (!a) return `# unknown action ${b.action}`;
   if (a.kind === 'dispatch') return `bind = ${mods}, ${b.key}, ${a.dispatcher}${a.arg ? ', ' + a.arg : ','}`;
-  const fallback = a.kind === 'launch' || a.kind === 'command' ? ` || ${a.cmd}` : '';
+  const fallback = a.kind === 'launch' || a.kind === 'command' ? ` || ${oneLine(a.cmd)}` : '';
   return `bind = ${mods}, ${b.key}, exec, gnosix-ctl action ${b.action}${fallback}`;
 }
+// a command is one line of hyprland.conf: a newline would break the block
+export const oneLine = cmd => String(cmd ?? '').replace(/[\r\n]+/g, ' ').trim();
 // what `hyprctl binds -j` reports for it
 export function liveBind(reg, b) {
   const m = bindLine(reg, b).match(/^bind = [^,]*, [^,]+, ([^,]+),?\s?(.*)$/);

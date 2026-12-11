@@ -130,6 +130,10 @@ export function accessibleName(e) {
     return tr(`${e.label}, ${n ? `${n} ${n > 1 ? 'notifications' : 'notification'}` : 'aucune'}${e.state?.dnd ? ', ne pas déranger' : ''}`);
   }
   if (mod && e.module === 'clock' && e.title) return tr(`${e.label}, ${e.title}`);
+  // a joker says it is one (8o)
+  if (e.kind === 'card' && e.macro) return tr(`${e.label}, joker`);
+  // a pile of the cache names its app, or « Autres » (8q)
+  if (e.kind === 'stash' && e.title) return tr(`${e.label}, ${e.title}`);
   return tr(e.label || e.title || e.id);
 }
 export function accessibleDescription(e) {

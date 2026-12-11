@@ -517,13 +517,84 @@ Décision de l'opérateur : `Q-07` B (deux types et une transaction de conversio
   - Réglages et Applications dans la Bar ouvrent leur panneau et leur AppStack.
   - Un module de Bar dans le Deck (l'horloge, l'état…) prend une face Tabler (`MODULE_FACES`). Son clic ouvre l'enveloppe sur son module, tenue, et y revient (`returnTo` = la carte).
   - Le survol de la Bar n'ouvre l'enveloppe que pour les modules qui en ont une.
-- **Non persistant.** Comme l'ordre de la main, la place des modules n'est pas gardée d'une session à l'autre ; elle le sera avec la configuration du shell (DECK-MOD-01).
+- **Une place durable** (complément décidé par l'opérateur le 2026-12-10). Chaque déplacement enregistre la place des modules de chaque sortie dans `decklabv3.modules` (`moduleLayout` : la Bar et le Deck, chacun dans son ordre). Au démarrage, et quand la sortie portrait revient, `restoreModules` traduit cet enregistrement en transactions `module.place` / `module.convert` posées sur la graine. Un nom inconnu ou répété est ignoré ; un module non nommé reste où la graine le pose, après les autres. Un enregistrement illisible est ignoré. Réglages › Deck › « Rétablir la place d'origine » remet chaque module où la graine le pose et efface l'enregistrement. L'ordre de la main, lui, n'est toujours pas gardé.
 - **QA.** La section « tranche 8j » couvre :
   - réordonner dans le Deck, sans ouvrir les Réglages ;
   - Réglages vers la Bar et retour ;
   - l'horloge vers le Deck, puis son enveloppe ;
   - Échap pendant le port ;
   - un lâcher sur le bureau ;
-  - la remise en ordre.
+  - la place gardée, relue par une nouvelle page du labo ;
+  - « Rétablir la place d'origine ».
 
-  Les contrôles vivants restent verts à chaque étape. `tests/modules.test.js` couvre la graine, `place`, `convert` dans les deux sens (état et ancre suivent) et les refus.
+  Les contrôles vivants restent verts à chaque étape. `tests/modules.test.js` couvre la graine, `place`, `convert` dans les deux sens (état et ancre suivent), les refus, et l'aller-retour `moduleLayout` → `restoreModules` avec ses noms inconnus, répétés ou absents.
+
+## Tranche 8n : l'AppStack de la v2 et du shell
+
+Demande de l'opérateur : ne régresser ni sur la v2 ni sur les décisions du shell. La parité est écrite d'abord (`ops/ROADMAP.md`, invariants N1–N12), puis codée. Ferme `DL-010` (#54). Décision `Q-13` : « armée » seule par défaut, « ouverte » derrière un réglage.
+
+- **Un module pur, porté du shell.** `src/appstack/search.js` reprend la grammaire `@x ` et le score flou de `product_application_search.rs`, l'intention du champ et la proposition des modes de `stack_modes.rs` (les modes sont cachés et proposés sur `@`), les sections de `stack_content.rs` (une rangée « Fréquentes », puis A–Z sous des en-têtes de lettres groupées ; en recherche, ni en-tête ni colonne vide). Un mode inconnu ne cherche rien. Les catégories sont les quatre couleurs de la v2 (♦ Internet, ♠ Développement, ♥ Multimédia, ♣ Système).
+- **Tout le catalogue, en cartes.** L'AppStack ne liste plus les seules absentes : chaque application est une carte (face ivoire, pastille à la couleur de l'app). Une app armée porte la marque « armée » ; « ouverte » s'ajoute par réglage (`asShowOpen`). Le Deck ne montre jamais ce qui tourne.
+- **L'état est une peinture.** Le texte, la catégorie et la carte dont les actions s'ouvrent vivent dans `state` de l'entité (`PAINT_FIELDS`). Une frappe redessine le rail et la grille, jamais le champ (focus et curseur restent). La vue compare une signature de forme : la mesure (une transaction topologie) n'a lieu que si la grille change de forme. La QA vérifie qu'une frappe qui garde la forme n'émet aucune transaction de topologie (N12).
+- **Les gestes de la v2.** Le clic lance et ferme (`asCloseOnLaunch`). Entrée lance le premier résultat. Clic droit ou Maj+F10 ouvrent les actions de la carte (nouvelle fenêtre, armer partout/ici, désarmer). Une carte tenue reste dans l'AppStack ouvert ; sortie, elle le ferme. Lâchée dans la main, elle s'arme à cet endroit (`hand.arm` puis `hand.place`) ; sur le bureau, elle se lance en vol `appstack.card → desktop.window` ; lâchée dedans, rien.
+- **Le clavier.** Le champ est le foyer : Ctrl+Espace et le clic sur le module y mettent le clavier. Tab fait une boucle fermée champ → propositions → rail → grille → actions → fermer. Dans la grille, les flèches vont en deux dimensions ; à gauche du bord, le rail ; au-dessus, le champ. Dans le rail, une flèche sélectionne. Une lettre tapée ailleurs va dans le champ. Échap retire d'abord le jeton `@`, puis ferme les actions, puis ferme l'AppStack et rend le clavier au module. Le texte et la catégorie reviennent à la réouverture (par sortie). `fieldHold` : un champ rempli garde le clavier contre le curseur.
+- **Réglages.** Système › Applications : fermer après un lancement, marquer les ouvertes, montrer ou cacher chaque application (N11). Shell › Comportement : « Un champ rempli garde le clavier ».
+- **L'écart trouvé, tranché (`Q-14`).** En v2, glisser une carte de la main *dans* l'AppStack la désarmait ; en v3, l'appui hors d'une surface le fermait (`Q-02` A) avant que le geste commence. Décision de l'opérateur : un réglage, activé par défaut. Un appui sur une carte de la main laisse l'AppStack de sa sortie ouvert (seul filtre posé sur `lightDismiss`), et l'AppStack ouvert est une cible du port (`targetAt`) qui désarme.
+
+## Tranche 8p : les notifications du shell
+
+Ferme `DL-012` (#56). La référence est le shell, pas la v2 : la v2 dit elle-même « Attend : les règles par application » (`v2:src/i18n.js:150`) ; `DL-012` portait « v2 OBSERVÉ » à tort, c'est corrigé. La parité est écrite d'abord (`ROADMAP.md`, P1–P9), et rien de ce que 8h a fixé ne change.
+
+- **Le moteur, pur.** `notify.js` reprend `gnos-notifications` : `ruleOf` et `admit` (Afficher, Silencieuse, Coupée ; une app sans règle, ou une notice du labo, est affichée), `toastable` (le `toast_through` du shell, plus le « Afficher les toasts » du labo), `pairActions` (clé vide ou répétée ignorée), `invokeAction` (ferme sauf résidente, N06), `groupNotices` et `dismissGroup` (N15). `tests/notify-rules.test.js` reprend les cas du test du shell.
+- **À l'arrivée.** `notify()` demande d'abord la règle : une application coupée ne garde rien, une silencieuse ne fait pas de toast. Changer « Ne pas déranger », une règle ou « Les alertes critiques passent » retire les toasts qui ne peuvent plus se montrer, et seulement eux ; le contrôle vivant vérifie qu'aucun toast ne survit à sa règle.
+- **Le centre groupé.** Un groupe par application, dans l'ordre de leur plus récente ; replié, trois en aperçu sans actions ; déplié, toutes avec leurs actions ; une corbeille ferme le groupe. Déplier est un état de l'enveloppe : redessinée d'abord, puis mesurée (sinon le contenu est coupé, ce que le contrôle vivant a montré à l'essai).
+- **Les actions.** Sur le toast et dans le centre. Dans le labo, « Ouvrir » amène l'application (sa fenêtre, ou une nouvelle) ; les autres clés n'ont pas d'effet simulé. La page Notifications le dit : le shell reçoit `org.freedesktop.Notifications`, le labo simule.
+- **Réglages › Notifications.** « Les alertes critiques passent » (actif seulement sous « Ne pas déranger »), un essai d'alerte critique, et une règle par application en groupe radio.
+
+## Tranche 8o : les macros, les jokers et les commandes de la v2
+
+Ferme `DL-011` (#55). La référence est la v2 ; la décision est `Q-16` (comme la v2, joker compris). La parité est dans `ROADMAP.md` (O1–O10).
+
+- **La table.** Une macro est une action (`kind: 'macro'`, nom, icône, étapes). `registryErrors` refuse une étape inconnue et une macro dans une macro ; sa ligne Hyprland reste un seul `exec, gnosix-ctl action macro.<id>` sans repli. Une commande garde son repli `||`, ramené à une seule ligne (`oneLine`) : un retour à la ligne ne peut pas casser le bloc.
+- **Jouer.** `runAction` est la porte unique : un lanceur ouvre son app, une commande ouvre l'app d'un programme connu ou se montre (« $ … »), une macro joue ses étapes à 160 ms d'écart (aucun avec le mouvement réduit), et une étape que le labo ne simule pas est dite. Les raccourcis des lanceurs, commandes et macros agissent donc dans le labo ; les trois lanceurs codés en dur ont disparu.
+- **Le joker.** Une carte de la main dont la clé est `joker:<macro>` : J10 vaut pour lui sans règle de plus (une seule main commune, l'ordre, la portée). Un clic le joue ; sa fiche dit « Jouer le joker », « Modifier la macro… », « Désarmer » ; déposé sur le bureau, sa première fenêtre s'ouvre là et l'étape d'espace est sautée. Il n'a pas de mode rejoindre/lancer.
+- **Contrôles.** Les macros (nom, étapes, jouer, joker, supprimer, nouvelle), les commandes (nom, ligne, exécuter, supprimer, nouvelle), la commande de repli des lanceurs, et la recherche dans la table. Chaque modification fait une révision et réécrit le bloc quand ses lignes changent ; renommer une macro renomme ses jokers (une peinture).
+- **Un défaut trouvé en chemin.** L'enveloppe était mesurée à `max-content`, puis posée plus étroite : une ligne de commande longue perdait sa dernière ligne dans le centre des notifications. La hauteur est maintenant mesurée une seconde fois, à la largeur qui sera la sienne.
+- **Non porté.** Les reçus de la v2 (absents de la v3 depuis 8g) et la rubrique « ★ Jokers » de l'AppStack (la v3 suit le catalogue du shell ; un joker s'arme dans Contrôles).
+
+## Tranche 8t : l'outillage
+
+Ferme `DL-009` (#53), `DL-016` (#60), `DL-017` (#61) et `DL-018` (#62). La décision est `Q-18` (la baseline est l'arbre ARIA). Le contrat est dans `ROADMAP.md` (T1–T6).
+
+- **Une commande.** `tools/ci.sh` enchaîne build, tests node, QA sur les trois graines et `check_ops.py`, joue toutes les étapes même après un échec (le résumé dit tout ce qui casse) et sort en 0 seulement si tout passe. Les chemins du navigateur et de Playwright, et le dossier des sorties, sont des variables ; les versions sont affichées. Pas de conteneur : c'est une limite écrite.
+- **Un total stable.** `view.checks()` sautait la ligne « contour régulier côté Bar » quand la Bar n'avait pas de profil : le total dépendait de la graine. Les lignes sont désormais fixes. Le même passage a montré deux contrôles « paint » qui échouaient quand la minute tournait : les chiffres de Space Grotesk n'ont pas tous la même largeur, la taille de l'horloge changeait, et une taille mesurée est une topologie. L'horloge a des chiffres à chasse fixe ; sa largeur, et donc la forme de la Bar, ne bougent plus à la minute. Et une sortie allumée mesurait son horloge au tic suivant, jusqu'à une seconde plus tard, en pleine interaction : elle la mesure désormais avec la sortie, comme au chargement.
+- **Les attentes vraies.** Deux entrées `WAITS` (Langue, Comportement) n'étaient jamais affichées ; elles le sont, et un test node lie chaque entrée à sa page. Le repli « Contrôles sans table », jamais atteint dans le labo, cachait en test une page sans contrôle reconnu (« Attend : undefined ») ; il est retiré et le test reconnaît les contrôles de la table.
+- **La baseline ARIA.** Un labo neuf, dans son propre contexte : l'arbre de rôles et de noms de cinq surfaces, comparé ligne à ligne à `qa/aria/*.yml`. La baseline a été relue avant d'entrer dans le dépôt. Elle a montré que le nom d'un préréglage collait son nom et son indice (« Gnosix les défauts ») : le nom est maintenant « Gnosix », l'indice sa description (la baseline suit). Les pages du labo gardent « labo » dans leur nom (« Fenêtres labo ») : le badge porte une information réelle.
+
+## Tranche 8s : l'habillage du labo
+
+Ferme `DL-005` (#49), avec 8k pour la sortie unique. La référence est l'inspecteur de la v2 ; les décisions sont `Q-06` C (une barre latérale fine et une page Labo) et `Q-17` (les préréglages). La parité est dans `ROADMAP.md` (H1–H9).
+
+- **La barre latérale.** Une colonne à droite de la scène, hors des sorties : la scène se met à l'échelle de ce qui reste. Les vérifications sont les lignes de `decklab.checks()`, les mêmes que lit la QA ; elles sont une peinture, deux fois par seconde et seulement ouvertes. Les préréglages sont l'état par défaut plus leurs valeurs, appliqués en une passe ; celui en vigueur est marqué. Aucun réglage n'y vit : ils restent dans leurs pages.
+- **Réglages › Labo.** Sous À propos : les cinq catégories restent celles du shell, et la page prend la voix Instrument des pages du labo. Elle porte le seul réglage du labo seul (le mouvement réduit), l'aide, Réinitialiser, Copier et le JSON.
+- **La mémoire.** Les réglages et le côté de la Bar de chaque sortie sont gardés (`decklabv3.prefs`), comme dans la v2 ; une valeur inconnue ou d'un autre type est jetée. La langue, les sorties, le wm, la table et la disposition gardaient déjà leur clé.
+- **Deux défauts trouvés en chemin.** `checkInvariants` disposait chaque espace dans l'aire qu'on lui donnait, et réécrivait au passage le sens des partages : un espace portrait vérifié dans l'aire principale changeait de sens. C'était invisible tant qu'on vérifiait rarement ; la barre latérale vérifie deux fois par seconde. La vérification remet désormais l'arbre tel quel (test `tests/wm.test.js`). Et `tr()` traduit par sous-chaînes : le JSON de la page Labo perdait `resizeOnBorder` (« Bord » → « Border »). Il est posé après la traduction.
+- **Non porté.** Les préréglages Tuiles, Éventail et Tarot, les faces sombres de « Bar en haut », `follow_mouse 2` et les inactives grisées de « Master », le modificateur du labo et les guides de la v2.
+
+## Tranche 8q : les formes de cache et les modes de carte
+
+Ferme `DL-013` (#57) et `DL-014` (#58). La référence est la v2 (le shell n'a pas de cache). La parité est dans `ROADMAP.md` (C1–C4, S1–S8) ; la forme de la cache est la décision `Q-15` de l'opérateur.
+
+- **Le mode de carte (J1).** Porté tel quel : rejoindre par défaut, lancer, Maj+clic lance ; l'ordre de `joinOrLaunch` (la fenêtre ici, la plus récente ailleurs, une de la cache tirée ici, une nouvelle ; la suivante si l'app a déjà le focus). Le mode appartient à l'app, comme dans la v2 : toutes ses cartes le portent (une peinture), une carte armée à nouveau le reprend (`hand.arm`). La fiche d'une carte armée le montre en deux éléments `menuitemradio` qui la gardent ouverte ; une carte en mode lancer porte une petite marque « + ». La main ne sait rien de ce qui tourne : le wm n'est lu qu'au clic.
+- **La cache en piles.** `stashPiles` (pur) reprend `stashItems` de la v2 pour `pile` et `perApp`. Chaque pile est une entité `stash` du Deck (`stash.main` pour le paquet, `stash.main.<app>` et `stash.main.more` sinon). Un changement de l'ensemble des piles est une seule transaction topologique, `stash.piles`, qui garde les piles après les cartes-modules et emporte la fiche d'une pile partie ; un compte ou une face reste une peinture. Le pli vole vers la pile de son app, le tirage part de sa pile.
+- **Ce qui ne change pas.** Le paquet reste le défaut et garde l'id `stash.main` : 7a, 7f, 7h et le fuzz passent sans retouche. Trois contrôles anciens sont ajustés parce que le comportement a changé à dessein : la fiche a des éléments radio, sa version anglaise a deux éléments de plus, et le clic gauche « ouvre son app » est éprouvé sur une app sans fenêtre (en mode rejoindre, une fenêtre existante est rejointe).
+- **Un contrôle vivant de plus.** « cache : ses piles suivent sa forme » compare les cartes de la cache aux piles calculées (ordre, comptes, faces).
+
+## Tranche 8r : les contrôles sont une forme de la matière
+
+Décision Q-08 A + C local : « Matière et congé » pour les Réglages ; « Instrument » pour Fenêtres, Mouvements et Contrôles ; palette Anthracite + Orange Signal. Les rayons retenus sont 6/6/20 px pour carte, contrôle et surface.
+
+- **Une seule source visuelle.** `tokens.js` fournit les couleurs (y compris les états sémantiques et les couleurs d'icône), les rayons, les polices et les arêtes de matière. L'UI ne garde plus de couleur ou de rayon CSS fixe hors de ce fichier. La palette gnosix.ds est traduite dans le contraste sombre du labo : Space Grotesk pour le texte, IBM Plex Mono dans les trois pages Instrument.
+- **Les contrôles en creux et en relief.** Le segmenté est une découpe marquée par une gorge ; l'interrupteur porte une encoche rectangulaire ; le bouton primaire forme une bosse éclairée ; les puces ont un rayon de grain. Le focus épaissit la lumière intérieure, sans contour ajouté. Le survol relève le bord, la pression creuse, la sélection garde sa marque, et le désactivé baisse son intensité. Les tailles mesurées restent au moins 32 px pour les contrôles principaux.
+- **La mesure.** 25 paires de contraste passent ; les 23 pages gardent la taille négociée et les contrôles principaux gardent leur cible 32 px ; aucune transition CSS n'est introduite. Space Grotesk et IBM Plex Mono se résolvent dans Chromium. 149 tests Node, QA 920/920 (2026), 919/919 (7), 920/920 (99), `check_ops` vert.
+- **Revue visuelle acceptée (2026-12-10).** L'opérateur a validé les captures QA du paysage et de la sortie portrait : `85-controls.png` montre les raccourcis en voix Instrument ; `84-rule-calc.png` montre la surface Fenêtres, ses interruptions et ses faders. `DL-006` passe à done dans les registres locaux.

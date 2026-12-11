@@ -1,9 +1,12 @@
 // decklabv3 — asserting QA in a headless browser. Exit code 1 on any failure.
 //   node qa/run.cjs <out-dir> [playwright-core path] [chromium path]
+//   (or DECKLAB_PLAYWRIGHT, DECKLAB_CHROME; QA_FUZZ_SEED picks the fuzz;
+//   QA_ARIA_UPDATE=1 rewrites the ARIA baseline in qa/aria/, to be read
+//   before it is committed)
 const path = require('path');
 const fs = require('fs');
-const PW = process.argv[3] || '/usr/lib/node_modules/@playwright/cli/node_modules/playwright-core';
-const CHROME = process.argv[4] || process.env.HOME + '/.cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-linux64/chrome-headless-shell';
+const PW = process.argv[3] || process.env.DECKLAB_PLAYWRIGHT || '/usr/lib/node_modules/@playwright/cli/node_modules/playwright-core';
+const CHROME = process.argv[4] || process.env.DECKLAB_CHROME || process.env.HOME + '/.cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-linux64/chrome-headless-shell';
 const OUT = process.argv[2] || 'qa-out';
 const PAGE = 'file://' + path.resolve(__dirname, '../../decklabv3.html');
 const { chromium } = require(PW);
@@ -29,6 +32,37 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   const live = async label => {
     for (const row of await ev(() => decklab.checks())) check(`${label}: ${row.name}`, !row.errors.length, row.errors.slice(0, 2).join('; '));
   };
+
+  // ---- 8t T5 (Q-18): the ARIA baseline. A fresh lab, in its own context
+  // (no seed, no stored state), and the tree of roles and names of its key
+  // surfaces, compared exactly with qa/aria/*.yml; the time is normalised ----
+  {
+    const ARIA = path.resolve(__dirname, 'aria'), update = process.env.QA_ARIA_UPDATE === '1';
+    const ctxA = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    const pa = await ctxA.newPage();
+    await pa.goto(PAGE); await pa.waitForTimeout(800);
+    const norm = t => t.replace(/\b\d{1,2}:\d{2}\b/g, 'HH:MM');
+    const base = async (name, sel) => {
+      const seen = norm(await pa.locator(sel).first().ariaSnapshot()) + '\n', file = path.join(ARIA, `${name}.yml`);
+      if (update) { fs.mkdirSync(ARIA, { recursive: true }); fs.writeFileSync(file, seen); }
+      const want = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+      if (want !== seen) fs.writeFileSync(path.join(OUT, `aria-${name}.yml`), seen);
+      const a = (want || '').split('\n'), b = seen.split('\n'), i = a.findIndex((l, k) => l !== b[k]);
+      check(`8t T5: the ARIA tree of ${name} is the baseline's`, want === seen, want === null ? `no baseline ${name}.yml` : `line ${i + 1}: « ${a[i] ?? ''} » became « ${b[i] ?? ''} »`);
+    };
+    await base('output', '[data-out=main]');
+    await pa.evaluate(() => decklab.openSheet('card.main.1')); await pa.waitForTimeout(300);
+    await base('sheet', '[data-entity="sheet.card.main.1"]');
+    await pa.keyboard.press('Escape'); await pa.waitForTimeout(200);
+    await pa.evaluate(() => decklab.toggleAppStack('main')); await pa.waitForTimeout(400);
+    await base('appstack', '[data-out=main] .appstack');
+    await pa.keyboard.press('Escape'); await pa.waitForTimeout(200);
+    await pa.evaluate(() => decklab.openSettings('card.main.module.settings')); await pa.waitForTimeout(400);
+    await base('settings', '[data-entity="panel.main.settings"]');
+    await pa.waitForTimeout(600);
+    await base('sidebar', '#side');
+    await ctxA.close();
+  }
 
   // Q-05 A: one output at start; the QA switches the portrait one on (the rest
   // of the run is about two outputs, the section 8k switches it off and on)
@@ -65,7 +99,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await shot('01-rest');
 
   // the hover wave: the shape follows the animated cards, with no topology revision
-  const before = await ev(() => decklab.store.topologyRevision);
+  const before = await ev(() => decklab.store.topologyRevision), logAt = await ev(() => decklab.store.log.length);
   const card = page.locator('[data-entity="card.main.2"]');
   const b = await card.boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
@@ -73,7 +107,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await live('hover on the second card');
   check('no card name pokes out of its card while hovering', (await nameCut()) === 0);
   check('the hovered card shows its name whole', await ev(() => document.querySelector('[data-entity="card.main.2"] .nm').style.display !== 'none'));
-  check('the hover wave is a motion: no topology revision', (await ev(() => decklab.store.topologyRevision)) === before);
+  check('the hover wave is a motion: no topology revision', (await ev(() => decklab.store.topologyRevision)) === before,
+    JSON.stringify(await ev(n => decklab.store.log.slice(n).filter(e => e.cls === 'topology' || e.topology).map(e => `${e.type} ${e.id || ''}`), logAt)));
   await shot('02-hover-second-card');
   for (const i of [1, 4, 6]) {
     const c = await page.locator(`[data-entity="card.main.${i}"]`).boundingBox();
@@ -125,7 +160,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.locator('[data-entity="card.main.5"]').click({ button: 'right' });
   await page.waitForTimeout(450);
   check('a right click opens the card sheet as a menu', await ev(() => document.querySelector('[data-entity="sheet.card.main.5"]')?.getAttribute('role') === 'menu'));
-  check('its items are menu items, named', await ev(() => [...document.querySelectorAll('.sheet .mi')].every(n => n.getAttribute('role') === 'menuitem' && n.textContent.trim())));
+  check('its items are menu items, named', await ev(() => [...document.querySelectorAll('.sheet .mi')].every(n => ['menuitem', 'menuitemradio'].includes(n.getAttribute('role')) && n.textContent.trim())));
   check('the sheet was measured once: opening and sizing are topology', (await ev(() => decklab.store.topologyRevision)) === t5 + 2 + open5, `open before: ${open5}`);
   await live('sheet open');
   await shot('05-sheet');
@@ -145,7 +180,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   check('an item acts, closes the sheet and returns the focus', await ev(() => !document.querySelector('.sheet')) && (await focused()) === 'card.main.5');
 
   // tokens drawn are the tokens checked, and nothing moves by CSS transition
-  check('the CSS variables are the tokens', await ev(() => getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() === '#131317'));
+  check('the CSS variables are the tokens', await ev(() => getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() === decklab.tokens.surface));
+  check('Space Grotesk and IBM Plex Mono resolve in the browser', await ev(() => document.fonts.check('14px "Space Grotesk"') && document.fonts.check('12px "IBM Plex Mono"')));
   check('no CSS transition anywhere', await ev(() => [...document.querySelectorAll('*')].every(n => getComputedStyle(n).transitionDuration.split(',').every(d => parseFloat(d) === 0))));
 
   // reduced motion: the wave lands at once
@@ -273,7 +309,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('the Réglages module card opens a panel out of the Deck, not a window', !!p && p.attachedTo === 'deck.main' && p.anchor === 'card.main.module.settings' && (await ev(() => Object.keys(decklab.wm.windows).length)) === w0);
     check('the panel was measured and negotiated at open', !!p?.size && !!p.layout && ['fit', 'columns', 'scroll'].includes(p.fit), JSON.stringify(p?.layout));
     check('it is a dialog named by its heading', await ev(id => { const n = document.querySelector(`[data-entity="${id}"]`); return n.getAttribute('role') === 'dialog' && document.getElementById(n.getAttribute('aria-labelledby'))?.textContent === 'Réglages'; }, P));
-    check('5 categories, 23 pages in the nav', await ev(id => document.querySelectorAll(`[data-entity="${id}"] .setnav h3`).length === 5 && document.querySelectorAll(`[data-entity="${id}"] .setnav [data-page]`).length === 23, P));
+    check('5 categories, 24 pages in the nav (the shell\'s 20, the lab\'s 4)', await ev(id => document.querySelectorAll(`[data-entity="${id}"] .setnav h3`).length === 5 && document.querySelectorAll(`[data-entity="${id}"] .setnav [data-page]`).length === 24, P));
   }
   await shot('70-settings-bar');
   await live('Réglages ouverts');
@@ -287,8 +323,15 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
       const rows = (await ev(() => decklab.checks())).filter(r => r.errors.length);
       if (rows.length) bad.push(`${pg}: ${rows.map(r => r.errors[0]).join('; ')}`);
       if (!(await ev(([id, pg]) => document.querySelector(`[data-entity="${id}.nav.${pg}"]`).getAttribute('aria-current') === 'page' && document.querySelector(`[data-entity="${id}"] .ptitle`)?.textContent.length > 0, [P, pg]))) bad.push(`${pg}: not current or no title`);
+      const design = await ev(([id, pg]) => {
+        const root = document.querySelector(`[data-entity="${id}"] .setpage`);
+        const targets = [...root.querySelectorAll('[role=radio], [role=switch], input[type=range], .btn, .chord, select')];
+        return { voice: root.dataset.voice, short: targets.filter(n => n.offsetHeight < 32).map(n => `${n.dataset.entity || n.tagName}:${n.offsetHeight}`) };
+      }, [P, pg]);
+      const voice = ['windows', 'motion', 'controls', 'lab'].includes(pg) ? 'instrument' : 'matter';
+      if (design.voice !== voice || design.short.length) bad.push(`${pg}: component language or 32 px target ${JSON.stringify(design)}`);
     }
-    check('all 23 pages: contained, regular, titled', !bad.length, bad.slice(0, 2).join(' | '));
+    check('all 24 pages: contained, regular, titled, correct component language, 32 px controls', !bad.length, bad.slice(0, 2).join(' | '));
     // the clock's own size may change on the minute (a topology input by design): not the page's doing
     const topo = await ev(n => decklab.store.log.slice(n).filter(x => x.topology && !/^mod\.\w+\.clock$/.test(x.id || '')), log0);
     check('changing page is paint: no topology revision, same size', !topo.length && JSON.stringify((await panel()).size) === size0, JSON.stringify(topo.slice(0, 3)));
@@ -496,41 +539,42 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await shot('75-window-card');
   await live('the window card');
 
-  // ---- tranche 7g: the AppStack, arming and disarming the hand (J10) ----
+  // ---- tranche 7g (rewritten in 8n): the AppStack arms and disarms (J10) ----
+  // Since 8n the AppStack lists the whole catalogue as cards; an armed app
+  // carries the « armée » mark, and a card's actions arm it everywhere or here.
   {
+    const menu = (out, app) => ev(([o, a]) => document.querySelector(`[data-entity="appstack.${o}.app.${a}"]`).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })), [out, app]);
+    const marks = out => ev(o => [...document.querySelectorAll(`[data-entity="appstack.${o}"] .astile`)].filter(n => n.querySelector('.mk.armed')).map(n => n.dataset.app).sort(), out);
     await ev(() => decklab.toggleAppStack('main'));
     await page.waitForTimeout(350);
     const st = await ev(() => {
       const a = decklab.scene().entities['appstack.main'], n = document.querySelector('[data-entity="appstack.main"]');
-      return { role: n?.getAttribute('role'), size: a?.size, rows: [...(n?.querySelectorAll('[data-arm]') || [])].map(b => b.dataset.arm),
-        armed: Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === 'main').map(e => e.app) };
+      return { role: n?.getAttribute('role'), size: a?.size, tiles: [...(n?.querySelectorAll('.astile') || [])].map(b => b.dataset.app),
+        armed: [...new Set(Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === 'main' && !e.macro).map(e => e.app))].sort() };
     });
-    const catalog = await ev(() => decklab.apps().map(a => a.id));
-    const unarmed = catalog.filter(id => id !== 'appstack' && id !== 'settings' && !st.armed.includes(id));
-    check('the AppStack is a dialog of the apps this Deck does not hold',
-      st.role === 'dialog' && !!st.size && JSON.stringify([...st.rows].sort()) === JSON.stringify([...unarmed].sort()), JSON.stringify({ rows: st.rows, unarmed }));
+    const catalog = await ev(() => decklab.apps().map(a => a.id).filter(id => id !== 'appstack' && id !== 'settings'));
+    check('the AppStack is a dialog of every app of the catalogue, as cards',
+      st.role === 'dialog' && !!st.size && JSON.stringify([...st.tiles].sort()) === JSON.stringify([...catalog].sort()), JSON.stringify({ tiles: st.tiles, catalog }));
+    check('the armed apps carry the « armée » mark, and only they', JSON.stringify(await marks('main')) === JSON.stringify(st.armed), JSON.stringify({ marks: await marks('main'), armed: st.armed }));
     const logAt = await ev(() => decklab.store.log.length);
-    await ev(() => document.querySelector('[data-entity="appstack.main.arm.notes"]').click());
+    await menu('main', 'notes'); await page.waitForTimeout(120);
+    await ev(() => document.querySelector('[data-entity="appstack.main.act.arm"]').click());
     await page.waitForTimeout(320);
     const notes = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'notes').map(e => [e.output, e.scope]));
-    // one hand transaction; the AppStack, which lists one app less, is then
-    // measured again (its own size, a second transaction, since tranche 8e)
     const txs = await ev(n => decklab.store.log.slice(n).filter(x => x.topology).map(x => x.type), logAt);
     check('Arming everywhere puts the card on every Deck, in one transaction',
       notes.length === 2 && notes.every(([, s]) => s === 'common') && txs.filter(t => t === 'hand.arm').length === 1 && txs.filter(t => t === 'entity.add').length <= 1 && txs.every(t => t === 'hand.arm' || t === 'entity.set' || t === 'entity.add'), JSON.stringify({ notes, txs }));
-    await ev(() => document.querySelector('[data-entity="appstack.main.armlocal.mail"]').click());
+    check('the card’s actions follow: an armed card offers to disarm', await ev(() => !!document.querySelector('[data-entity="appstack.main.act.disarm"]') && !document.querySelector('[data-entity="appstack.main.act.arm"]')));
+    await menu('main', 'mail'); await page.waitForTimeout(120);
+    await ev(() => document.querySelector('[data-entity="appstack.main.act.armlocal"]').click());
     await page.waitForTimeout(320);
     const mail = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'mail').map(e => [e.output, e.scope]));
     check('Arming here puts the card on this Deck only', mail.length === 1 && mail[0][0] === 'main' && mail[0][1] === 'local', JSON.stringify(mail));
-    check('the armed apps leave the AppStack list',
-      await ev(() => !document.querySelector('[data-entity="appstack.main.arm.notes"]') && !document.querySelector('[data-entity="appstack.main.arm.mail"]')));
-    // the other output's stack sees its own hand
+    check('the armed apps stay in the AppStack, marked', (await marks('main')).includes('notes') && (await marks('main')).includes('mail') && await ev(() => !!document.querySelector('[data-entity="appstack.main.app.notes"]')));
     await ev(() => decklab.toggleAppStack('side'));
     await page.waitForTimeout(350);
-    const sideRows = await ev(() => [...document.querySelectorAll('[data-entity="appstack.side"] [data-arm]')].map(b => b.dataset.arm));
-    check('the AppStack is per output: the other Deck lists its own missing apps',
-      sideRows.includes('mail') && sideRows.includes('photos') && !sideRows.includes('notes'), JSON.stringify(sideRows));
-    // a common card disarms everywhere; a local one only here
+    const sideMarks = await marks('side');
+    check('the AppStack is per output: the other Deck marks its own hand', !sideMarks.includes('mail') && sideMarks.includes('notes') && JSON.stringify(sideMarks) !== JSON.stringify(await marks('main')), JSON.stringify(sideMarks));
     await ev(() => decklab.openSheet('card.main.app.notes'));
     await page.waitForTimeout(220);
     const hasDisarm = await ev(() => !!document.querySelector('.sheet [data-action="disarm"]'));
@@ -542,15 +586,204 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(220);
     await ev(() => document.querySelector('.sheet [data-action="disarm"]').click());
     await page.waitForTimeout(350);
-    check('a local card disarms here only; the other AppStack lists it again',
+    if (!(await ev(() => !!decklab.scene().entities['appstack.side']))) { await ev(() => decklab.toggleAppStack('side')); await page.waitForTimeout(350); }
+    check('a local card disarms here only; the other AppStack no longer marks it',
       (await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.app === 'photos').length)) === 0
-      && (await ev(() => !!document.querySelector('[data-entity="appstack.side.arm.photos"]'))));
-    await ev(() => { decklab.toggleAppStack('side'); decklab.toggleAppStack('main'); });
+      && !(await marks('side')).includes('photos') && await ev(() => !!document.querySelector('[data-entity="appstack.side.app.photos"]')));
+    for (const o of ['side', 'main']) if (await ev(o => !!decklab.scene().entities[`appstack.${o}`], o)) await ev(o => decklab.toggleAppStack(o), o);
     await page.waitForTimeout(150);
     check('the AppStacks close', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'appstack') && !document.querySelector('.appstack')));
   }
   await shot('76-appstack');
   await live('the AppStack');
+
+  // ---- tranche 8n: the AppStack, v2's model and the shell's (ROADMAP N1–N12) ----
+  {
+    const AS = 'appstack.main';
+    const winsAt = await ev(() => Object.keys(decklab.wm.windows));
+    const open = () => ev(id => !!decklab.scene().entities[id], AS);
+    const active = () => ev(() => document.activeElement?.dataset?.entity || null);
+    const tiles = () => ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .astile`)].map(n => n.dataset.app), AS);
+    const heads = () => ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .assec h3`)].map(n => n.textContent), AS);
+    const stateOf = () => ev(id => decklab.scene().entities[id]?.state, AS);
+    const clear = async () => { await page.keyboard.press('Control+a'); await page.keyboard.press('Backspace'); await page.waitForTimeout(120); };
+    const box = sel => page.locator(sel).first().boundingBox();
+    const wins = () => ev(() => Object.keys(decklab.wm.windows).length);
+    await page.mouse.move(700, 300);
+    // N2: Ctrl+Space opens it with the keyboard in the field
+    await page.keyboard.press('Control+Space'); await page.waitForTimeout(350);
+    check('8n N2: Ctrl+Space opens the AppStack, the field has the keyboard', (await open()) && (await active()) === `${AS}.q`, String(await active()));
+    // N7: browsing: A–Z under grouped letter headings, no frequent row yet
+    const h0 = await heads();
+    check('8n N7: browsing, the cards sit under letter headings (grouped while a row is not full)', h0.length >= 2 && h0.every(h => /^[A-Z#](–[A-Z])?$/.test(h)), JSON.stringify(h0));
+    const order0 = await tiles();
+    check('8n N7: the cards are in A–Z order', JSON.stringify(order0) === JSON.stringify(await ev(o => [...o].sort((a, b) => decklab.apps().find(x => x.id === a).name.localeCompare(decklab.apps().find(x => x.id === b).name)), order0)), JSON.stringify(order0));
+    // N12 + N2: typing is a paint; the shape is measured only when the grid changes
+    let same = 0, bad = [];
+    for (const ch of 'fichiers') {
+      const before = await ev(id => [decklab.store.log.length, document.querySelector(`[data-entity="${id}"]`).dataset.sig], AS);
+      await page.keyboard.type(ch); await page.waitForTimeout(90);
+      const after = await ev(([id, n]) => [document.querySelector(`[data-entity="${id}"]`).dataset.sig, decklab.store.log.slice(n).filter(x => x.topology).map(x => x.type)], [AS, before[0]]);
+      if (after[0] === before[1]) { same++; if (after[1].length) bad.push(ch + ':' + after[1].join('+')); }
+    }
+    check('8n N12: a keystroke that leaves the grid’s shape is a paint, never a topology', same > 0 && !bad.length, JSON.stringify({ same, bad }));
+    check('8n N2: the field keeps the keyboard and the text while typing', (await active()) === `${AS}.q` && (await ev(id => document.querySelector(`[data-entity="${id}.q"]`).value, AS)) === 'fichiers');
+    check('8n N7: while searching, no heading', (await heads()).length === 0 && (await tiles())[0] === 'files', JSON.stringify(await tiles()));
+    await shot('8n-search');
+    // N5: the rail counts while searching, an empty category is dimmed
+    const rail = await ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .asrail [data-cat]`)].map(n => [n.dataset.cat, n.querySelector('.cn')?.textContent, n.classList.contains('empty')]), AS);
+    check('8n N5: the rail: All first, the suits, counts while searching, an empty one dimmed',
+      rail[0][0] === 'all' && rail.length === 5 && rail.every(([, c]) => c != null) && rail.some(([, c, e]) => c === '0' && e) && rail.find(r => r[0] === 'system')[1] === '1', JSON.stringify(rail));
+    // N2: Enter launches the first result, and (N1) the AppStack closes
+    const w0 = await wins();
+    await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+    check('8n N2/N1: Enter launches the first result, the AppStack closes', (await wins()) === w0 + 1 && !(await open()) && await ev(() => decklab.wm.windows[decklab.wm.focus]?.app === 'files'));
+    // N10: the text and the category come back at the next opening
+    await page.keyboard.press('Control+Space'); await page.waitForTimeout(350);
+    check('8n N10: reopened, the text and the category are kept', (await stateOf())?.text === 'fichiers' && (await ev(id => document.querySelector(`[data-entity="${id}.q"]`).value, AS)) === 'fichiers');
+    await clear();
+    // N7: the frequent row now leads (one launch)
+    check('8n N7: a launched app shows in the frequent row', (await heads())[0] === 'Fréquentes' && (await tiles())[0] === 'files', JSON.stringify(await heads()));
+    // N6: `@` proposes the modes; a letter and a space choose one; unknown searches nothing
+    await page.keyboard.type('@'); await page.waitForTimeout(150);
+    const props = await ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .asprop [data-mode]`)].map(n => n.dataset.mode).join(''), AS);
+    check('8n N6: « @ » proposes the nine modes, in the shell’s order', props === 'nckdetwgi', props);
+    await page.keyboard.type('k'); await page.keyboard.press('Enter'); await page.waitForTimeout(120);
+    check('8n N6: Enter on a proposal writes its prefix', (await ev(id => document.querySelector(`[data-entity="${id}.q"]`).value, AS)) === '@k ');
+    await page.keyboard.type('web'); await page.waitForTimeout(150);
+    check('8n N6: « @k web » searches the keywords', JSON.stringify(await tiles()) === '["browser"]', JSON.stringify(await tiles()));
+    // N10: Escape drops the `@` token first
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    check('8n N10: Escape drops the « @ » token first, the AppStack stays', (await open()) && (await stateOf()).text === 'web');
+    await clear();
+    await page.keyboard.type('@z x'); await page.waitForTimeout(150);
+    check('8n N6: an unknown mode searches nothing (no guess)', (await tiles()).length === 0 && await ev(id => !!document.querySelector(`[data-entity="${id}"] .asgrid .note`), AS));
+    await clear();
+    await page.keyboard.type('@t '); await page.waitForTimeout(150);
+    check('8n N6: « @t » lists the terminal applications', JSON.stringify(await tiles()) === '["terminal"]', JSON.stringify(await tiles()));
+    await clear();
+    // N5/N2: Tab to the rail, a category selects as it is reached; Right into
+    // the grid; arrows in two dimensions; Shift+Tab back to the rail
+    await page.keyboard.press('Tab'); await page.waitForTimeout(80);
+    check('8n N5: Tab goes from the field to the rail, on the selected category', (await active()) === `${AS}.cat.all`, String(await active()));
+    await page.keyboard.press('ArrowDown'); await page.waitForTimeout(120);
+    check('8n N5: an arrow in the rail selects the category', (await stateOf()).cat === 'internet' && (await active()) === `${AS}.cat.internet` && JSON.stringify(await tiles()) === '["mail","chat","browser"]', JSON.stringify(await tiles()));
+    await page.keyboard.press('ArrowUp'); await page.waitForTimeout(120);
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(80);
+    const g0 = await active();
+    await page.keyboard.press('ArrowDown'); await page.waitForTimeout(80);
+    const g1 = await active();
+    const geo = await ev(([a, b]) => [a, b].map(id => { const r = document.querySelector(`[data-entity="${id}"]`).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }), [g0, g1]);
+    check('8n N2: in the grid the arrows move in two dimensions (Down: the card below)', g0.startsWith(`${AS}.app.`) && g1.startsWith(`${AS}.app.`) && g1 !== g0 && geo[1][1] > geo[0][1] && Math.abs(geo[1][0] - geo[0][0]) < 40, JSON.stringify({ g0, g1, geo }));
+    await page.keyboard.press('Shift+Tab'); await page.waitForTimeout(80);
+    check('8n N5: Shift+Tab from the grid goes back to the rail', (await active())?.startsWith(`${AS}.cat.`), String(await active()));
+    // a letter typed outside the field goes into it (v2's)
+    await page.keyboard.type('n'); await page.waitForTimeout(120);
+    check('8n: a letter typed in the rail goes to the field', (await active()) === `${AS}.q` && (await stateOf()).text === 'n', JSON.stringify(await stateOf()));
+    await clear();
+    // N3: Shift+F10 on a card: its actions; Escape gives the card back
+    await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.waitForTimeout(80);
+    const tileId = await active();
+    await page.keyboard.press('Shift+F10'); await page.waitForTimeout(150);
+    const acts = await ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .asact [data-act]`)].map(n => n.dataset.act).join(), AS);
+    check('8n N3: Shift+F10 on a card opens its actions, the keyboard on the first', (await active()) === `${AS}.act.new` && /^new,(arm,armlocal|disarm)$/.test(acts), acts + ' ' + tileId);
+    await shot('8n-actions');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(120);
+    check('8n N3: Escape closes the actions and gives the card back', (await active()) === tileId && !(await stateOf()).menu && (await open()));
+    // N3: a right click opens the actions too
+    const calc = await box(`[data-entity="${AS}.app.calc"]`);
+    await page.mouse.click(calc.x + calc.width / 2, calc.y + calc.height / 2, { button: 'right' }); await page.waitForTimeout(150);
+    check('8n N3: a right click on a card opens its actions', (await stateOf()).menu === 'calc');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    // N8: « armée » only by default; the setting adds « ouverte »; the Deck never shows what runs
+    const marksOf = () => ev(id => [...document.querySelectorAll(`[data-entity="${id}"] .astile`)].map(n => [n.dataset.app, !!n.querySelector('.mk.armed'), !!n.querySelector('.mk.open')]), AS);
+    check('8n N8: by default, only the « armée » mark', (await marksOf()).every(([, , o]) => !o) && (await marksOf()).some(([, a]) => a));
+    await ev(() => decklab.setPref('asShowOpen', true)); await page.waitForTimeout(150);
+    const mo = [...new Map((await marksOf()).map(r => [r[0], r])).values()], running = await ev(() => [...new Set(Object.values(decklab.wm.windows).map(w => w.app))]);
+    check('8n N8 (Q-13): the setting adds « ouverte » to the running apps', mo.filter(([, , o]) => o).map(([a]) => a).sort().join() === running.filter(a => mo.some(([x]) => x === a)).sort().join() && mo.some(([, , o]) => o), JSON.stringify({ mo, running }));
+    check('8n N8: the Deck never shows what runs', await ev(() => !document.querySelector('.deck .mk, .deck .open, .deck [data-running]')));
+    await ev(() => decklab.setPref('asShowOpen', false)); await page.waitForTimeout(100);
+    // N11: an app hidden from the AppStack
+    await ev(() => decklab.setPref('hiddenApps', ['calc'])); await page.waitForTimeout(200);
+    check('8n N11: a hidden app leaves the AppStack', !(await tiles()).includes('calc') && new Set(await tiles()).size === order0.length - 1);
+    await ev(() => decklab.setPref('hiddenApps', [])); await page.waitForTimeout(200);
+    check('8n N11: shown again', (await tiles()).includes('calc'));
+    // N9: a field with text keeps the keyboard from the cursor
+    await ev(() => decklab.setPref('cursorScope', 'all'));
+    await page.keyboard.press('Control+Space'); await page.keyboard.press('Control+Space'); await page.waitForTimeout(300);
+    await page.keyboard.type('no'); await page.waitForTimeout(120);
+    const card = await box('[data-entity="card.main.2"]');
+    await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2, { steps: 6 }); await page.waitForTimeout(150);
+    check('8n N9: with text in it, the field keeps the keyboard when the cursor crosses a card', (await active()) === `${AS}.q`, String(await active()));
+    await ev(() => decklab.setPref('fieldHold', false));
+    await page.mouse.move(700, 300, { steps: 3 }); await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2 + 2, { steps: 6 }); await page.waitForTimeout(150);
+    check('8n N9: fieldHold off, the cursor takes it', (await active()) === 'card.main.2', String(await active()));
+    await ev(() => { decklab.setPref('fieldHold', true); decklab.setPref('cursorScope', 'none'); });
+    await page.mouse.move(700, 300);
+    await ev(id => document.querySelector(`[data-entity="${id}.q"]`).focus(), AS);
+    await clear();
+    // N1: a click on a card launches it; the setting keeps the AppStack open
+    await ev(() => decklab.setPref('asCloseOnLaunch', false));
+    const w1 = await wins(), mus = await box(`[data-entity="${AS}.app.music"]`);
+    await page.mouse.click(mus.x + mus.width / 2, mus.y + 20); await page.waitForTimeout(450);
+    check('8n N1: a click launches; « fermer après un lancement » off, it stays open', (await wins()) === w1 + 1 && (await open()));
+    await ev(() => decklab.setPref('asCloseOnLaunch', true));
+    // N4: held inside, it stays open; dropped in the hand, it arms there, at that place
+    const before = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.output === 'main' && e.app === 'calc').length);
+    const firstTwo = await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.within === 'deck.main').sort((a, b) => a.order - b.order).slice(0, 2).map(e => e.id));
+    const c2 = await box(`[data-entity="${AS}.app.calc"]`), h1 = await box(`[data-entity="${firstTwo[0]}"]`), h2 = await box(`[data-entity="${firstTwo[1]}"]`);
+    await page.mouse.move(c2.x + c2.width / 2, c2.y + 25); await page.mouse.down();
+    await page.mouse.move(c2.x + c2.width / 2 + 30, c2.y + 10, { steps: 4 }); await page.waitForTimeout(80);
+    check('8n N4: a card carried inside the AppStack: it stays open', (await open()) && await ev(() => !!document.querySelector('.held')));
+    const tx = (h1.x + h1.width + h2.x) / 2, ty = h1.y + h1.height / 2;
+    await page.mouse.move(tx, ty - 120, { steps: 6 }); await page.mouse.move(tx, ty, { steps: 6 }); await page.waitForTimeout(80);
+    check('8n N4: carried out of it, the AppStack closes', !(await open()));
+    await page.mouse.up(); await page.waitForTimeout(400);
+    const calcCard = await ev(() => { const hand = Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.within === 'deck.main').sort((a, b) => a.order - b.order); return [hand.findIndex(e => e.app === 'calc'), hand.length]; });
+    check('8n N4: dropped in the hand, it arms there, between the cards it was dropped between', before === 0 && calcCard[0] === 1, JSON.stringify(calcCard));
+    await live('8n: drop into the hand');
+    // N4: dropped on the desktop, it launches
+    await page.keyboard.press('Control+Space'); await page.waitForTimeout(350);
+    const w2 = await wins(), ph = await box(`[data-entity="${AS}.app.photos"]`);
+    await page.mouse.move(ph.x + ph.width / 2, ph.y + 25); await page.mouse.down();
+    await page.mouse.move(400, 300, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(600);
+    check('8n N4: dropped on the desktop, it launches', (await wins()) === w2 + 1 && await ev(() => decklab.wm.windows[decklab.wm.focus]?.app === 'photos') && !(await open()));
+    // N4: held and let go inside the AppStack: nothing happens
+    await page.keyboard.press('Control+Space'); await page.waitForTimeout(350);
+    const w3 = await wins(), nt = await box(`[data-entity="${AS}.app.notes"]`);
+    await page.mouse.move(nt.x + nt.width / 2, nt.y + 25); await page.mouse.down(); await page.waitForTimeout(260);
+    await page.mouse.up(); await page.waitForTimeout(300);
+    check('8n N4: held and let go in the AppStack, it stays (no launch, no arm)', (await wins()) === w3 && (await open()) && await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'card' && e.app === 'notes')));
+    // N10: Escape closes, the focus goes back to the opener
+    await ev(id => document.querySelector(`[data-entity="${id}.q"]`).focus(), AS);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    check('8n N10: Escape closes it, the keyboard goes back to its module', !(await open()) && (await active()) === 'card.main.module.apps', String(await active()));
+    // Q-14: a press on the hand keeps the AppStack open; a hand card carried
+    // into it disarms (v2's gesture). This also gives back the hand the rest
+    // of the run expects.
+    await page.keyboard.press('Control+Space'); await page.waitForTimeout(350);
+    const calcId = await ev(() => Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.output === 'main' && e.app === 'calc')?.id);
+    const cc = await box(`[data-entity="${calcId}"]`), asb = await box(`[data-entity="${AS}"]`);
+    await page.mouse.move(cc.x + cc.width / 2, cc.y + cc.height / 2); await page.mouse.down(); await page.waitForTimeout(80);
+    check('8n Q-14: a press on a hand card keeps the AppStack open (setting on by default)', await open());
+    await page.waitForTimeout(220);
+    await page.mouse.move(asb.x + asb.width / 2, asb.y + 60, { steps: 10 }); await page.waitForTimeout(80);
+    await page.mouse.up(); await page.waitForTimeout(400);
+    check('8n Q-14: a hand card dropped in the AppStack disarms (v2)', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'card' && e.app === 'calc')));
+    await live('8n: disarm into the AppStack');
+    if (!(await open())) { await page.keyboard.press('Control+Space'); await page.waitForTimeout(300); }
+    await ev(() => decklab.setPref('asKeepOnHand', false));
+    const fc = await box('[data-entity="card.main.1"]');
+    await page.mouse.move(fc.x + fc.width / 2, fc.y + fc.height / 2); await page.mouse.down(); await page.waitForTimeout(60);
+    check('8n Q-14: the setting off, a press on the hand closes the AppStack (Q-02)', !(await open()));
+    await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(200);
+    await ev(() => decklab.setPref('asKeepOnHand', true));
+    for (const id of await ev(() => Object.keys(decklab.scene().entities).filter(k => /^(sheet|appstack)\./.test(k)))) await ev(i => decklab.store.dispatch({ type: 'entity.remove', id: i }), id);
+    // and the windows this section launched close, so the layout is the one it found
+    await ev(ids => { for (const id of Object.keys(decklab.wm.windows)) if (!ids.includes(id)) decklab.closeWindow(id); }, winsAt);
+    await page.waitForTimeout(200);
+    await live('8n: the AppStack');
+  }
 
   // ---- right click on a card opens its sheet, as in v2 ----
   {
@@ -567,7 +800,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   {
     const mainWs = await ev(() => decklab.scene().outputs.main.ws.active);
     const id = await ev(ws => Object.keys(decklab.wm.windows).length && Object.values(decklab.scene().entities)
-      .find(e => e.kind === 'card' && e.output === 'main' && !Object.values(decklab.wm.windows).some(w => w.app === e.app && w.ws === ws))?.id, mainWs);
+      .find(e => e.kind === 'card' && e.output === 'main' && e.app !== 'settings' && !e.macro && !Object.values(decklab.wm.windows).some(w => w.app === e.app))?.id, mainWs);
     const before = await ev(() => Object.keys(decklab.wm.windows).length);
     const box = await page.locator(`[data-entity="${id}"]`).boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -654,11 +887,12 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     const b = await page.locator('[data-entity="card.main.2"]').boundingBox();
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' }); await page.waitForTimeout(300);
-    check('the sheet is English', await ev(() => [...document.querySelectorAll('.sheet .mi')].map(n => n.textContent).join() === 'Open,New window,Pin to the Deck,Put in the stash,Disarm everywhere'));
+    check('the sheet is English', await ev(() => [...document.querySelectorAll('.sheet .mi')].map(n => n.textContent).join() === 'Open,New window,Pin to the Deck,Put in the stash,A click joins the instance,A click launches an instance,Disarm everywhere'));
     await page.keyboard.press('Escape'); await page.waitForTimeout(150);
     const ma = await page.locator('[data-entity="card.main.module.apps"]').boundingBox();
     await page.mouse.click(ma.x + ma.width / 2, ma.y + ma.height / 2); await page.waitForTimeout(350);
-    check('the AppStack is English', await ev(() => document.querySelector('.appstack h2')?.textContent === 'Applications' && [...document.querySelectorAll('.appstack .asrow button')].every(n => /^(Arm everywhere|Arm here)$/.test(n.textContent))));
+    check('the AppStack is English', await ev(() => document.querySelector('.appstack h2')?.textContent === 'Applications' && document.querySelector('.appstack input').placeholder === 'Search for an application'
+      && [...document.querySelectorAll('.appstack .asrail .cl')].map(n => n.textContent).join() === 'All,Internet,Development,Multimedia,System'), await ev(() => [...document.querySelectorAll('.appstack .asrail .cl')].map(n => n.textContent).join()));
     await page.keyboard.press('Escape'); await page.waitForTimeout(150);
     await ev(() => document.querySelector('[data-entity="mod.main.session"]').click()); await page.waitForTimeout(300);
     check('the session panel and the calendar are English', await ev(() => [...document.querySelectorAll('.envelope .eb')].slice(0, 5).map(n => n.textContent).join() === 'Lock,Sleep,Log out,Reboot,Power off'
@@ -719,7 +953,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(1000);
     const after = norm(await ev(() => decklab.layout()));
     const stashAfter = await ev(() => decklab.scene().entities['stash.main']?.state);
-    check('every workspace keeps its layout across a reload', before === after, JSON.stringify({ before: before.length, after: after.length }));
+    { let i = 0; while (i < before.length && before[i] === after[i]) i++;
+      check('every workspace keeps its layout across a reload', before === after, JSON.stringify({ at: i, before: before.slice(Math.max(0, i - 80), i + 60), after: after.slice(Math.max(0, i - 80), i + 60) })); }
     check('the cache keeps its count and top card across a reload', JSON.stringify(stashBefore) === JSON.stringify(stashAfter), JSON.stringify({ stashBefore, stashAfter }));
   }
 
@@ -1042,14 +1277,33 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     const ob = await page.locator('[data-out=main]').boundingBox();
     await carry(ck, { x: ob.x + ob.width * 0.5, y: ob.y + ob.height * 0.4 });
     check('dropped on the desktop: the module goes back to its place', JSON.stringify(await mods()) === JSON.stringify(m4));
-    // the clock back to the Bar, at its end (the seed's place)
-    await ev(() => decklab.moduleDrop('card.main.module.clock', 'bar', 99));
+    // the place is kept (8j+): another page of the lab opens on it
+    const kept = await ev(() => decklab.modulesKept().main);
+    check('the modules\' place is kept on every move', kept && kept.bar.join() === m4.bar && kept.deck.join() === m4.deck, JSON.stringify(kept));
+    const storage = await ev(() => JSON.stringify({ ...localStorage }));
+    const ctx2 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    await ctx2.addInitScript(s => { const o = JSON.parse(s); for (const k in o) localStorage.setItem(k, o[k]); }, storage);
+    const other = await ctx2.newPage();
+    await other.goto(page.url());
+    await other.waitForTimeout(600);
+    const seen = await other.evaluate(() => { const s = decklab.scene(), of = k => Object.values(s.entities).filter(e => e.kind === k && e.output === 'main').sort((a, b) => a.order - b.order).map(e => e.module).join(); return { bar: of('module'), deck: of('deckmodule'), ok: decklab.modelChecks().every(c => !c.errors.length) }; });
+    await ctx2.close();
+    check('a new page of the lab opens with the modules where they were left', seen.bar === m4.bar && seen.deck === m4.deck && seen.ok, JSON.stringify(seen));
+    // Réglages › Deck › Rétablir: every module back where the seed puts it
+    await ev(() => decklab.openSettings('card.main.module.settings'));
+    await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.deck"]').click());
+    await page.waitForTimeout(150);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.modreset"]').click());
     await page.waitForTimeout(300);
     const m5 = await mods();
-    check('the clock back in the Bar, and the Bar and the Deck as seeded', m5.bar.split(',').sort().join() === m0.bar.split(',').sort().join() && m5.deck === m0.deck && await ok(), JSON.stringify(m5));
-    await ev(at => decklab.moduleDrop('mod.main.clock', 'bar', at), m0.bar.split(',').indexOf('clock'));
-    await page.waitForTimeout(300);
-    check('the Bar\'s order restored', (await mods()).bar === m0.bar);
+    check('Réglages › Deck › « Rétablir la place d’origine »: the Bar and the Deck as seeded, the record cleared', m5.bar === m0.bar && m5.deck === m0.deck && await ok() && await ev(() => !localStorage.getItem('decklabv3.modules')), JSON.stringify(m5));
+    check('the focus stays on the button', (await focused()) === 'panel.main.settings.modreset', String(await focused()));
+    check('the clock back in the Bar shows the time at once', /\d/.test(await ev(() => document.querySelector('[data-entity="mod.main.clock"]')?.textContent || '')));
+    await live('modules rétablis');
+    await shot('96-deck-modreset');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
+    await page.waitForTimeout(250);
     await ev(r => decklab.setPref('barReveal', r), reveal);
     await page.waitForTimeout(300);
   }
@@ -1224,6 +1478,430 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
     await page.waitForTimeout(200);
     await ev(() => decklab.setPref('toastMs', 4200));
+  }
+
+  // ---- tranche 8s: the lab's sidebar (checks, presets) and Réglages › Labo (Q-06 C, Q-17, H1–H9) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    const kept0 = await ev(() => ({ lang: decklab.prefs.lang, rules: JSON.stringify(decklab.wm.rules), reg: JSON.stringify({ a: decklab.controls().reg.actions, b: decklab.controls().reg.binds }), outs: Object.keys(decklab.scene().outputs).join() }));
+    await ev(() => decklab.setPref('dnd', true));
+    // H1: beside the stage, never over an output
+    const geo = await ev(() => { const s = document.getElementById('side').getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect();
+      const outs = [...document.querySelectorAll('.out')].map(n => n.getBoundingClientRect());
+      return { w: s.width, beside: s.left >= st.right - 1, clear: outs.every(o => o.right <= s.left + 0.5) }; });
+    check('8s H1: a thin sidebar beside the stage, clear of every output', geo.w > 150 && geo.w < 280 && geo.beside && geo.clear, JSON.stringify(geo));
+    // H2: the rows of decklab.checks(), as the QA reads them
+    await page.waitForTimeout(600);
+    const rows = await ev(() => { const c = decklab.checks(), r = [...document.querySelectorAll('#checks .chk')];
+      return { n: c.length, shown: r.length, same: r.every((x, i) => x.classList.contains(c[i].errors.length ? 'bad' : 'ok')), sum: document.querySelector('#checks .cs').textContent, bad: c.filter(x => x.errors.length).length }; });
+    check('8s H2: the sidebar shows every check, each with its state', rows.n > 8 && rows.shown === rows.n && rows.same, JSON.stringify(rows));
+    check('8s H2: its summary says all is well, or how many fail', rows.sum === (rows.bad ? `${rows.bad} en défaut` : 'tout va bien'), rows.sum);
+    const rev0 = await ev(() => decklab.store.topologyRevision);
+    await page.waitForTimeout(1100);
+    check('8s H2: the checks are a paint: the scene does not move while they refresh', (await ev(() => decklab.store.topologyRevision)) === rev0);
+    // H3/H4: the presets of Q-17, applied at once, the one in force marked
+    const click = id => ev(i => document.querySelector(`#side [data-preset="${i}"]`).click(), id);
+    const pressed = () => ev(() => [...document.querySelectorAll('#side [data-preset][aria-pressed=true]')].map(b => b.dataset.preset).join());
+    check('8s H3: six presets, the v2\'s first', (await ev(() => [...document.querySelectorAll('#side [data-preset]')].map(b => b.dataset.preset).join())) === 'gnosix,master,topbar,barAlways,stashPerApp,clickPanels');
+    await click('gnosix'); await page.waitForTimeout(300);
+    check('8s H4: « Gnosix » puts the defaults back and is marked', (await ev(() => decklab.preset())) === 'gnosix' && (await pressed()) === 'gnosix');
+    await click('master'); await page.waitForTimeout(400);
+    check('8s H3: « Master »: the master layout, centred', await ev(() => decklab.wm.cfg.layout === 'master' && decklab.wm.cfg.orientation === 'center') && (await pressed()) === 'master');
+    await click('topbar'); await page.waitForTimeout(500);
+    check('8s H3: « Bar en haut »: the Bar on the top edge of every output, the rest the defaults', await ev(() => Object.values(decklab.scene().outputs).every(o => o.rail === 'top') && decklab.wm.cfg.layout === 'dwindle'));
+    await shot('8s-topbar');
+    await click('barAlways'); await page.waitForTimeout(500);
+    check('8s H3: « Bar toujours là »: shown and reserving, the rail back on the left', await ev(() => decklab.prefs.barReveal === 'always' && decklab.scene().entities['bar.main'].reserves && decklab.scene().outputs.main.rail === 'left'));
+    await click('stashPerApp'); await page.waitForTimeout(300);
+    check('8s H3: « Cache par app »: one pile per app', await ev(() => decklab.prefs.stashForm === 'perApp' && decklab.prefs.barReveal === 'hover'));
+    await click('clickPanels'); await page.waitForTimeout(300);
+    check('8s H3: « Panneaux au clic »: a click opens a Bar panel', await ev(() => decklab.prefs.barPanelOpen === 'click' && decklab.prefs.stashForm === 'pile') && (await pressed()) === 'clickPanels');
+    const kept1 = await ev(() => ({ lang: decklab.prefs.lang, rules: JSON.stringify(decklab.wm.rules), reg: JSON.stringify({ a: decklab.controls().reg.actions, b: decklab.controls().reg.binds }), outs: Object.keys(decklab.scene().outputs).join() }));
+    check('8s H3: a preset keeps the language, the rules, the shortcut table, the outputs and « Ne pas déranger »', JSON.stringify(kept1) === JSON.stringify(kept0) && await ev(() => decklab.prefs.dnd === true));
+    await ev(() => decklab.setPref('retileMs', 0)); await page.waitForTimeout(100);
+    check('8s H4: a setting changed by hand: no preset is marked', (await ev(() => decklab.preset())) === null && (await pressed()) === '');
+    check('8s: presets leave every check green', (await ev(() => decklab.checks().filter(c => c.errors.length).map(c => c.name))).length === 0);
+    // H5: remembered, and a stored value that does not check is dropped
+    await click('topbar'); await page.waitForTimeout(300);
+    await ev(() => decklab.setPref('barHideMs', 900));
+    const storage = await ev(() => JSON.stringify({ ...localStorage }));
+    const ctx3 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    await ctx3.addInitScript(s => { const o = JSON.parse(s); for (const k in o) localStorage.setItem(k, o[k]); }, storage);
+    const p3 = await ctx3.newPage(); await p3.goto(page.url()); await p3.waitForTimeout(700);
+    const back = await p3.evaluate(() => ({ hide: decklab.prefs.barHideMs, rail: decklab.scene().outputs.main.rail, dnd: decklab.prefs.dnd }));
+    await ctx3.close();
+    check('8s H5: a new page of the lab finds its settings and the Bar\'s side', back.hide === 900 && back.rail === 'top' && back.dnd === true, JSON.stringify(back));
+    const ctx4 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    await ctx4.addInitScript(() => localStorage.setItem('decklabv3.prefs', JSON.stringify({ prefs: { barReveal: 5, nope: 1, stashCap: 6, reducedMotion: 'sometimes' }, rails: { main: 'down' } })));
+    const p4 = await ctx4.newPage(); await p4.goto(page.url()); await p4.waitForTimeout(700);
+    const bad = await p4.evaluate(() => ({ reveal: decklab.prefs.barReveal, cap: decklab.prefs.stashCap, nope: 'nope' in decklab.prefs, rm: decklab.prefs.reducedMotion, rail: decklab.scene().outputs.main.rail, ok: decklab.checks().every(c => !c.errors.length) }));
+    await ctx4.close();
+    check('8s H5: a stored value that does not check is dropped, the others kept', bad.reveal === 'hover' && bad.cap === 6 && !bad.nope && bad.rm === 'system' && bad.rail === 'left' && bad.ok, JSON.stringify(bad));
+    // H6: Réglages › Labo, the lab's alone, repeating no other page
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.lab"]').click()); await page.waitForTimeout(200);
+    const lab = await ev(() => { const pg = document.querySelector('[data-entity="panel.main.settings"] .setpage');
+      return { voice: pg.dataset.voice, cat: document.querySelector('[data-entity="panel.main.settings.nav.lab"]').closest('.cat').querySelector('h3').textContent,
+        prefs: [...new Set([...pg.querySelectorAll('[data-pref]')].map(n => n.dataset.pref))].join(), json: pg.querySelector('pre.json')?.textContent === decklab.labJSON(),
+        help: pg.querySelectorAll('.help dt').length, f6: pg.querySelector('.help').textContent.includes('F6'), reset: !!pg.querySelector('[data-labact=reset]'), copy: !!pg.querySelector('[data-labact=copy]') }; });
+    check('8s H6: Réglages › Labo, under À propos, in the lab\'s voice', lab.voice === 'instrument' && lab.cat === 'À propos', JSON.stringify(lab));
+    check('8s H6: it holds one setting of its own (the reduced motion) and repeats no other page', lab.prefs === 'reducedMotion');
+    check('8s H6: its JSON is the settings in force; reset and copy are there', lab.json && lab.reset && lab.copy);
+    check('8s H8: its help says the v3\'s gestures, F6 included', lab.help === 6 && lab.f6);
+    await shot('8s-lab');
+    await ev(() => decklab.setPref('barReveal', 'always'));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.labreset"]').click()); await page.waitForTimeout(300);
+    check('8s H6: « Réinitialiser les réglages »: the defaults, the language and « Ne pas déranger » kept', await ev(() => decklab.preset() === 'gnosix' && decklab.prefs.dnd === true && decklab.prefs.lang === 'fr'));
+    check('8s H6: … and the JSON shown follows', await ev(() => document.querySelector('[data-entity="panel.main.settings"] pre.json').textContent === decklab.labJSON()));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.labcopy"]').click()); await page.waitForTimeout(300);
+    check('8s H6: « Copier les réglages » says what happened', /Copié\.|Copie refusée/.test(await ev(() => document.querySelector('[data-entity="panel.main.settings"] [data-labcopied]').textContent)));
+    // H7: « toujours » reduces the motion for the whole lab
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.reducedMotion.always"]').click()); await page.waitForTimeout(150);
+    check('8s H7: « Mouvement réduit : toujours » reduces every motion', await ev(() => decklab.motionReduced() === true && decklab.prefs.reducedMotion === 'always'));
+    check('8s H7: a preset keeps it', await ev(() => { decklab.applyPreset('master'); const ok = decklab.prefs.reducedMotion === 'always'; decklab.applyPreset('gnosix'); return ok; }));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.reducedMotion.system"]').click()); await page.waitForTimeout(150);
+    check('8s H7: « Suivre le système » gives it back to the system', await ev(() => decklab.motionReduced() === false));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(200);
+    // H9: F6 goes to the sidebar and back; its own keys hold there
+    await ev(() => document.querySelector('[data-entity="card.main.1"]').focus());
+    await page.keyboard.press('F6'); await page.waitForTimeout(80);
+    check('8s H9: F6 goes to the sidebar', await ev(() => document.activeElement?.tagName === 'SUMMARY' && !!document.activeElement.closest('#side')));
+    await page.keyboard.press('Tab'); await page.waitForTimeout(80);
+    check('8s H9: Tab walks the sidebar (a preset)', await ev(() => document.activeElement?.dataset?.preset === 'gnosix'));
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+    check('8s H9: Enter applies a preset from the keyboard', (await ev(() => decklab.preset())) === 'master');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(80);
+    check('8s H9: Escape gives the shell back, where the keyboard was', await ev(() => document.activeElement?.dataset?.entity === 'card.main.1'));
+    // English
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(700);
+    const en = await ev(() => ({ sum: document.querySelector('#checks summary span').textContent, top: document.querySelector('#side [data-preset=topbar] b').textContent, cs: document.querySelector('#checks .cs').textContent, row: document.querySelector('#checks .chk span').textContent }));
+    check('8s H9: the sidebar in English', en.sum === 'Checks' && en.top === 'Top Bar' && en.cs === 'all good' && en.row === 'scene consistent', JSON.stringify(en));
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.lab"]').click()); await page.waitForTimeout(200);
+    check('8s H9: Labo in English, its JSON untouched by the translation', await ev(() => document.querySelector('[data-entity="panel.main.settings"] .ptitle').textContent === 'Lab' && document.querySelector('[data-entity="panel.main.settings"] pre.json').textContent === decklab.labJSON()));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(200);
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    // back as it was before the section
+    await ev(st => { decklab.applyLabState(st); decklab.setPref('dnd', false); }, st0); await page.waitForTimeout(400);
+    check('8s: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0));
+  }
+
+  // ---- tranche 8o: macros, jokers and commands in the one table (the v2's, Q-16, O1–O9) ----
+  {
+    const reg = () => ev(() => decklab.controls().reg);
+    const conf = () => ev(() => decklab.controls().conf);
+    const rev = () => ev(() => decklab.controls().reg.rev);
+    const titles = () => ev(() => decklab.notices().list.map(n => n.title));
+    const joker = 'card.main.macro.focus-mode', winsBefore = await ev(() => Object.keys(decklab.wm.windows));
+    const r0 = await reg();
+    check('8o O1: two macros in the table, « Mode focus » on Super+F1', r0.actions['macro.focus-mode']?.kind === 'macro' && r0.actions['macro.morning']?.kind === 'macro'
+      && r0.binds.some(b => b.action === 'macro.focus-mode' && b.key === 'F1' && b.mods.join() === 'SUPER'));
+    check('8o O2: its Hyprland line is one exec, without a fallback', (await conf()).includes('bind = SUPER, F1, exec, gnosix-ctl action macro.focus-mode\n'));
+    // O7: the joker in the hand, common, named
+    check('8o O7: the joker is a common card of every hand', await ev(() => { const e = decklab.scene().entities; return e['card.main.macro.focus-mode']?.scope === 'common' && !!e['card.side.macro.focus-mode']; }));
+    check('8o O7: it is named as a joker', await ev(j => document.querySelector(`[data-entity="${j}"]`).getAttribute('aria-label') === 'Mode focus, joker', joker));
+    // O8: its sheet
+    await page.locator(`[data-entity="${joker}"]`).click({ button: 'right' }); await page.waitForTimeout(350);
+    const items = await ev(j => [...document.querySelectorAll(`[data-entity="sheet.${j}"] .mi`)].map(n => n.textContent.trim() + ':' + n.getAttribute('role')), joker);
+    check('8o O8: the joker\'s sheet: play, edit, disarm; no join or launch', JSON.stringify(items) === '["Jouer le joker:menuitem","Modifier la macro…:menuitem","Désarmer partout:menuitem"]', JSON.stringify(items));
+    await shot('8o-joker-sheet');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+    // O3 + O8: a click plays it, step by step
+    const ws0 = await ev(() => decklab.scene().outputs.main.ws.active), n0 = await ev(() => Object.keys(decklab.wm.windows).length);
+    await ev(() => decklab.setPref('dnd', false));
+    await page.locator(`[data-entity="${joker}"]`).click(); await page.waitForTimeout(120);
+    check('8o O3: playing says so, « ★ Mode focus, 4 étapes »', await ev(() => decklab.notices().list[0]?.title === '★ Mode focus' && decklab.notices().list[0]?.body === '4 étapes'));
+    check('8o O3: step by step (not all at once)', await ev(n => Object.keys(decklab.wm.windows).length < n + 2, n0));
+    await page.waitForTimeout(900);
+    const after = await ev(n => ({ ws: decklab.scene().outputs.main.ws.active, apps: Object.values(decklab.wm.windows).slice(n).map(w => w.app + '@' + w.ws), dnd: decklab.prefs.dnd }), n0);
+    check('8o O3: the four steps ran: workspace 3, Terminal and Navigateur there, « Ne pas déranger »', after.ws === 3 && JSON.stringify(after.apps) === '["terminal@3","browser@3"]' && after.dnd === true, JSON.stringify(after));
+    await live('8o: a macro played');
+    await ev(() => decklab.setPref('dnd', false));
+    // O8: dropped on the desktop of workspace 1: the workspace step is skipped, the windows open here
+    await page.keyboard.press('Alt+1'); await page.waitForTimeout(200);
+    const out = await ev(() => { const r = document.querySelector('[data-out="main"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.42 }; });
+    const n1 = await ev(() => Object.keys(decklab.wm.windows).length);
+    await grab(`[data-entity="${joker}"]`);
+    await page.mouse.move(out.x, out.y, { steps: 15 }); await page.waitForTimeout(100);
+    await page.mouse.up(); await page.waitForTimeout(60);
+    check('8o O8: … the first window flies from the drop', await ev(() => decklab.flights().some(f => f.output === 'main' && !f.done)));
+    await page.waitForTimeout(850);
+    const dropped = await ev(n => ({ ws: decklab.scene().outputs.main.ws.active, apps: Object.values(decklab.wm.windows).slice(n).map(w => w.app + '@' + w.ws) }), n1);
+    check('8o O8: dropped on the desktop, the macro plays here: no workspace step, its windows on this workspace', dropped.ws === 1 && JSON.stringify(dropped.apps) === '["terminal@1","browser@1"]', JSON.stringify(dropped));
+    await ev(() => decklab.setPref('dnd', false));
+    // O6: the table's shortcuts act in the lab: a launcher, a command, a macro
+    const n2 = await ev(() => Object.keys(decklab.wm.windows).length);
+    await page.keyboard.press('Alt+e'); await page.waitForTimeout(200);
+    check('8o O6: Super+E (a launcher) opens Fichiers in the lab', await ev(n => Object.values(decklab.wm.windows).slice(n).some(w => w.app === 'files'), n2));
+    await page.keyboard.press('Alt+Shift+p'); await page.waitForTimeout(200);
+    check('8o O5/O6: Super+Shift+P (a command) is shown, not run: « $ grim … »', await ev(() => decklab.notices().list[0]?.title === 'Capture de zone' && decklab.notices().list[0]?.body.startsWith('$ grim')));
+    await page.keyboard.press('Alt+F1'); await page.waitForTimeout(900);
+    check('8o O6: Super+F1 plays « Mode focus »', (await titles()).includes('★ Mode focus') && await ev(() => decklab.scene().outputs.main.ws.active === 3));
+    await ev(() => decklab.setPref('dnd', false));
+    await page.keyboard.press('Alt+1'); await page.waitForTimeout(200);
+    // O8: « Modifier la macro… » opens Contrôles on its name
+    await ev(j => decklab.openSheet(j), joker); await page.waitForTimeout(300);
+    await page.locator(`[data-entity="sheet.${joker}.editmacro"]`).click(); await page.waitForTimeout(450);
+    check('8o O8: « Modifier la macro… » opens Réglages › Contrôles on the macro', await ev(() => decklab.scene().entities['panel.main.settings']?.page === 'controls'
+      && document.activeElement?.dataset.entity === 'panel.main.settings.mac.macro.focus-mode.ctlname'));
+    check('8o O8: … brought into view', await ev(() => { const f = document.activeElement, pg = f.closest('.setpage').getBoundingClientRect(), r = f.getBoundingClientRect(); return r.top >= pg.top && r.bottom <= pg.bottom; }));
+    await shot('8o-controls-macros');
+    // O4: rename: the table moves, the jokers follow (a paint)
+    const log0 = await ev(() => decklab.store.log.length), rv0 = await rev();
+    await page.keyboard.press('Control+a'); await page.keyboard.type('Concentration'); await page.keyboard.press('Tab'); await page.waitForTimeout(250);
+    check('8o O4: a renamed macro: the table takes it (a new revision)', (await reg()).actions['macro.focus-mode'].name === 'Concentration' && (await rev()) > rv0);
+    check('8o O4: … and its jokers are renamed, as a paint', await ev(() => decklab.scene().entities['card.main.macro.focus-mode'].label === 'Concentration' && decklab.scene().entities['card.side.macro.focus-mode'].label === 'Concentration')
+      && await ev(n => !decklab.store.log.slice(n).some(x => x.topology && String(x.id || '').startsWith('card.')), log0));
+    // O4: a step added, a step removed
+    await ev(() => { const s = document.querySelector('[data-entity="panel.main.settings.mac.macro.morning.add"]'); s.value = 'cmd.colorpick'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(250);
+    check('8o O4: a step added at the end', JSON.stringify((await reg()).actions['macro.morning'].steps) === '["wm.ws.1","launch.browser","launch.files","cmd.colorpick"]');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.macro.morning.s0"]').click()); await page.waitForTimeout(250);
+    check('8o O4: a step removed', JSON.stringify((await reg()).actions['macro.morning'].steps) === '["launch.browser","launch.files","cmd.colorpick"]');
+    check('8o O4: no macro is offered as a step (O2)', await ev(() => ![...document.querySelectorAll('[data-entity="panel.main.settings.mac.macro.morning.add"] option')].some(o => o.value.startsWith('macro.'))));
+    // O4 + O7: a new macro, its joker armed, then deleted
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.new"]').click()); await page.waitForTimeout(300);
+    check('8o O4: « Nouvelle macro » adds one, its name field focused', (await reg()).actions['macro.m1']?.name === 'Macro 1' && await ev(() => document.activeElement?.dataset.entity === 'panel.main.settings.mac.macro.m1.ctlname'));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.macro.m1.joker"]').click()); await page.waitForTimeout(300);
+    check('8o O7: « Joker dans le Deck » arms it in the common hand', await ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'card' && e.macro === 'macro.m1' && e.scope === 'common').length === Object.keys(decklab.scene().outputs).length)
+      && await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.macro.m1.joker"]').getAttribute('aria-checked') === 'true'));
+    await live('8o: a new joker');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.mac.macro.m1.del"]').click()); await page.waitForTimeout(300);
+    check('8o O9: a deleted macro leaves the table and every hand', !(await reg()).actions['macro.m1'] && await ev(() => !Object.values(decklab.scene().entities).some(e => e.macro === 'macro.m1')));
+    // O5: a command's line changes its fallback in the block; run: a known program opens its app
+    await ev(() => { const i = document.querySelector('[data-entity="panel.main.settings.cmd.cmd.colorpick.ctlcmd"]'); i.value = 'kitty --hold'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(250);
+    check('8o O5: a changed command changes its fallback in the signed block', (await conf()).includes('gnosix-ctl action cmd.colorpick || kitty --hold') && await ev(() => decklab.checks().every(r => r.name !== 'table des raccourcis cohérente' || !r.errors.length)));
+    const n3 = await ev(() => Object.keys(decklab.wm.windows).length);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.cmd.cmd.colorpick.run"]').click()); await page.waitForTimeout(250);
+    check('8o O5: a known program opens its app', await ev(n => Object.values(decklab.wm.windows).slice(n).some(w => w.app === 'terminal'), n3));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.cmd.new"]').click()); await page.waitForTimeout(300);
+    check('8o O5: « Nouvelle commande » adds one', (await reg()).actions['cmd.c1']?.kind === 'command');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.cmd.cmd.c1.run"]').click()); await page.waitForTimeout(250);
+    check('8o O5: an unknown program is shown, not run', await ev(() => decklab.notices().list[0]?.body === '$ notify-send "Gnosix" "bonjour"'));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.cmd.cmd.c1.del"]').click()); await page.waitForTimeout(300);
+    check('8o O9: a deleted command leaves the table', !(await reg()).actions['cmd.c1']);
+    await ev(() => { const i = document.querySelector('[data-entity="panel.main.settings.cmd.launch.files.ctlcmd"]'); i.value = 'nautilus'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(250);
+    check('8o O5: a launcher\'s command is editable, its fallback follows', (await conf()).includes('gnosix-ctl action launch.files || nautilus'));
+    // the table's search (the v2's): a name, an action id or keys
+    const shownRows = () => ev(() => [...document.querySelectorAll('[data-entity="panel.main.settings"] .srow.kb')].filter(r => !r.hidden).length);
+    const all = await shownRows();
+    await page.locator('[data-entity="panel.main.settings.ctlfilter"]').fill('espace 3'); await page.waitForTimeout(150);
+    check('8o: the table\'s search keeps the rows that match (a name)', (await shownRows()) === 2 && await ev(() => [...document.querySelectorAll('.kgroup')].filter(g => !g.hidden).length === 1), String(await shownRows()));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.ctlfilter"]').scrollIntoView({ block: 'start' })); await shot('8o-controls-search');
+    await page.locator('[data-entity="panel.main.settings.ctlfilter"]').fill('F1'); await page.waitForTimeout(150);
+    check('8o: … keys', (await shownRows()) === 1);
+    await page.locator('[data-entity="panel.main.settings.ctlfilter"]').fill('zzz'); await page.waitForTimeout(150);
+    check('8o: … and says when nothing matches', (await shownRows()) === 0 && await ev(() => !document.querySelector('[data-ctlnone]').hidden));
+    await page.locator('[data-entity="panel.main.settings.ctlfilter"]').fill(''); await page.waitForTimeout(150);
+    check('8o: an empty search shows the whole table', (await shownRows()) === all && all > 60, String(all));
+    // O9: English
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    check('8o O9: the macros section is English', await ev(() => /New macro/.test(document.querySelector('[data-entity="panel.main.settings"]').textContent) && /Joker in the Deck/.test(document.querySelector('[data-entity="panel.main.settings"]').textContent)));
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    await live('8o: the controls edited');
+    await shot('8o-controls-commands');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    // the lab's table back to its origin for what follows
+    await ev(keep => { decklab.setPref('dnd', false); for (const id of Object.keys(decklab.wm.windows)) if (!keep.includes(id)) decklab.closeWindow(id); }, winsBefore);
+    await ev(() => decklab.ctlReset());
+    check('8o: the table is back to its origin', (await reg()).actions['macro.focus-mode'].name === 'Mode focus' && await ev(() => decklab.scene().entities['card.main.macro.focus-mode']?.label === 'Mode focus'));
+  }
+
+  // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----
+  {
+    const T = () => ev(() => decklab.store.topologyRevision);
+    const wins = app => ev(a => Object.values(decklab.wm.windows).filter(w => w.app === a && w.ws !== 'stash').map(w => w.id), app);
+    const piles = () => ev(() => Object.values(decklab.scene().entities).filter(e => e.kind === 'stash').sort((a, b) => a.order - b.order).map(e => [e.id, e.state?.count ?? 0]));
+    const card = 'card.main.6', app = await ev(c => decklab.scene().entities[c].app, card);
+    // a clean start: no window of this app, anywhere
+    await ev(a => { for (const w of Object.values(decklab.wm.windows)) if (w.app === a) decklab.closeWindow(w.id); }, app);
+    // C3: the sheet of an armed card shows its mode, two radio items, join checked
+    await page.locator(`[data-entity="${card}"]`).click({ button: 'right' }); await page.waitForTimeout(350);
+    const radios = () => ev(c => [...document.querySelectorAll(`[data-entity="sheet.${c}"] [role=menuitemradio]`)].map(n => n.dataset.action + ':' + n.getAttribute('aria-checked')), card);
+    check('8q C3: the sheet shows the mode, two radio items, « rejoint » checked by default', JSON.stringify(await radios()) === '["mode.join:true","mode.launch:false"]', JSON.stringify(await radios()));
+    const t0 = await T();
+    await page.locator(`[data-entity="sheet.${card}.mode.launch"]`).click(); await page.waitForTimeout(250);
+    check('8q C3: choosing a mode keeps the sheet open, the item says it', JSON.stringify(await radios()) === '["mode.join:false","mode.launch:true"]' && await ev(c => !!document.querySelector(`[data-entity="sheet.${c}"]`), card));
+    check('8q C2: the mode is a paint (no topology)', (await T()) === t0);
+    check('8q C2: a card in launch mode carries its mark', await ev(c => { const m = document.querySelector(`[data-entity="${c}"] .mode`); return !!m && getComputedStyle(m).display !== 'none'; }, card));
+    await shot('8q-card-mode-sheet');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+    // C1: launch: every click a new window
+    await page.locator(`[data-entity="${card}"]`).click(); await page.waitForTimeout(450);
+    await page.locator(`[data-entity="${card}"]`).click(); await page.waitForTimeout(450);
+    check('8q C1: in launch mode, each click launches a window', (await wins(app)).length === 2, JSON.stringify(await wins(app)));
+    // C1: join: a click takes the window already here, no new one
+    await page.locator(`[data-entity="${card}"]`).click({ button: 'right' }); await page.waitForTimeout(350);
+    await page.locator(`[data-entity="sheet.${card}.mode.join"]`).click(); await page.waitForTimeout(200);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(250);
+    check('8q C2: back to join, the mark goes', await ev(c => getComputedStyle(document.querySelector(`[data-entity="${c}"] .mode`)).display === 'none', card));
+    await ev(() => { const w = Object.values(decklab.wm.windows).find(x => x.app === 'files' && x.ws !== 'stash'); if (w) decklab.wm.focus = w.id; });
+    const focus0 = await ev(() => decklab.wm.focus);
+    await page.locator(`[data-entity="${card}"]`).click(); await page.waitForTimeout(400);
+    const [a1, f1] = await ev(a => [Object.values(decklab.wm.windows).filter(w => w.app === a).length, decklab.wm.focus], app);
+    check('8q C1: in join mode, a click joins the window: no new one, it takes the focus', a1 === 2 && f1 !== focus0 && await ev(f => decklab.wm.windows[f].app, f1) === app, JSON.stringify({ a1, f1 }));
+    await page.locator(`[data-entity="${card}"]`).click(); await page.waitForTimeout(400);
+    const f2 = await ev(() => decklab.wm.focus);
+    check('8q C1: again on the joined app: its next window', f2 !== f1 && await ev(f => decklab.wm.windows[f].app, f2) === app, JSON.stringify({ f1, f2 }));
+    await page.locator(`[data-entity="${card}"]`).click({ modifiers: ['Shift'] }); await page.waitForTimeout(450);
+    check('8q C1: Shift launches, whatever the mode', (await wins(app)).length === 3);
+    // C1: join draws a window out of the cache when none runs
+    await ev(a => { const ids = Object.values(decklab.wm.windows).filter(w => w.app === a).map(w => w.id); ids.slice(1).forEach(i => decklab.closeWindow(i)); }, app);
+    const only = (await wins(app))[0];
+    await ev(i => { decklab.wm.focus = i; }, only);
+    await ev(c => decklab.act(c, 'stash'), card); await page.waitForTimeout(400);
+    check('8q C1: (setup) the app\'s only window is in the cache', (await wins(app)).length === 0 && await ev(i => decklab.wm.stash.includes(i), only));
+    await page.locator(`[data-entity="${card}"]`).click(); await page.waitForTimeout(450);
+    check('8q C1: join with nothing running draws it out of the cache, here', await ev(([i, ws]) => decklab.wm.windows[i].ws === ws && !decklab.wm.stash.includes(i), [only, await ev(() => decklab.scene().outputs.main.ws.active)]));
+    await live('8q: card modes');
+
+    // S1–S7: the cache's forms. Two apps in the cache, then the form changes.
+    for (const w of Object.values(await ev(() => decklab.wm.windows))) if (w.ws === 'stash') await ev(i => decklab.closeWindow(i), w.id);
+    const ws = await ev(() => decklab.scene().outputs.main.ws.active);
+    await ev(() => decklab.setPref('stashForm', 'pile'));
+    const opened = [];
+    for (const c of ['card.main.1', 'card.main.2', 'card.main.1', 'card.main.3']) {
+      await page.locator(`[data-entity="${c}"]`).click({ modifiers: ['Shift'] }); await page.waitForTimeout(350);
+      opened.push(await ev(() => decklab.wm.focus));
+    }
+    for (const id of opened) { await ev(i => { decklab.wm.focus = i; }, id); await ev(i => decklab.act(Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.output === 'main' && e.app === decklab.wm.windows[i].app).id, 'stash'), id); await page.waitForTimeout(250); }
+    check('8q S2: « Un paquet »: one pile holds the four', JSON.stringify(await piles()) === '[["stash.main",4]]', JSON.stringify(await piles()));
+    // the setting, in Réglages › Deck
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(400);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.deck"]').click()); await page.waitForTimeout(200);
+    check('8q S6: Réglages › Deck: « Forme de la cache », « Piles au plus » off for one pack', await ev(() => document.querySelector('[data-entity="panel.main.settings.stashForm.pile"]')?.getAttribute('aria-checked') === 'true'
+      && document.querySelector('[data-entity="panel.main.settings.stashCap"]')?.disabled === true));
+    const t1 = await T();
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.stashForm.perApp"]').click()); await page.waitForTimeout(350);
+    check('8q S3: « Une pile par app »: a pile per app, in the order of first fold', JSON.stringify(await piles()) === '[["stash.main.files",2],["stash.main.terminal",1],["stash.main.code",1]]', JSON.stringify(await piles()));
+    check('8q S4: a change of piles is a topology', (await T()) > t1);
+    check('8q S6: « Piles au plus » is live for piles per app', await ev(() => document.querySelector('[data-entity="panel.main.settings.stashCap"]')?.disabled === false));
+    await shot('8q-settings-perapp');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    await live('8q: piles per app');
+    await shot('8q-piles');
+    check('8q S7: a pile is named by its app', await ev(() => document.querySelector('[data-entity="stash.main.terminal"]').getAttribute('aria-label') === 'Cache, Terminal'), await ev(() => document.querySelector('[data-entity="stash.main.terminal"]').getAttribute('aria-label')));
+    // S5: each pile has its sheet, its own windows
+    await page.locator('[data-entity="stash.main.files"]').click(); await page.waitForTimeout(350);
+    const items = await ev(() => [...document.querySelectorAll('[data-entity="sheet.stash.main.files"] .mi')].map(n => n.textContent.trim()));
+    check('8q S5: a pile\'s sheet lists its own windows', JSON.stringify(items) === '["Ressortir Fichiers","Ressortir Fichiers"]', JSON.stringify(items));
+    await shot('8q-pile-sheet');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    // S4: a fold into an existing pile is a paint
+    await page.locator('[data-entity="card.main.2"]').click({ modifiers: ['Shift'] }); await page.waitForTimeout(350);
+    const t2 = await T();
+    await ev(() => decklab.act('card.main.2', 'stash')); await page.waitForTimeout(250);
+    check('8q S4: a fold into an existing pile is a paint, the count follows', (await T()) === t2 && JSON.stringify(await piles()) === '[["stash.main.files",2],["stash.main.terminal",2],["stash.main.code",1]]', JSON.stringify(await piles()));
+    check('8q S4: the fold flies to its own pile', await ev(() => decklab.flights().some(f => f.output === 'main')));
+    // S3: the cap: past it, « + » holds the rest
+    await ev(() => decklab.setPref('stashCap', 2)); await page.waitForTimeout(250);
+    check('8q S3: past the cap, the last pile is « + »', JSON.stringify(await piles()) === '[["stash.main.files",2],["stash.main.more",3]]', JSON.stringify(await piles()));
+    check('8q S7: « + » is named « Autres »', await ev(() => document.querySelector('[data-entity="stash.main.more"]').getAttribute('aria-label') === 'Cache, Autres'));
+    await page.locator('[data-entity="stash.main.more"]').click(); await page.waitForTimeout(350);
+    const more = await ev(() => [...document.querySelectorAll('[data-entity="sheet.stash.main.more"] .mi')].map(n => n.textContent.trim()).sort());
+    check('8q S5: « + »\'s sheet lists the apps no other pile holds', JSON.stringify(more) === '["Ressortir Code","Ressortir Terminal","Ressortir Terminal"]', JSON.stringify(more));
+    // drawing the last of a pile takes the pile away (a topology), its sheet with it
+    await ev(() => decklab.setPref('stashCap', 4)); await page.waitForTimeout(250);
+    check('8q S4: a changed cap is a change of piles; the open sheet of a pile that went closes', !(await ev(() => !!decklab.scene().entities['sheet.stash.main.more'])));
+    await page.locator('[data-entity="stash.main.code"]').click(); await page.waitForTimeout(350);
+    await page.locator('[data-entity^="sheet.stash.main.code.draw."]').first().click(); await page.waitForTimeout(450);
+    check('8q S4: the last window drawn, its pile goes', JSON.stringify(await piles()) === '[["stash.main.files",2],["stash.main.terminal",2]]', JSON.stringify(await piles()));
+    check('8q S4: … and the window is back here', await ev(ws => Object.values(decklab.wm.windows).some(w => w.app === 'code' && w.ws === ws), ws));
+    await live('8q: draw from a pile');
+    // back to one pack: one card, every window; the setting is kept as asked
+    await ev(() => decklab.setPref('stashForm', 'pile')); await page.waitForTimeout(250);
+    check('8q S2: back to « Un paquet »: one pile, the four', JSON.stringify(await piles()) === '[["stash.main",4]]', JSON.stringify(await piles()));
+    await live('8q: one pack again');
+    // the cache is emptied for what follows
+    for (const w of Object.values(await ev(() => decklab.wm.windows))) if (w.ws === 'stash') await ev(i => { decklab.closeWindow(i); }, w.id);
+    check('8q: the cache is empty again', JSON.stringify(await piles()) === '[["stash.main",0]]', JSON.stringify(await piles()));
+  }
+
+  // ---- tranche 8p: rules per application, urgency, actions, groups (the shell's, P1–P9) ----
+  {
+    const toast = () => ev(() => decklab.scene().entities['toast.main']?.notice ?? null);
+    const has = title => ev(t => decklab.notices().list.some(n => n.title === t), title);
+    const send = n => ev(n => decklab.notify(n, { out: 'main' }), n);
+    await ev(() => decklab.setPref('toastMs', 6000));
+    // P1: a rule per application, set in Réglages › Notifications
+    await ev(() => decklab.openSettings('card.main.module.settings'));
+    await page.waitForTimeout(400);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.notifications"]').click());
+    await page.waitForTimeout(150);
+    const rows = await ev(() => [...document.querySelectorAll('[data-nrule]')].filter(n => n.getAttribute('aria-checked') === 'true').map(n => n.dataset.value));
+    check('8p P1: every application has a rule, « Afficher » by default', rows.length === 10 && rows.every(v => v === 'show'), JSON.stringify(rows));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nr-mail.silent"]').click());
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nr-chat.off"]').click());
+    await page.waitForTimeout(150);
+    check('8p P1: the rules are set from the page (radio groups)', await ev(() => decklab.prefs.notifRules.mail === 'silent' && decklab.prefs.notifRules.chat === 'off'
+      && document.querySelector('[data-entity="panel.main.settings.nr-mail.silent"]').getAttribute('aria-checked') === 'true'));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nr-music.show"]').focus());
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100);
+    check('8p P1: the arrows change a rule (the radio pattern)', await ev(() => decklab.prefs.notifRules.music === 'silent'));
+    await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(100);
+    await shot('8p-rules');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
+    await page.waitForTimeout(200);
+    await ev(() => decklab.store.dispatch({ type: 'entity.remove', id: 'toast.main' }));
+    const n0 = await ev(() => decklab.notices().list.length);
+    await send({ app: 'mail', title: 'Courrier silencieux', body: 'x' }); await page.waitForTimeout(200);
+    check('8p P1: a silent application: kept in the centre, no toast', (await has('Courrier silencieux')) && (await toast()) === null);
+    await send({ app: 'chat', title: 'Discussion coupée', body: 'x', urgency: 'critical' }); await page.waitForTimeout(200);
+    check('8p P1: an application turned off: nothing kept, even critical', !(await has('Discussion coupée')) && (await toast()) === null && (await ev(() => decklab.notices().list.length)) === n0 + 1);
+    await send({ app: 'files', title: 'Fichiers montrés', body: 'x' }); await page.waitForTimeout(250);
+    check('8p P1: an application with no rule shows its toast', (await toast()) === await ev(() => decklab.notices().list[0].id));
+    // P2: « Ne pas déranger » lets a critical through, unless that is off
+    await ev(() => decklab.setPref('dnd', true)); await page.waitForTimeout(150);
+    check('8p P2: « Ne pas déranger » takes a normal toast away', (await toast()) === null);
+    await send({ title: 'Batterie faible', body: 'Branchez le secteur.', icon: 'power', urgency: 'critical' }); await page.waitForTimeout(250);
+    check('8p P2: a critical shows its toast through « Ne pas déranger »', (await toast()) === await ev(() => decklab.notices().list[0].id));
+    await live('8p: critical through');
+    await ev(() => decklab.setPref('critThroughDnd', false)); await page.waitForTimeout(150);
+    check('8p P2: « Les alertes critiques passent » off: the critical toast leaves', (await toast()) === null);
+    await send({ title: 'Batterie très faible', urgency: 'critical' }); await page.waitForTimeout(200);
+    check('8p P2: … and the next critical has none', (await toast()) === null && (await has('Batterie très faible')));
+    await ev(() => { decklab.setPref('critThroughDnd', true); decklab.setPref('dnd', false); });
+    // P3 + P5: actions on the toast; « open » brings the application, the notice closes
+    await send({ app: 'notes', title: 'Note partagée', body: 'Lisez-la.', actions: [['open', 'Ouvrir'], ['later', 'Plus tard'], ['open', 'Doublon']] });
+    await page.waitForTimeout(300);
+    const acts = await ev(() => [...document.querySelectorAll('[data-entity="toast.main"] [data-nact]')].map(n => n.textContent));
+    check('8p P5/P3: the toast shows the actions, a repeated key dropped', JSON.stringify(acts) === '["Ouvrir","Plus tard"]', JSON.stringify(acts));
+    await shot('8p-toast-actions');
+    const w0 = await ev(() => Object.keys(decklab.wm.windows));
+    await page.locator('[data-entity="toast.main"] [data-nact$=":open"]').click(); await page.waitForTimeout(400);
+    check('8p P3: « Ouvrir » brings its application; the notice closes, the toast with it', await ev(() => decklab.wm.windows[decklab.wm.focus]?.app === 'notes') && !(await has('Note partagée')) && (await toast()) === null);
+    await send({ app: 'music', title: 'Lecture', body: 'Morceau 1', actions: [['next', 'Suivant']], resident: true }); await page.waitForTimeout(300);
+    await page.locator('[data-entity="toast.main"] [data-nact$=":next"]').click(); await page.waitForTimeout(300);
+    check('8p P3: a resident notice stays after its action', await has('Lecture'));
+    await ev(ids => { for (const id of Object.keys(decklab.wm.windows)) if (!ids.includes(id)) decklab.closeWindow(id); }, w0);
+    // P4: the centre, grouped by application
+    await ev(() => { for (let i = 1; i <= 5; i++) decklab.notify({ app: 'browser', title: 'Téléchargement ' + i, body: 'fini', actions: [['open', 'Ouvrir']] }, { toast: false }); });
+    await ev(() => decklab.openCentre('main')); await page.waitForTimeout(400);
+    const groups = await ev(() => [...document.querySelectorAll('[data-entity="env.main"] .ngroup')].map(g => [g.querySelector('.gt span').textContent, g.querySelectorAll('.nn').length, g.querySelector('.gt').getAttribute('aria-expanded'), g.querySelectorAll('[data-nact]').length]));
+    check('8p P4: groups by application, newest first; a folded one previews three, without actions', groups[0][0] === 'Navigateur' && groups[0][1] === 3 && groups[0][2] === 'false' && groups[0][3] === 0 && groups.every(g => g[1] <= 3), JSON.stringify(groups));
+    check('8p P4: one group per application', new Set(groups.map(g => g[0])).size === groups.length && groups.some(g => g[0] === 'Système'));
+    await ev(() => document.querySelector('[data-entity="env.main.group.browser"]').click()); await page.waitForTimeout(400);
+    const open = await ev(() => { const g = document.querySelector('[data-entity="env.main"] .ngroup'); return [g.querySelectorAll('.nn').length, g.querySelector('.gt').getAttribute('aria-expanded'), g.querySelectorAll('[data-nact]').length]; });
+    check('8p P4: unfolded, the group lists every notice with its actions', open[0] === 5 && open[1] === 'true' && open[2] === 5, JSON.stringify(open));
+    check('8p P7: unfolding is measured again: the centre holds its content', await ev(() => { const e = document.querySelector('[data-entity="env.main"]').getBoundingClientRect(), p = document.querySelector('[data-entity="env.main"] .epanel').getBoundingClientRect(); return p.bottom <= e.bottom + 0.5; }) && (await focused()) === 'env.main.group.browser', String(await focused()));
+    await live('8p: centre unfolded');
+    await shot('8p-centre');
+    await ev(() => document.querySelector('[data-entity="env.main"] [data-nact$=":open"]').click()); await page.waitForTimeout(400);
+    check('8p P3: an action in the centre closes its notice', (await ev(() => decklab.notices().list.filter(n => n.app === 'browser').length)) === 4);
+    await ev(ids => { for (const id of Object.keys(decklab.wm.windows)) if (!ids.includes(id)) decklab.closeWindow(id); }, w0);
+    if (!(await ev(() => decklab.scene().entities['env.main']?.tab === 'notifs'))) { await ev(() => decklab.openCentre('main')); await page.waitForTimeout(300); }
+    await ev(() => document.querySelector('[data-entity="env.main.gclose.browser"]').click()); await page.waitForTimeout(300);
+    check('8p P4: a group closes at once', (await ev(() => decklab.notices().list.filter(n => n.app === 'browser').length)) === 0 && (await ev(() => !document.querySelector('[data-entity="env.main.group.browser"]'))));
+    await live('8p: group closed');
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    if (!(await ev(() => decklab.scene().entities['env.main']?.tab === 'notifs'))) { await ev(() => decklab.openCentre('main')); await page.waitForTimeout(300); }
+    check('8p P9: the centre’s groups are English', await ev(() => [...document.querySelectorAll('[data-entity="env.main"] .gt span:first-of-type')].map(n => n.textContent).includes('System')));
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape');
+    await ev(() => { decklab.setPref('notifRules', {}); decklab.setPref('toastMs', 4200); });
+    await page.waitForTimeout(200);
   }
 
   // ---- tranche 8g: the shortcut table, its drift and the signed block ----
