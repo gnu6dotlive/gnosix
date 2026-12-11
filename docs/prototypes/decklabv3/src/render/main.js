@@ -94,6 +94,9 @@ const motion = defaultContracts();
 const prefs = {
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
   barPanelOpen: 'hover', barPanelDwellMs: 180,
+  // 9d, the v2's: the envelope stands at its module; near a corner (its edge
+  // within cornerSnapPx of it) it fuses with that corner (Q-29)
+  cornerSnap: true, cornerSnapPx: 40,
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,

@@ -286,7 +286,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const horizR = isHorizontal(T.rail);
     const toast = T.toasts[0];
     const along = s => s && { along: horizR ? s.w : s.h, across: horizR ? s.h : s.w };
-    const rc = railContributors({ len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size) });
+    const rc = railContributors({ len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size), anchor: env ? moduleAnchor(T, env) : null,
+      snap: prefs.cornerSnap, snapPx: prefs.cornerSnapPx, corner: SHAPE.holeRadius, shoulder: SHAPE.fillet });
     let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
     if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
     const profiles = {};
@@ -343,7 +344,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     v.bandD = d;
     bubblePaint(T, reduced);
     // (the bubble's block is measured once it is grown whole)
-    v.last = { geo, prof, blocks: blocks.filter(k => k.sh.kind !== 'dictation' || k.grown), railProf, railBox: rc.box, toastBox: rc.toastBox, env };
+    v.last = { geo, prof, blocks: blocks.filter(k => k.sh.kind !== 'dictation' || k.grown), railProf, railBox: rc.box, railSpan: rc.span, toastBox: rc.toastBox, env };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -487,6 +488,16 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
     n.dataset.page = p.page;
     joinRow(n);
+  }
+  // 9d: where along the rail the envelope's module sits (its centre, in the
+  // rail frame's u), read from its node in the output's own pixels (the
+  // output is scaled to the stage); the reveal moves the Bar across, never along
+  function moduleAnchor(T, env) {
+    const m = moduleEntity(store.scene, outputId, env.tab), n = m && nodes.get(m.id);
+    if (!n || !n.isConnected) return null;
+    const rr = root.getBoundingClientRect(), k = rr.width / T.w || 1, r = n.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    return toSide(T.Frail, (r.left + r.width / 2 - rr.left) / k, (r.top + r.height / 2 - rr.top) / k)[0];
   }
   // the panel's inner grid, from what was negotiated at open (p.layout)
   function layoutPanel(p, n) {

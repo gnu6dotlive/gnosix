@@ -80,7 +80,9 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
       + `<h3 class="grp">Panneaux</h3>`
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
-      + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
+      + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'))
+      + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
+      + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap));
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
     const fan = prefs.composition === 'fan';

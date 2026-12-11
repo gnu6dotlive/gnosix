@@ -64,6 +64,8 @@ const EN = {
   // settings: controls, options, hints
   'Côté de la Bar': 'Bar side', 'Gauche': 'Left', 'Haut': 'Top', 'Droite': 'Right',
   'Délai avant de cacher': 'Delay before hiding', 'Délai de survol': 'Hover delay',
+  'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
+  'Le panneau se tient à son module ; près d’un coin, il s’y soude.': 'A panel stands at its module; near a corner, it fuses with it.',
   'Ouvrir un panneau': 'Open a panel', 'Au survol': 'On hover', 'Au clic': 'On click',
   'Réserver sa place': 'Reserve its space',
   'Au survol seulement : les fenêtres lui laissent sa bande.': 'On hover only: windows leave its band.',

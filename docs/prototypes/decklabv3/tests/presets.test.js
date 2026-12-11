@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PRESETS, KEPT_PREFS, presetState, matchPreset, tunables, cleanPrefs, cleanRails, CHOICES, RANGES } from '../src/lab/presets.js';
 
 const D = {
-  prefs: { barReveal: 'hover', barPanelOpen: 'hover', stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, dictBubble: 'companion', dictGap: 20, dictPublisher: true, screen2: 'off', screen2Side: 'right', labMod: 'ALT', guides: false, heat: false, graph: false, hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
+  prefs: { barReveal: 'hover', barPanelOpen: 'hover', cornerSnap: true, cornerSnapPx: 40, stashForm: 'pile', stashCap: 4, cardForm: 'playing', cardFace: 'ivory', cardSize: 48, magnify: 1.5, composition: 'row', fanArc: 0.6, fanRot: 9, fanLift: 12, dictBubble: 'companion', dictGap: 20, dictPublisher: true, screen2: 'off', screen2Side: 'right', labMod: 'ALT', guides: false, heat: false, graph: false, hiddenApps: [], notifRules: {}, dnd: false, reducedMotion: 'system', lang: 'fr' },
   wm: { layout: 'dwindle', gapsIn: 6, orientation: 'left' },
   rails: { main: 'left', side: 'right' },
 };

@@ -35,6 +35,7 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **9a** | Le Super du labo et ses tracés | `Q-24`, `Q-25` | M | la limite de 8s (modificateur, guides) |
 | **9b** | Les reçus du bloc | — | S | la limite de 8g et 8o (les reçus) |
 | **9c** | Aucun liseré de bord : chaque sens a son signe | `Q-26`, `Q-27`, `Q-28` | S | gnosix.ds #1 (forge), D4 amendée |
+| **9d** | Le col : l'enveloppe se tient à son module | `Q-29`, `Q-30` | S | gnosix.ds #1, 2 ; une régression de la v3 sur la v2 et le shell |
 
 ---
 
@@ -797,6 +798,29 @@ Hyprland vivant aurait chargé. Le bouton « Appliquer » de la v2 n'a pas d'éq
 | E6 | L'urgence : une notification critique porte la rangée de puces d'AMD-001 en `--alert`, espacées sur sa hauteur ; une autre n'en porte pas. | gnosix.ds #1, 5 |
 | E7 | Les soulignés restent permis, bornés : horizontaux, sous le texte, pas plus larges que lui. Le choix d'un segmenté est une décoration du texte ; l'onglet actif d'un groupe, un pied de 2 px de son titre (qui se coupe en ellipse). | gnosix.ds #1, question |
 
-**Limites (écrites).** Le « col » (le module ouvert d'où pousse son enveloppe, `gnosix.ds` #1, 2) n'est pas fait : il change la matière et le placement de l'enveloppe, une tranche à part (`Q-27`). Le module Dictée en cours garde son anneau `.rec`, qui n'est pas un liseré. Les pixels ne sont pas comparés (`Q-18`) : la forme du pont est vérifiée par sa géométrie (il touche la page, au niveau de la rangée) et sur capture.
+**Limites (écrites).** Le « col » (le module ouvert d'où pousse son enveloppe, `gnosix.ds` #1, 2) n'est pas fait ici : il change la matière et le placement de l'enveloppe, une tranche à part (`Q-27`), faite en 9d. Le module Dictée en cours garde son anneau `.rec`, qui n'est pas un liseré. Les pixels ne sont pas comparés (`Q-18`) : la forme du pont est vérifiée par sa géométrie (il touche la page, au niveau de la rangée) et sur capture.
+
+**Taille : S.**
+
+## 9d — Le col : l'enveloppe se tient à son module
+
+**Fait (2026-12-11).** D1–D6 tenus (`tools/ci.sh` : node 220/220, QA 1668/1668 sur les trois graines), prouvés par la QA « tranche 9d » et `tests/envelope-anchor.test.js`. Décisions `Q-29`, `Q-30`.
+
+**Objectif.** Le dernier point de `gnosix.ds` #1 : le module ouvert est le col de son enveloppe, une seule matière. En le préparant, une régression est apparue : la v3 collait toujours l'enveloppe au coin du cadre, alors que la v2 et le shell la tiennent à son module.
+
+**Les faits (OBSERVÉ 2026-12-11).** La v2 centre le popover de la Bar sur l'ancre de son module, borné au côté (un arc du coin et un congé de chaque côté), et le soude au coin quand son bord passerait à moins de l'arc + `cornerSnapPx` d'un bout (`v2:src/ui/09-frame.js:102`) ; deux réglages, « Popovers collés au coin » (activé) et « Distance de collage » (40 px) (`v2:src/ui/00-core.js:49`). Le shell centre son popout sur l'ancre de son module, borné (`shell:crates/gnos-ux-gpui/src/bar_audio_popout.rs:46`, `shell:crates/gnos-ux-gpui/src/bar_popout_host.rs:870`). La v3 le partait toujours du coin (`railContributors`, avant 9d). La revue 04 avait écrit « comme dans la v2 » : c'était vrai seulement pour un module près du coin.
+
+**Parité à tenir (D1–D6).**
+
+| | Invariant | Source |
+|---|---|---|
+| D1 | L'enveloppe est centrée sur le module qui l'a ouverte (son centre le long du rail, lu dans les pixels de la sortie) ; la régularisation la joint à la Bar par deux congés : le module est son col. | `v2:src/ui/09-frame.js:102` |
+| D2 | Bornée au côté : un arc du coin et un congé à chaque bout ; une enveloppe trop longue pour se tenir centrée se soude au premier coin, sans dépasser le côté. | `shell:crates/gnos-ux-gpui/src/bar_audio_popout.rs:46` |
+| D3 | Collée au coin, comme dans la v2 : si son bord passerait à moins de l'arc + la distance de collage d'un bout, elle part du côté voisin, d'équerre, à ce bout-là (l'un ou l'autre). | `v2:src/ui/09-frame.js:104` |
+| D4 | Réglages › Bar › Panneaux : « Panneaux collés au coin » (activé) et « Distance de collage » (0–120 px, 40), des réglages qu'un préréglage remet à leur défaut. | `v2:src/ui/00-core.js:49` |
+| D5 | D'un module à l'autre, une coupe, comme sa taille (`Q-30`) ; un toast cède la place : après l'enveloppe, sinon avant, sinon le centre le garde. | `Q-30` |
+| D6 | Français et anglais ; la QA prouve le centre, le coin, le déplacement, les deux réglages, l'anglais, et un côté régulier. | 8t |
+
+**Limites (écrites).** Pas de glissement d'un module à l'autre (la v2 glissait par ressorts, le shell fait passer le corps d'une forme à l'autre, FOCUS-01B) : une tranche à part si l'opérateur la veut. Le module ouvert n'a pas de marque propre : la forme dit le lien.
 
 **Taille : S.**

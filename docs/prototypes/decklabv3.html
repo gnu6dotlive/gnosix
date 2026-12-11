@@ -2413,6 +2413,8 @@ const EN = {
   // settings: controls, options, hints
   'Côté de la Bar': 'Bar side', 'Gauche': 'Left', 'Haut': 'Top', 'Droite': 'Right',
   'Délai avant de cacher': 'Delay before hiding', 'Délai de survol': 'Hover delay',
+  'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
+  'Le panneau se tient à son module ; près d’un coin, il s’y soude.': 'A panel stands at its module; near a corner, it fuses with it.',
   'Ouvrir un panneau': 'Open a panel', 'Au survol': 'On hover', 'Au clic': 'On click',
   'Réserver sa place': 'Reserve its space',
   'Au survol seulement : les fenêtres lui laissent sa bande.': 'On hover only: windows leave its band.',
@@ -3370,7 +3372,7 @@ const PRESETS = [
 
 // the values a setting may take (8v, V8): a stored value outside them is dropped
 const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS };
-const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP };
+const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -4201,36 +4203,58 @@ function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
   return `<div class="epanel" id="${env.id}.panel">${body}</div>`;
 }
 
+// Where the envelope stands along the rail (9d, the v2's rule and the shell's
+// popout_top): centred on the module it was opened from, kept inside the side
+// (a hole corner and a fillet to spare at each end), so the module is its neck
+// and the regularisation joins the two with fillets. With `snap` on, an
+// envelope whose edge would come within `snapPx` of a corner fuses with that
+// corner instead: it starts at the frame's other side, square (flush). One too
+// long to stand centred fuses with the first corner. Returns { a, b, flush }
+// with flush -1 (the u = 0 corner), 1 (the u = len corner) or 0.
+function envelopeSpan({ len, alongLen, anchor, snap = true, snapPx = 40, corner = 18, shoulder = 24 }) {
+  const half = alongLen / 2, lo = corner + shoulder + half, hi = len - corner - shoulder - half;
+  const want = Number.isFinite(anchor) ? anchor : 0;
+  if (lo > hi) return { a: 0, b: Math.min(len - 8, alongLen), flush: -1 };
+  if (snap && want - half < corner + snapPx) return { a: 0, b: alongLen, flush: -1 };
+  if (snap && want + half > len - corner - snapPx) return { a: len - alongLen, b: len, flush: 1 };
+  const c = Math.min(hi, Math.max(lo, want));
+  return { a: c - half, b: c + half, flush: 0 };
+}
+
 // The rail side's contributors: the revealed band (depth d over the whole
-// side), the envelope, which starts in the frame's corner (flush: it meets
-// the next side squarely) and stands `depth` deep, and a toast, a free block
-// toward the other end of the side (TOAST_END from it), after the envelope
-// when the two would meet.
+// side), the envelope at its module (envelopeSpan; flush at a corner it meets
+// the next side squarely) standing `depth` deep, and a toast, a free block
+// toward the other end of the side (TOAST_END from it); when it would meet the
+// envelope it stands after it, or else before it, or is not drawn.
 const TOAST_END = 48, TOAST_GAP = 40;
-function railContributors({ len, d, envelope, toast }) {
+function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder }) {
   const list = [], flush = { a: d, b: d };
   if (d > 0.01) list.push({ lo: 0, hi: len, H: () => d });
-  let box = null, toastBox = null, envB = -Infinity;
+  let box = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null;
   if (envelope) {
     const pad = ENVELOPE_PAD, alongLen = envelope.along + 2 * pad, depth = envelope.across + 2 * pad;
-    const b = Math.min(len - 8, alongLen);
-    list.push(blockContributor({ a: -40, b, top: d + depth, rc: 10 }));
-    flush.a = d + depth;
-    box = { a: pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
-    envB = b;
+    span = envelopeSpan({ len, alongLen, anchor, snap, snapPx, corner, shoulder });
+    const { a, b } = span;
+    // flush: the matter runs past the corner, so the hole's arc there gives way
+    list.push(blockContributor({ a: span.flush < 0 ? -40 : a, b: span.flush > 0 ? len + 40 : b, top: d + depth, rc: 10 }));
+    if (span.flush < 0) flush.a = d + depth;
+    if (span.flush > 0) flush.b = d + depth;
+    box = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
+    envA = a; envB = b;
   }
   if (toast) {
     const pad = ENVELOPE_PAD, alongLen = toast.along + 2 * pad, depth = toast.across + 2 * pad;
-    let a = len - TOAST_END - alongLen;
-    if (a < envB + TOAST_GAP) a = envB + TOAST_GAP;
-    const b = a + alongLen;
+    const fits = a => a >= 8 && a + alongLen <= len - 8 && (a + alongLen <= envA - TOAST_GAP || a >= envB + TOAST_GAP);
+    const tries = [len - TOAST_END - alongLen, envB + TOAST_GAP, envA - TOAST_GAP - alongLen];
+    const a = tries.find(fits);
     // no room on this side: the toast is not drawn (the centre keeps it)
-    if (b <= len - 8) {
+    if (a !== undefined) {
+      const b = a + alongLen;
       list.push(blockContributor({ a, b, top: d + depth, rc: 10 }));
       toastBox = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
     }
   }
-  return { list, flush, box, toastBox };
+  return { list, flush, box, toastBox, span };
 }
 
 // A toast's face: the app's mark (or the notice's icon), its title and body.
@@ -4243,7 +4267,7 @@ const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const noticeMark = n => `<span class="ti-app" aria-hidden="true" style="--app:${n.app ? appColor(n.app) : 'var(--primary)'}">${(n.icon && NOTICE_ICONS[n.icon]?.()) || (n.app ? appIcon(n.app) : icon('bell'))}</span>`;
 // the icons a notice may name (literal, for the build's icon check)
 const NOTICE_ICONS = { power: () => icon('power'), keyboard: () => icon('keyboard'), cards: () => icon('cards'), 'arrow-down-to-arc': () => icon('arrow-down-to-arc'), bell: () => icon('bell'), joker: () => icon('joker'), terminal: () => icon('terminal') };
-return { ENVELOPE_TABS, ENVELOPE_PAD, envelopeHTML, TOAST_END, railContributors, toastHTML, NOTICE_ICONS };
+return { ENVELOPE_TABS, ENVELOPE_PAD, envelopeHTML, envelopeSpan, TOAST_END, railContributors, toastHTML, NOTICE_ICONS };
 })();
 
 /* ===== render/deck-layout.js ===== */
@@ -4765,7 +4789,9 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
       + `<h3 class="grp">Panneaux</h3>`
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
-      + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'));
+      + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'))
+      + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
+      + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap));
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
     const fan = prefs.composition === 'fan';
@@ -5452,7 +5478,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const horizR = isHorizontal(T.rail);
     const toast = T.toasts[0];
     const along = s => s && { along: horizR ? s.w : s.h, across: horizR ? s.h : s.w };
-    const rc = railContributors({ len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size) });
+    const rc = railContributors({ len: T.Frail.len, d, envelope: along(env?.size), toast: along(toast?.size), anchor: env ? moduleAnchor(T, env) : null,
+      snap: prefs.cornerSnap, snapPx: prefs.cornerSnapPx, corner: SHAPE.holeRadius, shoulder: SHAPE.fillet });
     let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
     if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
     const profiles = {};
@@ -5509,7 +5536,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     v.bandD = d;
     bubblePaint(T, reduced);
     // (the bubble's block is measured once it is grown whole)
-    v.last = { geo, prof, blocks: blocks.filter(k => k.sh.kind !== 'dictation' || k.grown), railProf, railBox: rc.box, toastBox: rc.toastBox, env };
+    v.last = { geo, prof, blocks: blocks.filter(k => k.sh.kind !== 'dictation' || k.grown), railProf, railBox: rc.box, railSpan: rc.span, toastBox: rc.toastBox, env };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -5653,6 +5680,16 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     for (const b of n.querySelectorAll('.setnav [data-page]')) b.setAttribute('aria-current', b.dataset.page === p.page ? 'page' : 'false');
     n.dataset.page = p.page;
     joinRow(n);
+  }
+  // 9d: where along the rail the envelope's module sits (its centre, in the
+  // rail frame's u), read from its node in the output's own pixels (the
+  // output is scaled to the stage); the reveal moves the Bar across, never along
+  function moduleAnchor(T, env) {
+    const m = moduleEntity(store.scene, outputId, env.tab), n = m && nodes.get(m.id);
+    if (!n || !n.isConnected) return null;
+    const rr = root.getBoundingClientRect(), k = rr.width / T.w || 1, r = n.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    return toSide(T.Frail, (r.left + r.width / 2 - rr.left) / k, (r.top + r.height / 2 - rr.top) / k)[0];
   }
   // the panel's inner grid, from what was negotiated at open (p.layout)
   function layoutPanel(p, n) {
@@ -6315,6 +6352,9 @@ const motion = defaultContracts();
 const prefs = {
   barReveal: 'hover', barRevealReserves: false, barHideMs: 450,
   barPanelOpen: 'hover', barPanelDwellMs: 180,
+  // 9d, the v2's: the envelope stands at its module; near a corner (its edge
+  // within cornerSnapPx of it) it fuses with that corner (Q-29)
+  cornerSnap: true, cornerSnapPx: 40,
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,

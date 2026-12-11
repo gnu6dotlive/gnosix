@@ -62,9 +62,9 @@ chromium headless shell 1228).
 
 ## 3. Graines et stabilité
 
-- La graine du fuzz navigateur est `QA_FUZZ_SEED` (`v3:qa/run.cjs:2847`). Trois graines sont la
+- La graine du fuzz navigateur est `QA_FUZZ_SEED` (`v3:qa/run.cjs:2897`). Trois graines sont la
   convention : **2026**, **7**, **99**.
-- **OBSERVÉ après 9c, 2026-12-11 :** 1659/1659 sur les trois graines (2026, 7, 99), par `tools/ci.sh` (1448 après 8t, 1494 après 8u, 1538 après 8v, 1551 après 8w, 1584 après 8x, 1601 après 8y, 1617 après 8z, 1642 après 9a, 1649 après 9b). Avant 8t, le total
+- **OBSERVÉ après 9d, 2026-12-11 :** 1668/1668 sur les trois graines (2026, 7, 99), par `tools/ci.sh` (1448 après 8t, 1494 après 8u, 1538 après 8v, 1551 après 8w, 1584 après 8x, 1601 après 8y, 1617 après 8z, 1642 après 9a, 1649 après 9b, 1659 après 9c). Avant 8t, le total
   variait d'une unité sans échec ; la cause était une ligne de profil de rail absente quand une Bar est cachée
   (`DL-016`, QUALIFIÉ) : corrigée en 8t, les lignes de `decklab.checks()` sont fixes.
 - Les contrôles vivants (`decklab.checks()`) mesurent la forme, la marge, le confinement et les
