@@ -54,3 +54,7 @@
       - radio "Au clic"
     - text: Délai de survol
     - slider "Délai de survol": "180"
+    - text: Panneaux collés au coin Le panneau se tient à son module ; près d’un coin, il s’y soude.
+    - switch "Panneaux collés au coin Le panneau se tient à son module ; près d’un coin, il s’y soude." [checked]
+    - text: Distance de collage
+    - slider "Distance de collage": "40"

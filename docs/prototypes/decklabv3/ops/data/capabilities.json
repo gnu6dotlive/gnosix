@@ -244,16 +244,23 @@
     "v3": "yes",
     "shell": "qualified",
     "proof": {
-      "tests": [],
+      "tests": [
+        "tests/envelope-anchor.test.js"
+      ],
       "qa": [
-        "enveloppe"
+        "enveloppe",
+        "tranche 9d"
       ],
       "refs": [
         "v3:src/render/bar.js:24",
-        "v2:src/i18n.js:131"
+        "v2:src/i18n.js:131",
+        "v3:src/render/bar.js:89",
+        "v3:src/render/view.js:495",
+        "v2:src/ui/09-frame.js:102",
+        "shell:crates/gnos-ux-gpui/src/bar_audio_popout.rs:46"
       ]
     },
-    "note": "La v2 nomme deux onglets « Tableau » et « Utilitaires » ; la v3 « Agenda » et « Réglages rapides ». I1 demande de les retirer."
+    "note": "La v2 nomme deux onglets « Tableau » et « Utilitaires » ; la v3 « Agenda » et « Réglages rapides ». I1 demande de les retirer. Depuis 9d (Q-29, Q-30) : l'enveloppe se tient à son module, collée au coin près d'un bout, comme dans la v2 ; le shell la centre aussi. La v3 la collait toujours au coin."
   },
   {
     "id": "CAP-13",
@@ -635,6 +642,6 @@
         "v2:template.html:74"
       ]
     },
-    "note": "9c (Q-26, Q-27, Q-28 ; forge gnu6/gnosix.ds #1) : la v2 avait un liseré (la navigation des Réglages), la v3 en avait cinq ; aucun ne reste. Où l'on est : la rangée de la matière de la page, ouverte sur elle quand elle la touche ; lequel parmi ses pairs : l'arête sortie du sillon ; en vigueur : une puce ; l'urgence : la rangée de puces en alerte. Le col de l'enveloppe reste à faire."
+    "note": "9c (Q-26, Q-27, Q-28 ; forge gnu6/gnosix.ds #1) : la v2 avait un liseré (la navigation des Réglages), la v3 en avait cinq ; aucun ne reste. Où l'on est : la rangée de la matière de la page, ouverte sur elle quand elle la touche ; lequel parmi ses pairs : l'arête sortie du sillon ; en vigueur : une puce ; l'urgence : la rangée de puces en alerte. Le col de l'enveloppe : fait en 9d."
   }
 ]

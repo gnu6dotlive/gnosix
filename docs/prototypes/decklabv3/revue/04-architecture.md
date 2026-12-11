@@ -687,3 +687,12 @@ Porte la règle de la forge `gnu6/gnosix.ds` #1 (`Q-26`), qui amende D4. La pari
 - **Une feuille change ce qu'elle porte.** La page devenue `surface-2`, ses boîtes `surface-2` se seraient fondues : elles sont creusées (`--well`), comme le reste des contrôles (Q-08).
 - **Le garde est double.** Un test node lit le CSS et le JS ; la QA balaie les styles calculés, pseudo-éléments compris. Un liseré écrit par le JS, ou hérité d'une règle oubliée, ne passe ni l'un ni l'autre.
 - **Un contexte mal nommé.** L'issue prenait `.bar .module[aria-pressed]` pour le module ouvert : c'est la Dictée en cours. Le col reste une tranche à part (`Q-27`).
+
+## Tranche 9d : le col de l'enveloppe
+
+Le dernier point de `gnosix.ds` #1 (`Q-29`, `Q-30`). La parité est dans `ROADMAP.md` (D1–D6).
+
+- **Une phrase corrigée.** La tranche 7 avait écrit « l'enveloppe part du coin du cadre, comme dans la v2 ». La v2 ne le fait que pour un module près du coin ; ailleurs elle la centre sur son module, comme le shell. La v3 a perdu ce comportement, et 9d le rend.
+- **Une fonction pure, la règle de la v2.** `envelopeSpan` dit où l'enveloppe se tient : centrée, bornée par l'arc du coin et un congé, soudée à l'un des deux coins (`flush` -1 ou 1). La matière ne change pas : un bloc au milieu du côté, que la régularisation raccorde par ses congés, c'est le col.
+- **L'ancre est lue, pas supposée.** `moduleAnchor` lit le centre du module dans les pixels de la sortie (la sortie est mise à l'échelle de la scène). La révélation déplace la Bar en travers, jamais le long : l'ancre ne bouge pas avec elle.
+- **Le toast cède la place.** Il essaie sa place au bout, puis après l'enveloppe, puis avant ; sinon il n'est pas dessiné et le centre garde la notification.

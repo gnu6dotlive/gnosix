@@ -2453,6 +2453,56 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
     check('9b: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await ev(() => decklab.checks().filter(c => c.errors.length).length)) === 0);
   }
+  // ---- tranche 9d: the envelope stands at its module, the module is its neck (Q-29, Q-30) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    await ev(() => { decklab.setPref('barPanelOpen', 'hover'); decklab.setPref('cornerSnap', true); decklab.setPref('cornerSnapPx', 40); }); await page.waitForTimeout(200);
+    const ob = await page.locator('[data-out=main]').boundingBox();
+    await page.mouse.move(ob.x + 1, ob.y + ob.height * 0.45, { steps: 3 }); await page.waitForTimeout(450);
+    const hoverMod = async m => { const r = await page.locator(`[data-entity="mod.main.${m}"]`).boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 3 }); await page.waitForTimeout(500); };
+    // where the envelope stands along the rail, and where its module's centre is (output pixels, rail frame)
+    const where = m => ev(m => {
+      const v = decklab.views.find(x => x.id === 'main'), T = v.topo, L = v.last, root = v.root, rr = root.getBoundingClientRect(), k = rr.width / T.w;
+      const r = document.querySelector(`[data-entity="mod.main.${m}"]`).getBoundingClientRect(), F = T.Frail;
+      const cx = (r.left + r.width / 2 - rr.left) / k, cy = (r.top + r.height / 2 - rr.top) / k;
+      const u = (cx - F.o[0]) * F.t[0] + (cy - F.o[1]) * F.t[1];
+      return { tab: decklab.scene().entities['env.main']?.tab, open: decklab.prefs.barPanelOpen, rail: T.rail, show: decklab.barShow('main'), span: L.railSpan, u, len: F.len, reg: (L.railProf && decklab.checks().find(c => c.name === 'main: contour régulier côté Bar')?.errors) || [] };
+    }, m);
+    await hoverMod('status');
+    let W = await where('status');
+    check('9d D1: the envelope on Réglages rapides stands centred on its module, the module its neck', W.tab === 'status' && W.span && W.span.flush === 0 && Math.abs((W.span.a + W.span.b) / 2 - W.u) < 1.5, JSON.stringify(W));
+    check('9d D1: the Bar side stays regular (the envelope joins it with fillets)', W.reg.length === 0, JSON.stringify(W.reg));
+    await shot('9d-envelope-at-module');
+    await hoverMod('clock');
+    W = await where('clock');
+    check('9d D3: near the corner (its edge within the arc + 40 px), the agenda fuses with the corner, flush', W.tab === 'clock' && W.span.flush === -1 && W.span.a === 0, JSON.stringify(W));
+    await hoverMod('notifs');
+    const N = await where('notifs');
+    // the v2's rule, whatever the centre's length: its edge within the corner's arc (18) + 40 px fuses, else it stands centred
+    const rule = (W, px) => { const half = (W.span.b - W.span.a) / 2; return W.u - half < 18 + px ? W.span.flush === -1 && W.span.a === 0 : W.span.flush === 0 && Math.abs((W.span.a + W.span.b) / 2 - W.u) < 1.5; };
+    check('9d D2: a hover on another module moves the envelope to it, by the same rule, a cut (Q-30): nothing left running', N.tab === 'notifs' && rule(N, 40) && (await ev(() => decklab.checks().filter(c => c.errors.length).length)) === 0, JSON.stringify(N));
+    // D4: the two settings of the v2, in Réglages › Bar › Panneaux
+    await ev(() => decklab.setPref('cornerSnap', false)); await page.waitForTimeout(250);
+    await hoverMod('clock');
+    W = await where('clock');
+    check('9d D4: « Panneaux collés au coin » off: the agenda stands at its module too, kept inside the side', W.span.flush === 0 && W.span.a >= 18 + 24 - 0.5, JSON.stringify(W));
+    await ev(() => { decklab.setPref('cornerSnap', true); decklab.setPref('cornerSnapPx', 0); }); await page.waitForTimeout(250);
+    await hoverMod('session'); await hoverMod('clock');
+    W = await where('clock');
+    check('9d D4: « Distance de collage » 0: it fuses only when its edge would cross the corner\'s arc itself', rule(W, 0), JSON.stringify(W));
+    await page.mouse.move(ob.x + ob.width / 2, ob.y + ob.height - 4, { steps: 3 }); await page.waitForTimeout(500);
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.bar"]').click()); await page.waitForTimeout(300);
+    const rows = await ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage'); const sw = p.querySelector('[data-entity="panel.main.settings.cornerSnap"]'), rg = p.querySelector('[data-entity="panel.main.settings.cornerSnapPx"]'); return { sw: sw?.getAttribute('aria-checked'), rg: !!rg, text: p.textContent.includes('Panneaux collés au coin') && p.textContent.includes('Distance de collage') }; });
+    check('9d D4: Réglages › Bar: « Panneaux collés au coin » and « Distance de collage »', rows.sw === 'true' && rows.rg && rows.text, JSON.stringify(rows));
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    const en = await ev(() => document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent);
+    check('9d D5: English', en.includes('Panels snap to the corner') && en.includes('Snap distance') && en.includes('A panel stands at its module; near a corner, it fuses with it.'));
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]')?.click()); await page.waitForTimeout(250);
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
+    check('9d: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await ev(() => decklab.checks().filter(c => c.errors.length).length)) === 0);
+  }
   // ---- tranche 9c: no edge stripe (gnosix.ds #1); each meaning has its own sign ----
   {
     const st0 = await ev(() => decklab.labState());

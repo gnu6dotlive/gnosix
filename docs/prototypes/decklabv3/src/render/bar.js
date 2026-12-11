@@ -78,36 +78,58 @@ export function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
   return `<div class="epanel" id="${env.id}.panel">${body}</div>`;
 }
 
+// Where the envelope stands along the rail (9d, the v2's rule and the shell's
+// popout_top): centred on the module it was opened from, kept inside the side
+// (a hole corner and a fillet to spare at each end), so the module is its neck
+// and the regularisation joins the two with fillets. With `snap` on, an
+// envelope whose edge would come within `snapPx` of a corner fuses with that
+// corner instead: it starts at the frame's other side, square (flush). One too
+// long to stand centred fuses with the first corner. Returns { a, b, flush }
+// with flush -1 (the u = 0 corner), 1 (the u = len corner) or 0.
+export function envelopeSpan({ len, alongLen, anchor, snap = true, snapPx = 40, corner = 18, shoulder = 24 }) {
+  const half = alongLen / 2, lo = corner + shoulder + half, hi = len - corner - shoulder - half;
+  const want = Number.isFinite(anchor) ? anchor : 0;
+  if (lo > hi) return { a: 0, b: Math.min(len - 8, alongLen), flush: -1 };
+  if (snap && want - half < corner + snapPx) return { a: 0, b: alongLen, flush: -1 };
+  if (snap && want + half > len - corner - snapPx) return { a: len - alongLen, b: len, flush: 1 };
+  const c = Math.min(hi, Math.max(lo, want));
+  return { a: c - half, b: c + half, flush: 0 };
+}
+
 // The rail side's contributors: the revealed band (depth d over the whole
-// side), the envelope, which starts in the frame's corner (flush: it meets
-// the next side squarely) and stands `depth` deep, and a toast, a free block
-// toward the other end of the side (TOAST_END from it), after the envelope
-// when the two would meet.
+// side), the envelope at its module (envelopeSpan; flush at a corner it meets
+// the next side squarely) standing `depth` deep, and a toast, a free block
+// toward the other end of the side (TOAST_END from it); when it would meet the
+// envelope it stands after it, or else before it, or is not drawn.
 export const TOAST_END = 48, TOAST_GAP = 40;
-export function railContributors({ len, d, envelope, toast }) {
+export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder }) {
   const list = [], flush = { a: d, b: d };
   if (d > 0.01) list.push({ lo: 0, hi: len, H: () => d });
-  let box = null, toastBox = null, envB = -Infinity;
+  let box = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null;
   if (envelope) {
     const pad = ENVELOPE_PAD, alongLen = envelope.along + 2 * pad, depth = envelope.across + 2 * pad;
-    const b = Math.min(len - 8, alongLen);
-    list.push(blockContributor({ a: -40, b, top: d + depth, rc: 10 }));
-    flush.a = d + depth;
-    box = { a: pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
-    envB = b;
+    span = envelopeSpan({ len, alongLen, anchor, snap, snapPx, corner, shoulder });
+    const { a, b } = span;
+    // flush: the matter runs past the corner, so the hole's arc there gives way
+    list.push(blockContributor({ a: span.flush < 0 ? -40 : a, b: span.flush > 0 ? len + 40 : b, top: d + depth, rc: 10 }));
+    if (span.flush < 0) flush.a = d + depth;
+    if (span.flush > 0) flush.b = d + depth;
+    box = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
+    envA = a; envB = b;
   }
   if (toast) {
     const pad = ENVELOPE_PAD, alongLen = toast.along + 2 * pad, depth = toast.across + 2 * pad;
-    let a = len - TOAST_END - alongLen;
-    if (a < envB + TOAST_GAP) a = envB + TOAST_GAP;
-    const b = a + alongLen;
+    const fits = a => a >= 8 && a + alongLen <= len - 8 && (a + alongLen <= envA - TOAST_GAP || a >= envB + TOAST_GAP);
+    const tries = [len - TOAST_END - alongLen, envB + TOAST_GAP, envA - TOAST_GAP - alongLen];
+    const a = tries.find(fits);
     // no room on this side: the toast is not drawn (the centre keeps it)
-    if (b <= len - 8) {
+    if (a !== undefined) {
+      const b = a + alongLen;
       list.push(blockContributor({ a, b, top: d + depth, rc: 10 }));
       toastBox = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
     }
   }
-  return { list, flush, box, toastBox };
+  return { list, flush, box, toastBox, span };
 }
 
 // A toast's face: the app's mark (or the notice's icon), its title and body.
