@@ -283,6 +283,12 @@ const EN = {
   'Page du labo seul : elle n’existera pas dans le shell.': 'A page of the lab alone: it will not exist in the shell.',
   'Mouvement réduit': 'Reduced motion', 'Suivre le système': 'Follow the system', 'Toujours : les vols, le retuilage et les macros vont droit au but, quel que soit le système.': 'Always: flights, retiling and macros go straight to the end, whatever the system says.',
   'Réinitialiser remet chaque réglage à son défaut. La langue, le mouvement réduit, le Super du labo, les tracés, « Ne pas déranger » et vos listes (règles, apps masquées, raccourcis, sorties) restent.': 'Reset puts every setting back to its default. The language, the reduced motion, the lab’s Super, the drawings, “Do not disturb” and your lists (rules, hidden apps, shortcuts, outputs) stay.',
+  // 9b: the receipts
+  'Reçus': 'Receipts', 'Aucun reçu.': 'No receipts.', ' raccourcis · ': ' shortcuts · ', ' conflits · ': ' conflicts · ', ' conflit · ': ' conflict · ',
+  'démarrage': 'start', 'raccourci retiré': 'shortcut removed', 'raccourci enregistré': 'shortcut recorded', 'adoption': 'adoption', 'combinaison cédée': 'chord given up',
+  'retouche importée': 'edit imported', 'bloc réécrit': 'block rewritten', 'macro supprimée': 'macro deleted', 'commande supprimée': 'command deleted',
+  'macro modifiée': 'macro changed', 'commande modifiée': 'command changed', 'macro créée': 'macro created', 'commande créée': 'command created',
+  'table d’origine': 'original table', 'options de fenêtres': 'window options',
   // 9a: the lab's Super and its drawings
   'Super dans le labo': 'Super in the lab', 'Bouton seulement': 'Button only', 'Tracés': 'Drawings',
   'Le navigateur garde la touche Super : le labo la remplace. Le bouton « Super » de l’en-tête la tient pour un raccourci ou un appui, quel que soit ce réglage.': 'The browser keeps the Super key: the lab stands in for it. The header’s “Super” button holds it for one shortcut or one press, whatever this setting.',

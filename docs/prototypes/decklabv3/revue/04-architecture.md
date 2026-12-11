@@ -571,6 +571,15 @@ Ferme `DL-009` (#53), `DL-016` (#60), `DL-017` (#61) et `DL-018` (#62). La déci
 - **Les attentes vraies.** Deux entrées `WAITS` (Langue, Comportement) n'étaient jamais affichées ; elles le sont, et un test node lie chaque entrée à sa page. Le repli « Contrôles sans table », jamais atteint dans le labo, cachait en test une page sans contrôle reconnu (« Attend : undefined ») ; il est retiré et le test reconnaît les contrôles de la table.
 - **La baseline ARIA.** Un labo neuf, dans son propre contexte : l'arbre de rôles et de noms de cinq surfaces, comparé ligne à ligne à `qa/aria/*.yml`. La baseline a été relue avant d'entrer dans le dépôt. Elle a montré que le nom d'un préréglage collait son nom et son indice (« Gnosix les défauts ») : le nom est maintenant « Gnosix », l'indice sa description (la baseline suit). Les pages du labo gardent « labo » dans leur nom (« Fenêtres labo ») : le badge porte une information réelle.
 
+## Tranche 9b : les reçus du bloc
+
+Lève la limite écrite en 8g et 8o. La référence est la v2 ; aucune décision nouvelle. La parité est dans `ROADMAP.md` (R1–R6).
+
+- **Un reçu est une relecture.** `receiptOf` (pur, testé) lit le bloc écrit : sa révision, le nombre de raccourcis, ceux qu'Hyprland n'exécuterait pas comme la table le dit. Il ne recopie pas ce que la table croit avoir écrit.
+- **Une raison par chemin.** `syncCtl` reçoit la raison du geste qui l'appelle ; une écriture directe (importer, réécrire, rétablir la table) laisse la sienne. Un changement de la table qui ne change aucune ligne (une macro vide) laisse un reçu à la révision du fichier, qui n'a pas bougé.
+- **Comme la v2, pas gardés.** Ils vivent avec la page ; le premier est « démarrage ».
+- **Un nom corrigé.** L'arriéré disait « reçus des macros » : les reçus de la v2 sont ceux du bloc.
+
 ## Tranche 9a : le Super du labo et ses tracés
 
 Lève la limite écrite en 8s. La référence est la v2 ; les décisions sont `Q-24` (le Super) et `Q-25` (les tracés). La parité est dans `ROADMAP.md` (A1–A7, G1–G7).

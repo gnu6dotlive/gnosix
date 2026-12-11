@@ -276,6 +276,16 @@ export function syncBlock(reg, conf, config = []) {
   if (blk.found) reg.rev = Math.max(reg.rev, blk.rev) + 1;
   return { conf: writeBlock(reg, conf, config), written: true, blocked: false };
 }
+// A receipt (9b, the v2's « Reçus », 04-panels.js applyControls): what a
+// write of the block left, read back from the file: its revision, the table's
+// shortcuts, the shortcuts Hyprland would not run as the table says
+// (conflicts and missing ones), and why it was written. The last six are kept.
+export const RECEIPTS_KEPT = 6;
+export function receiptOf(reg, conf, why, at) {
+  const rows = classify(reg, parseBinds(conf));
+  return { at, rev: readBlock(conf).rev ?? reg.rev, n: reg.binds.length, bad: rows.filter(r => r.state === 'conflict' || r.state === 'missing').length, why };
+}
+export const addReceipt = (list, r) => [r, ...list].slice(0, RECEIPTS_KEPT);
 // Sign the block as it is now (the user's edits become the reference).
 export const resign = conf => conf.replace(/^# gnosix:begin rev=(\d+) sha256=[0-9a-f]+$/m, (m, r) => `# gnosix:begin rev=${r} sha256=${sha256(readBlock(conf).body ?? '')}`);
 

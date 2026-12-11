@@ -31,6 +31,10 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .labdraw .f-edge{stroke:var(--info);stroke-width:3}
 .labdraw .f-head{fill:var(--info)}
 .labdraw .f-key{fill:var(--info);font:15px var(--mono)}
+/* 9b: the receipts of the block, newest first */
+.panel .receipts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:var(--t-s);color:var(--ink-2)}
+.panel .receipts li{display:flex;gap:10px}
+.panel .receipts li:first-child{color:var(--ink)}
 #ro{font:var(--t-xs) var(--mono);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stage{position:relative;overflow:hidden;display:grid;place-items:center;padding:16px}
 /* the lab's sidebar (8s): beside the stage, never over an output */
