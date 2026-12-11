@@ -4,7 +4,7 @@
 // semantic: radio groups, switches, labelled ranges.
 import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
-import { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
+import { WM_OPTIONS, OPTION_LABELS, FOLLOW_HINTS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
 import { APPS, appName, catalogApps, macroIcon } from './seed.js';
 import { TOKENS } from './tokens.js';
 import { tunables } from '../lab/presets.js';
@@ -129,10 +129,12 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
       + building(page);
   } else if (page === 'behaviour') {
+    // (Q-22: follow_mouse other than 1 gates the cursor; its rows stay, greyed)
+    const gated = wm.cfg.followMouse !== 1;
     body = `<h3 class="grp">Le curseur</h3>`
-      + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
-      + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
-      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus))
+      + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']], 'pref', gated), gated ? `Sans effet : follow_mouse vaut ${wm.cfg.followMouse} (Réglages › Fenêtres).` : 'Fenêtres, cartes, modules et éléments des surfaces.')
+      + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus, 'pref', gated), 'Sinon, seulement en entrant dans un autre élément.')
+      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', gated || !prefs.mouseRefocus))
       + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
       + `<h3 class="grp">Les cartes</h3>`
       + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
@@ -213,8 +215,10 @@ function windowsPage(wm, prefs) {
     const g = WM_OPTIONS.find(o => o[0] === k)[3];
     if (g !== group) { h += `<h3 class="grp">${g}</h3>`; group = g; }
     const v = wm.cfg[k];
-    const ctl = kind === 'seg' ? seg(k, v, a[0], 'wm') : kind === 'switch' ? sw(k, v, 'wm') : rng(k, v, a[0], a[1], a[2], a[3], 'wm');
-    h += row(OPTION_LABELS[k], ctl);
+    // (the veil's strength without the veil: in place, greyed)
+    const dis = k === 'dimStrength' && !wm.cfg.dimInactive;
+    const ctl = kind === 'seg' ? seg(k, v, a[0], 'wm') : kind === 'switch' ? sw(k, v, 'wm') : rng(k, v, a[0], a[1], a[2], a[3], 'wm', dis);
+    h += row(OPTION_LABELS[k], ctl, k === 'followMouse' ? `follow_mouse ${v} · ${FOLLOW_HINTS[v] || ''}` : '');
   }
   h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Alt+Ctrl+flèches.');
   h += `<h3 class="grp">Règles d’application</h3>`;

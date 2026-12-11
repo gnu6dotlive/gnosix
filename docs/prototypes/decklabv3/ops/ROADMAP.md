@@ -30,6 +30,7 @@ c'est elle qui rend le labo utilisable au quotidien.
 | **8v** | Deck : forme des cartes, éventail | `Q-17`, `Q-20` | M | `WAITS.deck` ; préréglages Tuiles, Éventail, Tarot |
 | **8w** | Focus et fiches : champ rempli, surfaces à la saisie | `Q-02`, `Q-14` | S | les ◐ de `parite-v2.md` (focus au pointeur, fiches) |
 | **8x** | Dictée : la carte du micro et sa bulle | `Q-07`, `Q-21` | M | `WAITS.dictation` ; le ◐ « la carte Dictée » de `parite-v2.md` |
+| **8y** | « Master » entier : `follow_mouse`, fenêtres inactives voilées | `Q-17`, `Q-22` | S | la limite de 8s (« Master ») |
 
 ---
 
@@ -388,7 +389,7 @@ le wm, la table, les modules et la disposition le sont).
 | H9 | Tout est en français et en anglais ; la barre latérale se parcourt au clavier ; ses noms accessibles suivent. | 8i, 8r |
 
 **Limites (écrites, non portées) — en partie levées en 8v.** Préréglages Tuiles, Éventail, Tarot et
-les faces sombres de « Bar en haut » : portés en 8v (`Q-20`), avec leurs réglages. « Master » ne porte ni `follow_mouse 2` ni les inactives grisées (absents de la v3). Le modificateur du labo
+les faces sombres de « Bar en haut » : portés en 8v (`Q-20`), avec leurs réglages. « Master » entier (`follow_mouse 2`, les inactives voilées) : porté en 8y (`Q-22`). Le modificateur du labo
 (Ctrl+Alt, verrou) et les guides de la v2 ne sont pas portés. Les réglages de la v2 restent dans
 leurs pages (Affichage pour l'écran 2, Langue pour la langue) : Labo ne les duplique pas.
 
@@ -619,3 +620,43 @@ retrait de module que la v3 n'a pas ; le module Dictée posé sur le bureau (`pl
 n'est pas porté.
 
 **Taille : M.**
+
+## 8y — « Master » entier : `follow_mouse`, fenêtres inactives voilées
+
+**Fait (2026-12-11).** Y1–Y8 tenus (`tools/ci.sh` : node 200/200, QA 1601/1601 sur les trois graines), prouvés par la QA « tranche 8y » et `tests/hyprconf.test.js` ; la baseline ARIA de la barre latérale suit (l'aide de « Master », relue) ; le test de 8s H3 suit (« Master » de la v2).
+En chemin : une option du wm gardée n'était vérifiée que par son type ; une valeur hors des choix de son contrôle est maintenant refusée (`optionOk`). Une exigence de Y5 écrite en premier (le contraste du texte voilé) a été retirée avant le code : le voile baisse le contraste par nature, et la v2 ne la portait pas.
+
+**Objectif.** Lever la limite écrite en 8s : le préréglage « Master » de la v2 règle aussi
+`follow_mouse 2` et `dim_inactive` ; la v3 n'a ni l'un ni l'autre.
+
+**Dépendances.** `Q-17` (les préréglages, 8s), `Q-22` (`follow_mouse` et « Le curseur donne le clavier », décidé le 2026-12-11).
+
+**Les faits (OBSERVÉ 2026-12-11).** La v2 : `follow_mouse` est une option du wm (0 à 3, défaut 1,
+`input:follow_mouse`, `v2:src/ui/00b-wmopts.js:14`) ; 0 : seul le clic donne le clavier ; 1 : le clavier suit
+le pointeur ; 2 : le pointeur survole, le clic donne le clavier ; 3 : clavier et pointeur séparés, un clic
+sur une fenêtre ne prend pas le clavier (`v2:src/focus.js:28-46`) ; hors de 1, le curseur ne donne le clavier
+à rien, la portée du curseur ne joue pas (`v2:src/ui/08-input.js:107`). `dim_inactive` (non par défaut) et
+`dim_strength` (0,2, de 0 à 0,8) voilent les fenêtres inactives (`v2:src/ui/00b-wmopts.js:41-42`,
+`v2:src/ui/01-windows.js:152`), le voile changeant en 0,2 s (un fondu, `v2:template.html:47`). « Master » :
+`layout master`, `orientation center`, `followMouse 2`, `dimInactive` (`v2:src/ui/00-core.js:65`). La v3 :
+la table des options du wm (Réglages › Fenêtres, `v3:src/wm/hyprconf.js:7`) n'a ni l'un ni l'autre ; le
+curseur donne le clavier selon « Le curseur donne le clavier » (tout, fenêtres, non ;
+`v3:src/render/main.js:579`) ; « Master » ne règle que la disposition (`v3:src/lab/presets.js:15`).
+
+**Parité à tenir (Y1–Y8).**
+
+| | Invariant | Source |
+|---|---|---|
+| Y1 | `follow_mouse` est une option du wm (Réglages › Fenêtres, groupe « Entrée ») : 0, 1 (défaut), 2, 3, chacune avec son effet dit ; elle s'écrit dans `hyprland.conf` (`input:follow_mouse`) et se relit d'une retouche. | `v2:src/ui/00b-wmopts.js:14` |
+| Y2 | Son effet sur le focus (`Q-22`, la v2) : sous 1, « Le curseur donne le clavier » décide comme aujourd'hui ; sous 0, 2 et 3, le curseur ne donne le clavier à rien (2 : il survole, un clic donne le clavier) ; la rangée de Comportement est alors grisée et dit pourquoi. | `Q-22`, `v2:src/ui/08-input.js:107` |
+| Y3 | Un clic : sous 0, 1 et 2, il donne le clavier à ce qu'il touche ; sous 3, un clic sur une fenêtre ne le lui donne pas (une carte, un module, un élément de surface le prennent toujours). | `v2:src/focus.js:36` |
+| Y4 | `dim_inactive` (non par défaut) et `dim_strength` (0,2 ; de 0 à 0,8 ; grisé sans le voile) : options du wm (groupe « Décoration »), écrites et relues comme les autres. | `v2:src/ui/00b-wmopts.js:41` |
+| Y5 | Le voile : les fenêtres inactives de chaque sortie, à la force réglée ; la fenêtre au focus n'en a pas. Il change d'un coup, sans fondu (la règle du labo ; la v2 fondait en 0,2 s). Il ne couvre que les fenêtres, jamais la Bar, le Deck ni les surfaces. | `v2:src/ui/01-windows.js:152` |
+| Y6 | « Master » est celui de la v2 : disposition maîtresse au centre, `follow_mouse 2`, voile. Un préréglage garde la langue et les listes (8s). | `v2:src/ui/00-core.js:65`, `Q-17` |
+| Y7 | Les réglages sont gardés (la configuration du wm), une valeur hors de ses choix est refusée ; français et anglais. | 8g, 8s H8 |
+| Y8 | La QA prouve chaque mode de `follow_mouse` (survol, clic, sur une fenêtre, une carte, un module) et le voile sur les trois graines ; la baseline ARIA des Réglages suit (relue). | `Q-18` |
+
+**Limites (écrites).** `active_opacity`, `inactive_opacity` et `dim_special` de la v2 ne sont pas portés.
+
+**Taille : S.**
+

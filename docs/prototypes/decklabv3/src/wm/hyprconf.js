@@ -13,12 +13,29 @@ export const WM_OPTIONS = [
   ['forceSplit', 'dwindle:force_split', ['seg', [[0, 'Curseur'], [1, 'Gauche'], [2, 'Droite']]], 'Dwindle'],
   ['mfact', 'master:mfact', ['range', 0.2, 0.8, 0.01, ''], 'Master'],
   ['orientation', 'master:orientation', ['seg', [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite'], ['bottom', 'Bas'], ['center', 'Centre']]], 'Master'],
+  // 8y, the v2's (Q-22): Hyprland's follow_mouse, and the inactive windows' veil
+  ['followMouse', 'input:follow_mouse', ['seg', [[0, '0 · clic'], [1, '1 · suit'], [2, '2 · survol'], [3, '3 · séparés']]], 'Entrée'],
+  ['dimInactive', 'decoration:dim_inactive', ['switch'], 'Décoration'],
+  ['dimStrength', 'decoration:dim_strength', ['range', 0, 0.8, 0.02, ''], 'Décoration'],
 ];
+// what each follow_mouse mode does (Réglages › Fenêtres says it)
+export const FOLLOW_HINTS = ['Seul un clic donne le clavier.', 'Le clavier suit le pointeur (« Le curseur donne le clavier » décide).', 'Le pointeur survole ; un clic donne le clavier.', 'Clavier et pointeur séparés : un clic sur une fenêtre ne le donne pas.'];
 export const OPTION_LABELS = {
   layout: 'Disposition', gapsIn: 'Espace entre fenêtres', gapsOut: 'Marge d’écran', preserveSplit: 'Garder le sens des partages',
   smartSplit: 'Partage au plus près du curseur', forceSplit: 'Côté de la nouvelle fenêtre', mfact: 'Part de la fenêtre maîtresse', orientation: 'Place de la maîtresse',
+  followMouse: 'Le clavier et le pointeur', dimInactive: 'Voiler les fenêtres inactives', dimStrength: 'Force du voile',
 };
 
+// Whether a value is one the option's control offers (a stored value that is
+// not is dropped: the default stays, 8y Y7)
+export function optionOk(key, v) {
+  const o = WM_OPTIONS.find(x => x[0] === key);
+  if (!o) return false;
+  const [kind, ...a] = o[2];
+  if (kind === 'switch') return typeof v === 'boolean';
+  if (kind === 'seg') return a[0].some(([c]) => c === v);
+  return typeof v === 'number' && v >= a[0] && v <= a[1];
+}
 // A value read from a control, in the option's own type (a select or a
 // radio gives a string; the engine wants a number or a boolean).
 export function optionValue(key, raw, defaults) {

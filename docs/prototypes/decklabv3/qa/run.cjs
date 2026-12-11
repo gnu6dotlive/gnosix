@@ -2154,6 +2154,79 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
     check('8x: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await D()).state === 'idle');
   }
+  // ---- tranche 8y: « Master » whole: follow_mouse, the inactive windows veiled (the v2's, Y1–Y8; Q-22) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    await ev(() => decklab.applyPreset('gnosix')); await page.waitForTimeout(400);
+    await ev(() => decklab.setPref('cursorScope', 'all'));
+    const cfg = k => ev(key => decklab.wm.cfg[key], k);
+    const setWm = (k, v) => ev(([key, val]) => { decklab.wm.cfg[key] = val; decklab.repaintPanels?.(); }, [k, v]);
+    const wins = () => ev(() => [...document.querySelectorAll('[data-out="main"] .win')].map(n => { const r = n.getBoundingClientRect(); return { id: n.dataset.win, x: r.left + r.width / 2, y: r.top + r.height / 2, dim: getComputedStyle(n).getPropertyValue('--dim').trim(), veil: getComputedStyle(n, '::after').backgroundColor }; }));
+    const focus = () => ev(() => decklab.wm.focus);
+    // Y1: the option in Réglages › Fenêtres, its group, its four modes, 1 by default
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.windows"]').click()); await page.waitForTimeout(250);
+    const fw = await ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage'); return { grps: [...p.querySelectorAll('h3.grp')].map(h => h.textContent).join(), modes: [...p.querySelectorAll('[data-wm=followMouse]')].map(n => n.dataset.value + ':' + n.getAttribute('aria-checked')).join(), strengthOff: !!p.querySelector('[data-wm=dimStrength]')?.disabled, text: p.textContent }; });
+    check('8y Y1: Réglages › Fenêtres: « Entrée » with follow_mouse 0–3, 1 by default, its effect said', /Entrée/.test(fw.grps) && fw.modes === '0:false,1:true,2:false,3:false' && /follow_mouse 1 · Le clavier suit le pointeur/.test(fw.text), JSON.stringify(fw).slice(0, 300));
+    check('8y Y4: « Décoration »: the veil off by default, its strength greyed without it', /Décoration/.test(fw.grps) && fw.strengthOff && (await cfg('dimInactive')) === false);
+    // Y1: a mode chosen acts, is written to hyprland.conf and is kept
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.followMouse.2"]').click()); await page.waitForTimeout(250);
+    check('8y Y1/Y7: choosing 2 sets the wm, writes input:follow_mouse = 2, and is kept', (await cfg('followMouse')) === 2
+      && await ev(() => document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent.includes('input:follow_mouse = 2') && JSON.parse(localStorage.getItem('decklabv3.wm')).cfg.followMouse === 2));
+    // Y2: Comportement says why the cursor rows do nothing
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.behaviour"]').click()); await page.waitForTimeout(250);
+    const beh = await ev(() => { const p = document.querySelector('[data-entity="panel.main.settings"] .setpage'); return { off: [...p.querySelectorAll('[data-pref=cursorScope]')].every(n => n.getAttribute('aria-disabled') === 'true'), text: p.textContent }; });
+    check('8y Y2 (Q-22): under 2, « Le curseur donne le clavier » is greyed and says why', beh.off && /Sans effet : follow_mouse vaut 2/.test(beh.text), beh.text.slice(0, 200));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    // Y2: under 2 the cursor gives the keyboard to nothing: not a window, not a card
+    let W = await wins();
+    const f0 = await focus(), wB = W.find(w => w.id !== f0);
+    await page.mouse.move(wB.x, wB.y, { steps: 6 }); await page.mouse.move(wB.x + 15, wB.y + 10, { steps: 3 }); await page.waitForTimeout(200);
+    check('8y Y2: under 2, hovering another window leaves the keyboard where it is', (await focus()) === f0, `${f0} → ${await focus()}`);
+    const ae0 = await ev(() => document.activeElement?.dataset?.entity || null);
+    const card = await ev(() => { const r = document.querySelector('[data-entity="card.main.module.settings"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.move(card.x, card.y, { steps: 6 }); await page.waitForTimeout(200);
+    check('8y Y2: … nor does hovering a card', (await ev(() => document.activeElement?.dataset?.entity || null)) === ae0);
+    // Y3: under 2 a click gives it
+    await page.mouse.move(wB.x, wB.y, { steps: 4 }); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(200);
+    check('8y Y3: under 2, a click on a window gives it the keyboard', (await focus()) === wB.id);
+    // Y3: under 3 a click on a window does not
+    await setWm('followMouse', 3);
+    W = await wins(); const wC = W.find(w => w.id !== wB.id);
+    await page.mouse.move(wC.x, wC.y, { steps: 4 }); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(200);
+    check('8y Y3: under 3, a click on a window does not give it the keyboard', (await focus()) === wB.id, String(await focus()));
+    // Y2: under 1 the cursor decides again (the 7k behaviour, unchanged)
+    await setWm('followMouse', 1); await page.waitForTimeout(50);
+    await page.mouse.move(wC.x + 20, wC.y + 20, { steps: 6 }); await page.waitForTimeout(200);
+    check('8y Y2: back under 1, hovering a window gives it the keyboard (7k unchanged)', (await focus()) === wC.id, String(await focus()));
+    // Y4/Y5: the veil: the inactive windows only, at their strength, no fade; never the Bar, the Deck or the surfaces
+    await setWm('dimInactive', true); await page.waitForTimeout(100);
+    W = await wins();
+    const act = W.find(w => w.id === wC.id), ina = W.filter(w => w.id !== wC.id);
+    check('8y Y5: the veil covers the inactive windows at dim_strength (0,2), not the focused one', act.dim === '0' && ina.length > 0 && ina.every(w => w.dim === '0.2' && w.veil !== 'rgba(0, 0, 0, 0)'), JSON.stringify(W.map(w => [w.id, w.dim, w.veil])));
+    check('8y Y5: it changes at once (no transition, no fade)', await ev(() => [...document.querySelectorAll('.win')].every(n => getComputedStyle(n, '::after').transitionDuration.split(',').every(d => parseFloat(d) === 0) && getComputedStyle(n, '::after').opacity === '1')));
+    check('8y Y5: never on the Bar, the Deck or the surfaces', await ev(() => !document.querySelector('.bar [style*="--dim"], .deck [style*="--dim"], .surfaces [style*="--dim"]')));
+    await shot('8y-veil');
+    // Y6: « Master » is the v2's
+    await ev(() => decklab.applyPreset('master')); await page.waitForTimeout(400);
+    check('8y Y6: « Master »: master in the centre, follow_mouse 2, the inactive windows veiled', await ev(() => { const c = decklab.wm.cfg; return c.layout === 'master' && c.orientation === 'center' && c.followMouse === 2 && c.dimInactive === true; }));
+    check('8y Y6: … and the sidebar marks it', await ev(() => document.querySelector('#side .preset[aria-pressed=true]')?.textContent.includes('Master')));
+    await shot('8y-master');
+    // Y7: English
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(300);
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(350);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.windows"]').click()); await page.waitForTimeout(250);
+    const en = await ev(() => document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent);
+    check('8y Y7: English (Fenêtres)', /Input/.test(en) && /The keyboard and the pointer/.test(en) && /2 · hover/.test(en) && /The pointer hovers; a click gives the keyboard\./.test(en) && /Veil the inactive windows/.test(en), en.slice(0, 200));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.behaviour"]').click()); await page.waitForTimeout(250);
+    const enb = await ev(() => document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent);
+    check('8y Y7: English (Comportement): « No effect: follow_mouse is 2 (Settings › Windows). »', /No effect: follow_mouse is 2 \(Settings › Windows\)\./.test(enb), enb.slice(0, 200));
+    await shot('8y-behaviour');
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click()); await page.waitForTimeout(250);
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(300);
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
+    check('8y: the lab is back as it was', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await cfg('followMouse')) === 1 && (await cfg('dimInactive')) === false);
+  }
   // ---- tranche 8q: the card's mode (v2 J1) and the cache's forms (Q-15) ----
   {
     const T = () => ev(() => decklab.store.topologyRevision);

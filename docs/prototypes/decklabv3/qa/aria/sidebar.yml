@@ -19,7 +19,7 @@
   - region "Préréglages":
     - heading "Préréglages" [level=2]
     - button "Gnosix" [pressed]: Gnosix les défauts
-    - button "Master": Master la maîtresse au centre
+    - button "Master": Master la maîtresse au centre, le survol, les inactives voilées
     - button "Bar en haut": Bar en haut la Bar au bord haut, faces sombres
     - button "Bar toujours là": Bar toujours là la Bar ne se cache pas
     - button "Cache par app": Cache par app une pile par app

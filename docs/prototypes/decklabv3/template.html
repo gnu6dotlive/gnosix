@@ -54,6 +54,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .wins{position:absolute;inset:0}
 .win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--well-edge);overflow:hidden}
 .win.active{border-color:var(--primary)}
+/* 8y: the inactive windows' veil (decoration:dim_inactive), changed at once */
+.win::after{content:"";position:absolute;inset:0;pointer-events:none;background:color-mix(in srgb,var(--well) calc(var(--dim, 0) * 100%),transparent)}
 .win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);font-size:var(--t-s);color:var(--ink-2)}
 .win .dot{width:10px;height:10px;border-radius:var(--r-dot);background:var(--app)}
 .win .gtabs{display:flex;gap:4px;align-self:stretch;margin:0 -8px;min-width:0;flex:1}

@@ -376,6 +376,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.classList.toggle('grouped', !!g);
       n.style.setProperty('--app', appColor(w.app));
       n.classList.toggle('active', wm.focus === id);
+      // the inactive windows' veil (8y): a colour over the window, no fade
+      n.style.setProperty('--dim', wm.cfg.dimInactive && wm.focus !== id ? String(wm.cfg.dimStrength) : '0');
       n.style.zIndex = wd && wd.id === id ? 40 : '';
       n.style.visibility = v.hidden.has(id) ? 'hidden' : '';
       Object.assign(n.style, { left: d.x + 'px', top: d.y + 'px', width: d.w + 'px', height: d.h + 'px' });

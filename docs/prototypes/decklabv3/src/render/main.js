@@ -10,7 +10,7 @@ import { icon } from '../icons.js';
 import { PRESETS, presetState, matchPreset, cleanPrefs, cleanRails, tunables } from '../lab/presets.js';
 import { createView, SHAPE } from './view.js';
 import { filterTable, labJSON as labJSONOf } from './settings.js';
-import { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
+import { WM_OPTIONS, optionOk, optionValue, rulesErrors, configLines, optionFromLine } from '../wm/hyprconf.js';
 import { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } from '../controls/controls.js';
 import { key as a11yKey, surfaceStack, regions, lightDismiss } from '../a11y/a11y.js';
 import { applyTokens, TOKENS } from './tokens.js';
@@ -75,7 +75,7 @@ try {
   const appIds = APPS.map(a => a[0]);
   if (raw && Array.isArray(raw.rules) && !rulesErrors(raw.rules, appIds).length && raw.cfg && typeof raw.cfg === 'object') {
     wm.rules = raw.rules;
-    for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k]) wm.cfg[k] = raw.cfg[k];
+    for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k] && optionOk(k, raw.cfg[k])) wm.cfg[k] = raw.cfg[k];
   } else if (raw) localStorage.removeItem(WM_KEY);
 } catch (e) { localStorage.removeItem(WM_KEY); }
 const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); markPreset(); };
@@ -579,7 +579,8 @@ function hoverNode(ev) {
 function pointerFocus(ev) {
   lastPointer = { x: ev.clientX, y: ev.clientY };
   borderCursor(ev);
-  if (drag || mdrag || winDrag || winCard || winHold || winResize || prefs.cursorScope === 'none') return;
+  // (Q-22: follow_mouse other than 1 gives the cursor no keyboard at all)
+  if (drag || mdrag || winDrag || winCard || winHold || winResize || prefs.cursorScope === 'none' || wm.cfg.followMouse !== 1) return;
   const n = hoverNode(ev);
   if (!n || (prefs.cursorScope === 'windows' && n.kind !== 'window')) return;
   // a surface that has the focus keeps it from the other output (C4)
@@ -1043,7 +1044,8 @@ function startWindowHold(id, outId, ev) {
   // the snapshot is the state the cancel returns to: before the focus
   winHold = { id, out: outId, homeWs: w.ws, snap: snapshotLayout(wm, w.ws),
     x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, t0: performance.now(), tick: null };
-  focusWindow(wm, id);
+  // (follow_mouse 3: a click on a window does not give it the keyboard, Q-22)
+  if (wm.cfg.followMouse !== 3) focusWindow(wm, id);
   const ring = document.getElementById('holdRing');
   const tick = () => {
     if (!winHold) return;

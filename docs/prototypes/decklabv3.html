@@ -54,6 +54,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .wins{position:absolute;inset:0}
 .win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--well-edge);overflow:hidden}
 .win.active{border-color:var(--primary)}
+/* 8y: the inactive windows' veil (decoration:dim_inactive), changed at once */
+.win::after{content:"";position:absolute;inset:0;pointer-events:none;background:color-mix(in srgb,var(--well) calc(var(--dim, 0) * 100%),transparent)}
 .win .tb{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--win-bar);font-size:var(--t-s);color:var(--ink-2)}
 .win .dot{width:10px;height:10px;border-radius:var(--r-dot);background:var(--app)}
 .win .gtabs{display:flex;gap:4px;align-self:stretch;margin:0 -8px;min-width:0;flex:1}
@@ -1103,6 +1105,11 @@ const WM_DEFAULTS = {
   newTakesOverFullscreen: 0, // 0 behind, 1 takes over, 2 unfullscreens
   // binds
   workspaceBackAndForth: false,
+  // input (8y, Q-22): 0 a click gives the keyboard, 1 it follows the pointer,
+  // 2 the pointer hovers and a click gives it, 3 a click on a window does not
+  followMouse: 1,
+  // decoration (8y): the inactive windows veiled, and how much
+  dimInactive: false, dimStrength: 0.2,
   // floating
   floatW: 800, floatH: 560,
   specialScale: 0.92,
@@ -2502,7 +2509,12 @@ const EN = {
   'Aucune macro : Réglages › Contrôles › Macros en crée une.': 'No macro: Settings › Controls › Macros makes one.',
   'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.': 'A search, a name, a command: the cursor does not take it back; a click or Escape releases it.',
   'Fermer les surfaces quand une carte est saisie': 'Close the surfaces when a card is grabbed', 'Les cartes': 'The cards', 'Le curseur': 'The cursor',
-  // 8x: the dictation
+  // 8y: follow_mouse and the veil
+  'Le clavier et le pointeur': 'The keyboard and the pointer', 'Voiler les fenêtres inactives': 'Veil the inactive windows', 'Force du voile': 'Veil strength',
+  'Entrée': 'Input', 'Décoration': 'Decoration', '0 · clic': '0 · click', '1 · suit': '1 · follows', '2 · survol': '2 · hover', '3 · séparés': '3 · apart',
+  'Seul un clic donne le clavier.': 'Only a click gives the keyboard.', 'Le clavier suit le pointeur (« Le curseur donne le clavier » décide).': 'The keyboard follows the pointer (« The cursor gives the keyboard » decides).',
+  'Le pointeur survole ; un clic donne le clavier.': 'The pointer hovers; a click gives the keyboard.', 'Clavier et pointeur séparés : un clic sur une fenêtre ne le donne pas.': 'Keyboard and pointer apart: a click on a window does not give it.',
+  'Sans effet : follow_mouse vaut ': 'No effect: follow_mouse is ', ' (Réglages › Fenêtres).': ' (Settings › Windows).',
   'En écoute': 'Listening', 'Transcription…': 'Transcribing…',
   'Aucun éditeur de dictée : Handy n’est pas là (Réglages › Labo le simule).': 'No dictation publisher: Handy is not there (Settings › Lab simulates it).',
   'La bulle de dictée': 'The dictation bubble', 'La bulle': 'The bubble', 'Suit le pointeur': 'Follows the pointer', 'Sur la carte du micro': 'On the microphone card', 'Dans un coin': 'In a corner',
@@ -2565,7 +2577,7 @@ const EN = {
   ': cibles à leur taille minimale': ': targets at their minimum size', ': contour régulier côté Bar': ': regular contour on the Bar side',
   ': contour régulier': ': regular contour', ': les surfaces contiennent leur contenu': ': surfaces contain their content',
   ': marge au-dessus des cartes': ': margin above the cards',
-  'Labo': 'Lab', 'Mouvement': 'Motion', 'Préréglages': 'Presets', 'les défauts': 'the defaults', 'la maîtresse au centre': 'the master in the centre',
+  'Labo': 'Lab', 'Mouvement': 'Motion', 'Préréglages': 'Presets', 'les défauts': 'the defaults', 'la maîtresse au centre, le survol, les inactives voilées': 'the master in the centre, hover, inactive windows veiled', 'la maîtresse au centre': 'the master in the centre',
   'Bar en haut': 'Top Bar', 'la Bar au bord haut': 'the Bar on the top edge', 'Bar toujours là': 'Bar always there',
   'la Bar ne se cache pas': 'the Bar does not hide', 'Cache par app': 'Cache per app', 'une pile par app': 'one pile per app',
   'Panneaux au clic': 'Panels on click', 'un clic ouvre un panneau de la Bar': 'a click opens a Bar panel',
@@ -2837,7 +2849,7 @@ const REDUCED_MOTION = ['system', 'always'];
 
 const PRESETS = [
   { id: 'gnosix', name: 'Gnosix', hint: 'les défauts' },
-  { id: 'master', name: 'Master', hint: 'la maîtresse au centre', wm: { layout: 'master', orientation: 'center' } },
+  { id: 'master', name: 'Master', hint: 'la maîtresse au centre, le survol, les inactives voilées', wm: { layout: 'master', orientation: 'center', followMouse: 2, dimInactive: true } },
   { id: 'topbar', name: 'Bar en haut', hint: 'la Bar au bord haut, faces sombres', rail: 'top', prefs: { cardFace: 'dark' } },
   { id: 'barAlways', name: 'Bar toujours là', hint: 'la Bar ne se cache pas', prefs: { barReveal: 'always' } },
   { id: 'stashPerApp', name: 'Cache par app', hint: 'une pile par app', prefs: { stashForm: 'perApp' } },
@@ -4077,12 +4089,29 @@ const WM_OPTIONS = [
   ['forceSplit', 'dwindle:force_split', ['seg', [[0, 'Curseur'], [1, 'Gauche'], [2, 'Droite']]], 'Dwindle'],
   ['mfact', 'master:mfact', ['range', 0.2, 0.8, 0.01, ''], 'Master'],
   ['orientation', 'master:orientation', ['seg', [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite'], ['bottom', 'Bas'], ['center', 'Centre']]], 'Master'],
+  // 8y, the v2's (Q-22): Hyprland's follow_mouse, and the inactive windows' veil
+  ['followMouse', 'input:follow_mouse', ['seg', [[0, '0 · clic'], [1, '1 · suit'], [2, '2 · survol'], [3, '3 · séparés']]], 'Entrée'],
+  ['dimInactive', 'decoration:dim_inactive', ['switch'], 'Décoration'],
+  ['dimStrength', 'decoration:dim_strength', ['range', 0, 0.8, 0.02, ''], 'Décoration'],
 ];
+// what each follow_mouse mode does (Réglages › Fenêtres says it)
+const FOLLOW_HINTS = ['Seul un clic donne le clavier.', 'Le clavier suit le pointeur (« Le curseur donne le clavier » décide).', 'Le pointeur survole ; un clic donne le clavier.', 'Clavier et pointeur séparés : un clic sur une fenêtre ne le donne pas.'];
 const OPTION_LABELS = {
   layout: 'Disposition', gapsIn: 'Espace entre fenêtres', gapsOut: 'Marge d’écran', preserveSplit: 'Garder le sens des partages',
   smartSplit: 'Partage au plus près du curseur', forceSplit: 'Côté de la nouvelle fenêtre', mfact: 'Part de la fenêtre maîtresse', orientation: 'Place de la maîtresse',
+  followMouse: 'Le clavier et le pointeur', dimInactive: 'Voiler les fenêtres inactives', dimStrength: 'Force du voile',
 };
 
+// Whether a value is one the option's control offers (a stored value that is
+// not is dropped: the default stays, 8y Y7)
+function optionOk(key, v) {
+  const o = WM_OPTIONS.find(x => x[0] === key);
+  if (!o) return false;
+  const [kind, ...a] = o[2];
+  if (kind === 'switch') return typeof v === 'boolean';
+  if (kind === 'seg') return a[0].some(([c]) => c === v);
+  return typeof v === 'number' && v >= a[0] && v <= a[1];
+}
 // A value read from a control, in the option's own type (a select or a
 // radio gives a string; the engine wants a number or a boolean).
 function optionValue(key, raw, defaults) {
@@ -4141,7 +4170,7 @@ function optionFromLine(line) {
   const n = +raw;
   return Number.isFinite(n) && n >= a[0] && n <= a[1] ? [k, n] : null;
 }
-return { WM_OPTIONS, OPTION_LABELS, optionValue, RULE_SIZE, ruleErrors, rulesErrors, optionLines, ruleLines, configLines, optionFromLine };
+return { WM_OPTIONS, FOLLOW_HINTS, OPTION_LABELS, optionOk, optionValue, RULE_SIZE, ruleErrors, rulesErrors, optionLines, ruleLines, configLines, optionFromLine };
 })();
 
 /* ===== controls/sha256.js ===== */
@@ -4561,7 +4590,7 @@ __m['render/settings.js'] = (() => {
 // semantic: radio groups, switches, labelled ranges.
 const { moduleEntity } = __m['tx/tx.js'];
 const { icon } = __m['icons.js'];
-const { WM_OPTIONS, OPTION_LABELS, configLines, RULE_SIZE } = __m['wm/hyprconf.js'];
+const { WM_OPTIONS, OPTION_LABELS, FOLLOW_HINTS, configLines, RULE_SIZE } = __m['wm/hyprconf.js'];
 const { APPS, appName, catalogApps, macroIcon } = __m['render/seed.js'];
 const { TOKENS } = __m['render/tokens.js'];
 const { tunables } = __m['lab/presets.js'];
@@ -4686,10 +4715,12 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
     body = row('Langue', seg('lang', prefs.lang, [['fr', 'Français'], ['en', 'English']]), 'Le labo change de langue immédiatement.')
       + building(page);
   } else if (page === 'behaviour') {
+    // (Q-22: follow_mouse other than 1 gates the cursor; its rows stay, greyed)
+    const gated = wm.cfg.followMouse !== 1;
     body = `<h3 class="grp">Le curseur</h3>`
-      + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']]), 'Fenêtres, cartes, modules et éléments des surfaces.')
-      + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus), 'Sinon, seulement en entrant dans un autre élément.')
-      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', !prefs.mouseRefocus))
+      + row('Le curseur donne le clavier', seg('cursorScope', prefs.cursorScope, [['all', 'Tout'], ['windows', 'Fenêtres'], ['none', 'Non']], 'pref', gated), gated ? `Sans effet : follow_mouse vaut ${wm.cfg.followMouse} (Réglages › Fenêtres).` : 'Fenêtres, cartes, modules et éléments des surfaces.')
+      + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus, 'pref', gated), 'Sinon, seulement en entrant dans un autre élément.')
+      + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', gated || !prefs.mouseRefocus))
       + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
       + `<h3 class="grp">Les cartes</h3>`
       + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
@@ -4770,8 +4801,10 @@ function windowsPage(wm, prefs) {
     const g = WM_OPTIONS.find(o => o[0] === k)[3];
     if (g !== group) { h += `<h3 class="grp">${g}</h3>`; group = g; }
     const v = wm.cfg[k];
-    const ctl = kind === 'seg' ? seg(k, v, a[0], 'wm') : kind === 'switch' ? sw(k, v, 'wm') : rng(k, v, a[0], a[1], a[2], a[3], 'wm');
-    h += row(OPTION_LABELS[k], ctl);
+    // (the veil's strength without the veil: in place, greyed)
+    const dis = k === 'dimStrength' && !wm.cfg.dimInactive;
+    const ctl = kind === 'seg' ? seg(k, v, a[0], 'wm') : kind === 'switch' ? sw(k, v, 'wm') : rng(k, v, a[0], a[1], a[2], a[3], 'wm', dis);
+    h += row(OPTION_LABELS[k], ctl, k === 'followMouse' ? `follow_mouse ${v} · ${FOLLOW_HINTS[v] || ''}` : '');
   }
   h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Alt+Ctrl+flèches.');
   h += `<h3 class="grp">Règles d’application</h3>`;
@@ -5302,6 +5335,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.classList.toggle('grouped', !!g);
       n.style.setProperty('--app', appColor(w.app));
       n.classList.toggle('active', wm.focus === id);
+      // the inactive windows' veil (8y): a colour over the window, no fade
+      n.style.setProperty('--dim', wm.cfg.dimInactive && wm.focus !== id ? String(wm.cfg.dimStrength) : '0');
       n.style.zIndex = wd && wd.id === id ? 40 : '';
       n.style.visibility = v.hidden.has(id) ? 'hidden' : '';
       Object.assign(n.style, { left: d.x + 'px', top: d.y + 'px', width: d.w + 'px', height: d.h + 'px' });
@@ -5941,7 +5976,7 @@ const { icon } = __m['icons.js'];
 const { PRESETS, presetState, matchPreset, cleanPrefs, cleanRails, tunables } = __m['lab/presets.js'];
 const { createView, SHAPE } = __m['render/view.js'];
 const { filterTable, labJSON: labJSONOf } = __m['render/settings.js'];
-const { WM_OPTIONS, optionValue, rulesErrors, configLines, optionFromLine } = __m['wm/hyprconf.js'];
+const { WM_OPTIONS, optionOk, optionValue, rulesErrors, configLines, optionFromLine } = __m['wm/hyprconf.js'];
 const { defaultRegistry, registryErrors, readBlock, writeBlock, syncBlock, driftRows, adopt, release, importEdits, conflictsFor, parseBinds, chordOfEvent, chordKey, chordLabel, bindFor, actionLabel, USER_CONF, oneLine } = __m['controls/controls.js'];
 const { key: a11yKey, surfaceStack, regions, lightDismiss } = __m['a11y/a11y.js'];
 const { applyTokens, TOKENS } = __m['render/tokens.js'];
@@ -6006,7 +6041,7 @@ try {
   const appIds = APPS.map(a => a[0]);
   if (raw && Array.isArray(raw.rules) && !rulesErrors(raw.rules, appIds).length && raw.cfg && typeof raw.cfg === 'object') {
     wm.rules = raw.rules;
-    for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k]) wm.cfg[k] = raw.cfg[k];
+    for (const [k] of WM_OPTIONS) if (k in raw.cfg && typeof raw.cfg[k] === typeof wm.cfg[k] && optionOk(k, raw.cfg[k])) wm.cfg[k] = raw.cfg[k];
   } else if (raw) localStorage.removeItem(WM_KEY);
 } catch (e) { localStorage.removeItem(WM_KEY); }
 const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: Object.fromEntries(WM_OPTIONS.map(([k]) => [k, wm.cfg[k]])), rules: wm.rules })); } catch (e) {} syncCtl(); markPreset(); };
@@ -6510,7 +6545,8 @@ function hoverNode(ev) {
 function pointerFocus(ev) {
   lastPointer = { x: ev.clientX, y: ev.clientY };
   borderCursor(ev);
-  if (drag || mdrag || winDrag || winCard || winHold || winResize || prefs.cursorScope === 'none') return;
+  // (Q-22: follow_mouse other than 1 gives the cursor no keyboard at all)
+  if (drag || mdrag || winDrag || winCard || winHold || winResize || prefs.cursorScope === 'none' || wm.cfg.followMouse !== 1) return;
   const n = hoverNode(ev);
   if (!n || (prefs.cursorScope === 'windows' && n.kind !== 'window')) return;
   // a surface that has the focus keeps it from the other output (C4)
@@ -6974,7 +7010,8 @@ function startWindowHold(id, outId, ev) {
   // the snapshot is the state the cancel returns to: before the focus
   winHold = { id, out: outId, homeWs: w.ws, snap: snapshotLayout(wm, w.ws),
     x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, t0: performance.now(), tick: null };
-  focusWindow(wm, id);
+  // (follow_mouse 3: a click on a window does not give it the keyboard, Q-22)
+  if (wm.cfg.followMouse !== 3) focusWindow(wm, id);
   const ring = document.getElementById('holdRing');
   const tick = () => {
     if (!winHold) return;

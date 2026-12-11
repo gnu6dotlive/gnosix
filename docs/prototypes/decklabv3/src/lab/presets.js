@@ -12,7 +12,7 @@ export const REDUCED_MOTION = ['system', 'always'];
 
 export const PRESETS = [
   { id: 'gnosix', name: 'Gnosix', hint: 'les défauts' },
-  { id: 'master', name: 'Master', hint: 'la maîtresse au centre', wm: { layout: 'master', orientation: 'center' } },
+  { id: 'master', name: 'Master', hint: 'la maîtresse au centre, le survol, les inactives voilées', wm: { layout: 'master', orientation: 'center', followMouse: 2, dimInactive: true } },
   { id: 'topbar', name: 'Bar en haut', hint: 'la Bar au bord haut, faces sombres', rail: 'top', prefs: { cardFace: 'dark' } },
   { id: 'barAlways', name: 'Bar toujours là', hint: 'la Bar ne se cache pas', prefs: { barReveal: 'always' } },
   { id: 'stashPerApp', name: 'Cache par app', hint: 'une pile par app', prefs: { stashForm: 'perApp' } },

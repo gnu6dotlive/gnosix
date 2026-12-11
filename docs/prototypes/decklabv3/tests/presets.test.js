@@ -16,7 +16,8 @@ test('8s H3: the presets of Q-17, the v2\'s first (Gnosix, Master, Bar en haut),
 
 test('8s H3: a preset is the defaults plus its values; it never carries a kept pref', () => {
   const m = presetState('master', D);
-  assert.deepEqual(m.wm, { layout: 'master', gapsIn: 6, orientation: 'center' });
+  // (8y, Y6: the v2's Master, follow_mouse 2 and the veil included)
+  assert.deepEqual(m.wm, { layout: 'master', gapsIn: 6, orientation: 'center', followMouse: 2, dimInactive: true });
   assert.deepEqual(m.rails, D.rails);
   assert.equal(m.prefs.barReveal, 'hover');
   for (const k of KEPT_PREFS) assert.ok(!(k in m.prefs), k);

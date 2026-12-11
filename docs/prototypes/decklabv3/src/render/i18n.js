@@ -206,7 +206,12 @@ const EN = {
   'Aucune macro : Réglages › Contrôles › Macros en crée une.': 'No macro: Settings › Controls › Macros makes one.',
   'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.': 'A search, a name, a command: the cursor does not take it back; a click or Escape releases it.',
   'Fermer les surfaces quand une carte est saisie': 'Close the surfaces when a card is grabbed', 'Les cartes': 'The cards', 'Le curseur': 'The cursor',
-  // 8x: the dictation
+  // 8y: follow_mouse and the veil
+  'Le clavier et le pointeur': 'The keyboard and the pointer', 'Voiler les fenêtres inactives': 'Veil the inactive windows', 'Force du voile': 'Veil strength',
+  'Entrée': 'Input', 'Décoration': 'Decoration', '0 · clic': '0 · click', '1 · suit': '1 · follows', '2 · survol': '2 · hover', '3 · séparés': '3 · apart',
+  'Seul un clic donne le clavier.': 'Only a click gives the keyboard.', 'Le clavier suit le pointeur (« Le curseur donne le clavier » décide).': 'The keyboard follows the pointer (« The cursor gives the keyboard » decides).',
+  'Le pointeur survole ; un clic donne le clavier.': 'The pointer hovers; a click gives the keyboard.', 'Clavier et pointeur séparés : un clic sur une fenêtre ne le donne pas.': 'Keyboard and pointer apart: a click on a window does not give it.',
+  'Sans effet : follow_mouse vaut ': 'No effect: follow_mouse is ', ' (Réglages › Fenêtres).': ' (Settings › Windows).',
   'En écoute': 'Listening', 'Transcription…': 'Transcribing…',
   'Aucun éditeur de dictée : Handy n’est pas là (Réglages › Labo le simule).': 'No dictation publisher: Handy is not there (Settings › Lab simulates it).',
   'La bulle de dictée': 'The dictation bubble', 'La bulle': 'The bubble', 'Suit le pointeur': 'Follows the pointer', 'Sur la carte du micro': 'On the microphone card', 'Dans un coin': 'In a corner',
@@ -269,7 +274,7 @@ const EN = {
   ': cibles à leur taille minimale': ': targets at their minimum size', ': contour régulier côté Bar': ': regular contour on the Bar side',
   ': contour régulier': ': regular contour', ': les surfaces contiennent leur contenu': ': surfaces contain their content',
   ': marge au-dessus des cartes': ': margin above the cards',
-  'Labo': 'Lab', 'Mouvement': 'Motion', 'Préréglages': 'Presets', 'les défauts': 'the defaults', 'la maîtresse au centre': 'the master in the centre',
+  'Labo': 'Lab', 'Mouvement': 'Motion', 'Préréglages': 'Presets', 'les défauts': 'the defaults', 'la maîtresse au centre, le survol, les inactives voilées': 'the master in the centre, hover, inactive windows veiled', 'la maîtresse au centre': 'the master in the centre',
   'Bar en haut': 'Top Bar', 'la Bar au bord haut': 'the Bar on the top edge', 'Bar toujours là': 'Bar always there',
   'la Bar ne se cache pas': 'the Bar does not hide', 'Cache par app': 'Cache per app', 'une pile par app': 'one pile per app',
   'Panneaux au clic': 'Panels on click', 'un clic ouvre un panneau de la Bar': 'a click opens a Bar panel',

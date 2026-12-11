@@ -42,6 +42,11 @@ export const WM_DEFAULTS = {
   newTakesOverFullscreen: 0, // 0 behind, 1 takes over, 2 unfullscreens
   // binds
   workspaceBackAndForth: false,
+  // input (8y, Q-22): 0 a click gives the keyboard, 1 it follows the pointer,
+  // 2 the pointer hovers and a click gives it, 3 a click on a window does not
+  followMouse: 1,
+  // decoration (8y): the inactive windows veiled, and how much
+  dimInactive: false, dimStrength: 0.2,
   // floating
   floatW: 800, floatH: 560,
   specialScale: 0.92,

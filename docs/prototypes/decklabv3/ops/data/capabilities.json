@@ -301,15 +301,17 @@
       "tests": [],
       "qa": [
         "focus au pointeur",
-        "tranche 8w"
+        "tranche 8w",
+        "tranche 8y"
       ],
       "refs": [
         "v3:src/render/main.js:409",
         "v3:src/render/main.js:585",
-        "v2:src/ui/08-input.js:82"
+        "v2:src/ui/08-input.js:82",
+        "v3:src/wm/hyprconf.js:17"
       ]
     },
-    "note": "Portée tout/fenêtres/non, épinglage, reprise à 8 px. Le conflit avec la Bar est résolu en 8i par focusBy. Depuis 8w, tout champ de texte rempli garde le clavier (fieldHold)."
+    "note": "Portée tout/fenêtres/non, épinglage, reprise à 8 px. Le conflit avec la Bar est résolu en 8i par focusBy. Depuis 8w, tout champ de texte rempli garde le clavier (fieldHold). Depuis 8y, follow_mouse (0–3, une option du wm) commande le curseur : hors de 1, il ne donne le clavier à rien (Q-22)."
   },
   {
     "id": "CAP-16",
@@ -362,13 +364,15 @@
         "tests/wm-options.test.js"
       ],
       "qa": [
-        "règles"
+        "règles",
+        "tranche 8y"
       ],
       "refs": [
-        "v3:src/wm/hyprconf.js:1"
+        "v3:src/wm/hyprconf.js:1",
+        "v3:src/wm/hyprconf.js:17"
       ]
     },
-    "note": "Une seule table ; les règles sont des données vérifiées ; la page écrit les lignes de hyprland.conf."
+    "note": "Une seule table ; les règles sont des données vérifiées ; la page écrit les lignes de hyprland.conf. Depuis 8y, follow_mouse, dim_inactive et dim_strength (la v2) ; une valeur gardée hors des choix d'une option est refusée."
   },
   {
     "id": "CAP-19",
@@ -528,7 +532,7 @@
         "v3:src/lab/presets.js:12"
       ]
     },
-    "note": "8s (Q-06 C, Q-17) : barre latérale (vérifications, préréglages) et Réglages › Labo ; Tuiles, Éventail, Tarot ajoutés en 8v (Q-20), neuf préréglages."
+    "note": "8s (Q-06 C, Q-17) : barre latérale (vérifications, préréglages) et Réglages › Labo ; Tuiles, Éventail, Tarot ajoutés en 8v (Q-20), neuf préréglages. « Master » entier depuis 8y (follow_mouse 2, les inactives voilées)."
   },
   {
     "id": "CAP-27",

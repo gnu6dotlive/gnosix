@@ -571,6 +571,16 @@ Ferme `DL-009` (#53), `DL-016` (#60), `DL-017` (#61) et `DL-018` (#62). La déci
 - **Les attentes vraies.** Deux entrées `WAITS` (Langue, Comportement) n'étaient jamais affichées ; elles le sont, et un test node lie chaque entrée à sa page. Le repli « Contrôles sans table », jamais atteint dans le labo, cachait en test une page sans contrôle reconnu (« Attend : undefined ») ; il est retiré et le test reconnaît les contrôles de la table.
 - **La baseline ARIA.** Un labo neuf, dans son propre contexte : l'arbre de rôles et de noms de cinq surfaces, comparé ligne à ligne à `qa/aria/*.yml`. La baseline a été relue avant d'entrer dans le dépôt. Elle a montré que le nom d'un préréglage collait son nom et son indice (« Gnosix les défauts ») : le nom est maintenant « Gnosix », l'indice sa description (la baseline suit). Les pages du labo gardent « labo » dans leur nom (« Fenêtres labo ») : le badge porte une information réelle.
 
+## Tranche 8y : « Master » entier
+
+Lève la limite écrite en 8s. La référence est la v2 ; les décisions sont `Q-17` (les préréglages) et `Q-22` (`follow_mouse` commande le curseur). La parité est dans `ROADMAP.md` (Y1–Y8).
+
+- **Une option du wm, pas un réglage de plus.** `follow_mouse`, `dim_inactive` et `dim_strength` entrent dans la table des options (Réglages › Fenêtres, `hyprland.conf`, relecture d'une retouche) : la même ligne pilote le labo, la page et le bloc.
+- **Une seule autorité sur le curseur (`Q-22`).** Hors de 1, le curseur ne donne le clavier à rien, comme dans la v2 ; « Le curseur donne le clavier » reste en place, grisé, et dit pourquoi. Sous 3, un clic sur une fenêtre ne lui donne pas le clavier.
+- **Le voile sans fondu.** Une couleur posée sur les fenêtres inactives, à la force réglée, changée d'un coup ; la v2 fondait en 0,2 s. Il ne touche ni la Bar, ni le Deck, ni les surfaces.
+- **Un défaut trouvé en chemin.** Une option du wm gardée n'était vérifiée que par son type : `followMouse: 7` aurait été repris. Une valeur gardée doit maintenant être l'un des choix de son contrôle (`optionOk`).
+- **Non porté.** `active_opacity`, `inactive_opacity` et `dim_special` de la v2.
+
 ## Tranche 8x : la dictée, la carte du micro et sa bulle
 
 Porte la carte Dictée de la v2 et du shell, et la bulle du shell que la v2 attendait. Les décisions sont `Q-07` (les modules, 8j) et `Q-21` (le mouvement de la bulle). La parité est dans `ROADMAP.md` (X1–X10).
