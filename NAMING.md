@@ -12,6 +12,22 @@ Use these spellings in authored public copy:
 - `gnoshow` — rear-plane/wallpaper rendering component.
 - `gnu6.live` — public web/service surface where relevant.
 - `gnu.in.labs` — legal/company identity where relevant; it is not required as a GitHub organization namespace.
+- Agnosix — the web counterpart of the Gnosix desktop: the persistent interface shell of the web platform, built on the `in.gnu6` engine (forge project `gnu6/desk`). It also serves as the mock-up of the native desktop. Gnosix is the native Rust/GPUI counterpart. Decided 2026-12-12.
+
+## Platform surfaces
+
+The web site and the web platform are built from the `in.gnu6` engine and share the one Agnosix shell (extrusion, space-aware composition).
+
+| Surface | Lab hostname | Role |
+|---|---|---|
+| site | `gnu6.lab.local` | public web surface, published as `gnu6.live` |
+| platform | `in.gnu6.lab.local` | interactive platform hosting users and the services the operator chooses; formerly planned as `in.gnu6.live` |
+
+`*.lab.local` names are lab hostnames, not public copy. Decided 2026-12-12.
+
+## Donor prototypes
+
+`docs/prototypes/decklabv2` and `docs/prototypes/decklabv3` (« decklab ») are the HTML prototypes Agnosix grew from. After their remaining lots (M3–M5) are ported into `gnu6/desk`, decklabv3 is frozen as a donor. It is then cited only as provenance (see Historical names). Decided 2026-12-12.
 
 The canonical GitHub project namespace is `tension-atoi/gnosix`.
 
