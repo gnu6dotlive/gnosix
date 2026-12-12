@@ -6,6 +6,7 @@ import { layoutWorkspace } from '../wm/wm.js';
 import { holePoints, materialPath, holeOutline, sideFrame, toScreen, toSide, screenRotation } from '../topology/material.js';
 import { shared, CORNERS } from '../topology/field.js';
 import { createMatterGL, parseColor } from './matter-gl.js';
+import { MATERIAL_PARAMS, matterColor } from './material-law.js';
 import { sideProfile, cardsContributor, blockContributor, regularityErrors, marginErrors, containErrors } from '../topology/profile.js';
 import { negotiate } from '../topology/negotiate.js';
 import { accessibleName, accessibleDescription } from '../a11y/a11y.js';
@@ -63,13 +64,21 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   const glCanvas = el('canvas', 'mattergl', { 'aria-hidden': 'true' });
   // (its colours: the tokens, read through a probe that never shows)
   const glProbe = el('i', 'matprobe', { 'aria-hidden': 'true' });
+  // (M5: the wallpaper's colours and the ink, each through a probe of its own)
+  const WP_PROBES = ['wp-1', 'wp-2', 'wp-3', 'wp-4', 'wp-5', 'wp-6', 'wp-dot', 'ink'];
+  for (const t of WP_PROBES) { const b = el('b'); b.style.backgroundColor = `var(--${t})`; glProbe.append(b); }
   root.append(wins, matter, glCanvas, svg, bar, deck, surfaces, flightLayer, labdraw, glProbe);
   let matterGL;   // undefined until first asked; null without WebGL 2
   const glOf = () => { if (matterGL === undefined) { matterGL = createMatterGL(glCanvas); v.matterGL = matterGL; } return matterGL; };
   let glColors = null, glColorsKey = null;
+  const materialParams = () => Object.fromEntries(MATERIAL_PARAMS.map(p => [p.key, prefs[p.key] ?? p.def]));
   const colorsOf = () => {
     const key = (document.documentElement.getAttribute('style') || '') + document.documentElement.dataset.theme;
-    if (key !== glColorsKey) { const cs = getComputedStyle(glProbe); glColors = { tint: parseColor(cs.backgroundColor), edge: parseColor(cs.color) }; glColorsKey = key; }
+    if (key !== glColorsKey) {
+      const cs = getComputedStyle(glProbe), c = [...glProbe.children].map(b => parseColor(getComputedStyle(b).backgroundColor));
+      glColors = { tint: parseColor(cs.backgroundColor), edge: parseColor(cs.color), wp: c.slice(0, 6), dot: c[6], ink: c[7] };
+      glColorsKey = key;
+    }
     return glColors;
   };
   // the lock (LOCK-01): one surface per output, above everything it covers;
@@ -443,11 +452,13 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const mode = prefs.matterRender !== 'svg' && glOf() ? 'webgl' : 'svg';
     if (root.dataset.matter !== mode) { root.dataset.matter = mode; v.glKey = null; }
     if (mode === 'webgl') {
-      const c = colorsOf(), key = `${path}|${corner}|${glColorsKey}`;
+      const c = colorsOf(), params = materialParams(), key = `${path}|${corner}|${glColorsKey}|${JSON.stringify(params)}`;
       if (key !== v.glKey) {
         v.glKey = key;
         const sides = Object.fromEntries(Object.entries(profiles).map(([k, P]) => [k, shared(P)]));
-        matterGL.draw({ w: T.w, h: T.h, R: T.R, r: SHAPE.holeRadius, p: corner, sides, tint: c.tint, edge: c.edge });
+        // (M5: the frame and what it was painted with, for the parity check)
+        v.glFrame = { w: T.w, h: T.h, R: T.R, r: SHAPE.holeRadius, p: corner, sides, colors: c, params };
+        matterGL.draw({ w: T.w, h: T.h, R: T.R, r: SHAPE.holeRadius, p: corner, sides, tint: c.tint, edge: c.edge, ink: c.ink, dot: c.dot, wp: c.wp, params });
       }
     }
     geo.forEach((c, i) => {
@@ -1509,5 +1520,5 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
   }
-  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage, moduleOsd });
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage, moduleOsd, materialLaw: matterColor });
 }

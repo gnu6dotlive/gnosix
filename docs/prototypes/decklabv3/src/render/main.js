@@ -99,6 +99,9 @@ const prefs = {
   // the v2's material (Apparence): its tint, its opacity over the blurred
   // wallpaper, the blur, the light on its edge (v3's look by default)
   matTint: 'graphite', matOpacity: 0.84, matBlur: 22, edgeLight: 0.36,
+  // 10 · M5: the material composed in the canvas: the rim's light (and where
+  // it comes from), the grain, the glass; off by default (the v3's look)
+  matLight: 0, matLightAngle: 315, matGrain: 0, matGlass: 0,
   // the v2's Bar thickness, and the Deck's edge (auto is the bottom; never
   // the Bar's: it then takes the opposite one) and whether it reserves its
   // band from the windows (v2:src/ui/00-core.js:84, 01-windows.js:6)

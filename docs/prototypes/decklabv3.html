@@ -80,6 +80,8 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .mattergl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .matprobe{position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;background:color-mix(in srgb,var(--mat-tint,var(--surface)) var(--mat-mix,84%),transparent);color:color-mix(in srgb,var(--ink) var(--edge-mix,8%),transparent)}
 .out[data-matter=webgl] .matter .tint,.out[data-matter=webgl] .material .edge{display:none}
+/* 10 · M5: the canvas composes the background and the matter: the blurred wallpaper layer stands down too */
+.out[data-matter=webgl] .matter{display:none}
 .out:not([data-matter=webgl]) .mattergl{display:none}
 .material .edge{fill:none;stroke:color-mix(in srgb,var(--ink) var(--edge-mix,8%),transparent);stroke-width:1}
 .wins{position:absolute;inset:0}
@@ -2565,6 +2567,10 @@ const EN = {
   'Manipulation directe': 'Direct manipulation', 'Glisser le long du module d’état règle le volume (Maj : la luminosité) ; l’OSD est le module qui grandit.': 'Dragging along the status module sets the volume (Shift: the brightness); the OSD is the module growing.',
   'Modules qui bourgeonnent': 'Budding modules', 'Au survol, l’état se déplie en ses parties ; son panneau les réunit, et se divise en elles en se fermant.': 'On hover, the status unfolds into its parts; its panel gathers them, and divides into them as it closes.',
   'Gouttes': 'Drops', 'Les apps de la zone de notification pendent en gouttes ; une notification qui part tombe dans le centre.': 'The tray’s apps hang as drops; a notification that leaves falls into the centre.',
+  'Le matériau': 'The material', 'Lumière': 'Light', 'Le rebord de la matière tourné vers la lumière s’éclaire. Rendu WebGL.': 'The rim of the matter that faces the light brightens. WebGL paint.',
+  'Direction de la lumière': 'Light direction', '0° : d’en haut, dans le sens des aiguilles d’une montre.': '0°: from above, clockwise.',
+  'Grain': 'Grain', 'Un grain fixé au pixel, qui ne bouge pas avec la matière.': 'A grain fixed to the pixel, which does not move with the matter.',
+  'Verre': 'Glass', 'Le rebord courbe ce qu’il montre, comme une lentille.': 'The rim bends what it shows, like a lens.',
   'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides on its springs and its content passes; off: a cut. Instant with reduced motion.',
   'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
   // the port campaign (2026-12-11): Apparence, the Bar's thickness, the Deck's place
@@ -4169,7 +4175,7 @@ const HEX_PREFS = ['borderA', 'borderB', 'borderInactive'];
 const POLICIES = ['outside', 'leave', 'idle', 'persist'];
 // the values a setting may take (8v, V8): a stored value outside them is dropped
 const CHOICES = { holeCorner: ['circle', 'continuous'], matterRender: ['webgl', 'svg'], extrudeStyle: EXTRUDE_STYLES, extrudeContent: EXTRUDE_CONTENT, matterSpring: [...Object.keys(SPRINGS), 'regle'], cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate', 'ivory'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES, moduleForm: ['tokens', 'cards', 'menu', 'context'], logoAnim: ['lid', 'spin', 'none'], stashForm: ['pile', 'perApp', 'sleeve', 'spines', 'row'], barPanels: ['envelope', 'perModule'], polTab: ['leave', 'persist'] };
-const RANGES = { matterK: [50, 1500], matterC: [0, 120], matterM: [0.2, 5], cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24], tokScale: [0.4, 1], ctxShare: [0.3, 0.9], tabH: [18, 40], deckPad: [4, 24], shapeFillet: [16, 32], shapeRound: [6, 12], shapeMargin: [4, 10], shapeHole: [8, 40] };
+const RANGES = { matterK: [50, 1500], matterC: [0, 120], matterM: [0.2, 5], cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], matLight: [0, 1], matLightAngle: [0, 360], matGrain: [0, 0.12], matGlass: [0, 24], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24], tokScale: [0.4, 1], ctxShare: [0.3, 0.9], tabH: [18, 40], deckPad: [4, 24], shapeFillet: [16, 32], shapeRound: [6, 12], shapeMargin: [4, 10], shapeHole: [8, 40] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -4545,8 +4551,10 @@ return { SIDES, CORNERS, shared, depthOf, join, holeField };
 __m['render/matter-gl.js'] = (() => {
 // The matter in WebGL (10 · M3): one fragment shader evaluates the hole's
 // field (topology/field.js, the same law the polygon projects) at every pixel
-// and paints the matter's tint and its edge, anti-aliased by the field's own
-// derivative (fwidth). It reads the four sides' profiles in the shared format
+// and paints the matter and its edge, anti-aliased by the field's own
+// derivative (fwidth). Since M5 it composes the matter whole: the wallpaper
+// seen through it, the tint, the rim's light, the grain, the glass, the law
+// of render/material-law.js written a second time. It reads the four sides' profiles in the shared format
 // ({ u0, u1, step, points }) from a float texture: it does not know which
 // engine made them. No WebGL 2: createMatterGL returns null and the view keeps
 // its SVG paint.
@@ -4555,14 +4563,23 @@ const VERT = `#version 300 es
 in vec2 p;
 void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
 
-const FRAG = `#version 300 es
+// Two programs from one source: NORMAL 0 has no normal at all (the light and
+// the glass off, the default), NORMAL 1 has it where a term reads it. A branch
+// on a uniform is not enough: a software renderer (SwiftShader, headless
+// Chrome) runs the four extra fields anyway, four times the frame.
+const frag = normal => `#version 300 es
+#define NORMAL ${normal ? 1 : 0}
 precision highp float;
+precision highp int;
 uniform sampler2D uProf;
 uniform vec4 uRect;          // x0 y0 x1 y1, in the canvas's pixels (y down)
-uniform float uR, uP, uH;
+uniform float uR, uP, uH, uW;
 uniform float uU0[4], uStep[4];
 uniform int uN[4];           // samples per side, 0 when the side has no profile
-uniform vec4 uTint, uEdge;   // premultiplied
+uniform vec4 uEdge;          // premultiplied
+uniform vec4 uTint, uInk, uDot;   // straight; the tint's alpha is the opacity
+uniform vec4 uWp[6];         // the wallpaper's six colours, straight
+uniform float uBlur, uLight, uLightAngle, uGrain, uGlass;
 out vec4 o;
 float depth(int s, float u) {
   int n = uN[s];
@@ -4572,9 +4589,8 @@ float depth(int s, float u) {
   float a = texelFetch(uProf, ivec2(int(i), s), 0).r, b = texelFetch(uProf, ivec2(int(i) + 1, s), 0).r;
   return mix(a, b, x - i);
 }
-void main() {
-  vec2 q = vec2(gl_FragCoord.x, uH - gl_FragCoord.y);
-  // each side's term, in its own frame (u along it, v into the frame): top, right, bottom, left
+// the hole's field (topology/field.js): f < 0 in the hole, f > 0 in the matter
+float field(vec2 q) {
   float t[4];
   t[0] = depth(0, q.x - uRect.x) - (q.y - uRect.y);
   t[1] = depth(1, q.y - uRect.y) - (uRect.z - q.x);
@@ -4584,11 +4600,66 @@ void main() {
   for (int i = 0; i < 4; i++) { if (t[i] > a) { b = a; a = t[i]; } else if (t[i] > b) b = t[i]; }
   vec2 k = max(vec2(a, b) + uR, 0.0);
   float n = uP == 2.0 ? length(k) : pow(pow(k.x, uP) + pow(k.y, uP), 1.0 / uP);
-  float f = n + min(a + uR, 0.0) - uR;
+  return n + min(a + uR, 0.0) - uR;
+}
+// 10 · M5: the second writing of render/material-law.js, term for term
+vec3 pool(vec3 under, vec2 q, vec2 at, vec2 size, float stop, vec4 c) {
+  vec2 d = (q - at * vec2(uW, uH)) / (size * vec2(uW, uH));
+  float a = c.a * (1.0 - clamp(length(d) / stop, 0.0, 1.0));
+  return c.rgb * a + under * (1.0 - a);
+}
+vec3 wallpaper(vec2 q) {
+  float th = radians(160.0), dx = sin(th), dy = -cos(th), L = abs(uW * dx) + abs(uH * dy);
+  float t = clamp(((q.x - uW * 0.5) * dx + (q.y - uH * 0.5) * dy) / L + 0.5, 0.0, 1.0);
+  vec3 rgb = t < 0.6 ? mix(uWp[3].rgb, uWp[4].rgb, t / 0.6) : mix(uWp[4].rgb, uWp[5].rgb, (t - 0.6) / 0.4);
+  rgb = pool(rgb, q, vec2(0.55, 0.2), vec2(0.4, 0.4), 0.7, uWp[2]);
+  rgb = pool(rgb, q, vec2(0.8, 0.7), vec2(0.5, 0.6), 0.65, uWp[1]);
+  rgb = pool(rgb, q, vec2(0.18, 0.3), vec2(0.6, 0.7), 0.6, uWp[0]);
+  vec2 cell = vec2(22.0, 26.0), m = mod(q, cell) - cell * 0.5;
+  float sharp = 1.0 - clamp((length(m) - 1.4) / 0.2, 0.0, 1.0);
+  float mean = 3.141592653589793 * 2.25 / (22.0 * 26.0);
+  float da = uDot.a * mix(mean, sharp, clamp(1.0 - uBlur / 3.0, 0.0, 1.0));
+  return uDot.rgb * da + rgb * (1.0 - da);
+}
+vec3 saturate3(vec3 c) {
+  float s = 1.2;
+  return clamp(vec3(
+    (0.213 + 0.787 * s) * c.r + (0.715 - 0.715 * s) * c.g + (0.072 - 0.072 * s) * c.b,
+    (0.213 - 0.213 * s) * c.r + (0.715 + 0.285 * s) * c.g + (0.072 - 0.072 * s) * c.b,
+    (0.213 - 0.213 * s) * c.r + (0.715 - 0.715 * s) * c.g + (0.072 + 0.928 * s) * c.b), 0.0, 1.0);
+}
+uint pcg(uint v) {
+  uint state = v * 747796405u + 2891336453u;
+  uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+  return (word >> 22u) ^ word;
+}
+float grainAt(ivec2 p) { return float(pcg(uint(p.x) + pcg(uint(p.y)))) / 4294967295.0 * 2.0 - 1.0; }
+void main() {
+  vec2 q = vec2(gl_FragCoord.x, uH - gl_FragCoord.y);
+  float f = field(q);
   float w = max(fwidth(f), 1e-4);
   float cover = clamp(0.5 + f / w, 0.0, 1.0);                 // the matter, f > 0
   float line = clamp(0.5 + (0.5 - abs(f)) / w, 0.0, 1.0);    // a one-pixel edge on f = 0
-  vec4 c = uTint * cover;
+  vec4 c = vec4(0.0);
+  if (cover > 0.0) {
+    // the normal costs four more fields: only where a term reads it (the light
+    // fades out by f = 8, the glass by f = 18; elsewhere both weigh exactly 0)
+    vec2 n = vec2(0.0);
+#if NORMAL
+    if (f < 18.0) {
+      vec2 g = vec2(field(q + vec2(1.0, 0.0)) - field(q - vec2(1.0, 0.0)), field(q + vec2(0.0, 1.0)) - field(q - vec2(0.0, 1.0))) * 0.5;
+      float gn = length(g);
+      n = gn > 1e-9 ? -g / gn : vec2(0.0);
+    }
+#endif
+    float rim = clamp(1.0 - f / 18.0, 0.0, 1.0), gr = rim * rim * uGlass;
+    vec3 rgb = saturate3(wallpaper(q + n * gr));
+    rgb = uTint.rgb * uTint.a + rgb * (1.0 - uTint.a);
+    float th = radians(uLightAngle), face = max(0.0, n.x * sin(th) - n.y * cos(th));
+    rgb = mix(rgb, uInk.rgb, 0.5 * uLight * face * clamp(1.0 - f / 8.0, 0.0, 1.0));
+    rgb = clamp(rgb + grainAt(ivec2(floor(q))) * uGrain, 0.0, 1.0);
+    c = vec4(rgb * cover, cover);
+  }
   vec4 e = uEdge * line;
   o = e + c * (1.0 - e.a);
 }`;
@@ -4605,29 +4676,33 @@ const SIDE_INDEX = { top: 0, right: 1, bottom: 2, left: 3 };
 function createMatterGL(canvas) {
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
   if (!gl) return null;
-  let prog;
-  try {
-    prog = gl.createProgram();
+  // one program per variant, the attribute bound to location 0 in both
+  function build(normal) {
+    const prog = gl.createProgram();
     gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
+    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, frag(normal)));
+    gl.bindAttribLocation(prog, 0, 'p');
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link');
-  } catch { return null; }
-  gl.useProgram(prog);
+    const U = n => gl.getUniformLocation(prog, n);
+    return { prog, u: { prof: U('uProf'), rect: U('uRect'), r: U('uR'), p: U('uP'), h: U('uH'), w: U('uW'), u0: U('uU0'), step: U('uStep'), n: U('uN'), tint: U('uTint'), edge: U('uEdge'), ink: U('uInk'), dot: U('uDot'), wp: U('uWp'),
+      blur: U('uBlur'), light: U('uLight'), lightAngle: U('uLightAngle'), grain: U('uGrain'), glass: U('uGlass') } };
+  }
+  let progs;
+  try { progs = [build(false), build(true)]; } catch { return null; }
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(prog, 'p');
-  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  const U = n => gl.getUniformLocation(prog, n);
-  const u = { prof: U('uProf'), rect: U('uRect'), r: U('uR'), p: U('uP'), h: U('uH'), u0: U('uU0'), step: U('uStep'), n: U('uN'), tint: U('uTint'), edge: U('uEdge') };
   let texW = 0;
 
-  // frame: { w, h, R, r, p, sides: { top?, right?, bottom?, left? } shared profiles, tint, edge: [r, g, b, a] straight }
-  function draw({ w, h, R, r, p, sides, tint, edge }) {
+  // frame: { w, h, R, r, p, sides: { top?, right?, bottom?, left? } shared profiles };
+  // colours (straight [r, g, b, a]): tint (alpha = opacity), edge, ink, dot, wp (six);
+  // params: the material's (material-law.js MATERIAL_PARAMS, by key)
+  function draw({ w, h, R, r, p, sides, tint, edge, ink, dot, wp, params = {} }) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     gl.viewport(0, 0, w, h);
     const width = Math.max(2, ...Object.values(sides).filter(Boolean).map(S => S.points.length));
@@ -4641,12 +4716,18 @@ function createMatterGL(canvas) {
     if (width !== texW) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, width, 4, 0, gl.RED, gl.FLOAT, data); texW = width; }
     else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, 4, gl.RED, gl.FLOAT, data);
     const pre = c => [c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]];
+    const { prog, u } = progs[(params.matLight ?? 0) > 0 || (params.matGlass ?? 0) > 0 ? 1 : 0];
+    gl.useProgram(prog);
     gl.uniform1i(u.prof, 0);
     gl.uniform4f(u.rect, R.x0, R.y0, R.x1, R.y1);
     gl.uniform1f(u.r, Math.max(0, Math.min(r, (R.x1 - R.x0) / 2, (R.y1 - R.y0) / 2)));
     gl.uniform1f(u.p, p); gl.uniform1f(u.h, h);
     gl.uniform1fv(u.u0, u0); gl.uniform1fv(u.step, step); gl.uniform1iv(u.n, n);
-    gl.uniform4fv(u.tint, pre(tint)); gl.uniform4fv(u.edge, pre(edge));
+    gl.uniform1f(u.w, w);
+    gl.uniform4fv(u.tint, tint); gl.uniform4fv(u.edge, pre(edge)); gl.uniform4fv(u.ink, ink); gl.uniform4fv(u.dot, dot);
+    gl.uniform4fv(u.wp, wp.flat());
+    gl.uniform1f(u.blur, params.matBlur ?? 22); gl.uniform1f(u.light, params.matLight ?? 0); gl.uniform1f(u.lightAngle, params.matLightAngle ?? 315);
+    gl.uniform1f(u.grain, params.matGrain ?? 0); gl.uniform1f(u.glass, params.matGlass ?? 0);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -4656,7 +4737,13 @@ function createMatterGL(canvas) {
     gl.readPixels(Math.floor(x), canvas.height - 1 - Math.floor(y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     return px[3] / 255;
   }
-  return { draw, probe };
+  // the painted pixel, premultiplied, in 0–255 (M5's parity with the law)
+  function pixel(x, y) {
+    const px = new Uint8Array(4);
+    gl.readPixels(Math.floor(x), canvas.height - 1 - Math.floor(y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return [...px];
+  }
+  return { draw, probe, pixel };
 }
 
 // a computed CSS colour as straight [r, g, b, a] in 0–1 (the rgb, rgba and srgb notations)
@@ -4668,6 +4755,123 @@ function parseColor(s) {
   return [0, 0, 0, 0];
 }
 return { createMatterGL, parseColor };
+})();
+
+/* ===== render/material-law.js ===== */
+__m['render/material-law.js'] = (() => {
+// 10 · M5: the material. The canvas composes the background and the matter:
+// the wallpaper (seen through the matter, blurred), the tint, the light on
+// the rim, the grain, the glass (the rim bends what it shows). This module is
+// the law's reference, pure and exact: the WebGL shader (matter-gl.js) is a
+// second writing of it, held to it pixel by pixel by the QA, and the shell's
+// GPUI primitive (G2, G6) is to be a third, on the same parameters.
+//
+// MATERIAL_PARAMS is that contract: the lab's setting, the shader's uniform,
+// the range and the unit. The shell has no matter shader yet (G1 vendored the
+// engine only, 2026-12-12): the parity is written here first.
+//
+// Everything is in sRGB, straight colours in 0–1, as CSS composes them; a
+// point is in the output's pixels (y down). Pure: no DOM.
+
+const { holeField } = __m['topology/field.js'];
+
+const MATERIAL_PARAMS = Object.freeze([
+  { key: 'matOpacity', uniform: 'opacity', range: [0.3, 1], unit: '', def: 0.84, says: 'how much of the tint covers what the matter shows' },
+  { key: 'matBlur', uniform: 'blur', range: [0, 48], unit: 'px', def: 22, says: 'the blur of the background seen through the matter' },
+  { key: 'edgeLight', uniform: 'edge_light', range: [0, 1], unit: '', def: 0.36, says: 'the one-pixel light on the contour' },
+  { key: 'matLight', uniform: 'light', range: [0, 1], unit: '', def: 0, says: 'the light on the rim that faces it' },
+  { key: 'matLightAngle', uniform: 'light_angle', range: [0, 360], unit: 'deg', def: 315, says: 'where the light comes from (0 up, clockwise)' },
+  { key: 'matGrain', uniform: 'grain', range: [0, 0.12], unit: '', def: 0, says: 'the grain of the matter, fixed to the pixel' },
+  { key: 'matGlass', uniform: 'glass', range: [0, 24], unit: 'px', def: 0, says: 'how far the rim bends what it shows' },
+]);
+// the rim's widths: the light's, the glass's (px into the matter)
+const LIGHT_RIM = 8;
+const GLASS_RIM = 18;
+const SATURATE = 1.2;
+// the v2's wallpaper (template.html .out): three pools over a slanted ramp, and its dots
+const WALLPAPER = Object.freeze({
+  pools: [{ at: [0.18, 0.3], size: [0.6, 0.7], stop: 0.6 }, { at: [0.8, 0.7], size: [0.5, 0.6], stop: 0.65 }, { at: [0.55, 0.2], size: [0.4, 0.4], stop: 0.7 }],
+  ramp: { deg: 160, stops: [0, 0.6, 1] },
+  dots: { cell: [22, 26], r0: 1.4, r1: 1.6 },
+});
+
+const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const mix = (a, b, t) => a + (b - a) * t;
+
+// colours: { wp: [six straight rgba], dot: rgba, tint: rgba (alpha = opacity), edge: rgba, ink: rgba }
+// the wallpaper at a point, the dots as seen through a blur of `blur` px
+function wallpaperAt(x, y, W, H, colors, blur = 0) {
+  const { ramp, pools, dots } = WALLPAPER;
+  // the ramp: CSS's linear-gradient(160deg, …): its line through the centre
+  const th = ramp.deg * Math.PI / 180, dx = Math.sin(th), dy = -Math.cos(th), L = Math.abs(W * dx) + Math.abs(H * dy);
+  const t = clamp01(((x - W / 2) * dx + (y - H / 2) * dy) / L + 0.5);
+  const [c4, c5, c6] = [colors.wp[3], colors.wp[4], colors.wp[5]], k = t < ramp.stops[1] ? 0 : 1;
+  const s = k ? (t - ramp.stops[1]) / (ramp.stops[2] - ramp.stops[1]) : t / ramp.stops[1];
+  let rgb = [0, 1, 2].map(i => k ? mix(c5[i], c6[i], s) : mix(c4[i], c5[i], s));
+  // the pools, bottom to top (CSS paints the first layer on top), each fading
+  // to transparent in premultiplied space: its colour over what is under
+  for (let i = pools.length - 1; i >= 0; i--) {
+    const P = pools[i], c = colors.wp[i];
+    const u = (x - P.at[0] * W) / (P.size[0] * W), v = (y - P.at[1] * H) / (P.size[1] * H);
+    const a = c[3] * (1 - clamp01(Math.hypot(u, v) / P.stop));
+    rgb = rgb.map((ch, j) => c[j] * a + ch * (1 - a));
+  }
+  // the dots: sharp without a blur, their mean once blurred past a few px
+  const [cw, chh] = dots.cell, mx = ((x % cw) + cw) % cw - cw / 2, my = ((y % chh) + chh) % chh - chh / 2;
+  const sharp = 1 - clamp01((Math.hypot(mx, my) - dots.r0) / (dots.r1 - dots.r0));
+  const mean = Math.PI * ((dots.r0 + dots.r1) / 2) ** 2 / (cw * chh), seen = mix(mean, sharp, clamp01(1 - blur / 3));
+  const da = colors.dot[3] * seen;
+  return rgb.map((ch, j) => colors.dot[j] * da + ch * (1 - da));
+}
+
+// CSS's saturate(): the filter's matrix
+function saturate([r, g, b], s = SATURATE) {
+  return [
+    clamp01((0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b),
+    clamp01((0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b),
+    clamp01((0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b),
+  ];
+}
+
+// the grain's hash: PCG on the pixel's integer coordinates (the same 32-bit
+// arithmetic in GLSL), to [-1, 1]
+function pcg(v) {
+  const state = (Math.imul(v >>> 0, 747796405) + 2891336453) >>> 0;
+  const word = Math.imul(((state >>> (((state >>> 28) + 4) >>> 0)) ^ state) >>> 0, 277803737) >>> 0;
+  return ((word >>> 22) ^ word) >>> 0;
+}
+const grainAt = (ix, iy) => pcg((ix + pcg(iy)) >>> 0) / 4294967295 * 2 - 1;
+
+// the field and its outward normal (toward the hole), by central differences
+// of one pixel: the shader takes the same differences
+function fieldAndNormal(x, y, frame) {
+  const F = (a, b) => holeField(frame.R, frame.r, frame.sides, a, b, frame.p);
+  const f = F(x, y), gx = (F(x + 1, y) - F(x - 1, y)) / 2, gy = (F(x, y + 1) - F(x, y - 1)) / 2, g = Math.hypot(gx, gy);
+  // f grows into the hole (f < 0 is the hole's inside in field.js): the hole
+  // is where f < 0, so the matter is f > 0 and its outward normal is −∇f
+  return { f, n: g > 1e-9 ? [-gx / g, -gy / g] : [0, 0] };
+}
+
+// the matter's colour at a pixel centre (x, y), before its coverage and its
+// contour line: what the canvas paints where the matter is whole
+function matterColor(x, y, frame, colors, params) {
+  const P = { ...Object.fromEntries(MATERIAL_PARAMS.map(p => [p.key, p.def])), ...params };
+  const { f, n } = fieldAndNormal(x, y, frame);
+  // the glass: the rim shows the background a little farther out
+  const gr = clamp01(1 - f / GLASS_RIM) ** 2 * P.matGlass;
+  let rgb = saturate(wallpaperAt(x + n[0] * gr, y + n[1] * gr, frame.w, frame.h, colors, P.matBlur));
+  // the tint over it (color-mix with transparent: premultiplied)
+  const ta = colors.tint[3];
+  rgb = rgb.map((c, j) => colors.tint[j] * ta + c * (1 - ta));
+  // the light on the rim that faces it
+  const th = P.matLightAngle * Math.PI / 180, face = Math.max(0, n[0] * Math.sin(th) - n[1] * Math.cos(th));
+  const L = P.matLight * face * clamp01(1 - f / LIGHT_RIM);
+  rgb = rgb.map((c, j) => mix(c, colors.ink[j], 0.5 * L));
+  // the grain
+  const gn = grainAt(Math.floor(x), Math.floor(y)) * P.matGrain;
+  return rgb.map(c => clamp01(c + gn));
+}
+return { MATERIAL_PARAMS, LIGHT_RIM, GLASS_RIM, SATURATE, WALLPAPER, wallpaperAt, saturate, pcg, grainAt, fieldAndNormal, matterColor };
 })();
 
 /* ===== topology/profile.js ===== */
@@ -6033,7 +6237,12 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Teinte', seg('matTint', prefs.matTint, [['graphite', 'Graphite'], ['slate', 'Ardoise produit'], ['ivory', 'Ivoire']]), 'Ivoire : le thème clair, sur tout le labo.')
       + row('Opacité', rng('matOpacity', prefs.matOpacity, 0.3, 1, 0.02, ''), 'Ce que le fond laisse voir à travers la matière.')
       + row('Flou du fond', rng('matBlur', prefs.matBlur, 0, 48, 1, ' px'))
-      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.');
+      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.')
+      + `<h3 class="grp">Le matériau</h3>`
+      + row('Lumière', rng('matLight', prefs.matLight, 0, 1, 0.05, ''), 'Le rebord de la matière tourné vers la lumière s’éclaire. Rendu WebGL.')
+      + row('Direction de la lumière', rng('matLightAngle', prefs.matLightAngle, 0, 360, 15, '°', 'pref', !(prefs.matLight > 0)), '0° : d’en haut, dans le sens des aiguilles d’une montre.')
+      + row('Grain', rng('matGrain', prefs.matGrain, 0, 0.12, 0.01, ''), 'Un grain fixé au pixel, qui ne bouge pas avec la matière.')
+      + row('Verre', rng('matGlass', prefs.matGlass, 0, 24, 1, ' px'), 'Le rebord courbe ce qu’il montre, comme une lentille.');
   } else if (page === 'bar') {
     body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))
       + row('Épaisseur de la Bar', rng('barThick', prefs.barThick, 40, 72, 1, ' px'))
@@ -6534,6 +6743,7 @@ const { layoutWorkspace } = __m['wm/wm.js'];
 const { holePoints, materialPath, holeOutline, sideFrame, toScreen, toSide, screenRotation } = __m['topology/material.js'];
 const { shared, CORNERS } = __m['topology/field.js'];
 const { createMatterGL, parseColor } = __m['render/matter-gl.js'];
+const { MATERIAL_PARAMS, matterColor } = __m['render/material-law.js'];
 const { sideProfile, cardsContributor, blockContributor, regularityErrors, marginErrors, containErrors } = __m['topology/profile.js'];
 const { negotiate } = __m['topology/negotiate.js'];
 const { accessibleName, accessibleDescription } = __m['a11y/a11y.js'];
@@ -6591,13 +6801,21 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   const glCanvas = el('canvas', 'mattergl', { 'aria-hidden': 'true' });
   // (its colours: the tokens, read through a probe that never shows)
   const glProbe = el('i', 'matprobe', { 'aria-hidden': 'true' });
+  // (M5: the wallpaper's colours and the ink, each through a probe of its own)
+  const WP_PROBES = ['wp-1', 'wp-2', 'wp-3', 'wp-4', 'wp-5', 'wp-6', 'wp-dot', 'ink'];
+  for (const t of WP_PROBES) { const b = el('b'); b.style.backgroundColor = `var(--${t})`; glProbe.append(b); }
   root.append(wins, matter, glCanvas, svg, bar, deck, surfaces, flightLayer, labdraw, glProbe);
   let matterGL;   // undefined until first asked; null without WebGL 2
   const glOf = () => { if (matterGL === undefined) { matterGL = createMatterGL(glCanvas); v.matterGL = matterGL; } return matterGL; };
   let glColors = null, glColorsKey = null;
+  const materialParams = () => Object.fromEntries(MATERIAL_PARAMS.map(p => [p.key, prefs[p.key] ?? p.def]));
   const colorsOf = () => {
     const key = (document.documentElement.getAttribute('style') || '') + document.documentElement.dataset.theme;
-    if (key !== glColorsKey) { const cs = getComputedStyle(glProbe); glColors = { tint: parseColor(cs.backgroundColor), edge: parseColor(cs.color) }; glColorsKey = key; }
+    if (key !== glColorsKey) {
+      const cs = getComputedStyle(glProbe), c = [...glProbe.children].map(b => parseColor(getComputedStyle(b).backgroundColor));
+      glColors = { tint: parseColor(cs.backgroundColor), edge: parseColor(cs.color), wp: c.slice(0, 6), dot: c[6], ink: c[7] };
+      glColorsKey = key;
+    }
     return glColors;
   };
   // the lock (LOCK-01): one surface per output, above everything it covers;
@@ -6971,11 +7189,13 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const mode = prefs.matterRender !== 'svg' && glOf() ? 'webgl' : 'svg';
     if (root.dataset.matter !== mode) { root.dataset.matter = mode; v.glKey = null; }
     if (mode === 'webgl') {
-      const c = colorsOf(), key = `${path}|${corner}|${glColorsKey}`;
+      const c = colorsOf(), params = materialParams(), key = `${path}|${corner}|${glColorsKey}|${JSON.stringify(params)}`;
       if (key !== v.glKey) {
         v.glKey = key;
         const sides = Object.fromEntries(Object.entries(profiles).map(([k, P]) => [k, shared(P)]));
-        matterGL.draw({ w: T.w, h: T.h, R: T.R, r: SHAPE.holeRadius, p: corner, sides, tint: c.tint, edge: c.edge });
+        // (M5: the frame and what it was painted with, for the parity check)
+        v.glFrame = { w: T.w, h: T.h, R: T.R, r: SHAPE.holeRadius, p: corner, sides, colors: c, params };
+        matterGL.draw({ w: T.w, h: T.h, R: T.R, r: SHAPE.holeRadius, p: corner, sides, tint: c.tint, edge: c.edge, ink: c.ink, dot: c.dot, wp: c.wp, params });
       }
     }
     geo.forEach((c, i) => {
@@ -8037,7 +8257,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
   }
-  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage, moduleOsd });
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage, moduleOsd, materialLaw: matterColor });
 }
 return { SHAPE, SHEET_ITEMS, createView };
 })();
@@ -8245,6 +8465,9 @@ const prefs = {
   // the v2's material (Apparence): its tint, its opacity over the blurred
   // wallpaper, the blur, the light on its edge (v3's look by default)
   matTint: 'graphite', matOpacity: 0.84, matBlur: 22, edgeLight: 0.36,
+  // 10 · M5: the material composed in the canvas: the rim's light (and where
+  // it comes from), the grain, the glass; off by default (the v3's look)
+  matLight: 0, matLightAngle: 315, matGrain: 0, matGlass: 0,
   // the v2's Bar thickness, and the Deck's edge (auto is the bottom; never
   // the Bar's: it then takes the opposite one) and whether it reserves its
   // band from the windows (v2:src/ui/00-core.js:84, 01-windows.js:6)

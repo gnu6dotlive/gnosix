@@ -71,21 +71,22 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await page.waitForTimeout(400);
   check('two outputs are drawn', (await page.locator('.out').count()) === 2);
   // the matter covers the frame and the Deck only: inside the hole, the pixels
-  // are the same with the matter shown or hidden
+  // are the same with the matter shown or hidden (its painter, whichever: the
+  // SVG layer, or the WebGL canvas that since M5 composes the wallpaper too)
   {
     const r = await page.locator('[data-out=main] .win').first().boundingBox();
     const clip = { x: r.x + 20, y: r.y + 4, width: 120, height: 40 };
     const a = await page.screenshot({ clip });
-    await ev(() => document.querySelectorAll('.matter').forEach(n => { n.style.visibility = 'hidden'; }));
+    await ev(() => document.querySelectorAll('.matter, .mattergl').forEach(n => { n.style.visibility = 'hidden'; }));
     const b2 = await page.screenshot({ clip });
-    await ev(() => document.querySelectorAll('.matter').forEach(n => { n.style.visibility = ''; }));
+    await ev(() => document.querySelectorAll('.matter, .mattergl').forEach(n => { n.style.visibility = ''; }));
     check('the matter leaves the hole untouched', a.equals(b2));
     const fr = await page.locator('[data-out=main]').boundingBox();
     const edge = { x: fr.x + 1, y: fr.y + fr.height / 2, width: 3, height: 20 };
     const c1 = await page.screenshot({ clip: edge });
-    await ev(() => document.querySelectorAll('.matter').forEach(n => { n.style.visibility = 'hidden'; }));
+    await ev(() => document.querySelectorAll('.matter, .mattergl').forEach(n => { n.style.visibility = 'hidden'; }));
     const c2 = await page.screenshot({ clip: edge });
-    await ev(() => document.querySelectorAll('.matter').forEach(n => { n.style.visibility = ''; }));
+    await ev(() => document.querySelectorAll('.matter, .mattergl').forEach(n => { n.style.visibility = ''; }));
     check('the matter is drawn on the frame', !c1.equals(c2));
   }
   check('every Bar module and card carries the role of its kind', await ev(() =>
@@ -3097,6 +3098,75 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(700);
     const back = await B4();
     check('10 · M4: back as it was: no bump, no bud, the live checks green', !Object.values(back.bumps || {}).some(b => b.depth > 0.5) && back.buds.length === 0 && (await green()).length === 0 && JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0), JSON.stringify({ bumps: back.bumps, green: await green() }));
+  }
+
+  // ---- 10 · M5: the material, composed in the canvas (the background and the matter) ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    const green = () => ev(() => decklab.checks().filter(c => c.errors.length).map(c => `${c.name}: ${c.errors[0]}`));
+    await page.mouse.move(5, 5); await page.waitForTimeout(400);
+    // the canvas's pixels against the law's reference (material-law.js), 6 px into the matter from the contour and in the frame
+    // (or at every depth asked: the glass's band, where a few pixels of the sharp wallpaper's dots show a shift)
+    const parity = (depths = [6]) => ev(depths => {
+      const v = decklab.views.find(x => x.id === 'main'), P = v.hole, gl = v.matterGL, F = v.glFrame;
+      const inside = (x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+      const pts = [];
+      const every = Math.max(1, Math.floor(P.length / 120));
+      for (let i = 1; i < P.length - 1; i += every) {
+        const [x0, y0] = P[i - 1], [x1, y1] = P[i + 1], len = Math.hypot(x1 - x0, y1 - y0);
+        if (len < 0.5) continue;
+        const nx = -(y1 - y0) / len, ny = (x1 - x0) / len, [x, y] = P[i];
+        for (const d of depths) for (const s of [d, -d]) { const q = [Math.floor(x + s * nx), Math.floor(y + s * ny)]; if (!inside(q[0] + 0.5, q[1] + 0.5) && q[0] >= 0 && q[1] >= 0 && q[0] < F.w && q[1] < F.h) { pts.push(q); break; } }
+      }
+      for (let y = 40; y < F.h; y += 120) pts.push([3, y]);
+      let worst = 0, at = null, n = 0;
+      for (const [x, y] of pts) {
+        const px = gl.pixel(x, y);
+        if (px[3] < 255) continue;   // (a pixel the contour's line or its anti-aliasing touches)
+        const ref = v.materialLaw(x + 0.5, y + 0.5, F, F.colors, F.params).map(c => c * 255);
+        const d = Math.max(...ref.map((c, j) => Math.abs(c - px[j])));
+        n++;
+        if (d > worst) { worst = d; at = { x, y, px, ref: ref.map(c => +c.toFixed(1)) }; }
+      }
+      return { n, worst: +worst.toFixed(2), at };
+    }, depths);
+    const layers = () => ev(() => { const o = document.querySelector('[data-out=main]'); return { mode: o.dataset.matter, matter: getComputedStyle(o.querySelector('.matter')).display }; });
+    const l0 = await layers();
+    check('10 · M5: the canvas composes the background and the matter (the blurred wallpaper layer stands down)', l0.mode === 'webgl' && l0.matter === 'none', JSON.stringify(l0));
+    const p0 = await parity();
+    check('10 · M5: … every pixel of the matter is the law\'s (material-law.js), within 3/255', p0.n > 60 && p0.worst <= 3, JSON.stringify(p0));
+    // a few pixels of the rim and of the deep frame, to see what each setting moves
+    const rimPx = () => ev(() => { const v = decklab.views.find(x => x.id === 'main'), gl = v.matterGL, R = v.topo.R, y = Math.round((R.y0 + R.y1) / 2); return { rim: gl.pixel(Math.floor(R.x1) + 3, y), deep: gl.pixel(3, y), next: gl.pixel(Math.floor(R.x1) + 3, y + 1) }; });
+    const r0 = await rimPx();
+    await ev(() => { decklab.setPref('matLight', 1); decklab.setPref('matLightAngle', 270); decklab.setPref('matGrain', 0.06); decklab.setPref('matGlass', 16); });
+    await page.waitForTimeout(400);
+    const p1 = await parity(), r1 = await rimPx();
+    check('10 · M5: light, grain and glass on: the canvas still paints the law, pixel for pixel', p1.n > 60 && p1.worst <= 3, JSON.stringify(p1));
+    const diff = (a, b) => Math.max(...a.slice(0, 3).map((c, j) => Math.abs(c - b[j])));
+    check('10 · M5: … the rim facing the light changes; the grain is fixed to the pixel, not uniform', diff(r1.rim, r0.rim) > 6 && diff(r1.rim, r1.next) > 0, JSON.stringify({ r0, r1 }));
+    await ev(() => decklab.setPref('matGrain', 0)); await page.waitForTimeout(300);
+    const r2 = await rimPx();
+    check('10 · M5: … deep in the frame, past the rim, light and glass change nothing', diff(r2.deep, r0.deep) <= 1, JSON.stringify({ r0: r0.deep, r2: r2.deep }));
+    // the glass bends a sharp wallpaper (no blur: its dots are what a shift shows; the tint at its lowest,
+    // or it hides the shift under 2/255), at every depth of its band
+    const was = await ev(() => ({ blur: decklab.prefs.matBlur, opacity: decklab.prefs.matOpacity }));
+    await ev(() => { decklab.setPref('matBlur', 0); decklab.setPref('matOpacity', 0.3); }); await page.waitForTimeout(300);
+    const pg = await parity([2, 4, 6, 8, 10, 12, 14, 16]);
+    check('10 · M5: … the glass over a sharp wallpaper: the law, pixel for pixel, across its band', pg.n > 400 && pg.worst <= 3, JSON.stringify(pg));
+    await ev(w => { decklab.setPref('matBlur', w.blur); decklab.setPref('matOpacity', w.opacity); }, was); await page.waitForTimeout(300);
+    await shot('m5-light-glass');
+    // the light theme, with the same law
+    await ev(() => decklab.setPref('matTint', 'ivory')); await page.waitForTimeout(400);
+    const p2 = await parity();
+    check('10 · M5: Ivoire: the law holds with the light theme\'s colours', p2.n > 60 && p2.worst <= 3, JSON.stringify(p2));
+    check('10 · M5: … the live checks green', (await green()).length === 0, JSON.stringify(await green()));
+    // the fallback: the SVG paint brings the blurred wallpaper layer back
+    await ev(() => decklab.setPref('matterRender', 'svg')); await page.waitForTimeout(300);
+    const l1 = await layers();
+    check('10 · M5: « SVG »: the blurred wallpaper layer and the tint paint again', l1.mode === 'svg' && l1.matter !== 'none', JSON.stringify(l1));
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(500);
+    const p3 = await parity();
+    check('10 · M5: back as it was: the law at its defaults, the lab state unchanged', p3.worst <= 3 && JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0), JSON.stringify(p3));
   }
 
   // ---- tranche 9c: no edge stripe (gnosix.ds #1); each meaning has its own sign ----

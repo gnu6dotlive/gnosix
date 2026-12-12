@@ -78,7 +78,12 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Teinte', seg('matTint', prefs.matTint, [['graphite', 'Graphite'], ['slate', 'Ardoise produit'], ['ivory', 'Ivoire']]), 'Ivoire : le thème clair, sur tout le labo.')
       + row('Opacité', rng('matOpacity', prefs.matOpacity, 0.3, 1, 0.02, ''), 'Ce que le fond laisse voir à travers la matière.')
       + row('Flou du fond', rng('matBlur', prefs.matBlur, 0, 48, 1, ' px'))
-      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.');
+      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.')
+      + `<h3 class="grp">Le matériau</h3>`
+      + row('Lumière', rng('matLight', prefs.matLight, 0, 1, 0.05, ''), 'Le rebord de la matière tourné vers la lumière s’éclaire. Rendu WebGL.')
+      + row('Direction de la lumière', rng('matLightAngle', prefs.matLightAngle, 0, 360, 15, '°', 'pref', !(prefs.matLight > 0)), '0° : d’en haut, dans le sens des aiguilles d’une montre.')
+      + row('Grain', rng('matGrain', prefs.matGrain, 0, 0.12, 0.01, ''), 'Un grain fixé au pixel, qui ne bouge pas avec la matière.')
+      + row('Verre', rng('matGlass', prefs.matGlass, 0, 24, 1, ' px'), 'Le rebord courbe ce qu’il montre, comme une lentille.');
   } else if (page === 'bar') {
     body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))
       + row('Épaisseur de la Bar', rng('barThick', prefs.barThick, 40, 72, 1, ' px'))
