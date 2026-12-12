@@ -1,4 +1,4 @@
-// in.gnu6 src/topology/extrusion.ts at 3a08e8a71c893022ea89902c443f00aeea805bd8, types stripped, imports to siblings. Do not edit: re-vendor (tools/vendor-in-gnu6.mjs).
+// in.gnu6 src/topology/extrusion.ts at bc7b91d3342c67b13034994dd263dafff5e66670, types stripped, imports to siblings. Do not edit: re-vendor (tools/vendor-in-gnu6.mjs).
 import { AnalyticSpring, validSpring } from './spring-analytic.js';
                                                   
 

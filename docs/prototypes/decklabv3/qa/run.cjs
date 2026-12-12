@@ -3317,9 +3317,11 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     // S4: a fold into an existing pile is a paint
     await page.locator('[data-entity="card.main.2"]').click({ modifiers: ['Shift'] }); await page.waitForTimeout(350);
     const t2 = await T();
-    await ev(() => decklab.act('card.main.2', 'stash')); await page.waitForTimeout(250);
+    // (the flights are recorded from the fold on, frame by frame: a 320 ms flight
+    // need not still be in the air when the checks below get to it)
+    await ev(() => { const seen = window.__foldFlights = new Set(), t0 = performance.now(); decklab.act('card.main.2', 'stash'); const k = () => { for (const f of decklab.flights()) seen.add(f.output); if (performance.now() - t0 < 600) requestAnimationFrame(k); }; k(); }); await page.waitForTimeout(250);
     check('8q S4: a fold into an existing pile is a paint, the count follows', (await T()) === t2 && JSON.stringify(await piles()) === '[["stash.main.files",2],["stash.main.terminal",2],["stash.main.code",1]]', JSON.stringify(await piles()));
-    check('8q S4: the fold flies to its own pile', await ev(() => decklab.flights().some(f => f.output === 'main')));
+    check('8q S4: the fold flies to its own pile', await ev(() => window.__foldFlights.has('main')), await ev(() => [...window.__foldFlights].join()));
     // S3: the cap: past it, « + » holds the rest
     await ev(() => decklab.setPref('stashCap', 2)); await page.waitForTimeout(250);
     check('8q S3: past the cap, the last pile is « + »', JSON.stringify(await piles()) === '[["stash.main.files",2],["stash.main.more",3]]', JSON.stringify(await piles()));

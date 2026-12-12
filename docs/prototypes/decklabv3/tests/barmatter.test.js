@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bumpTargets, bumpContributor, budSpots, dialLevel, dragAxis, dropStages, BUMP, OSD_DEPTH, DROP, PULSE, PULSE_MS, BUD, BUD_GAP, BUD_PARTS } from '../src/render/barmatter.js';
-import { sideProfile, regularityErrors, valueAt } from '../src/topology/profile.js';
+import { sideProfile, regularityErrors, valueAt, bandContributor } from '../src/topology/profile.js';
 
 const FEET = [{ id: 'm.clock', kind: 'module', module: 'clock' }, { id: 'm.status', kind: 'module', module: 'status' }, { id: 'tray.x.music', kind: 'trayitem' }, { id: 'm.notifs', kind: 'module', module: 'notifs' }];
 
@@ -32,7 +32,7 @@ test('drops: a tray app hangs round; a drop that arrives swells its module for a
 });
 
 test('a bump is matter of the one shape: regular, under the module, past the band', () => {
-  const d = 40, band = { lo: 0, hi: 900, H: () => d };
+  const d = 40, band = bandContributor(900, d);
   for (const round of [false, true]) {
     const c = bumpContributor({ u: 300, half: 20 }, d, round ? DROP : BUMP, round);
     const p = sideProfile([band, c], { fillet: 24, round: 8, len: 900 });

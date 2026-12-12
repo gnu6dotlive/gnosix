@@ -6,7 +6,7 @@
 // would be a topology transaction every frame).
 import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
-import { blockContributor } from '../topology/profile.js';
+import { blockContributor, bandContributor } from '../topology/profile.js';
 import { getLang } from './i18n.js';
 import { appIcon, appColor, appName } from './seed.js';
 import { groupNotices, PREVIEW } from '../notify/notify.js';
@@ -129,7 +129,7 @@ export const TOAST_END = 48, TOAST_GAP = 40;
 // per module leaves); `toastDrawn` is the toast part way out of the band.
 export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder, drawn = null, ghosts = [], toastDrawn = null }) {
   const list = [], flush = { a: d, b: d };
-  if (d > 0.01) list.push({ lo: 0, hi: len, H: () => d });
+  if (d > 0.01) list.push(bandContributor(len, d));
   let box = null, boxT = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null, target = null;
   if (envelope) {
     const pad = ENVELOPE_PAD, alongLen = envelope.along + 2 * pad, depth = envelope.across + 2 * pad;

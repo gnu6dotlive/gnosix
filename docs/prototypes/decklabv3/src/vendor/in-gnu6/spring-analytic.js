@@ -1,4 +1,4 @@
-// in.gnu6 src/dynamics/spring-analytic.ts at 3a08e8a71c893022ea89902c443f00aeea805bd8, types stripped, imports to siblings. Do not edit: re-vendor (tools/vendor-in-gnu6.mjs).
+// in.gnu6 src/dynamics/spring-analytic.ts at bc7b91d3342c67b13034994dd263dafff5e66670, types stripped, imports to siblings. Do not edit: re-vendor (tools/vendor-in-gnu6.mjs).
 /**
  * The damped spring by its exact solution: m·x'' + c·x' + k·(x − target) = 0,
  * advanced by its analytic state-transition matrix.

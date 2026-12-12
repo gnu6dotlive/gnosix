@@ -1,4 +1,5 @@
-// Embeds in.gnu6's extrusion (and the analytic spring it stands on) into
+// Embeds in.gnu6's extrusion (and the analytic spring it stands on) and its
+// matter law (MATTER-01/02: the sides' profile, which decklab's one shape runs) into
 // src/vendor/in-gnu6/, where build.py takes it like any other module.
 //
 //   node tools/vendor-in-gnu6.mjs <path to an in.gnu6 checkout> <commit>
@@ -27,6 +28,7 @@ const DIR = 'src/vendor/in-gnu6';
 const FILES = [
   ['src/dynamics/spring-analytic.ts', 'spring-analytic.js'],
   ['src/topology/extrusion.ts', 'extrusion.js'],
+  ['src/topology/matter.ts', 'matter.js'],
 ];
 const SPECIFIERS = { '../dynamics/spring-analytic': './spring-analytic.js' };
 
@@ -48,6 +50,6 @@ for (const [source, target] of FILES) {
   files[target] = { source, sourceSha256: sha256(raw), sha256: sha256(embedded) };
 }
 
-const lock = { component: 'in.gnu6 extrusion', repository: 'in.gnu6', commit: full, files };
+const lock = { component: 'in.gnu6 extrusion and matter', repository: 'in.gnu6', commit: full, files };
 writeFileSync(`${DIR}/lock.json`, `${JSON.stringify(lock, null, 2)}\n`);
 console.log(`in.gnu6 ${full.slice(0, 7)}: ${FILES.length} files embedded`);
