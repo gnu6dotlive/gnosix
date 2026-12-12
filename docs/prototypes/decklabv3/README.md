@@ -1,5 +1,12 @@
 # decklabv3
 
+> **Donor, frozen on 2026-12-12.** decklabv3 takes no more work. Everything it
+> carries (P1–P15, M1–M5, LOCK-01, MATTER-02) was taken over by **Agnosix**, the
+> web shell on the in.gnu6 engine (forge `gnu6/desk`, `main` 53a92c4): the same
+> modules and the same QA (273 node tests, 1862 browser checks), plus the product
+> (session, desk state on the account). Work continues there; this page stays as
+> provenance (see `NAMING.md`, « Donor prototypes », and gnu6/desk#7).
+
 The modular rewrite of decklabv2 decided in `revue/04-architecture.md` (ADR-DL3-01):
 a pure scene engine, with a renderer that only projects it.
 
