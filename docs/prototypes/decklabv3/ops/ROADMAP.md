@@ -849,3 +849,33 @@ Hyprland vivant aurait chargé. Le bouton « Appliquer » de la v2 n'a pas d'éq
 **Divergence écrite.** La défausse de la v2 n'est pas portée (`Q-37`).
 
 **Taille : L.**
+
+## 10 — La matière : extrusion à ressorts, rendu GPU, Bar au-delà de la v2
+
+**Pourquoi.** La campagne 9e a mal porté l'extrusion (`Q-38`) : seule la bulle de dictée sort de sa carte. La matière est le cœur de Gnosix. Décisions `Q-38` à `Q-41` ; recherche du 2026-12-11 (ressort de GPUI, limites de GPUI, Wayland). Deux volets **en parallèle** (`Q-39`). L'intégration de 9e est suspendue jusqu'à ce que ce chantier soit fait.
+
+### Volet labo (decklabv3, cette branche)
+
+| | Lot | Ce qui est fait | Preuve |
+|---|---|---|---|
+| M1 | Le ressort | `src/motion/spring.js` : portage exact de `SpringConfig::step` et `step_ramp` de GPUI (propagateur analytique, vitesse gardée au changement de cible, mouvement réduit = cible immédiate) ; préréglages nommés et paramètres directs (raideur, amortissement, masse) par sorte de surface | tests node contre des valeurs calculées du Rust |
+| M2 | L'extrusion de toutes les surfaces | chaque surface (enveloppe, fiche, panneau, AppStack, nom au survol, toast, OSD, dictée) a un état d'extrusion (ancre, col, profondeur) mené par ressorts : le col part du module, la profondeur pousse, le contenu est découvert par la matière (jamais de fondu), interruption en plein vol, rétraction dans le module avant le retrait, migration d'un module à l'autre ; « Un par module » devient une forme réelle (plusieurs cols) ; **styles d'extrusion** réglables (`Q-40`) | QA : courbes échantillonnées, interruption, rétraction, contenu jamais hors de la matière |
+| M3 | La matière en WebGL | un canvas rend la matière depuis le profil (`profile.js` reste l'oracle) : distance signée, union lissée, anticrénelage `fwidth`, couleurs des jetons ; le contenu découpé par la même forme (`clip-path` tiré du même profil) ; repli SVG ; **styles de contour** réglables (congé circulaire ou continu, douceur de l'union, arête) | QA : pixels du bord, régularité, contenus contenus ; captures |
+| M4 | La Bar au-delà de la v2 (`Q-40`) | modules en bosses (le panneau naît de la bosse) ; manipulation directe (glisser sur le module, l'OSD = le module qui grandit) ; modules qui bourgeonnent (l'état se déplie, l'enveloppe se divise et se réunit) ; gouttes (tray, notifications qui tombent dans le centre) ; chacune un réglage | QA par piste ; captures |
+| M5 | Le matériau | lumière, grain, verre sur la scène du labo (le canvas compose fond et matière) ; réglages ; parité de paramètres avec le shader GPUI | captures ; tests de jetons |
+
+### Volet shell (GPUI, branche à part depuis `main`)
+
+| | Lot | Ce qui est fait | Preuve |
+|---|---|---|---|
+| G1 | Vendorer le moteur Linux | `gpui-pre-wgpu` 0.3.5 dans `vendor/` (avis Apache-2.0 gardés), `gpui-pre-linux` pointé dessus ; aucun changement de comportement | `cargo xtask ci` vert |
+| G2 | `MatterPrimitive` | primitif de scène (profil compact, contributeurs, congés, union lissée) et pipeline WGSL : couverture analytique, couleur des jetons | test de rendu hors écran ; capture |
+| G3 | Contenu découpé | le contenu des surfaces découpé par la même distance (masque de contenu non rectangulaire) | capture ; test |
+| G4 | Une forme, trois usages | régions de flou et d'entrée tirées du même profil en rectangles, au même commit que le tampon | test des régions ; observation sur l'instance vivante |
+| G5 | Ressorts et extrusion | `SpringConfig` de GPUI sur les paramètres de matière, mêmes réglages que le labo (M1) | instance vivante, accord de l'opérateur |
+| G6 | Matériau interne (`Q-41`) | passe qui rend la scène du shell en texture, lue par le shader de matière (réfraction, verre) | capture ; mesure de coût sur la RTX 3070 |
+
+**Ordre.** M1 → M2 → M3 dans le labo ; G1 → G2 en parallèle ; puis M4, G3–G4, M5, G5–G6. Le labo fixe le dessin et les réglages ; le shell porte ce que le labo a prouvé.
+
+**Taille : XL.**
+
