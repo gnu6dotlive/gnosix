@@ -201,6 +201,13 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .surfaces > .ghost{pointer-events:none}
+.modosd{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none;color:var(--ink);font:600 var(--t-xs) var(--sans);font-variant-numeric:tabular-nums}
+.modosd::before{content:"";position:absolute;inset:3px;border-radius:var(--r-control);background:linear-gradient(var(--dir),var(--primary) var(--lv),var(--well) var(--lv));z-index:-1}
+.modosd{isolation:isolate}
+.modosd .ti{width:16px;height:16px}
+.bud{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--ink);font:600 var(--t-xs) var(--sans);font-variant-numeric:tabular-nums;cursor:pointer}
+.bud .ti{width:18px;height:18px}
+.bud.off{color:var(--ink-2)}
 /* Q-32: the strip of a glide, the next content and the old face side by side, moved whole (no fade) */
 .envelope>:not(.envold){translate:var(--envx,0) var(--envy,0)}
 .envelope>.envold{position:absolute;left:0;top:0;display:flex;flex-direction:column;gap:10px;pointer-events:none;translate:var(--oldx,0) var(--oldy,0)}

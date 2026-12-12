@@ -19,6 +19,7 @@ const SPINE = 9;
 import { approach } from './ease.js';
 import { springConfig } from '../motion/spring.js';
 import { AnalyticSpring } from '../vendor/in-gnu6/spring-analytic.js';
+import { bumpTargets, bumpContributor, budSpots, dropStages, BUD, BUD_PARTS, OSD_DEPTH } from './barmatter.js';
 import { place, typewriterStep, breath, stagger, SPANS, BUBBLE, BUBBLE_GAP, elapsed, isLive } from './dictation.js';
 import { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } from './seed.js';
 import { stackContent, MODES, JOKERS } from '../appstack/search.js';
@@ -424,6 +425,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     let rc = railContributors(railArgs);
     v.railArgs = railArgs;
     rc = railExtrude(T, env, toast, rc, d, dt, reduced);
+    barMatterFrame(T, env, rc, d, dt, reduced);
     let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
     if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
     const profiles = {};
@@ -600,7 +602,18 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   }
   function envFoot(T, env, tgt) {
     const f = moduleFoot(T, env), u = f ? f.u : (tgt.ba + tgt.bb) / 2, h = f ? Math.max(8, f.half) : 16;
-    return { ma: u - h, mb: u + h, ba: u - h, bb: u + h, depth: 0 };
+    // M4: with bumps, the panel is born out of its module's bump
+    const m = env.tab.startsWith('tray:') ? env.returnTo : moduleEntity(store.scene, outputId, env.tab === 'osd' ? 'status' : env.tab)?.id;
+    return { ma: u - h, mb: u + h, ba: u - h, bb: u + h, depth: prefs.barBumps ? v.bumpAt.get(m)?.value ?? 0 : 0 };
+  }
+  // a Bar module's foot along the rail: its centre and half its length
+  function railFoot(T, id) {
+    const n = id && nodes.get(id);
+    if (!n || !n.isConnected) return null;
+    const rr = root.getBoundingClientRect(), k = rr.width / T.w || 1, r = n.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    const half = (isHorizontal(T.rail) ? r.width : r.height) / k / 2;
+    return { u: toSide(T.Frail, (r.left + r.width / 2 - rr.left) / k, (r.top + r.height / 2 - rr.top) / k)[0], half };
   }
   const geoOf = r => r && { ma: r.ma, mb: r.mb, ba: r.ba, bb: r.bb, depth: r.depth };
   function railExtrude(T, env, toast, rc, d, dt, reduced) {
@@ -652,7 +665,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     if (toast && tt) {
       const mid = (tt.a + tt.b) / 2, foot = { a: mid - 12, b: mid + 12, depth: 0 };
       if (!v.toastX || v.toastId !== toast.id) {
-        if (v.toastX && v.toastNodeGhost) v.toastGhosts.push({ x: retarget(v.toastX, { closing: true }), node: v.toastNodeGhost, box: v.toastBox, d });
+        if (v.toastX && v.toastNodeGhost) toastGhost(T, d);
         v.toastNodeGhost = null; v.toastX = createExtrusion(foot, tt, KT, cfg); v.toastId = toast.id;
       }
       retarget(v.toastX, { src: foot, dst: tt, closing: false });
@@ -661,14 +674,16 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       toastGrown = r.grown; toastDrawn = r.grown ? null : { a: r.a, b: r.b, depth: r.depth };
       v.toastBox = rc.toastBox;
     } else if (v.toastX) {
-      if (v.toastNodeGhost) v.toastGhosts.push({ x: retarget(v.toastX, { closing: true }), node: v.toastNodeGhost, box: v.toastBox, d });
+      if (v.toastNodeGhost) toastGhost(T, d);
       v.toastNodeGhost = null; v.toastX = null; v.toastId = null;
     }
     v.toastGhosts = v.toastGhosts.filter(g => {
       setConfig(g.x, cfg);
       const r = stepExtrusion(g.x, s, { style, reduced });
-      if (r.gone || !g.box) { g.node.remove(); return false; }
-      ghosts.push({ ma: r.a, mb: r.b, depth: r.depth });
+      // a drop (M4): gathered round where it was, then on its way to the centre
+      if (g.drop && !g.drop.going && (reduced || g.x.progress(['a', 'b', 'depth'], g.drop.gather) > 0.85)) { retarget(g.x, { src: g.drop.home, closing: true }); g.drop.going = true; }
+      if (r.gone || !g.box) { g.node.remove(); if (g.drop) v.pulse[g.drop.to] = performance.now(); return false; }
+      ghosts.push({ ma: r.a, mb: r.b, depth: r.depth, round: !!g.drop });
       const dd = d - g.d, box = { ...g.box, bottom: g.box.bottom + dd, top: g.box.top + dd };
       ghostPaint.push({ node: g.node, box, drawn: { a: r.a, b: r.b, top: d + r.depth } });
       return true;
@@ -678,6 +693,143 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       envDrawn: drawn && { a: drawn.ma, b: drawn.mb, top: d + drawn.depth, carry: !v.envOpened }, envGrown: !!env && envGrown,
       toastDrawnM: toastDrawn && { a: toastDrawn.a, b: toastDrawn.b, top: d + toastDrawn.depth }, toastGrown: !!toast && toastGrown, ghostPaint,
     });
+  }
+  // ---- 10 · M4: the Bar beyond the v2 (Q-40): bumps, the OSD grown, buds ----
+  v.bumpAt = new Map(); v.pulse = {}; v.osdUntil = 0; v.osdWhat = 'volume'; v.buds = null;
+  function moduleOsd(what = 'volume') { v.osdUntil = performance.now() + 1300; v.osdWhat = what; }
+  const placeBox = (F, n, box) => { const [x0, y0] = toScreen(F, box.a, box.top), [x1, y1] = toScreen(F, box.b, box.bottom); Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' }); };
+  function barMatterFrame(T, env, rc, d, dt, reduced) {
+    const now = performance.now(), cfg = matterSpring(), s = dt * (prefs.tempo || 1) / 1000, barE = T.barE;
+    const mods = barE ? [...entitiesOf('module', barE.id), ...entitiesOf('trayitem', barE.id)] : [];
+    const status = mods.find(m => m.module === 'status');
+    const osd = prefs.barDirect && status && now < v.osdUntil ? status.id : null;
+    const open = env ? (env.tab.startsWith('tray:') ? env.returnTo : moduleEntity(store.scene, outputId, env.tab === 'osd' ? 'status' : env.tab)?.id) : null;
+    const tg = bumpTargets(mods, { on: { bumps: prefs.barBumps, drops: prefs.barDrops }, hover: v.overBar, open, osd, pulse: v.pulse, now });
+    // a hidden Bar takes its bumps with it; a reserved one is always there
+    const show = T.fr.reservations.some(r => r.id === barE?.id) ? 1 : v.barShow;
+    const feet = new Map(), info = {};
+    for (const m of mods) {
+      const t = tg.get(m.id);
+      let sp = v.bumpAt.get(m.id);
+      if (!t.depth && !sp) continue;
+      if (!sp) { sp = new AnalyticSpring(springConfig(cfg), 0, 0.01); v.bumpAt.set(m.id, sp); }
+      sp.config = springConfig(cfg);
+      sp.aim(t.depth * show).advance(s, reduced);
+      if (!t.depth && sp.settled) { v.bumpAt.delete(m.id); continue; }
+      const f = railFoot(T, m.id);
+      if (!f) continue;
+      feet.set(m.id, f);
+      if (sp.value > 0.05) rc.list.push(bumpContributor(f, d, sp.value, t.round));
+      info[m.id] = { u: f.u, half: f.half, depth: sp.value, target: t.depth * show, round: t.round };
+    }
+    for (const id of [...v.bumpAt.keys()]) if (!mods.some(m => m.id === id)) v.bumpAt.delete(id);
+    osdPaint(T, status, feet.get(status?.id), d, osd);
+    budsFrame(T, env, rc, status, d, s, reduced, now);
+    v.bar4 = { bumps: info, osd: osd && info[osd] ? { ...info[osd], what: v.osdWhat } : null, budState: v.buds?.state || null,
+      buds: v.buds ? v.buds.parts.map(b => ({ k: b.k, a: b.r?.a, b: b.r?.b, depth: b.r?.depth, spot: b.spot })) : [] };
+  }
+  // the OSD as the module grown (direct manipulation): the level fills the
+  // bump from the rail inward; the matter uncovers it and covers it again
+  function osdPaint(T, status, f, d, osd) {
+    let n = v.osdNode;
+    const dep = v.bumpAt.get(status?.id)?.value ?? 0;
+    if (!f || !prefs.barDirect || (dep < 1 && !osd)) { if (n) n.style.display = 'none'; return; }
+    if (!n) { n = v.osdNode = el('div', 'modosd', { role: 'status' }); surfaces.append(n); }
+    const st = status.state || {}, bri = v.osdWhat === 'brightness', lv = bri ? (st.brightness ?? 70) : st.muted ? 0 : (st.volume ?? 0);
+    const sig = `${v.osdWhat}|${lv}|${!!st.muted}|${getLang()}`;
+    if (n.dataset.sig !== sig) {
+      n.dataset.sig = sig;
+      n.innerHTML = `${bri ? icon('sun') : st.muted ? icon('volume-3') : icon('volume')}<output>${lv} %</output>`;
+      n.setAttribute('aria-label', tr(bri ? 'Luminosité' : 'Volume'));
+    }
+    n.style.display = '';
+    const w = f.half + 4, box = { a: f.u - w + 3, b: f.u + w - 3, bottom: d + 3, top: d + OSD_DEPTH - 3 };
+    const [nx, ny] = T.Frail.n;
+    n.style.setProperty('--lv', lv + '%'); n.style.setProperty('--dir', `to ${nx > 0 ? 'right' : nx < 0 ? 'left' : ny > 0 ? 'bottom' : 'top'}`);
+    placeBox(T.Frail, n, box);
+    clipToMatter(T.Frail, n, { box, drawn: Math.abs(dep - OSD_DEPTH) > 0.5 ? { a: f.u - w, b: f.u + w, top: d + Math.max(0, dep), carry: false } : null }, 0);
+  }
+  // the status module's buds: out of the module on a hover, gathered by its
+  // panel when it opens, and out of the panel again when it closes
+  const BUD_ICONS = { wifi: () => icon('wifi'), bt: () => icon('bluetooth'), sound: () => icon('volume'), power: () => icon('plug') };
+  function budNode(k) {
+    const n = el('div', 'bud', { 'aria-hidden': 'true', 'data-part': k });
+    n.addEventListener('click', () => {
+      const env = store.scene.entities[`env.${outputId}`], sm = moduleEntity(store.scene, outputId, 'status');
+      if (!sm) return;
+      if (!env) { const add = openEnvelope('status', sm.id); emit([{ ...add, entity: { ...add.entity, held: true } }]); }
+      else emit([{ type: 'entity.set', id: env.id, patch: { tab: 'status', size: null, held: true, returnTo: sm.id } }]);
+    });
+    surfaces.append(n);
+    return n;
+  }
+  function budFace(n, k, st) {
+    const off = (k === 'wifi' && !st.wifi) || (k === 'bt' && !st.bt) || (k === 'sound' && st.muted);
+    const text = k === 'sound' ? `${st.muted ? 0 : st.volume ?? 0}` : '';
+    const sig = `${off}|${text}|${st.power}`;
+    if (n.dataset.sig === sig) return;
+    n.dataset.sig = sig;
+    n.classList.toggle('off', off);
+    n.innerHTML = (k === 'sound' && st.muted ? icon('volume-3') : BUD_ICONS[k]()) + (text ? `<small>${text}</small>` : '');
+  }
+  function dropBuds() { for (const b of v.buds?.parts || []) b.node.remove(); v.buds = null; }
+  function budsFrame(T, env, rc, status, d, s, reduced, now) {
+    const statusOpen = env?.tab === 'status';
+    if (statusOpen && rc.target) v.statusTarget = { a: rc.target.ma, b: rc.target.mb, depth: rc.target.depth };
+    if (v.statusWasOpen && !statusOpen) v.statusLeft = now;
+    v.statusWasOpen = statusOpen;
+    const f = status && railFoot(T, status.id);
+    if (!prefs.barBud || !f) { if (v.buds) dropBuds(); return; }
+    let B = v.buds;
+    const inBud = b => { if (!v.pointer || !b.r) return false; const [u, w] = toSide(T.Frail, v.pointer.x, v.pointer.y); return u >= b.spot.a - 8 && u <= b.spot.b + 8 && w <= d + b.spot.depth + 8; };
+    const near = v.overBar === status.id || (!!B && B.parts.some(inBud));
+    if (near) v.budLeave = null; else v.budLeave ??= now;
+    const want = !statusOpen && (near || now - v.budLeave < 450);
+    const cfg = matterSpring(), style = prefs.extrudeStyle, foot = { a: f.u - f.half, b: f.u + f.half, depth: 0 };
+    const spots = budSpots(f.u, T.Frail.len, { corner: SHAPE.holeRadius, shoulder: SHAPE.fillet });
+    if (!B && want) {
+      // out of the module, or out of the panel that just closed: it divides
+      const from = v.statusLeft != null && now - v.statusLeft < 400 && v.statusTarget;
+      B = v.buds = { state: 'out', parts: BUD_PARTS.map((k, i) => ({ k, spot: spots[i], x: createExtrusion(from || foot, spots[i], KT, cfg), node: budNode(k), r: null })) };
+    }
+    if (!B) return;
+    const next = statusOpen && v.statusTarget ? 'gather' : want ? 'out' : 'home';
+    if (next !== B.state) B.state = next;
+    const st = status.state || {};
+    let alive = 0;
+    for (const b of B.parts) {
+      b.spot = spots[B.parts.indexOf(b)];
+      if (B.state === 'out') retarget(b.x, { src: foot, dst: b.spot, closing: false });
+      else if (B.state === 'gather') retarget(b.x, { dst: v.statusTarget, closing: false });
+      else retarget(b.x, { src: foot, closing: true });
+      setConfig(b.x, cfg);
+      const r = b.r = stepExtrusion(b.x, s, { style, reduced });
+      if (r.gone) { b.node.style.display = 'none'; continue; }
+      alive++;
+      if (r.depth > 0.05 && r.b - r.a > 1) rc.list.push(blockContributor({ a: r.a, b: r.b, top: d + r.depth, rc: Math.max(10, Math.min((r.b - r.a) / 2, r.depth)) }));
+      // the face: at its place, uncovered by its bud; gathered, the matter
+      // that leaves it covers it from its tip
+      budFace(b.node, b.k, st);
+      const box = { a: b.spot.a + 2, b: b.spot.b - 2, bottom: d + 3, top: d + b.spot.depth - 3 };
+      const e = B.state === 'gather' ? b.x.progress(['a', 'b'], v.statusTarget) : 0;
+      const drawn = B.state === 'gather' ? { a: b.spot.a, b: b.spot.b, top: d + b.spot.depth * (1 - e), carry: false } : r.grown ? null : { a: r.a, b: r.b, top: d + Math.max(0, r.depth), carry: false };
+      b.node.style.display = '';
+      placeBox(T.Frail, b.node, box);
+      clipToMatter(T.Frail, b.node, { box, drawn }, 0);
+    }
+    // gathered whole (its panel stands where they went) or all home: done
+    if (!alive || (B.state === 'gather' && B.parts.every(b => b.r?.grown))) dropBuds();
+  }
+  // a toast that leaves goes back into the band where it stood, or (drops,
+  // M4) falls into the notifications module: the centre takes it
+  function toastGhost(T, d) {
+    const g = { node: v.toastNodeGhost, box: v.toastBox, d }, to = moduleEntity(store.scene, outputId, 'notifs')?.id, home = prefs.barDrops && railFoot(T, to);
+    if (home) {
+      const [gather, end] = dropStages(current(v.toastX), home);
+      g.drop = { gather, home: end, to, going: false };
+      g.x = retarget(v.toastX, { dst: gather, closing: false });
+    } else g.x = retarget(v.toastX, { closing: true });
+    v.toastGhosts.push(g);
   }
   // the strip's progress follows the neck's travel to the next module
   function stripStep(T, tgt, r) {
@@ -835,13 +987,15 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     for (const [k, v] of [['--jx', right], ['--jy', y], ['--jw', pg.offsetLeft - right], ['--jh', row.offsetHeight]]) if (n.style.getPropertyValue(k) !== v + 'px') n.style.setProperty(k, v + 'px');
   }
   bar.addEventListener('pointerover', ev => {
+    // (M4: the module under the pointer, whatever it is, for its bump)
+    v.overBar = ev.target.closest('.module')?.dataset.entity || null;
     // only a module with a panel in the envelope opens it on a dwell (the
     // Réglages and the AppStack, moved into the Bar, open on a click)
     const m = ev.target.closest('[data-module]')?.dataset.module;
     if (m && !ENVELOPE_TABS.some(t => t[0] === m)) { v.overModule = null; return; }
     if (m && m !== v.overModule) { v.overModule = m; v.overSince = performance.now(); v.overActed = false; }
   });
-  bar.addEventListener('pointerleave', () => { v.overModule = null; });
+  bar.addEventListener('pointerleave', () => { v.overModule = null; v.overBar = null; });
 
   // measure a sheet's content once it is in the page, and negotiate its size
   // inside the safe region (columns, then scroll; never clipped)
@@ -1355,5 +1509,5 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
   }
-  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage });
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage, moduleOsd });
 }

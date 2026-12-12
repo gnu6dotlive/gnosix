@@ -92,6 +92,11 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
       + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap))
       + row('Glissement du panneau', sw('envGlide', prefs.envGlide, 'pref', prefs.barPanels === 'perModule'), 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.')
+      + `<h3 class="grp">Au-delà de la v2</h3>`
+      + row('Modules en bosses', sw('barBumps', prefs.barBumps), 'Le module survolé ou ouvert gonfle la matière ; son panneau naît de la bosse.')
+      + row('Manipulation directe', sw('barDirect', prefs.barDirect), 'Glisser le long du module d’état règle le volume (Maj : la luminosité) ; l’OSD est le module qui grandit.')
+      + row('Modules qui bourgeonnent', sw('barBud', prefs.barBud), 'Au survol, l’état se déplie en ses parties ; son panneau les réunit, et se divise en elles en se fermant.')
+      + row('Gouttes', sw('barDrops', prefs.barDrops), 'Les apps de la zone de notification pendent en gouttes ; une notification qui part tombe dans le centre.')
       + row('Animation du cube', seg('logoAnim', prefs.logoAnim, [['lid', 'Couvercle'], ['spin', 'Rotation'], ['none', 'Aucune']]), 'Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.');
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition

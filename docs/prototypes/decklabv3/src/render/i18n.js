@@ -76,6 +76,10 @@ const EN = {
   'Rendu de la matière': 'Matter rendering', 'WebGL : un shader peint la matière depuis le champ du contour. SVG : le repli, un chemin découpé.': 'WebGL: a shader paints the matter from the contour\'s field. SVG: the fallback, a cut path.',
   'Ressort de la matière': 'Matter spring', 'Net': 'Crisp', 'Souple': 'Supple', 'Vif': 'Brisk', 'Lourd': 'Heavy', 'Réglé': 'Custom',
   'Les ressorts du shell, mêmes unités. Instantané en mouvement réduit.': 'The shell’s springs, same units. Instant with reduced motion.', 'Raideur': 'Stiffness', 'Amortissement': 'Damping', 'Masse': 'Mass',
+  'Au-delà de la v2': 'Beyond the v2', 'Modules en bosses': 'Modules as bumps', 'Le module survolé ou ouvert gonfle la matière ; son panneau naît de la bosse.': 'The module hovered or open swells the matter; its panel is born out of the bump.',
+  'Manipulation directe': 'Direct manipulation', 'Glisser le long du module d’état règle le volume (Maj : la luminosité) ; l’OSD est le module qui grandit.': 'Dragging along the status module sets the volume (Shift: the brightness); the OSD is the module growing.',
+  'Modules qui bourgeonnent': 'Budding modules', 'Au survol, l’état se déplie en ses parties ; son panneau les réunit, et se divise en elles en se fermant.': 'On hover, the status unfolds into its parts; its panel gathers them, and divides into them as it closes.',
+  'Gouttes': 'Drops', 'Les apps de la zone de notification pendent en gouttes ; une notification qui part tombe dans le centre.': 'The tray’s apps hang as drops; a notification that leaves falls into the centre.',
   'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides on its springs and its content passes; off: a cut. Instant with reduced motion.',
   'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
   // the port campaign (2026-12-11): Apparence, the Bar's thickness, the Deck's place

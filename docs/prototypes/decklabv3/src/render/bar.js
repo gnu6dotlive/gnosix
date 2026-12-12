@@ -147,7 +147,8 @@ export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx
     envA = g.ba - pad; envB = g.bb + pad;
   }
   for (const g of ghosts) {
-    list.push(blockContributor({ a: g.ma, b: g.mb, top: d + g.depth, rc: 10 }));
+    // (a drop, M4, is round: its corners the half of its width)
+    list.push(blockContributor({ a: g.ma, b: g.mb, top: d + g.depth, rc: g.round ? Math.max(10, Math.min((g.mb - g.ma) / 2, g.depth)) : 10 }));
     if (g.ma < 0) flush.a = Math.max(flush.a, d + g.depth);
     if (g.mb > len) flush.b = Math.max(flush.b, d + g.depth);
   }

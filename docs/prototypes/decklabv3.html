@@ -201,6 +201,13 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
 .surfaces > .ghost{pointer-events:none}
+.modosd{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none;color:var(--ink);font:600 var(--t-xs) var(--sans);font-variant-numeric:tabular-nums}
+.modosd::before{content:"";position:absolute;inset:3px;border-radius:var(--r-control);background:linear-gradient(var(--dir),var(--primary) var(--lv),var(--well) var(--lv));z-index:-1}
+.modosd{isolation:isolate}
+.modosd .ti{width:16px;height:16px}
+.bud{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--ink);font:600 var(--t-xs) var(--sans);font-variant-numeric:tabular-nums;cursor:pointer}
+.bud .ti{width:18px;height:18px}
+.bud.off{color:var(--ink-2)}
 /* Q-32: the strip of a glide, the next content and the old face side by side, moved whole (no fade) */
 .envelope>:not(.envold){translate:var(--envx,0) var(--envy,0)}
 .envelope>.envold{position:absolute;left:0;top:0;display:flex;flex-direction:column;gap:10px;pointer-events:none;translate:var(--oldx,0) var(--oldy,0)}
@@ -2554,6 +2561,10 @@ const EN = {
   'Rendu de la matière': 'Matter rendering', 'WebGL : un shader peint la matière depuis le champ du contour. SVG : le repli, un chemin découpé.': 'WebGL: a shader paints the matter from the contour\'s field. SVG: the fallback, a cut path.',
   'Ressort de la matière': 'Matter spring', 'Net': 'Crisp', 'Souple': 'Supple', 'Vif': 'Brisk', 'Lourd': 'Heavy', 'Réglé': 'Custom',
   'Les ressorts du shell, mêmes unités. Instantané en mouvement réduit.': 'The shell’s springs, same units. Instant with reduced motion.', 'Raideur': 'Stiffness', 'Amortissement': 'Damping', 'Masse': 'Mass',
+  'Au-delà de la v2': 'Beyond the v2', 'Modules en bosses': 'Modules as bumps', 'Le module survolé ou ouvert gonfle la matière ; son panneau naît de la bosse.': 'The module hovered or open swells the matter; its panel is born out of the bump.',
+  'Manipulation directe': 'Direct manipulation', 'Glisser le long du module d’état règle le volume (Maj : la luminosité) ; l’OSD est le module qui grandit.': 'Dragging along the status module sets the volume (Shift: the brightness); the OSD is the module growing.',
+  'Modules qui bourgeonnent': 'Budding modules', 'Au survol, l’état se déplie en ses parties ; son panneau les réunit, et se divise en elles en se fermant.': 'On hover, the status unfolds into its parts; its panel gathers them, and divides into them as it closes.',
+  'Gouttes': 'Drops', 'Les apps de la zone de notification pendent en gouttes ; une notification qui part tombe dans le centre.': 'The tray’s apps hang as drops; a notification that leaves falls into the centre.',
   'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides on its springs and its content passes; off: a cut. Instant with reduced motion.',
   'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
   // the port campaign (2026-12-11): Apparence, the Bar's thickness, the Deck's place
@@ -5270,7 +5281,8 @@ function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corne
     envA = g.ba - pad; envB = g.bb + pad;
   }
   for (const g of ghosts) {
-    list.push(blockContributor({ a: g.ma, b: g.mb, top: d + g.depth, rc: 10 }));
+    // (a drop, M4, is round: its corners the half of its width)
+    list.push(blockContributor({ a: g.ma, b: g.mb, top: d + g.depth, rc: g.round ? Math.max(10, Math.min((g.mb - g.ma) / 2, g.depth)) : 10 }));
     if (g.ma < 0) flush.a = Math.max(flush.a, d + g.depth);
     if (g.mb > len) flush.b = Math.max(flush.b, d + g.depth);
   }
@@ -5470,6 +5482,89 @@ function approach(cur, target, dt, tau, reduced = false) {
   return target + (cur - target) * Math.exp(-dt / tau);
 }
 return { approach };
+})();
+
+/* ===== render/barmatter.js ===== */
+__m['render/barmatter.js'] = (() => {
+// 10 · M4: the Bar beyond the v2 (Q-40). Four tracks, each a setting, all of
+// them matter of the rail's side, never a surface of their own:
+//   bumps   — the module hovered or open swells the matter; its panel is born
+//             out of the bump (the envelope's extrusion starts from it);
+//   direct  — a drag along the status module sets the volume (Shift: the
+//             brightness); the OSD is the module grown, a gauge in its bump;
+//   buds    — the status module unfolds into its parts as buds of matter; the
+//             panel gathers them, and divides into them when it closes;
+//   drops   — the tray's apps hang as drops; a toast that leaves falls as a
+//             drop into the notifications module, which swells as it takes it.
+// Pure: no DOM. The view measures the modules and paints the faces.
+
+const { blockContributor } = __m['topology/profile.js'];
+
+const BUMP = 12;
+const OSD_DEPTH = 46;
+const DROP = 14;
+const PULSE = 10;
+const PULSE_MS = 420;
+const BUD = 34;
+const BUD_GAP = 54;
+const BUD_DEPTH = 44;
+// the status module's parts, as buds: [key, icon name, what it says]
+const BUD_PARTS = ['wifi', 'bt', 'sound', 'power'];
+
+// how deep each module's bump wants to be. `feet`: [{ id, kind, module }];
+// `on`: { bumps, direct, drops }; `hover`: the entity under the pointer;
+// `open`: the entity whose panel is open; `osd`: the status module grows;
+// `pulse`: { id: since } arrivals of a drop; `now` in ms.
+function bumpTargets(feet, { on = {}, hover = null, open = null, osd = null, pulse = {}, now = 0 } = {}) {
+  const out = new Map();
+  for (const f of feet) {
+    let t = 0, round = false;
+    if (on.bumps && (f.id === hover || f.id === open)) t = BUMP;
+    if (on.drops && f.kind === 'trayitem') { t = Math.max(t, DROP); round = true; }
+    const since = pulse[f.id];
+    if (since != null && now - since < PULSE_MS) t = Math.max(t, BUMP + PULSE);
+    if (osd && f.id === osd) t = OSD_DEPTH;
+    out.set(f.id, { depth: t, round });
+  }
+  return out;
+}
+
+// a bump as matter: the module's span with a shoulder, `depth` past the band;
+// a drop is round (its corners the half of its width)
+function bumpContributor({ u, half }, d, depth, round = false) {
+  const w = round ? Math.max(12, half * 0.7) : half + 4;
+  const rc = round ? Math.min(w, depth) : 10;
+  return blockContributor({ a: u - w, b: u + w, top: d + depth, rc: Math.max(rc, 10) });
+}
+
+// where the buds stand: side by side around the module's centre, BUD_GAP
+// apart (wide enough for the regularisation to leave each its own round),
+// kept on the side with a corner and a fillet to spare
+function budSpots(u, len, { n = BUD_PARTS.length, size = BUD, gap = BUD_GAP, corner = 18, shoulder = 24 } = {}) {
+  const span = n * size + (n - 1) * gap, lo = corner + shoulder, hi = len - corner - shoulder;
+  let a = u - span / 2;
+  if (a + span > hi) a = hi - span;
+  if (a < lo) a = lo;
+  return Array.from({ length: n }, (_, i) => { const c = a + size / 2 + i * (size + gap); return { a: c - size / 2, b: c + size / 2, depth: BUD_DEPTH }; });
+}
+
+// a drag along the module: px of travel to a level, clamped
+function dialLevel(start, travel, { perPx = 0.5, min = 0, max = 100 } = {}) {
+  return Math.max(min, Math.min(max, Math.round(start + travel * perPx)));
+}
+// which way a drag goes once past the slop: along the rail (the dial) or
+// across it (the module is carried)
+function dragAxis(dAlong, dAcross) {
+  return Math.abs(dAlong) >= Math.abs(dAcross) ? 'along' : 'across';
+}
+
+// a drop on its way: first gathered where it was, round, then carried to the
+// module that takes it
+function dropStages(from, to) {
+  const mid = (from.a + from.b) / 2, w = Math.min(DROP, (from.b - from.a) / 2);
+  return [{ a: mid - w, b: mid + w, depth: 2 * w }, { a: to.u - 10, b: to.u + 10, depth: 0 }];
+}
+return { BUMP, OSD_DEPTH, DROP, PULSE, PULSE_MS, BUD, BUD_GAP, BUD_DEPTH, BUD_PARTS, bumpTargets, bumpContributor, budSpots, dialLevel, dragAxis, dropStages };
 })();
 
 /* ===== appstack/search.js ===== */
@@ -5952,6 +6047,11 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
       + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap))
       + row('Glissement du panneau', sw('envGlide', prefs.envGlide, 'pref', prefs.barPanels === 'perModule'), 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.')
+      + `<h3 class="grp">Au-delà de la v2</h3>`
+      + row('Modules en bosses', sw('barBumps', prefs.barBumps), 'Le module survolé ou ouvert gonfle la matière ; son panneau naît de la bosse.')
+      + row('Manipulation directe', sw('barDirect', prefs.barDirect), 'Glisser le long du module d’état règle le volume (Maj : la luminosité) ; l’OSD est le module qui grandit.')
+      + row('Modules qui bourgeonnent', sw('barBud', prefs.barBud), 'Au survol, l’état se déplie en ses parties ; son panneau les réunit, et se divise en elles en se fermant.')
+      + row('Gouttes', sw('barDrops', prefs.barDrops), 'Les apps de la zone de notification pendent en gouttes ; une notification qui part tombe dans le centre.')
       + row('Animation du cube', seg('logoAnim', prefs.logoAnim, [['lid', 'Couvercle'], ['spin', 'Rotation'], ['none', 'Aucune']]), 'Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.');
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
@@ -6447,6 +6547,7 @@ const SPINE = 9;
 const { approach } = __m['render/ease.js'];
 const { springConfig } = __m['motion/spring.js'];
 const { AnalyticSpring } = __m['vendor/in-gnu6/spring-analytic.js'];
+const { bumpTargets, bumpContributor, budSpots, dropStages, BUD, BUD_PARTS, OSD_DEPTH } = __m['render/barmatter.js'];
 const { place, typewriterStep, breath, stagger, SPANS, BUBBLE, BUBBLE_GAP, elapsed, isLive } = __m['render/dictation.js'];
 const { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } = __m['render/seed.js'];
 const { stackContent, MODES, JOKERS } = __m['appstack/search.js'];
@@ -6852,6 +6953,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     let rc = railContributors(railArgs);
     v.railArgs = railArgs;
     rc = railExtrude(T, env, toast, rc, d, dt, reduced);
+    barMatterFrame(T, env, rc, d, dt, reduced);
     let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
     if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
     const profiles = {};
@@ -7028,7 +7130,18 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   }
   function envFoot(T, env, tgt) {
     const f = moduleFoot(T, env), u = f ? f.u : (tgt.ba + tgt.bb) / 2, h = f ? Math.max(8, f.half) : 16;
-    return { ma: u - h, mb: u + h, ba: u - h, bb: u + h, depth: 0 };
+    // M4: with bumps, the panel is born out of its module's bump
+    const m = env.tab.startsWith('tray:') ? env.returnTo : moduleEntity(store.scene, outputId, env.tab === 'osd' ? 'status' : env.tab)?.id;
+    return { ma: u - h, mb: u + h, ba: u - h, bb: u + h, depth: prefs.barBumps ? v.bumpAt.get(m)?.value ?? 0 : 0 };
+  }
+  // a Bar module's foot along the rail: its centre and half its length
+  function railFoot(T, id) {
+    const n = id && nodes.get(id);
+    if (!n || !n.isConnected) return null;
+    const rr = root.getBoundingClientRect(), k = rr.width / T.w || 1, r = n.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    const half = (isHorizontal(T.rail) ? r.width : r.height) / k / 2;
+    return { u: toSide(T.Frail, (r.left + r.width / 2 - rr.left) / k, (r.top + r.height / 2 - rr.top) / k)[0], half };
   }
   const geoOf = r => r && { ma: r.ma, mb: r.mb, ba: r.ba, bb: r.bb, depth: r.depth };
   function railExtrude(T, env, toast, rc, d, dt, reduced) {
@@ -7080,7 +7193,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     if (toast && tt) {
       const mid = (tt.a + tt.b) / 2, foot = { a: mid - 12, b: mid + 12, depth: 0 };
       if (!v.toastX || v.toastId !== toast.id) {
-        if (v.toastX && v.toastNodeGhost) v.toastGhosts.push({ x: retarget(v.toastX, { closing: true }), node: v.toastNodeGhost, box: v.toastBox, d });
+        if (v.toastX && v.toastNodeGhost) toastGhost(T, d);
         v.toastNodeGhost = null; v.toastX = createExtrusion(foot, tt, KT, cfg); v.toastId = toast.id;
       }
       retarget(v.toastX, { src: foot, dst: tt, closing: false });
@@ -7089,14 +7202,16 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       toastGrown = r.grown; toastDrawn = r.grown ? null : { a: r.a, b: r.b, depth: r.depth };
       v.toastBox = rc.toastBox;
     } else if (v.toastX) {
-      if (v.toastNodeGhost) v.toastGhosts.push({ x: retarget(v.toastX, { closing: true }), node: v.toastNodeGhost, box: v.toastBox, d });
+      if (v.toastNodeGhost) toastGhost(T, d);
       v.toastNodeGhost = null; v.toastX = null; v.toastId = null;
     }
     v.toastGhosts = v.toastGhosts.filter(g => {
       setConfig(g.x, cfg);
       const r = stepExtrusion(g.x, s, { style, reduced });
-      if (r.gone || !g.box) { g.node.remove(); return false; }
-      ghosts.push({ ma: r.a, mb: r.b, depth: r.depth });
+      // a drop (M4): gathered round where it was, then on its way to the centre
+      if (g.drop && !g.drop.going && (reduced || g.x.progress(['a', 'b', 'depth'], g.drop.gather) > 0.85)) { retarget(g.x, { src: g.drop.home, closing: true }); g.drop.going = true; }
+      if (r.gone || !g.box) { g.node.remove(); if (g.drop) v.pulse[g.drop.to] = performance.now(); return false; }
+      ghosts.push({ ma: r.a, mb: r.b, depth: r.depth, round: !!g.drop });
       const dd = d - g.d, box = { ...g.box, bottom: g.box.bottom + dd, top: g.box.top + dd };
       ghostPaint.push({ node: g.node, box, drawn: { a: r.a, b: r.b, top: d + r.depth } });
       return true;
@@ -7106,6 +7221,143 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       envDrawn: drawn && { a: drawn.ma, b: drawn.mb, top: d + drawn.depth, carry: !v.envOpened }, envGrown: !!env && envGrown,
       toastDrawnM: toastDrawn && { a: toastDrawn.a, b: toastDrawn.b, top: d + toastDrawn.depth }, toastGrown: !!toast && toastGrown, ghostPaint,
     });
+  }
+  // ---- 10 · M4: the Bar beyond the v2 (Q-40): bumps, the OSD grown, buds ----
+  v.bumpAt = new Map(); v.pulse = {}; v.osdUntil = 0; v.osdWhat = 'volume'; v.buds = null;
+  function moduleOsd(what = 'volume') { v.osdUntil = performance.now() + 1300; v.osdWhat = what; }
+  const placeBox = (F, n, box) => { const [x0, y0] = toScreen(F, box.a, box.top), [x1, y1] = toScreen(F, box.b, box.bottom); Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' }); };
+  function barMatterFrame(T, env, rc, d, dt, reduced) {
+    const now = performance.now(), cfg = matterSpring(), s = dt * (prefs.tempo || 1) / 1000, barE = T.barE;
+    const mods = barE ? [...entitiesOf('module', barE.id), ...entitiesOf('trayitem', barE.id)] : [];
+    const status = mods.find(m => m.module === 'status');
+    const osd = prefs.barDirect && status && now < v.osdUntil ? status.id : null;
+    const open = env ? (env.tab.startsWith('tray:') ? env.returnTo : moduleEntity(store.scene, outputId, env.tab === 'osd' ? 'status' : env.tab)?.id) : null;
+    const tg = bumpTargets(mods, { on: { bumps: prefs.barBumps, drops: prefs.barDrops }, hover: v.overBar, open, osd, pulse: v.pulse, now });
+    // a hidden Bar takes its bumps with it; a reserved one is always there
+    const show = T.fr.reservations.some(r => r.id === barE?.id) ? 1 : v.barShow;
+    const feet = new Map(), info = {};
+    for (const m of mods) {
+      const t = tg.get(m.id);
+      let sp = v.bumpAt.get(m.id);
+      if (!t.depth && !sp) continue;
+      if (!sp) { sp = new AnalyticSpring(springConfig(cfg), 0, 0.01); v.bumpAt.set(m.id, sp); }
+      sp.config = springConfig(cfg);
+      sp.aim(t.depth * show).advance(s, reduced);
+      if (!t.depth && sp.settled) { v.bumpAt.delete(m.id); continue; }
+      const f = railFoot(T, m.id);
+      if (!f) continue;
+      feet.set(m.id, f);
+      if (sp.value > 0.05) rc.list.push(bumpContributor(f, d, sp.value, t.round));
+      info[m.id] = { u: f.u, half: f.half, depth: sp.value, target: t.depth * show, round: t.round };
+    }
+    for (const id of [...v.bumpAt.keys()]) if (!mods.some(m => m.id === id)) v.bumpAt.delete(id);
+    osdPaint(T, status, feet.get(status?.id), d, osd);
+    budsFrame(T, env, rc, status, d, s, reduced, now);
+    v.bar4 = { bumps: info, osd: osd && info[osd] ? { ...info[osd], what: v.osdWhat } : null, budState: v.buds?.state || null,
+      buds: v.buds ? v.buds.parts.map(b => ({ k: b.k, a: b.r?.a, b: b.r?.b, depth: b.r?.depth, spot: b.spot })) : [] };
+  }
+  // the OSD as the module grown (direct manipulation): the level fills the
+  // bump from the rail inward; the matter uncovers it and covers it again
+  function osdPaint(T, status, f, d, osd) {
+    let n = v.osdNode;
+    const dep = v.bumpAt.get(status?.id)?.value ?? 0;
+    if (!f || !prefs.barDirect || (dep < 1 && !osd)) { if (n) n.style.display = 'none'; return; }
+    if (!n) { n = v.osdNode = el('div', 'modosd', { role: 'status' }); surfaces.append(n); }
+    const st = status.state || {}, bri = v.osdWhat === 'brightness', lv = bri ? (st.brightness ?? 70) : st.muted ? 0 : (st.volume ?? 0);
+    const sig = `${v.osdWhat}|${lv}|${!!st.muted}|${getLang()}`;
+    if (n.dataset.sig !== sig) {
+      n.dataset.sig = sig;
+      n.innerHTML = `${bri ? icon('sun') : st.muted ? icon('volume-3') : icon('volume')}<output>${lv} %</output>`;
+      n.setAttribute('aria-label', tr(bri ? 'Luminosité' : 'Volume'));
+    }
+    n.style.display = '';
+    const w = f.half + 4, box = { a: f.u - w + 3, b: f.u + w - 3, bottom: d + 3, top: d + OSD_DEPTH - 3 };
+    const [nx, ny] = T.Frail.n;
+    n.style.setProperty('--lv', lv + '%'); n.style.setProperty('--dir', `to ${nx > 0 ? 'right' : nx < 0 ? 'left' : ny > 0 ? 'bottom' : 'top'}`);
+    placeBox(T.Frail, n, box);
+    clipToMatter(T.Frail, n, { box, drawn: Math.abs(dep - OSD_DEPTH) > 0.5 ? { a: f.u - w, b: f.u + w, top: d + Math.max(0, dep), carry: false } : null }, 0);
+  }
+  // the status module's buds: out of the module on a hover, gathered by its
+  // panel when it opens, and out of the panel again when it closes
+  const BUD_ICONS = { wifi: () => icon('wifi'), bt: () => icon('bluetooth'), sound: () => icon('volume'), power: () => icon('plug') };
+  function budNode(k) {
+    const n = el('div', 'bud', { 'aria-hidden': 'true', 'data-part': k });
+    n.addEventListener('click', () => {
+      const env = store.scene.entities[`env.${outputId}`], sm = moduleEntity(store.scene, outputId, 'status');
+      if (!sm) return;
+      if (!env) { const add = openEnvelope('status', sm.id); emit([{ ...add, entity: { ...add.entity, held: true } }]); }
+      else emit([{ type: 'entity.set', id: env.id, patch: { tab: 'status', size: null, held: true, returnTo: sm.id } }]);
+    });
+    surfaces.append(n);
+    return n;
+  }
+  function budFace(n, k, st) {
+    const off = (k === 'wifi' && !st.wifi) || (k === 'bt' && !st.bt) || (k === 'sound' && st.muted);
+    const text = k === 'sound' ? `${st.muted ? 0 : st.volume ?? 0}` : '';
+    const sig = `${off}|${text}|${st.power}`;
+    if (n.dataset.sig === sig) return;
+    n.dataset.sig = sig;
+    n.classList.toggle('off', off);
+    n.innerHTML = (k === 'sound' && st.muted ? icon('volume-3') : BUD_ICONS[k]()) + (text ? `<small>${text}</small>` : '');
+  }
+  function dropBuds() { for (const b of v.buds?.parts || []) b.node.remove(); v.buds = null; }
+  function budsFrame(T, env, rc, status, d, s, reduced, now) {
+    const statusOpen = env?.tab === 'status';
+    if (statusOpen && rc.target) v.statusTarget = { a: rc.target.ma, b: rc.target.mb, depth: rc.target.depth };
+    if (v.statusWasOpen && !statusOpen) v.statusLeft = now;
+    v.statusWasOpen = statusOpen;
+    const f = status && railFoot(T, status.id);
+    if (!prefs.barBud || !f) { if (v.buds) dropBuds(); return; }
+    let B = v.buds;
+    const inBud = b => { if (!v.pointer || !b.r) return false; const [u, w] = toSide(T.Frail, v.pointer.x, v.pointer.y); return u >= b.spot.a - 8 && u <= b.spot.b + 8 && w <= d + b.spot.depth + 8; };
+    const near = v.overBar === status.id || (!!B && B.parts.some(inBud));
+    if (near) v.budLeave = null; else v.budLeave ??= now;
+    const want = !statusOpen && (near || now - v.budLeave < 450);
+    const cfg = matterSpring(), style = prefs.extrudeStyle, foot = { a: f.u - f.half, b: f.u + f.half, depth: 0 };
+    const spots = budSpots(f.u, T.Frail.len, { corner: SHAPE.holeRadius, shoulder: SHAPE.fillet });
+    if (!B && want) {
+      // out of the module, or out of the panel that just closed: it divides
+      const from = v.statusLeft != null && now - v.statusLeft < 400 && v.statusTarget;
+      B = v.buds = { state: 'out', parts: BUD_PARTS.map((k, i) => ({ k, spot: spots[i], x: createExtrusion(from || foot, spots[i], KT, cfg), node: budNode(k), r: null })) };
+    }
+    if (!B) return;
+    const next = statusOpen && v.statusTarget ? 'gather' : want ? 'out' : 'home';
+    if (next !== B.state) B.state = next;
+    const st = status.state || {};
+    let alive = 0;
+    for (const b of B.parts) {
+      b.spot = spots[B.parts.indexOf(b)];
+      if (B.state === 'out') retarget(b.x, { src: foot, dst: b.spot, closing: false });
+      else if (B.state === 'gather') retarget(b.x, { dst: v.statusTarget, closing: false });
+      else retarget(b.x, { src: foot, closing: true });
+      setConfig(b.x, cfg);
+      const r = b.r = stepExtrusion(b.x, s, { style, reduced });
+      if (r.gone) { b.node.style.display = 'none'; continue; }
+      alive++;
+      if (r.depth > 0.05 && r.b - r.a > 1) rc.list.push(blockContributor({ a: r.a, b: r.b, top: d + r.depth, rc: Math.max(10, Math.min((r.b - r.a) / 2, r.depth)) }));
+      // the face: at its place, uncovered by its bud; gathered, the matter
+      // that leaves it covers it from its tip
+      budFace(b.node, b.k, st);
+      const box = { a: b.spot.a + 2, b: b.spot.b - 2, bottom: d + 3, top: d + b.spot.depth - 3 };
+      const e = B.state === 'gather' ? b.x.progress(['a', 'b'], v.statusTarget) : 0;
+      const drawn = B.state === 'gather' ? { a: b.spot.a, b: b.spot.b, top: d + b.spot.depth * (1 - e), carry: false } : r.grown ? null : { a: r.a, b: r.b, top: d + Math.max(0, r.depth), carry: false };
+      b.node.style.display = '';
+      placeBox(T.Frail, b.node, box);
+      clipToMatter(T.Frail, b.node, { box, drawn }, 0);
+    }
+    // gathered whole (its panel stands where they went) or all home: done
+    if (!alive || (B.state === 'gather' && B.parts.every(b => b.r?.grown))) dropBuds();
+  }
+  // a toast that leaves goes back into the band where it stood, or (drops,
+  // M4) falls into the notifications module: the centre takes it
+  function toastGhost(T, d) {
+    const g = { node: v.toastNodeGhost, box: v.toastBox, d }, to = moduleEntity(store.scene, outputId, 'notifs')?.id, home = prefs.barDrops && railFoot(T, to);
+    if (home) {
+      const [gather, end] = dropStages(current(v.toastX), home);
+      g.drop = { gather, home: end, to, going: false };
+      g.x = retarget(v.toastX, { dst: gather, closing: false });
+    } else g.x = retarget(v.toastX, { closing: true });
+    v.toastGhosts.push(g);
   }
   // the strip's progress follows the neck's travel to the next module
   function stripStep(T, tgt, r) {
@@ -7263,13 +7515,15 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     for (const [k, v] of [['--jx', right], ['--jy', y], ['--jw', pg.offsetLeft - right], ['--jh', row.offsetHeight]]) if (n.style.getPropertyValue(k) !== v + 'px') n.style.setProperty(k, v + 'px');
   }
   bar.addEventListener('pointerover', ev => {
+    // (M4: the module under the pointer, whatever it is, for its bump)
+    v.overBar = ev.target.closest('.module')?.dataset.entity || null;
     // only a module with a panel in the envelope opens it on a dwell (the
     // Réglages and the AppStack, moved into the Bar, open on a click)
     const m = ev.target.closest('[data-module]')?.dataset.module;
     if (m && !ENVELOPE_TABS.some(t => t[0] === m)) { v.overModule = null; return; }
     if (m && m !== v.overModule) { v.overModule = m; v.overSince = performance.now(); v.overActed = false; }
   });
-  bar.addEventListener('pointerleave', () => { v.overModule = null; });
+  bar.addEventListener('pointerleave', () => { v.overModule = null; v.overBar = null; });
 
   // measure a sheet's content once it is in the page, and negotiate its size
   // inside the safe region (columns, then scroll; never clipped)
@@ -7783,7 +8037,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     rows.push({ name: `${outputId}: les surfaces contiennent leur contenu`, errors: cut });
     return rows;
   }
-  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage });
+  return Object.assign(v, { frame, topology, checks, measure, items, nodes, renderEnvelope, openEnvelope, renderPanel, renderPage, moduleOsd });
 }
 return { SHAPE, SHEET_ITEMS, createView };
 })();
@@ -7910,7 +8164,8 @@ const { press, step, slotAt } = __m['gesture/drag.js'];
 const { withMode, fieldIntent } = __m['appstack/search.js'];
 const { borderAt, edgeCursor, resizeFloat } = __m['gesture/resize.js'];
 const { toSide } = __m['topology/material.js'];
-const { RAIL_WIDTH, BORDER_THICKNESS } = __m['topology/rail.js'];
+const { RAIL_WIDTH, BORDER_THICKNESS, isHorizontal } = __m['topology/rail.js'];
+const { dialLevel, dragAxis } = __m['render/barmatter.js'];
 const { secondRect, SCREEN2_DESC } = __m['topology/outputs.js'];
 const { ARROWS } = __m['lab/overlays.js'];
 const { cardDims, DECK, deckOptions, moduleForm } = __m['render/deck-layout.js'];
@@ -8042,6 +8297,9 @@ const prefs = {
   cornerSnap: true, cornerSnapPx: 40,
   // Q-32: the envelope glides from one module to the next (0: a cut)
   envGlide: true,
+  // 10 · M4 (Q-40), the Bar beyond the v2, each track a setting (off: the v2's
+  // Bar): modules in bumps, direct manipulation, buds, drops
+  barBumps: false, barDirect: false, barBud: false, barDrops: false,
   extrudeStyle: 'pousse', extrudeContent: 'porte', matterSpring: 'souple', matterK: 380, matterC: 31.2, matterM: 1,
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
@@ -8663,6 +8921,8 @@ function wheelVolume(out, d) {
   store.dispatch({ type: 'entity.set', id: sm.id, patch: { state: { ...sm.state, volume: Math.max(0, Math.min(100, (sm.state.volume ?? 0) + d)), muted: false } } });
   const env = store.scene.entities[`env.${out}`], v = viewOf(out);
   if (env && env.tab !== 'osd') { if (env.tab === 'status') v.renderEnvelope(env); return; }
+  // direct manipulation (M4): the OSD is the module grown, not a panel
+  if (prefs.barDirect) { v.moduleOsd('volume'); return; }
   osdUntil = performance.now() + OSD_MS;
   if (!env) apply([v.openEnvelope('osd', sm.id)]);
   else v.renderEnvelope(env);
@@ -9090,8 +9350,10 @@ function moduleTarget(d, cx, cy) {
 }
 function moveModuleDrag(ev) {
   const d = mdrag;
+  if (d.dial) { dialMove(d, ev); return; }
   if (!d.clone) {
     if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) <= prefs.slop) return;
+    if (dialStart(d, ev)) { dialMove(d, ev); return; }
     const n = d.node, r = n.getBoundingClientRect(), c = document.createElement('div');
     c.className = 'held mheld';
     c.style.setProperty('--app', n.style.getPropertyValue('--app'));
@@ -9106,10 +9368,38 @@ function moveModuleDrag(ev) {
   d.target = moduleTarget(d, ev.clientX, ev.clientY);
   suppressUntil = performance.now() + 400;
 }
+// direct manipulation (M4, Q-40): a drag along the status module sets the
+// volume (Shift: the brightness), the OSD is the module grown; a drag across
+// the rail still carries the module
+function dialStart(d, ev) {
+  const e = store.scene.entities[d.id];
+  if (!prefs.barDirect || e?.kind !== 'module' || e.module !== 'status') return false;
+  const { along, across } = dialTravel(e.output, d, ev);
+  if (dragAxis(along, across) !== 'along') return false;
+  const what = ev.shiftKey ? 'brightness' : 'volume';
+  d.dial = { what, start: what === 'brightness' ? e.state.brightness ?? 70 : e.state.muted ? 0 : e.state.volume ?? 0, a0: along };
+  return true;
+}
+// travel along the rail (up or right raises) and across it, in screen px
+function dialTravel(out, d, ev) {
+  const horiz = isHorizontal(store.scene.outputs[out].rail), dx = ev.clientX - d.x0, dy = ev.clientY - d.y0;
+  return horiz ? { along: dx, across: dy } : { along: -dy, across: dx };
+}
+function dialMove(d, ev) {
+  const e = store.scene.entities[d.id];
+  if (!e) return;
+  const lv = dialLevel(d.dial.start, dialTravel(e.output, d, ev).along - d.dial.a0, { min: d.dial.what === 'brightness' ? 5 : 0 });
+  const st = { ...e.state, [d.dial.what]: lv };
+  if (d.dial.what === 'volume') st.muted = false;
+  if (st[d.dial.what] !== e.state[d.dial.what] || st.muted !== e.state.muted) store.dispatch({ type: 'entity.set', id: e.id, patch: { state: st } });
+  viewOf(e.output)?.moduleOsd(d.dial.what);
+  suppressUntil = performance.now() + 400;
+}
 function finishModuleDrag(ev, cancelled) {
   const d = mdrag;
   if (!d) return;
   mdrag = null;
+  if (d.dial) { suppressUntil = performance.now() + 400; return; }
   d.clone?.remove();
   if (d.node.isConnected) d.node.style.visibility = '';
   if (!d.clone) return;                    // a click: the click handler acts

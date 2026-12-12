@@ -2968,6 +2968,137 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('10 · M3: back to WebGL as it was, the paint on the polygon', g2.mode === 'webgl' && e2.bad === 0 && JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0), JSON.stringify({ g2, e2 }));
   }
 
+  // ---- 10 · M4: the Bar beyond the v2 (Q-40): bumps, direct manipulation, buds, drops ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    const green = () => ev(() => decklab.checks().filter(c => c.errors.length).map(c => `${c.name}: ${c.errors[0]}`));
+    await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); decklab.setPref('cursorScope', 'none'); });
+    await page.waitForTimeout(400);
+    const B4 = () => ev(() => { const v = decklab.views.find(x => x.id === 'main'); return { ...(v.bar4 || {}), d: v.bandD }; });
+    const H = u => ev(u => decklab.views.find(x => x.id === 'main').last.railProf?.H(u) ?? 0, u);
+    const centre = async sel => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const clockSel = '[data-out=main] .bar .module[data-module=clock]', statusSel = '[data-out=main] .bar .module[data-module=status]';
+    const ids = await ev(() => ({ clock: decklab.scene().entities['module.main.clock'] ? 'module.main.clock' : Object.values(decklab.scene().entities).find(e => e.kind === 'module' && e.module === 'clock' && e.output === 'main')?.id,
+      status: Object.values(decklab.scene().entities).find(e => e.kind === 'module' && e.module === 'status' && e.output === 'main')?.id,
+      notifs: Object.values(decklab.scene().entities).find(e => e.kind === 'module' && e.module === 'notifs' && e.output === 'main')?.id }));
+    // off: the v2's Bar, nothing swells
+    await page.mouse.move(...await centre(clockSel)); await page.waitForTimeout(500);
+    const off = await B4();
+    check('10 · M4: every track off (the default): the module hovered does not swell', !off.bumps || !Object.values(off.bumps).some(b => b.depth > 0.5), JSON.stringify(off.bumps));
+    // bumps
+    await ev(() => decklab.setPref('barBumps', true)); await page.waitForTimeout(700);
+    const b1 = await B4(), cb = b1.bumps?.[ids.clock];
+    const atBump = cb ? await H(cb.u) : 0, farU = cb ? (cb.u > 300 ? cb.u - 200 : cb.u + 200) : 0, atFar = await H(farU);
+    check('10 · M4 bumps: the module hovered swells the matter under it, the band elsewhere stays', !!cb && Math.abs(cb.depth - 12) < 0.6 && atBump >= b1.d + 11 && Math.abs(atFar - b1.d) < 1, JSON.stringify({ cb, atBump, atFar, d: b1.d }));
+    // the panel is born out of the bump: its first frames stand at the bump's depth, not at the band
+    const born = await page.evaluate(sel => new Promise(res => {
+      const v = decklab.views.find(x => x.id === 'main'); document.querySelector(sel).click();
+      const out = []; let k = 0;
+      const tick = () => { if (v.envX) out.push(+v.envX.current().depth.toFixed(1)); if (++k < 4) requestAnimationFrame(tick); else res({ src: v.envX?.src.depth, first: out }); };
+      requestAnimationFrame(tick);
+    }), clockSel);
+    check('10 · M4 bumps: the panel is born out of the bump (its extrusion starts at the bump\'s depth)', born.src > 10 && born.first.length && born.first[0] > 10, JSON.stringify(born));
+    await page.waitForTimeout(900);
+    check('10 · M4 bumps: … the open module keeps its bump; the live checks green', ((await B4()).bumps?.[ids.clock]?.depth ?? 0) > 10 && (await green()).length === 0, JSON.stringify(await green()));
+    await page.locator(clockSel).click(); await page.waitForTimeout(900);
+    // direct manipulation
+    await ev(() => decklab.setPref('barDirect', true));
+    const vol0 = await ev(id => decklab.scene().entities[id].state.volume, ids.status), order0 = await ev(id => decklab.scene().entities[id].order, ids.status);
+    const rail = await ev(() => decklab.scene().outputs.main.rail), along = rail === 'top' ? [1, 0] : [0, -1];
+    const [sx, sy] = await centre(statusSel);
+    await page.mouse.move(sx, sy); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(sx + along[0] * 5 * i, sy + along[1] * 5 * i);
+    const mid = await ev(id => ({ vol: decklab.scene().entities[id].state.volume, clone: !!document.querySelector('.mheld'), env: decklab.scene().entities['env.main']?.tab || null, osd: decklab.views.find(x => x.id === 'main').bar4?.osd, node: (() => { const n = document.querySelector('[data-out=main] .modosd'); return n && { shown: n.style.display !== 'none', role: n.getAttribute('role'), text: n.textContent }; })() }), ids.status);
+    await page.mouse.up(); await page.waitForTimeout(500);
+    // (the dial counts from where the drag left the slop: 30 of the 40 px, half a point a pixel)
+    check('10 · M4 direct: a drag along the status module sets the volume; the module is not carried, no panel opens', mid.vol === Math.min(100, vol0 + 15) && !mid.clone && !mid.env, JSON.stringify({ vol0, mid }));
+    const o1 = await B4();
+    check('10 · M4 direct: the OSD is the module grown: its bump is deep, the level in it, said by a status region', !!o1.osd && o1.osd.what === 'volume' && o1.osd.depth > 40 && mid.node?.shown && mid.node.role === 'status' && mid.node.text.includes(`${mid.vol} %`) && (await H(o1.osd.u)) >= o1.d + 40, JSON.stringify({ osd: o1.osd, node: mid.node }));
+    check('10 · M4 direct: … the click that ends the drag opens nothing, the module keeps its place', !(await ev(() => decklab.scene().entities['env.main'])) && (await ev(id => decklab.scene().entities[id].order, ids.status)) === order0);
+    await page.waitForTimeout(1700);
+    const o2 = await B4();
+    check('10 · M4 direct: the OSD goes back into the module after a moment, its face covered', !o2.osd && !(o2.bumps?.[ids.status]?.depth > 1) && await ev(() => { const n = document.querySelector('[data-out=main] .modosd'); return !n || n.style.display === 'none'; }), JSON.stringify(o2.bumps));
+    // Shift: the brightness
+    const bri0 = await ev(id => decklab.scene().entities[id].state.brightness ?? 70, ids.status);
+    await page.mouse.move(sx, sy); await page.keyboard.down('Shift'); await page.mouse.down();
+    for (let i = 1; i <= 6; i++) await page.mouse.move(sx - along[0] * 5 * i, sy - along[1] * 5 * i);
+    await page.mouse.up(); await page.keyboard.up('Shift');
+    const bri1 = await ev(id => decklab.scene().entities[id].state.brightness, ids.status), ob = await B4();
+    check('10 · M4 direct: Shift and a drag the other way lower the brightness, the module grown says it', bri1 < bri0 && bri1 >= Math.max(5, bri0 - 15) && ob.osd?.what === 'brightness', JSON.stringify({ bri0, bri1, osd: ob.osd }));
+    // the wheel too
+    await page.waitForTimeout(1600);
+    await page.mouse.move(sx, sy); await page.mouse.wheel(0, -100); await page.waitForTimeout(250);
+    const ow = await B4();
+    check('10 · M4 direct: the wheel over the module grows it too, no OSD panel', ow.osd?.what === 'volume' && !(await ev(() => decklab.scene().entities['env.main'])), JSON.stringify(ow.osd));
+    // across the rail the module is still carried
+    await page.waitForTimeout(1600);
+    await page.mouse.move(sx, sy); await page.mouse.down();
+    for (let i = 1; i <= 6; i++) await page.mouse.move(sx + (rail === 'top' ? 0 : 6 * i), sy + (rail === 'top' ? 6 * i : 0));
+    const carried = await ev(() => !!document.querySelector('.mheld'));
+    await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(300);
+    check('10 · M4 direct: a drag across the rail still carries the module (Escape puts it back)', carried && (await ev(id => decklab.scene().entities[id]?.order, ids.status)) === order0);
+    await page.waitForTimeout(1600);
+    // buds
+    await ev(() => { decklab.setPref('barDirect', false); decklab.setPref('barBud', true); });
+    await page.mouse.move(sx, sy); await page.waitForTimeout(900);
+    const u1 = await B4();
+    const budsOk = u1.budState === 'out' && u1.buds.length === 4 && u1.buds.every(b => Math.abs(b.depth - 44) < 0.8 && Math.abs(b.a - b.spot.a) < 0.8);
+    const dips = [];
+    for (let i = 1; i < (u1.buds || []).length; i++) dips.push(await H((u1.buds[i - 1].spot.b + u1.buds[i].spot.a) / 2) - u1.d);
+    check('10 · M4 buds: on a hover the status module unfolds into its four parts, each its own round of matter', budsOk && dips.length === 3 && dips.every(x => x < 22), JSON.stringify({ state: u1.budState, buds: u1.buds, dips }));
+    const faces = await ev(() => [...document.querySelectorAll('[data-out=main] .bud')].filter(n => n.style.display !== 'none').map(n => ({ part: n.dataset.part, svg: !!n.querySelector('svg'), hidden: n.getAttribute('aria-hidden') })));
+    check('10 · M4 buds: … each part shows its face (its icon), out of the reader\'s way: the module stays the one control', faces.length === 4 && faces.every(f => f.svg && f.hidden === 'true'), JSON.stringify(faces));
+    await shot('m4-buds');
+    // the panel gathers them
+    const gather = await page.evaluate(sel => new Promise(res => {
+      document.querySelector(sel).click(); const v = decklab.views.find(x => x.id === 'main'); let k = 0; const st = [];
+      const tick = () => { st.push(v.bar4?.budState); if (++k < 6) requestAnimationFrame(tick); else res(st); };
+      requestAnimationFrame(tick);
+    }), statusSel);
+    await page.waitForTimeout(1500);
+    const g1 = await B4();
+    check('10 · M4 buds: the panel gathers them (the buds go into it, then are its matter)', gather.includes('gather') && g1.buds.length === 0 && (await ev(() => decklab.scene().entities['env.main']?.tab)) === 'status', JSON.stringify({ gather, after: g1.budState }));
+    check('10 · M4 buds: … the live checks green, the panel at rest', (await green()).length === 0, JSON.stringify(await green()));
+    // closing with the pointer on the module: the panel divides into them
+    const span = await ev(() => { const t = decklab.views.find(x => x.id === 'main').statusTarget; return t && { a: t.a, b: t.b }; });
+    const divide = await page.evaluate(sel => new Promise(res => {
+      document.querySelector(sel).click(); const v = decklab.views.find(x => x.id === 'main'); let k = 0; let first = null;
+      const tick = () => { if (!first && v.bar4?.buds?.length) first = v.bar4.buds.map(b => ({ a: b.a, b: b.b, depth: b.depth })); if (++k < 8 && !first) requestAnimationFrame(tick); else res(first); };
+      requestAnimationFrame(tick);
+    }), statusSel);
+    check('10 · M4 buds: closing, the panel divides into the buds (they leave from where it stood)', !!divide && !!span && divide.every(b => b.a >= span.a - 30 && b.b <= span.b + 30 && b.depth > 30), JSON.stringify({ span, divide }));
+    await page.waitForTimeout(900);
+    await page.mouse.move(sx + (rail === 'top' ? 0 : 400), sy + (rail === 'top' ? 400 : 0)); await page.waitForTimeout(1800);
+    check('10 · M4 buds: the pointer gone, they go back into the module and leave nothing', (await B4()).buds.length === 0 && await ev(() => !document.querySelector('[data-out=main] .bud')));
+    // drops
+    await ev(() => { decklab.setPref('barBud', false); decklab.setPref('barDrops', true); decklab.setPref('toastMs', 900); });
+    let tray = await ev(() => Object.values(decklab.scene().entities).find(e => e.kind === 'trayitem' && e.output === 'main')?.id);
+    if (!tray) { await ev(() => { const c = Object.values(decklab.scene().entities).find(e => e.kind === 'card' && (e.app === 'music' || e.app === 'chat')); if (c) decklab.act(c.id, 'new'); }); await page.waitForTimeout(500); tray = await ev(() => Object.values(decklab.scene().entities).find(e => e.kind === 'trayitem' && e.output === 'main')?.id); }
+    await page.waitForTimeout(700);
+    const dr = (await B4()).bumps?.[tray];
+    check('10 · M4 drops: a tray app hangs as a round drop under its icon', !!tray && !!dr && dr.round && Math.abs(dr.depth - 14) < 0.8 && (await H(dr.u)) >= (await B4()).d + 13, JSON.stringify({ tray, dr }));
+    const nu = (await ev(id => { const v = decklab.views.find(x => x.id === 'main'), n = document.querySelector(`[data-entity="${id}"]`), rr = v.root.getBoundingClientRect(), k = rr.width / v.topo.w, r = n.getBoundingClientRect(); return v.topo.rail === 'top' ? (r.left + r.width / 2 - rr.left) / k - v.topo.R.x0 : (r.top + r.height / 2 - rr.top) / k - v.topo.R.y0; }, ids.notifs));
+    await page.mouse.move(5, 5);
+    await ev(() => decklab.notify({ app: 'mail', title: 'Courrier', body: 'Une goutte.' }, { out: 'main' }));
+    const fall = await page.evaluate(([nu, nid]) => new Promise(res => {
+      const v = decklab.views.find(x => x.id === 'main'); let near = Infinity, drop = false, round = false, pulse = null; const t0 = performance.now();
+      const tick = () => {
+        const g = v.toastGhosts?.[0];
+        if (g?.drop) { drop = true; const c = g.x.current(); if (g.drop.going) near = Math.min(near, Math.abs((c.a + c.b) / 2 - nu)); }
+        if (v.pulse[nid]) pulse = v.bar4?.bumps?.[nid]?.depth ?? pulse;
+        if (performance.now() - t0 < 4500 && !(pulse > 1)) requestAnimationFrame(tick); else res({ drop, near, pulse });
+      };
+      requestAnimationFrame(tick);
+    }), [nu, ids.notifs]);
+    check('10 · M4 drops: a toast that leaves falls as a drop into the notifications module, which swells as it takes it', fall.drop && fall.near < 12 && fall.pulse > 1, JSON.stringify({ nu, fall }));
+    await page.waitForTimeout(800);
+    check('10 · M4 drops: … nothing left behind, the live checks green', await ev(() => !(decklab.views.find(x => x.id === 'main').toastGhosts || []).length) && (await green()).length === 0, JSON.stringify(await green()));
+    await shot('m4-drops');
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(700);
+    const back = await B4();
+    check('10 · M4: back as it was: no bump, no bud, the live checks green', !Object.values(back.bumps || {}).some(b => b.depth > 0.5) && back.buds.length === 0 && (await green()).length === 0 && JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0), JSON.stringify({ bumps: back.bumps, green: await green() }));
+  }
+
   // ---- tranche 9c: no edge stripe (gnosix.ds #1); each meaning has its own sign ----
   {
     const st0 = await ev(() => decklab.labState());

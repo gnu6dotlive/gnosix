@@ -18,7 +18,8 @@ import { press, step, slotAt } from '../gesture/drag.js';
 import { withMode, fieldIntent } from '../appstack/search.js';
 import { borderAt, edgeCursor, resizeFloat } from '../gesture/resize.js';
 import { toSide } from '../topology/material.js';
-import { RAIL_WIDTH, BORDER_THICKNESS } from '../topology/rail.js';
+import { RAIL_WIDTH, BORDER_THICKNESS, isHorizontal } from '../topology/rail.js';
+import { dialLevel, dragAxis } from './barmatter.js';
 import { secondRect, SCREEN2_DESC } from '../topology/outputs.js';
 import { ARROWS } from '../lab/overlays.js';
 import { cardDims, DECK, deckOptions, moduleForm } from './deck-layout.js';
@@ -150,6 +151,9 @@ const prefs = {
   cornerSnap: true, cornerSnapPx: 40,
   // Q-32: the envelope glides from one module to the next (0: a cut)
   envGlide: true,
+  // 10 · M4 (Q-40), the Bar beyond the v2, each track a setting (off: the v2's
+  // Bar): modules in bumps, direct manipulation, buds, drops
+  barBumps: false, barDirect: false, barBud: false, barDrops: false,
   extrudeStyle: 'pousse', extrudeContent: 'porte', matterSpring: 'souple', matterK: 380, matterC: 31.2, matterM: 1,
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
@@ -771,6 +775,8 @@ function wheelVolume(out, d) {
   store.dispatch({ type: 'entity.set', id: sm.id, patch: { state: { ...sm.state, volume: Math.max(0, Math.min(100, (sm.state.volume ?? 0) + d)), muted: false } } });
   const env = store.scene.entities[`env.${out}`], v = viewOf(out);
   if (env && env.tab !== 'osd') { if (env.tab === 'status') v.renderEnvelope(env); return; }
+  // direct manipulation (M4): the OSD is the module grown, not a panel
+  if (prefs.barDirect) { v.moduleOsd('volume'); return; }
   osdUntil = performance.now() + OSD_MS;
   if (!env) apply([v.openEnvelope('osd', sm.id)]);
   else v.renderEnvelope(env);
@@ -1198,8 +1204,10 @@ function moduleTarget(d, cx, cy) {
 }
 function moveModuleDrag(ev) {
   const d = mdrag;
+  if (d.dial) { dialMove(d, ev); return; }
   if (!d.clone) {
     if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) <= prefs.slop) return;
+    if (dialStart(d, ev)) { dialMove(d, ev); return; }
     const n = d.node, r = n.getBoundingClientRect(), c = document.createElement('div');
     c.className = 'held mheld';
     c.style.setProperty('--app', n.style.getPropertyValue('--app'));
@@ -1214,10 +1222,38 @@ function moveModuleDrag(ev) {
   d.target = moduleTarget(d, ev.clientX, ev.clientY);
   suppressUntil = performance.now() + 400;
 }
+// direct manipulation (M4, Q-40): a drag along the status module sets the
+// volume (Shift: the brightness), the OSD is the module grown; a drag across
+// the rail still carries the module
+function dialStart(d, ev) {
+  const e = store.scene.entities[d.id];
+  if (!prefs.barDirect || e?.kind !== 'module' || e.module !== 'status') return false;
+  const { along, across } = dialTravel(e.output, d, ev);
+  if (dragAxis(along, across) !== 'along') return false;
+  const what = ev.shiftKey ? 'brightness' : 'volume';
+  d.dial = { what, start: what === 'brightness' ? e.state.brightness ?? 70 : e.state.muted ? 0 : e.state.volume ?? 0, a0: along };
+  return true;
+}
+// travel along the rail (up or right raises) and across it, in screen px
+function dialTravel(out, d, ev) {
+  const horiz = isHorizontal(store.scene.outputs[out].rail), dx = ev.clientX - d.x0, dy = ev.clientY - d.y0;
+  return horiz ? { along: dx, across: dy } : { along: -dy, across: dx };
+}
+function dialMove(d, ev) {
+  const e = store.scene.entities[d.id];
+  if (!e) return;
+  const lv = dialLevel(d.dial.start, dialTravel(e.output, d, ev).along - d.dial.a0, { min: d.dial.what === 'brightness' ? 5 : 0 });
+  const st = { ...e.state, [d.dial.what]: lv };
+  if (d.dial.what === 'volume') st.muted = false;
+  if (st[d.dial.what] !== e.state[d.dial.what] || st.muted !== e.state.muted) store.dispatch({ type: 'entity.set', id: e.id, patch: { state: st } });
+  viewOf(e.output)?.moduleOsd(d.dial.what);
+  suppressUntil = performance.now() + 400;
+}
 function finishModuleDrag(ev, cancelled) {
   const d = mdrag;
   if (!d) return;
   mdrag = null;
+  if (d.dial) { suppressUntil = performance.now() + 400; return; }
   d.clone?.remove();
   if (d.node.isConnected) d.node.style.visibility = '';
   if (!d.clone) return;                    // a click: the click handler acts
