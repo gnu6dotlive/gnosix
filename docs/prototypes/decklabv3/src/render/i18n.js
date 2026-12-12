@@ -60,6 +60,9 @@ const EN = {
   'Fond d’écran et style': 'Wallpaper and style', 'Réseau': 'Network', 'Affichage': 'Display',
   'Alimentation': 'Power', 'Mises à jour': 'Updates', 'Langue et région': 'Language and region',
   'Verrouillage': 'Locking', 'Comportement': 'Behaviour', 'Dictée': 'Dictation', 'Extensions': 'Extensions',
+  'Style du verrou': 'Lock style', 'Voile': 'Veil', 'Panneau': 'Panel', 'Filtre': 'Filter',
+  'Le style du verrou : un seul pour tous les outputs, la même identité partout.': 'The lock style: one for all outputs, the same identity everywhere.',
+  'Voile : la matière pleine. Panneau : l’identité sur une plaque. Filtre : ce qui était derrière, flouté (le labo le floute en direct ; le shell capture au verrouillage, avec repli Voile).': 'Veil: the full matter. Panel: the identity on a plaque. Filter: what was behind, blurred (the lab blurs it live; the shell captures at lock time, falling back to Veil).',
   'Avancé': 'Advanced', 'Fenêtres': 'Windows', 'Mouvements': 'Motion', 'Contrôles': 'Controls',
   'Surfaces': 'Surfaces',
   // settings: controls, options, hints

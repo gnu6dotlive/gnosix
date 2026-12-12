@@ -180,11 +180,17 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 #holdRing circle{fill:none;stroke-width:3}
 #holdRing .b{stroke:var(--line-light)}
 #holdRing .p{stroke:var(--primary);stroke-dasharray:119.4;stroke-linecap:round}
-#lock{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:var(--overlay-lock);color:var(--ink);font:var(--t-m) var(--sans)}
-#lock[hidden]{display:none}
-#lock .lk{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
-#lock .big{font:600 3rem/1.05 var(--sans)}
-#lock button{margin-top:8px;min-height:36px;padding:0 14px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:600 var(--t-s) var(--sans);box-shadow:inset 0 0 0 1px var(--primary);cursor:pointer}
+/* the lock (LOCK-01): one surface per output; the style changes only its paint */
+.lock{position:absolute;inset:0;z-index:70;display:grid;place-items:center;background:var(--overlay-lock);color:var(--ink);font:var(--t-m) var(--sans)}
+.lock[hidden]{display:none}
+.lock .lk{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.lock .big{font:600 3rem/1.05 var(--sans)}
+.lock button{margin-top:8px;min-height:36px;padding:0 14px;border:0;border-radius:var(--r-control);background:var(--surface-2);color:var(--ink);font:600 var(--t-s) var(--sans);box-shadow:inset 0 0 0 1px var(--primary);cursor:pointer}
+/* Panneau and Filtre: the identity rides a plaque of the matter */
+.lock--panel .lk,.lock--filter .lk{padding:22px 28px;border-radius:var(--r-surface);background:color-mix(in oklab,var(--surface) 86%,transparent);box-shadow:inset 0 0 0 1px var(--edge),var(--shadow-card)}
+/* Filtre: what was behind, blurred and tinted. The lab blurs live; the shell
+   captures each output at lock time (ext-session-lock shows nothing behind). */
+.lock--filter{background:color-mix(in oklab,var(--surface) 42%,transparent);backdrop-filter:blur(18px) saturate(.8)}
 /* the live region that says a new notification (the toast is its face) */
 #notice{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .surfaces{position:absolute;inset:0;pointer-events:none}
@@ -492,7 +498,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .rng input::-moz-range-thumb{width:12px;height:16px;border:0;border-radius:var(--r-badge);background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
 .panel .setpage[data-voice=instrument] .rng input::-webkit-slider-runnable-track,.panel .setpage[data-voice=instrument] .rng input::-moz-range-track{background:repeating-linear-gradient(90deg,var(--edge-light) 0 1px,transparent 1px 10px),var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
 .panel [aria-disabled=true],.panel input:disabled{opacity:.48;filter:saturate(.45)}
-#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.bar .module.kfocus,.deck .card.kfocus,.deck .stash.kfocus,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asact button:focus-visible,.appstack .asprop button:focus-visible,.appstack .asrail button:focus-visible,.appstack .astile:focus-visible,.appstack .sx:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible,.panel .tf:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
+.lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.bar .module.kfocus,.deck .card.kfocus,.deck .stash.kfocus,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asact button:focus-visible,.appstack .asprop button:focus-visible,.appstack .asrail button:focus-visible,.appstack .astile:focus-visible,.appstack .sx:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible,.panel .tf:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible{outline:none}
 /* « Cadre de focus sur le shell » off (Q-35): no frame on the Bar and the Deck,
    the chosen element keeps its matter (warmed, a card lifted): never no sign */

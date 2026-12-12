@@ -53,6 +53,14 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   // the lab's drawings (9a): over everything, never a target, hidden from the tree
   const labdraw = document.createElementNS(NS, 'svg'); labdraw.setAttribute('class', 'labdraw'); labdraw.setAttribute('aria-hidden', 'true');
   root.append(wins, matter, svg, bar, deck, surfaces, flightLayer, labdraw);
+  // the lock (LOCK-01): one surface per output, above everything it covers;
+  // main.js paints it, the style changing only what it paints
+  const lock = el('div', 'lock');
+  lock.hidden = true;
+  lock.setAttribute('role', 'dialog');
+  lock.setAttribute('aria-modal', 'true');
+  root.append(lock);
+  v.lock = lock;
   v.flights = createFlights(flightLayer, motion, { overrides, reduced, tune: () => ({ scale: (prefs.flightMs ?? 320) / 320, flip: prefs.flip !== false }) });
   host.append(root);
   v.root = root;
@@ -587,10 +595,10 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       else { v.deckLeaveAt ??= now; target = now - v.deckLeaveAt < 500 ? Math.round(v.deckShow) : 0; }
       v.deckShow = approach(v.deckShow, target, dt, 60 / (prefs.tempo || 1), reduced);
       if (Math.abs(v.deckShow - target) < 1e-3) v.deckShow = target;
-      deck.toggleAttribute('inert', v.deckShow < 0.05);
+      deck.toggleAttribute('inert', v.locked || v.deckShow < 0.05);
       return (1 - v.deckShow) * (2 * DECK.pad + O.na * O.magnify + O.centerLift + SHAPE.margin + 8);
     }
-    v.deckShow = 1; deck.removeAttribute('inert');
+    v.deckShow = 1; deck.toggleAttribute('inert', !!v.locked);
     return 0;
   }
   function barFrame(T, dt, reduced) {
@@ -630,7 +638,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const off = (1 - v.barShow) * T.t;
     const tr = { left: `translateX(${-off}px)`, right: `translateX(${off}px)`, top: `translateY(${-off}px)`, bottom: `translateY(${off}px)` }[T.rail];
     bar.style.transform = off > 0.01 ? tr : '';
-    bar.toggleAttribute('inert', v.barShow < 0.05 && !focusIn);
+    bar.toggleAttribute('inert', v.locked || (v.barShow < 0.05 && !focusIn));
     return v.barShow;
   }
   // the envelope comes out of the Bar; Escape gives the focus back to the

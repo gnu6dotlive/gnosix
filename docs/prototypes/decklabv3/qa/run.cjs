@@ -825,11 +825,34 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('the session panel offers its five actions', await ev(() => document.querySelectorAll('[data-action^="session."]').length === 5));
     await ev(() => document.querySelector('[data-entity="env.main.lock"]').click());
     await page.waitForTimeout(200);
-    check('lock shows a lock screen and makes the desk inert',
-      await ev(() => !document.getElementById('lock').hidden && document.getElementById('holder').hasAttribute('inert')));
+    check('lock shows a lock surface on every output and makes the desk inert',
+      await ev(() => !document.querySelector('.out .lock[hidden]') && [...document.querySelectorAll('.out > :not(.lock)')].every(n => n.inert)));
     await page.keyboard.press('Enter');
     await page.waitForTimeout(200);
-    check('Enter unlocks', await ev(() => document.getElementById('lock').hidden && !document.getElementById('holder').hasAttribute('inert')));
+    check('Enter unlocks', await ev(() => [...document.querySelectorAll('.out .lock')].every(n => n.hidden) && !document.querySelector('.out .wins[inert]')));
+    // the lock's styles (LOCK-01): a paint of the same lock, one surface per output
+    const s2 = await ev(() => ({ form: decklab.prefs.screen2, side: decklab.prefs.screen2Side, on: !!decklab.scene().outputs.side }));
+    await ev(() => decklab.setScreen2('landscape', 'right'));
+    await page.waitForTimeout(400);
+    await ev(() => document.querySelector('[data-entity="mod.main.session"]').click());
+    await page.waitForTimeout(300);
+    await ev(() => document.querySelector('[data-entity="env.main.lock"]').click());
+    await page.waitForTimeout(200);
+    check('two outputs: two lock surfaces, the same identity on each', await ev(() => {
+      const ns = [...document.querySelectorAll('.out .lock:not([hidden])')];
+      return ns.length === 2 && new Set(ns.map(n => n.querySelector('.big')?.textContent)).size === 1;
+    }));
+    await ev(() => decklab.setPref('lockStyle', 'panel'));
+    check('Panneau: the same lock, its identity on a plaque', await ev(() => [...document.querySelectorAll('.out .lock:not([hidden])')].every(n => n.classList.contains('lock--panel'))));
+    await ev(() => decklab.setPref('lockStyle', 'filter'));
+    check('Filtre: the same lock, the background filtered', await ev(() => [...document.querySelectorAll('.out .lock:not([hidden])')].every(n => n.classList.contains('lock--filter'))));
+    await ev(() => decklab.setPref('lockStyle', 'veil'));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(200);
+    check('unlocked, every surface goes', await ev(() => [...document.querySelectorAll('.out .lock')].every(n => n.hidden)));
+    // put the second screen back exactly as it was (a preset may have left it on)
+    await ev(b => { if (b.on) decklab.setScreen2(b.form, b.side); else { decklab.prefs.screen2 = b.form; decklab.prefs.screen2Side = b.side; } }, s2);
+    await page.waitForTimeout(400);
     await ev(() => document.querySelector('[data-entity="mod.main.session"]').click());
     await page.waitForTimeout(300);
     await ev(() => decklab.setPref('toastMs', 900));

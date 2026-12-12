@@ -200,6 +200,11 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('La bulle de dictée', seg('dictBubble', prefs.dictBubble, [['companion', 'Suit le pointeur'], ['card', 'Sur la carte du micro'], ['corner', 'Dans un coin']]))
       + `<p class="note">Sur la carte, elle sort du Deck ; ancrée, elle reste sur l’écran où la dictée a commencé. Elle ne prend jamais un clic.</p>`
       + row('Distance au pointeur', rng('dictGap', prefs.dictGap, 8, 48, 4, ' px', 'pref', prefs.dictBubble !== 'companion'));
+  } else if (page === 'lock') {
+    // LOCK-01: the style is a paint of the same lock (gnos-lock keeps the authority)
+    body = `<p class="note">Le style du verrou : un seul pour tous les outputs, la même identité partout.</p>`
+      + row('Style du verrou', seg('lockStyle', prefs.lockStyle, [['veil', 'Voile'], ['panel', 'Panneau'], ['filter', 'Filtre']]), 'Voile : la matière pleine. Panneau : l’identité sur une plaque. Filtre : ce qui était derrière, flouté (le labo le floute en direct ; le shell capture au verrouillage, avec repli Voile).')
+      + building(page);
   } else if (page === 'apps') {
     const hidden = prefs.hiddenApps || [];
     body = `<h3 class="grp">AppStack</h3>`

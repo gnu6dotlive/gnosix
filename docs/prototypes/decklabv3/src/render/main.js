@@ -89,7 +89,7 @@ const saveWm = () => { try { localStorage.setItem(WM_KEY, JSON.stringify({ cfg: 
 const holder = document.getElementById('holder');
 // the session: lock is real, the other four are simulated (as v2)
 let locked = false;
-const lockEl = document.getElementById('lock'), noticeEl = document.getElementById('notice');
+const noticeEl = document.getElementById('notice');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = defaultContracts();
 // the lab's settings (the Réglages edit them)
@@ -111,6 +111,8 @@ const prefs = {
   shapeFillet: SHAPE.fillet, shapeRound: SHAPE.round, shapeMargin: SHAPE.margin, shapeHole: SHAPE.holeRadius,
   // the v2's « Masqué jusqu'au bord »: the Deck rises when the pointer reaches its edge
   deckHides: false,
+  // the lock's style (LOCK-01): the same lock, three paints (veil, panel, filter)
+  lockStyle: 'veil',
   // the modules' form (Q-33, the v2's four): tokens by default; a token's size
   // (v2 0.66 of the card's smaller side) and « selon la place »'s threshold
   moduleForm: 'tokens', tokScale: 0.66, ctxShare: 0.55, tokStack: true,
@@ -332,6 +334,7 @@ function setPref(k, val) {
   if (k === 'dictPublisher' && !val) dictSet('idle');
   if (k === 'labMod') { setLatch(false); paintSuper(); }
   if (k === 'dnd' || k === 'toasts' || k === 'notifRules' || k === 'critThroughDnd') toastsFollow();
+  if (k === 'lockStyle' && locked) paintLock();
   savePrefs();
 }
 // a toast that may no longer show leaves (a critical may stay through « Ne pas déranger »)
@@ -374,6 +377,7 @@ function setOutput(id, on) {
     keepRail(id);
     placeModules(id);
     const v = makeView(id); views.push(v); wireView(v);
+    if (locked) paintLock();   // a lock is already on: the new output gets its surface too
   } else {
     dropToast(id);
     // the view goes first: no frame may draw an output that is gone
@@ -457,16 +461,32 @@ function focusEntity(id) {
   if (n) { n.closest('[inert]')?.removeAttribute('inert'); n.tabIndex = 0; n.focus(); }
 }
 function apply(intents) { for (const i of intents) store.dispatch(i); afterTopology(); }
+// the lock (LOCK-01): one surface per output, the same identity everywhere
+// (the daemon cannot know which output holds the keyboard); the style changes
+// only what the surface paints, never the lock's authority
+function paintLock() {
+  const d = new Date(), loc = getLang() === 'en' ? 'en-GB' : 'fr-FR';
+  const time = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+  const date = d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' });
+  for (const v of views) {
+    const n = v.lock, isKb = v.id === kbOut;
+    n.hidden = !locked;
+    n.className = `lock lock--${prefs.lockStyle}`;
+    if (!locked) { n.innerHTML = ''; n.removeAttribute('aria-label'); n.removeAttribute('aria-hidden'); continue; }
+    n.setAttribute('aria-label', tr('Session verrouillée'));
+    // the duplicate surfaces are the same picture, not a second dialog
+    n.setAttribute('aria-hidden', isKb ? 'false' : 'true');
+    n.innerHTML = `<div class="lk"><div class="big">${time}</div><div>${date}</div>${isKb ? `<button type="button" id="unlock">${tr('Déverrouiller')}</button>` : ''}</div>`;
+    n.querySelector('#unlock')?.addEventListener('click', () => setLocked(false));
+  }
+}
 function setLocked(on) {
   locked = on;
-  holder.toggleAttribute('inert', on);
-  lockEl.hidden = !on;
-  if (!on) { lockEl.innerHTML = ''; focusEntity(moduleEntity(store.scene, kbOut, 'session')?.id); return; }
-  const d = new Date(), loc = getLang() === 'en' ? 'en-GB' : 'fr-FR';
-  lockEl.setAttribute('aria-label', tr('Session verrouillée'));
-  lockEl.innerHTML = tr(`<div class="lk"><div class="big">${d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })}</div><div>${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })}</div><button type="button" id="unlock">Déverrouiller</button></div>`);
-  lockEl.querySelector('#unlock').onclick = () => setLocked(false);
-  lockEl.querySelector('#unlock').focus();
+  // the desk under the lock is inert; the lock itself lives in the output, so it stays live
+  for (const v of views) { v.locked = on; for (const n of v.root.children) if (!n.classList.contains('lock')) n.inert = on; }
+  paintLock();
+  if (!on) { focusEntity(moduleEntity(store.scene, kbOut, 'session')?.id); return; }
+  views.find(v => v.id === kbOut)?.lock.querySelector('#unlock')?.focus();
 }
 // ---- notifications: one list (notify.js), the centre in the Bar's envelope,
 // a toast out of the rail of the output the keyboard is on ----
