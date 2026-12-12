@@ -37,14 +37,12 @@ const PAGE = {
 // what a page still waits for: every entry is shown by its page, and a page
 // under construction has one (tests/settings.test.js, 8t, DL-009)
 export const WAITS = {
-  appearance: 'la matière ivoire (un thème clair entier, avec ses contrastes).',
   wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
   power: 'la batterie, les profils d’énergie et « rester éveillé ».',
   updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
-  deck: 'la forme des modules et l’étalement de la cache au survol.',
   surfaces: 'la politique du centre de notifications et des toasts.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
@@ -77,11 +75,10 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
     // the v2's material (v2:src/ui/04-panels.js:340): its tint, how much of
     // the wallpaper shows through, the blur, the light on its edge
     body = `<h3 class="grp">La matière</h3>`
-      + row('Teinte', seg('matTint', prefs.matTint, [['graphite', 'Graphite'], ['slate', 'Ardoise produit']]))
+      + row('Teinte', seg('matTint', prefs.matTint, [['graphite', 'Graphite'], ['slate', 'Ardoise produit'], ['ivory', 'Ivoire']]), 'Ivoire : le thème clair, sur tout le labo.')
       + row('Opacité', rng('matOpacity', prefs.matOpacity, 0.3, 1, 0.02, ''), 'Ce que le fond laisse voir à travers la matière.')
       + row('Flou du fond', rng('matBlur', prefs.matBlur, 0, 48, 1, ' px'))
-      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.')
-      + building(page);
+      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.');
   } else if (page === 'bar') {
     body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))
       + row('Épaisseur de la Bar', rng('barThick', prefs.barThick, 40, 72, 1, ' px'))
@@ -89,11 +86,13 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Réserver sa place', sw('barRevealReserves', prefs.barRevealReserves, 'pref', prefs.barReveal !== 'hover'), 'Au survol seulement : les fenêtres lui laissent sa bande.')
       + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
       + `<h3 class="grp">Panneaux</h3>`
+      + row('Panneaux des modules', seg('barPanels', prefs.barPanels, [['envelope', 'Une enveloppe'], ['perModule', 'Un par module']]), 'Une enveloppe glisse d’un module à l’autre et change de contenu ; un panneau par module sort à neuf.')
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'))
       + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
       + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap))
-      + row('Glissement du panneau', rng('envGlideMs', prefs.envGlideMs, 0, 300, 10, ' ms'), 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.');
+      + row('Glissement du panneau', rng('envGlideMs', prefs.envGlideMs, 0, 300, 10, ' ms', 'pref', prefs.barPanels === 'perModule'), 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.')
+      + row('Animation du cube', seg('logoAnim', prefs.logoAnim, [['lid', 'Couvercle'], ['spin', 'Rotation'], ['none', 'Aucune']]), 'Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.');
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
     const fan = prefs.composition === 'fan';
@@ -107,6 +106,13 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
       + row('Taille des cartes', rng('cardSize', prefs.cardSize, 36, 72, 1, ' px'))
       + row('Grossissement au survol', rng('magnify', prefs.magnify, 1, 2.2, 0.05, ''))
+      + row('Nom au survol', sw('cardTab', prefs.cardTab), 'Une languette de la matière, au-dessus de la carte survolée, porte son nom.')
+      + row('Hauteur du nom', rng('tabH', prefs.tabH, 18, 40, 1, ' px', 'pref', !prefs.cardTab))
+      + `<h3 class="grp">Modules</h3>`
+      + row('Forme des modules', seg('moduleForm', prefs.moduleForm, [['tokens', 'Jetons'], ['cards', 'Cartes'], ['menu', 'Bouton + menu'], ['context', 'Selon la place']]), 'Des jetons ronds, des cartes, un seul jeton qui les liste ; « selon la place » choisit jetons ou menu.')
+      + row('Taille des jetons', rng('tokScale', prefs.tokScale, 0.4, 1, 0.02, '×', 'pref', prefs.moduleForm === 'cards'), 'Du petit côté d’une carte ; jamais sous la cible minimale.')
+      + row('Jetons serrés au repos', sw('tokStack', prefs.tokStack, 'pref', prefs.moduleForm === 'cards'), 'Ils se chevauchent et s’écartent quand le pointeur, le clavier ou une surface ouverte les approche.')
+      + row('Seuil du menu', rng('ctxShare', prefs.ctxShare, 0.3, 0.9, 0.05, '', 'pref', prefs.moduleForm !== 'context'), 'La part du Deck que la main et la cache prennent avant que les modules passent dans le menu.')
 
       + `<h3 class="grp">Composition</h3>`
       + row('Composition de la main', seg('composition', prefs.composition, [['row', 'Rangée'], ['fan', 'Éventail']]), 'L’éventail n’incline que la main ; les cartes-modules et la cache restent droites.')
@@ -119,11 +125,11 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + `<h3 class="grp">Groupes</h3>`
       + row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
       + `<h3 class="grp">Cache</h3>`
-      + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app']]), 'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.')
+      + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app'], ['sleeve', 'Une pochette'], ['spines', 'Des tranches'], ['row', 'Une rangée']]), 'Un paquet ; une pile par app, plafonnée (le reste dans « + ») ; une pochette, des tranches ou une rangée qui montrent leurs fenêtres. Chaque pile a sa fiche.')
       + row('Piles au plus', rng('stashCap', prefs.stashCap, 2, 8, 1, '', 'pref', prefs.stashForm !== 'perApp'), 'Une pile par app seulement.')
+      + row('S’ouvre au survol', sw('stashSpreadHover', prefs.stashSpreadHover, 'pref', !['sleeve', 'spines', 'row'].includes(prefs.stashForm)), 'Une pochette, des tranches, une rangée : les fenêtres s’écartent quand le pointeur ou le clavier approche.')
       + row('Pastille du nombre', sw('stashBadge', prefs.stashBadge), 'Le nombre de fenêtres d’une pile, sur sa carte.')
-      + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.')
-      + building(page);
+      + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.');
   } else if (page === 'surfaces') {
     // the v2's page (v2:src/ui/04-panels.js:380) over Q-02 A: a press
     // outside closes every surface unless its policy holds it
@@ -133,6 +139,7 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('AppStack', seg('polAppstack', prefs.polAppstack, pols))
       + row('Réglages', seg('polPanel', prefs.polPanel, pols))
       + row('Fiches', seg('polSheet', prefs.polSheet, pols), 'La fiche d’une carte ou d’une pile de la cache.')
+      + row('Nom au survol', seg('polTab', prefs.polTab, [['leave', 'En sortant'], ['persist', 'Reste']], 'pref', !prefs.cardTab), 'Le nom d’une carte survolée : il part quand le pointeur la quitte, ou reste jusqu’à la suivante.')
       + row('Délai d’inactivité', rng('polIdleMs', prefs.polIdleMs, 500, 8000, 250, ' ms', 'pref', !any), 'Pour une surface « Inactive » : le temps sans le pointeur avant qu’elle se ferme.')
       + building(page);
   } else if (page === 'display') {
@@ -174,6 +181,9 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus, 'pref', gated), 'Sinon, seulement en entrant dans un autre élément.')
       + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', gated || !prefs.mouseRefocus))
       + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
+      + `<h3 class="grp">Le clavier</h3>`
+      + row('Les flèches atteignent la Bar et le Deck', sw('shellInGraph', prefs.shellInGraph), 'Super et une flèche, d’une fenêtre au bord : la Bar ou le Deck de ce côté ; une flèche vers l’intérieur y ramène.')
+      + row('Cadre de focus sur le shell', sw('shellRing', prefs.shellRing), 'Sur la Bar et le Deck. Sans lui, l’élément choisi garde sa matière : jamais aucun signe.')
       + `<h3 class="grp">Les cartes</h3>`
       + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
       + row('Appui pour saisir', rng('holdMs', prefs.holdMs, 80, 600, 10, ' ms'), 'Un appui maintenu aussi longtemps soulève la carte.')
@@ -201,12 +211,13 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + building(page);
   } else if (page === 'advanced') {
     body = `<h3 class="grp">La matière</h3>`
-      + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')
-      + row('Arrondi', rng('round', shape.round, 6, 12, 1, ' px', 'shape'), 'Rayon minimal des bosses.')
-      + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'))
+      + row('Congé', rng('shapeFillet', prefs.shapeFillet, 16, 32, 1, ' px'), 'Rayon minimal des creux du contour.')
+      + row('Arrondi', rng('shapeRound', prefs.shapeRound, 6, 12, 1, ' px'), 'Rayon minimal des bosses.')
+      + row('Marge autour des cartes', rng('shapeMargin', prefs.shapeMargin, 4, 10, 1, ' px'))
+      + row('Retrait des cartes du bord', rng('deckPad', prefs.deckPad, 4, 24, 1, ' px'), 'L’écart entre le bord de l’écran et le pied des cartes.')
       + `<h3 class="grp">Le cadre</h3>`
       + row('Épaisseur du cadre', rng('frame', prefs.frame, 4, 24, 1, ' px'), 'La matière autour de l’écran, hors de la Bar.')
-      + row('Arrondi du cadre', rng('holeRadius', shape.holeRadius, 8, 40, 1, ' px', 'shape'), 'Le rayon des coins du trou où vivent les fenêtres.');
+      + row('Arrondi du cadre', rng('shapeHole', prefs.shapeHole, 8, 40, 1, ' px'), 'Le rayon des coins du trou où vivent les fenêtres.');
   } else if (page === 'windows') {
     body = windowsPage(wm, prefs);
   } else if (page === 'controls') {

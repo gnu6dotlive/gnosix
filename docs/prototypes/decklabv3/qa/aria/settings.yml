@@ -50,6 +50,10 @@
     - text: Délai avant de cacher
     - slider "Délai avant de cacher": "450"
     - heading "Panneaux" [level=3]
+    - text: Panneaux des modules Une enveloppe glisse d’un module à l’autre et change de contenu ; un panneau par module sort à neuf.
+    - radiogroup "Panneaux des modules Une enveloppe glisse d’un module à l’autre et change de contenu ; un panneau par module sort à neuf.":
+      - radio "Une enveloppe" [checked]
+      - radio "Un par module"
     - text: Ouvrir un panneau
     - radiogroup "Ouvrir un panneau":
       - radio "Au survol" [checked]
@@ -62,3 +66,8 @@
     - slider "Distance de collage": "40"
     - text: "Glissement du panneau D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit."
     - 'slider "Glissement du panneau D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit."': "140"
+    - text: Animation du cube Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.
+    - radiogroup "Animation du cube Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.":
+      - radio "Couvercle" [checked]
+      - radio "Rotation"
+      - radio "Aucune"

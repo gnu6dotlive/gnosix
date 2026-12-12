@@ -9,6 +9,7 @@
    radii r-card / r-control / r-surface, text 11 / 12.5 / 14 / 16, one selection style.
    No CSS transitions (decision D5): every movement goes through the motion code. */
 :root{color-scheme:dark}
+:root[data-theme=ivory]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--t-m)/1.45 var(--sans)}
 .app{height:100%;display:grid;grid-template-rows:44px minmax(0,1fr)}
@@ -121,6 +122,20 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 
 .deck .card .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
 .deck .card .pip .ti{width:70%;height:70%}
+/* a module's token (Q-33, the v2's mtoken): round, its icon in the ink, no name */
+.deck .card.token .pip{width:100%;background:none}
+.deck .card.token .pip .ti{width:44%;height:44%}
+/* the Gnosix cube on the Session button (Q-35): hand-drawn, a written exception to Tabler */
+.gx{width:22px;height:22px;overflow:visible}
+/* the name over a hovered card (the v2's tab): on the Deck's matter, no box of its own */
+.surfaces .cardtab{position:absolute;display:grid;place-items:center;white-space:nowrap;font-size:var(--t-s);color:var(--ink);pointer-events:none}
+.surfaces .cardtab[hidden]{display:none}
+.gx :is(.gx-l,.gx-r,.gx-t){stroke:none}
+.gx .gx-l{fill:var(--primary)}
+.gx .gx-r{fill:var(--card-ink)}
+.gx .gx-t{fill:var(--primary-hi)}
+.gx .gx-p{fill:none;stroke:var(--ivory);stroke-width:1.15;stroke-linecap:round;stroke-linejoin:round}
+.deck .card .pip .gx{width:70%;height:70%}
 /* a card in launch mode carries a small + (8q, the v2's mode mark) */
 .deck .card .mode{position:absolute;top:4px;right:4px;width:14px;height:14px;border-radius:var(--r-dot);background:var(--primary);color:var(--surface);display:none;place-items:center}
 .deck .card.launch .mode{display:grid}
@@ -141,15 +156,16 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card.named .idx.br{display:none}
 :is(.deck[data-form=tarot] .card,.held[data-form=tarot]) .pip{margin-bottom:16px}
 .deck[data-form=tarot] .card .nm{bottom:5px;font:600 8px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;border-top:1px solid currentColor;padding-top:3px;transform-origin:50% 100%}
-:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])){background:var(--surface-2);border-color:var(--edge)}
-:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])) :is(.nm,.idx){color:var(--ink)}
+:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])){background:var(--tile);border-color:var(--tile-edge)}
+:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])) :is(.nm,.idx){color:var(--tile-ink)}
 :is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])) .idx.red{color:var(--suit-red-dark)}
-:is(.deck[data-form=tile] .card,.held[data-form=tile]){background:var(--surface-2);border-color:var(--edge-soft)}
+:is(.deck[data-form=tile] .card,.held[data-form=tile]){background:var(--tile);border-color:var(--tile-edge)}
 :is(.deck[data-form=tile] .card,.held[data-form=tile]) .pip{width:64%;background:transparent;color:var(--app)}
 .deck[data-form=tile] .card .nm{display:none !important}
+:is(.deck[data-face=dark],.deck[data-form=tile]) .card.token .pip{width:100%;background:none;color:var(--tile-ink)}
 .held .mode{display:none}
-.deck[data-face=dark]:not([data-form=tile]) .stash,.deck[data-form=tile] .stash{background:color-mix(in srgb,var(--surface-2) 85%,var(--surface));border-color:var(--edge-light)}
-.deck[data-face=dark]:not([data-form=tile]) .stash .count,.deck[data-form=tile] .stash .count,.deck[data-face=dark]:not([data-form=tile]) .stash.empty .pip,.deck[data-form=tile] .stash.empty .pip{color:var(--ink)}
+.deck[data-face=dark]:not([data-form=tile]) .stash,.deck[data-form=tile] .stash{background:var(--tile);border-color:var(--tile-edge)}
+.deck[data-face=dark]:not([data-form=tile]) .stash .count,.deck[data-form=tile] .stash .count,.deck[data-face=dark]:not([data-form=tile]) .stash.empty .pip,.deck[data-form=tile] .stash.empty .pip{color:var(--tile-ink)}
 .deck[data-form=tile] .stash .pip{width:64%;background:transparent;color:var(--app)}
 .card.fc.dark{background:var(--surface-2);border-color:var(--edge)}
 .card.fc.f-tile{background:var(--surface-2);border-color:var(--edge-soft)}
@@ -194,6 +210,20 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .envelope .vol>.ti{width:18px;height:18px}
 .envelope .vol .lbl{margin:0 auto 0 4px}
 .envelope .ib{width:32px;justify-content:center;padding:0}
+.envelope .thead{display:flex;align-items:center;gap:8px;margin:0 4px 4px;font:600 var(--t-m) var(--sans)}
+.envelope .thead .ti{width:18px;height:18px;color:var(--app,var(--ink))}
+.envelope .batt{display:flex;align-items:center;gap:10px;margin:2px 0 0;padding:0 10px;min-height:28px;color:var(--ink-2);font:var(--t-s) var(--sans)}
+.envelope .batt .ti{width:18px;height:18px}
+.envelope .media{display:flex;align-items:center;gap:6px;margin:0 0 8px;padding:0 0 0 6px}
+.envelope .media>.ti{width:22px;height:22px;color:var(--app-music)}
+.envelope .media .mt{display:flex;flex-direction:column;margin:0 auto 0 4px;font:var(--t-s) var(--sans)}
+.envelope .media .mt small{color:var(--ink-2)}
+.envelope .eb:disabled{color:var(--ink-2);cursor:default}
+.envelope .osd{display:flex;align-items:center;gap:10px;width:176px;height:28px;padding:0 4px}
+.envelope .osd .ti{width:20px;height:20px}
+.envelope .osd .lv{flex:1;height:6px;border-radius:var(--r-dot);background:var(--well)}
+.envelope .osd .lv i{display:block;height:100%;border-radius:var(--r-dot);background:var(--primary)}
+.envelope .osd output{min-width:44px;text-align:right;font:600 var(--t-s) var(--sans)}
 .envelope .date{margin:0 4px 6px;font:600 var(--t-l) var(--sans);text-transform:capitalize}
 .envelope .cal{display:grid;gap:2px;font:var(--t-s) var(--sans)}
 .envelope .cal [role=row]{display:grid;grid-template-columns:repeat(7,32px);gap:2px}
@@ -215,6 +245,14 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .stash .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
 .deck .stash.empty .pip{color:var(--card-ink)}
 .deck .stash .pip .ti{width:70%;height:70%}
+/* a fanned cache (the v2's sleeve, spines, row): its windows, each a small card; the pile stays one target */
+.deck .stash.fanned{background:none;border-color:transparent;box-shadow:none}
+.deck .stash.fanned>.pip{display:none}
+.deck .stash .fan{position:absolute;inset:0;pointer-events:none}
+.deck .stash .fan .fc{position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;border:1px solid var(--edge-warm);border-radius:var(--r-card);background:color-mix(in srgb,var(--ivory) var(--face,100%),var(--app));box-shadow:var(--shadow-card);display:grid;place-items:center;overflow:hidden}
+.deck .stash .fan .fc .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
+.deck .stash .fan .fc .pip .ti{width:70%;height:70%}
+.deck .stash .fan[data-spines=true] .fc .pip{display:none}
 .deck .stash .count{position:absolute;bottom:4px;right:6px;font:600 var(--t-xs) var(--sans);color:var(--card-ink)}
 
 .sheet{position:absolute;pointer-events:auto;column-gap:12px}
@@ -454,8 +492,14 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .rng input::-moz-range-thumb{width:12px;height:16px;border:0;border-radius:var(--r-badge);background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
 .panel .setpage[data-voice=instrument] .rng input::-webkit-slider-runnable-track,.panel .setpage[data-voice=instrument] .rng input::-moz-range-track{background:repeating-linear-gradient(90deg,var(--edge-light) 0 1px,transparent 1px 10px),var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
 .panel [aria-disabled=true],.panel input:disabled{opacity:.48;filter:saturate(.45)}
-#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asact button:focus-visible,.appstack .asprop button:focus-visible,.appstack .asrail button:focus-visible,.appstack .astile:focus-visible,.appstack .sx:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible,.panel .tf:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
+#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.bar .module.kfocus,.deck .card.kfocus,.deck .stash.kfocus,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asact button:focus-visible,.appstack .asprop button:focus-visible,.appstack .asrail button:focus-visible,.appstack .astile:focus-visible,.appstack .sx:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible,.panel .tf:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible{outline:none}
+/* « Cadre de focus sur le shell » off (Q-35): no frame on the Bar and the Deck,
+   the chosen element keeps its matter (warmed, a card lifted): never no sign */
+:root[data-shell-ring=off] :is(.bar .module,.deck .card,.deck .stash):is(:focus-visible,.kfocus){background-image:linear-gradient(var(--shell-sel),var(--shell-sel))}
+:root[data-shell-ring=off] :is(.deck .card,.deck .stash):is(:focus-visible,.kfocus){box-shadow:var(--shadow-held)}
+:root[data-shell-ring=off] .bar .module:is(:focus-visible,.kfocus){box-shadow:none;color:var(--primary)}
+:root{--shell-sel:color-mix(in srgb,var(--primary) 18%,transparent)}
 .panel .seg [role=radio]:focus-visible{box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible::-webkit-slider-thumb,.panel .rng input:focus-visible::-moz-range-thumb{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep),0 0 0 2px var(--primary)}
 .panel .nv:hover,.panel .sx:hover{background:transparent}
@@ -473,7 +517,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
   <div id="notice" role="status" aria-live="polite"></div>
 </div>
 <script>
-globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-back-up":"M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","check":"M5 12l5 5l10 -10","chevron-down":"M6 9l6 6l6 -6","chevron-right":"M9 6l6 6l-6 6","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","command":"M7 9a2 2 0 1 1 2 -2v10a2 2 0 1 1 -2 -2h10a2 2 0 1 1 -2 2v-10a2 2 0 1 1 2 2h-10","copy":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1","copy-plus":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1 M11 14h6 M14 11v6","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","edit":"M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1 M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415 M16 5l3 3","file":"M14 3v4a1 1 0 0 0 1 1h4 M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2","flask":"M9 3l6 0 M10 9l4 0 M10 3v6l-4 11a.7 .7 0 0 0 .5 1h11a.7 .7 0 0 0 .5 -1l-4 -11v-6","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","joker":"M5 17.5a1.5 1.5 0 0 1 1.5 -1.5h11a1.5 1.5 0 0 1 1.5 1.5a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5 M12 16q -2.5 -8 -6 -8q -2.5 0 -3 2c2.953 .31 3.308 3.33 4 6 M12 16q 2.5 -8 6 -8q 2.5 0 3 2c-2.953 .31 -3.308 3.33 -4 6 M9 9.5q 2 -3.5 3 -3.5t 3 3.5","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","player-play":"M7 4v16l13 -8l-13 -8","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","restore":"M3.06 13a9 9 0 1 0 .49 -4.087 M3 4.001v5h5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","sparkles":"M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6","sun":"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7","target":"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","terminal":"M5 7l5 5l-5 5 M12 19l7 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
+globalThis.__ICONS = {"adjustments":"M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M6 4v4 M6 12v8 M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M12 4v10 M12 18v2 M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M18 4v1 M18 9v11","adjustments-horizontal":"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0","alert-triangle":"M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0 M12 16h.01","app-window":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M6 8h.01 M9 8h.01","apps":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 7l6 0 M17 4l0 6","archive":"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2 M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10 M10 12l4 0","arrow-back-up":"M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1","arrow-down-to-arc":"M12 3v12 M16 11l-4 4l-4 -4 M3 12a9 9 0 0 0 18 0","battery-3":"M6 7h11a2 2 0 0 1 2 2v.5a.5 .5 0 0 0 .5 .5a.5 .5 0 0 1 .5 .5v3a.5 .5 0 0 1 -.5 .5a.5 .5 0 0 0 -.5 .5v.5a2 2 0 0 1 -2 2h-11a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2 M7 10l0 4 M10 10l0 4 M13 10l0 4","bell":"M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6 M9 17v1a3 3 0 0 0 6 0v-1","bell-off":"M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707 M9 17v1a3 3 0 0 0 6 0v-1 M3 3l18 18","bluetooth":"M7 8l10 8l-5 4l0 -16l5 4l-10 8","calculator":"M4 5a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -14 M8 8a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v1a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -1 M8 14l0 .01 M12 14l0 .01 M16 14l0 .01 M8 17l0 .01 M12 17l0 .01 M16 17l0 .01","calendar":"M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12 M16 3v4 M8 3v4 M4 11h16 M11 15h1 M12 15v3","cards":"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001 M15 4h1a1 1 0 0 1 1 1v3.5 M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374","category":"M4 4h6v6h-6l0 -6 M14 4h6v6h-6l0 -6 M4 14h6v6h-6l0 -6 M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0","check":"M5 12l5 5l10 -10","chevron-down":"M6 9l6 6l6 -6","chevron-right":"M9 6l6 6l-6 6","clock":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3","code":"M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16","command":"M7 9a2 2 0 1 1 2 -2v10a2 2 0 1 1 -2 -2h10a2 2 0 1 1 -2 2v-10a2 2 0 1 1 2 2h-10","copy":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1","copy-plus":"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666 M4.012 16.737a2 2 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1 M11 14h6 M14 11v6","cube":"M21 16.008v-8.018a1.98 1.98 0 0 0 -1 -1.717l-7 -4.008a2.016 2.016 0 0 0 -2 0l-7 4.008c-.619 .355 -1 1.01 -1 1.718v8.018c0 .709 .381 1.363 1 1.717l7 4.008a2.016 2.016 0 0 0 2 0l7 -4.008c.619 -.355 1 -1.01 1 -1.718 M12 22v-10 M12 12l8.73 -5.04 M3.27 6.96l8.73 5.04","device-desktop":"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10 M7 20h10 M9 16v4 M15 16v4","edit":"M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1 M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415 M16 5l3 3","file":"M14 3v4a1 1 0 0 0 1 1h4 M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2","flask":"M9 3l6 0 M10 9l4 0 M10 3v6l-4 11a.7 .7 0 0 0 .5 1h11a.7 .7 0 0 0 .5 -1l-4 -11v-6","folder":"M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2","info-circle":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 9h.01 M11 12h1v4h1","joker":"M5 17.5a1.5 1.5 0 0 1 1.5 -1.5h11a1.5 1.5 0 0 1 1.5 1.5a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5 M12 16q -2.5 -8 -6 -8q -2.5 0 -3 2c2.953 .31 3.308 3.33 4 6 M12 16q 2.5 -8 6 -8q 2.5 0 3 2c-2.953 .31 -3.308 3.33 -4 6 M9 9.5q 2 -3.5 3 -3.5t 3 3.5","keyboard":"M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01","language":"M9 6.371c0 4.418 -2.239 6.629 -5 6.629 M4 6.371h7 M5 9c0 2.144 2.252 3.908 6 4 M12 20l4 -9l4 9 M19.1 18h-6.2 M6.694 3l.793 .582","layers-subtract":"M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8 M16 16v2a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2h2","layout-grid":"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4","layout-sidebar":"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M9 4l0 16","lock":"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6 M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4","logout":"M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2 M9 12h12l-3 -3 M18 15l3 -3","mail":"M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M3 7l9 6l9 -6","map-pin":"M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0","message-circle":"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1","microphone":"M9 5a3 3 0 0 1 3 -3a3 3 0 0 1 3 3v5a3 3 0 0 1 -3 3a3 3 0 0 1 -3 -3l0 -5 M5 10a7 7 0 0 0 14 0 M8 21l8 0 M12 17l0 4","minus":"M5 12l14 0","moon":"M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008","music":"M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10","note":"M13 20l7 -7 M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7","palette":"M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25 M7.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11.5 7.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","photo":"M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3","pin":"M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4 M9 15l-4.5 4.5 M14.5 4l5.5 5.5","player-pause":"M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12 M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12","player-play":"M7 4v16l13 -8l-13 -8","player-skip-back":"M20 5v14l-12 -7l12 -7 M4 5l0 14","player-skip-forward":"M4 5v14l12 -7l-12 -7 M20 5l0 14","plug":"M9.785 6l8.215 8.215l-2.054 2.054a5.81 5.81 0 1 1 -8.215 -8.215l2.054 -2.054 M4 20l3.5 -3.5 M15 4l-3.5 3.5 M20 9l-3.5 3.5","plus":"M12 5l0 14 M5 12l14 0","pointer":"M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563","power":"M7 6a7.75 7.75 0 1 0 10 0 M12 4l0 8","puzzle":"M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1","refresh":"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4 M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4","restore":"M3.06 13a9 9 0 1 0 .49 -4.087 M3 4.001v5h5 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0","route":"M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0 M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4 M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5","search":"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6","settings":"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0","signature":"M3 17c3.333 -3.333 5 -6 5 -8c0 -3 -1 -3 -2 -3s-2.032 1.085 -2 3c.034 2.048 1.658 4.877 2.5 6c1.5 2 2.5 2.5 3.5 1l2 -3c.333 2.667 1.333 4 3 4c.53 0 2.639 -2 3 -2c.517 0 1.517 .667 3 2","sparkles":"M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6","sun":"M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0 M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7","target":"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0","terminal":"M5 7l5 5l-5 5 M12 19l7 0","terminal-2":"M8 9l3 3l-3 3 M13 15l3 0 M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12","tools":"M3 21h4l13 -13a1.5 1.5 0 0 0 -4 -4l-13 13v4 M14.5 5.5l4 4 M12 8l-5 -5l-4 4l5 5 M7 8l-1.5 1.5 M16 12l5 5l-4 4l-5 -5 M16 17l-1.5 1.5","trash":"M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3","volume":"M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5","volume-3":"M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5 M16 10l4 4m0 -4l-4 4","wifi":"M12 18l.01 0 M9.172 15.172a4 4 0 0 1 5.656 0 M6.343 12.343a8 8 0 0 1 11.314 0 M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0","world":"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M3.6 9h16.8 M3.6 15h16.8 M11.5 3a17 17 0 0 0 0 18 M12.5 3a17 17 0 0 1 0 18","x":"M18 6l-12 12 M6 6l12 12"};
 const __m = {};
 /* ===== scene/kinds.js ===== */
 __m['scene/kinds.js'] = (() => {
@@ -487,11 +531,16 @@ __m['scene/kinds.js'] = (() => {
 const KINDS = Object.freeze({
   bar:      { role: 'toolbar',  region: 'bar',      minTarget: 0,  within: null },
   module:   { role: 'button',   region: 'bar',      minTarget: 32, within: 'bar' },
+  // a running app's icon in the Bar (the v2's tray): its menu shows, mutes, quits
+  trayitem: { role: 'button',   region: 'bar',      minTarget: 32, within: 'bar' },
   deck:     { role: 'toolbar',  region: 'deck',     minTarget: 0,  within: null },
   card:     { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
   deckmodule: { role: 'button', region: 'deck',     minTarget: 32, within: 'deck' },
   stash:    { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
-  sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash'] },
+  // the modules' menu token (Q-33, the v2's « bouton + menu »): it stands for
+  // the Deck's modules, which it lists in a sheet; it is not a module itself
+  modmenu:  { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
+  sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash', 'modmenu'] },
   envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // the panel of the module it follows (no tabs, Q-04 B)
   panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
   appstack: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['deck'] },
@@ -2349,12 +2398,34 @@ const TOKENS = Object.freeze({
   'wp-1': '#8a6a3e', 'wp-2': '#5b4426', 'wp-3': '#b08a55', 'wp-4': '#3d2e1c', 'wp-5': '#2a2016', 'wp-6': '#1b150e', 'wp-dot': 'rgba(0,0,0,.18)',
   // 8v: the red suits (♦ ♥) on an ivory face and on a dark one
   'suit-red': '#b3261e', 'suit-red-dark': '#ffb4ab',
+  // a tile and a dark card face stay dark in both themes (the apps' colours
+  // are their icons, and those need the dark ground)
+  tile: '#252b31', 'tile-ink': '#f7f3ed', 'tile-edge': '#454c54',
   'r-card': '6px', 'r-control': '6px', 'r-surface': '20px', 'r-window': '10px',
   'r-app-icon': '8px', 'r-badge': '4px', 'r-pip': '30%', 'r-dot': '50%',
   't-xs': '11px', 't-s': '12.5px', 't-m': '14px', 't-l': '16px',
   sans: '"Space Grotesk", ui-sans-serif, system-ui, sans-serif',
   mono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
 });
+
+// The v2's ivory tint as a full light theme (Q-34): the same names, light
+// values; it switches the whole lab (no fade). The apps' colours, the cards'
+// ivory face and ink, and the tiles keep theirs.
+const IVORY = Object.freeze({
+  bg: '#e9e4da', surface: '#f4efe6', 'surface-slate': '#e4e7e9', 'surface-2': '#e4ddd0', 'win-bar': '#e9e3d8', win: '#faf7f1',
+  ink: '#1b1a20', 'ink-2': '#57534d', primary: '#a84300', 'primary-hi': '#c25200', 'primary-deep': '#8a3700',
+  tertiary: '#3c6633', info: '#2f4fae', alert: '#b3261e', warn: '#855600',
+  'on-primary': '#ffffff',
+  well: '#ebe5da', 'well-edge': '#c9c1b3', edge: '#b3ab9d', 'edge-soft': '#d3ccbf', 'edge-light': '#958d80',
+  'edge-warm': '#8f887c', 'edge-warm-light': '#6c675f',
+  'line-soft': 'rgba(27,26,32,.08)', 'line-light': 'rgba(27,26,32,.14)',
+  'overlay-lock': 'rgba(233,228,218,.9)', 'shadow-card': '0 3px 10px rgba(60,48,30,.22)',
+  'shadow-held': '0 8px 20px rgba(60,48,30,.3)', 'shadow-key': 'inset 0 -2px 0 rgba(60,48,30,.14)',
+  'alert-well': '#f6dcdb', 'info-well': '#dfe5f6', 'success-well': '#dce8d5',
+  wallpaper: '#d8d0c1',
+  'wp-1': '#e6c596', 'wp-2': '#cfae7c', 'wp-3': '#f1dbb3', 'wp-4': '#c2a67e', 'wp-5': '#dacbb1', 'wp-6': '#ebe3d5', 'wp-dot': 'rgba(60,48,30,.08)',
+});
+const THEMES = Object.freeze({ dark: TOKENS, ivory: Object.freeze({ ...TOKENS, ...IVORY }) });
 
 // Text uses 4.5:1; state and focus marks use 3:1 against their local material.
 const CONTRAST_PAIRS = [
@@ -2367,7 +2438,8 @@ const CONTRAST_PAIRS = [
   ['ink', 'surface-2', 4.5, 'texte d’un contrôle creusé'],
   ['card-ink', 'ivory', 4.5, 'nom sur une carte'],
   ['suit-red', 'ivory', 4.5, 'coin rouge d’une carte'],
-  ['suit-red-dark', 'surface-2', 4.5, 'coin rouge d’une face sombre'],
+  ['suit-red-dark', 'tile', 4.5, 'coin rouge d’une face sombre'],
+  ['tile-ink', 'tile', 4.5, 'nom sur une face sombre'],
   ['on-primary', 'primary', 4.5, 'texte sur la bosse active'],
   ['primary', 'surface', 4.5, 'texte sélectionné sur la matière'],
   ['primary', 'well', 4.5, 'texte sélectionné dans un creux'],
@@ -2381,13 +2453,13 @@ const CONTRAST_PAIRS = [
     .map(app => ['card-ink', `app-${app}`, 3, `icône ${app}`]),
   // a tile (8v): the app's colour is the icon, on the dark square
   ...['files', 'terminal', 'code', 'browser', 'music', 'chat', 'settings', 'photos', 'notes', 'mail', 'calc', 'appstack', 'joker']
-    .map(app => [`app-${app}`, 'surface-2', 3, `icône ${app} sur une tuile`]),
+    .map(app => [`app-${app}`, 'tile', 3, `icône ${app} sur une tuile`]),
 ];
 
-function applyTokens(root) {
-  for (const [k, v] of Object.entries(TOKENS)) root.style.setProperty('--' + k, v);
+function applyTokens(root, theme = 'dark') {
+  for (const [k, v] of Object.entries(THEMES[theme] || TOKENS)) root.style.setProperty('--' + k, v);
 }
-return { TOKENS, CONTRAST_PAIRS, applyTokens };
+return { TOKENS, IVORY, THEMES, CONTRAST_PAIRS, applyTokens };
 })();
 
 /* ===== render/i18n.js ===== */
@@ -2430,7 +2502,8 @@ const EN = {
   'Ouvrir': 'Open', 'Nouvelle fenêtre': 'New window', 'Épingler au Deck': 'Pin to the Deck',
   'Un clic rejoint l’instance': 'A click joins the instance', 'Un clic lance une instance': 'A click launches an instance',
   'Forme de la cache': 'Stash form', 'Un paquet': 'One pack', 'Une pile par app': 'One pile per app', 'Piles au plus': 'Piles at most',
-  'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.': 'One pack, or one pile per app, capped: the rest in the last one, “+”. Each pile has its own sheet.',
+  'Un paquet ; une pile par app, plafonnée (le reste dans « + ») ; une pochette, des tranches ou une rangée qui montrent leurs fenêtres. Chaque pile a sa fiche.': 'One pack; one pile per app, capped (the rest in “+”); a sleeve, spines or a row that show their windows. Each pile has its own sheet.',
+  'Une pochette': 'A sleeve', 'Des tranches': 'Spines', 'Une rangée': 'A row', 'S’ouvre au survol': 'Opens on hover', 'Une pochette, des tranches, une rangée : les fenêtres s’écartent quand le pointeur ou le clavier approche.': 'A sleeve, spines, a row: the windows move apart when the pointer or the keyboard comes near.',
   'Une pile par app seulement.': 'One pile per app only.',
   'Autres': 'Others',
   'Jouer le joker': 'Play the joker', 'Modifier la macro…': 'Edit the macro…', 'Pas dans le labo : ': 'Not in the lab: ', ' étapes': ' steps',
@@ -2461,15 +2534,31 @@ const EN = {
   'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides and its content passes along; 0: a cut. Instant under reduced motion.',
   'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
   // the port campaign (2026-12-11): Apparence, the Bar's thickness, the Deck's place
-  'La matière': 'The material', 'Teinte': 'Tint', 'Graphite': 'Graphite', 'Ardoise produit': 'Product slate', 'Opacité': 'Opacity',
+  'La matière': 'The material', 'Teinte': 'Tint', 'Graphite': 'Graphite', 'Ardoise produit': 'Product slate', 'Ivoire : le thème clair, sur tout le labo.': 'Ivory: the light theme, over the whole lab.', 'Opacité': 'Opacity',
   'Ce que le fond laisse voir à travers la matière.': 'How much of the wallpaper shows through the material.',
   'Flou du fond': 'Wallpaper blur', 'Lumière du bord': 'Edge light', 'Le trait clair qui suit le contour de la matière.': 'The light line along the material’s outline.',
-  'la matière ivoire (un thème clair entier, avec ses contrastes).': 'the ivory material (a whole light theme, with its contrasts).',
   'Épaisseur de la Bar': 'Bar thickness', 'Place': 'Place', 'Bord du Deck': 'Deck edge', 'Auto': 'Auto', 'Haut': 'Top', 'Gauche': 'Left', 'Droite': 'Right',
   'Ici : en bas.': 'Here: at the bottom.', 'Ici : en haut.': 'Here: at the top.', 'Ici : à gauche.': 'Here: on the left.', 'Ici : à droite.': 'Here: on the right.',
   ' Le bord de la Bar reste le sien : le Deck prend alors le bord opposé.': ' The Bar keeps its own edge: the Deck then takes the opposite one.',
   'Les fenêtres lui laissent sa bande, au lieu de passer dessous.': 'Windows leave it its band instead of passing under it.',
-  'la forme des modules et l’étalement de la cache au survol.': 'the module form and the stash spreading on hover.',
+  'Forme des modules': 'Module form', 'Jetons': 'Tokens', 'Bouton + menu': 'Button + menu', 'Selon la place': 'By room',
+  'Des jetons ronds, des cartes, un seul jeton qui les liste ; « selon la place » choisit jetons ou menu.': 'Round tokens, cards, or one token that lists them; “by room” picks tokens or the menu.',
+  'Taille des jetons': 'Token size', 'Du petit côté d’une carte ; jamais sous la cible minimale.': 'Of a card’s shorter side; never under the minimum target.',
+  'Seuil du menu': 'Menu threshold', 'La part du Deck que la main et la cache prennent avant que les modules passent dans le menu.': 'The share of the Deck the hand and the stash take before the modules move into the menu.',
+  'Modules': 'Modules',
+  'Jetons serrés au repos': 'Tokens stacked at rest', 'Ils se chevauchent et s’écartent quand le pointeur, le clavier ou une surface ouverte les approche.': 'They overlap and spread when the pointer, the keyboard or an open surface comes near.',
+  'Nom au survol': 'Name on hover', 'Une languette de la matière, au-dessus de la carte survolée, porte son nom.': 'A tab of the matter, over the hovered card, carries its name.', 'Hauteur du nom': 'Name height',
+  'Lecture': 'Play', 'Rendre muet': 'Mute', 'Quitter (': 'Quit (',
+  'Luminosité': 'Brightness', 'Baisser la luminosité': 'Lower the brightness', 'Monter la luminosité': 'Raise the brightness', 'Sur secteur': 'Plugged in', 'Batterie': 'Battery',
+  'En lecture': 'Playing', 'En pause': 'Paused', 'Fermée': 'Closed', 'Précédent': 'Previous', 'Suivant': 'Next', 'Titre suivant': 'Next track', 'Titre précédent': 'Previous track',
+  'Panneaux des modules': 'Module panels', 'Une enveloppe': 'One envelope', 'Un par module': 'One per module', 'Une enveloppe glisse d’un module à l’autre et change de contenu ; un panneau par module sort à neuf.': 'One envelope glides from one module to the next and changes its content; one panel per module comes out afresh.',
+  'Retrait des cartes du bord': 'Cards’ inset from the edge', 'L’écart entre le bord de l’écran et le pied des cartes.': 'The gap between the screen’s edge and the foot of the cards.',
+  'Le nom d’une carte survolée : il part quand le pointeur la quitte, ou reste jusqu’à la suivante.': 'A hovered card’s name: it goes when the pointer leaves the card, or stays until the next one.',
+  'Le clavier': 'The keyboard', 'Les flèches atteignent la Bar et le Deck': 'Arrows reach the Bar and the Deck',
+  'Super et une flèche, d’une fenêtre au bord : la Bar ou le Deck de ce côté ; une flèche vers l’intérieur y ramène.': 'Super and an arrow, from a window at the edge: the Bar or the Deck on that side; an arrow inwards brings you back.',
+  'Cadre de focus sur le shell': 'Focus frame on the shell', 'Sur la Bar et le Deck. Sans lui, l’élément choisi garde sa matière : jamais aucun signe.': 'On the Bar and the Deck. Without it, the chosen element keeps its matter: never no sign at all.',
+  'Animation du cube': 'Cube animation', 'Couvercle': 'Lid', 'Rotation': 'Spin',
+  'Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.': 'When the session opens, the Session button’s cube lifts its lid or turns a sixth of a turn.',
   'Masqué jusqu’au bord': 'Hidden until the edge', 'Le Deck se retire dans le cadre ; le pointeur au bord le fait monter.': 'The Deck withdraws into the frame; the pointer at the edge brings it up.',
   'La vague': 'The wave', 'Portée de la vague': 'Wave reach', ' cartes': ' cards', 'Combien de cartes autour du pointeur grossissent avec lui.': 'How many cards around the pointer grow with it.',
   'Tempo': 'Tempo', 'La vitesse de la vague et de la sortie de la Bar.': 'The speed of the wave and of the Bar’s reveal.',
@@ -2810,11 +2899,19 @@ const isJoker = key => typeof key === 'string' && key.startsWith('joker:');
 const MACRO_ICONS = { target: () => icon('target'), sun: () => icon('sun'), sparkles: () => icon('sparkles'), joker: () => icon('joker') };
 const macroIcon = name => (MACRO_ICONS[name] || MACRO_ICONS.joker)();
 // the Bar's modules: the Gnosix cube on the Session button
-const MODULE_ICONS = { dictation: () => icon('microphone'), session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
+// The Gnosix cube (the v2's, v2:src/ui/05-bar.js:9), hand-drawn: a written
+// exception to the Tabler rule (Q-35). Orange top and left faces, a dark right
+// face carrying the >_ prompt; its lid lifts (or it turns) as the session opens.
+const GNOSIX_CUBE = () => `<svg class="gx" viewBox="0 0 24 24" aria-hidden="true"><g data-cube><path class="gx-l" d="M3.5 7.2 L12 12 L12 21.5 L3.5 16.8Z"/><path class="gx-r" d="M12 12 L20.5 7.2 L20.5 16.8 L12 21.5Z"/><path class="gx-p" d="M13.7 14.37 L15.23 14.93 L13.7 17.2 M16.08 16.16 L18.37 14.86"/><path class="gx-t" data-lid d="M12 2.5 L20.5 7.2 L12 12 L3.5 7.2Z"/></g></svg>`;
+const MODULE_ICONS = { dictation: () => icon('microphone'), session: GNOSIX_CUBE, workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
 // a module's face as a Deck card (8j: any module may sit in the Deck)
-const MODULE_FACES = { dictation: () => icon('microphone'), session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
+const MODULE_FACES = { dictation: () => icon('microphone'), session: GNOSIX_CUBE, workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
 const appColor = app => isJoker(app) ? TOKENS['app-joker'] : (APPS.find(a => a[0] === app) || [, , TOKENS['ink-2']])[2];
 const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
+
+// the apps that keep an icon in the Bar while they run (the v2's tray:
+// Discord and Spotify there, the lab's chat and music here)
+const TRAY_APPS = ['music', 'chat'];
 
 const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système'], ['notifs', 'Notifications']];
 
@@ -2875,7 +2972,7 @@ function addOutput(store, out, spec = {}) {
   seedOutput(dispatcher(store), out, mine.map(e => e.app), Object.fromEntries(mine.map(e => [e.app, e.label])), spec);
   return true;
 }
-return { APPS, CATEGORIES, APP_META, catalogApps, appIcon, isJoker, MACRO_ICONS, macroIcon, MODULE_ICONS, MODULE_FACES, appColor, appName, OUTPUT_SPECS, seed, addOutput };
+return { APPS, CATEGORIES, APP_META, catalogApps, appIcon, isJoker, MACRO_ICONS, macroIcon, GNOSIX_CUBE, MODULE_ICONS, MODULE_FACES, appColor, appName, TRAY_APPS, OUTPUT_SPECS, seed, addOutput };
 })();
 
 /* ===== render/dictation.js ===== */
@@ -3458,8 +3555,8 @@ const PRESETS = [
 const HEX_PREFS = ['borderA', 'borderB', 'borderInactive'];
 const POLICIES = ['outside', 'leave', 'idle', 'persist'];
 // the values a setting may take (8v, V8): a stored value outside them is dropped
-const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES };
-const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24], envGlideMs: [0, 300] };
+const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate', 'ivory'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES, moduleForm: ['tokens', 'cards', 'menu', 'context'], logoAnim: ['lid', 'spin', 'none'], stashForm: ['pile', 'perApp', 'sleeve', 'spines', 'row'], barPanels: ['envelope', 'perModule'], polTab: ['leave', 'persist'] };
+const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24], envGlideMs: [0, 300], tokScale: [0.4, 1], ctxShare: [0.3, 0.9], tabH: [18, 40], deckPad: [4, 24], shapeFillet: [16, 32], shapeRound: [6, 12], shapeMargin: [4, 10], shapeHole: [8, 40] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -4005,7 +4102,8 @@ function regions(scene, output, opts = {}) {
   const list = {
     surface: top ? (items[top.id] || []) : [],
     bar: bar ? sorted(ents.filter(e => e.within === bar.id)).map(e => e.id) : [],
-    deck: deck ? sorted(ents.filter(e => e.within === deck.id)).map(e => e.id) : [],
+    // (a module the menu token stands for is reached through its menu, Q-33)
+    deck: deck ? sorted(ents.filter(e => e.within === deck.id && !e.inMenu)).map(e => e.id) : [],
     windows: items.windows || [],
   };
   const axis = {
@@ -4260,7 +4358,20 @@ const btn = (id, label, ic, extra = '') => `<button type="button" class="eb" dat
 function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
   const id = s => `${env.id}.${s}`;
   let body = '';
-  if (env.tab === 'session') {
+  if (env.tab.startsWith('tray:')) {
+    // a running app's menu (the v2's tray): show it, mute it (play or pause the
+    // music), quit it with its windows
+    const app = env.tab.slice(5), n = Object.values(wm.windows).filter(w => w.app === app).length;
+    const playing = !!moduleEntity(scene, output, 'clock')?.state?.playing;
+    body = `<p class="thead">${appIcon(app)}<b>${appName(app)}</b></p>`
+      + btn(id('show'), 'Afficher', icon('app-window'), 'data-action="tray.show"')
+      + (app === 'music' ? btn(id('mute'), playing ? 'Pause' : 'Lecture', playing ? icon('player-pause') : icon('player-play'), 'data-action="tray.mute"') : btn(id('mute'), 'Rendre muet', icon('bell-off'), 'data-action="tray.mute"'))
+      + btn(id('quit'), `Quitter (${n} ${n > 1 ? 'fenêtres' : 'fenêtre'})`, icon('x'), 'data-action="tray.quit"');
+  } else if (env.tab === 'osd') {
+    // the volume's OSD (the v2's): the level, for a moment; nothing to reach
+    const st = moduleEntity(scene, output, 'status')?.state || {}, lv = st.muted ? 0 : st.volume;
+    body = `<div class="osd" role="status">${st.muted ? icon('volume-3') : icon('volume')}<span class="lv" aria-hidden="true"><i style="width:${lv}%"></i></span><output>${st.muted ? 'Muet' : st.volume + ' %'}</output></div>`;
+  } else if (env.tab === 'session') {
     body = [['lock', 'Verrouiller', icon('lock')], ['sleep', 'Veille', icon('moon')], ['logout', 'Fermer la session', icon('logout')], ['reboot', 'Redémarrer', icon('refresh')], ['off', 'Éteindre', icon('power')]]
       .map(([k, label, ic]) => btn(id(k), label, ic, `data-action="session.${k}"`)).join('');
   } else if (env.tab === 'workspaces') {
@@ -4279,14 +4390,23 @@ function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
     for (let k = 1; k <= days; k++) cells.push(`<span role="gridcell"${k === d.getDate() ? ' aria-current="date" class="today"' : ''}>${k}</span>`);
     const rows = [];
     for (let i = 0; i < cells.length; i += 7) rows.push(`<div role="row">${cells.slice(i, i + 7).join('')}</div>`);
-    body = `<p class="date">${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+    // the v2's media row: the music, its title, play and skip (while it runs)
+    const st = moduleEntity(scene, output, 'clock')?.state || {}, music = Object.values(wm.windows).some(w => w.app === 'music'), dis = music ? '' : ' disabled aria-disabled="true"';
+    const mb = (k, label, ic) => `<button type="button" class="eb ib" data-entity="${id('media.' + k)}" data-action="media.${k}" tabindex="-1" aria-label="${label}"${dis}>${ic}</button>`;
+    const media = `<div class="media">${appIcon('music')}<span class="mt"><b>Musique</b><small>${music ? (st.playing ? 'En lecture' : 'En pause') : 'Fermée'}</small></span>${mb('prev', 'Précédent', icon('player-skip-back'))}${mb('play', st.playing ? 'Pause' : 'Lecture', st.playing ? icon('player-pause') : icon('player-play'))}${mb('next', 'Suivant', icon('player-skip-forward'))}</div>`;
+    body = media + `<p class="date">${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       <div class="cal" role="grid" aria-label="${d.toLocaleDateString(loc, { month: 'long', year: 'numeric' })}"><div role="row" class="dow">${dow.map(x => `<span role="columnheader">${x}</span>`).join('')}</div>${rows.join('')}</div>`;
   } else if (env.tab === 'status') {
     const st = moduleEntity(scene, output, 'status')?.state || {};
     const sw = (k, label, on, ic) => `<button type="button" class="eb sw" role="switch" aria-checked="${!!on}" data-entity="${id(k)}" data-action="status.${k}" tabindex="-1">${ic}<span>${label}</span><i aria-hidden="true"></i></button>`;
     const ib = (k, label, ic) => `<button type="button" class="eb ib" data-entity="${id(k)}" data-action="status.${k}" tabindex="-1" aria-label="${label}">${ic}</button>`;
+    // the v2's quick settings: the radios, « Ne pas déranger » and the sound,
+    // the volume and the brightness, the power
     body = sw('wifi', st.wifi ? `Wi-Fi · ${st.wifi}` : 'Wi-Fi', !!st.wifi, icon('wifi')) + sw('bt', 'Bluetooth', st.bt, icon('bluetooth'))
-      + `<div class="vol">${icon('volume')}<span class="lbl">Volume</span>${ib('voldown', 'Baisser le volume', icon('minus'))}<span class="val" aria-live="polite">${st.volume} %</span>${ib('volup', 'Monter le volume', icon('plus'))}</div>`;
+      + sw('dnd', 'Ne pas déranger', !!prefs.dnd, icon('moon')) + sw('mute', 'Muet', !!st.muted, icon('volume-3'))
+      + `<div class="vol">${icon('volume')}<span class="lbl">Volume</span>${ib('voldown', 'Baisser le volume', icon('minus'))}<span class="val" aria-live="polite">${st.volume} %</span>${ib('volup', 'Monter le volume', icon('plus'))}</div>`
+      + `<div class="vol">${icon('sun')}<span class="lbl">Luminosité</span>${ib('bridown', 'Baisser la luminosité', icon('minus'))}<span class="val" aria-live="polite">${st.brightness ?? 70} %</span>${ib('briup', 'Monter la luminosité', icon('plus'))}</div>`
+      + `<p class="batt">${icon('plug')}<span>${st.power === 'secteur' ? 'Sur secteur' : 'Batterie'}</span></p>`;
   } else {
     // the notification centre (8p, the shell's N15): « Ne pas déranger »,
     // clear all, then the groups by application; a folded group previews its
@@ -4402,22 +4522,42 @@ function cardDims(form = 'playing', size = DECK.ta) {
 // their height runs along the side, their width across it.
 function deckOptions(p = {}, vert = false) {
   const [w, h] = cardDims(p.cardForm, p.cardSize ?? DECK.ta), [ta, na] = vert ? [h, w] : [w, h];
-  return { ...DECK, ta, na, magnify: p.magnify ?? DECK.magnify, reach: p.reach ?? DECK.reach, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
+  return { ...DECK, ta, na, pad: p.deckPad ?? DECK.pad, magnify: p.magnify ?? DECK.magnify, reach: p.reach ?? DECK.reach, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
+}
+
+// ---- the modules' form (Q-33, the v2's `moduleForm`) ----
+// tokens (round, the default), cards (the hand's size), one menu token that
+// lists them, or « selon la place »: tokens while the Deck has room, the menu
+// once the hand and the cache take more than `ctxShare` of its length.
+const MODULE_FORMS = ['tokens', 'cards', 'menu', 'context'];
+const TOKEN_MIN = 32;   // the deckmodule's minimum target (scene/kinds.js)
+function moduleForm(p = {}, crowd = 0, len = Infinity, o = DECK) {
+  const f = p.moduleForm || 'tokens';
+  if (f !== 'context') return f;
+  return crowd * (o.ta + o.gap) > len * (p.ctxShare ?? 0.55) ? 'menu' : 'tokens';
+}
+// a token is round: v2 0.66 of the card's smaller side, never under the
+// minimum target (a v3 guard-rail)
+function tokenSize(p = {}, o = DECK) {
+  return Math.max(TOKEN_MIN, Math.round(Math.min(o.ta, o.na) * (p.tokScale ?? 0.66)));
 }
 
 // Each card's target { s, rot (degrees), lift } for a pointer at pointerU along
 // the side (null: no hover). `fanned` says which cards the fan takes (the
 // hand: the modules and the cache stay straight, v2 `02-deck.js:167`).
+// `o.sizes` gives an item its own size [along, across, round] (a module's
+// token, v2 `itemSize`); the others take the row's.
+const along = (o, i) => o.sizes?.[i]?.[0] ?? o.ta;
 function deckTargets(n, len, pointerU, o = DECK, gaps = null, fanned = null) {
   const gap = i => gaps?.[i] ?? o.gap, pitch = o.ta + o.gap;
-  let total = n * o.ta; for (let i = 0; i < n - 1; i++) total += gap(i);
+  let total = 0; for (let i = 0; i < n; i++) total += along(o, i); for (let i = 0; i < n - 1; i++) total += gap(i);
   const start = (len - total) / 2;
   const fan = Array.from({ length: n }, (_, i) => !!o.fan && (!fanned || !!fanned[i]));
   const order = fan.map((f, i) => f ? i : -1).filter(i => i >= 0), mid = (order.length - 1) / 2;
   let at = start;
   return Array.from({ length: n }, (_, i) => {
-    const u0 = at + o.ta / 2;
-    at += o.ta + gap(i);
+    const u0 = at + along(o, i) / 2;
+    at += along(o, i) + gap(i);
     const d = pointerU == null ? Infinity : Math.abs(pointerU - u0) / pitch;
     const k = Math.max(0, 1 - d / o.reach);
     if (!fan[i]) return { s: 1 + (o.magnify - 1) * k * k, rot: 0, lift: 0 };
@@ -4430,12 +4570,12 @@ function deckTargets(n, len, pointerU, o = DECK, gaps = null, fanned = null) {
 // magnified cards push their neighbours, the row stays centred.
 function deckGeometry(states, len, o = DECK, gaps = null) {
   const gap = i => gaps?.[i] ?? o.gap;
-  const widths = states.map(st => o.ta * st.s);
+  const widths = states.map((st, i) => along(o, i) * st.s);
   let total = widths.reduce((x, y) => x + y, 0); for (let i = 0; i < states.length - 1; i++) total += gap(i);
   let u = (len - total) / 2;
   return states.map((st, i) => {
-    const a = widths[i] / 2, b = o.na * st.s / 2;
-    const card = { u: u + a, v: o.pad + st.lift + b, a, b, r: o.radius * st.s, th: -st.rot * Math.PI / 180 };
+    const z = o.sizes?.[i], a = widths[i] / 2, b = (z?.[1] ?? o.na) * st.s / 2;
+    const card = { u: u + a, v: o.pad + st.lift + b, a, b, r: z?.[2] ? Math.min(a, b) : o.radius * st.s, th: -st.rot * Math.PI / 180 };
     u += widths[i] + gap(i);
     return card;
   });
@@ -4464,7 +4604,56 @@ function groupGaps(kinds, mode, { fillet, margin }, o = DECK) {
   return kinds.slice(0, -1).map((k, i) => groupOf(k) !== groupOf(kinds[i + 1]) ? wide : o.gap);
 }
 
-return { DECK, CARD_FORMS, CARD_SIZE, cardDims, deckOptions, deckTargets, deckGeometry, cardAt, DECK_GROUPS, GROUP_SPACE, groupGaps };
+return { DECK, CARD_FORMS, CARD_SIZE, cardDims, deckOptions, MODULE_FORMS, TOKEN_MIN, moduleForm, tokenSize, deckTargets, deckGeometry, cardAt, DECK_GROUPS, GROUP_SPACE, groupGaps };
+})();
+
+/* ===== scene/stash.js ===== */
+__m['scene/stash.js'] = (() => {
+// The cache's piles, pure (tranche 8q, Q-15).
+//
+// Ported from the v2, not reinvented (`v2:src/ui/02-deck.js` `stashItems`):
+//   pile    one pack, always one card wide (the v3 until 8q)
+//   perApp  one pile per app, in the order of their first fold, capped at
+//           `cap` piles: past the cap, the last pile is « + » and holds the rest
+//   sleeve  one pack, its windows fanned in a sleeve (each shows half of itself)
+//   spines  one pack, its windows stood on their edge: spines that widen back
+//           into cards when the pocket opens
+//   row     one pile per app, uncapped, its instances fanned
+// (Q-15 kept the first two; the port campaign brings the v2's other three,
+// Q-31.) A pile is a card of the Deck; the windows it holds are listed by its
+// own sheet; a fanned pile shows them, and stays one target.
+
+const STASH_FORMS = ['pile', 'perApp', 'sleeve', 'spines', 'row'];
+const FANNED_FORMS = ['sleeve', 'spines', 'row'];
+const STASH_CAP = { min: 2, max: 8, def: 4 };
+
+// items: [{ id, app }] in fold order (the last folded last). Returns the piles
+// [{ key, ids, top, count }] in Deck order; key is 'all', an app, or '+'.
+// An empty cache is one empty pile: the card that says it is empty, and where
+// a window card is dropped.
+function stashPiles(items, form = 'pile', cap = STASH_CAP.def) {
+  if (!items.length || (form !== 'perApp' && form !== 'row')) return [pileOf('all', items)];
+  if (form === 'row') return [...new Set(items.map(o => o.app))].map(a => pileOf(a, items.filter(o => o.app === a)));
+  const c = Math.max(STASH_CAP.min, Math.min(STASH_CAP.max, Math.round(+cap) || STASH_CAP.def));
+  const apps = [...new Set(items.map(o => o.app))];
+  const keep = apps.length > c ? apps.slice(0, Math.max(1, c - 1)) : apps;
+  const piles = keep.map(a => pileOf(a, items.filter(o => o.app === a)));
+  const rest = items.filter(o => !keep.includes(o.app));
+  if (rest.length) piles.push(pileOf('+', rest));
+  return piles;
+}
+function pileOf(key, list) {
+  return { key, ids: list.map(o => o.id), top: list.length ? list[list.length - 1].app : null, count: list.length };
+}
+
+// A pile's entity id on an output: the one pack keeps the cache's id.
+const pileId = (output, key) => key === 'all' ? `stash.${output}` : `stash.${output}.${key === '+' ? 'more' : key}`;
+
+// The pile that holds (or would hold) an app's window.
+function pileFor(piles, app) {
+  return piles.find(p => p.key === app) || piles.find(p => p.key === '+' || p.key === 'all') || piles[0] || null;
+}
+return { STASH_FORMS, FANNED_FORMS, STASH_CAP, stashPiles, pileId, pileFor };
 })();
 
 /* ===== render/ease.js ===== */
@@ -4903,14 +5092,12 @@ const PAGE = {
 // what a page still waits for: every entry is shown by its page, and a page
 // under construction has one (tests/settings.test.js, 8t, DL-009)
 const WAITS = {
-  appearance: 'la matière ivoire (un thème clair entier, avec ses contrastes).',
   wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
   power: 'la batterie, les profils d’énergie et « rester éveillé ».',
   updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
-  deck: 'la forme des modules et l’étalement de la cache au survol.',
   surfaces: 'la politique du centre de notifications et des toasts.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
@@ -4943,11 +5130,10 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
     // the v2's material (v2:src/ui/04-panels.js:340): its tint, how much of
     // the wallpaper shows through, the blur, the light on its edge
     body = `<h3 class="grp">La matière</h3>`
-      + row('Teinte', seg('matTint', prefs.matTint, [['graphite', 'Graphite'], ['slate', 'Ardoise produit']]))
+      + row('Teinte', seg('matTint', prefs.matTint, [['graphite', 'Graphite'], ['slate', 'Ardoise produit'], ['ivory', 'Ivoire']]), 'Ivoire : le thème clair, sur tout le labo.')
       + row('Opacité', rng('matOpacity', prefs.matOpacity, 0.3, 1, 0.02, ''), 'Ce que le fond laisse voir à travers la matière.')
       + row('Flou du fond', rng('matBlur', prefs.matBlur, 0, 48, 1, ' px'))
-      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.')
-      + building(page);
+      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.');
   } else if (page === 'bar') {
     body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))
       + row('Épaisseur de la Bar', rng('barThick', prefs.barThick, 40, 72, 1, ' px'))
@@ -4955,11 +5141,13 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Réserver sa place', sw('barRevealReserves', prefs.barRevealReserves, 'pref', prefs.barReveal !== 'hover'), 'Au survol seulement : les fenêtres lui laissent sa bande.')
       + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
       + `<h3 class="grp">Panneaux</h3>`
+      + row('Panneaux des modules', seg('barPanels', prefs.barPanels, [['envelope', 'Une enveloppe'], ['perModule', 'Un par module']]), 'Une enveloppe glisse d’un module à l’autre et change de contenu ; un panneau par module sort à neuf.')
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'))
       + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
       + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap))
-      + row('Glissement du panneau', rng('envGlideMs', prefs.envGlideMs, 0, 300, 10, ' ms'), 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.');
+      + row('Glissement du panneau', rng('envGlideMs', prefs.envGlideMs, 0, 300, 10, ' ms', 'pref', prefs.barPanels === 'perModule'), 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.')
+      + row('Animation du cube', seg('logoAnim', prefs.logoAnim, [['lid', 'Couvercle'], ['spin', 'Rotation'], ['none', 'Aucune']]), 'Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.');
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
     const fan = prefs.composition === 'fan';
@@ -4973,6 +5161,13 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
       + row('Taille des cartes', rng('cardSize', prefs.cardSize, 36, 72, 1, ' px'))
       + row('Grossissement au survol', rng('magnify', prefs.magnify, 1, 2.2, 0.05, ''))
+      + row('Nom au survol', sw('cardTab', prefs.cardTab), 'Une languette de la matière, au-dessus de la carte survolée, porte son nom.')
+      + row('Hauteur du nom', rng('tabH', prefs.tabH, 18, 40, 1, ' px', 'pref', !prefs.cardTab))
+      + `<h3 class="grp">Modules</h3>`
+      + row('Forme des modules', seg('moduleForm', prefs.moduleForm, [['tokens', 'Jetons'], ['cards', 'Cartes'], ['menu', 'Bouton + menu'], ['context', 'Selon la place']]), 'Des jetons ronds, des cartes, un seul jeton qui les liste ; « selon la place » choisit jetons ou menu.')
+      + row('Taille des jetons', rng('tokScale', prefs.tokScale, 0.4, 1, 0.02, '×', 'pref', prefs.moduleForm === 'cards'), 'Du petit côté d’une carte ; jamais sous la cible minimale.')
+      + row('Jetons serrés au repos', sw('tokStack', prefs.tokStack, 'pref', prefs.moduleForm === 'cards'), 'Ils se chevauchent et s’écartent quand le pointeur, le clavier ou une surface ouverte les approche.')
+      + row('Seuil du menu', rng('ctxShare', prefs.ctxShare, 0.3, 0.9, 0.05, '', 'pref', prefs.moduleForm !== 'context'), 'La part du Deck que la main et la cache prennent avant que les modules passent dans le menu.')
 
       + `<h3 class="grp">Composition</h3>`
       + row('Composition de la main', seg('composition', prefs.composition, [['row', 'Rangée'], ['fan', 'Éventail']]), 'L’éventail n’incline que la main ; les cartes-modules et la cache restent droites.')
@@ -4985,11 +5180,11 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + `<h3 class="grp">Groupes</h3>`
       + row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
       + `<h3 class="grp">Cache</h3>`
-      + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app']]), 'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.')
+      + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app'], ['sleeve', 'Une pochette'], ['spines', 'Des tranches'], ['row', 'Une rangée']]), 'Un paquet ; une pile par app, plafonnée (le reste dans « + ») ; une pochette, des tranches ou une rangée qui montrent leurs fenêtres. Chaque pile a sa fiche.')
       + row('Piles au plus', rng('stashCap', prefs.stashCap, 2, 8, 1, '', 'pref', prefs.stashForm !== 'perApp'), 'Une pile par app seulement.')
+      + row('S’ouvre au survol', sw('stashSpreadHover', prefs.stashSpreadHover, 'pref', !['sleeve', 'spines', 'row'].includes(prefs.stashForm)), 'Une pochette, des tranches, une rangée : les fenêtres s’écartent quand le pointeur ou le clavier approche.')
       + row('Pastille du nombre', sw('stashBadge', prefs.stashBadge), 'Le nombre de fenêtres d’une pile, sur sa carte.')
-      + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.')
-      + building(page);
+      + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.');
   } else if (page === 'surfaces') {
     // the v2's page (v2:src/ui/04-panels.js:380) over Q-02 A: a press
     // outside closes every surface unless its policy holds it
@@ -4999,6 +5194,7 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('AppStack', seg('polAppstack', prefs.polAppstack, pols))
       + row('Réglages', seg('polPanel', prefs.polPanel, pols))
       + row('Fiches', seg('polSheet', prefs.polSheet, pols), 'La fiche d’une carte ou d’une pile de la cache.')
+      + row('Nom au survol', seg('polTab', prefs.polTab, [['leave', 'En sortant'], ['persist', 'Reste']], 'pref', !prefs.cardTab), 'Le nom d’une carte survolée : il part quand le pointeur la quitte, ou reste jusqu’à la suivante.')
       + row('Délai d’inactivité', rng('polIdleMs', prefs.polIdleMs, 500, 8000, 250, ' ms', 'pref', !any), 'Pour une surface « Inactive » : le temps sans le pointeur avant qu’elle se ferme.')
       + building(page);
   } else if (page === 'display') {
@@ -5040,6 +5236,9 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus, 'pref', gated), 'Sinon, seulement en entrant dans un autre élément.')
       + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', gated || !prefs.mouseRefocus))
       + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
+      + `<h3 class="grp">Le clavier</h3>`
+      + row('Les flèches atteignent la Bar et le Deck', sw('shellInGraph', prefs.shellInGraph), 'Super et une flèche, d’une fenêtre au bord : la Bar ou le Deck de ce côté ; une flèche vers l’intérieur y ramène.')
+      + row('Cadre de focus sur le shell', sw('shellRing', prefs.shellRing), 'Sur la Bar et le Deck. Sans lui, l’élément choisi garde sa matière : jamais aucun signe.')
       + `<h3 class="grp">Les cartes</h3>`
       + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
       + row('Appui pour saisir', rng('holdMs', prefs.holdMs, 80, 600, 10, ' ms'), 'Un appui maintenu aussi longtemps soulève la carte.')
@@ -5067,12 +5266,13 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + building(page);
   } else if (page === 'advanced') {
     body = `<h3 class="grp">La matière</h3>`
-      + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')
-      + row('Arrondi', rng('round', shape.round, 6, 12, 1, ' px', 'shape'), 'Rayon minimal des bosses.')
-      + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'))
+      + row('Congé', rng('shapeFillet', prefs.shapeFillet, 16, 32, 1, ' px'), 'Rayon minimal des creux du contour.')
+      + row('Arrondi', rng('shapeRound', prefs.shapeRound, 6, 12, 1, ' px'), 'Rayon minimal des bosses.')
+      + row('Marge autour des cartes', rng('shapeMargin', prefs.shapeMargin, 4, 10, 1, ' px'))
+      + row('Retrait des cartes du bord', rng('deckPad', prefs.deckPad, 4, 24, 1, ' px'), 'L’écart entre le bord de l’écran et le pied des cartes.')
       + `<h3 class="grp">Le cadre</h3>`
       + row('Épaisseur du cadre', rng('frame', prefs.frame, 4, 24, 1, ' px'), 'La matière autour de l’écran, hors de la Bar.')
-      + row('Arrondi du cadre', rng('holeRadius', shape.holeRadius, 8, 40, 1, ' px', 'shape'), 'Le rayon des coins du trou où vivent les fenêtres.');
+      + row('Arrondi du cadre', rng('shapeHole', prefs.shapeHole, 8, 40, 1, ' px'), 'Le rayon des coins du trou où vivent les fenêtres.');
   } else if (page === 'windows') {
     body = windowsPage(wm, prefs);
   } else if (page === 'controls') {
@@ -5419,7 +5619,9 @@ const { accessibleName, accessibleDescription } = __m['a11y/a11y.js'];
 const { icon } = __m['icons.js'];
 const { isHorizontal, toRail } = __m['topology/rail.js'];
 const { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } = __m['render/bar.js'];
-const { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions, DECK } = __m['render/deck-layout.js'];
+const { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions, tokenSize, TOKEN_MIN, DECK } = __m['render/deck-layout.js'];
+const { FANNED_FORMS } = __m['scene/stash.js'];
+const SPINE = 9;
 const { approach } = __m['render/ease.js'];
 const { place, typewriterStep, breath, stagger, SPANS, BUBBLE, BUBBLE_GAP, elapsed, isLive } = __m['render/dictation.js'];
 const { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } = __m['render/seed.js'];
@@ -5444,7 +5646,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, dictation = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}), drawings = () => null } = {}) {
+function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, dictation = () => null, focusBy = () => 'ptr', busy = () => false, moduleCarried = () => false, stackFreq = () => ({}), drawings = () => null } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, drawn: {}, retile: null, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -5486,12 +5688,54 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   const nodes = new Map();
   const nodeFor = (e, parent, tag = 'button') => {
     let n = nodes.get(e.id);
-    if (!n) { n = el(tag, e.kind === 'deckmodule' ? 'card deckmodule' : e.kind); n.type = 'button'; parent.append(n); nodes.set(e.id, n); }
+    if (!n) { n = el(tag, e.kind === 'deckmodule' ? 'card deckmodule' : e.kind === 'modmenu' ? 'card deckmodule modmenu' : e.kind === 'trayitem' ? 'module trayitem' : e.kind); n.type = 'button'; parent.append(n); nodes.set(e.id, n); }
     project(n, e);
     return n;
   };
 
   // ---- topology: recomputed only after a topology revision ----
+  // the Session cube (Q-35, the v2's logoAnim): open while the session's
+  // panel is, its lid lifts or it turns a sixth of a turn (the hexagon lands
+  // on itself); « Aucune » keeps it still. Instant under reduced motion.
+  function cubeFrame(T, dt, reduced) {
+    const env = T.envelopes[0], open = env?.tab === 'session' ? 1 : 0;
+    v.cube = prefs.logoAnim === 'none' ? 0 : approach(v.cube ?? 0, open, dt, 60, reduced);
+    if (Math.abs(v.cube - open) < 1e-3) v.cube = prefs.logoAnim === 'none' ? 0 : open;
+    const k = v.cube, sig = `${prefs.logoAnim}|${k.toFixed(3)}`;
+    if (v.cubeSig === sig) return;
+    v.cubeSig = sig;
+    for (const n of nodes.values()) {
+      const cube = n.querySelector?.('.gx [data-cube]');
+      if (!cube) continue;
+      const lid = cube.querySelector('[data-lid]');
+      if (prefs.logoAnim === 'spin') { cube.setAttribute('transform', `rotate(${(k * 60).toFixed(2)} 12 12)`); lid.removeAttribute('transform'); }
+      else { cube.removeAttribute('transform'); lid.setAttribute('transform', `translate(${(-1.2 * k).toFixed(2)} ${(-3.4 * k).toFixed(2)}) rotate(${(-14 * k).toFixed(2)} 3.5 7.2)`); }
+    }
+  }
+  // a fanned pile's windows: each a small card (a spine at rest, for spines)
+  function fanPaint(n, apps, O, vert) {
+    let fan = n.querySelector(':scope > .fan');
+    n.classList.toggle('fanned', apps.length > 0);
+    if (!apps.length) { fan?.remove(); return; }
+    if (!fan) { fan = el('span', 'fan', { 'aria-hidden': 'true' }); n.prepend(fan); }
+    const sig = apps.join();
+    if (fan.dataset.sig !== sig) { fan.dataset.sig = sig; fan.innerHTML = apps.map(a => `<i class="fc" style="--app:${appColor(a)}"><span class="pip">${appIcon(a)}</span></i>`).join(''); }
+    const s = v.stashSpread ?? 0, f = fanSpan(apps.length, O.ta, O.gap, s), along = vert ? n.offsetHeight : n.offsetWidth, start = (along - f.total) / 2;
+    fan.dataset.spines = String(prefs.stashForm === 'spines' && s < 0.5);
+    [...fan.children].forEach((c, k) => {
+      const at = start + k * f.step;
+      if (vert) Object.assign(c.style, { top: at + 'px', height: f.w + 'px', left: '', width: '' }); else Object.assign(c.style, { left: at + 'px', width: f.w + 'px', top: '', height: '' });
+      c.style.setProperty('--face', prefs.stashForm === 'spines' ? Math.round(s * 100) + '%' : '100%');
+    });
+  }
+  // the fan's step and each card's length: half of each shows (the v2's
+  // sliver, sleeve and row), or a spine 9 px wide and 3 apart; open, the cards
+  // stand side by side
+  function fanSpan(n, w, gap, s) {
+    const spines = prefs.stashForm === 'spines';
+    const cw = spines ? SPINE + (w - SPINE) * s : w, step = spines ? SPINE + 3 + (w + gap - SPINE - 3) * s : w * 0.45 + (w * 0.55 + gap) * s;
+    return { w: cw, step, total: cw + (n - 1) * step };
+  }
   function topology() {
     // a language change re-renders the surfaces from scratch (their text and
     // their measured size change with it)
@@ -5521,8 +5765,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     if (barE) {
       project(bar, barE);
       Object.assign(bar.style, { left: railR[0] + 'px', top: railR[1] + 'px', width: railR[2] + 'px', height: railR[3] + 'px', flexDirection: horiz ? 'row' : 'column' });
-      entitiesOf('module', barE.id).forEach((m, k) => {
+      [...entitiesOf('module', barE.id), ...entitiesOf('trayitem', barE.id)].sort((a, b) => a.order - b.order).forEach((m, k) => {
         const n = nodeFor(m, bar);
+        n.style.order = k;
+        // a running app's icon (the v2's tray): its menu opens on a click
+        if (m.kind === 'trayitem') { if (!n.firstChild) n.innerHTML = appIcon(m.app); n.style.setProperty('--app', appColor(m.app)); return; }
         n.dataset.module = m.module;
         // the Bar's order is the scene's (a module moved, 8j): a flex order,
         // so no node moves in the DOM and the focus stays where it is
@@ -5532,16 +5779,17 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       });
     }
     // the cards (their order) and the Deck's side frame
-    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('deckmodule', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
+    // (a module the menu token stands for leaves the row, Q-33)
+    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('modmenu', deckE.id), ...entitiesOf('deckmodule', deckE.id).filter(m => !m.inMenu), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
     for (const c of cards.filter(x => x.kind === 'stash')) {
       const n = nodeFor(c, deck);
       if (!n.firstChild) n.innerHTML = `<span class="pip" aria-hidden="true"></span><span class="count" aria-hidden="true"></span>`;
     }
-    for (const c of cards.filter(x => x.kind === 'card' || x.kind === 'deckmodule')) {
+    for (const c of cards.filter(x => x.kind === 'card' || x.kind === 'deckmodule' || x.kind === 'modmenu')) {
       const n = nodeFor(c, deck);
       // a Bar module moved into the Deck has no app: its face is the module's
       // a joker's face is its macro's icon (8o)
-      const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : c.macro ? macroIcon(controls()?.reg.actions[c.macro]?.icon) : appIcon(c.app);
+      const face = c.kind === 'modmenu' ? icon('category') : !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : c.macro ? macroIcon(controls()?.reg.actions[c.macro]?.icon) : appIcon(c.app);
       // an app's card carries the v2's corners: its initial and its suit (8v, V3)
       const cat = c.kind === 'card' && !c.macro && CATEGORIES.find(x => x[0] === APP_META[c.app]?.cat);
       if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>${c.kind === 'card' ? `<span class="mode" aria-hidden="true">${icon('plus')}</span>` : ''}${cat ? '<span class="idx tl" aria-hidden="true"></span><span class="idx br" aria-hidden="true"></span>' : ''}`; }
@@ -5580,12 +5828,12 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       let n = nodes.get(env.id);
       if (!n) { n = el('div', 'envelope'); surfaces.append(n); nodes.set(env.id, n); }
       project(n, env);
-      n.setAttribute('aria-label', tr(ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''));
+      n.setAttribute('aria-label', env.tab.startsWith('tray:') ? appName(env.tab.slice(5)) : tr(env.tab === 'osd' ? 'Volume' : ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''));
       if (n.dataset.tab !== env.tab) {
         // a glide from one module to the next: the content in place leaves on
         // a strip while the next one comes in (Q-32, the shell's FOCUS-01B);
         // the old face is a copy, hidden and inert
-        const was = n.dataset.tab, keep = was && prefs.envGlideMs > 0 && n.style.visibility !== 'hidden' && n.offsetWidth;
+        const was = n.dataset.tab, keep = was && prefs.barPanels !== 'perModule' && prefs.envGlideMs > 0 && n.style.visibility !== 'hidden' && n.offsetWidth;
         n.querySelector(':scope > .envold')?.remove();
         const old = keep ? el('div', 'envold') : null;
         if (old) { old.innerHTML = [...n.children].map(c => c.outerHTML).join(''); old.setAttribute('aria-hidden', 'true'); old.inert = true; Object.assign(old.style, { width: n.style.width, height: n.style.height }); }
@@ -5593,8 +5841,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
         if (old) { n.append(old); v.strip = { old, from: was, to: env.tab, pending: true }; } else v.strip = null;
       }
     }
-    for (const m of entitiesOf('module', barE?.id)) {
-      const mn = nodes.get(m.id), open = envelopes.some(e => e.tab === m.module);
+    for (const m of [...entitiesOf('module', barE?.id), ...entitiesOf('trayitem', barE?.id)]) {
+      const mn = nodes.get(m.id), open = envelopes.some(e => e.tab === (m.kind === 'trayitem' ? `tray:${m.app}` : m.module));
       if (!mn) continue;
       mn.setAttribute('aria-expanded', String(open));
       if (open) mn.setAttribute('aria-controls', `env.${outputId}.panel`); else mn.removeAttribute('aria-controls');
@@ -5628,7 +5876,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.setAttribute('aria-labelledby', `${a.id}.name`); n.removeAttribute('aria-label');
       renderAppStack(a, n);
     }
-    for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
+    for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId || store.scene.entities[id].inMenu) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
     v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, toasts, panels, appstacks, barE, w, h, side: deckE?.edge || 'bottom' };
@@ -5658,7 +5906,30 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // (the hand only); a change of form re-projects the cards (their names)
     const vertDeck = !isHorizontal(T.side), O = deckOptions(prefs, vertDeck), form = `${prefs.cardForm}|${prefs.cardFace}|${prefs.cardSize}`;
     if (deck.dataset.look !== form) { deck.dataset.look = form; deck.dataset.form = prefs.cardForm || 'playing'; deck.dataset.face = prefs.cardFace || 'ivory'; v.topoAt = -1; }
+    // the modules' form (Q-33): round tokens (the menu's always), or cards
+    const tokens = prefs.moduleForm !== 'cards', tok = tokenSize(prefs, O);
+    O.sizes = T.cards.map(c => c.kind === 'modmenu' || (c.kind === 'deckmodule' && tokens) ? [tok, tok, true] : null);
+    // a fanned cache (the v2's sleeve, spines, row): a pile as long as its
+    // windows fanned, half of each showing (or a spine), apart once opened
+    const fanned = FANNED_FORMS.includes(prefs.stashForm);
+    if (fanned) {
+      const sIdx = T.cards.map((c, i) => c.kind === 'stash' ? i : -1).filter(i => i >= 0), geo0 = v.last?.geo, ae = document.activeElement;
+      const near = v.hover != null && geo0 && sIdx.some(i => geo0[i] && Math.abs(v.hover - geo0[i].u) <= geo0[i].a + 16);
+      const kbIn = ae?.dataset?.kind === 'stash' && root.contains(ae), sheet = T.sheets.some(sh => store.scene.entities[sh.attachedTo]?.kind === 'stash');
+      v.stashSpread = approach(v.stashSpread ?? 0, prefs.stashSpreadHover && (near || kbIn || sheet) ? 1 : 0, dt, 70 / (prefs.tempo || 1), reduced);
+      for (const i of sIdx) { const n = store.scene.entities[T.cards[i].id]?.state?.apps?.length || 0; if (n) O.sizes[i] = [Math.max(TOKEN_MIN, fanSpan(n, O.ta, O.gap, v.stashSpread).total), O.na, false]; }
+    }
     const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE, O);
+    // the tokens lie overlapped at rest and fan out when approached, used or
+    // reached by the keyboard (the v2's modSpread, « Jetons serrés au repos »)
+    if (prefs.moduleForm !== 'cards' && prefs.tokStack) {
+      const mods = T.cards.map((c, i) => c.kind === 'deckmodule' ? i : -1).filter(i => i >= 0), geo0 = v.last?.geo;
+      const near = v.hover != null && geo0 && mods.length && mods.every(i => geo0[i]) && v.hover >= geo0[mods[0]].u - geo0[mods[0]].a - 24 && v.hover <= geo0[mods.at(-1)].u + geo0[mods.at(-1)].a + 24;
+      const ae = document.activeElement, kbOn = ae?.dataset?.kind === 'deckmodule' && root.contains(ae);
+      const used = T.panels.length > 0 || T.appstacks.length > 0 || (T.envelopes[0]?.returnTo || '').startsWith(`card.${outputId}.module.`);
+      v.modSpread = approach(v.modSpread ?? 0, near || kbOn || used || moduleCarried() ? 1 : 0, dt, 70 / (prefs.tempo || 1), reduced);
+      for (let i = 0; i < gaps.length; i++) if (T.cards[i].kind === 'deckmodule' && T.cards[i + 1]?.kind === 'deckmodule') gaps[i] = -tok * 0.42 + (O.gap * 0.75 + tok * 0.42) * v.modSpread;
+    }
     const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, O, gaps, T.cards.map(c => c.kind === 'card'));
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
@@ -5672,6 +5943,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // sink past the frame and the matter closes over them; they rise when
     // the pointer reaches the edge or something holds the Deck
     const hideOff = deckHideFrame(T, dt, reduced, O);
+    cubeFrame(T, dt, reduced);
     if (hideOff > 0.01) for (const c of geo) c.v -= hideOff;
     const t0 = performance.now();
     // a sheet stands on the Deck above its card: its content box, then its block
@@ -5706,6 +5978,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // matter out of the microphone's card (Q-21); elsewhere a surface of its own
     const dictBlock = bubbleFrame(T, ids, geo, dt, reduced);
     if (dictBlock) blocks.push(dictBlock);
+    const tabBlock = cardTabFrame(T, ids, geo);
+    if (tabBlock) blocks.push(tabBlock);
     const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     // the Bar: revealed by a motion; its band and its envelope are the rail
     // side of the one shape
@@ -5738,9 +6012,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.style.width = cw + 'px'; n.style.height = ch + 'px';
       n.style.transform = `translate(${x - cw / 2}px, ${y - ch / 2}px) rotate(${rot}deg)`;
       n.style.borderRadius = c.r + 'px';
+      n.classList.toggle('token', !!O.sizes[i]);
       const nm = n.querySelector('.nm');
       if (nm) {
-        const room = cw / +n.dataset.nameW, tarot = prefs.cardForm === 'tarot';
+        // (a token carries no name: its face, and its label for the reader)
+        const room = O.sizes[i] ? 0 : cw / +n.dataset.nameW, tarot = prefs.cardForm === 'tarot';
         nm.style.display = room >= (tarot ? 0.7 : 1) ? '' : 'none';
         n.classList.toggle('named', room >= 1 && !tarot);
         nm.style.scale = tarot && room < 1 ? String(room) : '';
@@ -5754,9 +6030,11 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const pip = n.querySelector('.pip');
       if (pip.dataset.top !== (st.top || '')) { pip.dataset.top = st.top || ''; pip.innerHTML = st.top ? appIcon(st.top) : icon('archive'); }
       n.querySelector('.count').textContent = st.count > 1 && prefs.stashBadge ? st.count : '';
+      fanPaint(n, fanned ? st.apps || [] : [], O, vertDeck);
     }
+    cardTabPaint(T, tabBlock);
     for (const k of blocks) {
-      if (k.sh.kind === 'dictation') continue;
+      if (k.sh.kind === 'dictation' || k.sh.kind === 'cardtab') continue;
       const n = nodes.get(k.sh.id);
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
@@ -5869,7 +6147,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     if (!v.envDrawn || v.envDrawnId !== env.id) { v.envDrawn = tgt; v.envDrawnId = env.id; v.glide = null; }
     else if (!sameGeo(goal, tgt) || v.strip?.pending) {
       const c = resolveContract(motion, 'bar.envelope', 'bar.envelope', overrides());
-      const dur = c && !reduced ? (prefs.envGlideMs ?? c.dur) : 0;
+      const dur = c && !reduced && prefs.barPanels !== 'perModule' ? (prefs.envGlideMs ?? c.dur) : 0;
       if (dur > 0) {
         v.glide = { from: { ...v.envDrawn }, to: tgt, t0: now, dur, c };
         if (v.strip?.pending) {
@@ -5950,7 +6228,9 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // (never during a gesture: no surface changes under the hand)
     if (env && prefs.barPanelOpen === 'hover' && !env.held && !near && !focusIn && !busy() && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
     // the dwell on a module opens its panel, or switches the envelope to it
-    if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
+    // (one envelope, B: once open, a dwell moves it even when panels open on a
+    // click, as in the v2; one panel per module, A: only a click opens another)
+    if (v.overModule && !v.overActed && (prefs.barPanelOpen === 'hover' || (env && env.tab !== 'osd' && prefs.barPanels !== 'perModule')) && now - v.overSince >= prefs.barPanelDwellMs) {
       v.overActed = true;
       emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: moduleEntity(store.scene, outputId, v.overModule)?.id } }] : []) : [openEnvelope(v.overModule)]);
     }
@@ -5996,7 +6276,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   // rail frame's u), read from its node in the output's own pixels (the
   // output is scaled to the stage); the reveal moves the Bar across, never along
   function moduleAnchor(T, env) {
-    const m = moduleEntity(store.scene, outputId, env.tab), n = m && nodes.get(m.id);
+    // a tray menu stands at its app's icon, the volume's OSD at the status module
+    const m = env.tab.startsWith('tray:') ? store.scene.entities[env.returnTo] : moduleEntity(store.scene, outputId, env.tab === 'osd' ? 'status' : env.tab), n = m && nodes.get(m.id);
     if (!n || !n.isConnected) return null;
     const rr = root.getBoundingClientRect(), k = rr.width / T.w || 1, r = n.getBoundingClientRect();
     if (!r.width && !r.height) return null;
@@ -6219,6 +6500,9 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       return list.length ? list.map(id => [`draw.${id}`, `Ressortir ${appName(wm.windows[id].app)}`, appIcon(wm.windows[id].app)]) : [['none', 'La cache est vide', icon('archive')]];
     }
     // a joker (8o, the v2's sheet): play it, edit its macro; no join or launch
+    // the modules' menu (Q-33): one row per module it stands for, its face and name
+    if (host?.kind === 'modmenu') return Object.values(store.scene.entities).filter(e => e.within === host.within && e.inMenu).sort((a, b) => a.order - b.order)
+      .map(m => [`mod.${m.id}`, m.label, !m.app && MODULE_FACES[m.module] ? MODULE_FACES[m.module]() : appIcon(m.app)]);
     if (host?.macro) return [['play', 'Jouer le joker', icon('player-play')], ['editmacro', 'Modifier la macro…', icon('edit')],
       ['disarm', host.scope === 'common' ? 'Désarmer partout' : 'Désarmer', icon('archive')]];
     const items = SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
@@ -6233,7 +6517,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   function items() {
     const m = {};
     for (const sh of topology().sheets) m[sh.id] = [...(nodes.get(sh.id)?.querySelectorAll('.mi') || [])].map(n => n.dataset.entity);
-    for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
+    for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && !n.closest('.envold')).map(n => n.dataset.entity);
     // the Réglages: close, the nav, then the page's live controls (a disabled one is skipped)
     for (const p of topology().panels) m[p.id] = [...(nodes.get(p.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && n.getAttribute('aria-disabled') !== 'true').map(n => n.dataset.entity);
     // the AppStack: its field first (its keyboard home), then what is shown
@@ -6264,6 +6548,35 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   // and its parts are uncovered by a cut, never faded. On the card, it is an
   // extrusion of the Deck (a block of its profile); in the companion and
   // corner forms, a surface of its own placed by the shell's `place`.
+  // The name over a hovered card (the v2's 'tab'): a small block of the Deck's
+  // own matter standing on the card, its name inside (hidden from assistive
+  // technology: the card's accessible name says it). It goes when the pointer
+  // leaves the card, and stays away while a surface or a carried card is there.
+  const tab = { node: null, label: '', w: 0, id: null };
+  function cardTabFrame(T, ids, geo) {
+    const held = T.sheets.length || T.panels.length || T.appstacks.length || busy();
+    let i = !prefs.cardTab || held || v.hover == null || !v.pointer ? -1 : cardAt(geo, ...toSide(T.F, v.pointer.x, v.pointer.y));
+    // « Reste »: the last name stays until the next card (or a surface)
+    if (i < 0 && prefs.polTab === 'persist' && !held && prefs.cardTab) i = ids.indexOf(tab.id);
+    tab.id = i >= 0 ? ids[i] : null;
+    const n = i >= 0 && nodes.get(ids[i]);
+    if (!n) return null;
+    if (!tab.node) { tab.node = el('div', 'cardtab', { 'aria-hidden': 'true' }); surfaces.append(tab.node); }
+    const label = n.querySelector('.nm')?.textContent || tr(n.getAttribute('aria-label') || '');
+    if (!label) return null;
+    if (tab.label !== label) { tab.label = label; tab.node.textContent = label; tab.node.hidden = false; tab.node.style.width = ''; tab.w = Math.ceil(tab.node.scrollWidth); }
+    const c = geo[i], [al, ac] = onSide(T, { w: Math.max(56, tab.w + 20), h: prefs.tabH }), base = c.v + c.b + SHAPE.margin;
+    const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - al, c.u - al / 2));
+    const box = { a, b: a + al, bottom: base, top: base + ac }, pad = 6;
+    return { sh: { kind: 'cardtab', id: `cardtab.${outputId}` }, a: box.a - pad, b: box.b + pad, top: box.top + pad, box };
+  }
+  function cardTabPaint(T, k) {
+    if (!tab.node) return;
+    tab.node.hidden = !k;
+    if (!k) return;
+    const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
+    Object.assign(tab.node.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
+  }
   const bub = { node: null, open: 0, mode: null, shown: 0, since: -1, text: '', face: 'idle', x: null, y: null, sides: null, rect: null, from: 'bottom', W: BUBBLE.w, H: 0, sig: '' };
   function bubbleNode() {
     if (bub.node) return bub.node;
@@ -6533,57 +6846,15 @@ function resizeFloat(f, edges, dx, dy, { minW = 200, minH = 140 } = {}) {
 return { borderAt, edgeCursor, resizeFloat };
 })();
 
-/* ===== scene/stash.js ===== */
-__m['scene/stash.js'] = (() => {
-// The cache's piles, pure (tranche 8q, Q-15).
-//
-// Ported from the v2, not reinvented (`v2:src/ui/02-deck.js` `stashItems`):
-//   pile    one pack, always one card wide (the v3 until 8q)
-//   perApp  one pile per app, in the order of their first fold, capped at
-//           `cap` piles: past the cap, the last pile is « + » and holds the rest
-// The v2's other forms (sleeve, spines, row) are not ported (Q-15). A pile is a
-// card of the Deck; the windows it holds are listed by its own sheet.
-
-const STASH_FORMS = ['pile', 'perApp'];
-const STASH_CAP = { min: 2, max: 8, def: 4 };
-
-// items: [{ id, app }] in fold order (the last folded last). Returns the piles
-// [{ key, ids, top, count }] in Deck order; key is 'all', an app, or '+'.
-// An empty cache is one empty pile: the card that says it is empty, and where
-// a window card is dropped.
-function stashPiles(items, form = 'pile', cap = STASH_CAP.def) {
-  if (form !== 'perApp' || !items.length) return [pileOf('all', items)];
-  const c = Math.max(STASH_CAP.min, Math.min(STASH_CAP.max, Math.round(+cap) || STASH_CAP.def));
-  const apps = [...new Set(items.map(o => o.app))];
-  const keep = apps.length > c ? apps.slice(0, Math.max(1, c - 1)) : apps;
-  const piles = keep.map(a => pileOf(a, items.filter(o => o.app === a)));
-  const rest = items.filter(o => !keep.includes(o.app));
-  if (rest.length) piles.push(pileOf('+', rest));
-  return piles;
-}
-function pileOf(key, list) {
-  return { key, ids: list.map(o => o.id), top: list.length ? list[list.length - 1].app : null, count: list.length };
-}
-
-// A pile's entity id on an output: the one pack keeps the cache's id.
-const pileId = (output, key) => key === 'all' ? `stash.${output}` : `stash.${output}.${key === '+' ? 'more' : key}`;
-
-// The pile that holds (or would hold) an app's window.
-function pileFor(piles, app) {
-  return piles.find(p => p.key === app) || piles.find(p => p.key === '+' || p.key === 'all') || piles[0] || null;
-}
-return { STASH_FORMS, STASH_CAP, stashPiles, pileId, pileFor };
-})();
-
 /* ===== render/main.js ===== */
 __m['render/main.js'] = (() => {
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
-const { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules } = __m['tx/tx.js'];
+const { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules, DECKMODULE_ORDER } = __m['tx/tx.js'];
 const { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } = __m['wm/wm.js'];
 const { defaultContracts, flightContracts } = __m['motion/motion.js'];
-const { APPS, APP_META, appName, appIcon, appColor, isJoker } = __m['render/seed.js'];
+const { APPS, APP_META, appName, appIcon, appColor, isJoker, TRAY_APPS } = __m['render/seed.js'];
 const { seed, addOutput, OUTPUT_SPECS } = __m['render/seed.js'];
 const { icon } = __m['icons.js'];
 const { PRESETS, presetState, matchPreset, cleanPrefs, cleanRails, tunables } = __m['lab/presets.js'];
@@ -6600,7 +6871,7 @@ const { toSide } = __m['topology/material.js'];
 const { RAIL_WIDTH, BORDER_THICKNESS } = __m['topology/rail.js'];
 const { secondRect, SCREEN2_DESC } = __m['topology/outputs.js'];
 const { ARROWS } = __m['lab/overlays.js'];
-const { cardDims, DECK } = __m['render/deck-layout.js'];
+const { cardDims, DECK, deckOptions, moduleForm } = __m['render/deck-layout.js'];
 const { dictFace, activation, nextState, scriptText } = __m['render/dictation.js'];
 const { stashPiles, pileId, pileFor, STASH_CAP } = __m['scene/stash.js'];
 const { setLang, getLang, tr } = __m['render/i18n.js'];
@@ -6612,6 +6883,7 @@ setLang(SAVED_LANG);
 document.documentElement.lang = SAVED_LANG;
 
 applyTokens(document.documentElement);
+document.documentElement.dataset.theme = 'dark';
 
 const store = createStore();
 const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
@@ -6682,8 +6954,22 @@ const prefs = {
   barThick: RAIL_WIDTH, deckEdge: 'auto', reserveDeck: false,
   // the v2's frame thickness (Avancé), the shell's BORDER_THICKNESS by default
   frame: BORDER_THICKNESS,
+  // the v2's « Retrait des cartes du bord » (Avancé)
+  deckPad: DECK.pad,
+  // the shape's radii and margin (Avancé), kept like every setting (the v2's
+  // shoulder, smoothing and margin, within the v3's checked ranges)
+  shapeFillet: SHAPE.fillet, shapeRound: SHAPE.round, shapeMargin: SHAPE.margin, shapeHole: SHAPE.holeRadius,
   // the v2's « Masqué jusqu'au bord »: the Deck rises when the pointer reaches its edge
   deckHides: false,
+  // the modules' form (Q-33, the v2's four): tokens by default; a token's size
+  // (v2 0.66 of the card's smaller side) and « selon la place »'s threshold
+  moduleForm: 'tokens', tokScale: 0.66, ctxShare: 0.55, tokStack: true,
+  // the name over a hovered card (the v2's 'tab', its height v2 26)
+  cardTab: true, tabH: 26, polTab: 'leave',
+  // the v2's keyboard on the shell (Q-35): the focus frame on the Bar and the
+  // Deck (off, the selection keeps its matter), Super+arrows from a window at
+  // the edge reach them, and the Session cube's animation
+  shellRing: true, shellInGraph: true, logoAnim: 'lid',
   // the v2's Deck tunables: the count on a pile, the wave's reach (in cards),
   // the tempo of the wave and the Bar's reveal (1: as declared)
   stashBadge: true, reach: 2.5, tempo: 1,
@@ -6702,6 +6988,9 @@ const prefs = {
   // with the pointer away. The Bar's envelope has its own (Bar page).
   polAppstack: 'outside', polPanel: 'outside', polSheet: 'outside', polIdleMs: 3000,
   barPanelOpen: 'hover', barPanelDwellMs: 180,
+  // the v2's A beside Q-04 B: one envelope whose content follows the module
+  // (the default), or one panel per module, each coming out afresh
+  barPanels: 'envelope',
   // 9d, the v2's: the envelope stands at its module; near a corner (its edge
   // within cornerSnapPx of it) it fuses with that corner (Q-29)
   cornerSnap: true, cornerSnapPx: 40,
@@ -6723,6 +7012,8 @@ const prefs = {
   // 8q, the v2's: the cache's form (one pack, or one pile per app capped at
   // stashCap piles, the rest in « + »), Q-15
   stashForm: 'pile', stashCap: STASH_CAP.def,
+  // a fanned cache opens (its windows apart) when the pointer comes near (v2)
+  stashSpreadHover: true,
   // a launch's retile: the windows already there slide to their new tiles,
   // in place before the card lands (Q-09 A); 0 is a jump
   retileMs: 140,
@@ -6817,14 +7108,17 @@ const notices = createNotices();
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 // the card's gesture, from the settings (v2's Comportement)
 const dragOpts = () => ({ holdMs: prefs.holdMs, slop: prefs.slop, breakout: prefs.breakout });
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => prefs.motion, reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, labMod: prefs.labMod, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq,
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => prefs.motion, reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, labMod: prefs.labMod, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, moduleCarried: () => !!mdrag || (!!drag && store.scene.entities[drag.id]?.kind === 'deckmodule'), stackFreq: () => stackFreq,
   drawings: () => prefs.guides || prefs.heat || prefs.graph ? { guides: prefs.guides, heat: prefs.heat, graph: prefs.graph, focus: prefs.graph ? focusGraph(id) : null } : null });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
 function gesture() { return !!(drag || mdrag || winDrag || winCard || winHold || winResize); }
 // a setting that changes a reservation is a topology transaction on the bars
+const SHAPE_PREFS = { shapeFillet: 'fillet', shapeRound: 'round', shapeMargin: 'margin', shapeHole: 'holeRadius' };
+const applyShape = () => { for (const [k, s] of Object.entries(SHAPE_PREFS)) SHAPE[s] = prefs[k]; };
 function applyPrefs() {
+  applyShape();
   paintMatter();
   syncFrames();
   for (const v of views) {
@@ -6844,7 +7138,7 @@ const OPP = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
 const deckEdgeFor = rail => { const e = prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge; return e === rail ? OPP[rail] : e; };
 // the band a Deck reserves: its cards across the side and its pads (a card
 // stands upright on a left or right edge: its width is then across)
-const deckDepth = edge => 2 * DECK.pad + cardDims(prefs.cardForm, prefs.cardSize)[edge === 'left' || edge === 'right' ? 0 : 1];
+const deckDepth = edge => 2 * prefs.deckPad + cardDims(prefs.cardForm, prefs.cardSize)[edge === 'left' || edge === 'right' ? 0 : 1];
 function syncFrames() {
   const txs = [];
   for (const [id, o] of Object.entries(store.scene.outputs)) {
@@ -6860,6 +7154,10 @@ const MATTER_PREFS = ['matOpacity', 'matBlur', 'edgeLight', 'borderAngle'];
 // the material's look (Apparence), on every output at once
 function paintMatter() {
   const r = document.documentElement.style;
+  // ivory is the v2's light tint as a full theme (Q-34): every token switches, at once
+  const theme = prefs.matTint === 'ivory' ? 'ivory' : 'dark', root = document.documentElement;
+  if (root.dataset.theme !== theme) { applyTokens(root, theme); root.dataset.theme = theme; }
+  root.dataset.shellRing = prefs.shellRing ? 'on' : 'off';
   r.setProperty('--mat-tint', prefs.matTint === 'slate' ? 'var(--surface-slate)' : 'var(--surface)');
   r.setProperty('--mat-mix', Math.round(prefs.matOpacity * 100) + '%');
   r.setProperty('--mat-blur', prefs.matBlur + 'px');
@@ -7169,6 +7467,8 @@ document.addEventListener('keydown', ev => {
     if (reg) kb[v.id] = { ...kb[v.id], region: reg.region, index: reg.items.indexOf(cur) };
   }
   const k = ev.key === 'Tab' && ev.shiftKey ? 'Shift+Tab' : ev.key;
+  // an arrow inwards from the Bar or the Deck goes back to the window (Q-35)
+  if (shellBack(v.id, k)) { ev.preventDefault(); return; }
   const r = a11yKey(store.scene, v.id, kb[v.id], k, { items: v.items(), axes: axesOf(v.id) });
   ev.preventDefault();
   kb[v.id] = r.state;
@@ -7177,6 +7477,34 @@ document.addEventListener('keydown', ev => {
   focusBy = 'kb'; pin = lastPointer ? { ...lastPointer } : null;
 });
 
+// « Les flèches atteignent la Bar et le Deck » (Q-35, the v2's shellInGraph):
+// Super and an arrow, from a window with no neighbour that way, enter the Bar
+// or the Deck on that side, at the place the keyboard last had there; an arrow
+// inwards (away from their edge) gives the keys back to the window
+const SIDE_OF = { l: 'left', r: 'right', u: 'top', d: 'bottom' }, INWARD = { left: 'ArrowRight', right: 'ArrowLeft', top: 'ArrowDown', bottom: 'ArrowUp' };
+const shellSide = (out, region) => region === 'bar' ? store.scene.outputs[out]?.rail : region === 'deck' ? store.scene.entities[`deck.${out}`]?.edge : null;
+function shellToward(out, d) {
+  if (!prefs.shellInGraph) return false;
+  const region = ['bar', 'deck'].find(r => shellSide(out, r) === SIDE_OF[d]);
+  const v = viewOf(out), reg = region && regions(store.scene, out, { items: v.items(), axes: axesOf(out) }).find(r => r.region === region);
+  if (!reg) return false;
+  const i = Math.min(kb[out]?.memory?.[region] ?? 0, reg.items.length - 1);
+  kb[out] = { ...kb[out], region, index: i }; kbOut = out;
+  focusEntity(reg.items[i]); focusBy = 'kb'; pin = lastPointer ? { ...lastPointer } : null;
+  // a chord with a modifier does not make the browser's focus visible: the
+  // lab marks it (until the focus leaves)
+  document.activeElement?.classList.add('kfocus');
+  return true;
+}
+document.getElementById('holder').addEventListener('focusout', ev => ev.target.classList?.remove('kfocus'));
+function shellBack(out, k) {
+  const region = kb[out]?.region;
+  if (!prefs.shellInGraph || (region !== 'bar' && region !== 'deck') || INWARD[shellSide(out, region)] !== k || !wm.focus) return false;
+  document.activeElement?.blur?.();
+  kb[out] = { ...kb[out], region: null };
+  focusWindow(wm, wm.focus);
+  return true;
+}
 // the focus graph (9a, the v2's): every place of this output the keyboard
 // model knows, the one that has the focus, and where each arrow leads from
 // it, asked of the same a11yKey the keys use (nothing is moved)
@@ -7222,6 +7550,83 @@ document.getElementById('holder').addEventListener('click', ev => {
     }
   }
 });
+// a module, in the Deck or the Bar (8j): the Réglages open their panel, the
+// AppStack toggles, the microphone toggles the dictation (8x); a module with a
+// panel opens the envelope on it. `from` is what the focus returns to (the
+// menu token, for a module it lists).
+function deckModuleClick(e, from = e.id) {
+  if (e.module === 'dictation') { dictToggle(); return; }
+  if (e.module === 'settings') { openSettings(from); return; }
+  if (e.module === 'appstack') { const id = toggleAppStack(e.output); if (id) focusField(id); return; }
+  const env = store.scene.entities[`env.${e.output}`], v = viewOf(e.output);
+  if (!env) { const add = v.openEnvelope(e.module, from); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
+  else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true, returnTo: from } }]);
+  else apply([{ type: 'entity.remove', id: env.id }]);
+}
+// The modules' form (Q-33): in the menu form (or « selon la place » once the
+// hand and the cache crowd the Deck) one token stands for the Deck's modules,
+// which leave the row (`inMenu`) and the keyboard's path; the others bring
+// them back. Played between gestures, never during one.
+// The tray (the v2's): a Bar icon for each tray app while it has a window,
+// before the status module; its menu goes with it
+function syncTray() {
+  for (const v of views) {
+    const bar = store.scene.entities[`bar.${v.id}`];
+    if (!bar) continue;
+    const st = moduleEntity(store.scene, v.id, 'status'), base = (st?.order ?? 3) - 0.5, intents = [];
+    TRAY_APPS.forEach((app, i) => {
+      const id = `tray.${v.id}.${app}`, has = store.scene.entities[id], run = Object.values(wm.windows).some(w => w.app === app);
+      if (run && !has) intents.push({ type: 'entity.add', entity: { id, kind: 'trayitem', output: v.id, within: bar.id, app, order: base + i * 0.1, label: frName(app) } });
+      if (run && has && has.order !== base + i * 0.1) intents.push({ type: 'entity.set', id, patch: { order: base + i * 0.1 } });
+      if (!run && has) {
+        const env = store.scene.entities[`env.${v.id}`];
+        if (env?.tab === `tray:${app}`) intents.push({ type: 'entity.remove', id: env.id });
+        intents.push({ type: 'entity.remove', id });
+      }
+    });
+    if (intents.length) apply(intents);
+  }
+}
+// The volume's OSD (the v2's): the wheel over the status module changes the
+// volume; the level shows at the module for OSD_MS, unless a panel is open
+// there (the quick settings then repaint)
+const OSD_MS = 1300;
+let osdUntil = 0;
+function wheelVolume(out, d) {
+  const sm = moduleEntity(store.scene, out, 'status');
+  if (!sm) return;
+  store.dispatch({ type: 'entity.set', id: sm.id, patch: { state: { ...sm.state, volume: Math.max(0, Math.min(100, (sm.state.volume ?? 0) + d)), muted: false } } });
+  const env = store.scene.entities[`env.${out}`], v = viewOf(out);
+  if (env && env.tab !== 'osd') { if (env.tab === 'status') v.renderEnvelope(env); return; }
+  osdUntil = performance.now() + OSD_MS;
+  if (!env) apply([v.openEnvelope('osd', sm.id)]);
+  else v.renderEnvelope(env);
+}
+document.getElementById('holder').addEventListener('wheel', ev => {
+  const n = ev.target.closest('.bar .module[data-module="status"]'), e = n && store.scene.entities[n.dataset.entity];
+  if (!e) return;
+  ev.preventDefault();
+  wheelVolume(e.output, ev.deltaY < 0 ? 5 : -5);
+}, { passive: false });
+function osdFrame(now) {
+  for (const v of views) { const env = store.scene.entities[`env.${v.id}`]; if (env?.tab === 'osd' && now > osdUntil) apply([{ type: 'entity.remove', id: env.id }]); }
+}
+function syncModuleForms() {
+  if (gesture()) return;
+  for (const v of views) {
+    const deck = store.scene.entities[`deck.${v.id}`];
+    if (!deck) continue;
+    const ents = Object.values(store.scene.entities).filter(e => e.within === deck.id);
+    const mods = ents.filter(e => e.kind === 'deckmodule'), crowd = ents.filter(e => e.kind === 'card' || e.kind === 'stash').length;
+    const T = v.topology(), O = deckOptions(prefs, T.side === 'left' || T.side === 'right');
+    const menu = mods.length > 0 && moduleForm(prefs, crowd, T.F.len, O) === 'menu', id = `modmenu.${v.id}`, has = store.scene.entities[id];
+    const intents = [];
+    if (menu && !has) intents.push({ type: 'entity.add', entity: { id, kind: 'modmenu', output: v.id, within: deck.id, order: DECKMODULE_ORDER - 0.5, label: 'Modules' } });
+    if (!menu && has) intents.push(...Object.values(store.scene.entities).filter(e => e.attachedTo === id).map(e => ({ type: 'entity.remove', id: e.id })), { type: 'entity.remove', id });
+    for (const m of mods) if (!!m.inMenu !== menu) intents.push({ type: 'entity.set', id: m.id, patch: { inMenu: menu } });
+    if (intents.length) apply(intents);
+  }
+}
 function onClick(n) {
   // a notification's action, in the centre or on a toast (P3, P5)
   if (n.dataset.nact) { noticeAction(n); return; }
@@ -7232,19 +7637,18 @@ function onClick(n) {
   // a module, in the Deck or the Bar (8j): the Réglages open their panel, the
   // AppStack toggles; a module with a panel opens the envelope on it
   // the microphone toggles the dictation, in the Deck or the Bar (8x)
-  if ((e?.kind === 'deckmodule' || e?.kind === 'module') && e.module === 'dictation') { dictToggle(); return; }
-  if ((e?.kind === 'deckmodule' || e?.kind === 'module') && (e.module === 'settings' || e.module === 'appstack')) {
-    if (e.module === 'settings') openSettings(e.id);
-    else { const id = toggleAppStack(e.output); if (id) focusField(id); }
-    return;
-  }
-  if (e?.kind === 'deckmodule') {
-    const env = store.scene.entities[`env.${e.output}`], v = viewOf(e.output);
-    if (!env) { const add = v.openEnvelope(e.module, e.id); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
-    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true, returnTo: e.id } }]);
+  if (e?.kind === 'module' && (e.module === 'dictation' || e.module === 'settings' || e.module === 'appstack')) { deckModuleClick(e); return; }
+  if (e?.kind === 'deckmodule') { deckModuleClick(e); return; }
+  // a running app's icon in the Bar opens its menu (the v2's tray), held
+  if (e?.kind === 'trayitem') {
+    const env = store.scene.entities[`env.${e.output}`], tab = `tray:${e.app}`;
+    if (!env) { const add = viewOf(e.output).openEnvelope(tab, e.id); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
+    else if (env.tab !== tab) apply([{ type: 'entity.set', id: env.id, patch: { tab, size: null, held: true, returnTo: e.id } }]);
     else apply([{ type: 'entity.remove', id: env.id }]);
     return;
   }
+  // the modules' menu token opens its sheet: one row per module (Q-33)
+  if (e?.kind === 'modmenu') { openSheet(e.id); return; }
   // a card's click follows its mode; Shift launches (J1)
   if (e?.kind === 'card') { act(e.id, clickShift ? 'new' : 'open'); return; }
   // a toast opens the notification centre on its output
@@ -7954,6 +8358,13 @@ function envelopeAct(envId, n) {
   const env = store.scene.entities[envId], v = viewOf(env.output);
   const [group, what, arg] = (n.dataset.action || '').split('.');
   if (group === 'session') { sessionAct(what); return; }
+  if (group === 'tray') { trayAct(env, what); return; }
+  if (group === 'media') {
+    const cm = moduleEntity(store.scene, env.output, 'clock');
+    if (what === 'play') store.dispatch({ type: 'entity.set', id: cm.id, patch: { state: { ...(cm.state || {}), playing: !cm.state?.playing } } });
+    else notify({ app: 'music', title: frName('music'), body: what === 'next' ? 'Titre suivant' : 'Titre précédent' }, { out: env.output });
+    v.renderEnvelope(store.scene.entities[envId]); focusEntity(n.dataset.entity); return;
+  }
   if (group === 'notifs') { centreAct(envId, what, arg); return; }
   if (group === 'ws') {
     const out = store.scene.outputs[env.output];
@@ -7962,6 +8373,10 @@ function envelopeAct(envId, n) {
     const id = moduleEntity(store.scene, env.output, 'status').id, st = { ...store.scene.entities[id].state };
     if (what === 'wifi') st.wifi = st.wifi ? null : 'gnu6-lab';
     if (what === 'bt') st.bt = !st.bt;
+    if (what === 'dnd') setPref('dnd', !prefs.dnd);
+    if (what === 'mute') st.muted = !st.muted;
+    if (what === 'bridown') st.brightness = Math.max(5, (st.brightness ?? 70) - 5);
+    if (what === 'briup') st.brightness = Math.min(100, (st.brightness ?? 70) + 5);
     if (what === 'voldown') st.volume = Math.max(0, st.volume - 5);
     if (what === 'volup') st.volume = Math.min(100, st.volume + 5);
     store.dispatch({ type: 'entity.set', id, patch: { state: st } });
@@ -7970,6 +8385,23 @@ function envelopeAct(envId, n) {
   focusEntity(n.dataset.entity);
 }
 
+// a tray app's menu: show its window, mute it (the music plays or pauses),
+// quit it with its windows; the menu closes, the focus goes back to its icon
+function trayAct(env, what) {
+  const app = env.tab.slice(5), back = env.returnTo, mine = Object.values(wm.windows).filter(w => w.app === app);
+  apply([{ type: 'entity.remove', id: env.id }]);
+  if (what === 'show' && mine[0]) {
+    const w = mine.find(x => x.ws === store.scene.outputs[env.output].ws.active) || mine[0], out = store.scene.outputs[env.output];
+    if (w.ws !== out.ws.active && typeof w.ws === 'number') apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: w.ws } } }]);
+    focusWindow(wm, w.id); saveLayout(); return;
+  }
+  if (what === 'mute') {
+    if (app === 'music') { const cm = moduleEntity(store.scene, env.output, 'clock'); store.dispatch({ type: 'entity.set', id: cm.id, patch: { state: { ...(cm.state || {}), playing: !cm.state?.playing } } }); }
+    else notify({ app, title: frName(app), body: 'Muet' }, { out: env.output });
+  }
+  if (what === 'quit') { for (const w of mine) closeWindow(wm, w.id); syncStash(); saveLayout(); syncTray(); return; }
+  focusEntity(back);
+}
 // the notification centre: the envelope on its Notifications tab
 function openCentre(out) {
   dropToast(out);
@@ -8368,7 +8800,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize' || n.dataset.pref === 'frame') syncFrames(); savePrefs(); }
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref in SHAPE_PREFS) applyShape(); if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize' || n.dataset.pref === 'frame' || n.dataset.pref === 'deckPad') syncFrames(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule || n.dataset.mot) setting(p, n.dataset, n.value, false);
 });
@@ -8395,7 +8827,7 @@ function syncStash() {
   if (!out) return;
   const piles = currentPiles().map(p => ({
     id: pileId(out, p.key), title: p.key === 'all' ? null : p.key === '+' ? 'Autres' : frName(p.key),
-    state: p.key === 'all' ? { count: p.count, top: p.top } : { count: p.count, top: p.top, pile: p.key },
+    state: { count: p.count, top: p.top, ...(p.key === 'all' ? {} : { pile: p.key }), apps: p.ids.map(id => wm.windows[id].app) },
   }));
   const have = Object.values(store.scene.entities).filter(e => e.kind === 'stash' && e.output === out).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(e => e.id);
   if (have.join() !== piles.map(p => p.id).join()) { apply([{ type: 'stash.piles', output: out, piles }]); return; }
@@ -8439,6 +8871,8 @@ function act(hostId, action) {
   const v = viewOf(host.output), out = store.scene.outputs[host.output], ws = out.ws.active;
   // a card armed in this same tick has no node yet: project the scene first
   v.topology();
+  // a row of the modules' menu plays its module (Q-33)
+  if (host.kind === 'modmenu') { const m = store.scene.entities[action.slice(4)]; if (action.startsWith('mod.') && m) deckModuleClick(m, host.id); return; }
   if (host.kind === 'card') {
     if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); notify(host.macro ? { icon: 'joker', title: host.label, body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' } : { app: host.app, title: frName(host.app), body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' }); return; }
     // a joker plays its macro (a click, « Jouer ») or opens it in Contrôles (8o, O8)
@@ -8518,6 +8952,9 @@ function loop(now) {
   const dt = Math.min(64, now - last); last = now;
   for (const v of views) v.frame(dt, motionReduced());
   surfacePolicies(now);
+  syncModuleForms();
+  syncTray();
+  osdFrame(now);
   readout();
   requestAnimationFrame(loop);
 }
@@ -8616,7 +9053,7 @@ const LAB = {
   },
   ...Object.fromEntries(Object.entries(DIRS).flatMap(([d, [dx, dy]]) => [
     [`wm.resize.${d}`, resizeKey(dx, dy)],
-    [`wm.focus.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) focusWindow(wm, t); })],
+    [`wm.focus.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) focusWindow(wm, t); else shellToward(out, d); })],
     [`wm.move.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) swapWindows(wm, id, t); })],
     [`wm.group.into.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) moveIntoGroup(wm, id, t); })],
   ])),

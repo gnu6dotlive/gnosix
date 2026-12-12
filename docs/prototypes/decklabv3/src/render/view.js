@@ -10,7 +10,9 @@ import { accessibleName, accessibleDescription } from '../a11y/a11y.js';
 import { icon } from '../icons.js';
 import { isHorizontal, toRail } from '../topology/rail.js';
 import { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } from './bar.js';
-import { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions, DECK } from './deck-layout.js';
+import { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions, tokenSize, TOKEN_MIN, DECK } from './deck-layout.js';
+import { FANNED_FORMS } from '../scene/stash.js';
+const SPINE = 9;
 import { approach } from './ease.js';
 import { place, typewriterStep, breath, stagger, SPANS, BUBBLE, BUBBLE_GAP, elapsed, isLive } from './dictation.js';
 import { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } from './seed.js';
@@ -35,7 +37,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, dictation = () => null, focusBy = () => 'ptr', busy = () => false, stackFreq = () => ({}), drawings = () => null } = {}) {
+export function createView(store, wm, outputId, host, { motion, overrides, reduced, prefs = {}, emit = () => {}, windowDrag = () => null, controls = () => null, notices = () => null, dictation = () => null, focusBy = () => 'ptr', busy = () => false, moduleCarried = () => false, stackFreq = () => ({}), drawings = () => null } = {}) {
   const v = { id: outputId, hover: null, states: new Map(), topoAt: -1, langAt: null, profileMs: [], last: null, hidden: new Set(), rects: {}, drawn: {}, retile: null, barShow: 0, pointer: null, leaveAt: null, overModule: null, overSince: 0 };
   const root = el('div', 'out', { 'data-out': outputId, role: 'region' });
   const wins = el('div', 'wins');
@@ -77,12 +79,54 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   const nodes = new Map();
   const nodeFor = (e, parent, tag = 'button') => {
     let n = nodes.get(e.id);
-    if (!n) { n = el(tag, e.kind === 'deckmodule' ? 'card deckmodule' : e.kind); n.type = 'button'; parent.append(n); nodes.set(e.id, n); }
+    if (!n) { n = el(tag, e.kind === 'deckmodule' ? 'card deckmodule' : e.kind === 'modmenu' ? 'card deckmodule modmenu' : e.kind === 'trayitem' ? 'module trayitem' : e.kind); n.type = 'button'; parent.append(n); nodes.set(e.id, n); }
     project(n, e);
     return n;
   };
 
   // ---- topology: recomputed only after a topology revision ----
+  // the Session cube (Q-35, the v2's logoAnim): open while the session's
+  // panel is, its lid lifts or it turns a sixth of a turn (the hexagon lands
+  // on itself); « Aucune » keeps it still. Instant under reduced motion.
+  function cubeFrame(T, dt, reduced) {
+    const env = T.envelopes[0], open = env?.tab === 'session' ? 1 : 0;
+    v.cube = prefs.logoAnim === 'none' ? 0 : approach(v.cube ?? 0, open, dt, 60, reduced);
+    if (Math.abs(v.cube - open) < 1e-3) v.cube = prefs.logoAnim === 'none' ? 0 : open;
+    const k = v.cube, sig = `${prefs.logoAnim}|${k.toFixed(3)}`;
+    if (v.cubeSig === sig) return;
+    v.cubeSig = sig;
+    for (const n of nodes.values()) {
+      const cube = n.querySelector?.('.gx [data-cube]');
+      if (!cube) continue;
+      const lid = cube.querySelector('[data-lid]');
+      if (prefs.logoAnim === 'spin') { cube.setAttribute('transform', `rotate(${(k * 60).toFixed(2)} 12 12)`); lid.removeAttribute('transform'); }
+      else { cube.removeAttribute('transform'); lid.setAttribute('transform', `translate(${(-1.2 * k).toFixed(2)} ${(-3.4 * k).toFixed(2)}) rotate(${(-14 * k).toFixed(2)} 3.5 7.2)`); }
+    }
+  }
+  // a fanned pile's windows: each a small card (a spine at rest, for spines)
+  function fanPaint(n, apps, O, vert) {
+    let fan = n.querySelector(':scope > .fan');
+    n.classList.toggle('fanned', apps.length > 0);
+    if (!apps.length) { fan?.remove(); return; }
+    if (!fan) { fan = el('span', 'fan', { 'aria-hidden': 'true' }); n.prepend(fan); }
+    const sig = apps.join();
+    if (fan.dataset.sig !== sig) { fan.dataset.sig = sig; fan.innerHTML = apps.map(a => `<i class="fc" style="--app:${appColor(a)}"><span class="pip">${appIcon(a)}</span></i>`).join(''); }
+    const s = v.stashSpread ?? 0, f = fanSpan(apps.length, O.ta, O.gap, s), along = vert ? n.offsetHeight : n.offsetWidth, start = (along - f.total) / 2;
+    fan.dataset.spines = String(prefs.stashForm === 'spines' && s < 0.5);
+    [...fan.children].forEach((c, k) => {
+      const at = start + k * f.step;
+      if (vert) Object.assign(c.style, { top: at + 'px', height: f.w + 'px', left: '', width: '' }); else Object.assign(c.style, { left: at + 'px', width: f.w + 'px', top: '', height: '' });
+      c.style.setProperty('--face', prefs.stashForm === 'spines' ? Math.round(s * 100) + '%' : '100%');
+    });
+  }
+  // the fan's step and each card's length: half of each shows (the v2's
+  // sliver, sleeve and row), or a spine 9 px wide and 3 apart; open, the cards
+  // stand side by side
+  function fanSpan(n, w, gap, s) {
+    const spines = prefs.stashForm === 'spines';
+    const cw = spines ? SPINE + (w - SPINE) * s : w, step = spines ? SPINE + 3 + (w + gap - SPINE - 3) * s : w * 0.45 + (w * 0.55 + gap) * s;
+    return { w: cw, step, total: cw + (n - 1) * step };
+  }
   function topology() {
     // a language change re-renders the surfaces from scratch (their text and
     // their measured size change with it)
@@ -112,8 +156,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     if (barE) {
       project(bar, barE);
       Object.assign(bar.style, { left: railR[0] + 'px', top: railR[1] + 'px', width: railR[2] + 'px', height: railR[3] + 'px', flexDirection: horiz ? 'row' : 'column' });
-      entitiesOf('module', barE.id).forEach((m, k) => {
+      [...entitiesOf('module', barE.id), ...entitiesOf('trayitem', barE.id)].sort((a, b) => a.order - b.order).forEach((m, k) => {
         const n = nodeFor(m, bar);
+        n.style.order = k;
+        // a running app's icon (the v2's tray): its menu opens on a click
+        if (m.kind === 'trayitem') { if (!n.firstChild) n.innerHTML = appIcon(m.app); n.style.setProperty('--app', appColor(m.app)); return; }
         n.dataset.module = m.module;
         // the Bar's order is the scene's (a module moved, 8j): a flex order,
         // so no node moves in the DOM and the focus stays where it is
@@ -123,16 +170,17 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       });
     }
     // the cards (their order) and the Deck's side frame
-    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('deckmodule', deckE.id), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
+    // (a module the menu token stands for leaves the row, Q-33)
+    const cards = deckE ? [...entitiesOf('card', deckE.id), ...entitiesOf('modmenu', deckE.id), ...entitiesOf('deckmodule', deckE.id).filter(m => !m.inMenu), ...entitiesOf('stash', deckE.id)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) : [];
     for (const c of cards.filter(x => x.kind === 'stash')) {
       const n = nodeFor(c, deck);
       if (!n.firstChild) n.innerHTML = `<span class="pip" aria-hidden="true"></span><span class="count" aria-hidden="true"></span>`;
     }
-    for (const c of cards.filter(x => x.kind === 'card' || x.kind === 'deckmodule')) {
+    for (const c of cards.filter(x => x.kind === 'card' || x.kind === 'deckmodule' || x.kind === 'modmenu')) {
       const n = nodeFor(c, deck);
       // a Bar module moved into the Deck has no app: its face is the module's
       // a joker's face is its macro's icon (8o)
-      const face = !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : c.macro ? macroIcon(controls()?.reg.actions[c.macro]?.icon) : appIcon(c.app);
+      const face = c.kind === 'modmenu' ? icon('category') : !c.app && MODULE_FACES[c.module] ? MODULE_FACES[c.module]() : c.macro ? macroIcon(controls()?.reg.actions[c.macro]?.icon) : appIcon(c.app);
       // an app's card carries the v2's corners: its initial and its suit (8v, V3)
       const cat = c.kind === 'card' && !c.macro && CATEGORIES.find(x => x[0] === APP_META[c.app]?.cat);
       if (!n.firstChild) { n.innerHTML = `<span class="pip" aria-hidden="true">${face}</span><span class="nm" aria-hidden="true"></span>${c.kind === 'card' ? `<span class="mode" aria-hidden="true">${icon('plus')}</span>` : ''}${cat ? '<span class="idx tl" aria-hidden="true"></span><span class="idx br" aria-hidden="true"></span>' : ''}`; }
@@ -171,12 +219,12 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       let n = nodes.get(env.id);
       if (!n) { n = el('div', 'envelope'); surfaces.append(n); nodes.set(env.id, n); }
       project(n, env);
-      n.setAttribute('aria-label', tr(ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''));
+      n.setAttribute('aria-label', env.tab.startsWith('tray:') ? appName(env.tab.slice(5)) : tr(env.tab === 'osd' ? 'Volume' : ENVELOPE_TABS.find(t => t[0] === env.tab)?.[1] || ''));
       if (n.dataset.tab !== env.tab) {
         // a glide from one module to the next: the content in place leaves on
         // a strip while the next one comes in (Q-32, the shell's FOCUS-01B);
         // the old face is a copy, hidden and inert
-        const was = n.dataset.tab, keep = was && prefs.envGlideMs > 0 && n.style.visibility !== 'hidden' && n.offsetWidth;
+        const was = n.dataset.tab, keep = was && prefs.barPanels !== 'perModule' && prefs.envGlideMs > 0 && n.style.visibility !== 'hidden' && n.offsetWidth;
         n.querySelector(':scope > .envold')?.remove();
         const old = keep ? el('div', 'envold') : null;
         if (old) { old.innerHTML = [...n.children].map(c => c.outerHTML).join(''); old.setAttribute('aria-hidden', 'true'); old.inert = true; Object.assign(old.style, { width: n.style.width, height: n.style.height }); }
@@ -184,8 +232,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
         if (old) { n.append(old); v.strip = { old, from: was, to: env.tab, pending: true }; } else v.strip = null;
       }
     }
-    for (const m of entitiesOf('module', barE?.id)) {
-      const mn = nodes.get(m.id), open = envelopes.some(e => e.tab === m.module);
+    for (const m of [...entitiesOf('module', barE?.id), ...entitiesOf('trayitem', barE?.id)]) {
+      const mn = nodes.get(m.id), open = envelopes.some(e => e.tab === (m.kind === 'trayitem' ? `tray:${m.app}` : m.module));
       if (!mn) continue;
       mn.setAttribute('aria-expanded', String(open));
       if (open) mn.setAttribute('aria-controls', `env.${outputId}.panel`); else mn.removeAttribute('aria-controls');
@@ -219,7 +267,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.setAttribute('aria-labelledby', `${a.id}.name`); n.removeAttribute('aria-label');
       renderAppStack(a, n);
     }
-    for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId) { n.remove(); nodes.delete(id); }
+    for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId || store.scene.entities[id].inMenu) { n.remove(); nodes.delete(id); }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
     v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, toasts, panels, appstacks, barE, w, h, side: deckE?.edge || 'bottom' };
@@ -249,7 +297,30 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // (the hand only); a change of form re-projects the cards (their names)
     const vertDeck = !isHorizontal(T.side), O = deckOptions(prefs, vertDeck), form = `${prefs.cardForm}|${prefs.cardFace}|${prefs.cardSize}`;
     if (deck.dataset.look !== form) { deck.dataset.look = form; deck.dataset.form = prefs.cardForm || 'playing'; deck.dataset.face = prefs.cardFace || 'ivory'; v.topoAt = -1; }
+    // the modules' form (Q-33): round tokens (the menu's always), or cards
+    const tokens = prefs.moduleForm !== 'cards', tok = tokenSize(prefs, O);
+    O.sizes = T.cards.map(c => c.kind === 'modmenu' || (c.kind === 'deckmodule' && tokens) ? [tok, tok, true] : null);
+    // a fanned cache (the v2's sleeve, spines, row): a pile as long as its
+    // windows fanned, half of each showing (or a spine), apart once opened
+    const fanned = FANNED_FORMS.includes(prefs.stashForm);
+    if (fanned) {
+      const sIdx = T.cards.map((c, i) => c.kind === 'stash' ? i : -1).filter(i => i >= 0), geo0 = v.last?.geo, ae = document.activeElement;
+      const near = v.hover != null && geo0 && sIdx.some(i => geo0[i] && Math.abs(v.hover - geo0[i].u) <= geo0[i].a + 16);
+      const kbIn = ae?.dataset?.kind === 'stash' && root.contains(ae), sheet = T.sheets.some(sh => store.scene.entities[sh.attachedTo]?.kind === 'stash');
+      v.stashSpread = approach(v.stashSpread ?? 0, prefs.stashSpreadHover && (near || kbIn || sheet) ? 1 : 0, dt, 70 / (prefs.tempo || 1), reduced);
+      for (const i of sIdx) { const n = store.scene.entities[T.cards[i].id]?.state?.apps?.length || 0; if (n) O.sizes[i] = [Math.max(TOKEN_MIN, fanSpan(n, O.ta, O.gap, v.stashSpread).total), O.na, false]; }
+    }
     const gaps = groupGaps(T.cards.map(c => c.kind), prefs.deckGroups, SHAPE, O);
+    // the tokens lie overlapped at rest and fan out when approached, used or
+    // reached by the keyboard (the v2's modSpread, « Jetons serrés au repos »)
+    if (prefs.moduleForm !== 'cards' && prefs.tokStack) {
+      const mods = T.cards.map((c, i) => c.kind === 'deckmodule' ? i : -1).filter(i => i >= 0), geo0 = v.last?.geo;
+      const near = v.hover != null && geo0 && mods.length && mods.every(i => geo0[i]) && v.hover >= geo0[mods[0]].u - geo0[mods[0]].a - 24 && v.hover <= geo0[mods.at(-1)].u + geo0[mods.at(-1)].a + 24;
+      const ae = document.activeElement, kbOn = ae?.dataset?.kind === 'deckmodule' && root.contains(ae);
+      const used = T.panels.length > 0 || T.appstacks.length > 0 || (T.envelopes[0]?.returnTo || '').startsWith(`card.${outputId}.module.`);
+      v.modSpread = approach(v.modSpread ?? 0, near || kbOn || used || moduleCarried() ? 1 : 0, dt, 70 / (prefs.tempo || 1), reduced);
+      for (let i = 0; i < gaps.length; i++) if (T.cards[i].kind === 'deckmodule' && T.cards[i + 1]?.kind === 'deckmodule') gaps[i] = -tok * 0.42 + (O.gap * 0.75 + tok * 0.42) * v.modSpread;
+    }
     const targets = deckTargets(ids.length, T.F.len, T.panels.length ? null : v.hover, O, gaps, T.cards.map(c => c.kind === 'card'));
     v.targets = new Map(ids.map((id, i) => [id, targets[i]]));
     const states = ids.map((id, i) => {
@@ -263,6 +334,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // sink past the frame and the matter closes over them; they rise when
     // the pointer reaches the edge or something holds the Deck
     const hideOff = deckHideFrame(T, dt, reduced, O);
+    cubeFrame(T, dt, reduced);
     if (hideOff > 0.01) for (const c of geo) c.v -= hideOff;
     const t0 = performance.now();
     // a sheet stands on the Deck above its card: its content box, then its block
@@ -297,6 +369,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // matter out of the microphone's card (Q-21); elsewhere a surface of its own
     const dictBlock = bubbleFrame(T, ids, geo, dt, reduced);
     if (dictBlock) blocks.push(dictBlock);
+    const tabBlock = cardTabFrame(T, ids, geo);
+    if (tabBlock) blocks.push(tabBlock);
     const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     // the Bar: revealed by a motion; its band and its envelope are the rail
     // side of the one shape
@@ -329,9 +403,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       n.style.width = cw + 'px'; n.style.height = ch + 'px';
       n.style.transform = `translate(${x - cw / 2}px, ${y - ch / 2}px) rotate(${rot}deg)`;
       n.style.borderRadius = c.r + 'px';
+      n.classList.toggle('token', !!O.sizes[i]);
       const nm = n.querySelector('.nm');
       if (nm) {
-        const room = cw / +n.dataset.nameW, tarot = prefs.cardForm === 'tarot';
+        // (a token carries no name: its face, and its label for the reader)
+        const room = O.sizes[i] ? 0 : cw / +n.dataset.nameW, tarot = prefs.cardForm === 'tarot';
         nm.style.display = room >= (tarot ? 0.7 : 1) ? '' : 'none';
         n.classList.toggle('named', room >= 1 && !tarot);
         nm.style.scale = tarot && room < 1 ? String(room) : '';
@@ -345,9 +421,11 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       const pip = n.querySelector('.pip');
       if (pip.dataset.top !== (st.top || '')) { pip.dataset.top = st.top || ''; pip.innerHTML = st.top ? appIcon(st.top) : icon('archive'); }
       n.querySelector('.count').textContent = st.count > 1 && prefs.stashBadge ? st.count : '';
+      fanPaint(n, fanned ? st.apps || [] : [], O, vertDeck);
     }
+    cardTabPaint(T, tabBlock);
     for (const k of blocks) {
-      if (k.sh.kind === 'dictation') continue;
+      if (k.sh.kind === 'dictation' || k.sh.kind === 'cardtab') continue;
       const n = nodes.get(k.sh.id);
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
@@ -460,7 +538,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     if (!v.envDrawn || v.envDrawnId !== env.id) { v.envDrawn = tgt; v.envDrawnId = env.id; v.glide = null; }
     else if (!sameGeo(goal, tgt) || v.strip?.pending) {
       const c = resolveContract(motion, 'bar.envelope', 'bar.envelope', overrides());
-      const dur = c && !reduced ? (prefs.envGlideMs ?? c.dur) : 0;
+      const dur = c && !reduced && prefs.barPanels !== 'perModule' ? (prefs.envGlideMs ?? c.dur) : 0;
       if (dur > 0) {
         v.glide = { from: { ...v.envDrawn }, to: tgt, t0: now, dur, c };
         if (v.strip?.pending) {
@@ -541,7 +619,9 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     // (never during a gesture: no surface changes under the hand)
     if (env && prefs.barPanelOpen === 'hover' && !env.held && !near && !focusIn && !busy() && v.leaveAt != null && now - v.leaveAt >= prefs.barHideMs) emit([{ type: 'entity.remove', id: env.id }]);
     // the dwell on a module opens its panel, or switches the envelope to it
-    if (v.overModule && !v.overActed && prefs.barPanelOpen === 'hover' && now - v.overSince >= prefs.barPanelDwellMs) {
+    // (one envelope, B: once open, a dwell moves it even when panels open on a
+    // click, as in the v2; one panel per module, A: only a click opens another)
+    if (v.overModule && !v.overActed && (prefs.barPanelOpen === 'hover' || (env && env.tab !== 'osd' && prefs.barPanels !== 'perModule')) && now - v.overSince >= prefs.barPanelDwellMs) {
       v.overActed = true;
       emit(env ? (env.tab !== v.overModule ? [{ type: 'entity.set', id: env.id, patch: { tab: v.overModule, size: null, returnTo: moduleEntity(store.scene, outputId, v.overModule)?.id } }] : []) : [openEnvelope(v.overModule)]);
     }
@@ -587,7 +667,8 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   // rail frame's u), read from its node in the output's own pixels (the
   // output is scaled to the stage); the reveal moves the Bar across, never along
   function moduleAnchor(T, env) {
-    const m = moduleEntity(store.scene, outputId, env.tab), n = m && nodes.get(m.id);
+    // a tray menu stands at its app's icon, the volume's OSD at the status module
+    const m = env.tab.startsWith('tray:') ? store.scene.entities[env.returnTo] : moduleEntity(store.scene, outputId, env.tab === 'osd' ? 'status' : env.tab), n = m && nodes.get(m.id);
     if (!n || !n.isConnected) return null;
     const rr = root.getBoundingClientRect(), k = rr.width / T.w || 1, r = n.getBoundingClientRect();
     if (!r.width && !r.height) return null;
@@ -810,6 +891,9 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
       return list.length ? list.map(id => [`draw.${id}`, `Ressortir ${appName(wm.windows[id].app)}`, appIcon(wm.windows[id].app)]) : [['none', 'La cache est vide', icon('archive')]];
     }
     // a joker (8o, the v2's sheet): play it, edit its macro; no join or launch
+    // the modules' menu (Q-33): one row per module it stands for, its face and name
+    if (host?.kind === 'modmenu') return Object.values(store.scene.entities).filter(e => e.within === host.within && e.inMenu).sort((a, b) => a.order - b.order)
+      .map(m => [`mod.${m.id}`, m.label, !m.app && MODULE_FACES[m.module] ? MODULE_FACES[m.module]() : appIcon(m.app)]);
     if (host?.macro) return [['play', 'Jouer le joker', icon('player-play')], ['editmacro', 'Modifier la macro…', icon('edit')],
       ['disarm', host.scope === 'common' ? 'Désarmer partout' : 'Désarmer', icon('archive')]];
     const items = SHEET_ITEMS.map(([k, label, ic]) => [k, label, ic()]);
@@ -824,7 +908,7 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   function items() {
     const m = {};
     for (const sh of topology().sheets) m[sh.id] = [...(nodes.get(sh.id)?.querySelectorAll('.mi') || [])].map(n => n.dataset.entity);
-    for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].map(n => n.dataset.entity);
+    for (const env of topology().envelopes) m[env.id] = [...(nodes.get(env.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && !n.closest('.envold')).map(n => n.dataset.entity);
     // the Réglages: close, the nav, then the page's live controls (a disabled one is skipped)
     for (const p of topology().panels) m[p.id] = [...(nodes.get(p.id)?.querySelectorAll('[data-entity]') || [])].filter(n => !n.disabled && n.getAttribute('aria-disabled') !== 'true').map(n => n.dataset.entity);
     // the AppStack: its field first (its keyboard home), then what is shown
@@ -855,6 +939,35 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   // and its parts are uncovered by a cut, never faded. On the card, it is an
   // extrusion of the Deck (a block of its profile); in the companion and
   // corner forms, a surface of its own placed by the shell's `place`.
+  // The name over a hovered card (the v2's 'tab'): a small block of the Deck's
+  // own matter standing on the card, its name inside (hidden from assistive
+  // technology: the card's accessible name says it). It goes when the pointer
+  // leaves the card, and stays away while a surface or a carried card is there.
+  const tab = { node: null, label: '', w: 0, id: null };
+  function cardTabFrame(T, ids, geo) {
+    const held = T.sheets.length || T.panels.length || T.appstacks.length || busy();
+    let i = !prefs.cardTab || held || v.hover == null || !v.pointer ? -1 : cardAt(geo, ...toSide(T.F, v.pointer.x, v.pointer.y));
+    // « Reste »: the last name stays until the next card (or a surface)
+    if (i < 0 && prefs.polTab === 'persist' && !held && prefs.cardTab) i = ids.indexOf(tab.id);
+    tab.id = i >= 0 ? ids[i] : null;
+    const n = i >= 0 && nodes.get(ids[i]);
+    if (!n) return null;
+    if (!tab.node) { tab.node = el('div', 'cardtab', { 'aria-hidden': 'true' }); surfaces.append(tab.node); }
+    const label = n.querySelector('.nm')?.textContent || tr(n.getAttribute('aria-label') || '');
+    if (!label) return null;
+    if (tab.label !== label) { tab.label = label; tab.node.textContent = label; tab.node.hidden = false; tab.node.style.width = ''; tab.w = Math.ceil(tab.node.scrollWidth); }
+    const c = geo[i], [al, ac] = onSide(T, { w: Math.max(56, tab.w + 20), h: prefs.tabH }), base = c.v + c.b + SHAPE.margin;
+    const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - al, c.u - al / 2));
+    const box = { a, b: a + al, bottom: base, top: base + ac }, pad = 6;
+    return { sh: { kind: 'cardtab', id: `cardtab.${outputId}` }, a: box.a - pad, b: box.b + pad, top: box.top + pad, box };
+  }
+  function cardTabPaint(T, k) {
+    if (!tab.node) return;
+    tab.node.hidden = !k;
+    if (!k) return;
+    const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
+    Object.assign(tab.node.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
+  }
   const bub = { node: null, open: 0, mode: null, shown: 0, since: -1, text: '', face: 'idle', x: null, y: null, sides: null, rect: null, from: 'bottom', W: BUBBLE.w, H: 0, sig: '' };
   function bubbleNode() {
     if (bub.node) return bub.node;

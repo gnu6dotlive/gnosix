@@ -1,7 +1,8 @@
 // The port campaign (2026-12-11): the v2 content v3 lacked, its pure parts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deckOptions, cardDims } from '../src/render/deck-layout.js';
+import { deckOptions, cardDims, deckTargets, deckGeometry, moduleForm, tokenSize, TOKEN_MIN } from '../src/render/deck-layout.js';
+import { regions } from '../src/a11y/a11y.js';
 import { cleanMotion, cleanPrefs, POLICIES } from '../src/lab/presets.js';
 import { createRegistry, defaultContracts, resolveContract } from '../src/motion/motion.js';
 import { windowFace } from '../src/render/wincontent.js';
@@ -47,4 +48,37 @@ test('the gesture follows its settings: a longer hold, a wider slop', () => {
 test('every application has a face, and an unknown one a page', () => {
   for (const app of ['terminal', 'code', 'files', 'music', 'chat', 'mail', 'calc', 'photos', 'notes', 'browser', 'settings', 'whatever']) assert.ok(windowFace(app).length > 40, app);
   assert.match(windowFace('terminal'), /cargo xtask ci/);
+});
+
+test('the modules\' form (Q-33): tokens by default, « selon la place » turns to the menu once the Deck is crowded', () => {
+  const o = deckOptions({});
+  assert.equal(moduleForm({}), 'tokens');
+  assert.equal(moduleForm({ moduleForm: 'cards' }, 99, 10, o), 'cards');
+  assert.equal(moduleForm({ moduleForm: 'context' }, 4, 1000, o), 'tokens');
+  assert.equal(moduleForm({ moduleForm: 'context' }, 12, 1000, o), 'menu');
+  assert.equal(moduleForm({ moduleForm: 'context', ctxShare: 0.9 }, 12, 1000, o), 'tokens');
+});
+
+test('a token is round, v2 0.66 of the card\'s smaller side, never under the minimum target', () => {
+  const o = deckOptions({ cardSize: 64 });
+  assert.equal(tokenSize({}, o), Math.round(64 * 0.66));
+  assert.equal(tokenSize({ tokScale: 0.4 }, deckOptions({ cardSize: 36 })), TOKEN_MIN);
+  const sizes = [null, [42, 42, true], null], O = { ...o, sizes };
+  const t = deckTargets(3, 600, null, O), g = deckGeometry(t, 600, O);
+  assert.equal(g[1].a * 2, 42); assert.equal(g[1].b * 2, 42); assert.equal(g[1].r, 21);
+  assert.equal(g[0].a * 2, o.ta);
+  // the row stays centred with the token's own width
+  const total = 2 * o.ta + 42 + 2 * o.gap;
+  assert.ok(Math.abs(g[0].u - g[0].a - (600 - total) / 2) < 1e-9);
+});
+
+test('a module the menu token stands for leaves the keyboard\'s path', () => {
+  const scene = { outputs: { main: { id: 'main' } }, entities: {
+    'deck.main': { id: 'deck.main', kind: 'deck', output: 'main' },
+    a: { id: 'a', kind: 'card', output: 'main', within: 'deck.main', order: 1 },
+    m: { id: 'm', kind: 'deckmodule', output: 'main', within: 'deck.main', order: 90, inMenu: true },
+    'modmenu.main': { id: 'modmenu.main', kind: 'modmenu', output: 'main', within: 'deck.main', order: 89.5 },
+  } };
+  const r = regions(scene, 'main');
+  assert.deepEqual(r.find(x => x.region === 'deck').items, ['a', 'modmenu.main']);
 });

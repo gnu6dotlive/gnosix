@@ -39,11 +39,19 @@ export const isJoker = key => typeof key === 'string' && key.startsWith('joker:'
 export const MACRO_ICONS = { target: () => icon('target'), sun: () => icon('sun'), sparkles: () => icon('sparkles'), joker: () => icon('joker') };
 export const macroIcon = name => (MACRO_ICONS[name] || MACRO_ICONS.joker)();
 // the Bar's modules: the Gnosix cube on the Session button
-export const MODULE_ICONS = { dictation: () => icon('microphone'), session: () => icon('cube'), workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
+// The Gnosix cube (the v2's, v2:src/ui/05-bar.js:9), hand-drawn: a written
+// exception to the Tabler rule (Q-35). Orange top and left faces, a dark right
+// face carrying the >_ prompt; its lid lifts (or it turns) as the session opens.
+export const GNOSIX_CUBE = () => `<svg class="gx" viewBox="0 0 24 24" aria-hidden="true"><g data-cube><path class="gx-l" d="M3.5 7.2 L12 12 L12 21.5 L3.5 16.8Z"/><path class="gx-r" d="M12 12 L20.5 7.2 L20.5 16.8 L12 21.5Z"/><path class="gx-p" d="M13.7 14.37 L15.23 14.93 L13.7 17.2 M16.08 16.16 L18.37 14.86"/><path class="gx-t" data-lid d="M12 2.5 L20.5 7.2 L12 12 L3.5 7.2Z"/></g></svg>`;
+export const MODULE_ICONS = { dictation: () => icon('microphone'), session: GNOSIX_CUBE, workspaces: () => icon('layout-grid'), status: () => icon('wifi'), settings: () => icon('settings'), appstack: () => icon('apps') };
 // a module's face as a Deck card (8j: any module may sit in the Deck)
-export const MODULE_FACES = { dictation: () => icon('microphone'), session: () => icon('cube'), workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
+export const MODULE_FACES = { dictation: () => icon('microphone'), session: GNOSIX_CUBE, workspaces: () => icon('layout-grid'), clock: () => icon('clock'), status: () => icon('adjustments'), notifs: () => icon('bell') };
 export const appColor = app => isJoker(app) ? TOKENS['app-joker'] : (APPS.find(a => a[0] === app) || [, , TOKENS['ink-2']])[2];
 export const appName = app => tr((APPS.find(a => a[0] === app) || [, app])[1]);
+
+// the apps that keep an icon in the Bar while they run (the v2's tray:
+// Discord and Spotify there, the lab's chat and music here)
+export const TRAY_APPS = ['music', 'chat'];
 
 const MODULES = [['session', 'Session'], ['workspaces', 'Espaces de travail'], ['clock', 'Horloge'], ['status', 'État du système'], ['notifs', 'Notifications']];
 

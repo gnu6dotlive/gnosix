@@ -4,10 +4,16 @@
 //   pile    one pack, always one card wide (the v3 until 8q)
 //   perApp  one pile per app, in the order of their first fold, capped at
 //           `cap` piles: past the cap, the last pile is « + » and holds the rest
-// The v2's other forms (sleeve, spines, row) are not ported (Q-15). A pile is a
-// card of the Deck; the windows it holds are listed by its own sheet.
+//   sleeve  one pack, its windows fanned in a sleeve (each shows half of itself)
+//   spines  one pack, its windows stood on their edge: spines that widen back
+//           into cards when the pocket opens
+//   row     one pile per app, uncapped, its instances fanned
+// (Q-15 kept the first two; the port campaign brings the v2's other three,
+// Q-31.) A pile is a card of the Deck; the windows it holds are listed by its
+// own sheet; a fanned pile shows them, and stays one target.
 
-export const STASH_FORMS = ['pile', 'perApp'];
+export const STASH_FORMS = ['pile', 'perApp', 'sleeve', 'spines', 'row'];
+export const FANNED_FORMS = ['sleeve', 'spines', 'row'];
 export const STASH_CAP = { min: 2, max: 8, def: 4 };
 
 // items: [{ id, app }] in fold order (the last folded last). Returns the piles
@@ -15,7 +21,8 @@ export const STASH_CAP = { min: 2, max: 8, def: 4 };
 // An empty cache is one empty pile: the card that says it is empty, and where
 // a window card is dropped.
 export function stashPiles(items, form = 'pile', cap = STASH_CAP.def) {
-  if (form !== 'perApp' || !items.length) return [pileOf('all', items)];
+  if (!items.length || (form !== 'perApp' && form !== 'row')) return [pileOf('all', items)];
+  if (form === 'row') return [...new Set(items.map(o => o.app))].map(a => pileOf(a, items.filter(o => o.app === a)));
   const c = Math.max(STASH_CAP.min, Math.min(STASH_CAP.max, Math.round(+cap) || STASH_CAP.def));
   const apps = [...new Set(items.map(o => o.app))];
   const keep = apps.length > c ? apps.slice(0, Math.max(1, c - 1)) : apps;

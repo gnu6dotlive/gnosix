@@ -9,6 +9,7 @@
    radii r-card / r-control / r-surface, text 11 / 12.5 / 14 / 16, one selection style.
    No CSS transitions (decision D5): every movement goes through the motion code. */
 :root{color-scheme:dark}
+:root[data-theme=ivory]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--t-m)/1.45 var(--sans)}
 .app{height:100%;display:grid;grid-template-rows:44px minmax(0,1fr)}
@@ -121,6 +122,20 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 
 .deck .card .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
 .deck .card .pip .ti{width:70%;height:70%}
+/* a module's token (Q-33, the v2's mtoken): round, its icon in the ink, no name */
+.deck .card.token .pip{width:100%;background:none}
+.deck .card.token .pip .ti{width:44%;height:44%}
+/* the Gnosix cube on the Session button (Q-35): hand-drawn, a written exception to Tabler */
+.gx{width:22px;height:22px;overflow:visible}
+/* the name over a hovered card (the v2's tab): on the Deck's matter, no box of its own */
+.surfaces .cardtab{position:absolute;display:grid;place-items:center;white-space:nowrap;font-size:var(--t-s);color:var(--ink);pointer-events:none}
+.surfaces .cardtab[hidden]{display:none}
+.gx :is(.gx-l,.gx-r,.gx-t){stroke:none}
+.gx .gx-l{fill:var(--primary)}
+.gx .gx-r{fill:var(--card-ink)}
+.gx .gx-t{fill:var(--primary-hi)}
+.gx .gx-p{fill:none;stroke:var(--ivory);stroke-width:1.15;stroke-linecap:round;stroke-linejoin:round}
+.deck .card .pip .gx{width:70%;height:70%}
 /* a card in launch mode carries a small + (8q, the v2's mode mark) */
 .deck .card .mode{position:absolute;top:4px;right:4px;width:14px;height:14px;border-radius:var(--r-dot);background:var(--primary);color:var(--surface);display:none;place-items:center}
 .deck .card.launch .mode{display:grid}
@@ -141,15 +156,16 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .card.named .idx.br{display:none}
 :is(.deck[data-form=tarot] .card,.held[data-form=tarot]) .pip{margin-bottom:16px}
 .deck[data-form=tarot] .card .nm{bottom:5px;font:600 8px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;border-top:1px solid currentColor;padding-top:3px;transform-origin:50% 100%}
-:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])){background:var(--surface-2);border-color:var(--edge)}
-:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])) :is(.nm,.idx){color:var(--ink)}
+:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])){background:var(--tile);border-color:var(--tile-edge)}
+:is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])) :is(.nm,.idx){color:var(--tile-ink)}
 :is(.deck[data-face=dark]:not([data-form=tile]) .card,.held[data-face=dark]:not([data-form=tile])) .idx.red{color:var(--suit-red-dark)}
-:is(.deck[data-form=tile] .card,.held[data-form=tile]){background:var(--surface-2);border-color:var(--edge-soft)}
+:is(.deck[data-form=tile] .card,.held[data-form=tile]){background:var(--tile);border-color:var(--tile-edge)}
 :is(.deck[data-form=tile] .card,.held[data-form=tile]) .pip{width:64%;background:transparent;color:var(--app)}
 .deck[data-form=tile] .card .nm{display:none !important}
+:is(.deck[data-face=dark],.deck[data-form=tile]) .card.token .pip{width:100%;background:none;color:var(--tile-ink)}
 .held .mode{display:none}
-.deck[data-face=dark]:not([data-form=tile]) .stash,.deck[data-form=tile] .stash{background:color-mix(in srgb,var(--surface-2) 85%,var(--surface));border-color:var(--edge-light)}
-.deck[data-face=dark]:not([data-form=tile]) .stash .count,.deck[data-form=tile] .stash .count,.deck[data-face=dark]:not([data-form=tile]) .stash.empty .pip,.deck[data-form=tile] .stash.empty .pip{color:var(--ink)}
+.deck[data-face=dark]:not([data-form=tile]) .stash,.deck[data-form=tile] .stash{background:var(--tile);border-color:var(--tile-edge)}
+.deck[data-face=dark]:not([data-form=tile]) .stash .count,.deck[data-form=tile] .stash .count,.deck[data-face=dark]:not([data-form=tile]) .stash.empty .pip,.deck[data-form=tile] .stash.empty .pip{color:var(--tile-ink)}
 .deck[data-form=tile] .stash .pip{width:64%;background:transparent;color:var(--app)}
 .card.fc.dark{background:var(--surface-2);border-color:var(--edge)}
 .card.fc.f-tile{background:var(--surface-2);border-color:var(--edge-soft)}
@@ -194,6 +210,20 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .envelope .vol>.ti{width:18px;height:18px}
 .envelope .vol .lbl{margin:0 auto 0 4px}
 .envelope .ib{width:32px;justify-content:center;padding:0}
+.envelope .thead{display:flex;align-items:center;gap:8px;margin:0 4px 4px;font:600 var(--t-m) var(--sans)}
+.envelope .thead .ti{width:18px;height:18px;color:var(--app,var(--ink))}
+.envelope .batt{display:flex;align-items:center;gap:10px;margin:2px 0 0;padding:0 10px;min-height:28px;color:var(--ink-2);font:var(--t-s) var(--sans)}
+.envelope .batt .ti{width:18px;height:18px}
+.envelope .media{display:flex;align-items:center;gap:6px;margin:0 0 8px;padding:0 0 0 6px}
+.envelope .media>.ti{width:22px;height:22px;color:var(--app-music)}
+.envelope .media .mt{display:flex;flex-direction:column;margin:0 auto 0 4px;font:var(--t-s) var(--sans)}
+.envelope .media .mt small{color:var(--ink-2)}
+.envelope .eb:disabled{color:var(--ink-2);cursor:default}
+.envelope .osd{display:flex;align-items:center;gap:10px;width:176px;height:28px;padding:0 4px}
+.envelope .osd .ti{width:20px;height:20px}
+.envelope .osd .lv{flex:1;height:6px;border-radius:var(--r-dot);background:var(--well)}
+.envelope .osd .lv i{display:block;height:100%;border-radius:var(--r-dot);background:var(--primary)}
+.envelope .osd output{min-width:44px;text-align:right;font:600 var(--t-s) var(--sans)}
 .envelope .date{margin:0 4px 6px;font:600 var(--t-l) var(--sans);text-transform:capitalize}
 .envelope .cal{display:grid;gap:2px;font:var(--t-s) var(--sans)}
 .envelope .cal [role=row]{display:grid;grid-template-columns:repeat(7,32px);gap:2px}
@@ -215,6 +245,14 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .deck .stash .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
 .deck .stash.empty .pip{color:var(--card-ink)}
 .deck .stash .pip .ti{width:70%;height:70%}
+/* a fanned cache (the v2's sleeve, spines, row): its windows, each a small card; the pile stays one target */
+.deck .stash.fanned{background:none;border-color:transparent;box-shadow:none}
+.deck .stash.fanned>.pip{display:none}
+.deck .stash .fan{position:absolute;inset:0;pointer-events:none}
+.deck .stash .fan .fc{position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;border:1px solid var(--edge-warm);border-radius:var(--r-card);background:color-mix(in srgb,var(--ivory) var(--face,100%),var(--app));box-shadow:var(--shadow-card);display:grid;place-items:center;overflow:hidden}
+.deck .stash .fan .fc .pip{width:52%;aspect-ratio:1;border-radius:var(--r-pip);background:var(--app);color:var(--card-ink);display:grid;place-items:center}
+.deck .stash .fan .fc .pip .ti{width:70%;height:70%}
+.deck .stash .fan[data-spines=true] .fc .pip{display:none}
 .deck .stash .count{position:absolute;bottom:4px;right:6px;font:600 var(--t-xs) var(--sans);color:var(--card-ink)}
 
 .sheet{position:absolute;pointer-events:auto;column-gap:12px}
@@ -454,8 +492,14 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .panel .rng input::-moz-range-thumb{width:12px;height:16px;border:0;border-radius:var(--r-badge);background:var(--primary);box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep)}
 .panel .setpage[data-voice=instrument] .rng input::-webkit-slider-runnable-track,.panel .setpage[data-voice=instrument] .rng input::-moz-range-track{background:repeating-linear-gradient(90deg,var(--edge-light) 0 1px,transparent 1px 10px),var(--well);box-shadow:inset 0 2px 3px var(--bg),inset 0 0 0 1px var(--well-edge)}
 .panel [aria-disabled=true],.panel input:disabled{opacity:.48;filter:saturate(.45)}
-#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asact button:focus-visible,.appstack .asprop button:focus-visible,.appstack .asrail button:focus-visible,.appstack .astile:focus-visible,.appstack .sx:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible,.panel .tf:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
+#lock button:focus-visible,.bar .module:focus-visible,.deck .card:focus-visible,.bar .module.kfocus,.deck .card.kfocus,.deck .stash.kfocus,.envelope .eb:focus-visible,.deck .stash:focus-visible,.sheet .mi:focus-visible,.appstack .asact button:focus-visible,.appstack .asprop button:focus-visible,.appstack .asrail button:focus-visible,.appstack .astile:focus-visible,.appstack .sx:focus-visible,.panel .addrule select:focus-visible,.panel .btn:focus-visible,.panel .nv:focus-visible,.panel .sx:focus-visible,.panel .seg [role=radio]:focus-visible,.panel .ssw:focus-visible,.panel .chord:focus-visible,.panel .tf:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible{outline:none}
+/* « Cadre de focus sur le shell » off (Q-35): no frame on the Bar and the Deck,
+   the chosen element keeps its matter (warmed, a card lifted): never no sign */
+:root[data-shell-ring=off] :is(.bar .module,.deck .card,.deck .stash):is(:focus-visible,.kfocus){background-image:linear-gradient(var(--shell-sel),var(--shell-sel))}
+:root[data-shell-ring=off] :is(.deck .card,.deck .stash):is(:focus-visible,.kfocus){box-shadow:var(--shadow-held)}
+:root[data-shell-ring=off] .bar .module:is(:focus-visible,.kfocus){box-shadow:none;color:var(--primary)}
+:root{--shell-sel:color-mix(in srgb,var(--primary) 18%,transparent)}
 .panel .seg [role=radio]:focus-visible{box-shadow:inset 0 0 0 2px var(--primary)}
 .panel .rng input:focus-visible::-webkit-slider-thumb,.panel .rng input:focus-visible::-moz-range-thumb{box-shadow:inset 0 1px 0 var(--primary-hi),inset 0 -2px 0 var(--primary-deep),0 0 0 2px var(--primary)}
 .panel .nv:hover,.panel .sx:hover{background:transparent}

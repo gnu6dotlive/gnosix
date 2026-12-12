@@ -255,7 +255,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   const statusBox = await page.locator('[data-entity="mod.main.status"]').boundingBox();
   await page.mouse.move(statusBox.x + statusBox.width / 2, statusBox.y + statusBox.height / 2, { steps: 3 });
   await page.waitForTimeout(450);
-  check('a dwell on another module switches the envelope', await ev(() => decklab.scene().entities['env.main']?.tab === 'status' && document.querySelectorAll('[data-entity="env.main"] [role=switch]').length === 2));
+  check('a dwell on another module switches the envelope', await ev(() => decklab.scene().entities['env.main']?.tab === 'status' && document.querySelectorAll('[data-entity="env.main"] [role=switch]').length === 4));
   await live('envelope on the status');
   await shot('11-envelope-status');
   const tSw = await topo();
@@ -1212,6 +1212,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   // ---- tranche 8j: the modules between the Deck and the Bar (Q-07 B) ----
   {
     const reveal = await ev(() => { const r = decklab.prefs.barReveal; decklab.setPref('barReveal', 'always'); return r; });
+    // (the drops aim at a token's place measured at rest: the tokens lie side
+    // by side here; stacked tokens fan out under a carried module, port P8)
+    await ev(() => decklab.setPref('tokStack', false));
     await page.mouse.move(700, 300);
     await page.waitForTimeout(300);
     const mods = () => ev(() => { const s = decklab.scene(), of = k => Object.values(s.entities).filter(e => e.kind === k && e.output === 'main').sort((a, b) => a.order - b.order).map(e => e.module).join(); return { bar: of('module'), deck: of('deckmodule') }; });
@@ -1306,6 +1309,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click());
     await page.waitForTimeout(250);
     await ev(r => decklab.setPref('barReveal', r), reveal);
+    await ev(() => decklab.setPref('tokStack', true));
     await page.waitForTimeout(300);
   }
 
@@ -1346,7 +1350,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(450);
     await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2, { steps: 3 });
     await page.waitForTimeout(450);
-    await page.keyboard.press('ArrowRight');
+    // (along the Bar: an arrow inwards would give the keys back to the window, Q-35)
+    await page.keyboard.press('ArrowDown');
     // (the pointer would retake the focus on a window it crosses: « curseur d'abord »)
     await ev(() => decklab.setPref('cursorScope', 'none'));
     await page.mouse.move(away.x, away.y);
@@ -1857,16 +1862,19 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     // each Deck item of main: its kind, its box, its rotation (the Deck is on the bottom side: no side rotation)
     const deck = () => ev(() => [...document.querySelectorAll('[data-out="main"] .deck > [data-entity]')].map(n => {
       const e = decklab.scene().entities[n.dataset.entity], m = /rotate\(([-\d.e]+)deg\)/.exec(n.style.transform), t = /translate\(([-\d.e]+)px, ([-\d.e]+)px\)/.exec(n.style.transform);
-      return { id: n.dataset.entity, kind: e?.kind, w: parseFloat(n.style.width), h: parseFloat(n.style.height), rot: m ? +m[1] : 0, x: t ? +t[1] : 0, y: t ? +t[2] + parseFloat(n.style.height) / 2 : 0 };
+      return { id: n.dataset.entity, kind: e?.kind, tok: n.classList.contains('token'), w: parseFloat(n.style.width), h: parseFloat(n.style.height), rot: m ? +m[1] : 0, x: t ? +t[1] : 0, y: t ? +t[2] + parseFloat(n.style.height) / 2 : 0 };
     }).filter(c => c.kind).sort((a, b) => a.x - b.x));
+    // (the modules are round tokens by default, Q-33: the cards' size is the others')
+    const cardsOf = d => d.filter(c => !c.tok);
     const set = p => ev(p => { for (const [k, v] of Object.entries(p)) decklab.setPref(k, v); }, p);
     const green = () => ev(() => decklab.checks().filter(c => c.errors.length).map(c => c.name + ': ' + c.errors.join(';')));
     await page.mouse.move(700, 200);
     await ev(() => decklab.applyPreset('gnosix')); await page.waitForTimeout(500);
     // V1: a row by default: nothing tilts, nothing is lifted
     const d0 = await deck();
-    check('8v V1: by default the Deck is a straight row (Q-20)', d0.length > 5 && d0.every(c => Math.abs(c.rot) < 1e-6) && new Set(d0.map(c => Math.round(c.y))).size === 1, JSON.stringify(d0.map(c => [c.rot, Math.round(c.y)])));
-    check('8v V2: … of the v3\'s cards, 48 × 67', d0.every(c => Math.round(c.w) === 48 && Math.round(c.h) === 67));
+    check('8v V1: by default the Deck is a straight row (Q-20)', d0.length > 5 && d0.every(c => Math.abs(c.rot) < 1e-6) && new Set(cardsOf(d0).map(c => Math.round(c.y))).size === 1, JSON.stringify(d0.map(c => [c.rot, Math.round(c.y)])));
+    check('8v V2: … of the v3\'s cards, 48 × 67', cardsOf(d0).every(c => Math.round(c.w) === 48 && Math.round(c.h) === 67));
+    check('P8: by default the modules are round tokens, 32 px (v2 0.66 of the card, Q-33)', d0.filter(c => c.tok).length === 3 && d0.filter(c => c.tok).every(c => Math.round(c.w) === 32 && Math.round(c.h) === 32), JSON.stringify(d0.filter(c => c.tok)));
     // V1: the fan takes the hand only
     await set({ composition: 'fan' }); await page.waitForTimeout(700);
     const d1 = await deck(), hand = d1.filter(c => c.kind === 'card'), rest = d1.filter(c => c.kind !== 'card');
@@ -1879,7 +1887,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     for (const form of ['tile', 'playing', 'tarot']) for (const face of ['ivory', 'dark']) for (const composition of ['row', 'fan']) {
       await set({ cardForm: form, cardFace: face, composition }); await page.waitForTimeout(450);
       const d = await deck(), want = form === 'tile' ? [48, 48] : form === 'tarot' ? [48, 84] : [48, 67];
-      if (!d.every(c => Math.round(c.w) === want[0] && Math.round(c.h) === want[1])) bad.push(`${form}/${face}/${composition}: size`);
+      if (!cardsOf(d).every(c => Math.round(c.w) === want[0] && Math.round(c.h) === want[1])) bad.push(`${form}/${face}/${composition}: size`);
       const g = await green(); if (g.length) bad.push(`${form}/${face}/${composition}: ${g.join(' | ')}`);
     }
     check('8v V2/V6: every form × face × composition has its size, and every check stays green', !bad.length, bad.join(' ; '));
@@ -1924,7 +1932,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await shot('8v-dark');
     // V2/V5: the size and the wave's magnification
     await set({ cardFace: 'ivory', cardSize: 64 }); await page.waitForTimeout(450);
-    check('8v V2: the size sets every card (64 × 90)', (await deck()).every(c => Math.round(c.w) === 64 && Math.round(c.h) === 90) && (await green()).length === 0);
+    check('8v V2: the size sets every card (64 × 90)', cardsOf(await deck()).every(c => Math.round(c.w) === 64 && Math.round(c.h) === 90) && (await green()).length === 0);
     await set({ cardSize: 48, magnify: 2 }); await page.waitForTimeout(300);
     const c1 = await ev(() => { const r = document.querySelector('[data-out="main"] .deck [data-entity="card.main.3"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     await page.mouse.move(c1.x, c1.y, { steps: 4 }); await page.waitForTimeout(700);
@@ -1939,9 +1947,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
       return { prefs: [...new Set([...p.querySelectorAll('[data-pref]')].map(n => n.dataset.pref))].join(), faceOff: p.querySelector('[data-entity="panel.main.settings.cardFace.dark"]').getAttribute('aria-disabled') === 'true' || p.querySelector('[data-entity="panel.main.settings.cardFace.dark"]').disabled,
         arcOff: p.querySelector('[data-entity="panel.main.settings.fanArc"]').disabled, waits: p.querySelector('.building small')?.textContent || '' }; });
     const p0 = await pg();
-    check('8v V9: Réglages › Deck holds the form, face, size, magnification and the composition with its fan', p0.prefs.includes('cardForm,cardFace,cardSize,magnify,composition,fanArc,fanRot,fanLift'), p0.prefs);
+    check('8v V9: Réglages › Deck holds the form, face, size, magnification and the composition with its fan', p0.prefs.includes('cardForm,cardFace,cardSize,magnify') && p0.prefs.includes('composition,fanArc,fanRot,fanLift'), p0.prefs);
     // (the port campaign made the Deck's edge a setting: « Attend » no longer names it, nor the cards' form)
-    check('8v V5: in a row the fan\'s settings are greyed; its « Attend » names neither the cards\' form nor the Deck\'s edge', p0.arcOff && !/bord du Deck|forme des cartes/.test(p0.waits) && /Attend/.test(p0.waits), JSON.stringify(p0));
+    check('8v V5: in a row the fan\'s settings are greyed; the Deck page waits for nothing (all ported)', p0.arcOff && p0.waits === '', JSON.stringify(p0));
     await ev(() => document.querySelector('[data-entity="panel.main.settings.cardForm.tile"]').click()); await page.waitForTimeout(300);
     check('8v V4/V9: a click on « Tuile » sets it; the face is then greyed', await ev(() => decklab.prefs.cardForm === 'tile') && (await pg()).faceOff);
     await ev(() => document.querySelector('[data-entity="panel.main.settings.composition.fan"]').click()); await page.waitForTimeout(300);
@@ -1965,8 +1973,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await live('8v: the Deck as Tarot');
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(1200);
     const st1 = await ev(() => decklab.labState()), d9 = await deck();
-    check('8v: the lab is back as it was (a row of 48 × 67 cards)', JSON.stringify(st1) === JSON.stringify(st0) && d9.every(c => Math.abs(c.rot) < 0.01 && Math.round(c.h) === 67),
-      JSON.stringify({ diff: Object.keys(st0.prefs).filter(k => JSON.stringify(st0.prefs[k]) !== JSON.stringify(st1.prefs[k])), wm: JSON.stringify(st0.wm) === JSON.stringify(st1.wm), rails: JSON.stringify(st0.rails) + JSON.stringify(st1.rails), d: d9.filter(c => Math.abs(c.rot) >= 0.01 || Math.round(c.h) !== 67).map(c => c.id) }));
+    check('8v: the lab is back as it was (a row of 48 × 67 cards)', JSON.stringify(st1) === JSON.stringify(st0) && cardsOf(d9).every(c => Math.abs(c.rot) < 0.01 && Math.round(c.h) === 67),
+      JSON.stringify({ diff: Object.keys(st0.prefs).filter(k => JSON.stringify(st0.prefs[k]) !== JSON.stringify(st1.prefs[k])), wm: JSON.stringify(st0.wm) === JSON.stringify(st1.wm), rails: JSON.stringify(st0.rails) + JSON.stringify(st1.rails), d: cardsOf(d9).filter(c => Math.abs(c.rot) >= 0.01 || Math.round(c.h) !== 67).map(c => c.id) }));
   }
   // ---- tranche 8w: a filled field keeps the keyboard; the surfaces at the grab (the v2's, W1–W5) ----
   {
@@ -2519,7 +2527,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barThick', 48); decklab.setPref('deckEdge', 'right'); decklab.setPref('reserveDeck', true); }); await page.waitForTimeout(500);
     const dk = await ev(() => {
       const v = decklab.views.find(x => x.id === 'main'), T = v.topo, k = v.root.getBoundingClientRect().width / T.w;
-      const cards = [...document.querySelectorAll('[data-out=main] .deck .card')].map(n => n.getBoundingClientRect());
+      const cards = [...document.querySelectorAll('[data-out=main] .deck .card:not(.token)')].map(n => n.getBoundingClientRect());
       const deckL = Math.min(...cards.map(r => r.left)), wins = [...document.querySelectorAll('[data-out=main] .win')].map(n => n.getBoundingClientRect());
       return { side: T.side, bar: T.out.metrics.thickness, upright: cards.every(r => r.height >= r.width), clear: wins.every(r => r.right <= deckL + 1), k };
     });
@@ -2600,7 +2608,186 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(60);
     check('port P7: « Glissement du panneau » 0: a cut, as before', await ev(() => !decklab.views.find(x => x.id === 'main').glide && !document.querySelector('[data-out=main] .envelope > .envold')));
     await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(200);
+    // P8 · the modules' form (Q-33): tokens by default, cards, one menu token, « selon la place »
+    const mods = () => ev(() => [...document.querySelectorAll('[data-out=main] .deck > .deckmodule')].map(n => ({ id: n.dataset.entity, kind: n.dataset.kind, tok: n.classList.contains('token'), w: Math.round(parseFloat(n.style.width)), h: Math.round(parseFloat(n.style.height)), r: n.style.borderRadius })));
+    const m0 = await mods();
+    check('port P8: by default the Deck\'s modules are round tokens', m0.length === 3 && m0.every(m => m.tok && m.w === m.h && parseFloat(m.r) * 2 >= m.w - 1), JSON.stringify(m0));
+    await ev(() => decklab.setPref('moduleForm', 'cards')); await page.waitForTimeout(500);
+    const m1 = await mods();
+    check('port P8: « Cartes »: the modules are cards, the hand\'s size', m1.length === 3 && m1.every(m => !m.tok && m.w === 48 && m.h === 67), JSON.stringify(m1));
+    await ev(() => decklab.setPref('tokScale', 1)); await ev(() => decklab.setPref('moduleForm', 'tokens')); await page.waitForTimeout(500);
+    check('port P8: « Taille des jetons » sizes them', (await mods()).every(m => m.tok && m.w === 48), JSON.stringify(await mods()));
+    await ev(() => decklab.setPref('tokScale', 0.4)); await page.waitForTimeout(500);
+    check('port P8: … never under the minimum target (32 px)', (await mods()).every(m => m.w === 32), JSON.stringify(await mods()));
+    await ev(() => decklab.setPref('tokScale', 0.66)); await ev(() => decklab.setPref('moduleForm', 'menu')); await page.waitForTimeout(500);
+    const m2 = await mods(), kbDeck = await ev(() => { const s = decklab.scene(); return Object.values(s.entities).filter(e => e.within === 'deck.main' && !e.inMenu).map(e => e.kind); });
+    check('port P8: « Bouton + menu »: one token stands for the modules, which leave the row and the keyboard\'s path', m2.length === 1 && m2[0].kind === 'modmenu' && m2[0].tok && !kbDeck.includes('deckmodule'), JSON.stringify({ m2, kbDeck }));
+    check('port P8: … the scene\'s checks hold (the modules keep their orders)', (await green()).length === 0, JSON.stringify(await green()));
+    await ev(() => document.querySelector('[data-entity="modmenu.main"]').click()); await page.waitForTimeout(400);
+    const rowsM = await ev(() => [...document.querySelectorAll('[data-out=main] .sheet .mi')].map(n => n.textContent.trim()));
+    check('port P8: its sheet lists the modules', JSON.stringify(rowsM) === JSON.stringify(['Dictée', 'Réglages', 'Applications']), JSON.stringify(rowsM));
+    await ev(() => [...document.querySelectorAll('[data-out=main] .sheet .mi')].find(n => n.textContent.includes('Réglages')).click()); await page.waitForTimeout(500);
+    check('port P8: a row plays its module (Réglages open)', await ev(() => Object.values(decklab.scene().entities).some(e => e.kind === 'panel' && e.output === 'main')));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]')?.click()); await page.waitForTimeout(300);
+    await ev(() => { decklab.setPref('moduleForm', 'context'); decklab.setPref('cardSize', 72); }); await page.waitForTimeout(500);
+    const ctxFew = (await mods()).map(m => m.kind);
+    await ev(() => decklab.setPref('ctxShare', 0.3)); await page.waitForTimeout(500);
+    const ctxMany = (await mods()).map(m => m.kind);
+    check('port P8: « Selon la place »: tokens while the Deck has room, the menu once the hand and the cache crowd it', ctxFew.length === 3 && ctxFew.every(k => k === 'deckmodule') && ctxMany.length === 1 && ctxMany[0] === 'modmenu', JSON.stringify({ ctxFew, ctxMany }));
+    await ev(() => decklab.setLang('en')); await page.waitForTimeout(200);
+    await ev(() => decklab.openSettings('card.main.module.settings')); await page.waitForTimeout(300);
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.nav.deck"]').click()); await page.waitForTimeout(400);
+    check('port P8: Réglages › Deck › Modules, in English', await ev(() => { const t = document.querySelector('[data-entity="panel.main.settings"] .setpage').textContent; return /Module form/.test(t) && /By room/.test(t) && /Token size/.test(t) && /Menu threshold/.test(t); }));
+    await ev(() => document.querySelector('[data-entity="panel.main.settings.close"]')?.click()); await page.waitForTimeout(200);
+    await ev(() => decklab.setLang('fr')); await page.waitForTimeout(200);
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(500);
+    // P9 · ivory, the v2's light tint as a full theme (Q-34)
+    const theme = () => ev(() => { const r = document.documentElement, cs = getComputedStyle(r); return { theme: r.dataset.theme, surface: cs.getPropertyValue('--surface').trim(), ink: cs.getPropertyValue('--ink').trim(), scheme: cs.colorScheme }; });
+    const th0 = await theme();
+    await ev(() => decklab.setPref('matTint', 'ivory')); await page.waitForTimeout(400);
+    const th1 = await theme();
+    check('port P9: « Ivoire » switches every token to the light theme, at once', th0.theme === 'dark' && th1.theme === 'ivory' && th1.surface === '#f4efe6' && th1.ink === '#1b1a20' && th1.scheme === 'light', JSON.stringify({ th0, th1 }));
+    check('port P9: … and the live checks stay green', (await green()).length === 0, JSON.stringify(await green()));
+    await shot('port-p9-ivory');
+    await ev(() => decklab.setPref('matTint', 'graphite')); await page.waitForTimeout(300);
+    check('port P9: « Graphite » brings the dark theme back', JSON.stringify(await theme()) === JSON.stringify(th0), JSON.stringify(await theme()));
+    // P10 · the keyboard on the shell (Q-35)
+    const lw = await ev(() => { const ws = [...document.querySelectorAll('[data-out=main] .win')].map(n => ({ n, r: n.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left || b.r.bottom - a.r.bottom)[0]; return { x: ws.r.left + ws.r.width / 2, y: ws.r.top + ws.r.height / 2 }; });
+    await page.mouse.click(lw.x, lw.y); await page.waitForTimeout(200);
+    const wf = await ev(() => decklab.wm.focus);
+    await page.keyboard.press('Alt+ArrowLeft'); await page.waitForTimeout(250);
+    const inBar = await ev(() => !!document.activeElement?.closest('.bar') && document.activeElement.matches('.module'));
+    check('port P10: Super+← from the leftmost window reaches the Bar', inBar, JSON.stringify(await ev(() => document.activeElement?.dataset?.entity)));
+    const ring = await ev(() => getComputedStyle(document.activeElement).boxShadow);
+    check('port P10: the shell\'s focus frame is drawn there (on by default)', /inset/.test(ring), ring);
+    await ev(() => decklab.setPref('shellRing', false)); await page.waitForTimeout(150);
+    const sel = await ev(() => { const cs = getComputedStyle(document.activeElement); return { sh: cs.boxShadow, bg: cs.backgroundImage, c: cs.color }; });
+    check('port P10: « Cadre de focus sur le shell » off: no frame, the selection keeps its matter', !/inset/.test(sel.sh) && /gradient/.test(sel.bg), JSON.stringify(sel));
+    await ev(() => decklab.setPref('shellRing', true));
+    await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200);
+    check('port P10: an arrow inwards gives the keys back to the window', await ev(w => !document.activeElement?.closest('.bar') && decklab.wm.focus === w, wf));
+    await page.keyboard.press('Alt+ArrowDown'); await page.waitForTimeout(250);
+    const inDeck = await ev(() => !!document.activeElement?.closest('.deck'));
+    check('port P10: Super+↓ from a window at the bottom reaches the Deck', inDeck, JSON.stringify(await ev(() => document.activeElement?.dataset?.entity)));
+    await page.keyboard.press('ArrowUp'); await page.waitForTimeout(200);
+    await ev(() => decklab.setPref('shellInGraph', false)); await page.waitForTimeout(100);
+    await page.keyboard.press('Alt+ArrowLeft'); await page.waitForTimeout(250);
+    check('port P10: « Les flèches atteignent la Bar et le Deck » off: the arrow stays among the windows', await ev(() => !document.activeElement?.closest('.bar')));
+    await ev(() => decklab.setPref('shellInGraph', true));
+    // the Session cube: hand-drawn (a written exception to Tabler), its lid lifts as the session opens
+    const cube = () => ev(() => { const g = document.querySelector('[data-out=main] .bar .gx [data-cube]'); return g && { cube: g.getAttribute('transform') || '', lid: g.querySelector('[data-lid]').getAttribute('transform') || '' }; });
+    const cb0 = await cube();
+    await ev(() => document.querySelector('[data-entity="mod.main.session"]').click()); await page.waitForTimeout(500);
+    const cb1 = await cube();
+    check('port P10: the Session cube lifts its lid while the session is open (« Couvercle », the default)', cb0 && /^$|translate\(-?0\.00 -?0\.00\) rotate\(-?0\.00/.test(cb0.lid) && /rotate\(-1[34]/.test(cb1.lid) && !cb1.cube, JSON.stringify({ cb0, cb1 }));
+    await ev(() => decklab.setPref('logoAnim', 'spin')); await page.waitForTimeout(400);
+    const cb2 = await cube();
+    check('port P10: « Rotation » turns it a sixth of a turn', /rotate\(5\d|rotate\(60/.test(cb2.cube) && !cb2.lid, JSON.stringify(cb2));
+    await ev(() => decklab.setPref('logoAnim', 'none')); await page.waitForTimeout(300);
+    const cb3 = await cube();
+    check('port P10: « Aucune » keeps it still', /rotate\(0\.00/.test(cb3.lid) || (!cb3.lid && !cb3.cube) || /translate\(-?0\.00 -?0\.00\) rotate\(-?0\.00/.test(cb3.lid), JSON.stringify(cb3));
+    await ev(() => document.querySelector('[data-entity="mod.main.session"]').click()); await page.waitForTimeout(300);
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(500);
+    // P8 · the tokens lie overlapped at rest, and fan out when approached (the v2's modSpread)
+    await page.mouse.move(700, 200); await page.waitForTimeout(600);
+    const tokX = () => ev(() => [...document.querySelectorAll('[data-out=main] .deck > .deckmodule')].map(n => n.getBoundingClientRect()).sort((a, b) => a.left - b.left).map(r => [r.left, r.width]));
+    const rest = await tokX();
+    check('port P8: at rest the tokens overlap (« Jetons serrés au repos »)', rest.length === 3 && rest[1][0] - rest[0][0] < rest[0][1] * 0.8, JSON.stringify(rest));
+    await page.mouse.move(rest[1][0] + rest[1][1] / 2, (await ev(() => document.querySelector('[data-out=main] .deck > .deckmodule').getBoundingClientRect().top)) + 8, { steps: 4 }); await page.waitForTimeout(700);
+    const fan = await tokX();
+    check('port P8: approached, they fan out apart', fan[1][0] - fan[0][0] >= fan[0][1], JSON.stringify(fan));
+    // P12 · the name over a hovered card (the v2's tab); the tokens close first, or the cards slide from under the pointer
+    await page.mouse.move(700, 200, { steps: 2 }); await page.waitForTimeout(600);
+    const c0 = await ev(() => { const n = document.querySelector('[data-out=main] .deck > .card[data-kind=card]'), r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, name: n.querySelector('.nm').textContent }; });
+    await page.mouse.move(c0.x, c0.y, { steps: 4 }); await page.waitForTimeout(500);
+    const tb = await ev(() => { const t = document.querySelector('[data-out=main] .cardtab'); return t && { shown: !t.hidden, text: t.textContent, hidden: t.getAttribute('aria-hidden') }; });
+    check('port P12: a hovered card carries its name above it, hidden from assistive technology', tb?.shown && tb.text === c0.name && tb.hidden === 'true', JSON.stringify({ tb, c0 }));
+    check('port P12: … in the Deck\'s matter: the live checks stay green', (await green()).length === 0, JSON.stringify(await green()));
+    await shot('port-p12-tab');
+    await page.mouse.move(700, 200, { steps: 3 }); await page.waitForTimeout(400);
+    check('port P12: it goes when the pointer leaves', await ev(() => document.querySelector('[data-out=main] .cardtab').hidden));
+    // P11 · the tray, its menus, the OSD, the quick settings and the music
+    await ev(() => decklab.setPref('barReveal', 'always')); await page.waitForTimeout(400);
+    const trays = await ev(() => [...document.querySelectorAll('[data-out=main] .bar .trayitem')].map(n => n.dataset.entity));
+    check('port P11: the Bar shows a running tray app\'s icon, before the status module', JSON.stringify(trays) === JSON.stringify(['tray.main.music', 'tray.main.chat']) && await ev(() => { const ns = [...document.querySelectorAll('[data-out=main] .bar > *')].sort((a, b) => +a.style.order - +b.style.order).map(n => n.dataset.entity); return ns.indexOf('tray.main.chat') + 1 === ns.indexOf('mod.main.status'); }), JSON.stringify(trays));
+    await ev(() => document.querySelector('[data-entity="tray.main.music"]').click()); await page.waitForTimeout(400);
+    const trow = await ev(() => [...document.querySelectorAll('[data-out=main] .envelope .eb')].map(n => n.textContent.trim()));
+    check('port P11: its menu shows, plays (the music) and quits', await ev(() => decklab.scene().entities['env.main']?.tab === 'tray:music') && trow.length === 3 && trow[1] === 'Lecture' && /^Quitter \(\d+ fenêtres?\)$/.test(trow[2]), JSON.stringify(trow));
+    await ev(() => document.querySelector('[data-entity="env.main.mute"]').click()); await page.waitForTimeout(300);
+    check('port P11: « Lecture » plays the music (the clock\'s media row follows)', await ev(() => decklab.scene().entities['mod.main.clock'].state?.playing === true && !decklab.scene().entities['env.main']));
+    await ev(() => document.querySelector('[data-entity="tray.main.chat"]').click()); await page.waitForTimeout(300);
+    await ev(() => document.querySelector('[data-entity="env.main.quit"]').click()); await page.waitForTimeout(400);
+    check('port P11: « Quitter » closes its windows, and its icon leaves the Bar', await ev(() => !Object.values(decklab.wm.windows).some(w => w.app === 'chat') && !document.querySelector('[data-entity="tray.main.chat"]')));
+    check('port P11: … the live checks stay green', (await green()).length === 0, JSON.stringify(await green()));
+    const sb2 = await ev(() => { const r = document.querySelector('[data-entity="mod.main.status"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const vol0 = await ev(() => decklab.scene().entities['mod.main.status'].state.volume);
+    await page.mouse.move(sb2.x, sb2.y); await page.mouse.wheel(0, -100); await page.waitForTimeout(350);
+    const osd = await ev(() => ({ tab: decklab.scene().entities['env.main']?.tab, vol: decklab.scene().entities['mod.main.status'].state.volume, text: document.querySelector('[data-out=main] .envelope .osd output')?.textContent, live: document.querySelector('[data-out=main] .envelope .osd')?.getAttribute('role') }));
+    check('port P11: the wheel over the status module raises the volume; the OSD shows the level', osd.tab === 'osd' && osd.vol === vol0 + 5 && osd.text === `${vol0 + 5} %` && osd.live === 'status', JSON.stringify(osd));
+    await shot('port-p11-osd');
+    await page.waitForTimeout(1500);
+    check('port P11: … for a moment (1.3 s)', await ev(() => !decklab.scene().entities['env.main']));
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(400);
+    const qs = await ev(() => [...document.querySelectorAll('[data-out=main] .envelope [data-action]')].map(n => n.dataset.action));
+    check('port P11: the quick settings: the radios, « Ne pas déranger », mute, volume, brightness', ['status.wifi', 'status.bt', 'status.dnd', 'status.mute', 'status.voldown', 'status.volup', 'status.bridown', 'status.briup'].every(a => qs.includes(a)), JSON.stringify(qs));
+    await ev(() => document.querySelector('[data-entity="env.main.dnd"]').click()); await page.waitForTimeout(200);
+    check('port P11: « Ne pas déranger » there is the centre\'s', await ev(() => decklab.prefs.dnd === true && document.querySelector('[data-entity="env.main.dnd"]').getAttribute('aria-checked') === 'true'));
+    await ev(() => document.querySelector('[data-entity="env.main.dnd"]').click()); await page.waitForTimeout(200);
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(300);
+    await page.mouse.move(700, 300); await page.waitForTimeout(200); // (the pointer left on the status module would carry the envelope back there by a dwell)
+    await ev(() => document.querySelector('[data-entity="mod.main.clock"]').click()); await page.waitForTimeout(400);
+    check('port P11: the clock\'s panel carries the music', await ev(() => /Musique/.test(document.querySelector('[data-out=main] .envelope .media')?.textContent || '') && !!document.querySelector('[data-entity="env.main.media.play"]')));
+    await ev(() => document.querySelector('[data-entity="mod.main.clock"]').click()); await page.waitForTimeout(300);
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(600);
+    // P13 · the cache's other v2 forms (Q-36): a sleeve, spines, a row
+    await ev(() => decklab.setPref('barReveal', 'hover')); await page.mouse.move(700, 200);
+    const opened13 = [];
+    for (const c of ['card.main.1', 'card.main.2', 'card.main.1']) { await page.locator(`[data-entity="${c}"]`).click({ modifiers: ['Shift'] }); await page.waitForTimeout(350); opened13.push(await ev(() => decklab.wm.focus)); }
+    for (const id of opened13) { await ev(i => { decklab.wm.focus = i; decklab.act(Object.values(decklab.scene().entities).find(e => e.kind === 'card' && e.output === 'main' && e.app === decklab.wm.windows[i].app).id, 'stash'); }, id); await page.waitForTimeout(450); }
+    await page.mouse.move(700, 200); await page.waitForTimeout(300);
+    const nStash = await ev(() => decklab.wm.stash.length);
+    const fanOf = () => ev(() => [...document.querySelectorAll('[data-out=main] .deck > .stash')].map(n => ({ id: n.dataset.entity, fanned: n.classList.contains('fanned'), hid: n.querySelector('.fan')?.getAttribute('aria-hidden'), w: n.offsetWidth, h: n.offsetHeight, fc: [...n.querySelectorAll('.fan .fc')].map(c => [c.offsetLeft, c.offsetWidth]) })));
+    await ev(() => decklab.setPref('stashForm', 'sleeve')); await page.waitForTimeout(600);
+    const sl = await fanOf(), st13 = sl[0]?.fc || [];
+    check('port P13: « Une pochette »: one pile, its windows fanned (half of each shows), hidden from assistive technology', sl.length === 1 && sl[0].fanned && sl[0].hid === 'true' && st13.length === nStash && nStash >= 3 && st13[1][0] - st13[0][0] < st13[0][1] * 0.6, JSON.stringify({ sl, nStash }));
+    check('port P13: … the live checks stay green', (await green()).length === 0, JSON.stringify(await green()));
+    const pr13 = await ev(() => { const r = document.querySelector('[data-out=main] .deck > .stash').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.move(pr13.x, pr13.y, { steps: 4 }); await page.waitForTimeout(700);
+    const op = (await fanOf())[0].fc;
+    check('port P13: « S\'ouvre au survol »: approached, the windows move apart', op[1][0] - op[0][0] >= op[0][1], JSON.stringify(op));
+    await shot('port-p13-sleeve-open');
+    await page.mouse.move(700, 200, { steps: 3 }); await page.waitForTimeout(600);
+    await ev(() => decklab.setPref('stashForm', 'spines')); await page.waitForTimeout(600);
+    const sp = await fanOf();
+    check('port P13: « Des tranches »: spines 9 px wide at rest; the pile never under the minimum target', sp.length === 1 && sp[0].fc.every(([, w]) => Math.round(w) === 9) && sp[0].w >= 32, JSON.stringify(sp));
+    await ev(() => decklab.setPref('stashForm', 'row')); await page.waitForTimeout(600);
+    const rw = await fanOf(), apps13 = await ev(() => new Set(decklab.wm.stash.map(i => decklab.wm.windows[i].app)).size);
+    check('port P13: « Une rangée »: one pile per app, uncapped, each fanned', rw.length === apps13 && rw.every(p => p.fanned) && (await green()).length === 0, JSON.stringify({ rw, apps13, g: await green() }));
+    await ev(() => decklab.setPref('stashForm', 'pile')); await page.waitForTimeout(300);
+    // P14 · one panel per module (the v2's A) beside the one envelope (B)
+    await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); decklab.setPref('barPanels', 'perModule'); }); await page.waitForTimeout(400);
+    await ev(() => document.querySelector('[data-entity="mod.main.clock"]').click()); await page.waitForTimeout(300);
+    const stb = await ev(() => { const r = document.querySelector('[data-entity="mod.main.status"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.move(stb.x, stb.y, { steps: 3 }); await page.waitForTimeout(500);
+    check('port P14: « Un par module »: once open, hovering another module does not move the panel (only a click opens another)', await ev(() => decklab.scene().entities['env.main']?.tab === 'clock'));
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(80);
+    check('port P14: … a click opens the other afresh: no glide, no strip', await ev(() => decklab.scene().entities['env.main']?.tab === 'status' && !decklab.views.find(x => x.id === 'main').glide && !document.querySelector('[data-out=main] .envelope > .envold')));
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(200);
+    await ev(() => decklab.setPref('barPanels', 'envelope')); await page.mouse.move(700, 300); await page.waitForTimeout(200);
+    await ev(() => document.querySelector('[data-entity="mod.main.clock"]').click()); await page.waitForTimeout(300);
+    await page.mouse.move(stb.x, stb.y, { steps: 3 }); await page.waitForTimeout(500);
+    check('port P14: « Une enveloppe » (default): once open, a dwell on another module moves it there, even with panels on a click (the v2\'s B)', await ev(() => decklab.scene().entities['env.main']?.tab === 'status'));
+    await ev(() => decklab.scene().entities['env.main'] && document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(200);
+    // P15 · the cards' inset from the edge, and the shape kept
+    const foot = () => ev(() => { const o = document.querySelector('[data-out=main]').getBoundingClientRect(), c = document.querySelector('[data-out=main] .deck > .card[data-kind=card]').getBoundingClientRect(); return o.bottom - c.bottom; });
+    const f0 = await foot();
+    await ev(() => decklab.setPref('deckPad', 20)); await page.waitForTimeout(600);
+    const f1 = await foot();
+    check('port P15: « Retrait des cartes du bord » raises the cards from the edge (screen px: the cards are drawn scaled)', f1 > f0 * 1.3, JSON.stringify({ f0, f1 }));
+    await ev(() => decklab.setPref('shapeHole', 30)); await page.waitForTimeout(200);
+    check('port P15: the shape\'s radii are settings, kept', await ev(() => decklab.shape.holeRadius === 30 && JSON.parse(localStorage.getItem('decklabv3.prefs')).prefs.shapeHole === 30));
+    check('port P15: … the live checks stay green', (await green()).length === 0, JSON.stringify(await green()));
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(600);
     check('port: the lab is back as it was, the live checks green', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await green()).length === 0, JSON.stringify(await green()));
   }
 

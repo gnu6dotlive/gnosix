@@ -1,7 +1,7 @@
 # Stratégie de QA — couches, couverture, angles morts
 
-**Date :** 2026-12-10. **Chiffres de référence (après 9d) :** 220 tests node, QA 1668/1668 sur
-les trois graines (2026, 7, 99), le même total ; `tools/ci.sh` les joue d'une commande. Voir `STATUS.md` pour la date et la tête.
+**Date :** 2026-12-11. **Chiffres de référence (après 9e, en local) :** 232 tests node, QA 1741/1741
+sur la graine 7 (1668/1668 sur les trois graines après 9d) ; `tools/ci.sh` les joue d'une commande. Voir `STATUS.md` pour la date et la tête.
 
 ## 1. Les couches
 

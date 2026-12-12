@@ -1,6 +1,6 @@
 # decklabv3 — STATUS
 
-**Date :** 2026-12-10. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** tranche 9d (le col de l'enveloppe) ; `main` contient jusqu'à 9c (MR !9). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
+**Date :** 2026-12-11. **Branche :** `campaign/decklab-v2-20261209`. **Tête :** 9e, la campagne de portage (commits locaux, pas encore poussés) ; `main` contient jusqu'à 9d (MR !10). **Worktree :** `decklabv1` (sous `~/Projects/gnosix`).
 **Labo actif :** `docs/prototypes/decklabv3/` → `docs/prototypes/decklabv3.html`.
 **Labo de référence gelé :** `docs/prototypes/decklabv2/` (décision D6).
 
@@ -8,15 +8,15 @@
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
-| Construction | page de **535 KiB**, **34 modules**, **70 icônes** | `python3 build.py` |
-| Tests node | **220 / 220**, dans 30 fichiers | `node --test tests/` |
+| Construction | page de **610 KiB**, **35 modules**, **77 icônes** | `python3 build.py` |
+| Tests node | **232 / 232**, dans 31 fichiers | `node --test tests/` |
 | Chaîne locale | `tools/ci.sh` : build, node, QA × 3, `check_ops.py`, code de sortie 0 | `tools/ci.sh` |
-| QA navigateur, graine 2026 | **1668 / 1668** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
-| QA navigateur, graines 7 et 99 | **1668 / 1668** (le même total) | idem |
+| QA navigateur, graine 7 | **1741 / 1741** | `QA_FUZZ_SEED=<graine> node qa/run.cjs <hors-dépôt>` |
+| QA navigateur, graines 2026 et 99 | à rejouer par `tools/ci.sh` à l'intégration de la campagne (1668 / 1668 après 9d) | idem |
 
 Le total de la QA est le même sur les trois graines depuis 8t (`DL-016` : les lignes de
-`decklab.checks()` sont fixes). Les chiffres ci-dessus sont ceux du 2026-12-11, après le col de
-l'enveloppe (9d) ; ils sont à refaire à chaque tranche.
+`decklab.checks()` sont fixes). Les chiffres ci-dessus sont ceux du 2026-12-11, après la campagne de
+portage (9e, en local) ; ils sont à refaire à chaque tranche.
 
 ## Ce qui marche (OBSERVÉ ou QUALIFIÉ)
 
@@ -25,6 +25,7 @@ l'enveloppe (9d) ; ils sont à refaire à chaque tranche.
 - **Le Deck** : main commune et cartes locales, traversées de cartes et de fenêtres, cache, fiche,
   J10 (`CAP-03`, `CAP-05`, `CAP-06`, `CAP-07`) ; « Fermer les surfaces quand une carte est saisie » en réglage, activé par défaut (8w, `Q-02`) ; les formes de la v2 (tuile, carte, tarot), la face, la taille, une rangée par défaut et l'éventail en réglage (8v, `Q-20`).
 - **Aucun liseré de bord (9c)** : la règle de gnosix.ds #1 ; la rangée courante des Réglages de la matière de la page, l'espace actif en arête, le préréglage en vigueur par une puce, la notification critique par la rangée de puces en alerte (`Q-26`–`Q-28`, `CAP-30`). Le col de l'enveloppe : fait en 9d.
+- **La campagne de portage (9e, P1–P15)** : tout le dessin de la v2 est dans la v3, chaque choix en réglage (`parite-v2.md`) : quatre formes de modules, jetons par défaut, serrés au repos et qui s'écartent à l'approche (`Q-33`) ; le thème clair Ivoire entier (`Q-34`) ; l'anneau du shell, le shell dans le graphe du focus et le cube dessiné qui s'anime (`Q-35`) ; la zone de notification (icônes, menus, afficher, lecture, quitter), l'OSD du volume, les réglages rapides et la musique dans le panneau de l'horloge ; le nom au survol d'une carte ; la cache en pochette, en tranches ou en rangée (`Q-36`) ; un panneau par module à côté de l'enveloppe unique, qui glisse avec sa bande (`Q-32`) ; le clavier qui passe des fenêtres à la Bar et au Deck ; le retrait des cartes du bord et les rayons de la forme en réglages. La défausse de la v2 n'est pas portée : remplacée par I7 (`Q-37`).
 - **Le col (9d)** : l'enveloppe se tient à son module, collée au coin près d'un bout, comme dans la v2 (réglages « Panneaux collés au coin », « Distance de collage ») ; une coupe d'un module à l'autre (`Q-29`, `Q-30`, `CAP-12`). La v3 la collait toujours au coin : régression levée.
 - **Les reçus du bloc (9b)** : chaque écriture du bloc de raccourcis laisse un reçu relu dans le fichier (révision, raccourcis, conflits, raison), les six derniers dans Contrôles, comme dans la v2 (`CAP-19`).
 - **Le Super du labo et ses tracés (9a)** : Alt, Ctrl+Alt ou le bouton seulement, et le verrou « Super » de l'en-tête, comme dans la v2 (`Q-24`) ; les guides, la chaleur de la marge et le graphe du focus, qui lisent la topologie de la v3 (`Q-25`, `CAP-29`).

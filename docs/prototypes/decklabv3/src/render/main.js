@@ -1,10 +1,10 @@
 // decklabv3's page: one store (the scene), one wm (the windows), one view per
 // output. The loop draws; it never decides. Everything a test needs is on
 // window.decklab.
-import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules } from '../tx/tx.js';
+import { createStore, sceneErrors, handErrors, moduleErrors, moduleEntity, moduleLayout, restoreModules, DECKMODULE_ORDER } from '../tx/tx.js';
 import { createWM, exportLayout, importLayout, openWindow, focusWindow, stashWindow, drawWindow, stashList, moveToWorkspace, moveWindowTo, snapshotLayout, restoreLayout, dropHint, WM_DEFAULTS, toggleGroup, changeGroupActive, moveOutOfGroup, moveIntoGroup, resizeTiled, checkInvariants, closeWindow, toggleFloating, togglePin, togglePseudo, centerWindow, toggleSplit, swapSplit, swapWindows, windowInDirection, focusLast } from '../wm/wm.js';
 import { defaultContracts, flightContracts } from '../motion/motion.js';
-import { APPS, APP_META, appName, appIcon, appColor, isJoker } from './seed.js';
+import { APPS, APP_META, appName, appIcon, appColor, isJoker, TRAY_APPS } from './seed.js';
 import { seed, addOutput, OUTPUT_SPECS } from './seed.js';
 import { icon } from '../icons.js';
 import { PRESETS, presetState, matchPreset, cleanPrefs, cleanRails, tunables } from '../lab/presets.js';
@@ -21,7 +21,7 @@ import { toSide } from '../topology/material.js';
 import { RAIL_WIDTH, BORDER_THICKNESS } from '../topology/rail.js';
 import { secondRect, SCREEN2_DESC } from '../topology/outputs.js';
 import { ARROWS } from '../lab/overlays.js';
-import { cardDims, DECK } from './deck-layout.js';
+import { cardDims, DECK, deckOptions, moduleForm } from './deck-layout.js';
 import { dictFace, activation, nextState, scriptText } from './dictation.js';
 import { stashPiles, pileId, pileFor, STASH_CAP } from '../scene/stash.js';
 import { setLang, getLang, tr } from './i18n.js';
@@ -33,6 +33,7 @@ setLang(SAVED_LANG);
 document.documentElement.lang = SAVED_LANG;
 
 applyTokens(document.documentElement);
+document.documentElement.dataset.theme = 'dark';
 
 const store = createStore();
 const wm = createWM({ layout: 'dwindle', gapsIn: 6, gapsOut: 12 });
@@ -103,8 +104,22 @@ const prefs = {
   barThick: RAIL_WIDTH, deckEdge: 'auto', reserveDeck: false,
   // the v2's frame thickness (Avancé), the shell's BORDER_THICKNESS by default
   frame: BORDER_THICKNESS,
+  // the v2's « Retrait des cartes du bord » (Avancé)
+  deckPad: DECK.pad,
+  // the shape's radii and margin (Avancé), kept like every setting (the v2's
+  // shoulder, smoothing and margin, within the v3's checked ranges)
+  shapeFillet: SHAPE.fillet, shapeRound: SHAPE.round, shapeMargin: SHAPE.margin, shapeHole: SHAPE.holeRadius,
   // the v2's « Masqué jusqu'au bord »: the Deck rises when the pointer reaches its edge
   deckHides: false,
+  // the modules' form (Q-33, the v2's four): tokens by default; a token's size
+  // (v2 0.66 of the card's smaller side) and « selon la place »'s threshold
+  moduleForm: 'tokens', tokScale: 0.66, ctxShare: 0.55, tokStack: true,
+  // the name over a hovered card (the v2's 'tab', its height v2 26)
+  cardTab: true, tabH: 26, polTab: 'leave',
+  // the v2's keyboard on the shell (Q-35): the focus frame on the Bar and the
+  // Deck (off, the selection keeps its matter), Super+arrows from a window at
+  // the edge reach them, and the Session cube's animation
+  shellRing: true, shellInGraph: true, logoAnim: 'lid',
   // the v2's Deck tunables: the count on a pile, the wave's reach (in cards),
   // the tempo of the wave and the Bar's reveal (1: as declared)
   stashBadge: true, reach: 2.5, tempo: 1,
@@ -123,6 +138,9 @@ const prefs = {
   // with the pointer away. The Bar's envelope has its own (Bar page).
   polAppstack: 'outside', polPanel: 'outside', polSheet: 'outside', polIdleMs: 3000,
   barPanelOpen: 'hover', barPanelDwellMs: 180,
+  // the v2's A beside Q-04 B: one envelope whose content follows the module
+  // (the default), or one panel per module, each coming out afresh
+  barPanels: 'envelope',
   // 9d, the v2's: the envelope stands at its module; near a corner (its edge
   // within cornerSnapPx of it) it fuses with that corner (Q-29)
   cornerSnap: true, cornerSnapPx: 40,
@@ -144,6 +162,8 @@ const prefs = {
   // 8q, the v2's: the cache's form (one pack, or one pile per app capped at
   // stashCap piles, the rest in « + »), Q-15
   stashForm: 'pile', stashCap: STASH_CAP.def,
+  // a fanned cache opens (its windows apart) when the pointer comes near (v2)
+  stashSpreadHover: true,
   // a launch's retile: the windows already there slide to their new tiles,
   // in place before the card lands (Q-09 A); 0 is a jump
   retileMs: 140,
@@ -238,14 +258,17 @@ const notices = createNotices();
 let winDrag = null, winHold = null, winCard = null, winResize = null;
 // the card's gesture, from the settings (v2's Comportement)
 const dragOpts = () => ({ holdMs: prefs.holdMs, slop: prefs.slop, breakout: prefs.breakout });
-const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => prefs.motion, reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, labMod: prefs.labMod, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, stackFreq: () => stackFreq,
+const makeView = id => createView(store, wm, id, holder, { motion, overrides: () => prefs.motion, reduced: motionReduced, prefs, emit, windowDrag: () => winDrag, controls: () => ({ ...ctl, labMod: prefs.labMod, config: wmConfig(), lab: labActions(), hand: new Set(Object.values(store.scene.entities).filter(e => e.kind === 'card').map(e => e.app)) }), notices: () => notices, dictation: () => dictNow(), focusBy: () => focusBy, busy: gesture, moduleCarried: () => !!mdrag || (!!drag && store.scene.entities[drag.id]?.kind === 'deckmodule'), stackFreq: () => stackFreq,
   drawings: () => prefs.guides || prefs.heat || prefs.graph ? { guides: prefs.guides, heat: prefs.heat, graph: prefs.graph, focus: prefs.graph ? focusGraph(id) : null } : null });
 // one view per output switched on; an output switched on or off adds or drops its view
 const views = Object.keys(store.scene.outputs).map(makeView);
 // a gesture is under way: a card held or carried, a window moved or resized
 function gesture() { return !!(drag || mdrag || winDrag || winCard || winHold || winResize); }
 // a setting that changes a reservation is a topology transaction on the bars
+const SHAPE_PREFS = { shapeFillet: 'fillet', shapeRound: 'round', shapeMargin: 'margin', shapeHole: 'holeRadius' };
+const applyShape = () => { for (const [k, s] of Object.entries(SHAPE_PREFS)) SHAPE[s] = prefs[k]; };
 function applyPrefs() {
+  applyShape();
   paintMatter();
   syncFrames();
   for (const v of views) {
@@ -265,7 +288,7 @@ const OPP = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
 const deckEdgeFor = rail => { const e = prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge; return e === rail ? OPP[rail] : e; };
 // the band a Deck reserves: its cards across the side and its pads (a card
 // stands upright on a left or right edge: its width is then across)
-const deckDepth = edge => 2 * DECK.pad + cardDims(prefs.cardForm, prefs.cardSize)[edge === 'left' || edge === 'right' ? 0 : 1];
+const deckDepth = edge => 2 * prefs.deckPad + cardDims(prefs.cardForm, prefs.cardSize)[edge === 'left' || edge === 'right' ? 0 : 1];
 function syncFrames() {
   const txs = [];
   for (const [id, o] of Object.entries(store.scene.outputs)) {
@@ -281,6 +304,10 @@ const MATTER_PREFS = ['matOpacity', 'matBlur', 'edgeLight', 'borderAngle'];
 // the material's look (Apparence), on every output at once
 function paintMatter() {
   const r = document.documentElement.style;
+  // ivory is the v2's light tint as a full theme (Q-34): every token switches, at once
+  const theme = prefs.matTint === 'ivory' ? 'ivory' : 'dark', root = document.documentElement;
+  if (root.dataset.theme !== theme) { applyTokens(root, theme); root.dataset.theme = theme; }
+  root.dataset.shellRing = prefs.shellRing ? 'on' : 'off';
   r.setProperty('--mat-tint', prefs.matTint === 'slate' ? 'var(--surface-slate)' : 'var(--surface)');
   r.setProperty('--mat-mix', Math.round(prefs.matOpacity * 100) + '%');
   r.setProperty('--mat-blur', prefs.matBlur + 'px');
@@ -590,6 +617,8 @@ document.addEventListener('keydown', ev => {
     if (reg) kb[v.id] = { ...kb[v.id], region: reg.region, index: reg.items.indexOf(cur) };
   }
   const k = ev.key === 'Tab' && ev.shiftKey ? 'Shift+Tab' : ev.key;
+  // an arrow inwards from the Bar or the Deck goes back to the window (Q-35)
+  if (shellBack(v.id, k)) { ev.preventDefault(); return; }
   const r = a11yKey(store.scene, v.id, kb[v.id], k, { items: v.items(), axes: axesOf(v.id) });
   ev.preventDefault();
   kb[v.id] = r.state;
@@ -598,6 +627,34 @@ document.addEventListener('keydown', ev => {
   focusBy = 'kb'; pin = lastPointer ? { ...lastPointer } : null;
 });
 
+// « Les flèches atteignent la Bar et le Deck » (Q-35, the v2's shellInGraph):
+// Super and an arrow, from a window with no neighbour that way, enter the Bar
+// or the Deck on that side, at the place the keyboard last had there; an arrow
+// inwards (away from their edge) gives the keys back to the window
+const SIDE_OF = { l: 'left', r: 'right', u: 'top', d: 'bottom' }, INWARD = { left: 'ArrowRight', right: 'ArrowLeft', top: 'ArrowDown', bottom: 'ArrowUp' };
+const shellSide = (out, region) => region === 'bar' ? store.scene.outputs[out]?.rail : region === 'deck' ? store.scene.entities[`deck.${out}`]?.edge : null;
+function shellToward(out, d) {
+  if (!prefs.shellInGraph) return false;
+  const region = ['bar', 'deck'].find(r => shellSide(out, r) === SIDE_OF[d]);
+  const v = viewOf(out), reg = region && regions(store.scene, out, { items: v.items(), axes: axesOf(out) }).find(r => r.region === region);
+  if (!reg) return false;
+  const i = Math.min(kb[out]?.memory?.[region] ?? 0, reg.items.length - 1);
+  kb[out] = { ...kb[out], region, index: i }; kbOut = out;
+  focusEntity(reg.items[i]); focusBy = 'kb'; pin = lastPointer ? { ...lastPointer } : null;
+  // a chord with a modifier does not make the browser's focus visible: the
+  // lab marks it (until the focus leaves)
+  document.activeElement?.classList.add('kfocus');
+  return true;
+}
+document.getElementById('holder').addEventListener('focusout', ev => ev.target.classList?.remove('kfocus'));
+function shellBack(out, k) {
+  const region = kb[out]?.region;
+  if (!prefs.shellInGraph || (region !== 'bar' && region !== 'deck') || INWARD[shellSide(out, region)] !== k || !wm.focus) return false;
+  document.activeElement?.blur?.();
+  kb[out] = { ...kb[out], region: null };
+  focusWindow(wm, wm.focus);
+  return true;
+}
 // the focus graph (9a, the v2's): every place of this output the keyboard
 // model knows, the one that has the focus, and where each arrow leads from
 // it, asked of the same a11yKey the keys use (nothing is moved)
@@ -643,6 +700,83 @@ document.getElementById('holder').addEventListener('click', ev => {
     }
   }
 });
+// a module, in the Deck or the Bar (8j): the Réglages open their panel, the
+// AppStack toggles, the microphone toggles the dictation (8x); a module with a
+// panel opens the envelope on it. `from` is what the focus returns to (the
+// menu token, for a module it lists).
+function deckModuleClick(e, from = e.id) {
+  if (e.module === 'dictation') { dictToggle(); return; }
+  if (e.module === 'settings') { openSettings(from); return; }
+  if (e.module === 'appstack') { const id = toggleAppStack(e.output); if (id) focusField(id); return; }
+  const env = store.scene.entities[`env.${e.output}`], v = viewOf(e.output);
+  if (!env) { const add = v.openEnvelope(e.module, from); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
+  else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true, returnTo: from } }]);
+  else apply([{ type: 'entity.remove', id: env.id }]);
+}
+// The modules' form (Q-33): in the menu form (or « selon la place » once the
+// hand and the cache crowd the Deck) one token stands for the Deck's modules,
+// which leave the row (`inMenu`) and the keyboard's path; the others bring
+// them back. Played between gestures, never during one.
+// The tray (the v2's): a Bar icon for each tray app while it has a window,
+// before the status module; its menu goes with it
+function syncTray() {
+  for (const v of views) {
+    const bar = store.scene.entities[`bar.${v.id}`];
+    if (!bar) continue;
+    const st = moduleEntity(store.scene, v.id, 'status'), base = (st?.order ?? 3) - 0.5, intents = [];
+    TRAY_APPS.forEach((app, i) => {
+      const id = `tray.${v.id}.${app}`, has = store.scene.entities[id], run = Object.values(wm.windows).some(w => w.app === app);
+      if (run && !has) intents.push({ type: 'entity.add', entity: { id, kind: 'trayitem', output: v.id, within: bar.id, app, order: base + i * 0.1, label: frName(app) } });
+      if (run && has && has.order !== base + i * 0.1) intents.push({ type: 'entity.set', id, patch: { order: base + i * 0.1 } });
+      if (!run && has) {
+        const env = store.scene.entities[`env.${v.id}`];
+        if (env?.tab === `tray:${app}`) intents.push({ type: 'entity.remove', id: env.id });
+        intents.push({ type: 'entity.remove', id });
+      }
+    });
+    if (intents.length) apply(intents);
+  }
+}
+// The volume's OSD (the v2's): the wheel over the status module changes the
+// volume; the level shows at the module for OSD_MS, unless a panel is open
+// there (the quick settings then repaint)
+const OSD_MS = 1300;
+let osdUntil = 0;
+function wheelVolume(out, d) {
+  const sm = moduleEntity(store.scene, out, 'status');
+  if (!sm) return;
+  store.dispatch({ type: 'entity.set', id: sm.id, patch: { state: { ...sm.state, volume: Math.max(0, Math.min(100, (sm.state.volume ?? 0) + d)), muted: false } } });
+  const env = store.scene.entities[`env.${out}`], v = viewOf(out);
+  if (env && env.tab !== 'osd') { if (env.tab === 'status') v.renderEnvelope(env); return; }
+  osdUntil = performance.now() + OSD_MS;
+  if (!env) apply([v.openEnvelope('osd', sm.id)]);
+  else v.renderEnvelope(env);
+}
+document.getElementById('holder').addEventListener('wheel', ev => {
+  const n = ev.target.closest('.bar .module[data-module="status"]'), e = n && store.scene.entities[n.dataset.entity];
+  if (!e) return;
+  ev.preventDefault();
+  wheelVolume(e.output, ev.deltaY < 0 ? 5 : -5);
+}, { passive: false });
+function osdFrame(now) {
+  for (const v of views) { const env = store.scene.entities[`env.${v.id}`]; if (env?.tab === 'osd' && now > osdUntil) apply([{ type: 'entity.remove', id: env.id }]); }
+}
+function syncModuleForms() {
+  if (gesture()) return;
+  for (const v of views) {
+    const deck = store.scene.entities[`deck.${v.id}`];
+    if (!deck) continue;
+    const ents = Object.values(store.scene.entities).filter(e => e.within === deck.id);
+    const mods = ents.filter(e => e.kind === 'deckmodule'), crowd = ents.filter(e => e.kind === 'card' || e.kind === 'stash').length;
+    const T = v.topology(), O = deckOptions(prefs, T.side === 'left' || T.side === 'right');
+    const menu = mods.length > 0 && moduleForm(prefs, crowd, T.F.len, O) === 'menu', id = `modmenu.${v.id}`, has = store.scene.entities[id];
+    const intents = [];
+    if (menu && !has) intents.push({ type: 'entity.add', entity: { id, kind: 'modmenu', output: v.id, within: deck.id, order: DECKMODULE_ORDER - 0.5, label: 'Modules' } });
+    if (!menu && has) intents.push(...Object.values(store.scene.entities).filter(e => e.attachedTo === id).map(e => ({ type: 'entity.remove', id: e.id })), { type: 'entity.remove', id });
+    for (const m of mods) if (!!m.inMenu !== menu) intents.push({ type: 'entity.set', id: m.id, patch: { inMenu: menu } });
+    if (intents.length) apply(intents);
+  }
+}
 function onClick(n) {
   // a notification's action, in the centre or on a toast (P3, P5)
   if (n.dataset.nact) { noticeAction(n); return; }
@@ -653,19 +787,18 @@ function onClick(n) {
   // a module, in the Deck or the Bar (8j): the Réglages open their panel, the
   // AppStack toggles; a module with a panel opens the envelope on it
   // the microphone toggles the dictation, in the Deck or the Bar (8x)
-  if ((e?.kind === 'deckmodule' || e?.kind === 'module') && e.module === 'dictation') { dictToggle(); return; }
-  if ((e?.kind === 'deckmodule' || e?.kind === 'module') && (e.module === 'settings' || e.module === 'appstack')) {
-    if (e.module === 'settings') openSettings(e.id);
-    else { const id = toggleAppStack(e.output); if (id) focusField(id); }
-    return;
-  }
-  if (e?.kind === 'deckmodule') {
-    const env = store.scene.entities[`env.${e.output}`], v = viewOf(e.output);
-    if (!env) { const add = v.openEnvelope(e.module, e.id); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
-    else if (env.tab !== e.module) apply([{ type: 'entity.set', id: env.id, patch: { tab: e.module, size: null, held: true, returnTo: e.id } }]);
+  if (e?.kind === 'module' && (e.module === 'dictation' || e.module === 'settings' || e.module === 'appstack')) { deckModuleClick(e); return; }
+  if (e?.kind === 'deckmodule') { deckModuleClick(e); return; }
+  // a running app's icon in the Bar opens its menu (the v2's tray), held
+  if (e?.kind === 'trayitem') {
+    const env = store.scene.entities[`env.${e.output}`], tab = `tray:${e.app}`;
+    if (!env) { const add = viewOf(e.output).openEnvelope(tab, e.id); apply([{ ...add, entity: { ...add.entity, held: true } }]); }
+    else if (env.tab !== tab) apply([{ type: 'entity.set', id: env.id, patch: { tab, size: null, held: true, returnTo: e.id } }]);
     else apply([{ type: 'entity.remove', id: env.id }]);
     return;
   }
+  // the modules' menu token opens its sheet: one row per module (Q-33)
+  if (e?.kind === 'modmenu') { openSheet(e.id); return; }
   // a card's click follows its mode; Shift launches (J1)
   if (e?.kind === 'card') { act(e.id, clickShift ? 'new' : 'open'); return; }
   // a toast opens the notification centre on its output
@@ -1375,6 +1508,13 @@ function envelopeAct(envId, n) {
   const env = store.scene.entities[envId], v = viewOf(env.output);
   const [group, what, arg] = (n.dataset.action || '').split('.');
   if (group === 'session') { sessionAct(what); return; }
+  if (group === 'tray') { trayAct(env, what); return; }
+  if (group === 'media') {
+    const cm = moduleEntity(store.scene, env.output, 'clock');
+    if (what === 'play') store.dispatch({ type: 'entity.set', id: cm.id, patch: { state: { ...(cm.state || {}), playing: !cm.state?.playing } } });
+    else notify({ app: 'music', title: frName('music'), body: what === 'next' ? 'Titre suivant' : 'Titre précédent' }, { out: env.output });
+    v.renderEnvelope(store.scene.entities[envId]); focusEntity(n.dataset.entity); return;
+  }
   if (group === 'notifs') { centreAct(envId, what, arg); return; }
   if (group === 'ws') {
     const out = store.scene.outputs[env.output];
@@ -1383,6 +1523,10 @@ function envelopeAct(envId, n) {
     const id = moduleEntity(store.scene, env.output, 'status').id, st = { ...store.scene.entities[id].state };
     if (what === 'wifi') st.wifi = st.wifi ? null : 'gnu6-lab';
     if (what === 'bt') st.bt = !st.bt;
+    if (what === 'dnd') setPref('dnd', !prefs.dnd);
+    if (what === 'mute') st.muted = !st.muted;
+    if (what === 'bridown') st.brightness = Math.max(5, (st.brightness ?? 70) - 5);
+    if (what === 'briup') st.brightness = Math.min(100, (st.brightness ?? 70) + 5);
     if (what === 'voldown') st.volume = Math.max(0, st.volume - 5);
     if (what === 'volup') st.volume = Math.min(100, st.volume + 5);
     store.dispatch({ type: 'entity.set', id, patch: { state: st } });
@@ -1391,6 +1535,23 @@ function envelopeAct(envId, n) {
   focusEntity(n.dataset.entity);
 }
 
+// a tray app's menu: show its window, mute it (the music plays or pauses),
+// quit it with its windows; the menu closes, the focus goes back to its icon
+function trayAct(env, what) {
+  const app = env.tab.slice(5), back = env.returnTo, mine = Object.values(wm.windows).filter(w => w.app === app);
+  apply([{ type: 'entity.remove', id: env.id }]);
+  if (what === 'show' && mine[0]) {
+    const w = mine.find(x => x.ws === store.scene.outputs[env.output].ws.active) || mine[0], out = store.scene.outputs[env.output];
+    if (w.ws !== out.ws.active && typeof w.ws === 'number') apply([{ type: 'output.set', id: env.output, patch: { ws: { ...out.ws, previous: out.ws.active, active: w.ws } } }]);
+    focusWindow(wm, w.id); saveLayout(); return;
+  }
+  if (what === 'mute') {
+    if (app === 'music') { const cm = moduleEntity(store.scene, env.output, 'clock'); store.dispatch({ type: 'entity.set', id: cm.id, patch: { state: { ...(cm.state || {}), playing: !cm.state?.playing } } }); }
+    else notify({ app, title: frName(app), body: 'Muet' }, { out: env.output });
+  }
+  if (what === 'quit') { for (const w of mine) closeWindow(wm, w.id); syncStash(); saveLayout(); syncTray(); return; }
+  focusEntity(back);
+}
 // the notification centre: the envelope on its Notifications tab
 function openCentre(out) {
   dropToast(out);
@@ -1789,7 +1950,7 @@ document.getElementById('holder').addEventListener('input', ev => {
   n.nextElementSibling.textContent = n.value + unit;
   n.setAttribute('aria-valuetext', n.value + unit);
   const p = store.scene.entities[n.closest('.panel').dataset.entity];
-  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize' || n.dataset.pref === 'frame') syncFrames(); savePrefs(); }
+  if (n.dataset.pref) { prefs[n.dataset.pref] = +n.value; if (n.dataset.pref in SHAPE_PREFS) applyShape(); if (n.dataset.pref === 'stashCap') syncStash(); if (MATTER_PREFS.includes(n.dataset.pref)) paintMatter(); if (n.dataset.pref === 'barThick' || n.dataset.pref === 'cardSize' || n.dataset.pref === 'frame' || n.dataset.pref === 'deckPad') syncFrames(); savePrefs(); }
   else if (n.dataset.shape) SHAPE[n.dataset.shape] = +n.value;
   else if (n.dataset.state || n.dataset.wm || n.dataset.rule || n.dataset.mot) setting(p, n.dataset, n.value, false);
 });
@@ -1816,7 +1977,7 @@ function syncStash() {
   if (!out) return;
   const piles = currentPiles().map(p => ({
     id: pileId(out, p.key), title: p.key === 'all' ? null : p.key === '+' ? 'Autres' : frName(p.key),
-    state: p.key === 'all' ? { count: p.count, top: p.top } : { count: p.count, top: p.top, pile: p.key },
+    state: { count: p.count, top: p.top, ...(p.key === 'all' ? {} : { pile: p.key }), apps: p.ids.map(id => wm.windows[id].app) },
   }));
   const have = Object.values(store.scene.entities).filter(e => e.kind === 'stash' && e.output === out).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(e => e.id);
   if (have.join() !== piles.map(p => p.id).join()) { apply([{ type: 'stash.piles', output: out, piles }]); return; }
@@ -1860,6 +2021,8 @@ function act(hostId, action) {
   const v = viewOf(host.output), out = store.scene.outputs[host.output], ws = out.ws.active;
   // a card armed in this same tick has no node yet: project the scene first
   v.topology();
+  // a row of the modules' menu plays its module (Q-33)
+  if (host.kind === 'modmenu') { const m = store.scene.entities[action.slice(4)]; if (action.startsWith('mod.') && m) deckModuleClick(m, host.id); return; }
   if (host.kind === 'card') {
     if (action === 'disarm') { apply([{ type: 'hand.disarm', id: host.id }]); notify(host.macro ? { icon: 'joker', title: host.label, body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' } : { app: host.app, title: frName(host.app), body: host.scope === 'local' ? 'Désarmée sur cet écran' : 'Désarmée partout' }); return; }
     // a joker plays its macro (a click, « Jouer ») or opens it in Contrôles (8o, O8)
@@ -1939,6 +2102,9 @@ function loop(now) {
   const dt = Math.min(64, now - last); last = now;
   for (const v of views) v.frame(dt, motionReduced());
   surfacePolicies(now);
+  syncModuleForms();
+  syncTray();
+  osdFrame(now);
   readout();
   requestAnimationFrame(loop);
 }
@@ -2037,7 +2203,7 @@ const LAB = {
   },
   ...Object.fromEntries(Object.entries(DIRS).flatMap(([d, [dx, dy]]) => [
     [`wm.resize.${d}`, resizeKey(dx, dy)],
-    [`wm.focus.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) focusWindow(wm, t); })],
+    [`wm.focus.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) focusWindow(wm, t); else shellToward(out, d); })],
     [`wm.move.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) swapWindows(wm, id, t); })],
     [`wm.group.into.${d}`, onWin((id, out) => { const t = toward(id, out, d); if (t) moveIntoGroup(wm, id, t); })],
   ])),

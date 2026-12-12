@@ -824,3 +824,28 @@ Hyprland vivant aurait chargé. Le bouton « Appliquer » de la v2 n'a pas d'éq
 **Limites (écrites).** Pas de glissement d'un module à l'autre (la v2 glissait par ressorts, le shell fait passer le corps d'une forme à l'autre, FOCUS-01B) : une tranche à part si l'opérateur la veut. Le module ouvert n'a pas de marque propre : la forme dit le lien.
 
 **Taille : S.**
+
+## 9e — Campagne de portage : tout le design de la v2
+
+**Fait (2026-12-11), en local.** P1–P15 tenus (chiffres dans `STATUS.md`). Décisions `Q-31` à `Q-37`. Parité, réglage par réglage : `parite-v2.md`.
+
+**Objectif.** L'opérateur : « intégrer proprement l'ensemble du design v2. Le but de la v3, c'est d'avoir une meilleure v2, une v2++, une base solide. » Chaque choix de la v2 devient un réglage. Les apports de la v3 restent comme garde-fous et ne retirent rien (`Q-31`). Les commits restent locaux : la chaîne complète (`tools/ci.sh`, `cargo xtask ci`), la poussée et la MR viennent une fois toute la v2 portée.
+
+| | Lot | Réglages | QA |
+|---|---|---|---|
+| P1 | Matière et faces | le fond et les faces de fenêtres de la v2, Apparence, épaisseur de la Bar, bord et réserve du Deck | port P1 |
+| P2–P4 | Deck, gestes, mouvements, surfaces | la vague, les délais du geste, les contrats éditables, les politiques des surfaces | port P2–P4 |
+| P5–P6 | Cadre de focus, vols, cadre, Deck masqué | le dégradé et `col.active_border`, la durée des vols, l'épaisseur du cadre, « Masqué jusqu'au bord » | port P5–P6 |
+| P7 | Glissement de l'enveloppe (`Q-32`) | « Glissement du panneau » | port P7 |
+| P8 | Formes des modules (`Q-33`) | jetons, cartes, bouton + menu, selon la place ; taille, jetons serrés | port P8 |
+| P9 | Ivoire (`Q-34`) | un thème clair entier, les paires de contraste testées | port P9 |
+| P10 | Le clavier du shell, le cube (`Q-35`) | anneau, flèches vers la Bar et le Deck, animation du cube | port P10 |
+| P11 | Tray, OSD, réglages rapides, musique | les menus d'app, la molette du volume, le panneau d'état de la v2, la rangée média | port P11 |
+| P12 | Nom au survol | « Nom au survol », sa hauteur, sa politique | port P12 |
+| P13 | Formes de cache (`Q-36`) | pochette, tranches, rangée, « S'ouvre au survol » | port P13 |
+| P14 | Un panneau par module | « Panneaux des modules » | port P14 |
+| P15 | Avancé | « Retrait des cartes du bord », la forme gardée | port P15 |
+
+**Divergence écrite.** La défausse de la v2 n'est pas portée (`Q-37`).
+
+**Taille : L.**
