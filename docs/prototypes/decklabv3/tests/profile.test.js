@@ -121,3 +121,29 @@ test('blocks anywhere on the grid stay regular when rounder than the check by a 
     assert.deepEqual(PR.regularityErrors(side.v, { fillet: FILLET, round: ROUND }), [], 'at a=' + a.toFixed(2));
   }
 });
+
+// MATTER-02 (Q-45): the producer is in.gnu6's law, vendored; the samplers and
+// operators written here are its oracle. The cards come from material.js (a
+// writing of the inflated card of its own), the block from its formula. The two
+// grids differ (in.gnu6 divides the span into equal cells, here the step is
+// exactly 1.5) and so do the probes, so the comparison allows one step along u
+// and two pixels across: a margin forgotten (6 px) or a fillet missed is far
+// outside.
+test('MATTER-02: the vendored law gives the side the oracle written here gives', async () => {
+  const { inflatedTop } = await import('../src/topology/material.js');
+  const box = (k, u) => { const r = Math.max(0, Math.min(k.rc, (k.b - k.a) / 2, k.top)), din = Math.min(u - k.a, k.b - u); return din < 0 ? 0 : din >= r ? k.top : k.top - r + Math.sqrt(r * r - (r - din) ** 2); };
+  const near = (p, u, w) => { let lo = Infinity, hi = -Infinity; for (let x = u - w; x <= u + w + 1e-9; x += w / 6) { const y = PR.valueAt(p, x); if (y < lo) lo = y; if (y > hi) hi = y; } return [lo, hi]; };
+  for (const hovered of [0, 1, 3, 6]) for (const sheet of [null, { a: 180, b: 420, top: 260, rc: ROUND + 2 }, { a: 333.3, b: 544.6, top: 241, rc: ROUND + 2 }]) {
+    const cards = row({ hovered });
+    const side = PR.sideProfile([PR.cardsContributor(cards, M), sheet && PR.blockContributor(sheet)], { fillet: FILLET, round: ROUND });
+    const H = u => Math.max(0, ...cards.map(c => inflatedTop(c, M, u)), sheet ? box(sheet, u) : 0);
+    const raw = PR.sample(H, side.lo, side.hi), reg = PR.regularize(raw, { fillet: FILLET, round: ROUND });
+    // the regular side never dips under its own samples (keepRaw): the margin holds exactly at each one
+    assert.ok(side.v.v.every((x, i) => x >= side.raw.v[i]), 'at or above the raw side, hover ' + hovered);
+    for (const [what, mine, ref] of [['raw', side.raw, raw], ['regular', side.v, reg]])
+      for (let u = side.lo + 2; u <= side.hi - 2; u += 0.25) {
+        const y = PR.valueAt(mine, u), [lo, hi] = near(ref, u, 1.5);
+        assert.ok(y >= lo - 2 && y <= hi + 2, `${what} side, hover ${hovered}${sheet ? ', a sheet' : ''}, u=${u.toFixed(2)}: ${y.toFixed(2)} outside [${lo.toFixed(2)}, ${hi.toFixed(2)}]`);
+      }
+  }
+});

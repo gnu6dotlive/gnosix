@@ -19,7 +19,13 @@ export const PLACES = Object.freeze([
   'appstack.card', 'bar.ws', 'discard', 'surface.panel', 'held.card', 'held.window',
   // the layout of a workspace: the windows already there, sliding to their new tiles
   'desktop.layout',
+  // the Bar's envelope, from one module to the next (Q-32)
+  'bar.envelope',
 ]);
+// the layout motions: each has its own row in Mouvements (a duration), not
+// a flight's (path, turn)
+export const LAYOUT_PLACES = ['desktop.layout', 'bar.envelope'];
+export const flightContracts = reg => [...reg.contracts.values()].filter(c => !LAYOUT_PLACES.includes(c.from));
 export const TURNS = ['none', 'flipX', 'flipY', 'fold'];
 export const PATHS = ['straight', 'arc'];
 export const EASES = {
@@ -175,6 +181,9 @@ export function defaultContracts(reg = createRegistry()) {
   // launches, the windows already on the workspace slide to their new tiles,
   // and have arrived before the card lands
   defineContract(reg, { from: 'desktop.layout', to: 'desktop.layout', dur: 140, ease: 'out', props: ['x', 'y', 'w', 'h'] });
+  // the envelope gliding from one module to the next (Q-32): its frame, place
+  // and size, and its content passing on a strip, at one tempo
+  defineContract(reg, { from: 'bar.envelope', to: 'bar.envelope', dur: 140, ease: 'out', props: ['x', 'y', 'w', 'h'] });
   defineContract(reg, { from: '*', to: '*', dur: 260, props: ['x', 'y', 'w', 'h', 'rot'] });
   return reg;
 }

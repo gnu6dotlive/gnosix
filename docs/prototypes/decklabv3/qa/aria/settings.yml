@@ -39,6 +39,8 @@
       - radio "Gauche" [checked]
       - radio "Haut"
       - radio "Droite"
+    - text: Épaisseur de la Bar
+    - slider "Épaisseur de la Bar": "60"
     - text: Affichage
     - radiogroup "Affichage":
       - radio "Au survol" [checked]
@@ -48,6 +50,10 @@
     - text: Délai avant de cacher
     - slider "Délai avant de cacher": "450"
     - heading "Panneaux" [level=3]
+    - text: Panneaux des modules Une enveloppe glisse d’un module à l’autre et change de contenu ; un panneau par module sort à neuf.
+    - radiogroup "Panneaux des modules Une enveloppe glisse d’un module à l’autre et change de contenu ; un panneau par module sort à neuf.":
+      - radio "Une enveloppe" [checked]
+      - radio "Un par module"
     - text: Ouvrir un panneau
     - radiogroup "Ouvrir un panneau":
       - radio "Au survol" [checked]
@@ -58,3 +64,19 @@
     - switch "Panneaux collés au coin Le panneau se tient à son module ; près d’un coin, il s’y soude." [checked]
     - text: Distance de collage
     - slider "Distance de collage": "40"
+    - text: "Glissement du panneau D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit."
+    - 'switch "Glissement du panneau D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit." [checked]'
+    - heading "Au-delà de la v2" [level=3]
+    - text: Modules en bosses Le module survolé ou ouvert gonfle la matière ; son panneau naît de la bosse.
+    - switch "Modules en bosses Le module survolé ou ouvert gonfle la matière ; son panneau naît de la bosse."
+    - text: "Manipulation directe Glisser le long du module d’état règle le volume (Maj : la luminosité) ; l’OSD est le module qui grandit."
+    - 'switch "Manipulation directe Glisser le long du module d’état règle le volume (Maj : la luminosité) ; l’OSD est le module qui grandit."'
+    - text: Modules qui bourgeonnent Au survol, l’état se déplie en ses parties ; son panneau les réunit, et se divise en elles en se fermant.
+    - switch "Modules qui bourgeonnent Au survol, l’état se déplie en ses parties ; son panneau les réunit, et se divise en elles en se fermant."
+    - text: Gouttes Les apps de la zone de notification pendent en gouttes ; une notification qui part tombe dans le centre.
+    - switch "Gouttes Les apps de la zone de notification pendent en gouttes ; une notification qui part tombe dans le centre."
+    - text: Animation du cube Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.
+    - radiogroup "Animation du cube Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.":
+      - radio "Couvercle" [checked]
+      - radio "Rotation"
+      - radio "Aucune"

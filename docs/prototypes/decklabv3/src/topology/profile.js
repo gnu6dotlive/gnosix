@@ -6,8 +6,16 @@
 //   opening (erode, then dilate) by the round radius rounds every convex corner.
 // A regular profile is one both operations leave unchanged: that is the check.
 // Nothing is placed "by hand" between two tiers any more.
+//
+// MATTER-02 (Q-45): the producer is in.gnu6's matter law, vendored
+// (src/vendor/in-gnu6/matter.js): every contributor is one of its pieces (a
+// card, a rounded box), sampled and regularised there, with the raw side kept
+// under the result (keepRaw) and no bezel (the frame is 0). What stays written
+// here is the oracle: the samplers and operators below run the checks
+// (regularity, margin, containment), a second writing of the same law.
 
 import { inflatedTop, inflatedSpan, cardDistance } from './material.js';
+import { sampleSide, regularize as matterRegularize, pieceSpan } from '../vendor/in-gnu6/matter.js';
 
 // A profile sampled over [u0, u0 + step * (n - 1)]; outside it, v = 0 (the frame).
 // Each sample is the highest value over its cell (five probes), so a steep or
@@ -65,45 +73,44 @@ export function regularize(p, { fillet, round = fillet }) {
 }
 
 // ---- one side, from its contributors ---------------------------------------
-// contributors: [{ H(u), lo, hi }] in side coordinates; combined by max, then
-// regularised. The samples cover the contributors plus two radii each side.
-export function sideProfile(contributors, { fillet, round = fillet, step = 1.5, len = Infinity }) {
-  const live = contributors.filter(Boolean);
+// contributors: in.gnu6 matter pieces in side coordinates, or arrays of them
+// (cardsContributor gives one per card); combined by max and regularised by the
+// vendored law. The samples cover the contributors plus two radii each side.
+export function sideProfile(contributors, { fillet, round = fillet, len = Infinity }) {
+  const live = contributors.flat().filter(Boolean);
   if (!live.length) return null;
-  const pad = 2 * Math.max(fillet, round) + step;
-  const u0 = Math.max(0, Math.min(...live.map(c => c.lo)) - pad);
-  const u1 = Math.min(len, Math.max(...live.map(c => c.hi)) + pad);
-  const raw = sample(u => { let h = 0; for (const c of live) h = Math.max(h, c.H(u)); return h; }, u0, u1, step);
-  const v = regularize(raw, { fillet, round });
+  const spans = live.map(c => pieceSpan(c, 0));
+  const pad = 2 * Math.max(fillet, round) + 1.5;
+  const u0 = Math.max(0, Math.min(...spans.map(s => s[0])) - pad);
+  const u1 = Math.min(len, Math.max(...spans.map(s => s[1])) + pad);
+  if (!(u1 > u0)) return null;
+  const side = sampleSide(live, { u0, u1 }, 0, 1.5, 0);
+  const raw = { u0, step: side.step, v: Float64Array.from(side.points) };
+  const v = { u0, step: side.step, v: Float64Array.from(matterRegularize(side.points, { fillet, round, step: side.step, keepRaw: true })) };
   return { raw, v, H: u => valueAt(v, u), lo: u0, hi: u1 };
 }
 
-// The Deck's cards as one contributor: the highest inflated top over u. No
-// smoothing and no feet here: the regularisation makes both.
+// The Deck's cards, one matter card each, inflated by the margin m here (a
+// card inflated by m is the card { a + m, b + m, r + m }: the same inner
+// rectangle, a disc m wider), so every piece reaches the side with no margin
+// left to add. No smoothing and no feet: the regularisation makes both.
 export function cardsContributor(cards, m) {
   if (!cards.length) return null;
-  const spans = cards.map(c => inflatedSpan(c, m));
-  return {
-    lo: Math.min(...spans.map(s => s[0])), hi: Math.max(...spans.map(s => s[1])),
-    H: u => { let h = 0; for (let i = 0; i < cards.length; i++) if (u >= spans[i][0] && u <= spans[i][1]) h = Math.max(h, inflatedTop(cards[i], m, u)); return h; },
-  };
+  return cards.map(c => ({ kind: 'card', u: c.u, v: c.v, a: c.a + m, b: c.b + m, r: Math.min(c.r, c.a, c.b) + m, th: c.th }));
 }
 // A flat-topped extrusion [a, b] reaching `top` (sheet, panel, envelope,
-// popover), its top corners rounded by rc. Contract of every contributor: it is
-// already round at the shape's `round` radius, with a sampling step to spare
-// (rc >= round + step), so neither the regularisation nor the check, which
-// see it through the samples, find a corner sharper than `round`.
+// popover), its top corners rounded by rc: a rounded matter box. Contract of
+// every contributor: it is already round at the shape's `round` radius, with a
+// sampling step to spare (rc >= round + step), so neither the regularisation
+// nor the check, which see it through the samples, find a corner sharper than
+// `round`.
 export function blockContributor({ a, b, top, rc }) {
-  const r = Math.max(0, Math.min(rc, (b - a) / 2, top));
-  return {
-    lo: a, hi: b,
-    H: u => {
-      const din = Math.min(u - a, b - u);
-      if (din < 0) return 0;
-      if (din >= r) return top;
-      return top - r + Math.sqrt(r * r - (r - din) ** 2);
-    },
-  };
+  return { u0: a, u1: b, edge: top, round: Math.max(0, rc) };
+}
+// A band of depth d along the whole side [0, len] (the Bar's thickness): a
+// square matter box.
+export function bandContributor(len, d) {
+  return { u0: 0, u1: len, edge: d };
 }
 
 // ---- checks -----------------------------------------------------------------

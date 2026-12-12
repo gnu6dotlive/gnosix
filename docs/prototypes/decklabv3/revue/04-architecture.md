@@ -696,3 +696,14 @@ Le dernier point de `gnosix.ds` #1 (`Q-29`, `Q-30`). La parité est dans `ROADMA
 - **Une fonction pure, la règle de la v2.** `envelopeSpan` dit où l'enveloppe se tient : centrée, bornée par l'arc du coin et un congé, soudée à l'un des deux coins (`flush` -1 ou 1). La matière ne change pas : un bloc au milieu du côté, que la régularisation raccorde par ses congés, c'est le col.
 - **L'ancre est lue, pas supposée.** `moduleAnchor` lit le centre du module dans les pixels de la sortie (la sortie est mise à l'échelle de la scène). La révélation déplace la Bar en travers, jamais le long : l'ancre ne bouge pas avec elle.
 - **Le toast cède la place.** Il essaie sa place au bout, puis après l'enveloppe, puis avant ; sinon il n'est pas dessiné et le centre garde la notification.
+
+## Tranche 9e : la campagne de portage
+
+L'ordre de l'opérateur : « intégrer proprement l'ensemble du design v2 » (`Q-31` à `Q-37`). La parité, réglage par réglage, est dans `parite-v2.md`.
+
+- **Un choix devient un réglage, et ne retire rien.** Chaque forme de la v2 entre par un `CHOICES` ou un `RANGES` de `presets.js`, validé par `cleanPrefs`, gardé d'une session à l'autre. Les garde-fous de la v3 (cibles de 32 px, forme régulière, aucune transaction mal classée) tiennent sous chaque valeur : la QA le vérifie après chaque lot.
+- **Les tailles par élément.** Le Deck ne suppose plus une seule taille : `o.sizes[i]` donne la longueur, la profondeur et l'arrondi de chaque élément. Les jetons ronds, les piles en éventail et les cartes partagent ainsi un seul calcul de profil.
+- **Deux sortes d'entités nouvelles, pas des exceptions.** Le menu des modules (`modmenu`) et les icônes de la zone de notification (`trayitem`) sont des sortes à elles : l'ordre contigu des modules (`moduleErrors`) reste vrai, et l'accessibilité les nomme sans cas particulier.
+- **Ivoire est un thème, pas un filtre.** `IVORY` ne surcharge que des jetons ; les paires de contraste sont testées dans les deux thèmes, et les tuiles de la v2 restent sombres par leurs propres jetons.
+- **Une divergence écrite.** La défausse de la v2 n'est pas portée : I7, voulu par l'opérateur, l'a remplacée (`Q-37`).
+- **Mesuré :** node 232/232 ; QA 1741/1741 sur la graine 7. Les trois graines, `cargo xtask ci`, la poussée et la MR viennent à l'intégration de la campagne.

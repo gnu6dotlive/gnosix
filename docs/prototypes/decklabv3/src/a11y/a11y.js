@@ -54,7 +54,8 @@ export function regions(scene, output, opts = {}) {
   const list = {
     surface: top ? (items[top.id] || []) : [],
     bar: bar ? sorted(ents.filter(e => e.within === bar.id)).map(e => e.id) : [],
-    deck: deck ? sorted(ents.filter(e => e.within === deck.id)).map(e => e.id) : [],
+    // (a module the menu token stands for is reached through its menu, Q-33)
+    deck: deck ? sorted(ents.filter(e => e.within === deck.id && !e.inMenu)).map(e => e.id) : [],
     windows: items.windows || [],
   };
   const axis = {

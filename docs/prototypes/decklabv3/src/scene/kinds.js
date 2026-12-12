@@ -8,11 +8,16 @@
 export const KINDS = Object.freeze({
   bar:      { role: 'toolbar',  region: 'bar',      minTarget: 0,  within: null },
   module:   { role: 'button',   region: 'bar',      minTarget: 32, within: 'bar' },
+  // a running app's icon in the Bar (the v2's tray): its menu shows, mutes, quits
+  trayitem: { role: 'button',   region: 'bar',      minTarget: 32, within: 'bar' },
   deck:     { role: 'toolbar',  region: 'deck',     minTarget: 0,  within: null },
   card:     { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
   deckmodule: { role: 'button', region: 'deck',     minTarget: 32, within: 'deck' },
   stash:    { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
-  sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash'] },
+  // the modules' menu token (Q-33, the v2's « bouton + menu »): it stands for
+  // the Deck's modules, which it lists in a sheet; it is not a module itself
+  modmenu:  { role: 'button',   region: 'deck',     minTarget: 32, within: 'deck' },
+  sheet:    { role: 'menu',     region: 'surface',  minTarget: 24, within: null, attachedTo: ['card', 'stash', 'modmenu'] },
   envelope: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar'] }, // the panel of the module it follows (no tabs, Q-04 B)
   panel:    { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['bar', 'deck', 'module'] },
   appstack: { role: 'dialog',   region: 'surface',  minTarget: 24, within: null, attachedTo: ['deck'] },

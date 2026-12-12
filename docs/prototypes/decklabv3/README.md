@@ -1,5 +1,12 @@
 # decklabv3
 
+> **Donor, frozen on 2026-12-12.** decklabv3 takes no more work. Everything it
+> carries (P1–P15, M1–M5, LOCK-01, MATTER-02) was taken over by **Agnosix**, the
+> web shell on the in.gnu6 engine (forge `gnu6/desk`, `main` 53a92c4): the same
+> modules and the same QA (273 node tests, 1862 browser checks), plus the product
+> (session, desk state on the account). Work continues there; this page stays as
+> provenance (see `NAMING.md`, « Donor prototypes », and gnu6/desk#7).
+
 The modular rewrite of decklabv2 decided in `revue/04-architecture.md` (ADR-DL3-01):
 a pure scene engine, with a renderer that only projects it.
 
@@ -44,6 +51,7 @@ a pure scene engine, with a renderer that only projects it.
 | `src/controls/controls.js` (`receiptOf`), Réglages › Contrôles › Reçus | the block's receipts (9b, the v2's): each write of the signed block leaves a receipt read back from the file (revision, shortcuts, conflicts and missing ones, reason, time); the last six, newest first; the first is « démarrage »; not kept across pages | tranche 9b |
 | `template.html` (state marks), `src/render/view.js` (`joinRow`) | no edge stripe (9c, Q-26–Q-28, gnosix.ds #1): each meaning has its own sign. The current Settings row is of the page's matter and opens onto its page when it touches it; the active workspace is a ridge out of its groove; the preset in force carries one chip; a critical notice the chip row in the alert colour; underlines stay under the text, no wider | tranche 9c, `tests/edge-stripe.test.js` |
 | `src/render/bar.js` (`envelopeSpan`), `src/render/view.js` (`moduleAnchor`) | the envelope's neck (9d, Q-29, Q-30, the v2's rule; the shell centres it too): it stands centred on its module, kept inside the side, and fuses with a corner when its edge would come within the corner's arc + « Distance de collage »; a cut from one module to another | tranche 9d, `tests/envelope-anchor.test.js` |
+| `src/render/deck-layout.js` (`moduleForm`, `tokenSize`), `src/scene/stash.js` (`STASH_FORMS`), `src/render/tokens.js` (`IVORY`), `src/render/bar.js` (tray, OSD, media), `src/render/view.js` (`cardTabFrame`, `fanPaint`, `cubeFrame`) | the port campaign (9e, Q-31–Q-37): the whole v2 design, each choice a setting. Module forms (tokens by default, cards, a button with a menu, by room), the ivory light theme, the shell ring and the drawn cube, the tray with its menus, the volume OSD, the quick settings and the music, the name over a hovered card, the stash as sleeve, spines or row, one panel per module, the keyboard from windows to the Bar and the Deck, the cards' inset and the shape's radii; the v2's discard is replaced by I7 (Q-37). Parity: `parite-v2.md` | tranche 9e, port P1–P15, `tests/port.test.js` |
 | `src/scene/kinds.js` (deckmodule) | the Deck's module cards (AppStack, Settings) are a kind of their own: buttons in the Deck's row, never armed cards; a click opens their surface | tranche 7j |
 | `src/render/i18n.js` | French and English: the French text is the key, the dictionary is the only translation, `tr()` at the render boundary; the Réglages Language page switches, and the choice is remembered | tranche 8b |
 | `src/render/main.js` (session) | the session panel: lock is real (a dated lock screen, Enter or the button unlocks, the desk is inert); sleep, log out, reboot and power off say they are simulated | tranche 8a |

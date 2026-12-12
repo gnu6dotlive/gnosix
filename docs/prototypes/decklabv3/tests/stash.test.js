@@ -9,7 +9,14 @@ const fresh = () => { const st = createStore(), wm = createWM(); seed(st, wm, { 
 const items = apps => apps.map((app, k) => ({ id: 'w' + k, app }));
 const keys = ps => ps.map(p => p.key);
 
-test('8q S1: the forms are the two ported from v2', () => assert.deepEqual(STASH_FORMS, ['pile', 'perApp']));
+test('8q S1 (Q-31): the forms are the v2\'s five', () => assert.deepEqual(STASH_FORMS, ['pile', 'perApp', 'sleeve', 'spines', 'row']));
+
+test('port: a sleeve and spines are one pack; a row is one pile per app, uncapped', () => {
+  const six = items(['files', 'terminal', 'code', 'mail', 'music', 'files']);
+  for (const f of ['sleeve', 'spines']) assert.deepEqual(keys(stashPiles(six, f)), ['all'], f);
+  assert.deepEqual(keys(stashPiles(six, 'row', 2)), ['files', 'terminal', 'code', 'mail', 'music']);
+  assert.deepEqual(stashPiles(six, 'row')[0].ids, ['w0', 'w5']);
+});
 
 test('8q S2: one pack holds every window, its top the last folded; empty is one empty pile', () => {
   const p = stashPiles(items(['files', 'terminal', 'files']), 'pile');

@@ -1,0 +1,22 @@
+{
+  "component": "in.gnu6 extrusion and matter",
+  "repository": "in.gnu6",
+  "commit": "bc7b91d3342c67b13034994dd263dafff5e66670",
+  "files": {
+    "spring-analytic.js": {
+      "source": "src/dynamics/spring-analytic.ts",
+      "sourceSha256": "dea2b31bc90937adc2d729c98a1d02726a0da6ffb9a293d82170e8d738caa23b",
+      "sha256": "dbb91056f8af148e1a8be459578a0c69e40ed578fcd95b2046737c9e5c9f2632"
+    },
+    "extrusion.js": {
+      "source": "src/topology/extrusion.ts",
+      "sourceSha256": "5c587d951f9685e1af2950e60a41a77792a7db1e9a26389ad8216300c5f3615d",
+      "sha256": "b2b9d7db5a52fc9edb856ad821d5e487f854ebb93f4a0c8720f47739192b7ce1"
+    },
+    "matter.js": {
+      "source": "src/topology/matter.ts",
+      "sourceSha256": "07934095144fbde5dcd38f1c7976d0d71d1ad4cde007ed42dbcc104e638b36eb",
+      "sha256": "e02aec703f513595952939e45a75a0bb3eada7d2a976cb87b3a22cf09daabf75"
+    }
+  }
+}

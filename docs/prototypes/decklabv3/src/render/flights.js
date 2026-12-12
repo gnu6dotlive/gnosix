@@ -5,11 +5,17 @@
 // a duration: the contract does.
 import { resolveContract, reducedContract, createFlight, stepFlight, takeover } from '../motion/motion.js';
 
-export function createFlights(layer, reg, { overrides = () => ({}), reduced = () => false } = {}) {
+// tune(): the operator's tempo over every flight (scale) and whether a card
+// turns over into a window (flip: false lands it face up, unturned)
+export function createFlights(layer, reg, { overrides = () => ({}), reduced = () => false, tune = () => ({}) } = {}) {
   const live = new Map();
   const contractFor = (from, to) => {
-    const c = resolveContract(reg, from, to, overrides());
-    return c && (reduced() ? reducedContract(c) : c);
+    let c = resolveContract(reg, from, to, overrides());
+    if (!c) return c;
+    const { scale = 1, flip = true } = tune();
+    if (scale !== 1) c = { ...c, dur: Math.max(60, c.dur * scale) };
+    if (!flip && to === 'desktop.window' && from !== 'held.window' && c.turn !== 'none') c = { ...c, turn: 'none' };
+    return reduced() ? reducedContract(c) : c;
   };
   function end(F, landed) {
     F.el.remove();
@@ -53,5 +59,6 @@ export function createFlights(layer, reg, { overrides = () => ({}), reduced = ()
   function frame(now) {
     for (const F of [...live.values()]) if (draw(F, now).done) end(F, true);
   }
-  return { play, frame, live };
+  // (contract: the one a flight between two places would play now)
+  return { play, frame, live, contract: contractFor };
 }

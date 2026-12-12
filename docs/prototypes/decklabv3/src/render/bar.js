@@ -6,7 +6,7 @@
 // would be a topology transaction every frame).
 import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
-import { blockContributor } from '../topology/profile.js';
+import { blockContributor, bandContributor } from '../topology/profile.js';
 import { getLang } from './i18n.js';
 import { appIcon, appColor, appName } from './seed.js';
 import { groupNotices, PREVIEW } from '../notify/notify.js';
@@ -29,7 +29,20 @@ const btn = (id, label, ic, extra = '') => `<button type="button" class="eb" dat
 export function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
   const id = s => `${env.id}.${s}`;
   let body = '';
-  if (env.tab === 'session') {
+  if (env.tab.startsWith('tray:')) {
+    // a running app's menu (the v2's tray): show it, mute it (play or pause the
+    // music), quit it with its windows
+    const app = env.tab.slice(5), n = Object.values(wm.windows).filter(w => w.app === app).length;
+    const playing = !!moduleEntity(scene, output, 'clock')?.state?.playing;
+    body = `<p class="thead">${appIcon(app)}<b>${appName(app)}</b></p>`
+      + btn(id('show'), 'Afficher', icon('app-window'), 'data-action="tray.show"')
+      + (app === 'music' ? btn(id('mute'), playing ? 'Pause' : 'Lecture', playing ? icon('player-pause') : icon('player-play'), 'data-action="tray.mute"') : btn(id('mute'), 'Rendre muet', icon('bell-off'), 'data-action="tray.mute"'))
+      + btn(id('quit'), `Quitter (${n} ${n > 1 ? 'fenêtres' : 'fenêtre'})`, icon('x'), 'data-action="tray.quit"');
+  } else if (env.tab === 'osd') {
+    // the volume's OSD (the v2's): the level, for a moment; nothing to reach
+    const st = moduleEntity(scene, output, 'status')?.state || {}, lv = st.muted ? 0 : st.volume;
+    body = `<div class="osd" role="status">${st.muted ? icon('volume-3') : icon('volume')}<span class="lv" aria-hidden="true"><i style="width:${lv}%"></i></span><output>${st.muted ? 'Muet' : st.volume + ' %'}</output></div>`;
+  } else if (env.tab === 'session') {
     body = [['lock', 'Verrouiller', icon('lock')], ['sleep', 'Veille', icon('moon')], ['logout', 'Fermer la session', icon('logout')], ['reboot', 'Redémarrer', icon('refresh')], ['off', 'Éteindre', icon('power')]]
       .map(([k, label, ic]) => btn(id(k), label, ic, `data-action="session.${k}"`)).join('');
   } else if (env.tab === 'workspaces') {
@@ -48,14 +61,23 @@ export function envelopeHTML(env, { wm, scene, output, prefs, notices }) {
     for (let k = 1; k <= days; k++) cells.push(`<span role="gridcell"${k === d.getDate() ? ' aria-current="date" class="today"' : ''}>${k}</span>`);
     const rows = [];
     for (let i = 0; i < cells.length; i += 7) rows.push(`<div role="row">${cells.slice(i, i + 7).join('')}</div>`);
-    body = `<p class="date">${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+    // the v2's media row: the music, its title, play and skip (while it runs)
+    const st = moduleEntity(scene, output, 'clock')?.state || {}, music = Object.values(wm.windows).some(w => w.app === 'music'), dis = music ? '' : ' disabled aria-disabled="true"';
+    const mb = (k, label, ic) => `<button type="button" class="eb ib" data-entity="${id('media.' + k)}" data-action="media.${k}" tabindex="-1" aria-label="${label}"${dis}>${ic}</button>`;
+    const media = `<div class="media">${appIcon('music')}<span class="mt"><b>Musique</b><small>${music ? (st.playing ? 'En lecture' : 'En pause') : 'Fermée'}</small></span>${mb('prev', 'Précédent', icon('player-skip-back'))}${mb('play', st.playing ? 'Pause' : 'Lecture', st.playing ? icon('player-pause') : icon('player-play'))}${mb('next', 'Suivant', icon('player-skip-forward'))}</div>`;
+    body = media + `<p class="date">${d.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       <div class="cal" role="grid" aria-label="${d.toLocaleDateString(loc, { month: 'long', year: 'numeric' })}"><div role="row" class="dow">${dow.map(x => `<span role="columnheader">${x}</span>`).join('')}</div>${rows.join('')}</div>`;
   } else if (env.tab === 'status') {
     const st = moduleEntity(scene, output, 'status')?.state || {};
     const sw = (k, label, on, ic) => `<button type="button" class="eb sw" role="switch" aria-checked="${!!on}" data-entity="${id(k)}" data-action="status.${k}" tabindex="-1">${ic}<span>${label}</span><i aria-hidden="true"></i></button>`;
     const ib = (k, label, ic) => `<button type="button" class="eb ib" data-entity="${id(k)}" data-action="status.${k}" tabindex="-1" aria-label="${label}">${ic}</button>`;
+    // the v2's quick settings: the radios, « Ne pas déranger » and the sound,
+    // the volume and the brightness, the power
     body = sw('wifi', st.wifi ? `Wi-Fi · ${st.wifi}` : 'Wi-Fi', !!st.wifi, icon('wifi')) + sw('bt', 'Bluetooth', st.bt, icon('bluetooth'))
-      + `<div class="vol">${icon('volume')}<span class="lbl">Volume</span>${ib('voldown', 'Baisser le volume', icon('minus'))}<span class="val" aria-live="polite">${st.volume} %</span>${ib('volup', 'Monter le volume', icon('plus'))}</div>`;
+      + sw('dnd', 'Ne pas déranger', !!prefs.dnd, icon('moon')) + sw('mute', 'Muet', !!st.muted, icon('volume-3'))
+      + `<div class="vol">${icon('volume')}<span class="lbl">Volume</span>${ib('voldown', 'Baisser le volume', icon('minus'))}<span class="val" aria-live="polite">${st.volume} %</span>${ib('volup', 'Monter le volume', icon('plus'))}</div>`
+      + `<div class="vol">${icon('sun')}<span class="lbl">Luminosité</span>${ib('bridown', 'Baisser la luminosité', icon('minus'))}<span class="val" aria-live="polite">${st.brightness ?? 70} %</span>${ib('briup', 'Monter la luminosité', icon('plus'))}</div>`
+      + `<p class="batt">${icon('plug')}<span>${st.power === 'secteur' ? 'Sur secteur' : 'Batterie'}</span></p>`;
   } else {
     // the notification centre (8p, the shell's N15): « Ne pas déranger »,
     // clear all, then the groups by application; a folded group previews its
@@ -102,21 +124,35 @@ export function envelopeSpan({ len, alongLen, anchor, snap = true, snapPx = 40, 
 // toward the other end of the side (TOAST_END from it); when it would meet the
 // envelope it stands after it, or else before it, or is not drawn.
 export const TOAST_END = 48, TOAST_GAP = 40;
-export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder }) {
+// 10 · M2: `drawn` is the envelope part way through its extrusion; `ghosts`
+// are panels going back into their modules (a closed one, or the one a panel
+// per module leaves); `toastDrawn` is the toast part way out of the band.
+export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder, drawn = null, ghosts = [], toastDrawn = null }) {
   const list = [], flush = { a: d, b: d };
-  if (d > 0.01) list.push({ lo: 0, hi: len, H: () => d });
-  let box = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null;
+  if (d > 0.01) list.push(bandContributor(len, d));
+  let box = null, boxT = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null, target = null;
   if (envelope) {
     const pad = ENVELOPE_PAD, alongLen = envelope.along + 2 * pad, depth = envelope.across + 2 * pad;
     span = envelopeSpan({ len, alongLen, anchor, snap, snapPx, corner, shoulder });
-    const { a, b } = span;
-    // flush: the matter runs past the corner, so the hole's arc there gives way
-    list.push(blockContributor({ a: span.flush < 0 ? -40 : a, b: span.flush > 0 ? len + 40 : b, top: d + depth, rc: 10 }));
-    if (span.flush < 0) flush.a = d + depth;
-    if (span.flush > 0) flush.b = d + depth;
-    box = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
-    envA = a; envB = b;
+    // where it stands, as matter (flush: the matter runs past the corner, so
+    // the hole's arc there gives way) and as its content box; `drawn` is the
+    // same, part way through a glide (Q-32)
+    target = { ma: span.flush < 0 ? -40 : span.a, mb: span.flush > 0 ? len + 40 : span.b, ba: span.a + pad, bb: span.b - pad, depth };
+    const g = drawn || target;
+    list.push(blockContributor({ a: g.ma, b: g.mb, top: d + g.depth, rc: 10 }));
+    if (g.ma < 0) flush.a = d + g.depth;
+    if (g.mb > len) flush.b = d + g.depth;
+    box = { a: g.ba, b: g.bb, bottom: d + pad, top: d + g.depth - pad };
+    boxT = { a: target.ba, b: target.bb, bottom: d + pad, top: d + target.depth - pad };
+    envA = g.ba - pad; envB = g.bb + pad;
   }
+  for (const g of ghosts) {
+    // (a drop, M4, is round: its corners the half of its width)
+    list.push(blockContributor({ a: g.ma, b: g.mb, top: d + g.depth, rc: g.round ? Math.max(10, Math.min((g.mb - g.ma) / 2, g.depth)) : 10 }));
+    if (g.ma < 0) flush.a = Math.max(flush.a, d + g.depth);
+    if (g.mb > len) flush.b = Math.max(flush.b, d + g.depth);
+  }
+  let toastTarget = null;
   if (toast) {
     const pad = ENVELOPE_PAD, alongLen = toast.along + 2 * pad, depth = toast.across + 2 * pad;
     const fits = a => a >= 8 && a + alongLen <= len - 8 && (a + alongLen <= envA - TOAST_GAP || a >= envB + TOAST_GAP);
@@ -124,12 +160,13 @@ export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx
     const a = tries.find(fits);
     // no room on this side: the toast is not drawn (the centre keeps it)
     if (a !== undefined) {
-      const b = a + alongLen;
-      list.push(blockContributor({ a, b, top: d + depth, rc: 10 }));
+      const b = a + alongLen, t = toastDrawn || { a, b, depth };
+      toastTarget = { a, b, depth };
+      list.push(blockContributor({ a: t.a, b: t.b, top: d + t.depth, rc: 10 }));
       toastBox = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
     }
   }
-  return { list, flush, box, toastBox, span };
+  return { list, flush, box, boxT, toastBox, span, target, toastTarget };
 }
 
 // A toast's face: the app's mark (or the notice's icon), its title and body.

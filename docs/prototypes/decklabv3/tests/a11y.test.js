@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as A from '../src/a11y/a11y.js';
 import { createStore } from '../src/tx/tx.js';
-import { TOKENS, CONTRAST_PAIRS } from '../src/render/tokens.js';
+import { THEMES, CONTRAST_PAIRS } from '../src/render/tokens.js';
 
 function scene() {
   const st = createStore();
@@ -59,12 +59,15 @@ test('names are composed from the state', () => {
   assert.equal(A.accessibleDescription({ state: { armed: true, local: true, count: 3 } }), 'armée, propre à cet écran, 3 dans la pile');
 });
 
-test('every token pair meets its contrast ratio', () => {
+test('every token pair meets its contrast ratio, in both themes (Q-34)', () => {
   assert.ok(Math.abs(A.contrast('#000000', '#ffffff') - 21) < 1e-9);
-  for (const [fg, bg, need, what] of CONTRAST_PAIRS) {
-    const r = A.contrast(TOKENS[fg], TOKENS[bg]);
-    assert.ok(r >= need, `${what}: ${fg} on ${bg} = ${r.toFixed(2)}:1, needs ${need}:1`);
+  for (const [theme, T] of Object.entries(THEMES)) for (const [fg, bg, need, what] of CONTRAST_PAIRS) {
+    const r = A.contrast(T[fg], T[bg]);
+    assert.ok(r >= need, `${theme} · ${what}: ${fg} on ${bg} = ${r.toFixed(2)}:1, needs ${need}:1`);
   }
+});
+test('the ivory theme names only the dark theme\'s tokens', () => {
+  for (const k of Object.keys(THEMES.ivory)) assert.ok(k in THEMES.dark, k);
 });
 
 test('light dismiss (8i): a press closes every surface it is not in, but leaves a surface\'s own opener to the click', () => {

@@ -4,6 +4,7 @@
 // semantic: radio groups, switches, labelled ranges.
 import { moduleEntity } from '../tx/tx.js';
 import { icon } from '../icons.js';
+import { flightContracts } from '../motion/motion.js';
 import { WM_OPTIONS, OPTION_LABELS, FOLLOW_HINTS, configLines, RULE_SIZE } from '../wm/hyprconf.js';
 import { APPS, appName, catalogApps, macroIcon } from './seed.js';
 import { TOKENS } from './tokens.js';
@@ -36,16 +37,13 @@ const PAGE = {
 // what a page still waits for: every entry is shown by its page, and a page
 // under construction has one (tests/settings.test.js, 8t, DL-009)
 export const WAITS = {
-  appearance: 'la teinte et l’opacité de la matière, la face des cartes.',
   wallpaper: 'le choix du fond et des modules du bureau par sortie (comme le shell).',
   power: 'la batterie, les profils d’énergie et « rester éveillé ».',
   updates: 'ce que le labo pourrait simuler d’une mise à jour (rien pour l’instant).',
   lang: 'la région et la disposition du clavier.',
   lock: 'le verrouillage à l’inactivité et ses délais.',
   apps: 'les applications par défaut.',
-  deck: 'le bord du Deck (il suit aujourd’hui la Bar de sa sortie).',
-  surfaces: 'la coexistence des surfaces ; aujourd’hui, un clic extérieur les ferme toutes.',
-  behaviour: 'les délais du maintien, de la saisie et du dépôt des cartes (fixes dans le labo).',
+  surfaces: 'la politique du centre de notifications et des toasts.',
   plugins: 'les mods, conçus mais pas construits ; un modèle de menace vient d’abord.',
   display: 'résolution, fréquence, échelle, rotation et position par sortie, avec « conserver ou annuler ».',
   network: 'la liste des réseaux simulés et leur connexion.',
@@ -73,35 +71,86 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
   P = pid; uid = 0;
   const out = scene.outputs[output], st = moduleEntity(scene, output, 'status')?.state || {};
   let body = '';
-  if (page === 'bar') {
+  if (page === 'appearance') {
+    // the v2's material (v2:src/ui/04-panels.js:340): its tint, how much of
+    // the wallpaper shows through, the blur, the light on its edge
+    body = `<h3 class="grp">La matière</h3>`
+      + row('Teinte', seg('matTint', prefs.matTint, [['graphite', 'Graphite'], ['slate', 'Ardoise produit'], ['ivory', 'Ivoire']]), 'Ivoire : le thème clair, sur tout le labo.')
+      + row('Opacité', rng('matOpacity', prefs.matOpacity, 0.3, 1, 0.02, ''), 'Ce que le fond laisse voir à travers la matière.')
+      + row('Flou du fond', rng('matBlur', prefs.matBlur, 0, 48, 1, ' px'))
+      + row('Lumière du bord', rng('edgeLight', prefs.edgeLight, 0, 1, 0.05, ''), 'Le trait clair qui suit le contour de la matière.')
+      + `<h3 class="grp">Le matériau</h3>`
+      + row('Lumière', rng('matLight', prefs.matLight, 0, 1, 0.05, ''), 'Le rebord de la matière tourné vers la lumière s’éclaire. Rendu WebGL.')
+      + row('Direction de la lumière', rng('matLightAngle', prefs.matLightAngle, 0, 360, 15, '°', 'pref', !(prefs.matLight > 0)), '0° : d’en haut, dans le sens des aiguilles d’une montre.')
+      + row('Grain', rng('matGrain', prefs.matGrain, 0, 0.12, 0.01, ''), 'Un grain fixé au pixel, qui ne bouge pas avec la matière.')
+      + row('Verre', rng('matGlass', prefs.matGlass, 0, 24, 1, ' px'), 'Le rebord courbe ce qu’il montre, comme une lentille.');
+  } else if (page === 'bar') {
     body = `<h3 class="grp">Affichage</h3>` + row('Côté de la Bar', seg('rail', out.rail, [['left', 'Gauche'], ['top', 'Haut'], ['right', 'Droite']], 'out'))
+      + row('Épaisseur de la Bar', rng('barThick', prefs.barThick, 40, 72, 1, ' px'))
       + row('Affichage', seg('barReveal', prefs.barReveal, [['hover', 'Au survol'], ['always', 'Toujours']]))
       + row('Réserver sa place', sw('barRevealReserves', prefs.barRevealReserves, 'pref', prefs.barReveal !== 'hover'), 'Au survol seulement : les fenêtres lui laissent sa bande.')
       + row('Délai avant de cacher', rng('barHideMs', prefs.barHideMs, 0, 2000, 50, ' ms', 'pref', prefs.barReveal !== 'hover'))
       + `<h3 class="grp">Panneaux</h3>`
+      + row('Panneaux des modules', seg('barPanels', prefs.barPanels, [['envelope', 'Une enveloppe'], ['perModule', 'Un par module']]), 'Une enveloppe glisse d’un module à l’autre et change de contenu ; un panneau par module sort à neuf.')
       + row('Ouvrir un panneau', seg('barPanelOpen', prefs.barPanelOpen, [['hover', 'Au survol'], ['click', 'Au clic']]))
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'))
       + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
-      + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap));
+      + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap))
+      + row('Glissement du panneau', sw('envGlide', prefs.envGlide, 'pref', prefs.barPanels === 'perModule'), 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.')
+      + `<h3 class="grp">Au-delà de la v2</h3>`
+      + row('Modules en bosses', sw('barBumps', prefs.barBumps), 'Le module survolé ou ouvert gonfle la matière ; son panneau naît de la bosse.')
+      + row('Manipulation directe', sw('barDirect', prefs.barDirect), 'Glisser le long du module d’état règle le volume (Maj : la luminosité) ; l’OSD est le module qui grandit.')
+      + row('Modules qui bourgeonnent', sw('barBud', prefs.barBud), 'Au survol, l’état se déplie en ses parties ; son panneau les réunit, et se divise en elles en se fermant.')
+      + row('Gouttes', sw('barDrops', prefs.barDrops), 'Les apps de la zone de notification pendent en gouttes ; une notification qui part tombe dans le centre.')
+      + row('Animation du cube', seg('logoAnim', prefs.logoAnim, [['lid', 'Couvercle'], ['spin', 'Rotation'], ['none', 'Aucune']]), 'Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.');
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
     const fan = prefs.composition === 'fan';
-    body = `<h3 class="grp">Cartes</h3>`
+    const rail = out.rail, opp = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' }, edgeNow = (prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge) === rail ? opp[rail] : (prefs.deckEdge === 'auto' ? 'bottom' : prefs.deckEdge);
+    body = `<h3 class="grp">Place</h3>`
+      + row('Bord du Deck', seg('deckEdge', prefs.deckEdge, [['auto', 'Auto'], ['bottom', 'Bas'], ['top', 'Haut'], ['left', 'Gauche'], ['right', 'Droite']]), `Ici : ${{ bottom: 'en bas', top: 'en haut', left: 'à gauche', right: 'à droite' }[edgeNow]}. Le bord de la Bar reste le sien : le Deck prend alors le bord opposé.`)
+      + row('Réserver sa place', sw('reserveDeck', prefs.reserveDeck), 'Les fenêtres lui laissent sa bande, au lieu de passer dessous.')
+      + row('Masqué jusqu’au bord', sw('deckHides', prefs.deckHides), 'Le Deck se retire dans le cadre ; le pointeur au bord le fait monter.')
+      + `<h3 class="grp">Cartes</h3>`
       + row('Forme des cartes', seg('cardForm', prefs.cardForm, [['tile', 'Tuile'], ['playing', 'Carte'], ['tarot', 'Tarot']]), 'Une tuile carrée, une carte à jouer, ou une grande carte de tarot à son nom.')
       + row('Face des cartes', seg('cardFace', prefs.cardFace, [['ivory', 'Ivoire'], ['dark', 'Sombre']], 'pref', prefs.cardForm === 'tile'), 'Une tuile n’a pas de face.')
       + row('Taille des cartes', rng('cardSize', prefs.cardSize, 36, 72, 1, ' px'))
       + row('Grossissement au survol', rng('magnify', prefs.magnify, 1, 2.2, 0.05, ''))
+      + row('Nom au survol', sw('cardTab', prefs.cardTab), 'Une languette de la matière, au-dessus de la carte survolée, porte son nom.')
+      + row('Hauteur du nom', rng('tabH', prefs.tabH, 18, 40, 1, ' px', 'pref', !prefs.cardTab))
+      + `<h3 class="grp">Modules</h3>`
+      + row('Forme des modules', seg('moduleForm', prefs.moduleForm, [['tokens', 'Jetons'], ['cards', 'Cartes'], ['menu', 'Bouton + menu'], ['context', 'Selon la place']]), 'Des jetons ronds, des cartes, un seul jeton qui les liste ; « selon la place » choisit jetons ou menu.')
+      + row('Taille des jetons', rng('tokScale', prefs.tokScale, 0.4, 1, 0.02, '×', 'pref', prefs.moduleForm === 'cards'), 'Du petit côté d’une carte ; jamais sous la cible minimale.')
+      + row('Jetons serrés au repos', sw('tokStack', prefs.tokStack, 'pref', prefs.moduleForm === 'cards'), 'Ils se chevauchent et s’écartent quand le pointeur, le clavier ou une surface ouverte les approche.')
+      + row('Seuil du menu', rng('ctxShare', prefs.ctxShare, 0.3, 0.9, 0.05, '', 'pref', prefs.moduleForm !== 'context'), 'La part du Deck que la main et la cache prennent avant que les modules passent dans le menu.')
+
       + `<h3 class="grp">Composition</h3>`
       + row('Composition de la main', seg('composition', prefs.composition, [['row', 'Rangée'], ['fan', 'Éventail']]), 'L’éventail n’incline que la main ; les cartes-modules et la cache restent droites.')
       + row('Arc de l’éventail', rng('fanArc', prefs.fanArc, 0, 1, 0.05, '', 'pref', !fan))
       + row('Rotation maximale', rng('fanRot', prefs.fanRot, 0, 20, 1, '°', 'pref', !fan))
       + row('Élévation au centre', rng('fanLift', prefs.fanLift, 0, 30, 1, ' px', 'pref', !fan))
+      + `<h3 class="grp">La vague</h3>`
+      + row('Portée de la vague', rng('reach', prefs.reach, 1, 5, 0.1, ' cartes'), 'Combien de cartes autour du pointeur grossissent avec lui.')
+      + row('Tempo', rng('tempo', prefs.tempo, 0.4, 2, 0.05, '×'), 'La vitesse de la vague et de la sortie de la Bar.')
       + `<h3 class="grp">Groupes</h3>`
       + row('Entre les groupes', seg('deckGroups', prefs.deckGroups, [['space', 'Un espace'], ['groove', 'Un sillon']]), 'Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.')
       + `<h3 class="grp">Cache</h3>`
-      + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app']]), 'Un paquet, ou une pile par app, plafonnée : le reste dans la dernière, « + ». Chaque pile a sa fiche.')
+      + row('Forme de la cache', seg('stashForm', prefs.stashForm, [['pile', 'Un paquet'], ['perApp', 'Une pile par app'], ['sleeve', 'Une pochette'], ['spines', 'Des tranches'], ['row', 'Une rangée']]), 'Un paquet ; une pile par app, plafonnée (le reste dans « + ») ; une pochette, des tranches ou une rangée qui montrent leurs fenêtres. Chaque pile a sa fiche.')
       + row('Piles au plus', rng('stashCap', prefs.stashCap, 2, 8, 1, '', 'pref', prefs.stashForm !== 'perApp'), 'Une pile par app seulement.')
-      + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.')
+      + row('S’ouvre au survol', sw('stashSpreadHover', prefs.stashSpreadHover, 'pref', !['sleeve', 'spines', 'row'].includes(prefs.stashForm)), 'Une pochette, des tranches, une rangée : les fenêtres s’écartent quand le pointeur ou le clavier approche.')
+      + row('Pastille du nombre', sw('stashBadge', prefs.stashBadge), 'Le nombre de fenêtres d’une pile, sur sa carte.')
+      + row('Place des modules', () => `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.modreset" data-modreset>Rétablir la place d’origine</button>`, 'Un module se porte entre la Bar et le Deck ; sa place est gardée. Ici, tous reviennent où la graine les pose.');
+  } else if (page === 'surfaces') {
+    // the v2's page (v2:src/ui/04-panels.js:380) over Q-02 A: a press
+    // outside closes every surface unless its policy holds it
+    const pols = [['outside', 'Clic extérieur'], ['leave', 'En sortant'], ['idle', 'Inactive'], ['persist', 'Reste']];
+    const any = ['polAppstack', 'polPanel', 'polSheet'].some(k => prefs[k] === 'idle');
+    body = `<p class="note">Comment chaque surface se ferme. Échap et son propre bouton la ferment toujours ; le clavier dedans la garde ouverte.</p>`
+      + row('AppStack', seg('polAppstack', prefs.polAppstack, pols))
+      + row('Réglages', seg('polPanel', prefs.polPanel, pols))
+      + row('Fiches', seg('polSheet', prefs.polSheet, pols), 'La fiche d’une carte ou d’une pile de la cache.')
+      + row('Nom au survol', seg('polTab', prefs.polTab, [['leave', 'En sortant'], ['persist', 'Reste']], 'pref', !prefs.cardTab), 'Le nom d’une carte survolée : il part quand le pointeur la quitte, ou reste jusqu’à la suivante.')
+      + row('Délai d’inactivité', rng('polIdleMs', prefs.polIdleMs, 500, 8000, 250, ' ms', 'pref', !any), 'Pour une surface « Inactive » : le temps sans le pointeur avant qu’elle se ferme.')
       + building(page);
   } else if (page === 'display') {
     const outs = Object.values(scene.outputs);
@@ -142,15 +191,30 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Le curseur reprend après une touche', sw('mouseRefocus', prefs.mouseRefocus, 'pref', gated), 'Sinon, seulement en entrant dans un autre élément.')
       + row('Distance de reprise', rng('retakePx', prefs.retakePx, 0, 40, 1, ' px', 'pref', gated || !prefs.mouseRefocus))
       + row('Un champ rempli garde le clavier', sw('fieldHold', prefs.fieldHold), 'Une recherche, un nom, une commande : le curseur ne le lui reprend pas ; un clic ou Échap le libère.')
+      + `<h3 class="grp">Le clavier</h3>`
+      + row('Les flèches atteignent la Bar et le Deck', sw('shellInGraph', prefs.shellInGraph), 'Super et une flèche, d’une fenêtre au bord : la Bar ou le Deck de ce côté ; une flèche vers l’intérieur y ramène.')
+      + row('Cadre de focus sur le shell', sw('shellRing', prefs.shellRing), 'Sur la Bar et le Deck. Sans lui, l’élément choisi garde sa matière : jamais aucun signe.')
       + `<h3 class="grp">Les cartes</h3>`
       + row('Fermer les surfaces quand une carte est saisie', sw('closeOnGrab', prefs.closeOnGrab), 'Sinon, les surfaces de l’écran restent ouvertes pendant qu’on porte une carte ; seule sa fiche se ferme.')
-      + building(page);
+      + row('Appui pour saisir', rng('holdMs', prefs.holdMs, 80, 600, 10, ' ms'), 'Un appui maintenu aussi longtemps soulève la carte.')
+      + row('Tolérance du clic', rng('slop', prefs.slop, 2, 20, 1, ' px'), 'Un pointeur qui bouge moins reste un clic.')
+      + row('Sortie du Deck', rng('breakout', prefs.breakout, 20, 160, 5, ' px'), 'Une carte qu’on range et qui sort du Deck d’autant est saisie.')
+      + row('Inclinaison en vol', rng('tilt', prefs.tilt, 0, 1.5, 0.05, ''), 'Une carte portée penche dans le sens où elle va.')
+      + row('Durée des vols', rng('flightMs', prefs.flightMs, 150, 1200, 10, ' ms'), 'Le tempo de tous les vols ; 320 ms : comme ils sont déclarés. Un contrat réglé dans Mouvements garde sa part.')
+      + row('La carte se retourne en fenêtre', sw('flip', prefs.flip), 'Sinon, elle atterrit sans se retourner.')
+      + `<h3 class="grp">Les fenêtres</h3>`
+      + row('Appui sur une fenêtre', rng('winHoldMs', prefs.winHoldMs, 250, 1200, 10, ' ms'), 'Un appui maintenu sur la barre de titre prend la fenêtre en carte.');
   } else if (page === 'dictation') {
     // 8x, the shell's (DICTATION-UX-02): where the bubble stands
     body = `<h3 class="grp">La bulle</h3>`
       + row('La bulle de dictée', seg('dictBubble', prefs.dictBubble, [['companion', 'Suit le pointeur'], ['card', 'Sur la carte du micro'], ['corner', 'Dans un coin']]))
       + `<p class="note">Sur la carte, elle sort du Deck ; ancrée, elle reste sur l’écran où la dictée a commencé. Elle ne prend jamais un clic.</p>`
       + row('Distance au pointeur', rng('dictGap', prefs.dictGap, 8, 48, 4, ' px', 'pref', prefs.dictBubble !== 'companion'));
+  } else if (page === 'lock') {
+    // LOCK-01: the style is a paint of the same lock (gnos-lock keeps the authority)
+    body = `<p class="note">Le style du verrou : un seul pour tous les outputs, la même identité partout.</p>`
+      + row('Style du verrou', seg('lockStyle', prefs.lockStyle, [['veil', 'Voile'], ['panel', 'Panneau'], ['filter', 'Filtre']]), 'Voile : la matière pleine. Panneau : l’identité sur une plaque. Filtre : ce qui était derrière, flouté (le labo le floute en direct ; le shell capture au verrouillage, avec repli Voile).')
+      + building(page);
   } else if (page === 'apps') {
     const hidden = prefs.hiddenApps || [];
     body = `<h3 class="grp">AppStack</h3>`
@@ -162,17 +226,41 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + building(page);
   } else if (page === 'advanced') {
     body = `<h3 class="grp">La matière</h3>`
-      + row('Congé', rng('fillet', shape.fillet, 16, 32, 1, ' px', 'shape'), 'Rayon minimal des creux du contour.')
-      + row('Arrondi', rng('round', shape.round, 6, 12, 1, ' px', 'shape'), 'Rayon minimal des bosses.')
-      + row('Marge autour des cartes', rng('margin', shape.margin, 4, 10, 1, ' px', 'shape'));
+      + row('Congé', rng('shapeFillet', prefs.shapeFillet, 16, 32, 1, ' px'), 'Rayon minimal des creux du contour.')
+      + row('Arrondi', rng('shapeRound', prefs.shapeRound, 6, 12, 1, ' px'), 'Rayon minimal des bosses.')
+      + row('Marge autour des cartes', rng('shapeMargin', prefs.shapeMargin, 4, 10, 1, ' px'))
+      + row('Retrait des cartes du bord', rng('deckPad', prefs.deckPad, 4, 24, 1, ' px'), 'L’écart entre le bord de l’écran et le pied des cartes.')
+      + `<h3 class="grp">L’extrusion</h3>`
+      + row('Style d’extrusion', seg('extrudeStyle', prefs.extrudeStyle, [['pousse', 'Pousse'], ['tige', 'Tige'], ['nappe', 'Nappe']]), 'Comment une surface sort de son module : le col et la profondeur ensemble, la profondeur d’abord à la largeur du module, ou le col le long du bord d’abord. La fermeture refait le chemin à l’envers.')
+      + row('Le contenu', seg('extrudeContent', prefs.extrudeContent, [['porte', 'Porté'], ['decouvre', 'Découvert']]), 'Porté par le bord de la matière qui pousse, ou découvert sur place. Jamais de fondu.')
+      + row('Ressort de la matière', seg('matterSpring', prefs.matterSpring, [['net', 'Net'], ['souple', 'Souple'], ['vif', 'Vif'], ['lourd', 'Lourd'], ['regle', 'Réglé']]), 'Les ressorts du shell, mêmes unités. Instantané en mouvement réduit.')
+      + row('Raideur', rng('matterK', prefs.matterK, 50, 1500, 10, '', 'pref', prefs.matterSpring !== 'regle'))
+      + row('Amortissement', rng('matterC', prefs.matterC, 0, 120, 0.5, '', 'pref', prefs.matterSpring !== 'regle'))
+      + row('Masse', rng('matterM', prefs.matterM, 0.2, 5, 0.1, '', 'pref', prefs.matterSpring !== 'regle'))
+      + `<h3 class="grp">Le cadre</h3>`
+      + row('Épaisseur du cadre', rng('frame', prefs.frame, 4, 24, 1, ' px'), 'La matière autour de l’écran, hors de la Bar.')
+      + row('Arrondi du cadre', rng('shapeHole', prefs.shapeHole, 8, 40, 1, ' px'), 'Le rayon des coins du trou où vivent les fenêtres.')
+      + row('Coins du trou', seg('holeCorner', prefs.holeCorner, [['circle', 'Circulaires'], ['continuous', 'Continus']]), 'Circulaires : un arc de cercle. Continus : une courbe de Lamé, sans cassure de courbure.')
+      + row('Rendu de la matière', seg('matterRender', prefs.matterRender, [['webgl', 'WebGL'], ['svg', 'SVG']]), 'WebGL : un shader peint la matière depuis le champ du contour. SVG : le repli, un chemin découpé.');
   } else if (page === 'windows') {
     body = windowsPage(wm, prefs);
   } else if (page === 'controls') {
     body = controlsPage(controls);
   } else if (page === 'motion') {
+    // the v2's page (v2:src/ui/04-panels.js:471): every contract by its two
+    // ends, its duration, its path and its turn tuned here, laid over the
+    // declared contract (overrides, never a redefinition); one resets it
+    const ends = x => x === '*' ? 'partout' : x.replace(/\*/g, 'tout');
+    const turns = [['none', 'Aucune'], ['flipX', 'Retournée'], ['flipY', 'Basculée'], ['fold', 'Pliée']];
     body = row('Retuilage au lancement', rng('retileMs', prefs.retileMs, 0, 200, 10, ' ms'), 'Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.')
-      + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu.</p><ul class="contracts">${[...motion.contracts.values()].map(c =>
-      `<li><code>${c.from} → ${c.to}</code><span>${c.dur} ms · ${c.turn === 'none' ? 'sans bascule' : c.turn}</span></li>`).join('')}</ul>`;
+      + `<p class="note">Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu. Ce qui est réglé ici se pose sur le contrat déclaré.</p>`
+      + flightContracts(motion).map((c, i) => {
+        const key = `${c.from}->${c.to}`, o = (prefs.motion || {})[key] || {}, cur = { ...c, ...o }, id = `mot${i}`;
+        return `<h3 class="grp mot"><code>${ends(c.from)} → ${ends(c.to)}</code>${Object.keys(o).length ? `<button type="button" class="btn alt" tabindex="-1" data-entity="${P}.${id}.reset" data-motreset="${key}">Rétablir</button>` : ''}</h3>`
+          + row('Durée', rng(`${id}.dur`, cur.dur, 60, 1200, 10, ' ms', `mot`))
+          + row('Trajet', seg(`${id}.path`, cur.path, [['straight', 'Droit'], ['arc', 'En arc']], 'mot'))
+          + row('Bascule', seg(`${id}.turn`, cur.turn, turns, 'mot'));
+      }).join('');
   } else if (page === 'lab') body = labPage(prefs);
   else if (page === 'about') {
     body = `<div class="about">${icon('cube')}<span><b>Gnosix 26.11 « Ardoise »</b><small>decklabv3 · laboratoire du shell</small></span></div>`
@@ -238,6 +326,13 @@ function windowsPage(wm, prefs) {
     h += row(OPTION_LABELS[k], ctl, k === 'followMouse' ? `follow_mouse ${v} · ${FOLLOW_HINTS[v] || ''}` : '');
   }
   h += `<h3 class="grp">Bord</h3>` + row('Redimensionner au bord', sw('resizeOnBorder', prefs.resizeOnBorder), 'Au clavier : Super+Ctrl+flèches.');
+  // the v2's focus frame (col.active_border, col.inactive_border)
+  const col = (key, v) => by => `<input type="color" class="scol" tabindex="-1" value="${v}" aria-labelledby="${by}" data-entity="${P}.${key}" data-pref="${key}">`;
+  h += `<h3 class="grp">Cadre de focus</h3>`
+    + row('Active, première couleur', col('borderA', prefs.borderA), 'col.active_border : un dégradé de deux couleurs.')
+    + row('Active, seconde couleur', col('borderB', prefs.borderB))
+    + row('Angle du dégradé', rng('borderAngle', prefs.borderAngle, 0, 360, 5, '°'))
+    + row('Inactive', col('borderInactive', prefs.borderInactive), 'col.inactive_border');
   h += `<h3 class="grp">Règles d’application</h3>`;
   wm.rules.forEach((r, i) => {
     const app = APPS.find(x => x[0] === r.app), noWs = r.ws == null || r.ws === '';
@@ -254,7 +349,7 @@ function windowsPage(wm, prefs) {
   const free = APPS.filter(([a]) => a !== 'appstack' && a !== 'settings' && !wm.rules.some(r => r.app === a));
   if (free.length) h += row('Nouvelle règle pour', by => `<span class="addrule"><select tabindex="-1" aria-labelledby="${by}" data-entity="${P}.ruleapp" data-ruleapp>${free.map(([a, label]) => `<option value="${a}">${label}</option>`).join('')}</select>`
     + `<button type="button" class="btn" tabindex="-1" data-entity="${P}.ruleadd" data-ruleadd>Ajouter</button></span>`);
-  h += `<h3 class="grp">hyprland.conf</h3><pre class="conf" aria-label="Lignes écrites dans hyprland.conf">${configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder }).join('\n')}</pre>`;
+  h += `<h3 class="grp">hyprland.conf</h3><pre class="conf" aria-label="Lignes écrites dans hyprland.conf">${configLines(wm.cfg, wm.rules, { resizeOnBorder: prefs.resizeOnBorder, border: { a: prefs.borderA, b: prefs.borderB, angle: prefs.borderAngle, inactive: prefs.borderInactive } }).join('\n')}</pre>`;
   return h;
 }
 

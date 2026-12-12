@@ -7,6 +7,8 @@
     - button "Horloge, HH:MM": HH:MM
     - button "Wi-Fi gnu6-lab, Bluetooth activé, volume 62 %, secteur"
     - button "Notifications, 1 notification"
+    - button "Musique"
+    - button "Discussion"
   - toolbar "Deck":
     - button "Cache"
     - button "Fichiers"

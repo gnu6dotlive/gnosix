@@ -15,24 +15,46 @@ export function cardDims(form = 'playing', size = DECK.ta) {
 }
 // The row's options from the settings (Réglages › Deck): the form, the size,
 // the wave's magnification and the composition with its fan.
-export function deckOptions(p = {}) {
-  const [ta, na] = cardDims(p.cardForm, p.cardSize ?? DECK.ta);
-  return { ...DECK, ta, na, magnify: p.magnify ?? DECK.magnify, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
+// On a left or right edge the cards stay upright (v2:src/ui/02-deck.js:109):
+// their height runs along the side, their width across it.
+export function deckOptions(p = {}, vert = false) {
+  const [w, h] = cardDims(p.cardForm, p.cardSize ?? DECK.ta), [ta, na] = vert ? [h, w] : [w, h];
+  return { ...DECK, ta, na, pad: p.deckPad ?? DECK.pad, magnify: p.magnify ?? DECK.magnify, reach: p.reach ?? DECK.reach, fan: p.composition === 'fan', arc: p.fanArc ?? DECK.arc, maxRot: p.fanRot ?? DECK.maxRot, centerLift: p.fanLift ?? DECK.centerLift, radius: p.cardForm === 'tile' ? 12 : DECK.radius };
+}
+
+// ---- the modules' form (Q-33, the v2's `moduleForm`) ----
+// tokens (round, the default), cards (the hand's size), one menu token that
+// lists them, or « selon la place »: tokens while the Deck has room, the menu
+// once the hand and the cache take more than `ctxShare` of its length.
+export const MODULE_FORMS = ['tokens', 'cards', 'menu', 'context'];
+export const TOKEN_MIN = 32;   // the deckmodule's minimum target (scene/kinds.js)
+export function moduleForm(p = {}, crowd = 0, len = Infinity, o = DECK) {
+  const f = p.moduleForm || 'tokens';
+  if (f !== 'context') return f;
+  return crowd * (o.ta + o.gap) > len * (p.ctxShare ?? 0.55) ? 'menu' : 'tokens';
+}
+// a token is round: v2 0.66 of the card's smaller side, never under the
+// minimum target (a v3 guard-rail)
+export function tokenSize(p = {}, o = DECK) {
+  return Math.max(TOKEN_MIN, Math.round(Math.min(o.ta, o.na) * (p.tokScale ?? 0.66)));
 }
 
 // Each card's target { s, rot (degrees), lift } for a pointer at pointerU along
 // the side (null: no hover). `fanned` says which cards the fan takes (the
 // hand: the modules and the cache stay straight, v2 `02-deck.js:167`).
+// `o.sizes` gives an item its own size [along, across, round] (a module's
+// token, v2 `itemSize`); the others take the row's.
+const along = (o, i) => o.sizes?.[i]?.[0] ?? o.ta;
 export function deckTargets(n, len, pointerU, o = DECK, gaps = null, fanned = null) {
   const gap = i => gaps?.[i] ?? o.gap, pitch = o.ta + o.gap;
-  let total = n * o.ta; for (let i = 0; i < n - 1; i++) total += gap(i);
+  let total = 0; for (let i = 0; i < n; i++) total += along(o, i); for (let i = 0; i < n - 1; i++) total += gap(i);
   const start = (len - total) / 2;
   const fan = Array.from({ length: n }, (_, i) => !!o.fan && (!fanned || !!fanned[i]));
   const order = fan.map((f, i) => f ? i : -1).filter(i => i >= 0), mid = (order.length - 1) / 2;
   let at = start;
   return Array.from({ length: n }, (_, i) => {
-    const u0 = at + o.ta / 2;
-    at += o.ta + gap(i);
+    const u0 = at + along(o, i) / 2;
+    at += along(o, i) + gap(i);
     const d = pointerU == null ? Infinity : Math.abs(pointerU - u0) / pitch;
     const k = Math.max(0, 1 - d / o.reach);
     if (!fan[i]) return { s: 1 + (o.magnify - 1) * k * k, rot: 0, lift: 0 };
@@ -45,12 +67,12 @@ export function deckTargets(n, len, pointerU, o = DECK, gaps = null, fanned = nu
 // magnified cards push their neighbours, the row stays centred.
 export function deckGeometry(states, len, o = DECK, gaps = null) {
   const gap = i => gaps?.[i] ?? o.gap;
-  const widths = states.map(st => o.ta * st.s);
+  const widths = states.map((st, i) => along(o, i) * st.s);
   let total = widths.reduce((x, y) => x + y, 0); for (let i = 0; i < states.length - 1; i++) total += gap(i);
   let u = (len - total) / 2;
   return states.map((st, i) => {
-    const a = widths[i] / 2, b = o.na * st.s / 2;
-    const card = { u: u + a, v: o.pad + st.lift + b, a, b, r: o.radius * st.s, th: -st.rot * Math.PI / 180 };
+    const z = o.sizes?.[i], a = widths[i] / 2, b = (z?.[1] ?? o.na) * st.s / 2;
+    const card = { u: u + a, v: o.pad + st.lift + b, a, b, r: z?.[2] ? Math.min(a, b) : o.radius * st.s, th: -st.rot * Math.PI / 180 };
     u += widths[i] + gap(i);
     return card;
   });

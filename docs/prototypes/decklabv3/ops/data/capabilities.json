@@ -643,5 +643,31 @@
       ]
     },
     "note": "9c (Q-26, Q-27, Q-28 ; forge gnu6/gnosix.ds #1) : la v2 avait un liseré (la navigation des Réglages), la v3 en avait cinq ; aucun ne reste. Où l'on est : la rangée de la matière de la page, ouverte sur elle quand elle la touche ; lequel parmi ses pairs : l'arête sortie du sillon ; en vigueur : une puce ; l'urgence : la rangée de puces en alerte. Le col de l'enveloppe : fait en 9d."
+  },
+  {
+    "id": "CAP-31",
+    "name": "Le design de la v2 en réglages (campagne de portage)",
+    "v2": "yes",
+    "v3": "yes",
+    "shell": "not-claimed",
+    "proof": {
+      "tests": [
+        "tests/port.test.js",
+        "tests/stash.test.js",
+        "tests/a11y.test.js"
+      ],
+      "qa": [
+        "port campaign"
+      ],
+      "refs": [
+        "v3:src/render/settings.js:112",
+        "v3:src/render/view.js:947",
+        "v3:src/render/main.js:722",
+        "v3:src/render/tokens.js:36",
+        "v3:src/scene/stash.js:16",
+        "v2:src/ui/00-core.js:28"
+      ]
+    },
+    "note": "9e (Q-31 à Q-37) : chaque choix de la v2 est un réglage de la v3 (matière et ivoire, Bar, enveloppe, tray et OSD, Deck, modules, cache, nom au survol, clavier du shell, cube, Avancé) ; les garde-fous de la v3 restent. Détail : parite-v2.md. Divergence écrite : la défausse (Q-37)."
   }
 ]
