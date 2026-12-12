@@ -175,8 +175,10 @@ export function screenRotation(F, th) {
 }
 
 // The hole as a closed list of screen points (clockwise on screen), each side
-// sampled every `step` px where its profile lives.
-export function holePoints(R, r, profiles, step = 1.5) {
+// sampled every `step` px where its profile lives. Its corners are Lamé curves
+// of exponent `corner`: 2 a circle, more a continuous corner (field.js holds
+// the same law for the paint).
+export function holePoints(R, r, profiles, step = 1.5, corner = 2) {
   r = clamp(r, 0, Math.min(R.x1 - R.x0, R.y1 - R.y0) / 2);
   const pts = [];
   // A profile may be flush with a corner: a block that runs into the corner at
@@ -203,10 +205,12 @@ export function holePoints(R, r, profiles, step = 1.5) {
     if (!forward) us.reverse();
     for (const u of us) pts.push(toScreen(F, u, P ? P.H(u) : 0));
   };
+  const lame = x => Math.sign(x) * Math.abs(x) ** (2 / corner);
   const arc = (cx, cy, a0, a1) => {
-    for (let i = 1; i < 8; i++) {
-      const t = (a0 + (a1 - a0) * i / 8) * Math.PI / 180;
-      pts.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
+    const n = corner === 2 ? 8 : 16;
+    for (let i = 1; i < n; i++) {
+      const t = (a0 + (a1 - a0) * i / n) * Math.PI / 180;
+      pts.push([cx + r * lame(Math.cos(t)), cy + r * lame(Math.sin(t))]);
     }
   };
   side('top', true); arc(R.x1 - r - dep('right', 0), R.y0 + r + dep('top', 1), 270, 360);

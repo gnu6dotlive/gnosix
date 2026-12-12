@@ -4,6 +4,8 @@
 import { KINDS } from '../scene/kinds.js';
 import { layoutWorkspace } from '../wm/wm.js';
 import { holePoints, materialPath, holeOutline, sideFrame, toScreen, toSide, screenRotation } from '../topology/material.js';
+import { shared, CORNERS } from '../topology/field.js';
+import { createMatterGL, parseColor } from './matter-gl.js';
 import { sideProfile, cardsContributor, blockContributor, regularityErrors, marginErrors, containErrors } from '../topology/profile.js';
 import { negotiate } from '../topology/negotiate.js';
 import { accessibleName, accessibleDescription } from '../a11y/a11y.js';
@@ -55,7 +57,20 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
   matter.innerHTML = '<div class="wp"></div><div class="tint"></div>';
   // the lab's drawings (9a): over everything, never a target, hidden from the tree
   const labdraw = document.createElementNS(NS, 'svg'); labdraw.setAttribute('class', 'labdraw'); labdraw.setAttribute('aria-hidden', 'true');
-  root.append(wins, matter, svg, bar, deck, surfaces, flightLayer, labdraw);
+  // the matter in WebGL (10 · M3): its tint and its edge, painted from the
+  // hole's field; the SVG path stays the clip and the fallback
+  const glCanvas = el('canvas', 'mattergl', { 'aria-hidden': 'true' });
+  // (its colours: the tokens, read through a probe that never shows)
+  const glProbe = el('i', 'matprobe', { 'aria-hidden': 'true' });
+  root.append(wins, matter, glCanvas, svg, bar, deck, surfaces, flightLayer, labdraw, glProbe);
+  let matterGL;   // undefined until first asked; null without WebGL 2
+  const glOf = () => { if (matterGL === undefined) { matterGL = createMatterGL(glCanvas); v.matterGL = matterGL; } return matterGL; };
+  let glColors = null, glColorsKey = null;
+  const colorsOf = () => {
+    const key = (document.documentElement.getAttribute('style') || '') + document.documentElement.dataset.theme;
+    if (key !== glColorsKey) { const cs = getComputedStyle(glProbe); glColors = { tint: parseColor(cs.backgroundColor), edge: parseColor(cs.color) }; glColorsKey = key; }
+    return glColors;
+  };
   // the lock (LOCK-01): one surface per output, above everything it covers;
   // main.js paints it, the style changing only what it paints
   const lock = el('div', 'lock');
@@ -414,12 +429,25 @@ export function createView(store, wm, outputId, host, { motion, overrides, reduc
     const profiles = {};
     if (prof) profiles[T.side] = prof;
     if (railProf && T.rail !== T.side) profiles[T.rail] = railProf;
-    const pts = holePoints(T.R, SHAPE.holeRadius, profiles);
+    const corner = CORNERS[prefs.holeCorner] || CORNERS.circle;
+    const pts = holePoints(T.R, SHAPE.holeRadius, profiles, 1.5, corner);
     v.profileMs.push(performance.now() - t0); if (v.profileMs.length > 120) v.profileMs.shift();
     const path = materialPath(T.w, T.h, pts);
     mat.setAttribute('d', path);
     matter.style.clipPath = `path(evenodd, "${path}")`;
     edge.setAttribute('d', holeOutline(pts));
+    v.hole = pts;
+    // WebGL paints the same law; SVG when asked, or without WebGL 2
+    const mode = prefs.matterRender !== 'svg' && glOf() ? 'webgl' : 'svg';
+    if (root.dataset.matter !== mode) { root.dataset.matter = mode; v.glKey = null; }
+    if (mode === 'webgl') {
+      const c = colorsOf(), key = `${path}|${corner}|${glColorsKey}`;
+      if (key !== v.glKey) {
+        v.glKey = key;
+        const sides = Object.fromEntries(Object.entries(profiles).map(([k, P]) => [k, shared(P)]));
+        matterGL.draw({ w: T.w, h: T.h, R: T.R, r: SHAPE.holeRadius, p: corner, sides, tint: c.tint, edge: c.edge });
+      }
+    }
     geo.forEach((c, i) => {
       const n = nodes.get(ids[i]);
       const [x, y] = toScreen(T.F, c.u, c.v), rot = screenRotation(T.F, c.th);

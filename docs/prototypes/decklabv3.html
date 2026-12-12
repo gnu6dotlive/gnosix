@@ -76,6 +76,11 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .matter .wp{position:absolute;inset:-60px;filter:blur(var(--mat-blur,22px)) saturate(1.2)}
 .matter .tint{position:absolute;inset:0;background:color-mix(in srgb,var(--mat-tint,var(--surface)) var(--mat-mix,84%),transparent)}
 .material .mat{fill:none}
+/* 10 · M3: the matter's tint and edge painted by WebGL; the SVG path stays the clip and the fallback */
+.mattergl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.matprobe{position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;background:color-mix(in srgb,var(--mat-tint,var(--surface)) var(--mat-mix,84%),transparent);color:color-mix(in srgb,var(--ink) var(--edge-mix,8%),transparent)}
+.out[data-matter=webgl] .matter .tint,.out[data-matter=webgl] .material .edge{display:none}
+.out:not([data-matter=webgl]) .mattergl{display:none}
 .material .edge{fill:none;stroke:color-mix(in srgb,var(--ink) var(--edge-mix,8%),transparent);stroke-width:1}
 .wins{position:absolute;inset:0}
 .win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--border-in,var(--well-edge));overflow:hidden}
@@ -2544,6 +2549,9 @@ const EN = {
   'L’extrusion': 'Extrusion', 'Style d’extrusion': 'Extrusion style', 'Pousse': 'Push', 'Tige': 'Stem', 'Nappe': 'Sheet',
   'Comment une surface sort de son module : le col et la profondeur ensemble, la profondeur d’abord à la largeur du module, ou le col le long du bord d’abord. La fermeture refait le chemin à l’envers.': 'How a surface comes out of its module: neck and depth together, the depth first at the module’s width, or the neck along the edge first. Closing runs the same way back.',
   'Le contenu': 'The content', 'Porté': 'Carried', 'Découvert': 'Uncovered', 'Porté par le bord de la matière qui pousse, ou découvert sur place. Jamais de fondu.': 'Carried by the edge of the growing matter, or uncovered in place. Never a fade.',
+  'Coins du trou': 'Hole corners', 'Circulaires': 'Circular', 'Continus': 'Continuous',
+  'Circulaires : un arc de cercle. Continus : une courbe de Lamé, sans cassure de courbure.': 'Circular: an arc of a circle. Continuous: a superellipse, with no break in curvature.',
+  'Rendu de la matière': 'Matter rendering', 'WebGL : un shader peint la matière depuis le champ du contour. SVG : le repli, un chemin découpé.': 'WebGL: a shader paints the matter from the contour\'s field. SVG: the fallback, a cut path.',
   'Ressort de la matière': 'Matter spring', 'Net': 'Crisp', 'Souple': 'Supple', 'Vif': 'Brisk', 'Lourd': 'Heavy', 'Réglé': 'Custom',
   'Les ressorts du shell, mêmes unités. Instantané en mouvement réduit.': 'The shell’s springs, same units. Instant with reduced motion.', 'Raideur': 'Stiffness', 'Amortissement': 'Damping', 'Masse': 'Mass',
   'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides on its springs and its content passes; off: a cut. Instant with reduced motion.',
@@ -4149,7 +4157,7 @@ const PRESETS = [
 const HEX_PREFS = ['borderA', 'borderB', 'borderInactive'];
 const POLICIES = ['outside', 'leave', 'idle', 'persist'];
 // the values a setting may take (8v, V8): a stored value outside them is dropped
-const CHOICES = { extrudeStyle: EXTRUDE_STYLES, extrudeContent: EXTRUDE_CONTENT, matterSpring: [...Object.keys(SPRINGS), 'regle'], cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate', 'ivory'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES, moduleForm: ['tokens', 'cards', 'menu', 'context'], logoAnim: ['lid', 'spin', 'none'], stashForm: ['pile', 'perApp', 'sleeve', 'spines', 'row'], barPanels: ['envelope', 'perModule'], polTab: ['leave', 'persist'] };
+const CHOICES = { holeCorner: ['circle', 'continuous'], matterRender: ['webgl', 'svg'], extrudeStyle: EXTRUDE_STYLES, extrudeContent: EXTRUDE_CONTENT, matterSpring: [...Object.keys(SPRINGS), 'regle'], cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate', 'ivory'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES, moduleForm: ['tokens', 'cards', 'menu', 'context'], logoAnim: ['lid', 'spin', 'none'], stashForm: ['pile', 'perApp', 'sleeve', 'spines', 'row'], barPanels: ['envelope', 'perModule'], polTab: ['leave', 'persist'] };
 const RANGES = { matterK: [50, 1500], matterC: [0, 120], matterM: [0.2, 5], cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24], tokScale: [0.4, 1], ctxShare: [0.3, 0.9], tabH: [18, 40], deckPad: [4, 24], shapeFillet: [16, 32], shapeRound: [6, 12], shapeMargin: [4, 10], shapeHole: [8, 40] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
@@ -4406,8 +4414,10 @@ function screenRotation(F, th) {
 }
 
 // The hole as a closed list of screen points (clockwise on screen), each side
-// sampled every `step` px where its profile lives.
-function holePoints(R, r, profiles, step = 1.5) {
+// sampled every `step` px where its profile lives. Its corners are Lamé curves
+// of exponent `corner`: 2 a circle, more a continuous corner (field.js holds
+// the same law for the paint).
+function holePoints(R, r, profiles, step = 1.5, corner = 2) {
   r = clamp(r, 0, Math.min(R.x1 - R.x0, R.y1 - R.y0) / 2);
   const pts = [];
   // A profile may be flush with a corner: a block that runs into the corner at
@@ -4434,10 +4444,12 @@ function holePoints(R, r, profiles, step = 1.5) {
     if (!forward) us.reverse();
     for (const u of us) pts.push(toScreen(F, u, P ? P.H(u) : 0));
   };
+  const lame = x => Math.sign(x) * Math.abs(x) ** (2 / corner);
   const arc = (cx, cy, a0, a1) => {
-    for (let i = 1; i < 8; i++) {
-      const t = (a0 + (a1 - a0) * i / 8) * Math.PI / 180;
-      pts.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
+    const n = corner === 2 ? 8 : 16;
+    for (let i = 1; i < n; i++) {
+      const t = (a0 + (a1 - a0) * i / n) * Math.PI / 180;
+      pts.push([cx + r * lame(Math.cos(t)), cy + r * lame(Math.sin(t))]);
     }
   };
   side('top', true); arc(R.x1 - r - dep('right', 0), R.y0 + r + dep('top', 1), 270, 360);
@@ -4457,6 +4469,194 @@ function holeOutline(holePts) {
   return 'M' + holePts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(' L') + ' Z';
 }
 return { inflatedTop, inflatedSpan, cardDistance, smax, block, deckProfile, blocksProfile, sideFrame, toScreen, toSide, screenRotation, holePoints, materialPath, holeOutline };
+})();
+
+/* ===== topology/field.js ===== */
+__m['topology/field.js'] = (() => {
+// The hole as a field (10 · M3): the one law that the polygon (holePoints,
+// for the clip and the checks) and the WebGL paint both project.
+//
+// Every side reaches into the frame by its profile: at a point (u, v) of that
+// side's frame its term is depth(u) − v, positive in the matter. The two
+// largest terms a ≥ b meet in a corner of radius r: q = (a + r, b + r), then
+//   f = ‖max(q, 0)‖ₚ + min(q.a, 0) − r,   f < 0 in the hole.
+// p = 2 is a circular corner (in.gnu6's combineSides); a larger p a continuous
+// one (a Lamé curve). Where one side alone is near, f is that side's term. A
+// block flush with a corner needs no case of its own: its depth reaches the
+// end of its side and the corner forms below it.
+//
+// The profiles are given side by side in one format, the one in.gnu6 uses
+// ({ u0, u1, step, points }, depth 0 outside [u0, u1]): the paint does not
+// know which engine made them. Pure: no DOM.
+
+const { sideFrame, toSide } = __m['topology/material.js'];
+
+const SIDES = Object.freeze(['top', 'right', 'bottom', 'left']);
+const CORNERS = Object.freeze({ circle: 2, continuous: 4 });
+
+// a profile of profile.js ({ v: { u0, step, v } }) in the shared format
+function shared(P) {
+  if (!P) return null;
+  const { u0, step, v } = P.v;
+  return { u0, u1: u0 + step * (v.length - 1), step, points: Array.from(v) };
+}
+
+// depth of a shared profile at u: linear between samples, 0 outside
+function depthOf(S, u) {
+  if (!S) return 0;
+  const x = (u - S.u0) / S.step, i = Math.floor(x);
+  if (i < 0 || i + 1 >= S.points.length) return 0;
+  const f = x - i;
+  return S.points[i] * (1 - f) + S.points[i + 1] * f;
+}
+
+// the corner between the two largest terms
+function join(a, b, r, p = 2) {
+  const qa = a + r, qb = b + r, x = Math.max(qa, 0), y = Math.max(qb, 0);
+  const n = p === 2 ? Math.hypot(x, y) : (x ** p + y ** p) ** (1 / p);
+  return n + Math.min(qa, 0) - r;
+}
+
+// the field at a screen point; `sides`: { top?, right?, bottom?, left? } shared profiles
+function holeField(R, r, sides, x, y, p = 2) {
+  r = Math.max(0, Math.min(r, (R.x1 - R.x0) / 2, (R.y1 - R.y0) / 2));
+  let a = -Infinity, b = -Infinity;
+  for (const name of SIDES) {
+    const [u, v] = toSide(sideFrame(R, name), x, y), t = depthOf(sides[name], u) - v;
+    if (t > a) { b = a; a = t; } else if (t > b) b = t;
+  }
+  return join(a, b, r, p);
+}
+return { SIDES, CORNERS, shared, depthOf, join, holeField };
+})();
+
+/* ===== render/matter-gl.js ===== */
+__m['render/matter-gl.js'] = (() => {
+// The matter in WebGL (10 · M3): one fragment shader evaluates the hole's
+// field (topology/field.js, the same law the polygon projects) at every pixel
+// and paints the matter's tint and its edge, anti-aliased by the field's own
+// derivative (fwidth). It reads the four sides' profiles in the shared format
+// ({ u0, u1, step, points }) from a float texture: it does not know which
+// engine made them. No WebGL 2: createMatterGL returns null and the view keeps
+// its SVG paint.
+
+const VERT = `#version 300 es
+in vec2 p;
+void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
+
+const FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uProf;
+uniform vec4 uRect;          // x0 y0 x1 y1, in the canvas's pixels (y down)
+uniform float uR, uP, uH;
+uniform float uU0[4], uStep[4];
+uniform int uN[4];           // samples per side, 0 when the side has no profile
+uniform vec4 uTint, uEdge;   // premultiplied
+out vec4 o;
+float depth(int s, float u) {
+  int n = uN[s];
+  if (n < 2) return 0.0;
+  float x = (u - uU0[s]) / uStep[s], i = floor(x);
+  if (i < 0.0 || i + 1.0 >= float(n)) return 0.0;
+  float a = texelFetch(uProf, ivec2(int(i), s), 0).r, b = texelFetch(uProf, ivec2(int(i) + 1, s), 0).r;
+  return mix(a, b, x - i);
+}
+void main() {
+  vec2 q = vec2(gl_FragCoord.x, uH - gl_FragCoord.y);
+  // each side's term, in its own frame (u along it, v into the frame): top, right, bottom, left
+  float t[4];
+  t[0] = depth(0, q.x - uRect.x) - (q.y - uRect.y);
+  t[1] = depth(1, q.y - uRect.y) - (uRect.z - q.x);
+  t[2] = depth(2, q.x - uRect.x) - (uRect.w - q.y);
+  t[3] = depth(3, q.y - uRect.y) - (q.x - uRect.x);
+  float a = -1e9, b = -1e9;
+  for (int i = 0; i < 4; i++) { if (t[i] > a) { b = a; a = t[i]; } else if (t[i] > b) b = t[i]; }
+  vec2 k = max(vec2(a, b) + uR, 0.0);
+  float n = uP == 2.0 ? length(k) : pow(pow(k.x, uP) + pow(k.y, uP), 1.0 / uP);
+  float f = n + min(a + uR, 0.0) - uR;
+  float w = max(fwidth(f), 1e-4);
+  float cover = clamp(0.5 + f / w, 0.0, 1.0);                 // the matter, f > 0
+  float line = clamp(0.5 + (0.5 - abs(f)) / w, 0.0, 1.0);    // a one-pixel edge on f = 0
+  vec4 c = uTint * cover;
+  vec4 e = uEdge * line;
+  o = e + c * (1.0 - e.a);
+}`;
+
+function compile(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader');
+  return s;
+}
+
+const SIDE_INDEX = { top: 0, right: 1, bottom: 2, left: 3 };
+
+function createMatterGL(canvas) {
+  const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
+  if (!gl) return null;
+  let prog;
+  try {
+    prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link');
+  } catch { return null; }
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const U = n => gl.getUniformLocation(prog, n);
+  const u = { prof: U('uProf'), rect: U('uRect'), r: U('uR'), p: U('uP'), h: U('uH'), u0: U('uU0'), step: U('uStep'), n: U('uN'), tint: U('uTint'), edge: U('uEdge') };
+  let texW = 0;
+
+  // frame: { w, h, R, r, p, sides: { top?, right?, bottom?, left? } shared profiles, tint, edge: [r, g, b, a] straight }
+  function draw({ w, h, R, r, p, sides, tint, edge }) {
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+    const width = Math.max(2, ...Object.values(sides).filter(Boolean).map(S => S.points.length));
+    const data = new Float32Array(width * 4), u0 = [0, 0, 0, 0], step = [1, 1, 1, 1], n = [0, 0, 0, 0];
+    for (const [name, S] of Object.entries(sides)) {
+      if (!S || !(name in SIDE_INDEX)) continue;
+      const i = SIDE_INDEX[name];
+      data.set(S.points, i * width); u0[i] = S.u0; step[i] = S.step; n[i] = S.points.length;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (width !== texW) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, width, 4, 0, gl.RED, gl.FLOAT, data); texW = width; }
+    else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, 4, gl.RED, gl.FLOAT, data);
+    const pre = c => [c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]];
+    gl.uniform1i(u.prof, 0);
+    gl.uniform4f(u.rect, R.x0, R.y0, R.x1, R.y1);
+    gl.uniform1f(u.r, Math.max(0, Math.min(r, (R.x1 - R.x0) / 2, (R.y1 - R.y0) / 2)));
+    gl.uniform1f(u.p, p); gl.uniform1f(u.h, h);
+    gl.uniform1fv(u.u0, u0); gl.uniform1fv(u.step, step); gl.uniform1iv(u.n, n);
+    gl.uniform4fv(u.tint, pre(tint)); gl.uniform4fv(u.edge, pre(edge));
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  // the painted alpha at a canvas pixel (x, y down): the lab's QA reads it
+  function probe(x, y) {
+    const px = new Uint8Array(4);
+    gl.readPixels(Math.floor(x), canvas.height - 1 - Math.floor(y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px[3] / 255;
+  }
+  return { draw, probe };
+}
+
+// a computed CSS colour as straight [r, g, b, a] in 0–1 (the rgb, rgba and srgb notations)
+function parseColor(s) {
+  let m = s.match(/^rgba?\(([^)]+)\)/);
+  if (m) { const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [r / 255, g / 255, b / 255, a]; }
+  m = s.match(/^color\(srgb\s+([^)]+)\)/);
+  if (m) { const [r, g, b, a = 1] = m[1].split(/[\s/]+/).filter(Boolean).map(Number); return [r, g, b, a]; }
+  return [0, 0, 0, 0];
+}
+return { createMatterGL, parseColor };
 })();
 
 /* ===== topology/profile.js ===== */
@@ -5889,7 +6089,9 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Masse', rng('matterM', prefs.matterM, 0.2, 5, 0.1, '', 'pref', prefs.matterSpring !== 'regle'))
       + `<h3 class="grp">Le cadre</h3>`
       + row('Épaisseur du cadre', rng('frame', prefs.frame, 4, 24, 1, ' px'), 'La matière autour de l’écran, hors de la Bar.')
-      + row('Arrondi du cadre', rng('shapeHole', prefs.shapeHole, 8, 40, 1, ' px'), 'Le rayon des coins du trou où vivent les fenêtres.');
+      + row('Arrondi du cadre', rng('shapeHole', prefs.shapeHole, 8, 40, 1, ' px'), 'Le rayon des coins du trou où vivent les fenêtres.')
+      + row('Coins du trou', seg('holeCorner', prefs.holeCorner, [['circle', 'Circulaires'], ['continuous', 'Continus']]), 'Circulaires : un arc de cercle. Continus : une courbe de Lamé, sans cassure de courbure.')
+      + row('Rendu de la matière', seg('matterRender', prefs.matterRender, [['webgl', 'WebGL'], ['svg', 'SVG']]), 'WebGL : un shader peint la matière depuis le champ du contour. SVG : le repli, un chemin découpé.');
   } else if (page === 'windows') {
     body = windowsPage(wm, prefs);
   } else if (page === 'controls') {
@@ -6230,6 +6432,8 @@ __m['render/view.js'] = (() => {
 const { KINDS } = __m['scene/kinds.js'];
 const { layoutWorkspace } = __m['wm/wm.js'];
 const { holePoints, materialPath, holeOutline, sideFrame, toScreen, toSide, screenRotation } = __m['topology/material.js'];
+const { shared, CORNERS } = __m['topology/field.js'];
+const { createMatterGL, parseColor } = __m['render/matter-gl.js'];
 const { sideProfile, cardsContributor, blockContributor, regularityErrors, marginErrors, containErrors } = __m['topology/profile.js'];
 const { negotiate } = __m['topology/negotiate.js'];
 const { accessibleName, accessibleDescription } = __m['a11y/a11y.js'];
@@ -6281,7 +6485,20 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   matter.innerHTML = '<div class="wp"></div><div class="tint"></div>';
   // the lab's drawings (9a): over everything, never a target, hidden from the tree
   const labdraw = document.createElementNS(NS, 'svg'); labdraw.setAttribute('class', 'labdraw'); labdraw.setAttribute('aria-hidden', 'true');
-  root.append(wins, matter, svg, bar, deck, surfaces, flightLayer, labdraw);
+  // the matter in WebGL (10 · M3): its tint and its edge, painted from the
+  // hole's field; the SVG path stays the clip and the fallback
+  const glCanvas = el('canvas', 'mattergl', { 'aria-hidden': 'true' });
+  // (its colours: the tokens, read through a probe that never shows)
+  const glProbe = el('i', 'matprobe', { 'aria-hidden': 'true' });
+  root.append(wins, matter, glCanvas, svg, bar, deck, surfaces, flightLayer, labdraw, glProbe);
+  let matterGL;   // undefined until first asked; null without WebGL 2
+  const glOf = () => { if (matterGL === undefined) { matterGL = createMatterGL(glCanvas); v.matterGL = matterGL; } return matterGL; };
+  let glColors = null, glColorsKey = null;
+  const colorsOf = () => {
+    const key = (document.documentElement.getAttribute('style') || '') + document.documentElement.dataset.theme;
+    if (key !== glColorsKey) { const cs = getComputedStyle(glProbe); glColors = { tint: parseColor(cs.backgroundColor), edge: parseColor(cs.color) }; glColorsKey = key; }
+    return glColors;
+  };
   // the lock (LOCK-01): one surface per output, above everything it covers;
   // main.js paints it, the style changing only what it paints
   const lock = el('div', 'lock');
@@ -6640,12 +6857,25 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const profiles = {};
     if (prof) profiles[T.side] = prof;
     if (railProf && T.rail !== T.side) profiles[T.rail] = railProf;
-    const pts = holePoints(T.R, SHAPE.holeRadius, profiles);
+    const corner = CORNERS[prefs.holeCorner] || CORNERS.circle;
+    const pts = holePoints(T.R, SHAPE.holeRadius, profiles, 1.5, corner);
     v.profileMs.push(performance.now() - t0); if (v.profileMs.length > 120) v.profileMs.shift();
     const path = materialPath(T.w, T.h, pts);
     mat.setAttribute('d', path);
     matter.style.clipPath = `path(evenodd, "${path}")`;
     edge.setAttribute('d', holeOutline(pts));
+    v.hole = pts;
+    // WebGL paints the same law; SVG when asked, or without WebGL 2
+    const mode = prefs.matterRender !== 'svg' && glOf() ? 'webgl' : 'svg';
+    if (root.dataset.matter !== mode) { root.dataset.matter = mode; v.glKey = null; }
+    if (mode === 'webgl') {
+      const c = colorsOf(), key = `${path}|${corner}|${glColorsKey}`;
+      if (key !== v.glKey) {
+        v.glKey = key;
+        const sides = Object.fromEntries(Object.entries(profiles).map(([k, P]) => [k, shared(P)]));
+        matterGL.draw({ w: T.w, h: T.h, R: T.R, r: SHAPE.holeRadius, p: corner, sides, tint: c.tint, edge: c.edge });
+      }
+    }
     geo.forEach((c, i) => {
       const n = nodes.get(ids[i]);
       const [x, y] = toScreen(T.F, c.u, c.v), rot = screenRotation(T.F, c.th);
@@ -7771,6 +8001,8 @@ const prefs = {
   // the shape's radii and margin (Avancé), kept like every setting (the v2's
   // shoulder, smoothing and margin, within the v3's checked ranges)
   shapeFillet: SHAPE.fillet, shapeRound: SHAPE.round, shapeMargin: SHAPE.margin, shapeHole: SHAPE.holeRadius,
+  // 10 · M3: the hole's corners (a circle or a Lamé curve) and the matter's paint
+  holeCorner: 'circle', matterRender: 'webgl',
   // the v2's « Masqué jusqu'au bord »: the Deck rises when the pointer reaches its edge
   deckHides: false,
   // the lock's style (LOCK-01): the same lock, three paints (veil, panel, filter)

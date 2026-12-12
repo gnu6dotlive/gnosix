@@ -2120,8 +2120,8 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('8x X3: … then rests, and the bubble closes', (await D()).state === 'idle' && !(await bubble('main')) && await ev(c => document.querySelector(`[data-entity="${c}"]`).getAttribute('aria-pressed') === 'false', mic));
     // X4/X7: on the card: extruded from the microphone's card, one matter with the Deck (Q-21)
     await ev(() => decklab.setPref('dictBubble', 'card'));
-    await page.locator(`[data-entity="${mic}"]`).click(); await page.waitForTimeout(40);
-    const bx = await ev(() => { const x = decklab.views.find(v => v.id === 'main').bub.ext; return x && { ...x.current(), src: x.src, dst: x.dst }; });
+    // (sampled at the first frames after the click, in the page: a slow frame must not pass for an early one)
+    const bx = await ev(c => new Promise(res => { document.querySelector(`[data-entity="${c}"]`).click(); const at = () => { const x = decklab.views.find(v => v.id === 'main').bub.ext; return x && { ...x.current(), src: x.src, dst: x.dst }; }; requestAnimationFrame(() => requestAnimationFrame(() => res(at()))); }), mic);
     const bxLanded = await page.waitForFunction(() => { const x = decklab.views.find(v => v.id === 'main').bub.ext, c = x && x.current(); return c && c.a === x.dst.a && c.b === x.dst.b && c.top === x.dst.top; }, null, { timeout: 2000 }).then(() => true, () => false);
     check('10 · M2: the dictation on its card comes out of the microphone\'s card: narrow and low at first, nearer its foot than its place, landed', !!bx && bx.b - bx.a < bx.dst.b - bx.dst.a && bx.top - bx.src.top < (bx.dst.top - bx.src.top) / 2 && bxLanded, JSON.stringify(bx));
     await page.waitForTimeout(400);
@@ -2904,9 +2904,12 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('10 · M2: … it leaves back into the band, then is gone', tLeft && !!tg && tg.closing && tGone, JSON.stringify(tg));
     // the OSD: the wheel over the status module; the level comes out of the module and goes back into it
     const sm = await ev(() => { const r = document.querySelector('[data-out=main] .bar .module[data-module="status"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-    await page.mouse.move(sm.x, sm.y); await page.mouse.wheel(0, -100); await page.waitForTimeout(40);
     const envOf = () => ev(() => { const v = decklab.views.find(x => x.id === 'main'), x = v.envX, g = v.envGhosts[0]?.x; return { tab: decklab.scene().entities['env.main']?.tab, live: x && { ...x.current(), dst: x.dst }, ghost: g && { ...g.current(), closing: g.closing } }; });
-    const o0 = await envOf();
+    await page.mouse.move(sm.x, sm.y);
+    // the wheel, then the first frames after it, read in the page
+    const firstFrames = ev(() => new Promise(res => { const v = decklab.views.find(x => x.id === 'main'), t0 = performance.now(); const tick = () => { const x = v.envX; if (x || performance.now() - t0 > 1500) requestAnimationFrame(() => res({ tab: decklab.scene().entities['env.main']?.tab, live: x && { ...x.current(), dst: x.dst } })); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }));
+    await page.mouse.wheel(0, -100);
+    const o0 = await firstFrames;
     const oLanded = await until(() => { const x = decklab.views.find(v => v.id === 'main').envX; return x && x.current().depth === x.dst.depth; }, null);
     check('10 · M2: the OSD comes out of the status module: its depth low at first, landed', o0.tab === 'osd' && !!o0.live && o0.live.depth < o0.live.dst.depth * 0.35 && oLanded, JSON.stringify(o0));
     await page.mouse.move(700, 200);
@@ -2916,6 +2919,53 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('10 · M2: … after its moment it goes back into the module, then is gone', oLeft && !!og && og.closing && oGone && (await green()).length === 0, JSON.stringify({ og, green: await green() }));
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(600);
     check('port: the lab is back as it was, the live checks green', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await green()).length === 0, JSON.stringify(await green()));
+  }
+
+  // ---- 10 · M3: the matter in WebGL, painted from the hole's field ----
+  {
+    const st0 = await ev(() => decklab.labState());
+    const green = () => ev(() => decklab.checks().filter(c => c.errors.length).map(c => `${c.name}: ${c.errors[0]}`));
+    await page.waitForTimeout(300);
+    const glInfo = () => ev(() => { const o = document.querySelector('[data-out=main]'), v = decklab.views.find(x => x.id === 'main'), cs = s => getComputedStyle(o.querySelector(s)).display; return { mode: o.dataset.matter, gl: !!v.matterGL, canvas: cs('.mattergl'), tint: cs('.matter .tint'), edge: cs('.material .edge') }; });
+    const g0 = await glInfo();
+    check('10 · M3: the matter is painted by WebGL (the SVG tint and edge stand down)', g0.mode === 'webgl' && g0.gl && g0.canvas !== 'none' && g0.tint === 'none' && g0.edge === 'none', JSON.stringify(g0));
+    // the paint's edge where the polygon is: 2.5 px into the hole nothing, 2.5 px into the matter its tint
+    const edgeAgree = () => ev(() => {
+      const v = decklab.views.find(x => x.id === 'main'), P = v.hole, gl = v.matterGL;
+      const inside = (x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+      let n = 0, bad = 0, aa = 0, worst = null;
+      const every = Math.max(1, Math.floor(P.length / 300));
+      for (let i = 1; i < P.length - 1; i += every) {
+        const [x0, y0] = P[i - 1], [x1, y1] = P[i + 1], len = Math.hypot(x1 - x0, y1 - y0);
+        if (len < 0.5) continue;
+        const nx = -(y1 - y0) / len, ny = (x1 - x0) / len, [x, y] = P[i];
+        const A = [x + 2.5 * nx, y + 2.5 * ny], B = [x - 2.5 * nx, y - 2.5 * ny], inA = inside(...A), inB = inside(...B);
+        if (inA === inB) continue;   // a sharp turn of the polygon: no clean side
+        const [hole, mat] = inA ? [A, B] : [B, A], h = gl.probe(...hole), m = gl.probe(...mat), e = gl.probe(x, y);
+        n++;
+        if (h > 0.05 || m < 0.6) { bad++; worst = worst || { at: [x, y], h, m }; }
+        if (e > 0.05 && e < 0.95) aa++;
+      }
+      return { n, bad, aa, worst };
+    });
+    const e0 = await edgeAgree();
+    check('10 · M3: … its edge stands where the polygon is: nothing 2.5 px into the hole, the tint 2.5 px into the matter', e0.n > 100 && e0.bad === 0, JSON.stringify(e0));
+    check('10 · M3: … anti-aliased by the field: the pixels on the contour are partly covered', e0.aa > e0.n * 0.3, JSON.stringify(e0));
+    // the hole's corners: a circle, or a continuous (Lamé) curve that comes closer to the frame's corner
+    const cornerGap = () => ev(() => { const v = decklab.views.find(x => x.id === 'main'), R = v.topo.R; return Math.min(...v.hole.map(([x, y]) => Math.hypot(x - R.x0, y - R.y0))); });
+    const gapCircle = await cornerGap();
+    await ev(() => decklab.setPref('holeCorner', 'continuous')); await page.waitForTimeout(300);
+    const gapLame = await cornerGap(), e1 = await edgeAgree();
+    check('10 · M3: continuous corners: the hole comes closer to the frame\'s corner, the paint still on the polygon', gapLame < gapCircle - 1 && e1.n > 100 && e1.bad === 0, JSON.stringify({ gapCircle, gapLame, e1 }));
+    check('10 · M3: … the live checks stay green', (await green()).length === 0, JSON.stringify(await green()));
+    await shot('m3-webgl-continuous');
+    // the fallback: the SVG path paints again, the canvas stands down
+    await ev(() => decklab.setPref('matterRender', 'svg')); await page.waitForTimeout(300);
+    const g1 = await glInfo();
+    check('10 · M3: « SVG »: the path paints the matter again, the canvas stands down, the live checks green', g1.mode === 'svg' && g1.canvas === 'none' && g1.tint !== 'none' && g1.edge !== 'none' && (await green()).length === 0, JSON.stringify(g1));
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
+    const g2 = await glInfo(), e2 = await edgeAgree();
+    check('10 · M3: back to WebGL as it was, the paint on the polygon', g2.mode === 'webgl' && e2.bad === 0 && JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0), JSON.stringify({ g2, e2 }));
   }
 
   // ---- tranche 9c: no edge stripe (gnosix.ds #1); each meaning has its own sign ----

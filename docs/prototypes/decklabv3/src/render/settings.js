@@ -229,7 +229,9 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Masse', rng('matterM', prefs.matterM, 0.2, 5, 0.1, '', 'pref', prefs.matterSpring !== 'regle'))
       + `<h3 class="grp">Le cadre</h3>`
       + row('Épaisseur du cadre', rng('frame', prefs.frame, 4, 24, 1, ' px'), 'La matière autour de l’écran, hors de la Bar.')
-      + row('Arrondi du cadre', rng('shapeHole', prefs.shapeHole, 8, 40, 1, ' px'), 'Le rayon des coins du trou où vivent les fenêtres.');
+      + row('Arrondi du cadre', rng('shapeHole', prefs.shapeHole, 8, 40, 1, ' px'), 'Le rayon des coins du trou où vivent les fenêtres.')
+      + row('Coins du trou', seg('holeCorner', prefs.holeCorner, [['circle', 'Circulaires'], ['continuous', 'Continus']]), 'Circulaires : un arc de cercle. Continus : une courbe de Lamé, sans cassure de courbure.')
+      + row('Rendu de la matière', seg('matterRender', prefs.matterRender, [['webgl', 'WebGL'], ['svg', 'SVG']]), 'WebGL : un shader peint la matière depuis le champ du contour. SVG : le repli, un chemin découpé.');
   } else if (page === 'windows') {
     body = windowsPage(wm, prefs);
   } else if (page === 'controls') {

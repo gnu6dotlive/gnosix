@@ -76,6 +76,11 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 .matter .wp{position:absolute;inset:-60px;filter:blur(var(--mat-blur,22px)) saturate(1.2)}
 .matter .tint{position:absolute;inset:0;background:color-mix(in srgb,var(--mat-tint,var(--surface)) var(--mat-mix,84%),transparent)}
 .material .mat{fill:none}
+/* 10 · M3: the matter's tint and edge painted by WebGL; the SVG path stays the clip and the fallback */
+.mattergl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.matprobe{position:absolute;width:0;height:0;overflow:hidden;visibility:hidden;background:color-mix(in srgb,var(--mat-tint,var(--surface)) var(--mat-mix,84%),transparent);color:color-mix(in srgb,var(--ink) var(--edge-mix,8%),transparent)}
+.out[data-matter=webgl] .matter .tint,.out[data-matter=webgl] .material .edge{display:none}
+.out:not([data-matter=webgl]) .mattergl{display:none}
 .material .edge{fill:none;stroke:color-mix(in srgb,var(--ink) var(--edge-mix,8%),transparent);stroke-width:1}
 .wins{position:absolute;inset:0}
 .win{position:absolute;border-radius:var(--r-window);background:var(--win);border:2px solid var(--border-in,var(--well-edge));overflow:hidden}

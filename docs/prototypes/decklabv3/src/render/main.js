@@ -109,6 +109,8 @@ const prefs = {
   // the shape's radii and margin (Avancé), kept like every setting (the v2's
   // shoulder, smoothing and margin, within the v3's checked ranges)
   shapeFillet: SHAPE.fillet, shapeRound: SHAPE.round, shapeMargin: SHAPE.margin, shapeHole: SHAPE.holeRadius,
+  // 10 · M3: the hole's corners (a circle or a Lamé curve) and the matter's paint
+  holeCorner: 'circle', matterRender: 'webgl',
   // the v2's « Masqué jusqu'au bord »: the Deck rises when the pointer reaches its edge
   deckHides: false,
   // the lock's style (LOCK-01): the same lock, three paints (veil, panel, filter)
