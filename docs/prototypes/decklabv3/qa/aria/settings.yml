@@ -64,8 +64,8 @@
     - switch "Panneaux collés au coin Le panneau se tient à son module ; près d’un coin, il s’y soude." [checked]
     - text: Distance de collage
     - slider "Distance de collage": "40"
-    - text: "Glissement du panneau D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit."
-    - 'slider "Glissement du panneau D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit."': "140"
+    - text: "Glissement du panneau D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit."
+    - 'switch "Glissement du panneau D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit." [checked]'
     - text: Animation du cube Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.
     - radiogroup "Animation du cube Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.":
       - radio "Couvercle" [checked]

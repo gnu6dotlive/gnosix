@@ -195,6 +195,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 #notice{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.surfaces > .ghost{pointer-events:none}
 /* Q-32: the strip of a glide, the next content and the old face side by side, moved whole (no fade) */
 .envelope>:not(.envold){translate:var(--envx,0) var(--envy,0)}
 .envelope>.envold{position:absolute;left:0;top:0;display:flex;flex-direction:column;gap:10px;pointer-events:none;translate:var(--oldx,0) var(--oldy,0)}
@@ -2540,7 +2541,12 @@ const EN = {
   // settings: controls, options, hints
   'Côté de la Bar': 'Bar side', 'Gauche': 'Left', 'Haut': 'Top', 'Droite': 'Right',
   'Délai avant de cacher': 'Delay before hiding', 'Délai de survol': 'Hover delay',
-  'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides and its content passes along; 0: a cut. Instant under reduced motion.',
+  'L’extrusion': 'Extrusion', 'Style d’extrusion': 'Extrusion style', 'Pousse': 'Push', 'Tige': 'Stem', 'Nappe': 'Sheet',
+  'Comment une surface sort de son module : le col et la profondeur ensemble, la profondeur d’abord à la largeur du module, ou le col le long du bord d’abord. La fermeture refait le chemin à l’envers.': 'How a surface comes out of its module: neck and depth together, the depth first at the module’s width, or the neck along the edge first. Closing runs the same way back.',
+  'Le contenu': 'The content', 'Porté': 'Carried', 'Découvert': 'Uncovered', 'Porté par le bord de la matière qui pousse, ou découvert sur place. Jamais de fondu.': 'Carried by the edge of the growing matter, or uncovered in place. Never a fade.',
+  'Ressort de la matière': 'Matter spring', 'Net': 'Crisp', 'Souple': 'Supple', 'Vif': 'Brisk', 'Lourd': 'Heavy', 'Réglé': 'Custom',
+  'Les ressorts du shell, mêmes unités. Instantané en mouvement réduit.': 'The shell’s springs, same units. Instant with reduced motion.', 'Raideur': 'Stiffness', 'Amortissement': 'Damping', 'Masse': 'Mass',
+  'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides on its springs and its content passes; off: a cut. Instant with reduced motion.',
   'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
   // the port campaign (2026-12-11): Apparence, the Bar's thickness, the Deck's place
   'La matière': 'The material', 'Teinte': 'Tint', 'Graphite': 'Graphite', 'Ardoise produit': 'Product slate', 'Ivoire : le thème clair, sur tout le labo.': 'Ivory: the light theme, over the whole lab.', 'Opacité': 'Opacity',
@@ -3529,6 +3535,583 @@ source = ~/.config/hypr/gnosix.conf
 return { MOD_BITS, MOD_ORDER, STATES, modmask, modsOf, chordKey, chordLabel, keyName, LAB_MODS, superHeld, chordOfEvent, defaultRegistry, GROUPS, actionLabel, registryErrors, bindFor, bindLine, oneLine, liveBind, blockBody, signedBlock, readBlock, handEdits, writeBlock, syncBlock, RECEIPTS_KEPT, receiptOf, addReceipt, resign, parseBinds, classify, adopt, release, driftRows, importEdits, conflictsFor, USER_CONF };
 })();
 
+/* ===== motion/spring.js ===== */
+__m['motion/spring.js'] = (() => {
+// The matter's spring (10 · M1, Q-38, Q-39): an exact port of the shell's
+// own, GPUI's `SpringConfig` (vendor/gpui-pre-0.3.5/src/spring.rs), so the
+// lab's settings are the shell's settings, number for number.
+//
+// A damped harmonic oscillator m·x'' + c·x' + k·(x − target) = 0, advanced by
+// its analytic state-transition matrix: independent of the frame rate, and a
+// new target keeps the position and the velocity (an interrupted extrusion
+// goes on from where it is, at the speed it had). Reduced motion: the target
+// at once, at rest. Pure: no DOM.
+
+const CRITICAL_DAMPING_TOLERANCE = 1e-4;
+const SPRING_EPSILON = 0.001;
+
+// named springs, in the shell's units (stiffness k, damping c, mass m); every
+// one is also three plain settings (Q-40: the extrusion's style is tunable)
+const SPRINGS = Object.freeze({
+  net: Object.freeze({ stiffness: 600, damping: 49, mass: 1 }),     // critical: lands without overshoot
+  souple: Object.freeze({ stiffness: 380, damping: 31.2, mass: 1 }), // ζ 0.8: a breath past the mark
+  vif: Object.freeze({ stiffness: 900, damping: 42, mass: 1 }),      // ζ 0.7: quick, a small rebound
+  lourd: Object.freeze({ stiffness: 500, damping: 63.2, mass: 2 }),  // ζ 1, twice the mass: slow and full
+});
+
+// (ω0, ζ): natural angular frequency and damping ratio
+function canonical({ stiffness, damping, mass }) {
+  return [Math.sqrt(stiffness / mass), damping / (2 * Math.sqrt(stiffness * mass))];
+}
+
+// the exact transition matrix for a constant target over dt seconds
+function propagator(config, dt) {
+  const [w0, z] = canonical(config);
+  if (z < 1 - CRITICAL_DAMPING_TOLERANCE) {
+    const decay = z * w0, wd = w0 * Math.sqrt(1 - z * z), e = Math.exp(-decay * dt);
+    const s = Math.sin(wd * dt), c = Math.cos(wd * dt), so = s / wd;
+    return [[e * (c + decay * so), e * so], [-e * w0 * w0 * so, e * (c - decay * so)]];
+  }
+  if (z > 1 + CRITICAL_DAMPING_TOLERANCE) {
+    const root = Math.sqrt(z * z - 1), sum = z + root, slow = -w0 / sum, fast = -w0 * sum, den = slow - fast;
+    const es = Math.exp(slow * dt), ef = Math.exp(fast * dt);
+    return [[(-fast * es + slow * ef) / den, (es - ef) / den], [slow * fast * (ef - es) / den, (slow * es - fast * ef) / den]];
+  }
+  const e = Math.exp(-w0 * dt);
+  return [[e * (1 + w0 * dt), e * dt], [-e * w0 * w0 * dt, e * (1 - w0 * dt)]];
+}
+
+// one step toward a fixed target: the shell's `step`
+function step(config, state, target, dt) {
+  const P = propagator(config, dt), d = state.position - target;
+  return { position: target + P[0][0] * d + P[0][1] * state.velocity, velocity: P[1][0] * d + P[1][1] * state.velocity };
+}
+
+// one step toward a target moving at a constant speed (a dragged edge): the
+// shell's `step_ramp`, with its steady-state lag
+function stepRamp(config, state, target, targetVelocity, dt) {
+  const [w0, z] = canonical(config), lag = -2 * z * targetVelocity / w0;
+  const d = state.position - target - lag, v = state.velocity - targetVelocity, P = propagator(config, dt), t = target + targetVelocity * dt;
+  return { position: t + lag + P[0][0] * d + P[0][1] * v, velocity: targetVelocity + P[1][0] * d + P[1][1] * v };
+}
+
+// settled: the position within ε of the target and the speed within ε·ω0
+function isSettled(config, state, target, epsilon = SPRING_EPSILON) {
+  const [w0] = canonical(config);
+  return Number.isFinite(epsilon) && epsilon >= 0 && Math.abs(state.position - target) <= epsilon && Math.abs(state.velocity) <= epsilon * w0;
+}
+
+// A spring that holds its state: `to` changes the target and keeps the motion;
+// `advance` moves it by dt seconds (clamped, so a stalled tab does not jump
+// through a wall of time); reduced motion lands at once. `epsilon` is in the
+// animated unit (px for a depth, 0–1 for a progress).
+function createSpring(config, value = 0, { epsilon = SPRING_EPSILON } = {}) {
+  const sp = {
+    config, target: value, state: { position: value, velocity: 0 }, epsilon,
+    get value() { return sp.state.position; },
+    get velocity() { return sp.state.velocity; },
+    to(target) { sp.target = target; return sp; },
+    snap(value) { sp.target = value; sp.state = { position: value, velocity: 0 }; return sp; },
+    advance(dt, reduced = false) {
+      if (reduced) return sp.snap(sp.target);
+      sp.state = step(sp.config, sp.state, sp.target, Math.min(Math.max(dt, 0), 0.064));
+      if (isSettled(sp.config, sp.state, sp.target, sp.epsilon)) sp.state = { position: sp.target, velocity: 0 };
+      return sp;
+    },
+    get settled() { return sp.state.position === sp.target && sp.state.velocity === 0; },
+  };
+  return sp;
+}
+
+// a spring setting, from its name or three numbers, always valid
+function springConfig(p) {
+  if (typeof p === 'string') return SPRINGS[p] || SPRINGS.net;
+  const ok = x => Number.isFinite(x) && x > 0;
+  return p && ok(p.stiffness) && ok(p.mass) && Number.isFinite(p.damping) && p.damping >= 0 ? { stiffness: p.stiffness, damping: p.damping, mass: p.mass } : SPRINGS.net;
+}
+return { SPRING_EPSILON, SPRINGS, canonical, propagator, step, stepRamp, isSettled, createSpring, springConfig };
+})();
+
+/* ===== vendor/in-gnu6/spring-analytic.js ===== */
+__m['vendor/in-gnu6/spring-analytic.js'] = (() => {
+// in.gnu6 src/dynamics/spring-analytic.ts at 3a08e8a71c893022ea89902c443f00aeea805bd8, types stripped, imports to siblings. Do not edit: re-vendor (tools/vendor-in-gnu6.mjs).
+/**
+ * The damped spring by its exact solution: m·x'' + c·x' + k·(x − target) = 0,
+ * advanced by its analytic state-transition matrix.
+ *
+ * Independent of the frame rate (two half steps are one whole step), and a new
+ * target keeps the position and the velocity: an interrupted motion goes on
+ * from where it is, at the speed it had. This is the spring of the native shell
+ * (GPUI's `SpringConfig`, Apache-2.0, vendored in gnosix as
+ * `vendor/gpui-pre-0.3.5/src/spring.rs`), re-implemented from its equations so
+ * that the web and the native shell move by the same law. Receipt:
+ * `docs/provenance/donor-decklab-extrusion-20261211.md`.
+ *
+ * `integrateScalar` (semi-implicit, frame-rate dependent) stays where it is used.
+ */
+
+const CRITICAL_DAMPING_TOLERANCE = 1e-4;
+const SPRING_EPSILON = 0.001;
+/** The longest step a single advance takes: a stalled clock does not jump through a wall of time. */
+const MAX_SPRING_STEP = 0.064;
+
+                               
+                    
+                  
+               
+ 
+
+                              
+                   
+                   
+ 
+
+/** Natural angular frequency ω0 and damping ratio ζ. */
+function canonical({ stiffness, damping, mass }              )                   {
+  return [Math.sqrt(stiffness / mass), damping / (2 * Math.sqrt(stiffness * mass))];
+}
+
+function validSpring(config              )          {
+  const positive = (x        ) => Number.isFinite(x) && x > 0;
+  return (
+    positive(config.stiffness) &&
+    positive(config.mass) &&
+    Number.isFinite(config.damping) &&
+    config.damping >= 0
+  );
+}
+
+/** The exact transition matrix over `dt` seconds, for a constant target. */
+function propagator(config              , dt        )                                       {
+  const [w0, z] = canonical(config);
+  if (z < 1 - CRITICAL_DAMPING_TOLERANCE) {
+    const decay = z * w0;
+    const wd = w0 * Math.sqrt(1 - z * z);
+    const e = Math.exp(-decay * dt);
+    const s = Math.sin(wd * dt);
+    const c = Math.cos(wd * dt);
+    const so = s / wd;
+    return [
+      [e * (c + decay * so), e * so],
+      [-e * w0 * w0 * so, e * (c - decay * so)],
+    ];
+  }
+  if (z > 1 + CRITICAL_DAMPING_TOLERANCE) {
+    const root = Math.sqrt(z * z - 1);
+    const sum = z + root;
+    const slow = -w0 / sum;
+    const fast = -w0 * sum;
+    const den = slow - fast;
+    const es = Math.exp(slow * dt);
+    const ef = Math.exp(fast * dt);
+    return [
+      [(-fast * es + slow * ef) / den, (es - ef) / den],
+      [(slow * fast * (ef - es)) / den, (slow * es - fast * ef) / den],
+    ];
+  }
+  const e = Math.exp(-w0 * dt);
+  return [
+    [e * (1 + w0 * dt), e * dt],
+    [-e * w0 * w0 * dt, e * (1 - w0 * dt)],
+  ];
+}
+
+/** One step toward a fixed target. */
+function springStep(
+  config              ,
+  state             ,
+  target        ,
+  dt        ,
+)              {
+  const p = propagator(config, dt);
+  const d = state.position - target;
+  return {
+    position: target + p[0][0] * d + p[0][1] * state.velocity,
+    velocity: p[1][0] * d + p[1][1] * state.velocity,
+  };
+}
+
+/** One step toward a target moving at a constant speed (a dragged edge), with its steady lag. */
+function springStepRamp(
+  config              ,
+  state             ,
+  target        ,
+  targetVelocity        ,
+  dt        ,
+)              {
+  const [w0, z] = canonical(config);
+  const lag = (-2 * z * targetVelocity) / w0;
+  const d = state.position - target - lag;
+  const v = state.velocity - targetVelocity;
+  const p = propagator(config, dt);
+  const moved = target + targetVelocity * dt;
+  return {
+    position: moved + lag + p[0][0] * d + p[0][1] * v,
+    velocity: targetVelocity + p[1][0] * d + p[1][1] * v,
+  };
+}
+
+/** Settled: the position within ε of the target, the speed within ε·ω0. */
+function springSettled(
+  config              ,
+  state             ,
+  target        ,
+  epsilon = SPRING_EPSILON,
+)          {
+  const [w0] = canonical(config);
+  return (
+    Number.isFinite(epsilon) &&
+    epsilon >= 0 &&
+    Math.abs(state.position - target) <= epsilon &&
+    Math.abs(state.velocity) <= epsilon * w0
+  );
+}
+
+/**
+ * A spring that holds its state. `aim` changes the target and keeps the motion;
+ * `advance` moves it by `dt` seconds (clamped to MAX_SPRING_STEP); once settled it
+ * lands exactly on the target, at rest. Reduced motion lands at once.
+ * `epsilon` is in the animated unit.
+ */
+class AnalyticSpring {
+  config              ;
+  target        ;
+  state             ;
+           epsilon        ;
+
+  constructor(config              , value = 0, epsilon = SPRING_EPSILON) {
+    if (!validSpring(config)) throw new RangeError("a spring needs positive stiffness and mass");
+    this.config = config;
+    this.target = value;
+    this.state = { position: value, velocity: 0 };
+    this.epsilon = epsilon;
+  }
+
+  get value()         {
+    return this.state.position;
+  }
+
+  get velocity()         {
+    return this.state.velocity;
+  }
+
+  get settled()          {
+    return this.state.position === this.target && this.state.velocity === 0;
+  }
+
+  aim(target        )       {
+    this.target = target;
+    return this;
+  }
+
+  snap(value        )       {
+    this.target = value;
+    this.state = { position: value, velocity: 0 };
+    return this;
+  }
+
+  advance(dt        , reduced = false)       {
+    if (reduced) return this.snap(this.target);
+    const step = Math.min(Math.max(dt, 0), MAX_SPRING_STEP);
+    this.state = springStep(this.config, this.state, this.target, step);
+    if (springSettled(this.config, this.state, this.target, this.epsilon))
+      this.state = { position: this.target, velocity: 0 };
+    return this;
+  }
+}
+return { SPRING_EPSILON, MAX_SPRING_STEP, canonical, validSpring, propagator, springStep, springStepRamp, springSettled, AnalyticSpring };
+})();
+
+/* ===== vendor/in-gnu6/extrusion.js ===== */
+__m['vendor/in-gnu6/extrusion.js'] = (() => {
+// in.gnu6 src/topology/extrusion.ts at 3a08e8a71c893022ea89902c443f00aeea805bd8, types stripped, imports to siblings. Do not edit: re-vendor (tools/vendor-in-gnu6.mjs).
+const { AnalyticSpring, validSpring } = __m['vendor/in-gnu6/spring-analytic.js'];
+                                                  
+
+/**
+ * The extrusion of a surface out of where it comes from.
+ *
+ * A surface (a panel, a sheet, a menu) is matter that grows out of its source:
+ * its neck starts at the source's footprint along the side and widens, its
+ * depth starts at the matter's edge and rises, each on its own analytic spring.
+ * A new target (the surface moves to another source, or grows) keeps every
+ * key's motion; closing aims every key back at the footprint, and the surface
+ * is gone only once it has come back whole. Content is never faded: the matter
+ * carries it or uncovers it (`contentClip`).
+ *
+ * Styles: `together` moves the neck and the depth at once; `depthFirst` raises
+ * the depth at the source's width, then widens the neck; `alongFirst` widens the
+ * neck along the edge, then raises the depth. Closing runs the style backwards.
+ *
+ * An extrusion is one more contributor of the matter (`extrusionContributor`):
+ * the matter engine draws it, the oracle checks it.
+ *
+ * Donor: the decklab prototype (`decklabv3/src/render/extrude.js`), receipt in
+ * `docs/provenance/donor-decklab-extrusion-20261211.md`.
+ */
+
+                                                                      
+const EXTRUSION_STYLES                            = ["together", "depthFirst", "alongFirst"];
+
+/** Which keys run along the side, and which one runs into the frame. */
+                                                  
+                      
+           
+ 
+
+/** A place: one number per key. */
+                                                        
+
+/** The simplest place along one side: the neck spans [a, b], the depth runs into the frame. */
+                                                        
+const NECK_KEYS                                     = { along: ["a", "b"], depth: "depth" };
+
+                                                                                 
+                   
+                              
+                 
+                                                     
+                
+  
+
+/** A staged group starts once the leading one has come this far, from 0 to 1. */
+const EXTRUSION_STAGE = 0.6;
+/** Every key lands within a quarter pixel, then exactly. */
+const EXTRUSION_EPSILON = 0.25;
+/** A target that moves less than this is the same target: it does not restart the staging. */
+const SAME_TARGET = 0.25;
+
+const copy =                   (keys              , place          )           => {
+  const out = {}            ;
+  for (const k of keys) out[k] = place[k];
+  return out;
+};
+
+/**
+ * An extrusion over any keys: a surface with a neck at its source and a body
+ * farther along (an envelope) has four keys along the side and one depth.
+ */
+class Extrusion                                         {
+           keys                  ;
+                   all              ;
+                   springs                           ;
+  src          ;
+  dst          ;
+  closing = false;
+          from          ;
+
+  constructor(src          , dst          , config              , keys                   ) {
+    this.keys = keys ?? (NECK_KEYS                               );
+    this.all = [...this.keys.along, this.keys.depth];
+    if (new Set(this.all).size !== this.all.length)
+      throw new RangeError("an extrusion's keys are distinct");
+    this.springs = {}                             ;
+    for (const k of this.all)
+      this.springs[k] = new AnalyticSpring(config, src[k], EXTRUSION_EPSILON);
+    this.src = copy(this.all, src);
+    this.dst = copy(this.all, dst);
+    this.from = copy(this.all, src);
+  }
+
+  current()           {
+    const out = {}            ;
+    for (const k of this.all) out[k] = this.springs[k].value;
+    return out;
+  }
+
+  velocity()           {
+    const out = {}            ;
+    for (const k of this.all) out[k] = this.springs[k].velocity;
+    return out;
+  }
+
+  /** A new place to stand, a new footprint, or the way home: every key keeps its motion. */
+  retarget(next                                                       )       {
+    const src = next.src ?? this.src;
+    const dst = next.dst ?? this.dst;
+    const closing = next.closing ?? this.closing;
+    const goalBefore = this.closing ? this.src : this.dst;
+    const goalAfter = closing ? src : dst;
+    const turned =
+      closing !== this.closing ||
+      this.all.some((k) => Math.abs(goalAfter[k] - goalBefore[k]) > SAME_TARGET);
+    this.src = copy(this.all, src);
+    this.dst = copy(this.all, dst);
+    if (turned) this.from = this.current();
+    this.closing = closing;
+    return this;
+  }
+
+  /** Stand at a place at once, at rest: a surface that changes without moving (no glide). */
+  jump(place          )       {
+    for (const k of this.all) this.springs[k].snap(place[k]);
+    this.from = copy(this.all, place);
+    return this;
+  }
+
+  setConfig(config              )       {
+    if (!validSpring(config)) throw new RangeError("a spring needs positive stiffness and mass");
+    for (const k of this.all) this.springs[k].config = config;
+    return this;
+  }
+
+  /** How far a group of keys has come from where it turned, toward `to`, from 0 to 1. */
+          progress(keys              , to          )         {
+    let left = 0;
+    let whole = 0;
+    for (const k of keys) {
+      left += Math.abs(this.springs[k].value - to[k]);
+      whole += Math.abs(this.from[k] - to[k]);
+    }
+    return whole < 0.5 ? 1 : Math.max(0, Math.min(1, 1 - left / whole));
+  }
+
+  /** One frame: the targets by the style, then every spring by `dt` seconds. */
+  step(dt        , options                                                = {})                    {
+    const style = options.style ?? "together";
+    const reduced = options.reduced ?? false;
+    const goal = this.closing ? this.src : this.dst;
+    const home = this.closing ? this.dst : this.src;
+    const { along, depth } = this.keys;
+    // opening, the leading group goes first; closing, the other one leads back
+    const lead =
+      style === "depthFirst"
+        ? this.closing
+          ? "along"
+          : "depth"
+        : style === "alongFirst"
+          ? this.closing
+            ? "depth"
+            : "along"
+          : null;
+    let alongTo = goal;
+    let depthTo = goal;
+    if (lead === "depth" && this.progress([depth], goal) < EXTRUSION_STAGE) alongTo = home;
+    if (lead === "along" && this.progress(along, goal) < EXTRUSION_STAGE) depthTo = home;
+    for (const k of along) this.springs[k].aim(alongTo[k]);
+    this.springs[depth].aim(depthTo[depth]);
+    for (const k of this.all) this.springs[k].advance(dt, reduced);
+    const settled = this.all.every(
+      (k) => this.springs[k].settled && this.springs[k].value === goal[k],
+    );
+    return {
+      ...this.current(),
+      settled,
+      grown: !this.closing && settled,
+      gone: this.closing && settled,
+    };
+  }
+}
+
+/** The extrusion as one more contributor of the matter, for the side it grows from. */
+function extrusionContributor(place                )                    {
+  const u0 = Math.min(place.a, place.b);
+  const u1 = Math.max(place.a, place.b);
+  return { u0, u1, edge: Math.max(0, place.depth) };
+}
+
+/** A content box in the side's frame: [a, b] along the side, `bottom` to `top` across it (top is farther in). */
+                          
+            
+            
+                 
+              
+ 
+
+                              
+                                                                                     
+                
+                                                                                         
+            
+            
+              
+                 
+ 
+
+/**
+ * The content's clip: the part of the content box (at its final place, or carried
+ * with the matter's edge) that lies inside the drawn matter, `pad` in from it.
+ * Carried, the content never passes below its own foot, the edge it comes out of.
+ */
+function contentClip(
+  box         ,
+  drawn                ,
+  pad        ,
+  carry         ,
+)              {
+  const shift = carry ? drawn.depth - pad - box.top : 0;
+  const top = box.top + shift;
+  return {
+    shift,
+    a: Math.max(0, drawn.a + pad - box.a),
+    b: Math.max(0, box.b - (drawn.b - pad)),
+    top: Math.max(0, top - (drawn.depth - pad)),
+    bottom: Math.max(0, -shift),
+  };
+}
+return { EXTRUSION_STYLES, NECK_KEYS, EXTRUSION_STAGE, EXTRUSION_EPSILON, Extrusion, extrusionContributor, contentClip };
+})();
+
+/* ===== render/extrude.js ===== */
+__m['render/extrude.js'] = (() => {
+// The extrusion of a surface out of its module (10 · M2, Q-38, Q-40).
+//
+// A surface is matter that grows out of where it comes from: its neck starts
+// at the module's footprint and widens, its depth starts at the matter's edge
+// and rises, each key on its own spring. A new target (the surface migrates to
+// another module, or grows) keeps every key's motion; closing aims every key
+// back at the module's footprint, and the surface is gone only once it has
+// come back whole. Content is never faded: the matter carries it or uncovers
+// it (the view clips it to the drawn block).
+//
+// The law is in.gnu6's (EXTRUDE-01, embedded under src/vendor/in-gnu6 and held
+// to its lock): this module only speaks the lab's words over it — the style
+// names of the setting, the shell's named springs, a side box whose depth is
+// called `top`.
+//
+// Styles (Q-40, a setting): « pousse » neck and depth together; « tige » the
+// depth first at the module's width, then the neck; « nappe » the neck along
+// the edge first, then the depth. Closing runs the same style backwards.
+// Pure: no DOM.
+
+const { springConfig } = __m['motion/spring.js'];
+const { Extrusion, contentClip: clipAlong } = __m['vendor/in-gnu6/extrusion.js'];
+
+const EXTRUDE_STYLES = Object.freeze(['pousse', 'tige', 'nappe']);
+const EXTRUDE_CONTENT = Object.freeze(['porte', 'decouvre']);
+const STYLE = Object.freeze({ pousse: 'together', tige: 'depthFirst', nappe: 'alongFirst' });
+
+// keys: { along: ['a', 'b'], depth: 'top' } — every value in px of the side frame;
+// config: a named spring of the shell or { stiffness, damping, mass }
+function createExtrusion(src, dst, keys, config) {
+  return new Extrusion(src, dst, springConfig(config), keys);
+}
+
+// a new place to stand (or the way home): every key keeps its motion
+function retarget(x, next = {}) { return x.retarget(next); }
+
+// a surface that changes without moving (no glide): there at once, at rest
+function jump(x, place) { return x.jump(place); }
+
+function setConfig(x, config) { return x.setConfig(springConfig(config)); }
+
+const current = x => x.current();
+const velocity = x => x.velocity();
+
+// one frame: the targets by the style, then every spring
+function stepExtrusion(x, dt, { style = 'pousse', reduced = false } = {}) {
+  return x.step(dt, { style: STYLE[style] ?? STYLE.pousse, reduced });
+}
+
+// the content's clip: the part of the content box (its final place, or carried
+// with the matter) that lies inside the drawn block, as insets from each side
+// of the box, in the side frame (along a→b, across bottom→top)
+function contentClip(box, drawn, pad, carry) {
+  return clipAlong(box, { a: drawn.a, b: drawn.b, depth: drawn.top }, pad, carry);
+}
+return { EXTRUDE_STYLES, EXTRUDE_CONTENT, createExtrusion, retarget, jump, setConfig, current, velocity, stepExtrusion, contentClip };
+})();
+
 /* ===== lab/presets.js ===== */
 __m['lab/presets.js'] = (() => {
 // The lab's presets (8s, Q-17): the v2's that still mean something here
@@ -3541,6 +4124,8 @@ const { BUBBLE_FORMS, POINTER_GAP } = __m['render/dictation.js'];
 const { SCREEN2_FORMS, SCREEN2_SIDES } = __m['topology/outputs.js'];
 const { LAB_MODS } = __m['controls/controls.js'];
 const { PATHS, TURNS } = __m['motion/motion.js'];
+const { EXTRUDE_STYLES, EXTRUDE_CONTENT } = __m['render/extrude.js'];
+const { SPRINGS } = __m['motion/spring.js'];
 
 // what a preset or a reset never touches
 // (8z: the second screen is the outputs, a monitor plugged in, so it stays)
@@ -3564,8 +4149,8 @@ const PRESETS = [
 const HEX_PREFS = ['borderA', 'borderB', 'borderInactive'];
 const POLICIES = ['outside', 'leave', 'idle', 'persist'];
 // the values a setting may take (8v, V8): a stored value outside them is dropped
-const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate', 'ivory'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES, moduleForm: ['tokens', 'cards', 'menu', 'context'], logoAnim: ['lid', 'spin', 'none'], stashForm: ['pile', 'perApp', 'sleeve', 'spines', 'row'], barPanels: ['envelope', 'perModule'], polTab: ['leave', 'persist'] };
-const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24], envGlideMs: [0, 300], tokScale: [0.4, 1], ctxShare: [0.3, 0.9], tabH: [18, 40], deckPad: [4, 24], shapeFillet: [16, 32], shapeRound: [6, 12], shapeMargin: [4, 10], shapeHole: [8, 40] };
+const CHOICES = { extrudeStyle: EXTRUDE_STYLES, extrudeContent: EXTRUDE_CONTENT, matterSpring: [...Object.keys(SPRINGS), 'regle'], cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate', 'ivory'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES, moduleForm: ['tokens', 'cards', 'menu', 'context'], logoAnim: ['lid', 'spin', 'none'], stashForm: ['pile', 'perApp', 'sleeve', 'spines', 'row'], barPanels: ['envelope', 'perModule'], polTab: ['leave', 'persist'] };
+const RANGES = { matterK: [50, 1500], matterC: [0, 120], matterM: [0.2, 5], cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24], tokScale: [0.4, 1], ctxShare: [0.3, 0.9], tabH: [18, 40], deckPad: [4, 24], shapeFillet: [16, 32], shapeRound: [6, 12], shapeMargin: [4, 10], shapeHole: [8, 40] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -4462,10 +5047,13 @@ function envelopeSpan({ len, alongLen, anchor, snap = true, snapPx = 40, corner 
 // toward the other end of the side (TOAST_END from it); when it would meet the
 // envelope it stands after it, or else before it, or is not drawn.
 const TOAST_END = 48, TOAST_GAP = 40;
-function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder, drawn = null }) {
+// 10 · M2: `drawn` is the envelope part way through its extrusion; `ghosts`
+// are panels going back into their modules (a closed one, or the one a panel
+// per module leaves); `toastDrawn` is the toast part way out of the band.
+function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder, drawn = null, ghosts = [], toastDrawn = null }) {
   const list = [], flush = { a: d, b: d };
   if (d > 0.01) list.push({ lo: 0, hi: len, H: () => d });
-  let box = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null, target = null;
+  let box = null, boxT = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null, target = null;
   if (envelope) {
     const pad = ENVELOPE_PAD, alongLen = envelope.along + 2 * pad, depth = envelope.across + 2 * pad;
     span = envelopeSpan({ len, alongLen, anchor, snap, snapPx, corner, shoulder });
@@ -4478,8 +5066,15 @@ function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corne
     if (g.ma < 0) flush.a = d + g.depth;
     if (g.mb > len) flush.b = d + g.depth;
     box = { a: g.ba, b: g.bb, bottom: d + pad, top: d + g.depth - pad };
+    boxT = { a: target.ba, b: target.bb, bottom: d + pad, top: d + target.depth - pad };
     envA = g.ba - pad; envB = g.bb + pad;
   }
+  for (const g of ghosts) {
+    list.push(blockContributor({ a: g.ma, b: g.mb, top: d + g.depth, rc: 10 }));
+    if (g.ma < 0) flush.a = Math.max(flush.a, d + g.depth);
+    if (g.mb > len) flush.b = Math.max(flush.b, d + g.depth);
+  }
+  let toastTarget = null;
   if (toast) {
     const pad = ENVELOPE_PAD, alongLen = toast.along + 2 * pad, depth = toast.across + 2 * pad;
     const fits = a => a >= 8 && a + alongLen <= len - 8 && (a + alongLen <= envA - TOAST_GAP || a >= envB + TOAST_GAP);
@@ -4487,12 +5082,13 @@ function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corne
     const a = tries.find(fits);
     // no room on this side: the toast is not drawn (the centre keeps it)
     if (a !== undefined) {
-      const b = a + alongLen;
-      list.push(blockContributor({ a, b, top: d + depth, rc: 10 }));
+      const b = a + alongLen, t = toastDrawn || { a, b, depth };
+      toastTarget = { a, b, depth };
+      list.push(blockContributor({ a: t.a, b: t.b, top: d + t.depth, rc: 10 }));
       toastBox = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
     }
   }
-  return { list, flush, box, toastBox, span, target };
+  return { list, flush, box, boxT, toastBox, span, target, toastTarget };
 }
 
 // A toast's face: the app's mark (or the notice's icon), its title and body.
@@ -5155,7 +5751,7 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'))
       + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
       + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap))
-      + row('Glissement du panneau', rng('envGlideMs', prefs.envGlideMs, 0, 300, 10, ' ms', 'pref', prefs.barPanels === 'perModule'), 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.')
+      + row('Glissement du panneau', sw('envGlide', prefs.envGlide, 'pref', prefs.barPanels === 'perModule'), 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.')
       + row('Animation du cube', seg('logoAnim', prefs.logoAnim, [['lid', 'Couvercle'], ['spin', 'Rotation'], ['none', 'Aucune']]), 'Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.');
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
@@ -5284,6 +5880,13 @@ function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, shape, 
       + row('Arrondi', rng('shapeRound', prefs.shapeRound, 6, 12, 1, ' px'), 'Rayon minimal des bosses.')
       + row('Marge autour des cartes', rng('shapeMargin', prefs.shapeMargin, 4, 10, 1, ' px'))
       + row('Retrait des cartes du bord', rng('deckPad', prefs.deckPad, 4, 24, 1, ' px'), 'L’écart entre le bord de l’écran et le pied des cartes.')
+      + `<h3 class="grp">L’extrusion</h3>`
+      + row('Style d’extrusion', seg('extrudeStyle', prefs.extrudeStyle, [['pousse', 'Pousse'], ['tige', 'Tige'], ['nappe', 'Nappe']]), 'Comment une surface sort de son module : le col et la profondeur ensemble, la profondeur d’abord à la largeur du module, ou le col le long du bord d’abord. La fermeture refait le chemin à l’envers.')
+      + row('Le contenu', seg('extrudeContent', prefs.extrudeContent, [['porte', 'Porté'], ['decouvre', 'Découvert']]), 'Porté par le bord de la matière qui pousse, ou découvert sur place. Jamais de fondu.')
+      + row('Ressort de la matière', seg('matterSpring', prefs.matterSpring, [['net', 'Net'], ['souple', 'Souple'], ['vif', 'Vif'], ['lourd', 'Lourd'], ['regle', 'Réglé']]), 'Les ressorts du shell, mêmes unités. Instantané en mouvement réduit.')
+      + row('Raideur', rng('matterK', prefs.matterK, 50, 1500, 10, '', 'pref', prefs.matterSpring !== 'regle'))
+      + row('Amortissement', rng('matterC', prefs.matterC, 0, 120, 0.5, '', 'pref', prefs.matterSpring !== 'regle'))
+      + row('Masse', rng('matterM', prefs.matterM, 0.2, 5, 0.1, '', 'pref', prefs.matterSpring !== 'regle'))
       + `<h3 class="grp">Le cadre</h3>`
       + row('Épaisseur du cadre', rng('frame', prefs.frame, 4, 24, 1, ' px'), 'La matière autour de l’écran, hors de la Bar.')
       + row('Arrondi du cadre', rng('shapeHole', prefs.shapeHole, 8, 40, 1, ' px'), 'Le rayon des coins du trou où vivent les fenêtres.');
@@ -5635,8 +6238,11 @@ const { isHorizontal, toRail } = __m['topology/rail.js'];
 const { envelopeHTML, railContributors, toastHTML, ENVELOPE_PAD, ENVELOPE_TABS } = __m['render/bar.js'];
 const { deckTargets, deckGeometry, cardAt, groupGaps, deckOptions, tokenSize, TOKEN_MIN, DECK } = __m['render/deck-layout.js'];
 const { FANNED_FORMS } = __m['scene/stash.js'];
+const { createExtrusion, retarget, jump, stepExtrusion, setConfig, contentClip, current } = __m['render/extrude.js'];
 const SPINE = 9;
 const { approach } = __m['render/ease.js'];
+const { springConfig } = __m['motion/spring.js'];
+const { AnalyticSpring } = __m['vendor/in-gnu6/spring-analytic.js'];
 const { place, typewriterStep, breath, stagger, SPANS, BUBBLE, BUBBLE_GAP, elapsed, isLive } = __m['render/dictation.js'];
 const { appColor, appName, appIcon, macroIcon, MODULE_ICONS, MODULE_FACES, CATEGORIES, APP_META, catalogApps } = __m['render/seed.js'];
 const { stackContent, MODES, JOKERS } = __m['appstack/search.js'];
@@ -5644,7 +6250,7 @@ const { stackContent, MODES, JOKERS } = __m['appstack/search.js'];
 const STACK_COLS = 6;
 const { createFlights } = __m['render/flights.js'];
 const { windowFace } = __m['render/wincontent.js'];
-const { resolveContract, retileDuration, retileRect, EASES } = __m['motion/motion.js'];
+const { resolveContract, retileDuration, retileRect } = __m['motion/motion.js'];
 const { moduleEntity } = __m['tx/tx.js'];
 const { drawnRect } = __m['motion/motion.js'];
 const { stashList } = __m['wm/wm.js'];
@@ -5855,7 +6461,10 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
         // a glide from one module to the next: the content in place leaves on
         // a strip while the next one comes in (Q-32, the shell's FOCUS-01B);
         // the old face is a copy, hidden and inert
-        const was = n.dataset.tab, keep = was && prefs.barPanels !== 'perModule' && prefs.envGlideMs > 0 && n.style.visibility !== 'hidden' && n.offsetWidth;
+        const was = n.dataset.tab, shown = was && n.style.visibility !== 'hidden' && n.offsetWidth, keep = shown && prefs.barPanels !== 'perModule' && prefs.envGlide;
+        // a panel per module (10 · M2): the old face goes back into its own
+        // module as a ghost while the new one comes out of the next
+        if (shown && prefs.barPanels === 'perModule' && !reduced()) { v.envOldNode?.remove(); const g = n.cloneNode(true); ghostify(g); surfaces.append(g); v.envOldNode = g; }
         n.querySelector(':scope > .envold')?.remove();
         const old = keep ? el('div', 'envold') : null;
         if (old) { old.innerHTML = [...n.children].map(c => c.outerHTML).join(''); old.setAttribute('aria-hidden', 'true'); old.inert = true; Object.assign(old.style, { width: n.style.width, height: n.style.height }); }
@@ -5898,7 +6507,14 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.setAttribute('aria-labelledby', `${a.id}.name`); n.removeAttribute('aria-label');
       renderAppStack(a, n);
     }
-    for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId || store.scene.entities[id].inMenu) { n.remove(); nodes.delete(id); }
+    for (const [id, n] of nodes) if (!store.scene.entities[id] || store.scene.entities[id].output !== outputId || store.scene.entities[id].inMenu) {
+      // a surface that closes leaves its matter to go back into its module: its
+      // face stays, inert and hidden from assistive technology, until then (10 · M2)
+      if (n.classList.contains('envelope') && v.envX && !reduced()) { v.envNodeGhost?.remove(); v.envNodeGhost = ghostify(n); }
+      else if (n.classList.contains('toast') && v.toastX && !reduced()) { v.toastNodeGhost?.remove(); v.toastNodeGhost = ghostify(n); }
+      else if (v.ext.has(id)) ghostOf(id, n); else n.remove();
+      nodes.delete(id);
+    }
     if (deckE) project(deck, deckE);
     const F = sideFrame(R, deckE?.edge || 'bottom');
     v.topo = { out, fr, R, F, Frail: sideFrame(R, rail), rail, t, cards, sheets, envelopes, toasts, panels, appstacks, barE, w, h, side: deckE?.edge || 'bottom' };
@@ -5977,7 +6593,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, c.u - w / 2)), b = a + w;
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
       const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + ac };
-      blocks.push({ sh, a, b, top: box.top + pad, box });
+      blocks.push({ sh, a, b, top: box.top + pad, box, src: footOf(c, base) });
     }
     for (const p of T.panels) {
       if (!p.size) continue;
@@ -5986,7 +6602,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = a + w;
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
       const box = { a: a + pad, b: b - pad, bottom: base + pad, top: base + pad + ac };
-      blocks.push({ sh: p, a, b, top: box.top + pad, box });
+      blocks.push({ sh: p, a, b, top: box.top + pad, box, src: footOf(c, base, mid) });
     }
     for (const a of T.appstacks) {
       if (!a.size) continue;
@@ -5994,7 +6610,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       const aa = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - w, mid - w / 2)), b = aa + w;
       const base = Math.max(...geo.map(g => g.v + g.b)) + SHAPE.margin;
       const box = { a: aa + pad, b: b - pad, bottom: base + pad, top: base + pad + ac };
-      blocks.push({ sh: a, a: aa, b, top: box.top + pad, box });
+      blocks.push({ sh: a, a: aa, b, top: box.top + pad, box, src: footOf(geo[ids.indexOf(a.returnTo)], base, mid) });
     }
     // the dictation's bubble (8x): on the card, a block of the Deck's own
     // matter out of the microphone's card (Q-21); elsewhere a surface of its own
@@ -6002,7 +6618,10 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     if (dictBlock) blocks.push(dictBlock);
     const tabBlock = cardTabFrame(T, ids, geo);
     if (tabBlock) blocks.push(tabBlock);
-    const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...blocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
+    // 10 · M2: every block grows out of its card or module and goes back into it
+    const drawnBlocks = extrudeBlocks(blocks, dt, reduced);
+    const tabDrawn = drawnBlocks.find(k => k.sh.kind === 'cardtab');
+    const prof = sideProfile([cardsContributor(geo, SHAPE.margin), ...drawnBlocks.map(k => blockContributor({ a: k.a, b: k.b, top: k.top, rc: SHAPE.round + 2 }))], { fillet: SHAPE.fillet, round: SHAPE.round, len: T.F.len });
     // the Bar: revealed by a motion; its band and its envelope are the rail
     // side of the one shape
     const show = barFrame(T, dt, reduced);
@@ -6015,7 +6634,7 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       snap: prefs.cornerSnap, snapPx: prefs.cornerSnapPx, corner: SHAPE.holeRadius, shoulder: SHAPE.fillet };
     let rc = railContributors(railArgs);
     v.railArgs = railArgs;
-    rc = glideFrame(T, env, rc, reduced) || rc;
+    rc = railExtrude(T, env, toast, rc, d, dt, reduced);
     let railProf = rc.list.length ? sideProfile(rc.list, { fillet: SHAPE.fillet, round: SHAPE.round, len: T.Frail.len }) : null;
     if (railProf) { railProf.flushA = rc.flush.a; railProf.flushB = rc.flush.b; }
     const profiles = {};
@@ -6054,30 +6673,31 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
       n.querySelector('.count').textContent = st.count > 1 && prefs.stashBadge ? st.count : '';
       fanPaint(n, fanned ? st.apps || [] : [], O, vertDeck);
     }
-    cardTabPaint(T, tabBlock);
-    for (const k of blocks) {
+    cardTabPaint(T, tabDrawn);
+    for (const k of drawnBlocks) {
       if (k.sh.kind === 'dictation' || k.sh.kind === 'cardtab') continue;
-      const n = nodes.get(k.sh.id);
+      const n = k.ghost || nodes.get(k.sh.id);
+      if (!n) continue;
       const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
       Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
+      clipToMatter(T.F, n, k, k.sh.kind === 'sheet' ? SHAPE.sheetPad : SHAPE.panelPad);
       if (k.sh.kind === 'sheet') Object.assign(n.style, { overflowY: k.sh.fit === 'scroll' ? 'auto' : 'hidden', columnCount: k.sh.columns || 1 });
       if (k.sh.kind === 'appstack') n.style.overflowY = k.sh.fit === 'scroll' ? 'auto' : 'hidden';
     }
+    // the envelope and the toast stand at their place, clipped by the matter
+    // that carries them out (10 · M2); a ghost at the place it had
+    const placeAt = (n, box) => { const [x0, y0] = toScreen(T.Frail, box.a, box.top), [x1, y1] = toScreen(T.Frail, box.b, box.bottom); Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' }); };
     const envNode = env && nodes.get(env.id);
-    if (envNode && rc.box) {
-      const n = envNode;
-      const [x0, y0] = toScreen(T.Frail, rc.box.a, rc.box.top), [x1, y1] = toScreen(T.Frail, rc.box.b, rc.box.bottom);
-      Object.assign(n.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
-    } else if (envNode) envNode.style.visibility = 'hidden';
+    if (envNode && rc.boxT) { placeAt(envNode, rc.boxT); clipToMatter(T.Frail, envNode, { box: rc.boxT, drawn: rc.envDrawn }, ENVELOPE_PAD); }
+    else if (envNode) envNode.style.visibility = 'hidden';
     const toastNode = toast && nodes.get(toast.id);
-    if (toastNode && rc.toastBox) {
-      const [x0, y0] = toScreen(T.Frail, rc.toastBox.a, rc.toastBox.top), [x1, y1] = toScreen(T.Frail, rc.toastBox.b, rc.toastBox.bottom);
-      Object.assign(toastNode.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px', visibility: '' });
-    } else if (toastNode) toastNode.style.visibility = 'hidden';
+    if (toastNode && rc.toastBox) { placeAt(toastNode, rc.toastBox); clipToMatter(T.Frail, toastNode, { box: rc.toastBox, drawn: rc.toastDrawnM }, ENVELOPE_PAD); }
+    else if (toastNode) toastNode.style.visibility = 'hidden';
+    for (const g of rc.ghostPaint) clipToMatter(T.Frail, g.node, { box: g.box, drawn: g.drawn }, ENVELOPE_PAD);
     v.bandD = d;
     bubblePaint(T, reduced);
     // (the bubble's block is measured once it is grown whole)
-    v.last = { geo, prof, blocks: blocks.filter(k => k.sh.kind !== 'dictation' || k.grown), railProf, railBox: rc.box, railSpan: rc.span, toastBox: rc.toastBox, env };
+    v.last = { geo, prof, blocks: drawnBlocks.filter(k => !k.ghost && (k.sh.kind === 'dictation' ? k.grown : k.grown !== false)), railProf, railBox: rc.envGrown ? rc.box : null, railSpan: rc.span, toastBox: rc.toastGrown ? rc.toastBox : null, env };
     // windows of the output's active workspace, in its work area (the Deck covers them)
     const out = T.out, area = T.fr.workArea, ws = out.ws.active;
     const rects = layoutWorkspace(wm, ws, { x: area.x - out.rect.x, y: area.y - out.rect.y, w: area.w, h: area.h });
@@ -6159,33 +6779,117 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
   // barHideMs after the pointer leaves. Its panels open on a hover dwell.
   // ---- the envelope's glide (Q-32): from where it is drawn to where it
   // stands, along the declared contract, in place of a cut ----
-  const GEO = ['ma', 'mb', 'ba', 'bb', 'depth'];
-  const sameGeo = (a, b) => GEO.every(k => Math.abs(a[k] - b[k]) < 0.25);
-  v.glide = null; v.envDrawn = null;
-  function glideFrame(T, env, rc, reduced) {
-    const tgt = rc.target;
-    if (!env || !tgt || !rc.box) { v.envDrawn = null; v.glide = null; endStrip(); return null; }
-    const now = performance.now(), goal = v.glide ? v.glide.to : v.envDrawn;
-    if (!v.envDrawn || v.envDrawnId !== env.id) { v.envDrawn = tgt; v.envDrawnId = env.id; v.glide = null; }
-    else if (!sameGeo(goal, tgt) || v.strip?.pending) {
-      const c = resolveContract(motion, 'bar.envelope', 'bar.envelope', overrides());
-      const dur = c && !reduced && prefs.barPanels !== 'perModule' ? (prefs.envGlideMs ?? c.dur) : 0;
-      if (dur > 0) {
-        v.glide = { from: { ...v.envDrawn }, to: tgt, t0: now, dur, c };
-        if (v.strip?.pending) {
-          const a0 = anchorOf(T, v.strip.from), a1 = anchorOf(T, v.strip.to);
-          Object.assign(v.strip, { pending: false, sign: a1 >= a0 ? 1 : -1, oldAlong: v.envDrawn.bb - v.envDrawn.ba, newAlong: tgt.bb - tgt.ba });
-        }
-      } else { v.glide = null; v.envDrawn = tgt; endStrip(); }
+  // ---- 10 · M2: the envelope out of its module, on springs: it opens from
+  // the module's footprint, migrates to the next module keeping its motion
+  // (« Glissement du panneau »; its content passes on the strip, Q-32), and
+  // goes home when closed; a panel per module leaves the old one going home
+  // while the next comes out of its own. The toast comes out of the band. ----
+  const KR = { along: ['ma', 'mb', 'ba', 'bb'], depth: 'depth' }, KT = { along: ['a', 'b'], depth: 'depth' };
+  v.envX = null; v.envTab = null; v.envGhosts = []; v.toastX = null; v.toastId = null; v.toastGhosts = [];
+  v.glide = null;
+  // a module's footprint along the rail (its centre and half its length)
+  function moduleFoot(T, env) {
+    const m = env.tab.startsWith('tray:') ? store.scene.entities[env.returnTo] : moduleEntity(store.scene, outputId, env.tab === 'osd' ? 'status' : env.tab), n = m && nodes.get(m.id);
+    if (!n || !n.isConnected) return null;
+    const rr = root.getBoundingClientRect(), k = rr.width / T.w || 1, r = n.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    const half = (isHorizontal(T.rail) ? r.width : r.height) / k / 2;
+    return { u: toSide(T.Frail, (r.left + r.width / 2 - rr.left) / k, (r.top + r.height / 2 - rr.top) / k)[0], half };
+  }
+  function envFoot(T, env, tgt) {
+    const f = moduleFoot(T, env), u = f ? f.u : (tgt.ba + tgt.bb) / 2, h = f ? Math.max(8, f.half) : 16;
+    return { ma: u - h, mb: u + h, ba: u - h, bb: u + h, depth: 0 };
+  }
+  const geoOf = r => r && { ma: r.ma, mb: r.mb, ba: r.ba, bb: r.bb, depth: r.depth };
+  function railExtrude(T, env, toast, rc, d, dt, reduced) {
+    const cfg = matterSpring(), style = prefs.extrudeStyle, s = dt * (prefs.tempo || 1) / 1000;
+    const perModule = prefs.barPanels === 'perModule', glide = prefs.envGlide && !perModule;
+    let drawn = null, envGrown = true;
+    if (env && rc.target) {
+      const tgt = rc.target, foot = envFoot(T, env, tgt);
+      if (!v.envX) {
+        // reopened while it goes home: it takes its matter back and turns where it is
+        // (the envelope is one surface; one per module, only its own panel)
+        const gi = v.envGhosts.findLastIndex(g => !perModule || g.tab === env.tab);
+        const back = gi >= 0 ? v.envGhosts.splice(gi, 1)[0] : null;
+        back?.node.remove();
+        v.envX = back ? back.x : createExtrusion(foot, tgt, KR, cfg); v.envTab = env.tab; v.envOpened = false; v.envNodeGhost?.remove(); v.envNodeGhost = null;
+      }
+      else if (v.envTab !== env.tab) {
+        if (perModule && v.envOldNode) { v.envGhosts.push({ x: retarget(v.envX, { closing: true }), node: v.envOldNode, box: v.envBoxT, d, tab: v.envTab }); v.envOldNode = null; v.envX = createExtrusion(foot, tgt, KR, cfg); v.envOpened = false; }
+        else if (!glide) { retarget(v.envX, { src: foot, dst: tgt }); jump(v.envX, tgt); v.envOpened = true; }
+        else { v.stripFrom = current(v.envX); v.envOpened = true; }   // gliding: the strip passes the content
+        v.envTab = env.tab;
+      }
+      retarget(v.envX, { src: foot, dst: tgt, closing: false });
+      setConfig(v.envX, cfg);
+      const r = stepExtrusion(v.envX, s, { style, reduced });
+      envGrown = r.grown; drawn = r.grown ? null : geoOf(r);
+      if (r.grown) v.envOpened = true;
+      v.envBoxT = rc.boxT;
+      stripStep(T, tgt, r);
+    } else if (v.envX) {
+      // closed: its matter goes home, its face with it
+      if (v.envNodeGhost) v.envGhosts.push({ x: retarget(v.envX, { closing: true }), node: v.envNodeGhost, box: v.envBoxT, d, tab: v.envTab });
+      v.envNodeGhost = null; v.envX = null; v.envTab = null; endStrip();
     }
-    if (!v.glide) { v.envDrawn = tgt; endStrip(); return null; }
-    const G = v.glide, p = Math.min(1, (now - G.t0) / G.dur), e = EASES[G.c.ease](p);
-    G.to = tgt;
-    const drawn = Object.fromEntries(GEO.map(k => [k, G.from[k] + (tgt[k] - G.from[k]) * e]));
-    v.envDrawn = drawn;
+    // the ghosts going home
+    const ghosts = [], ghostPaint = [];
+    v.envGhosts = v.envGhosts.filter(g => {
+      setConfig(g.x, cfg);
+      const r = stepExtrusion(g.x, s, { style, reduced });
+      if (r.gone || !g.box) { g.node.remove(); return false; }
+      ghosts.push(geoOf(r));
+      const dd = d - g.d, box = { ...g.box, bottom: g.box.bottom + dd, top: g.box.top + dd };
+      ghostPaint.push({ node: g.node, box, drawn: { a: r.ma, b: r.mb, top: d + r.depth } });
+      return true;
+    });
+    // the toast: out of the band at its place, back into it when it goes
+    let toastDrawn = null, toastGrown = true;
+    const tt = rc.toastTarget;
+    if (toast && tt) {
+      const mid = (tt.a + tt.b) / 2, foot = { a: mid - 12, b: mid + 12, depth: 0 };
+      if (!v.toastX || v.toastId !== toast.id) {
+        if (v.toastX && v.toastNodeGhost) v.toastGhosts.push({ x: retarget(v.toastX, { closing: true }), node: v.toastNodeGhost, box: v.toastBox, d });
+        v.toastNodeGhost = null; v.toastX = createExtrusion(foot, tt, KT, cfg); v.toastId = toast.id;
+      }
+      retarget(v.toastX, { src: foot, dst: tt, closing: false });
+      setConfig(v.toastX, cfg);
+      const r = stepExtrusion(v.toastX, s, { style, reduced });
+      toastGrown = r.grown; toastDrawn = r.grown ? null : { a: r.a, b: r.b, depth: r.depth };
+      v.toastBox = rc.toastBox;
+    } else if (v.toastX) {
+      if (v.toastNodeGhost) v.toastGhosts.push({ x: retarget(v.toastX, { closing: true }), node: v.toastNodeGhost, box: v.toastBox, d });
+      v.toastNodeGhost = null; v.toastX = null; v.toastId = null;
+    }
+    v.toastGhosts = v.toastGhosts.filter(g => {
+      setConfig(g.x, cfg);
+      const r = stepExtrusion(g.x, s, { style, reduced });
+      if (r.gone || !g.box) { g.node.remove(); return false; }
+      ghosts.push({ ma: r.a, mb: r.b, depth: r.depth });
+      const dd = d - g.d, box = { ...g.box, bottom: g.box.bottom + dd, top: g.box.top + dd };
+      ghostPaint.push({ node: g.node, box, drawn: { a: r.a, b: r.b, top: d + r.depth } });
+      return true;
+    });
+    const out = (drawn || ghosts.length || toastDrawn) ? railContributors({ ...v.railArgs, drawn, ghosts, toastDrawn }) : rc;
+    return Object.assign(out, {
+      envDrawn: drawn && { a: drawn.ma, b: drawn.mb, top: d + drawn.depth, carry: !v.envOpened }, envGrown: !!env && envGrown,
+      toastDrawnM: toastDrawn && { a: toastDrawn.a, b: toastDrawn.b, top: d + toastDrawn.depth }, toastGrown: !!toast && toastGrown, ghostPaint,
+    });
+  }
+  // the strip's progress follows the neck's travel to the next module
+  function stripStep(T, tgt, r) {
+    const S = v.strip;
+    if (!S) { v.glide = null; return; }
+    if (S.pending) {
+      const from = v.stripFrom || tgt, a0 = (from.ba + from.bb) / 2, a1 = (tgt.ba + tgt.bb) / 2;
+      Object.assign(S, { pending: false, sign: a1 >= a0 ? 1 : -1, oldAlong: from.bb - from.ba, newAlong: tgt.bb - tgt.ba, from });
+    }
+    const den = Math.abs(S.from.ba - tgt.ba) + Math.abs(S.from.bb - tgt.bb);
+    const e = den < 0.5 ? 1 : Math.max(0, Math.min(1, 1 - (Math.abs(r.ba - tgt.ba) + Math.abs(r.bb - tgt.bb)) / den));
+    v.glide = e < 0.999 ? { e } : null;
     stripFrame(T, e);
-    if (p >= 1) { v.glide = null; v.envDrawn = tgt; endStrip(); return null; }
-    return railContributors({ ...v.railArgs, drawn });
+    if (e >= 0.999) endStrip();
   }
   // the strip: rigid, the old content and the next side by side, the box a
   // window panning over them; the next comes in from its module's side
@@ -6205,7 +6909,6 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     v.strip = null;
   }
   // where a Bar module's centre is along the rail (its envelope's anchor)
-  const anchorOf = (T, tab) => moduleAnchor(T, { tab });
   v.deckShow = 1;
   function deckHideFrame(T, dt, reduced, O) {
     let target = 1;
@@ -6590,16 +7293,80 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     const c = geo[i], [al, ac] = onSide(T, { w: Math.max(56, tab.w + 20), h: prefs.tabH }), base = c.v + c.b + SHAPE.margin;
     const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - al, c.u - al / 2));
     const box = { a, b: a + al, bottom: base, top: base + ac }, pad = 6;
-    return { sh: { kind: 'cardtab', id: `cardtab.${outputId}` }, a: box.a - pad, b: box.b + pad, top: box.top + pad, box };
+    return { sh: { kind: 'cardtab', id: `cardtab.${outputId}` }, a: box.a - pad, b: box.b + pad, top: box.top + pad, box, src: footOf(c, base), label };
   }
   function cardTabPaint(T, k) {
     if (!tab.node) return;
     tab.node.hidden = !k;
     if (!k) return;
+    if (k.ghost) tab.node.textContent = k.label;   // closing: the name it had
     const [x0, y0] = toScreen(T.F, k.box.a, k.box.top), [x1, y1] = toScreen(T.F, k.box.b, k.box.bottom);
     Object.assign(tab.node.style, { left: Math.min(x0, x1) + 'px', top: Math.min(y0, y1) + 'px', width: Math.abs(x1 - x0) + 'px', height: Math.abs(y1 - y0) + 'px' });
+    clipToMatter(T.F, tab.node, k, 6);
+  }
+  // ---- 10 · M2: the extrusion of the Deck's surfaces (sheets, panels, the
+  // AppStack, the name over a card): each block on its springs, from its
+  // card's footprint to its place and back; a closed one stays as a ghost
+  // (its face, inert, hidden from assistive technology) until it is home ----
+  v.ext = new Map();
+  const KD = { along: ['a', 'b'], depth: 'top' };
+  const matterSpring = () => prefs.matterSpring === 'regle' ? { stiffness: prefs.matterK, damping: prefs.matterC, mass: prefs.matterM } : prefs.matterSpring;
+  // where a surface comes from: its card's span at the matter's edge (or a
+  // narrow neck at the middle when it has no card)
+  const footOf = (c, base, mid = 0) => c ? { a: c.u - c.a, b: c.u + c.a, top: base } : { a: mid - 24, b: mid + 24, top: base };
+  function extrudeBlocks(blocks, dt, reduced) {
+    const cfg = matterSpring(), style = prefs.extrudeStyle, out = [], live = new Set();
+    for (const k of blocks) {
+      if (k.sh.kind === 'dictation' || !k.src) { out.push(k); continue; }
+      const key = k.sh.id, dst = { a: k.a, b: k.b, top: k.top };
+      live.add(key);
+      let E = v.ext.get(key);
+      if (!E) { E = { x: createExtrusion(k.src, dst, KD, cfg), ghost: null }; v.ext.set(key, E); }
+      else retarget(E.x, { src: k.src, dst, closing: false });
+      // reopened while it was going home: the live face takes over from there
+      if (E.ghost && E.ghost !== true) E.ghost.remove();
+      E.ghost = null;
+      setConfig(E.x, cfg); E.k = k;
+      const r = stepExtrusion(E.x, dt * (prefs.tempo || 1) / 1000, { style, reduced });
+      if (r.grown) E.opened = true;   // from now on a resize uncovers, it does not carry
+      out.push({ ...k, a: r.a, b: r.b, top: r.top, grown: r.grown, drawn: r.grown ? null : { ...r, carry: !E.opened } });
+    }
+    for (const [key, E] of v.ext) {
+      if (live.has(key)) continue;
+      if (!E.ghost && E.k.sh.kind === 'cardtab') E.ghost = true;   // the name's node is its own ghost
+      if (!E.ghost) { v.ext.delete(key); continue; }
+      if (!E.x.closing) retarget(E.x, { closing: true });
+      const r = stepExtrusion(E.x, dt * (prefs.tempo || 1) / 1000, { style, reduced });
+      if (r.gone) { if (E.ghost !== true) E.ghost.remove(); v.ext.delete(key); continue; }
+      out.push({ ...E.k, a: r.a, b: r.b, top: r.top, grown: false, drawn: r, ghost: E.ghost });
+    }
+    return out;
+  }
+  function ghostify(n) {
+    // (the focus never stays on a face going home: as when it was removed)
+    if (n.contains(document.activeElement)) document.activeElement.blur();
+    n.classList.add('ghost'); n.inert = true; n.setAttribute('aria-hidden', 'true');
+    for (const x of [n, ...n.querySelectorAll('[data-entity], [id], [role], [aria-live]')]) { x.removeAttribute('data-entity'); x.removeAttribute('id'); x.removeAttribute('role'); x.removeAttribute('aria-live'); }
+    return n;
+  }
+  function ghostOf(id, n) {
+    const E = v.ext.get(id);
+    if (E.ghost && E.ghost !== true) E.ghost.remove();
+    E.ghost = ghostify(n);
+  }
+  // the content's clip by the drawn matter: uncovered in place, or carried by
+  // its edge (« porte »); a surface at rest is not clipped
+  function clipToMatter(F, n, k, pad) {
+    if (!k.drawn) { if (n.style.clipPath) { n.style.clipPath = ''; n.style.translate = ''; } return; }
+    const c = contentClip(k.box, k.drawn, pad, prefs.extrudeContent === 'porte' && k.drawn.carry !== false), B = k.box, sh = c.shift;
+    const rect = (a, b, bot, top) => { const [x0, y0] = toScreen(F, a, top), [x1, y1] = toScreen(F, b, bot); return { l: Math.min(x0, x1), t: Math.min(y0, y1), r: Math.max(x0, x1), btm: Math.max(y0, y1) }; };
+    const nr = rect(B.a, B.b, B.bottom + sh, B.top + sh), vr = rect(B.a + c.a, B.b - c.b, B.bottom + sh + c.bottom, B.top + sh - c.top);
+    const [ox, oy] = toScreen(F, 0, sh), [zx, zy] = toScreen(F, 0, 0);
+    n.style.translate = sh ? `${ox - zx}px ${oy - zy}px` : '';
+    n.style.clipPath = `inset(${Math.max(0, vr.t - nr.t)}px ${Math.max(0, nr.r - vr.r)}px ${Math.max(0, nr.btm - vr.btm)}px ${Math.max(0, vr.l - nr.l)}px)`;
   }
   const bub = { node: null, open: 0, mode: null, shown: 0, since: -1, text: '', face: 'idle', x: null, y: null, sides: null, rect: null, from: 'bottom', W: BUBBLE.w, H: 0, sig: '' };
+  v.bub = bub;   // the lab reads it (its extrusion on the card)
   function bubbleNode() {
     if (bub.node) return bub.node;
     const n = el('div', 'dictbubble');
@@ -6658,33 +7425,55 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     // a change of place closes the bubble where it is before it opens anew
     let target = mode ? 1 : 0;
     if (bub.mode && mode !== bub.mode && bub.open > 0.01) target = 0;
-    else if (mode !== bub.mode) { bub.mode = mode; bub.x = null; }
-    bub.open = approach(bub.open, target, dt, target ? 70 : 55, reduced);
-    if (!target && bub.open < 0.01) { bub.open = 0; bub.mode = null; n.style.display = 'none'; return null; }
-    n.style.display = '';
-    n.classList.toggle('free', bub.mode === 'free');
-    if (bub.mode === 'free') {
-      if (anchor) {
-        bub.sides = [anchor.rightOfPointer, anchor.growsDown];
-        // the companion follows the pointer with a slight delay (a spring)
-        bub.x = bub.x == null ? anchor.x : approach(bub.x, anchor.x, dt, 60, reduced);
-        bub.y = bub.y == null ? anchor.y : approach(bub.y, anchor.y, dt, 60, reduced);
-        bub.from = anchor.growsDown ? 'top' : 'bottom';
-      }
-      bub.rect = { x: bub.x, y: bub.y, w: W, h: H };
-      return null;
+    else if (mode !== bub.mode) { bub.mode = mode; bub.x = null; bub.ext = null; bub.sp = null; }
+    const cfg = matterSpring(), s = dt * (prefs.tempo || 1) / 1000;
+    const hide = () => { bub.open = 0; bub.mode = null; bub.ext = null; bub.sp = null; bub.cut = null; n.style.display = 'none'; return null; };
+    if (!bub.mode) return hide();
+    if (bub.mode === 'card') {
+      // (its card gone while it closes: it goes at once, with nothing to grow from)
+      if (!c) return hide();
+      // on the card: a block of the Deck's matter, extruded out of the
+      // microphone's card (its neck the card's span, its depth from the edge)
+      const horiz = T.side === 'top' || T.side === 'bottom', pad = SHAPE.sheetPad;
+      const along = (horiz ? W : H) + 2 * pad, across = horiz ? H : W;
+      const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - along, c.u - along / 2)), b = a + along;
+      const box = { a: a + pad, b: b - pad, bottom: deckTop + pad, top: deckTop + pad + across };
+      const dst = { a, b, top: box.top + pad }, foot = footOf(c, deckTop);
+      if (!bub.ext) bub.ext = createExtrusion(foot, dst, KD, cfg);
+      retarget(bub.ext, { src: foot, dst, closing: !target });
+      setConfig(bub.ext, cfg);
+      const r = stepExtrusion(bub.ext, s, { style: prefs.extrudeStyle, reduced });
+      if (r.gone) return hide();
+      n.style.display = '';
+      n.classList.remove('free');
+      bub.open = Math.max(0, Math.min(1, (r.top - deckTop) / (across + 2 * pad)));
+      const [x0, y0] = toScreen(T.F, box.a, box.top), [x1, y1] = toScreen(T.F, box.b, box.bottom);
+      bub.rect = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+      // its cut: the part of its box the drawn matter holds, `pad` in from it
+      const [u0, w0] = toScreen(T.F, Math.max(box.a, r.a + pad), Math.min(box.top, r.top - pad)), [u1, w1] = toScreen(T.F, Math.min(box.b, r.b - pad), box.bottom);
+      const R = bub.rect, l = Math.min(u0, u1) - R.x, t = Math.min(w0, w1) - R.y, rr = R.x + R.w - Math.max(u0, u1), bb = R.y + R.h - Math.max(w0, w1);
+      bub.cut = [t, rr, bb, l].map(x => Math.max(0, x));
+      bub.from = T.side;
+      return { sh: { id: null, kind: 'dictation' }, a: r.a, b: r.b, top: r.top, box, grown: r.grown };
     }
-    // (its card gone while it closes: it goes at once, with nothing to grow from)
-    if (!c) { bub.open = 0; bub.mode = null; n.style.display = 'none'; return null; }
-    // on the card: a block of the Deck's profile, across the Deck's side
-    const horiz = T.side === 'top' || T.side === 'bottom', pad = SHAPE.sheetPad;
-    const along = (horiz ? W : H) + 2 * pad, across = horiz ? H : W;
-    const a = Math.max(SHAPE.round, Math.min(T.F.len - SHAPE.round - along, c.u - along / 2)), b = a + along;
-    const box = { a: a + pad, b: b - pad, bottom: deckTop + pad, top: deckTop + pad + across };
-    const [x0, y0] = toScreen(T.F, box.a, box.top), [x1, y1] = toScreen(T.F, box.b, box.bottom);
-    bub.rect = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
-    bub.from = T.side;
-    return { sh: { id: null, kind: 'dictation' }, a, b, top: deckTop + bub.open * (across + 2 * pad), box, grown: bub.open > 0.999 };
+    // free: a surface of its own (Q-21), opened by the matter's spring
+    if (!bub.sp) bub.sp = new AnalyticSpring(springConfig(cfg), 0, 0.001);
+    bub.sp.config = springConfig(cfg);
+    bub.sp.aim(target).advance(s, reduced);
+    if (!target && bub.sp.settled) return hide();
+    bub.open = Math.max(0, Math.min(1, bub.sp.value));
+    bub.cut = null;
+    n.style.display = '';
+    n.classList.add('free');
+    if (anchor) {
+      bub.sides = [anchor.rightOfPointer, anchor.growsDown];
+      // the companion follows the pointer with a slight delay
+      bub.x = bub.x == null ? anchor.x : approach(bub.x, anchor.x, dt, 60, reduced);
+      bub.y = bub.y == null ? anchor.y : approach(bub.y, anchor.y, dt, 60, reduced);
+      bub.from = anchor.growsDown ? 'top' : 'bottom';
+    }
+    bub.rect = { x: bub.x, y: bub.y, w: W, h: H };
+    return null;
   }
   // the bubble's paint: its place, the cut that grows it from the edge it
   // hangs from, its parts uncovered in turn, the dot's breath (Q-21)
@@ -6693,7 +7482,8 @@ function createView(store, wm, outputId, host, { motion, overrides, reduced, pre
     if (!n || !bub.mode || !bub.rect) return;
     const r = bub.rect, o = bub.open, round = bub.mode === 'free' ? ' round var(--r-surface)' : '';
     Object.assign(n.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
-    const gone = { top: `0 0 ${(1 - o) * r.h}px 0`, bottom: `${(1 - o) * r.h}px 0 0 0`, left: `0 ${(1 - o) * r.w}px 0 0`, right: `0 0 0 ${(1 - o) * r.w}px` }[bub.from];
+    // on the card the drawn matter cuts it on every side; free, it opens from the edge it hangs from
+    const gone = bub.cut ? bub.cut.map(x => `${x}px`).join(' ') : { top: `0 0 ${(1 - o) * r.h}px 0`, bottom: `${(1 - o) * r.h}px 0 0 0`, left: `0 ${(1 - o) * r.w}px 0 0`, right: `0 0 0 ${(1 - o) * r.w}px` }[bub.from];
     n.style.clipPath = `inset(${gone}${round})`;
     const part = (sel, [s0, span]) => { n.querySelector(sel).style.clipPath = `inset(0 ${(1 - stagger(o, s0, span)) * 100}% 0 0)`; };
     part('.st', SPANS.header); part('.tm', SPANS.timer); part('.tx', SPANS.text);
@@ -7019,7 +7809,8 @@ const prefs = {
   // within cornerSnapPx of it) it fuses with that corner (Q-29)
   cornerSnap: true, cornerSnapPx: 40,
   // Q-32: the envelope glides from one module to the next (0: a cut)
-  envGlideMs: 140,
+  envGlide: true,
+  extrudeStyle: 'pousse', extrudeContent: 'porte', matterSpring: 'souple', matterK: 380, matterC: 31.2, matterM: 1,
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,

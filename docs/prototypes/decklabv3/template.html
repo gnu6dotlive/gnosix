@@ -195,6 +195,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:var(--
 #notice{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .surfaces{position:absolute;inset:0;pointer-events:none}
 .envelope{position:absolute;pointer-events:auto;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.surfaces > .ghost{pointer-events:none}
 /* Q-32: the strip of a glide, the next content and the old face side by side, moved whole (no fade) */
 .envelope>:not(.envold){translate:var(--envx,0) var(--envy,0)}
 .envelope>.envold{position:absolute;left:0;top:0;display:flex;flex-direction:column;gap:10px;pointer-events:none;translate:var(--oldx,0) var(--oldy,0)}

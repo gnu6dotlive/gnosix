@@ -167,7 +167,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await ev(() => document.querySelector('[data-entity="card.main.2"]').focus());
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
-  check('Escape closes the sheet even with the keyboard on another card', await ev(() => !document.querySelector('.sheet')));
+  check('Escape closes the sheet even with the keyboard on another card', await ev(() => !document.querySelector('.sheet:not(.ghost)')));
   check('the focus goes back to the sheet card', (await focused()) === 'card.main.5', String(await focused()));
   // the keyboard opens it too (Shift+F10), and Tab reaches it first
   await page.keyboard.press('Shift+F10');
@@ -177,7 +177,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   check('arrows move in the menu', (await focused()) === 'sheet.card.main.5.new', String(await focused()));
   await page.keyboard.press('Enter');
   await page.waitForTimeout(200);
-  check('an item acts, closes the sheet and returns the focus', await ev(() => !document.querySelector('.sheet')) && (await focused()) === 'card.main.5');
+  check('an item acts, closes the sheet and returns the focus', await ev(() => !document.querySelector('.sheet:not(.ghost)')) && (await focused()) === 'card.main.5');
 
   // tokens drawn are the tokens checked, and nothing moves by CSS transition
   check('the CSS variables are the tokens', await ev(() => getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() === decklab.tokens.surface));
@@ -388,7 +388,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
   await live('Réglages sur la sortie portrait');
   await ev(() => document.querySelector('[data-entity="panel.side.settings.close"]').click());
   await page.waitForTimeout(100);
-  check('no panel is left open', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'panel') && !document.querySelector('.panel')));
+  check('no panel is left open', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'panel') && !document.querySelector('.panel:not(.ghost)')));
 
   // ---- tranche 7d: the hand's gesture, the local card, the traversal ----
   const hands = await ev(() => {
@@ -592,7 +592,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
       && !(await marks('side')).includes('photos') && await ev(() => !!document.querySelector('[data-entity="appstack.side.app.photos"]')));
     for (const o of ['side', 'main']) if (await ev(o => !!decklab.scene().entities[`appstack.${o}`], o)) await ev(o => decklab.toggleAppStack(o), o);
     await page.waitForTimeout(150);
-    check('the AppStacks close', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'appstack') && !document.querySelector('.appstack')));
+    check('the AppStacks close', await ev(() => !Object.values(decklab.scene().entities).some(e => e.kind === 'appstack') && !document.querySelector('.appstack:not(.ghost)')));
   }
   await shot('76-appstack');
   await live('the AppStack');
@@ -790,10 +790,10 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     const b = await page.locator('[data-entity="card.main.2"]').boundingBox();
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { button: 'right' });
     await page.waitForTimeout(260);
-    check('right click opens the card sheet, as in v2', await ev(() => document.querySelector('.sheet')?.dataset.entity === 'sheet.card.main.2'));
+    check('right click opens the card sheet, as in v2', await ev(() => document.querySelector('.sheet:not(.ghost)')?.dataset.entity === 'sheet.card.main.2'));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(150);
-    check('Escape closes it', await ev(() => !document.querySelector('.sheet')));
+    check('Escape closes it', await ev(() => !document.querySelector('.sheet:not(.ghost)')));
   }
 
   // ---- the Deck's clicks: an app card opens its app, a module card its surface ----
@@ -805,7 +805,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     const box = await page.locator(`[data-entity="${id}"]`).boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(450);
-    const opened = await ev(([i, n]) => ({ count: Object.keys(decklab.wm.windows).length, sheet: !!document.querySelector('.sheet'), app: decklab.scene().entities[i].app }), [id, before]);
+    const opened = await ev(([i, n]) => ({ count: Object.keys(decklab.wm.windows).length, sheet: !!document.querySelector('.sheet:not(.ghost)'), app: decklab.scene().entities[i].app }), [id, before]);
     check('a left click on a card opens its app, not its sheet', opened.count === before + 1 && !opened.sheet, JSON.stringify({ id, ...opened }));
     const mb = await page.locator('[data-entity="card.main.module.apps"]').boundingBox();
     await page.mouse.click(mb.x + mb.width / 2, mb.y + mb.height / 2);
@@ -815,7 +815,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await page.waitForTimeout(150);
     await page.mouse.click(mb.x + mb.width / 2, mb.y + mb.height / 2, { button: 'right' });
     await page.waitForTimeout(250);
-    check('a module card has no sheet: its right click does nothing', await ev(() => !document.querySelector('.sheet')));
+    check('a module card has no sheet: its right click does nothing', await ev(() => !document.querySelector('.sheet:not(.ghost)')));
   }
 
   // ---- the session: lock is real, the other actions are simulated ----
@@ -2120,7 +2120,11 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('8x X3: … then rests, and the bubble closes', (await D()).state === 'idle' && !(await bubble('main')) && await ev(c => document.querySelector(`[data-entity="${c}"]`).getAttribute('aria-pressed') === 'false', mic));
     // X4/X7: on the card: extruded from the microphone's card, one matter with the Deck (Q-21)
     await ev(() => decklab.setPref('dictBubble', 'card'));
-    await page.locator(`[data-entity="${mic}"]`).click(); await page.waitForTimeout(900);
+    await page.locator(`[data-entity="${mic}"]`).click(); await page.waitForTimeout(40);
+    const bx = await ev(() => { const x = decklab.views.find(v => v.id === 'main').bub.ext; return x && { ...x.current(), src: x.src, dst: x.dst }; });
+    const bxLanded = await page.waitForFunction(() => { const x = decklab.views.find(v => v.id === 'main').bub.ext, c = x && x.current(); return c && c.a === x.dst.a && c.b === x.dst.b && c.top === x.dst.top; }, null, { timeout: 2000 }).then(() => true, () => false);
+    check('10 · M2: the dictation on its card comes out of the microphone\'s card: narrow and low at first, nearer its foot than its place, landed', !!bx && bx.b - bx.a < bx.dst.b - bx.dst.a && bx.top - bx.src.top < (bx.dst.top - bx.src.top) / 2 && bxLanded, JSON.stringify(bx));
+    await page.waitForTimeout(400);
     b = await bubble('main'); const mc = await center(`[data-entity="${mic}"]`), dk = await ev(() => Math.min(...[...document.querySelectorAll('[data-out="main"] .deck .card, [data-out="main"] .deck .stash')].map(n => n.getBoundingClientRect().top)));
     check('8x X4: on the card it stands over the microphone\'s card, out of the Deck (no surface of its own)', !!b && b.mode === 'card' && b.x <= mc.x && b.x + b.w >= mc.x && b.y + b.h <= dk && dk - (b.y + b.h) < 20 * k, JSON.stringify({ b, mc, dk }));
     check('8x X7 (Q-21): … the Deck\'s matter holds it: the surfaces contain their content, the contour stays regular', (await green()).length === 0, JSON.stringify(await green()));
@@ -2616,20 +2620,20 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     check('port P6: the live checks stay green with a withdrawing Deck', (await green()).length === 0, JSON.stringify(await green()));
     await ev(() => decklab.setPref('deckHides', false));
     // P7 · the envelope glides from one module to the next, its content on a strip (Q-32)
-    await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); decklab.setPref('envGlideMs', 300); }); await page.waitForTimeout(200);
+    await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); decklab.setPref('envGlide', true); decklab.setPref('tempo', 0.5); }); await page.waitForTimeout(200);
     await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(500);
     const gl = await ev(() => new Promise(res => {
       const out = []; document.querySelector('[data-entity="mod.main.clock"]').click();
       const t0 = performance.now(), tick = () => { const n = document.querySelector('[data-out=main] .envelope'), r = n.getBoundingClientRect(), v = decklab.views.find(x => x.id === 'main');
-        out.push({ t: performance.now() - t0, top: r.top, h: r.height, old: !!n.querySelector(':scope > .envold'), glide: !!v.glide, oldHidden: n.querySelector(':scope > .envold')?.getAttribute('aria-hidden') === 'true' });
-        if (performance.now() - t0 < 500) requestAnimationFrame(tick); else res(out); }; requestAnimationFrame(tick); }));
+        out.push({ t: performance.now() - t0, top: v.envX ? v.envX.current().ba : null, h: r.height, old: !!n.querySelector(':scope > .envold'), glide: !!v.glide, oldHidden: n.querySelector(':scope > .envold')?.getAttribute('aria-hidden') === 'true' });
+        if (performance.now() - t0 < 1000) requestAnimationFrame(tick); else res(out); }; requestAnimationFrame(tick); }));
     const mid = gl.filter(x => x.glide), tops = new Set(mid.map(x => Math.round(x.top)));
-    check('port P7: from one module to the next the envelope glides (place and size between the two), not a cut', mid.length > 5 && tops.size > 3, JSON.stringify(gl.slice(0, 3)));
+    check('port P7: from one module to the next the envelope glides on its springs (its matter between the two places), not a cut', mid.length > 5 && tops.size > 3, JSON.stringify(gl.slice(0, 3)));
     check('port P7: its old content passes on a strip, hidden from assistive technology, and leaves when it lands', mid.every(x => x.old && x.oldHidden) && !gl.at(-1).old && !gl.at(-1).glide, JSON.stringify(gl.at(-1)));
     check('port P7: landed, the live checks are green', (await green()).length === 0, JSON.stringify(await green()));
-    await ev(() => decklab.setPref('envGlideMs', 0));
+    await ev(() => { decklab.setPref('envGlide', false); decklab.setPref('tempo', 1); });
     await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(60);
-    check('port P7: « Glissement du panneau » 0: a cut, as before', await ev(() => !decklab.views.find(x => x.id === 'main').glide && !document.querySelector('[data-out=main] .envelope > .envold')));
+    check('port P7: « Glissement du panneau » off: a cut, as before', await ev(() => !decklab.views.find(x => x.id === 'main').glide && !document.querySelector('[data-out=main] .envelope > .envold')));
     await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(200);
     // P8 · the modules' form (Q-33): tokens by default, cards, one menu token, « selon la place »
     const mods = () => ev(() => [...document.querySelectorAll('[data-out=main] .deck > .deckmodule')].map(n => ({ id: n.dataset.entity, kind: n.dataset.kind, tok: n.classList.contains('token'), w: Math.round(parseFloat(n.style.width)), h: Math.round(parseFloat(n.style.height)), r: n.style.borderRadius })));
@@ -2810,6 +2814,106 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); con
     await ev(() => decklab.setPref('shapeHole', 30)); await page.waitForTimeout(200);
     check('port P15: the shape\'s radii are settings, kept', await ev(() => decklab.shape.holeRadius === 30 && JSON.parse(localStorage.getItem('decklabv3.prefs')).prefs.shapeHole === 30));
     check('port P15: … the live checks stay green', (await green()).length === 0, JSON.stringify(await green()));
+    // ---- 10 · M2: every surface comes out of its module and goes back into it ----
+    await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(400);
+    await ev(() => { decklab.setPref('barReveal', 'always'); decklab.setPref('barPanelOpen', 'click'); decklab.setPref('tempo', 0.5); }); await page.waitForTimeout(300);
+    const exSample = (ms) => ev(ms => new Promise(res => {
+      const out = [], v = decklab.views.find(x => x.id === 'main'), t0 = performance.now();
+      const tick = () => { const x = v.envX, g = v.envGhosts[0]; out.push({ t: performance.now() - t0, open: x && { w: x.current().mb - x.current().ma, d: x.current().depth }, ghost: g && { d: g.x.current().depth, inert: g.node.inert, hidden: g.node.getAttribute('aria-hidden'), ent: g.node.querySelectorAll('[data-entity]').length } });
+        if (performance.now() - t0 < ms) requestAnimationFrame(tick); else res(out); };
+      requestAnimationFrame(tick); }), ms);
+    const modW = await ev(() => { const r = document.querySelector('[data-entity="mod.main.status"]').getBoundingClientRect(), k = document.querySelector('[data-out=main]').getBoundingClientRect().width / 1920; return Math.max(r.width, r.height) / k; });
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click());
+    const opx = await exSample(700);
+    const first = opx.find(o => o.open), last = opx.at(-1).open, ds = opx.filter(o => o.open).map(o => o.open.d);
+    check('10 · M2: the envelope comes out of its module: its neck starts at the module\'s length, its depth at the edge', first && first.open.d < last.d * 0.35 && first.open.w < modW * 1.6 + 30, JSON.stringify({ first, last, modW }));
+    check('10 · M2: … its depth rises through the frames and lands (a motion, not a cut)', new Set(ds.map(Math.round)).size > 6 && Math.abs(ds.at(-1) - last.d) < 0.5 && opx.at(-1).open.w > first.open.w + 40, JSON.stringify(ds.slice(0, 8)));
+    check('10 · M2: … landed, the live checks are green', (await green()).length === 0, JSON.stringify(await green()));
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click());
+    // tempo 0.5, the default spring (souple, ζ 0.8) needs ≈ 0.9 s to bring 260 px home: watch for 2 s
+    const cl = await exSample(2000), gs = cl.filter(o => o.ghost);
+    check('10 · M2: closed, its face goes back into the module as a ghost: inert, hidden from assistive technology, no entity left', gs.length > 4 && gs.every(o => o.ghost.inert && o.ghost.hidden === 'true' && o.ghost.ent === 0) && !(await ev(() => decklab.scene().entities['env.main'])), JSON.stringify(gs[0]));
+    check('10 · M2: … its depth goes home, and then the ghost is gone', gs.length > 1 && gs.at(-1).ghost.d < gs[0].ghost.d && !cl.at(-1).ghost && (await ev(() => !document.querySelector('[data-out=main] .surfaces > .ghost'))), JSON.stringify(cl.at(-1)));
+    // an interruption: reopened while it goes home, it turns where it is
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(700);
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(60);
+    const mid2 = await ev(() => decklab.views.find(x => x.id === 'main').envGhosts[0]?.x.current().depth);
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click());
+    const re = await exSample(120);
+    check('10 · M2: reopened while it goes home, it turns from where it is (no jump back to the edge)', mid2 > 5 && re[0].open && re[0].open.d > mid2 * 0.5, JSON.stringify({ mid2, re0: re[0] }));
+    await page.waitForTimeout(600);
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(900);
+    // a panel per module: the old one goes home while the next comes out of its own
+    await ev(() => decklab.setPref('barPanels', 'perModule'));
+    await ev(() => document.querySelector('[data-entity="mod.main.clock"]').click()); await page.waitForTimeout(700);
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click());
+    const pm = await exSample(200);
+    check('10 · M2: « Un par module »: the clock\'s panel goes home while the status panel comes out of its own module (two necks at once)', pm.some(o => o.ghost && o.open), JSON.stringify(pm[3]));
+    await page.waitForTimeout(700);
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(900);
+    await ev(() => decklab.setPref('barPanels', 'envelope'));
+    // reduced motion: at once, no ghost
+    await ev(() => decklab.setPref('reducedMotion', 'always'));
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(40);
+    const rm = await ev(() => { const v = decklab.views.find(x => x.id === 'main'); return v.envX && Math.abs(v.envX.current().depth - v.envX.dst.depth) < 0.01; });
+    await ev(() => document.querySelector('[data-entity="mod.main.status"]').click()); await page.waitForTimeout(40);
+    check('10 · M2: reduced motion: the envelope is there at once and gone at once, without a ghost', rm && (await ev(() => !document.querySelector('[data-out=main] .surfaces > .ghost'))));
+    await ev(() => decklab.setPref('reducedMotion', 'system'));
+    // the Deck: a sheet out of its card
+    await ev(() => decklab.openSheet('card.main.1')); await page.waitForTimeout(40);
+    const sh0 = await ev(() => { const v = decklab.views.find(x => x.id === 'main'), E = v.ext.get('sheet.card.main.1'), c = v.last.geo[0]; return E && { a: E.x.current().a, b: E.x.current().b, top: E.x.current().top, dst: E.x.dst, cu: c.u, ca: c.a }; });
+    const sheetLanded = () => { const E = decklab.views.find(x => x.id === 'main').ext.get('sheet.card.main.1'); return E && E.x.current().top === E.x.dst.top; };
+    await page.waitForFunction(sheetLanded, null, { timeout: 2000 }).catch(() => {});
+    check('10 · M2: a sheet comes out of its card: narrow and low at first, its place once landed', sh0 && sh0.b - sh0.a < sh0.dst.b - sh0.dst.a && sh0.top < sh0.dst.top && (await ev(() => { const E = decklab.views.find(x => x.id === 'main').ext.get('sheet.card.main.1'); return E && E.x.current().top === E.x.dst.top; })), JSON.stringify(sh0));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.sheet') && !decklab.views.find(x => x.id === 'main').ext.size, null, { timeout: 2000 }).catch(() => {});
+    check('10 · M2: … and goes back into it: no sheet, no ghost, the live checks green', await ev(() => !document.querySelector('.sheet') && !decklab.views.find(x => x.id === 'main').ext.size) && (await green()).length === 0, JSON.stringify(await green()));
+    // every other surface: out of where it comes from, back into it (the panel, the AppStack, the name over a card, the toast, the OSD)
+    const extOf = id => ev(id => { const E = decklab.views.find(x => x.id === 'main').ext.get(id); return E ? { ...E.x.current(), src: E.x.src, dst: E.x.dst, closing: E.x.closing } : null; }, id);
+    const until = (fn, arg, ms = 2000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+    const extLanded = id => until(id => { const E = decklab.views.find(x => x.id === 'main').ext.get(id), c = E && E.x.current(); return c && !E.x.closing && c.a === E.x.dst.a && c.b === E.x.dst.b && c.top === E.x.dst.top; }, id);
+    const extGone = id => until(id => !decklab.views.find(x => x.id === 'main').ext.has(id), id);
+    const blockSurfaces = [
+      ['the settings panel', 'panel.main.settings', true, () => ev(() => decklab.openSettings('card.main.module.settings')), () => ev(() => document.querySelector('[data-entity="panel.main.settings.close"]').click())],
+      ['the AppStack', 'appstack.main', true, () => ev(() => decklab.toggleAppStack('main')), () => ev(() => decklab.toggleAppStack('main'))],
+      ['the name over a card', 'cardtab.main', false, async () => {
+        await page.mouse.move(700, 200, { steps: 2 }); await page.waitForTimeout(600);
+        const c = await ev(() => { const r = document.querySelector('[data-out=main] .deck > .card[data-kind=card]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+        await page.mouse.move(c.x, c.y, { steps: 2 });
+      }, () => page.mouse.move(700, 200, { steps: 2 })],
+    ];
+    for (const [name, id, narrow, open, close] of blockSurfaces) {
+      await open(); await page.waitForTimeout(40);
+      const e0 = await extOf(id), landedOk = await extLanded(id);
+      // the name over a card is narrower than its card: only its depth starts low, nearer its foot than its place
+      check(`10 · M2: ${name} comes out of where it comes from: ${narrow ? 'narrow and ' : ''}low at first, its place once landed`, !!e0 && (!narrow || e0.b - e0.a < e0.dst.b - e0.dst.a) && e0.top < e0.dst.top && e0.top - e0.src.top < (e0.dst.top - e0.src.top) / 2 && landedOk, JSON.stringify(e0));
+      const up = await extOf(id);
+      await close(); await page.waitForTimeout(60);
+      const c0 = await extOf(id), goneOk = await extGone(id);
+      check(`10 · M2: … ${name} goes back into it, then is gone, the live checks green`, !!c0 && c0.closing && !!up && c0.top < up.top && goneOk && (await green()).length === 0, JSON.stringify({ c0, up, green: await green() }));
+    }
+    // the toast: out of the band at its place, back into it when it leaves on its own
+    await ev(() => decklab.notify({ app: 'mail', title: 'Courrier', body: 'Un message.' }, { out: 'main' })); await page.waitForTimeout(40);
+    const toastOf = () => ev(() => { const v = decklab.views.find(x => x.id === 'main'), x = v.toastX, g = v.toastGhosts[0]?.x; return { live: x && { ...x.current(), dst: x.dst }, ghost: g && { ...g.current(), closing: g.closing } }; });
+    const t0x = (await toastOf()).live;
+    const tLanded = await until(() => { const x = decklab.views.find(v => v.id === 'main').toastX, c = x && x.current(); return c && c.a === x.dst.a && c.b === x.dst.b && c.depth === x.dst.depth; }, null);
+    check('10 · M2: the toast comes out of the band: narrow and low at first, its place once landed', !!t0x && t0x.b - t0x.a < t0x.dst.b - t0x.dst.a && t0x.depth < t0x.dst.depth && tLanded, JSON.stringify(t0x));
+    const tLeft = await until(() => !decklab.scene().entities['toast.main'], null, 12000); await page.waitForTimeout(60);
+    const tg = (await toastOf()).ghost;
+    const tGone = await until(() => { const v = decklab.views.find(x => x.id === 'main'); return !v.toastX && !v.toastGhosts.length; }, null);
+    check('10 · M2: … it leaves back into the band, then is gone', tLeft && !!tg && tg.closing && tGone, JSON.stringify(tg));
+    // the OSD: the wheel over the status module; the level comes out of the module and goes back into it
+    const sm = await ev(() => { const r = document.querySelector('[data-out=main] .bar .module[data-module="status"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.move(sm.x, sm.y); await page.mouse.wheel(0, -100); await page.waitForTimeout(40);
+    const envOf = () => ev(() => { const v = decklab.views.find(x => x.id === 'main'), x = v.envX, g = v.envGhosts[0]?.x; return { tab: decklab.scene().entities['env.main']?.tab, live: x && { ...x.current(), dst: x.dst }, ghost: g && { ...g.current(), closing: g.closing } }; });
+    const o0 = await envOf();
+    const oLanded = await until(() => { const x = decklab.views.find(v => v.id === 'main').envX; return x && x.current().depth === x.dst.depth; }, null);
+    check('10 · M2: the OSD comes out of the status module: its depth low at first, landed', o0.tab === 'osd' && !!o0.live && o0.live.depth < o0.live.dst.depth * 0.35 && oLanded, JSON.stringify(o0));
+    await page.mouse.move(700, 200);
+    const oLeft = await until(() => !decklab.scene().entities['env.main'], null, 4000); await page.waitForTimeout(60);
+    const og = (await envOf()).ghost;
+    const oGone = await until(() => { const v = decklab.views.find(x => x.id === 'main'); return !v.envX && !v.envGhosts.length; }, null);
+    check('10 · M2: … after its moment it goes back into the module, then is gone', oLeft && !!og && og.closing && oGone && (await green()).length === 0, JSON.stringify({ og, green: await green() }));
     await ev(st => decklab.applyLabState(st), st0); await page.waitForTimeout(600);
     check('port: the lab is back as it was, the live checks green', JSON.stringify(await ev(() => decklab.labState())) === JSON.stringify(st0) && (await green()).length === 0, JSON.stringify(await green()));
   }

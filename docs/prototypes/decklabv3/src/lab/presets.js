@@ -8,6 +8,8 @@ import { BUBBLE_FORMS, POINTER_GAP } from '../render/dictation.js';
 import { SCREEN2_FORMS, SCREEN2_SIDES } from '../topology/outputs.js';
 import { LAB_MODS } from '../controls/controls.js';
 import { PATHS, TURNS } from '../motion/motion.js';
+import { EXTRUDE_STYLES, EXTRUDE_CONTENT } from '../render/extrude.js';
+import { SPRINGS } from '../motion/spring.js';
 
 // what a preset or a reset never touches
 // (8z: the second screen is the outputs, a monitor plugged in, so it stays)
@@ -31,8 +33,8 @@ export const PRESETS = [
 export const HEX_PREFS = ['borderA', 'borderB', 'borderInactive'];
 export const POLICIES = ['outside', 'leave', 'idle', 'persist'];
 // the values a setting may take (8v, V8): a stored value outside them is dropped
-export const CHOICES = { cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate', 'ivory'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES, moduleForm: ['tokens', 'cards', 'menu', 'context'], logoAnim: ['lid', 'spin', 'none'], stashForm: ['pile', 'perApp', 'sleeve', 'spines', 'row'], barPanels: ['envelope', 'perModule'], polTab: ['leave', 'persist'] };
-export const RANGES = { cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24], envGlideMs: [0, 300], tokScale: [0.4, 1], ctxShare: [0.3, 0.9], tabH: [18, 40], deckPad: [4, 24], shapeFillet: [16, 32], shapeRound: [6, 12], shapeMargin: [4, 10], shapeHole: [8, 40] };
+export const CHOICES = { extrudeStyle: EXTRUDE_STYLES, extrudeContent: EXTRUDE_CONTENT, matterSpring: [...Object.keys(SPRINGS), 'regle'], cardForm: ['tile', 'playing', 'tarot'], cardFace: ['ivory', 'dark'], composition: ['row', 'fan'], dictBubble: BUBBLE_FORMS, screen2: SCREEN2_FORMS, screen2Side: SCREEN2_SIDES, labMod: LAB_MODS, matTint: ['graphite', 'slate', 'ivory'], deckEdge: ['auto', 'bottom', 'top', 'left', 'right'], polAppstack: POLICIES, polPanel: POLICIES, polSheet: POLICIES, moduleForm: ['tokens', 'cards', 'menu', 'context'], logoAnim: ['lid', 'spin', 'none'], stashForm: ['pile', 'perApp', 'sleeve', 'spines', 'row'], barPanels: ['envelope', 'perModule'], polTab: ['leave', 'persist'] };
+export const RANGES = { matterK: [50, 1500], matterC: [0, 120], matterM: [0.2, 5], cardSize: [36, 72], magnify: [1, 2.2], fanArc: [0, 1], fanRot: [0, 20], fanLift: [0, 30], dictGap: POINTER_GAP, cornerSnapPx: [0, 120], matOpacity: [0.3, 1], matBlur: [0, 48], edgeLight: [0, 1], barThick: [40, 72], reach: [1, 5], tempo: [0.4, 2], holdMs: [80, 600], slop: [2, 20], breakout: [20, 160], winHoldMs: [250, 1200], polIdleMs: [500, 8000], borderAngle: [0, 360], tilt: [0, 1.5], flightMs: [150, 1200], frame: [4, 24], tokScale: [0.4, 1], ctxShare: [0.3, 0.9], tabH: [18, 40], deckPad: [4, 24], shapeFillet: [16, 32], shapeRound: [6, 12], shapeMargin: [4, 10], shapeHole: [8, 40] };
 
 const clone = v => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

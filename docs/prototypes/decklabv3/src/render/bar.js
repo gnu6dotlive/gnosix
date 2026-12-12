@@ -124,10 +124,13 @@ export function envelopeSpan({ len, alongLen, anchor, snap = true, snapPx = 40, 
 // toward the other end of the side (TOAST_END from it); when it would meet the
 // envelope it stands after it, or else before it, or is not drawn.
 export const TOAST_END = 48, TOAST_GAP = 40;
-export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder, drawn = null }) {
+// 10 · M2: `drawn` is the envelope part way through its extrusion; `ghosts`
+// are panels going back into their modules (a closed one, or the one a panel
+// per module leaves); `toastDrawn` is the toast part way out of the band.
+export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx, corner, shoulder, drawn = null, ghosts = [], toastDrawn = null }) {
   const list = [], flush = { a: d, b: d };
   if (d > 0.01) list.push({ lo: 0, hi: len, H: () => d });
-  let box = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null, target = null;
+  let box = null, boxT = null, toastBox = null, envA = Infinity, envB = -Infinity, span = null, target = null;
   if (envelope) {
     const pad = ENVELOPE_PAD, alongLen = envelope.along + 2 * pad, depth = envelope.across + 2 * pad;
     span = envelopeSpan({ len, alongLen, anchor, snap, snapPx, corner, shoulder });
@@ -140,8 +143,15 @@ export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx
     if (g.ma < 0) flush.a = d + g.depth;
     if (g.mb > len) flush.b = d + g.depth;
     box = { a: g.ba, b: g.bb, bottom: d + pad, top: d + g.depth - pad };
+    boxT = { a: target.ba, b: target.bb, bottom: d + pad, top: d + target.depth - pad };
     envA = g.ba - pad; envB = g.bb + pad;
   }
+  for (const g of ghosts) {
+    list.push(blockContributor({ a: g.ma, b: g.mb, top: d + g.depth, rc: 10 }));
+    if (g.ma < 0) flush.a = Math.max(flush.a, d + g.depth);
+    if (g.mb > len) flush.b = Math.max(flush.b, d + g.depth);
+  }
+  let toastTarget = null;
   if (toast) {
     const pad = ENVELOPE_PAD, alongLen = toast.along + 2 * pad, depth = toast.across + 2 * pad;
     const fits = a => a >= 8 && a + alongLen <= len - 8 && (a + alongLen <= envA - TOAST_GAP || a >= envB + TOAST_GAP);
@@ -149,12 +159,13 @@ export function railContributors({ len, d, envelope, toast, anchor, snap, snapPx
     const a = tries.find(fits);
     // no room on this side: the toast is not drawn (the centre keeps it)
     if (a !== undefined) {
-      const b = a + alongLen;
-      list.push(blockContributor({ a, b, top: d + depth, rc: 10 }));
+      const b = a + alongLen, t = toastDrawn || { a, b, depth };
+      toastTarget = { a, b, depth };
+      list.push(blockContributor({ a: t.a, b: t.b, top: d + t.depth, rc: 10 }));
       toastBox = { a: a + pad, b: b - pad, bottom: d + pad, top: d + depth - pad };
     }
   }
-  return { list, flush, box, toastBox, span, target };
+  return { list, flush, box, boxT, toastBox, span, target, toastTarget };
 }
 
 // A toast's face: the app's mark (or the notice's icon), its title and body.

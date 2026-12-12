@@ -147,7 +147,8 @@ const prefs = {
   // within cornerSnapPx of it) it fuses with that corner (Q-29)
   cornerSnap: true, cornerSnapPx: 40,
   // Q-32: the envelope glides from one module to the next (0: a cut)
-  envGlideMs: 140,
+  envGlide: true,
+  extrudeStyle: 'pousse', extrudeContent: 'porte', matterSpring: 'souple', matterK: 380, matterC: 31.2, matterM: 1,
   // the v2's focus model: the cursor gives the keyboard (scope), a key pins it,
   // and the cursor takes it back after retakePx when mouseRefocus is on
   cursorScope: 'all', mouseRefocus: true, retakePx: 8,

@@ -91,7 +91,7 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Délai de survol', rng('barPanelDwellMs', prefs.barPanelDwellMs, 0, 800, 20, ' ms', 'pref', prefs.barPanelOpen !== 'hover'))
       + row('Panneaux collés au coin', sw('cornerSnap', prefs.cornerSnap), 'Le panneau se tient à son module ; près d’un coin, il s’y soude.')
       + row('Distance de collage', rng('cornerSnapPx', prefs.cornerSnapPx, 0, 120, 2, ' px', 'pref', !prefs.cornerSnap))
-      + row('Glissement du panneau', rng('envGlideMs', prefs.envGlideMs, 0, 300, 10, ' ms', 'pref', prefs.barPanels === 'perModule'), 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.')
+      + row('Glissement du panneau', sw('envGlide', prefs.envGlide, 'pref', prefs.barPanels === 'perModule'), 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.')
       + row('Animation du cube', seg('logoAnim', prefs.logoAnim, [['lid', 'Couvercle'], ['spin', 'Rotation'], ['none', 'Aucune']]), 'Quand la session s’ouvre, le cube du bouton Session lève son couvercle ou tourne d’un sixième de tour.');
   } else if (page === 'deck') {
     // 8v (V1–V5): the cards' form, face and size, the wave, the composition
@@ -220,6 +220,13 @@ export function pageHTML(page, { pid = 'set', prefs, scene, wm, output, motion, 
       + row('Arrondi', rng('shapeRound', prefs.shapeRound, 6, 12, 1, ' px'), 'Rayon minimal des bosses.')
       + row('Marge autour des cartes', rng('shapeMargin', prefs.shapeMargin, 4, 10, 1, ' px'))
       + row('Retrait des cartes du bord', rng('deckPad', prefs.deckPad, 4, 24, 1, ' px'), 'L’écart entre le bord de l’écran et le pied des cartes.')
+      + `<h3 class="grp">L’extrusion</h3>`
+      + row('Style d’extrusion', seg('extrudeStyle', prefs.extrudeStyle, [['pousse', 'Pousse'], ['tige', 'Tige'], ['nappe', 'Nappe']]), 'Comment une surface sort de son module : le col et la profondeur ensemble, la profondeur d’abord à la largeur du module, ou le col le long du bord d’abord. La fermeture refait le chemin à l’envers.')
+      + row('Le contenu', seg('extrudeContent', prefs.extrudeContent, [['porte', 'Porté'], ['decouvre', 'Découvert']]), 'Porté par le bord de la matière qui pousse, ou découvert sur place. Jamais de fondu.')
+      + row('Ressort de la matière', seg('matterSpring', prefs.matterSpring, [['net', 'Net'], ['souple', 'Souple'], ['vif', 'Vif'], ['lourd', 'Lourd'], ['regle', 'Réglé']]), 'Les ressorts du shell, mêmes unités. Instantané en mouvement réduit.')
+      + row('Raideur', rng('matterK', prefs.matterK, 50, 1500, 10, '', 'pref', prefs.matterSpring !== 'regle'))
+      + row('Amortissement', rng('matterC', prefs.matterC, 0, 120, 0.5, '', 'pref', prefs.matterSpring !== 'regle'))
+      + row('Masse', rng('matterM', prefs.matterM, 0.2, 5, 0.1, '', 'pref', prefs.matterSpring !== 'regle'))
       + `<h3 class="grp">Le cadre</h3>`
       + row('Épaisseur du cadre', rng('frame', prefs.frame, 4, 24, 1, ' px'), 'La matière autour de l’écran, hors de la Bar.')
       + row('Arrondi du cadre', rng('shapeHole', prefs.shapeHole, 8, 40, 1, ' px'), 'Le rayon des coins du trou où vivent les fenêtres.');

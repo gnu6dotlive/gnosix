@@ -68,7 +68,12 @@ const EN = {
   // settings: controls, options, hints
   'Côté de la Bar': 'Bar side', 'Gauche': 'Left', 'Haut': 'Top', 'Droite': 'Right',
   'Délai avant de cacher': 'Delay before hiding', 'Délai de survol': 'Hover delay',
-  'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse et son contenu passe ; 0 : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides and its content passes along; 0: a cut. Instant under reduced motion.',
+  'L’extrusion': 'Extrusion', 'Style d’extrusion': 'Extrusion style', 'Pousse': 'Push', 'Tige': 'Stem', 'Nappe': 'Sheet',
+  'Comment une surface sort de son module : le col et la profondeur ensemble, la profondeur d’abord à la largeur du module, ou le col le long du bord d’abord. La fermeture refait le chemin à l’envers.': 'How a surface comes out of its module: neck and depth together, the depth first at the module’s width, or the neck along the edge first. Closing runs the same way back.',
+  'Le contenu': 'The content', 'Porté': 'Carried', 'Découvert': 'Uncovered', 'Porté par le bord de la matière qui pousse, ou découvert sur place. Jamais de fondu.': 'Carried by the edge of the growing matter, or uncovered in place. Never a fade.',
+  'Ressort de la matière': 'Matter spring', 'Net': 'Crisp', 'Souple': 'Supple', 'Vif': 'Brisk', 'Lourd': 'Heavy', 'Réglé': 'Custom',
+  'Les ressorts du shell, mêmes unités. Instantané en mouvement réduit.': 'The shell’s springs, same units. Instant with reduced motion.', 'Raideur': 'Stiffness', 'Amortissement': 'Damping', 'Masse': 'Mass',
+  'Glissement du panneau': 'Panel glide', 'D’un module à l’autre, le panneau glisse sur ses ressorts et son contenu passe ; éteint : une coupe. Instantané en mouvement réduit.': 'From one module to the next, the panel glides on its springs and its content passes; off: a cut. Instant with reduced motion.',
   'Panneaux collés au coin': 'Panels snap to the corner', 'Distance de collage': 'Snap distance',
   // the port campaign (2026-12-11): Apparence, the Bar's thickness, the Deck's place
   'La matière': 'The material', 'Teinte': 'Tint', 'Graphite': 'Graphite', 'Ardoise produit': 'Product slate', 'Ivoire : le thème clair, sur tout le labo.': 'Ivory: the light theme, over the whole lab.', 'Opacité': 'Opacity',
