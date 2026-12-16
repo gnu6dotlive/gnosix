@@ -827,6 +827,127 @@ mod tests {
     }
 
     #[test]
+    fn renamed_entry_changes_id_and_visible_entries_without_restart() {
+        let tree = TempTree::new();
+        let root = tree.applications();
+        let baseline = discover(&root);
+        let mut watcher = CatalogWatcher::start(
+            ApplicationCatalogRoots::from_application_dirs(vec![root.clone()]),
+            LocalePreferences::neutral(),
+            DesktopEnvironment::default(),
+            options(),
+            Some(baseline.generation().clone()),
+        )
+        .unwrap();
+        fs::write(root.join("old.desktop"), app("Old")).unwrap();
+        let installed = watcher
+            .wait_timeout(Duration::from_secs(2))
+            .unwrap()
+            .expect("install");
+        assert_eq!(installed.catalog.entries()[0].id.as_str(), "old.desktop");
+        fs::rename(root.join("old.desktop"), root.join("new.desktop")).unwrap();
+        let renamed = watcher
+            .wait_timeout(Duration::from_secs(2))
+            .unwrap()
+            .expect("rename");
+        assert_eq!(renamed.catalog.entries().len(), 1);
+        assert_eq!(renamed.catalog.entries()[0].id.as_str(), "new.desktop");
+        assert_eq!(renamed.catalog.entries()[0].name, "Old");
+    }
+
+    #[test]
+    fn a_hot_shadow_and_hidden_entry_respect_precedence_and_reappear_while_open() {
+        let tree = TempTree::new();
+        let high = tree.root.join("high-applications");
+        let low = tree.root.join("low-applications");
+        fs::create_dir_all(&high).unwrap();
+        fs::create_dir_all(&low).unwrap();
+        let roots = ApplicationCatalogRoots::from_application_dirs(vec![high.clone(), low.clone()]);
+        let baseline = ApplicationCatalog::discover(
+            &roots,
+            &LocalePreferences::neutral(),
+            DesktopEnvironment::default(),
+        );
+        let mut watcher = CatalogWatcher::start(
+            roots,
+            LocalePreferences::neutral(),
+            DesktopEnvironment::default(),
+            options(),
+            Some(baseline.generation().clone()),
+        )
+        .unwrap();
+
+        fs::write(low.join("shared.desktop"), app("Low Name")).unwrap();
+        let low_refresh = watcher
+            .wait_timeout(Duration::from_secs(2))
+            .unwrap()
+            .expect("low root entry");
+        assert_eq!(low_refresh.catalog.entries()[0].name, "Low Name");
+
+        fs::write(high.join("shared.desktop"), app("High Name")).unwrap();
+        let shadowed = watcher
+            .wait_timeout(Duration::from_secs(2))
+            .unwrap()
+            .expect("high root shadow");
+        assert_eq!(shadowed.catalog.entries().len(), 1);
+        assert_eq!(shadowed.catalog.entries()[0].name, "High Name");
+        assert_eq!(shadowed.catalog.entries()[0].source_precedence, 0);
+
+        fs::write(
+            high.join("shared.desktop"),
+            "[Desktop Entry]\nType=Application\nName=High Hidden\nExec=/usr/bin/true\nHidden=true\n",
+        )
+        .unwrap();
+        let hidden = watcher
+            .wait_timeout(Duration::from_secs(2))
+            .unwrap()
+            .expect("hidden override");
+        assert_eq!(hidden.catalog.entries().len(), 1);
+        assert!(hidden.catalog.entries()[0].hidden);
+        assert_eq!(hidden.catalog.visible_entries().count(), 0);
+
+        fs::remove_file(high.join("shared.desktop")).unwrap();
+        let revealed = watcher
+            .wait_timeout(Duration::from_secs(2))
+            .unwrap()
+            .expect("lower entry returns");
+        assert_eq!(revealed.catalog.entries().len(), 1);
+        assert_eq!(revealed.catalog.entries()[0].name, "Low Name");
+        assert_eq!(revealed.catalog.visible_entries().count(), 1);
+    }
+
+    #[test]
+    fn a_file_created_and_deleted_in_the_same_burst_is_never_published() {
+        let tree = TempTree::new();
+        let root = tree.applications();
+        let baseline = discover(&root);
+        let mut watcher = CatalogWatcher::start(
+            ApplicationCatalogRoots::from_application_dirs(vec![root.clone()]),
+            LocalePreferences::neutral(),
+            DesktopEnvironment::default(),
+            CatalogWatchOptions {
+                debounce: Duration::from_millis(160),
+                max_coalesce: Duration::from_millis(500),
+                retry_missing_roots: Duration::from_millis(100),
+                partial_retry: Duration::from_millis(60),
+                max_partial_retries: 2,
+            },
+            Some(baseline.generation().clone()),
+        )
+        .unwrap();
+        let path = root.join("transient.desktop");
+        fs::write(&path, app("Transient")).unwrap();
+        fs::remove_file(&path).unwrap();
+        assert!(
+            watcher
+                .wait_timeout(Duration::from_millis(450))
+                .unwrap()
+                .is_none(),
+            "the effective catalog never changed"
+        );
+    }
+
+    #[test]
     fn an_overflow_event_requests_an_immediate_complete_resync() {
         let tree = TempTree::new();
         let root = tree.applications();
