@@ -7,4 +7,5 @@ publish = false
 
 [dependencies]
 in-gnu-os-settings-core = { path = "../in-gnu-os-settings-core" }
+libc = "0.2"
 sha2 = "0.10.9"

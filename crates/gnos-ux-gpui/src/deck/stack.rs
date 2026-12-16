@@ -1051,13 +1051,31 @@ impl StackHost {
             };
             self.feedback = None;
         }
+        let current_entry = self.current().map(|row| row.entry.clone());
         self.rows = rows;
         self.relayout();
         // While `@…` is typed the grid shows what it showed: its current
-        // tile and scroll are kept.
+        // tile and scroll are kept. On a catalog refresh the same entry stays
+        // current by identity when it survives; a vanished entry falls back to
+        // the first tile.
         if (query_changed && !proposing) || !same_rows {
-            self.current = (!self.layout.tiles.is_empty()).then_some(0);
-            self.scroll = 0.0;
+            let kept = if !query_changed || proposing {
+                current_entry.as_ref().and_then(|entry| {
+                    (0..self.layout.tiles.len()).find(|tile| {
+                        self.layout.tile(*tile).is_some_and(|(row, _)| {
+                            self.rows
+                                .get(row)
+                                .is_some_and(|candidate| &candidate.entry == entry)
+                        })
+                    })
+                })
+            } else {
+                None
+            };
+            self.current = kept.or_else(|| (!self.layout.tiles.is_empty()).then_some(0));
+            if kept.is_none() {
+                self.scroll = 0.0;
+            }
             self.hovered = None;
         }
         if !self.open

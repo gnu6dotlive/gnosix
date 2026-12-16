@@ -11,6 +11,7 @@
 pub use in_gnu_os_settings_core::DesktopEntryId;
 
 pub mod defaults;
+pub mod watch;
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},

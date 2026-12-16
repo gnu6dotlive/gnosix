@@ -11,6 +11,24 @@ fn generation() -> CatalogGeneration {
         .clone()
 }
 
+fn different_generation() -> CatalogGeneration {
+    let root = std::env::temp_dir().join(format!("gnosix-stack-generation-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&root);
+    let _ = std::fs::write(
+        root.join("probe.desktop"),
+        "[Desktop Entry]\nType=Application\nName=Probe\nExec=/usr/bin/true\n",
+    );
+    let catalog = gnosix_application_catalog::ApplicationCatalog::discover(
+        &gnosix_application_catalog::ApplicationCatalogRoots::from_application_dirs(vec![
+            root.clone(),
+        ]),
+        &gnosix_application_catalog::LocalePreferences::neutral(),
+        gnosix_application_catalog::DesktopEnvironment::default(),
+    );
+    let _ = std::fs::remove_dir_all(&root);
+    catalog.generation().clone()
+}
+
 fn row(id: &str, name: &str) -> AppRow {
     AppRow {
         entry: DesktopEntryId::parse(format!("{id}.desktop")).expect("valid id"),
@@ -429,6 +447,40 @@ fn a_new_query_resets_the_current_tile_but_an_identical_refresh_does_not() {
     assert_eq!(host.current().unwrap().name, "App 01");
     assert!(host.set_rows(rows(5), "app"));
     assert_eq!(host.current().unwrap().name, "App 00");
+}
+
+#[test]
+fn a_catalog_refresh_keeps_the_current_entry_by_identity() {
+    let mut host = open_host(5, true);
+    host.key(StackKey::Right);
+    assert_eq!(host.current().unwrap().name, "App 01");
+    // A new generation (same entries) is a changed row set, but the entry id
+    // survives: it remains current. A new entry inserted before it re-sorts
+    // the rows; the selection follows the entry, not the index.
+    let next_generation = different_generation();
+    assert_ne!(next_generation, generation());
+    let mut changed = rows(5);
+    for row in &mut changed {
+        row.generation = next_generation.clone();
+    }
+    changed.push(row("a0", "App -0"));
+    changed.sort_by(|a, b| {
+        a.name
+            .to_lowercase()
+            .cmp(&b.name.to_lowercase())
+            .then_with(|| a.entry.as_str().cmp(b.entry.as_str()))
+    });
+    assert!(host.set_rows(changed, ""));
+    assert_eq!(host.current().unwrap().entry.as_str(), "app01.desktop");
+
+    // When the current entry disappears, the first tile takes over.
+    let mut fewer: Vec<AppRow> = rows(5)
+        .into_iter()
+        .filter(|row| row.entry.as_str() != "app01.desktop")
+        .collect();
+    fewer.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    assert!(host.set_rows(fewer, ""));
+    assert_eq!(host.current().unwrap().entry.as_str(), "app00.desktop");
 }
 
 #[test]

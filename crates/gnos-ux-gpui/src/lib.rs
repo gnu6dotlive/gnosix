@@ -32,6 +32,7 @@ pub mod product_audio_session;
 pub mod product_bar;
 pub mod product_bar_interaction;
 pub mod product_bar_settings;
+pub mod product_catalog_session;
 pub mod product_clock;
 #[cfg(feature = "r13-production-client")]
 pub mod product_controller;
