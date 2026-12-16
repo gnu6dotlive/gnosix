@@ -584,6 +584,7 @@ struct SceneHost {
     /// Read-only native PipeWire projection shared by every output host.
     _audio_subscription: Option<gpui::Subscription>,
     _network_subscription: Option<gpui::Subscription>,
+    _catalog_subscription: Option<gpui::Subscription>,
     _status_subscriptions: Vec<gpui::Subscription>,
     product_pointer: Option<Point2>,
     bar_pointer_zone: BarPointerZone,
@@ -828,7 +829,7 @@ impl SceneHost {
             .and_then(|output| semantic_consumer.get(Some(output)));
         let mut product_runtime =
             ProductRuntime::from_projection(runtime_output.as_ref(), initial_projection.as_ref());
-        product_runtime.set_application_catalog(application_catalog);
+        product_runtime.set_application_catalog(Arc::clone(&application_catalog));
         let system_product_preferences = SystemProductPreferences::default();
         let effective_product_preferences = resolve_without_profile_authority(
             ProductPreferenceDefaults::default(),
@@ -1205,6 +1206,44 @@ connectivity={} checked={} overlay={} scene_output={}",
             ]
         } else {
             Vec::new()
+        };
+        // APPS-01 / gnu6/gnosix#1: the application catalog is observed live.
+        // A changed generation is published atomically into the runtime; an
+        // unchanged or failed scan leaves the previous catalog in place.
+        let catalog_subscription = if product_mode {
+            let session = crate::product_catalog_session::CatalogSession::shared(cx);
+            crate::product_catalog_session::ensure_observation(
+                &session,
+                Arc::clone(&application_catalog),
+                cx,
+            );
+            if let Some(catalog) = session.read(cx).snapshot().cloned() {
+                product_runtime.set_application_catalog(catalog);
+            }
+            Some(cx.observe(&session, |this, session, cx| {
+                let Some(catalog) = session.read(cx).snapshot().cloned() else {
+                    return;
+                };
+                if this.product_runtime.application_catalog().generation() == catalog.generation() {
+                    return;
+                }
+                if !this.product_runtime.set_application_catalog(catalog) {
+                    return;
+                }
+                #[cfg(feature = "component-lab")]
+                {
+                    this.app_icons.clear();
+                    if this.review_native_rail && this.stack.is_open() {
+                        if this.refresh_stack_rows(cx) {
+                            this.report_stack("catalog");
+                        }
+                        this.start_motion_driver(cx);
+                    }
+                }
+                cx.notify();
+            }))
+        } else {
+            None
         };
         // BAR-03B: until the profile's first read settles, the Bar is held
         // hidden and reserves nothing.
@@ -1780,6 +1819,7 @@ connectivity={} checked={} overlay={} scene_output={}",
             _tray_subscription: tray_subscription,
             _audio_subscription: audio_subscription,
             _network_subscription: network_subscription,
+            _catalog_subscription: catalog_subscription,
             _status_subscriptions: status_subscriptions,
             _menu_subscription: Some(menu_subscription),
             product_pointer: None,

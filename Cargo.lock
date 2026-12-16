@@ -2270,6 +2270,7 @@ name = "gnosix-application-catalog"
 version = "0.1.0"
 dependencies = [
  "in-gnu-os-settings-core",
+ "libc",
  "sha2",
 ]
 
