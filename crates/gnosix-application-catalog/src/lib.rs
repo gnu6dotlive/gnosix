@@ -18,8 +18,35 @@ use std::{
     env,
     ffi::OsStr,
     fs,
+    io::Read,
+    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
 };
+
+/// Hard bounds applied to every read-only catalog scan. They keep a hostile or
+/// accidental desktop entry (a FIFO, a device, an enormous file, a deep tree)
+/// from blocking or exhausting the scene; refused entries are reported as
+/// catalog issues and never hidden.
+pub const MAX_DESKTOP_ENTRY_BYTES: u64 = 256 * 1024;
+pub const MAX_SCAN_DEPTH: usize = 8;
+pub const MAX_SCAN_ENTRIES_PER_ROOT: usize = 10_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CatalogScanLimits {
+    pub max_entry_bytes: u64,
+    pub max_depth: usize,
+    pub max_entries_per_root: usize,
+}
+
+impl Default for CatalogScanLimits {
+    fn default() -> Self {
+        Self {
+            max_entry_bytes: MAX_DESKTOP_ENTRY_BYTES,
+            max_depth: MAX_SCAN_DEPTH,
+            max_entries_per_root: MAX_SCAN_ENTRIES_PER_ROOT,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LocalePreferences {
@@ -280,6 +307,10 @@ impl InstalledApplication {
 pub enum CatalogIssueKind {
     ReadDirectory,
     ReadFile,
+    NotRegularFile,
+    FileTooLarge,
+    TooDeep,
+    TooManyEntries,
     InvalidUtf8,
     InvalidDesktopEntryId,
     MissingDesktopEntrySection,
@@ -319,13 +350,35 @@ impl ApplicationCatalog {
         locale: &LocalePreferences,
         desktop: DesktopEnvironment,
     ) -> Self {
+        Self::discover_with_limits(roots, locale, desktop, CatalogScanLimits::default())
+    }
+
+    /// Discovery with explicit scan bounds (tests use small bounds; production
+    /// uses [`CatalogScanLimits::default`]).
+    pub fn discover_with_limits(
+        roots: &ApplicationCatalogRoots,
+        locale: &LocalePreferences,
+        desktop: DesktopEnvironment,
+        limits: CatalogScanLimits,
+    ) -> Self {
         let mut selected = BTreeMap::<String, InstalledApplication>::new();
         let mut issues = Vec::new();
         let mut hasher = Sha256::new();
 
         for (precedence, root) in roots.application_dirs.iter().enumerate() {
             let mut files = Vec::new();
-            collect_desktop_files(root, root, &mut files, &mut issues);
+            let mut scanned = 0_usize;
+            let mut capped = false;
+            collect_desktop_files(
+                root,
+                root,
+                0,
+                &limits,
+                &mut scanned,
+                &mut capped,
+                &mut files,
+                &mut issues,
+            );
             files.sort();
             let mut seen_this_root = BTreeSet::new();
 
@@ -348,12 +401,12 @@ impl ApplicationCatalog {
                     continue;
                 }
 
-                let bytes = match fs::read(&path) {
+                let bytes = match read_bounded_desktop_entry(&path, limits.max_entry_bytes) {
                     Ok(bytes) => bytes,
-                    Err(_) => {
+                    Err(kind) => {
                         issues.push(CatalogIssue {
                             path: path.clone(),
-                            kind: CatalogIssueKind::ReadFile,
+                            kind,
                         });
                         continue;
                     }
@@ -458,12 +511,27 @@ fn desktop_id_stem(id: &str) -> &str {
     id.strip_suffix(".desktop").unwrap_or(id)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_desktop_files(
     root: &Path,
     current: &Path,
+    depth: usize,
+    limits: &CatalogScanLimits,
+    scanned: &mut usize,
+    capped: &mut bool,
     files: &mut Vec<PathBuf>,
     issues: &mut Vec<CatalogIssue>,
 ) {
+    if *capped {
+        return;
+    }
+    if depth > limits.max_depth {
+        issues.push(CatalogIssue {
+            path: current.to_path_buf(),
+            kind: CatalogIssueKind::TooDeep,
+        });
+        return;
+    }
     let read_dir = match fs::read_dir(current) {
         Ok(read_dir) => read_dir,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound && current == root => return,
@@ -479,17 +547,80 @@ fn collect_desktop_files(
     let mut children = read_dir.filter_map(Result::ok).collect::<Vec<_>>();
     children.sort_by_key(|entry| entry.file_name());
     for child in children {
+        if *scanned >= limits.max_entries_per_root {
+            *capped = true;
+            issues.push(CatalogIssue {
+                path: root.to_path_buf(),
+                kind: CatalogIssueKind::TooManyEntries,
+            });
+            return;
+        }
+        *scanned += 1;
         let path = child.path();
         let file_type = match child.file_type() {
             Ok(file_type) => file_type,
             Err(_) => continue,
         };
         if file_type.is_dir() {
-            collect_desktop_files(root, &path, files, issues);
+            collect_desktop_files(
+                root,
+                &path,
+                depth + 1,
+                limits,
+                scanned,
+                capped,
+                files,
+                issues,
+            );
         } else if path.extension() == Some(OsStr::new("desktop")) {
-            files.push(path);
+            if file_type.is_symlink() {
+                // Flatpak exports are symlinks to the real desktop entry; the
+                // bounded reader follows them to a regular file only.
+                files.push(path);
+            } else if file_type.is_file() {
+                files.push(path);
+            } else {
+                issues.push(CatalogIssue {
+                    path,
+                    kind: CatalogIssueKind::NotRegularFile,
+                });
+            }
         }
     }
+}
+
+/// Read one desktop entry with a hard bound, never blocking on a special file.
+/// `metadata` follows a symlink (Flatpak exports) and accepts only regular
+/// files; the open is non-blocking and the read is capped at `max_bytes + 1` so
+/// a file growing after the check cannot exceed the bound.
+fn read_bounded_desktop_entry(path: &Path, max_bytes: u64) -> Result<Vec<u8>, CatalogIssueKind> {
+    let metadata = fs::metadata(path).map_err(|_| CatalogIssueKind::ReadFile)?;
+    if !metadata.is_file() {
+        return Err(CatalogIssueKind::NotRegularFile);
+    }
+    if metadata.len() > max_bytes {
+        return Err(CatalogIssueKind::FileTooLarge);
+    }
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK | libc::O_CLOEXEC)
+        .open(path)
+        .map_err(|_| CatalogIssueKind::ReadFile)?;
+    let file_metadata = file.metadata().map_err(|_| CatalogIssueKind::ReadFile)?;
+    if !file_metadata.is_file() {
+        return Err(CatalogIssueKind::NotRegularFile);
+    }
+    if file_metadata.len() > max_bytes {
+        return Err(CatalogIssueKind::FileTooLarge);
+    }
+    let mut bytes = Vec::new();
+    file.take(max_bytes + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| CatalogIssueKind::ReadFile)?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(CatalogIssueKind::FileTooLarge);
+    }
+    Ok(bytes)
 }
 
 fn desktop_file_id(relative: &Path) -> Option<String> {
@@ -1038,5 +1169,100 @@ mod tests {
             DesktopEnvironment::default(),
         );
         assert_ne!(first.generation(), second.generation());
+    }
+
+    #[test]
+    fn scan_bounds_refuse_oversized_deep_and_non_regular_entries() {
+        use std::{
+            ffi::CString,
+            os::unix::{ffi::OsStrExt, fs::symlink},
+        };
+
+        let tree = TempTree::new();
+        let apps = tree.applications("bounded");
+        write(&apps.join("good.desktop"), APP);
+        write(
+            &apps.join("large.desktop"),
+            &APP.replace("Name=Browser", &format!("Name={}", "x".repeat(200))),
+        );
+        write(&apps.join("nested/ok.desktop"), APP);
+        write(&apps.join("nested/deep/hidden.desktop"), APP);
+
+        let fifo_path = apps.join("pipe.desktop");
+        let fifo = CString::new(fifo_path.as_os_str().as_bytes()).unwrap();
+        let made = unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "mkfifo failed");
+        symlink("/dev/null", apps.join("device.desktop")).unwrap();
+
+        let limits = CatalogScanLimits {
+            max_entry_bytes: 120,
+            max_depth: 1,
+            max_entries_per_root: 100,
+        };
+        let catalog = ApplicationCatalog::discover_with_limits(
+            &ApplicationCatalogRoots::from_application_dirs(vec![apps.clone()]),
+            &LocalePreferences::neutral(),
+            DesktopEnvironment::default(),
+            limits,
+        );
+        let ids: Vec<_> = catalog
+            .entries()
+            .iter()
+            .map(|entry| entry.id.as_str())
+            .collect();
+        assert!(ids.contains(&"good.desktop"), "{ids:?}");
+        assert!(ids.contains(&"nested-ok.desktop"), "{ids:?}");
+        assert!(!ids.iter().any(|id| id.contains("large")));
+        assert!(!ids.iter().any(|id| id.contains("pipe")));
+        assert!(!ids.iter().any(|id| id.contains("device")));
+        assert!(!ids.iter().any(|id| id.contains("hidden")));
+        let kinds: Vec<_> = catalog
+            .issues()
+            .iter()
+            .map(|issue| issue.kind.clone())
+            .collect();
+        assert!(kinds.contains(&CatalogIssueKind::FileTooLarge), "{kinds:?}");
+        assert!(
+            kinds.contains(&CatalogIssueKind::NotRegularFile),
+            "{kinds:?}"
+        );
+        assert!(kinds.contains(&CatalogIssueKind::TooDeep), "{kinds:?}");
+
+        let capped = ApplicationCatalog::discover_with_limits(
+            &ApplicationCatalogRoots::from_application_dirs(vec![apps]),
+            &LocalePreferences::neutral(),
+            DesktopEnvironment::default(),
+            CatalogScanLimits {
+                max_entry_bytes: 1024,
+                max_depth: 8,
+                max_entries_per_root: 2,
+            },
+        );
+        assert!(
+            capped
+                .issues()
+                .iter()
+                .any(|issue| issue.kind == CatalogIssueKind::TooManyEntries)
+        );
+        assert!(capped.entries().len() <= 2);
+    }
+
+    #[test]
+    fn a_symlink_to_a_regular_entry_is_followed_for_flatpak_exports() {
+        use std::os::unix::fs::symlink;
+
+        let tree = TempTree::new();
+        let apps = tree.applications("exports");
+        let target = tree.root.join("real-target.desktop");
+        write(&target, &APP.replace("Name=Browser", "Name=Flatpak App"));
+        symlink(&target, apps.join("org.example.Flatpak.desktop")).unwrap();
+        let catalog = ApplicationCatalog::discover(
+            &ApplicationCatalogRoots::from_application_dirs(vec![apps]),
+            &LocalePreferences::neutral(),
+            DesktopEnvironment::default(),
+        );
+        assert_eq!(catalog.entries().len(), 1);
+        assert_eq!(catalog.entries()[0].name, "Flatpak App");
+        assert!(catalog.issues().is_empty(), "{:?}", catalog.issues());
     }
 }

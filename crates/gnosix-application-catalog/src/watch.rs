@@ -13,8 +13,8 @@
 //! last good snapshot until a new generation is published.
 
 use crate::{
-    ApplicationCatalog, ApplicationCatalogRoots, CatalogGeneration, DesktopEnvironment,
-    LocalePreferences,
+    ApplicationCatalog, ApplicationCatalogRoots, CatalogGeneration, CatalogIssueKind,
+    DesktopEnvironment, LocalePreferences, MAX_SCAN_DEPTH, MAX_SCAN_ENTRIES_PER_ROOT,
 };
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -28,6 +28,8 @@ use std::{
 const DEFAULT_DEBOUNCE: Duration = Duration::from_millis(250);
 const DEFAULT_MAX_COALESCE: Duration = Duration::from_secs(1);
 const DEFAULT_RETRY_MISSING_ROOTS: Duration = Duration::from_secs(2);
+const DEFAULT_PARTIAL_RETRY: Duration = Duration::from_millis(150);
+const DEFAULT_MAX_PARTIAL_RETRIES: u8 = 2;
 
 /// Timing policy for [`CatalogWatcher`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +41,13 @@ pub struct CatalogWatchOptions {
     /// How often missing roots, vanished watches and failed watch additions are
     /// retried.
     pub retry_missing_roots: Duration,
+    /// Delay before re-reading a scan that saw a transient parse/read issue
+    /// (a desktop entry still being written).
+    pub partial_retry: Duration,
+    /// How many times a scan with transient issues is retried before its
+    /// catalog is published as-is. Bounded so a permanently broken entry never
+    /// blocks publication.
+    pub max_partial_retries: u8,
 }
 
 impl Default for CatalogWatchOptions {
@@ -47,8 +56,29 @@ impl Default for CatalogWatchOptions {
             debounce: DEFAULT_DEBOUNCE,
             max_coalesce: DEFAULT_MAX_COALESCE,
             retry_missing_roots: DEFAULT_RETRY_MISSING_ROOTS,
+            partial_retry: DEFAULT_PARTIAL_RETRY,
+            max_partial_retries: DEFAULT_MAX_PARTIAL_RETRIES,
         }
     }
+}
+
+/// Whether a scan saw an issue that can come from a file still being written
+/// or replaced. Permanent refusals (non-regular file, size/depth/entry bounds)
+/// are not retried.
+fn has_transient_issues(catalog: &ApplicationCatalog) -> bool {
+    catalog.issues().iter().any(|issue| {
+        matches!(
+            issue.kind,
+            CatalogIssueKind::ReadDirectory
+                | CatalogIssueKind::ReadFile
+                | CatalogIssueKind::InvalidUtf8
+                | CatalogIssueKind::MissingDesktopEntrySection
+                | CatalogIssueKind::NonApplicationType
+                | CatalogIssueKind::MissingName
+                | CatalogIssueKind::MissingExec
+                | CatalogIssueKind::InvalidExec(_)
+        )
+    })
 }
 
 /// Why a rescan was run.
@@ -109,6 +139,9 @@ pub struct CatalogWatcher {
     pending_since: Option<Instant>,
     pending_deadline: Option<Instant>,
     pending_reason: Option<CatalogRefreshReason>,
+    candidate: Option<CatalogRefresh>,
+    partial_deadline: Option<Instant>,
+    partial_attempts: u8,
     watch_errors: u64,
 }
 
@@ -142,10 +175,16 @@ impl CatalogWatcher {
             pending_since: None,
             pending_deadline: None,
             pending_reason: None,
+            candidate: None,
+            partial_deadline: None,
+            partial_attempts: 0,
             watch_errors: 0,
         };
         watcher.sync_watches();
-        watcher.pending_initial = watcher.refresh_now(CatalogRefreshReason::Rearm);
+        watcher.pending_initial = watcher.scan_now(CatalogRefreshReason::Rearm);
+        if let Some(initial) = &watcher.pending_initial {
+            watcher.last_generation = Some(initial.catalog.generation().clone());
+        }
         Ok(watcher)
     }
 
@@ -167,6 +206,20 @@ impl CatalogWatcher {
             }
             let now = Instant::now();
             if self
+                .partial_deadline
+                .is_some_and(|deadline| now >= deadline)
+            {
+                self.partial_deadline = None;
+                let reason = self
+                    .candidate
+                    .as_ref()
+                    .map_or(CatalogRefreshReason::Event, |refresh| refresh.reason);
+                if let Some(refresh) = self.handle_scan(reason, now) {
+                    return Ok(Some(refresh));
+                }
+                continue;
+            }
+            if self
                 .pending_deadline
                 .is_some_and(|deadline| now >= deadline)
             {
@@ -176,7 +229,7 @@ impl CatalogWatcher {
                     .unwrap_or(CatalogRefreshReason::Event);
                 self.pending_since = None;
                 self.pending_deadline = None;
-                if let Some(refresh) = self.refresh_now(reason) {
+                if let Some(refresh) = self.handle_scan(reason, now) {
                     return Ok(Some(refresh));
                 }
                 continue;
@@ -188,7 +241,12 @@ impl CatalogWatcher {
             }
 
             let mut timeout_ms = -1_i32;
-            if let Some(deadline) = self.pending_deadline {
+            let earliest = match (self.pending_deadline, self.partial_deadline) {
+                (Some(left), Some(right)) => Some(left.min(right)),
+                (Some(deadline), None) | (None, Some(deadline)) => Some(deadline),
+                (None, None) => None,
+            };
+            if let Some(deadline) = earliest {
                 timeout_ms = deadline.saturating_duration_since(now).as_millis() as i32;
             } else if self.needs_rearm() {
                 timeout_ms = self.options.retry_missing_roots.as_millis() as i32;
@@ -320,12 +378,11 @@ impl CatalogWatcher {
         self.pending_reason = Some(CatalogRefreshReason::Rearm);
     }
 
-    fn refresh_now(&mut self, reason: CatalogRefreshReason) -> Option<CatalogRefresh> {
+    fn scan_now(&mut self, reason: CatalogRefreshReason) -> Option<CatalogRefresh> {
         let catalog = ApplicationCatalog::discover(&self.roots, &self.locale, self.desktop.clone());
         let scan_errors = catalog.issues().len();
         self.sync_watches();
         let changed = self.last_generation.as_ref() != Some(catalog.generation());
-        self.last_generation = Some(catalog.generation().clone());
         if changed {
             Some(CatalogRefresh {
                 catalog,
@@ -336,6 +393,32 @@ impl CatalogWatcher {
         } else {
             None
         }
+    }
+
+    fn handle_scan(
+        &mut self,
+        reason: CatalogRefreshReason,
+        now: Instant,
+    ) -> Option<CatalogRefresh> {
+        let Some(refresh) = self.scan_now(reason) else {
+            self.candidate = None;
+            self.partial_deadline = None;
+            self.partial_attempts = 0;
+            return None;
+        };
+        if self.partial_attempts < self.options.max_partial_retries
+            && has_transient_issues(&refresh.catalog)
+        {
+            self.candidate = Some(refresh);
+            self.partial_attempts = self.partial_attempts.saturating_add(1);
+            self.partial_deadline = Some(now + self.options.partial_retry);
+            return None;
+        }
+        self.candidate = None;
+        self.partial_deadline = None;
+        self.partial_attempts = 0;
+        self.last_generation = Some(refresh.catalog.generation().clone());
+        Some(refresh)
     }
 
     fn needs_rearm(&self) -> bool {
@@ -403,30 +486,36 @@ impl CatalogWatcher {
 
     fn desired_directories(&self) -> BTreeSet<PathBuf> {
         let mut directories = BTreeSet::new();
-        let mut queue: VecDeque<PathBuf> = self.roots.application_dirs().iter().cloned().collect();
-        while let Some(directory) = queue.pop_front() {
-            if !directories.insert(directory.clone()) {
-                continue;
-            }
-            let metadata = match std::fs::metadata(&directory) {
-                Ok(metadata) if metadata.is_dir() => metadata,
-                _ => {
+        for root in self.roots.application_dirs() {
+            let mut queue: VecDeque<(PathBuf, usize)> = VecDeque::from([(root.clone(), 0)]);
+            let mut scanned = 0_usize;
+            while let Some((directory, depth)) = queue.pop_front() {
+                if depth > MAX_SCAN_DEPTH || scanned >= MAX_SCAN_ENTRIES_PER_ROOT {
+                    continue;
+                }
+                if !directories.insert(directory.clone()) {
+                    continue;
+                }
+                if !std::fs::metadata(&directory).is_ok_and(|metadata| metadata.is_dir()) {
                     directories.remove(&directory);
                     continue;
                 }
-            };
-            let _ = metadata;
-            let Ok(entries) = std::fs::read_dir(&directory) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let Ok(file_type) = entry.file_type() else {
+                let Ok(entries) = std::fs::read_dir(&directory) else {
                     continue;
                 };
-                // Match discovery: real subdirectories only, never following
-                // symlinked directories into a cycle.
-                if file_type.is_dir() {
-                    queue.push_back(entry.path());
+                for entry in entries.flatten() {
+                    if scanned >= MAX_SCAN_ENTRIES_PER_ROOT {
+                        break;
+                    }
+                    scanned += 1;
+                    let Ok(file_type) = entry.file_type() else {
+                        continue;
+                    };
+                    // Match discovery: real subdirectories only, never following
+                    // symlinked directories into a cycle.
+                    if file_type.is_dir() {
+                        queue.push_back((entry.path(), depth + 1));
+                    }
                 }
             }
         }
@@ -478,6 +567,8 @@ mod tests {
             debounce: Duration::from_millis(60),
             max_coalesce: Duration::from_millis(400),
             retry_missing_roots: Duration::from_millis(60),
+            partial_retry: Duration::from_millis(40),
+            max_partial_retries: 2,
         }
     }
 
@@ -554,6 +645,8 @@ mod tests {
                 debounce: Duration::from_millis(160),
                 max_coalesce: Duration::from_millis(500),
                 retry_missing_roots: Duration::from_millis(100),
+                partial_retry: Duration::from_millis(60),
+                max_partial_retries: 2,
             },
             Some(baseline.generation().clone()),
         )
@@ -638,5 +731,119 @@ mod tests {
                 .iter()
                 .any(|issue| issue.kind == CatalogIssueKind::MissingDesktopEntrySection)
         );
+    }
+
+    #[test]
+    fn a_partial_write_is_retried_without_publishing_the_truncated_entry() {
+        let tree = TempTree::new();
+        let root = tree.applications();
+        let baseline = discover(&root);
+        let options = CatalogWatchOptions {
+            debounce: Duration::from_millis(80),
+            max_coalesce: Duration::from_millis(400),
+            retry_missing_roots: Duration::from_millis(100),
+            partial_retry: Duration::from_millis(300),
+            max_partial_retries: 2,
+        };
+        let mut watcher = CatalogWatcher::start(
+            ApplicationCatalogRoots::from_application_dirs(vec![root.clone()]),
+            LocalePreferences::neutral(),
+            DesktopEnvironment::default(),
+            options,
+            Some(baseline.generation().clone()),
+        )
+        .unwrap();
+        let path = root.join("late.desktop");
+        fs::write(&path, "[Desktop Entry]\nType=Application\nName=Part").unwrap();
+        let writer_path = path.clone();
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            fs::write(&writer_path, app("Complete")).unwrap();
+        });
+        let refresh = watcher
+            .wait_timeout(Duration::from_secs(3))
+            .unwrap()
+            .expect("final refresh after the write completes");
+        writer.join().unwrap();
+        assert_eq!(refresh.catalog.entries().len(), 1);
+        assert_eq!(refresh.catalog.entries()[0].name, "Complete");
+        assert_eq!(refresh.scan_errors, 0);
+    }
+
+    fn wait_for_entries(watcher: &mut CatalogWatcher, wanted: usize) -> ApplicationCatalog {
+        let deadline = Instant::now() + Duration::from_secs(8);
+        let mut last = None;
+        while Instant::now() < deadline {
+            if let Some(refresh) = watcher.wait_timeout(Duration::from_millis(500)).unwrap() {
+                last = Some(refresh.catalog);
+                if last
+                    .as_ref()
+                    .is_some_and(|catalog| catalog.entries().len() == wanted)
+                {
+                    return last.unwrap();
+                }
+            }
+        }
+        panic!(
+            "expected {wanted} entries, last had {:?}",
+            last.map(|catalog| catalog.entries().len())
+        );
+    }
+
+    #[test]
+    fn a_burst_of_hundreds_of_files_settles_to_the_complete_catalog() {
+        let tree = TempTree::new();
+        let root = tree.applications();
+        let baseline = discover(&root);
+        let options = CatalogWatchOptions {
+            debounce: Duration::from_millis(100),
+            max_coalesce: Duration::from_millis(600),
+            retry_missing_roots: Duration::from_millis(100),
+            partial_retry: Duration::from_millis(60),
+            max_partial_retries: 2,
+        };
+        let mut watcher = CatalogWatcher::start(
+            ApplicationCatalogRoots::from_application_dirs(vec![root.clone()]),
+            LocalePreferences::neutral(),
+            DesktopEnvironment::default(),
+            options,
+            Some(baseline.generation().clone()),
+        )
+        .unwrap();
+        for i in 0..300 {
+            fs::write(
+                root.join(format!("burst-{i:03}.desktop")),
+                app(&format!("Burst {i}")),
+            )
+            .unwrap();
+        }
+        let all = wait_for_entries(&mut watcher, 300);
+        assert_eq!(all.entries().len(), 300);
+        for i in 0..250 {
+            fs::remove_file(root.join(format!("burst-{i:03}.desktop"))).unwrap();
+        }
+        let remaining = wait_for_entries(&mut watcher, 50);
+        assert_eq!(remaining.entries().len(), 50);
+    }
+
+    #[test]
+    fn an_overflow_event_requests_an_immediate_complete_resync() {
+        let tree = TempTree::new();
+        let root = tree.applications();
+        let baseline = discover(&root);
+        let mut watcher = CatalogWatcher::start(
+            ApplicationCatalogRoots::from_application_dirs(vec![root]),
+            LocalePreferences::neutral(),
+            DesktopEnvironment::default(),
+            options(),
+            Some(baseline.generation().clone()),
+        )
+        .unwrap();
+        let mut event = [0_u8; 16];
+        event[4..8].copy_from_slice(&libc::IN_Q_OVERFLOW.to_ne_bytes());
+        let now = Instant::now();
+        watcher.consume_events(&event, now);
+        assert_eq!(watcher.pending_reason, Some(CatalogRefreshReason::Overflow));
+        assert_eq!(watcher.pending_deadline, Some(now));
     }
 }
