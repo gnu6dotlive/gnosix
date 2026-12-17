@@ -41,7 +41,9 @@ Rust and GPUI, in daily use by its author. Experimental; see
 ### Settings
 - One Settings surface: Bar, Deck, surfaces with their material and how
   they answer the pointer, displays with keep-or-revert, default
-  applications, notifications, language, wallpaper.
+  applications, notifications, language, wallpaper. No catch-all page of
+  implementation values; a ratchet keeps the pages by subject (19) and
+  the surface's controls (89).
 - English and French throughout.
 
 ### Under the hood
