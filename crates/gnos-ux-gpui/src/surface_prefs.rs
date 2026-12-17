@@ -833,9 +833,44 @@ pub fn path() -> Option<std::path::PathBuf> {
 fn read() -> SurfacePrefs {
     path()
         .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|t| serde_json::from_str::<SurfacePrefs>(&t).ok())
-        .filter(SurfacePrefs::is_valid)
+        .map(|t| parse_surfaces(&t))
         .unwrap_or_default()
+}
+
+/// What an older or edited `surfaces.json` still says, field by field: an
+/// unknown entry, a wrong type or a value out of bounds loses only its own
+/// field (or its section for a nested one), never every other setting. A
+/// valid value takes the place of the default it replaces.
+fn parse_surfaces(text: &str) -> SurfacePrefs {
+    let Ok(serde_json::Value::Object(incoming)) = serde_json::from_str(text) else {
+        return SurfacePrefs::default();
+    };
+    let serde_json::Value::Object(mut kept) =
+        serde_json::to_value(SurfacePrefs::default()).unwrap_or_default()
+    else {
+        return SurfacePrefs::default();
+    };
+    for (key, value) in incoming {
+        // SET-03's former map is let go; its values went elsewhere.
+        if key == "advanced" {
+            continue;
+        }
+        let mut one = serde_json::Map::new();
+        one.insert(key.clone(), value);
+        let Ok(parsed) = serde_json::from_value::<SurfacePrefs>(serde_json::Value::Object(one))
+        else {
+            continue;
+        };
+        if !parsed.is_valid() {
+            continue;
+        }
+        if let Ok(serde_json::Value::Object(parsed_map)) = serde_json::to_value(&parsed)
+            && let Some(valid) = parsed_map.get(&key)
+        {
+            kept.insert(key, valid.clone());
+        }
+    }
+    serde_json::from_value(serde_json::Value::Object(kept)).unwrap_or_default()
 }
 
 struct Cache {
@@ -1076,6 +1111,40 @@ mod tests {
         assert_eq!(p.osd_dwell_ms, 2500, "the operator's other values kept");
         let written = serde_json::to_string(&p).unwrap();
         assert!(!written.contains("advanced"), "dropped on the next save");
+    }
+
+    #[test]
+    fn a_bad_entry_loses_only_its_own_field() {
+        let p = parse_surfaces(
+            r#"{
+                "osd_dwell_ms": 2500,
+                "session_hold_ms": 9000,
+                "dashboard_width": 600,
+                "unknown": 1,
+                "osd_shown": "yes",
+                "material": {"shell_opacity_pct": 5, "shell_field": false},
+                "behaviour": {"lift_press_ms": 50, "aim_slack_px": 20},
+                "dictation_bubble": 2
+            }"#,
+        );
+        assert_eq!(p.osd_dwell_ms, 2500, "a valid value is kept");
+        assert_eq!(p.dashboard_width, 600);
+        assert_eq!(p.dictation_bubble, 2);
+        assert_eq!(
+            p.session_hold_ms, 1000,
+            "out of bounds falls to its default"
+        );
+        assert!(p.osd_shown, "a wrong type falls to its default");
+        assert_eq!(
+            p.material,
+            MaterialPrefs::DEFAULT,
+            "an invalid section falls to its default"
+        );
+        assert_eq!(p.behaviour, BehaviourPrefs::DEFAULT);
+        assert!(p.is_valid());
+        // The next save writes the defaults back for the losable fields.
+        let written = serde_json::to_string(&p).unwrap();
+        assert!(!written.contains("unknown") && !written.contains("advanced"));
     }
 
     #[test]

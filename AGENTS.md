@@ -53,4 +53,7 @@ as model) rather than opening a screen by default. A value
 that is not the user's to choose is a default, a design token or a
 resource guard in the code, not a setting. Settings are pages by subject
 with few controls that matter first, and no catch-all page of
-implementation values (gnosix.ds SUR-012; skwir ADR-072).
+implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
+the inventory's ratchet (19 pages, 89 controls on the default facts); a
+new control takes another's place, or an ADR raises the ratchet and says
+why (gnosix.ds SUR-012; skwir ADR-072).

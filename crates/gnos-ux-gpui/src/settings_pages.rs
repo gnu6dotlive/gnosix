@@ -2775,6 +2775,34 @@ mod tests {
         }
     }
 
+    /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
+    /// page is named by subject, and the whole Settings surface offers 89
+    /// choice and stepper controls on the default facts. Adding one takes
+    /// another's place, or an ADR raises the ratchet and says why.
+    #[test]
+    fn settings_controls_hold_their_ratchet() {
+        let (p, n, b, a) = empty();
+        let f = facts(&p, &n, &b, &a);
+        let mut controls = 0;
+        for (page, _) in PAGES {
+            controls += page_lines(page, &f)
+                .iter()
+                .filter(|line| {
+                    matches!(
+                        line,
+                        SettingsLine::Choice { .. } | SettingsLine::Stepper { .. }
+                    )
+                })
+                .count();
+        }
+        assert!(
+            controls <= SETTINGS_CONTROLS_RATCHET,
+            "{controls} controls, ratchet {SETTINGS_CONTROLS_RATCHET}: a new control takes another's place, or an ADR raises the ratchet"
+        );
+    }
+
+    const SETTINGS_CONTROLS_RATCHET: usize = 89;
+
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {
         let (p, n, b, a) = empty();
