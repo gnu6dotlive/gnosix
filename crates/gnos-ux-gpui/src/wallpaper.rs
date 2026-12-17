@@ -158,22 +158,14 @@ impl Pictures {
     }
 }
 
-/// The pictures in `folder`, read in one bounded pass (at most the folder
-/// cap, a setting): Settings reads it on the UI thread, and a folder of
-/// fifty thousand files must not stall the scene.
-pub fn pictures(folder: &Path) -> Pictures {
-    pictures_capped(folder, folder_cap())
-}
+/// The most pictures read from a wallpaper folder: a resource guard, not a
+/// preference. Settings reads it on the UI thread, and a folder of fifty
+/// thousand files must not stall the scene.
+const FOLDER_CAP: usize = 4096;
 
-fn folder_cap() -> usize {
-    #[cfg(feature = "component-lab")]
-    {
-        crate::surface_prefs::advanced("wallpaper_folder_cap") as usize
-    }
-    #[cfg(not(feature = "component-lab"))]
-    {
-        4096
-    }
+/// The pictures in `folder`, read in one bounded pass.
+pub fn pictures(folder: &Path) -> Pictures {
+    pictures_capped(folder, FOLDER_CAP)
 }
 
 /// At most `cap` pictures of `folder`, by name; the entry type comes with

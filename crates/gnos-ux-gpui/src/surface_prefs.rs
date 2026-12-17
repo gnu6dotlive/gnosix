@@ -236,6 +236,18 @@ pub const AIM_WINDOW_PRESETS: [u32; 8] = [40, 60, 80, 100, 140, 200, 300, 400];
 pub const LAUNCH_FEEDBACK_PRESETS: [u32; 7] = [0, 5, 10, 15, 20, 30, 60];
 /// WS-04: how often a window's live thumbnail may be taken again, ms.
 pub const THUMBNAIL_REFRESH_PRESETS: [u32; 6] = [250, 500, 1000, 2000, 5000, 10_000];
+/// SET-03: how long a press rests on a Bar module before it lifts, ms.
+pub const LIFT_PRESS_PRESETS: [u32; 7] = [100, 200, 350, 500, 750, 1000, 1500];
+/// SET-03: how far past the Bar a carried module goes before it hides, px.
+pub const HIDE_REACH_PRESETS: [u32; 8] = [0, 16, 32, 48, 64, 96, 128, 240];
+/// DECK-01D: how long the pointer rests on a Deck card before its sheet opens, ms.
+pub const SHEET_DWELL_PRESETS: [u32; 8] = [0, 150, 250, 350, 450, 600, 800, 1000];
+/// BAR-04B: the edge that brings a hidden Deck back, px.
+pub const DECK_REVEAL_STRIP_PRESETS: [u32; 10] = [2, 4, 6, 8, 10, 12, 16, 24, 32, 48];
+/// BAR-04B: the delay before a hidden Deck comes back, ms.
+pub const DECK_REVEAL_DELAY_PRESETS: [u32; 9] = [0, 100, 150, 200, 300, 500, 800, 1000, 1500];
+/// BAR-04B: the delay before the Deck hides again, ms.
+pub const DECK_HIDE_DELAY_PRESETS: [u32; 8] = [0, 300, 600, 900, 1200, 1800, 2400, 3000];
 
 /// WS-04: live window thumbnails in the workspaces panel.
 ///
@@ -353,6 +365,19 @@ pub struct BehaviourPrefs {
     /// CURSOR-01B: how long, at most, the pointer says an application is
     /// starting (0: never), s.
     pub launch_feedback_s: u32,
+    /// SET-03: how long a press rests on a Bar module before it lifts, ms.
+    pub lift_press_ms: u32,
+    /// SET-03: how far past the Bar a carried module may go before it
+    /// hides, px.
+    pub hide_reach_px: u32,
+    /// DECK-01D: how long the pointer rests on a Deck card before its
+    /// sheet opens, ms.
+    pub sheet_dwell_ms: u32,
+    /// BAR-04B: the edge that brings a hidden Deck back, px, and each
+    /// direction's delay, ms.
+    pub deck_reveal_strip_px: u32,
+    pub deck_reveal_delay_ms: u32,
+    pub deck_hide_delay_ms: u32,
 }
 
 impl Default for BehaviourPrefs {
@@ -375,6 +400,12 @@ impl BehaviourPrefs {
         aim_min_speed: 150,
         aim_window_ms: 100,
         launch_feedback_s: 15,
+        lift_press_ms: 350,
+        hide_reach_px: 48,
+        sheet_dwell_ms: 450,
+        deck_reveal_strip_px: 10,
+        deck_reveal_delay_ms: 150,
+        deck_hide_delay_ms: 600,
     };
 
     fn is_valid(&self) -> bool {
@@ -385,6 +416,22 @@ impl BehaviourPrefs {
             && (10..=5000).contains(&self.aim_min_speed)
             && (20..=1000).contains(&self.aim_window_ms)
             && self.launch_feedback_s <= 120
+            && (100..=1500).contains(&self.lift_press_ms)
+            && self.hide_reach_px <= 240
+            && self.sheet_dwell_ms <= 2000
+            && (2..=48).contains(&self.deck_reveal_strip_px)
+            && self.deck_reveal_delay_ms <= 1500
+            && self.deck_hide_delay_ms <= 3000
+    }
+
+    /// How long a press rests on a Bar module before it lifts.
+    pub fn lift_press(&self) -> Duration {
+        Duration::from_millis(self.lift_press_ms.into())
+    }
+
+    /// How long the pointer rests on a Deck card before its sheet opens.
+    pub fn sheet_dwell(&self) -> Duration {
+        Duration::from_millis(self.sheet_dwell_ms.into())
     }
 
     /// The timing of one of the modules the page lists (0 workspaces, 1
@@ -543,6 +590,9 @@ pub struct MaterialPrefs {
     pub blur_mask: BlurMask,
     /// A surface's own opacity, by slug (absent: the shell's).
     pub surface_opacity_pct: BTreeMap<String, u32>,
+    /// SHELL-FIELD-01: the frame, the Bar and the revealed surfaces are
+    /// painted as one shape.
+    pub shell_field: bool,
 }
 
 /// SHELL-FIELD-01: how the blur behind the shell is bounded.
@@ -591,6 +641,7 @@ impl MaterialPrefs {
         blur: true,
         blur_mask: BlurMask::Pixels,
         surface_opacity_pct: BTreeMap::new(),
+        shell_field: true,
     };
 
     pub fn is_valid(&self) -> bool {
@@ -661,6 +712,11 @@ pub struct SurfacePrefs {
     pub clock_seconds: bool,
     /// The desktop visualiser module's size, in percent.
     pub visualiser_scale_pct: u32,
+    /// DICTATION-UX-02: the dictation bubble's form (0 companion, 1 on the
+    /// microphone card, 2 screen corner) and the companion's distance from
+    /// the pointer, px.
+    pub dictation_bubble: u32,
+    pub dictation_companion_gap_px: u32,
     /// WS-02: what brings the workspaces panel out, and how many windows
     /// each workspace lists there.
     pub workspaces_open: PanelOpening,
@@ -675,9 +731,12 @@ pub struct SurfacePrefs {
     pub behaviour: BehaviourPrefs,
     /// WS-04: live window thumbnails in the workspaces panel.
     pub thumbnails: ThumbnailPrefs,
-    /// SET-03: advanced values the operator moved off their default, by
-    /// `TUNABLES` slug.
-    pub advanced: BTreeMap<String, u32>,
+    /// SET-03's former `advanced` map: accepted on read so an older
+    /// `surfaces.json` still loads, and dropped on the next save. Each of
+    /// its values went where its decision belongs: a design default, the
+    /// Behaviour page, the Dictation page, or the shell's material.
+    #[serde(default, skip_serializing, rename = "advanced")]
+    pub former_advanced: BTreeMap<String, u32>,
 }
 
 impl Default for SurfacePrefs {
@@ -704,6 +763,8 @@ impl SurfacePrefs {
         clock_date: true,
         clock_seconds: false,
         visualiser_scale_pct: 100,
+        dictation_bubble: 0,
+        dictation_companion_gap_px: 20,
         workspaces_open: PanelOpening::Hover,
         workspaces_windows: 6,
         workspaces_view: WorkspacesView::Map,
@@ -711,7 +772,7 @@ impl SurfacePrefs {
         surfaces_meeting: SurfacesMeeting::OneAtATime,
         behaviour: BehaviourPrefs::DEFAULT,
         thumbnails: ThumbnailPrefs::DEFAULT,
-        advanced: BTreeMap::new(),
+        former_advanced: BTreeMap::new(),
     };
 
     pub fn is_valid(&self) -> bool {
@@ -733,47 +794,8 @@ impl SurfacePrefs {
             && (40..=400).contains(&self.workspaces_tile_px)
             && self.behaviour.is_valid()
             && self.thumbnails.is_valid()
-            && self
-                .advanced
-                .iter()
-                .all(|(slug, v)| tunable(slug).is_some_and(|t| (t.min..=t.max).contains(v)))
-    }
-
-    /// SET-03: an advanced value, the operator's or its default.
-    pub fn advanced(&self, slug: &str) -> u32 {
-        self.advanced
-            .get(slug)
-            .copied()
-            .or_else(|| tunable(slug).map(|t| t.default))
-            .unwrap_or_default()
-    }
-
-    /// SET-03: step an advanced value; back on its default it is forgotten.
-    pub fn step_advanced(&mut self, slug: &str, dir: i8) {
-        let Some(t) = tunable(slug) else {
-            return;
-        };
-        let now = self.advanced(slug);
-        let next = if t.unit == Unit::Toggle {
-            u32::from(now == 0)
-        } else if let Unit::Choice(options) = t.unit {
-            // A choice cycles through its options.
-            let n = options.len() as u32;
-            if dir < 0 {
-                (now + n - 1) % n
-            } else {
-                (now + 1) % n
-            }
-        } else if dir < 0 {
-            now.saturating_sub(t.step).max(t.min)
-        } else {
-            (now + t.step).min(t.max)
-        };
-        if next == t.default {
-            self.advanced.remove(slug);
-        } else {
-            self.advanced.insert(slug.to_owned(), next);
-        }
+            && self.dictation_bubble <= 2
+            && (8..=48).contains(&self.dictation_companion_gap_px)
     }
 
     pub fn osd_dwell(&self) -> Duration {
@@ -787,189 +809,6 @@ impl SurfacePrefs {
     pub fn tile_shown(&self, slug: &str) -> bool {
         !self.hidden_tiles.contains(slug)
     }
-}
-
-/// SET-03: how an advanced value reads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unit {
-    Ms,
-    Px,
-    Pct,
-    /// 0 off, 1 on.
-    Toggle,
-    /// A plain number of things.
-    Count,
-    /// The value is an index into these labels (each one translated).
-    Choice(&'static [&'static str]),
-}
-
-/// SET-03: a value the operator's review asked to be an advanced setting,
-/// with its default (what the shell hard-coded), bounds and step.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Tunable {
-    pub slug: &'static str,
-    pub label: &'static str,
-    pub unit: Unit,
-    pub default: u32,
-    pub min: u32,
-    pub max: u32,
-    pub step: u32,
-}
-
-const fn tune(
-    slug: &'static str,
-    label: &'static str,
-    unit: Unit,
-    default: u32,
-    min: u32,
-    max: u32,
-    step: u32,
-) -> Tunable {
-    Tunable {
-        slug,
-        label,
-        unit,
-        default,
-        min,
-        max,
-        step,
-    }
-}
-
-/// SET-03: the advanced values, in the order Settings › Advanced lists them.
-#[rustfmt::skip]
-pub const TUNABLES: &[Tunable] = &[
-    tune(
-        "lift_press_ms",
-        "Hold to lift a Bar module", // i18n
-        Unit::Ms, 350, 100, 1500, 50
-    ),
-    tune(
-        "hide_reach_px",
-        "Reach before a carried module hides", // i18n
-        Unit::Px, 48, 0, 240, 8
-    ),
-    tune(
-        "reflow_ms",
-        "Bar reflow", // i18n
-        Unit::Ms, 300, 0, 1500, 50
-    ),
-    // FRAME-01: windows keep clear of the frame on every edge.
-    tune(
-        "frame_reserve",
-        "Windows keep clear of the frame", // i18n
-        Unit::Toggle, 1, 0, 1, 1
-    ),
-    tune(
-        "frame_reserve_extra_px",
-        "Extra space between windows and the frame", // i18n
-        Unit::Px, 0, 0, 48, 2
-    ),
-    tune(
-        "retract_split_pct",
-        "Share of a travel surfaces spend retracting", // i18n
-        Unit::Pct, 40, 10, 50, 5
-    ),
-    tune(
-        "sheet_dwell_ms",
-        "Hover before the Deck's sheet opens", // i18n
-        Unit::Ms, 450, 0, 2000, 50
-    ),
-    tune(
-        "sheet_row_px",
-        "Deck sheet row height", // i18n
-        Unit::Px, 30, 24, 48, 2
-    ),
-    tune(
-        "hanging_name_near",
-        "Hanging sheet: name on the Deck's side", // i18n
-        Unit::Toggle, 0, 0, 1, 1
-    ),
-    tune(
-        "one_row_heading",
-        "Heading over a one-row category", // i18n
-        Unit::Toggle, 1, 0, 1, 1
-    ),
-    tune(
-        "toast_deck_gap_px",
-        "Gap between toasts and the Deck", // i18n
-        Unit::Px, 8, 0, 64, 4
-    ),
-    // BAR-04B: a Deck that hides (Settings › Deck) comes back from a strip
-    // along its edge, each way after its own delay.
-    tune(
-        "deck_reveal_strip_px",
-        "Edge that brings the hidden Deck back", // i18n
-        Unit::Px, 10, 2, 48, 2
-    ),
-    tune(
-        "deck_reveal_delay_ms",
-        "Delay before the hidden Deck comes back", // i18n
-        Unit::Ms, 150, 0, 1500, 50
-    ),
-    tune(
-        "deck_hide_delay_ms",
-        "Delay before the Deck hides again", // i18n
-        Unit::Ms, 600, 0, 3000, 100
-    ),
-    tune(
-        "icon_weight_pct",
-        "Icon stroke weight", // i18n
-        Unit::Pct, 100, 50, 200, 10
-    ),
-    tune(
-        "session_logo",
-        "Gnosix logo on the Session button", // i18n
-        Unit::Toggle, 1, 0, 1, 1
-    ),
-    tune(
-        "icon_draw_on",
-        "Icons draw on as their surface opens", // i18n
-        Unit::Toggle, 1, 0, 1, 1
-    ),
-    // DICTATION-UX-02: the dictation bubble (operator choices 2026-11-24).
-    tune(
-        "dictation_bubble",
-        "Dictation bubble", // i18n
-        Unit::Choice(crate::dictation_bubble::BubbleForm::CHOICES), 0, 0, 2, 1
-    ),
-    tune(
-        "dictation_companion_gap_px",
-        "Companion's distance from the pointer", // i18n
-        Unit::Px, 20, 8, 48, 4
-    ),
-    tune(
-        "shell_field",
-        "The shell as one shape", // i18n
-        Unit::Toggle, 1, 0, 1, 1
-    ),
-    tune(
-        "joint_fillet_px",
-        "Fillet where a surface meets the Bar", // i18n
-        Unit::Px, 30, 0, 80, 2
-    ),
-    tune(
-        "wallpaper_folder_cap",
-        "Most pictures read from the wallpaper folder", // i18n
-        Unit::Count, 4096, 256, 65536, 256
-    ),
-];
-
-/// DICTATION-UX-02: the settings of Settings › Dictation, in order.
-pub const DICTATION_TUNABLES: &[&str] = &["dictation_bubble", "dictation_companion_gap_px"];
-
-pub fn tunable(slug: &str) -> Option<&'static Tunable> {
-    TUNABLES.iter().find(|t| t.slug == slug)
-}
-
-/// SET-03: an advanced value now.
-pub fn advanced(slug: &str) -> u32 {
-    current().advanced(slug)
-}
-
-/// SET-03: an advanced duration now.
-pub fn advanced_ms(slug: &str) -> Duration {
-    Duration::from_millis(advanced(slug).into())
 }
 
 /// The preset one step from `current` (the nearest when off a preset).
@@ -995,13 +834,6 @@ fn read() -> SurfacePrefs {
     path()
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|t| serde_json::from_str::<SurfacePrefs>(&t).ok())
-        .map(|mut p| {
-            // An advanced value a later shell moved elsewhere (BEHAVIOUR-01:
-            // the aim and the tray's timings) is let go, not a reason to
-            // throw every setting away.
-            p.advanced.retain(|slug, _| tunable(slug).is_some());
-            p
-        })
         .filter(SurfacePrefs::is_valid)
         .unwrap_or_default()
 }
@@ -1145,50 +977,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn advanced_values_step_within_bounds_and_forget_their_default() {
-        let mut p = SurfacePrefs::default();
-        for t in TUNABLES {
-            assert!((t.min..=t.max).contains(&t.default), "{}", t.slug);
-            assert_eq!(p.advanced(t.slug), t.default);
-            if let Unit::Choice(options) = t.unit {
-                assert_eq!(
-                    (t.min, t.max, t.step),
-                    (0, options.len() as u32 - 1, 1),
-                    "{}",
-                    t.slug
-                );
-            }
-        }
-        for slug in DICTATION_TUNABLES {
-            assert!(tunable(slug).is_some(), "{slug}");
-        }
-        // A choice cycles both ways through its options.
-        p.step_advanced("dictation_bubble", -1);
-        assert_eq!(p.advanced("dictation_bubble"), 2);
-        p.step_advanced("dictation_bubble", 1);
-        assert!(!p.advanced.contains_key("dictation_bubble"));
-        p.step_advanced("lift_press_ms", 1);
-        assert_eq!(p.advanced("lift_press_ms"), 400);
-        assert!(p.is_valid());
-        p.step_advanced("lift_press_ms", -1);
-        assert!(p.advanced.is_empty(), "back on its default, forgotten");
-        for _ in 0..100 {
-            p.step_advanced("reflow_ms", -1);
-        }
-        assert_eq!(p.advanced("reflow_ms"), 0, "down to its bound");
-        p.step_advanced("one_row_heading", 1);
-        assert_eq!(p.advanced("one_row_heading"), 0, "a toggle flips");
-        p.step_advanced("no_such_value", 1);
-        assert!(!p.advanced.contains_key("no_such_value"));
-        let mut bad = SurfacePrefs::default();
-        bad.advanced.insert("sheet_row_px".into(), 99);
-        assert!(!bad.is_valid(), "out of bounds is refused");
-        bad.advanced.clear();
-        bad.advanced.insert("unknown".into(), 1);
-        assert!(!bad.is_valid(), "an unknown value is refused");
-    }
-
-    #[test]
     fn the_defaults_are_the_former_hard_coded_values_and_valid() {
         let p = SurfacePrefs::default();
         assert!(p.is_valid());
@@ -1225,20 +1013,69 @@ mod tests {
             (b.aim_slack_px, b.aim_min_speed, b.aim_window_ms),
             (12, 150, 100)
         );
+        assert_eq!(
+            (b.lift_press_ms, b.hide_reach_px, b.sheet_dwell_ms),
+            (350, 48, 450)
+        );
+        assert_eq!(
+            (
+                b.deck_reveal_strip_px,
+                b.deck_reveal_delay_ms,
+                b.deck_hide_delay_ms
+            ),
+            (10, 150, 600)
+        );
+        assert_eq!(b.lift_press(), Duration::from_millis(350));
+        assert_eq!(b.sheet_dwell(), Duration::from_millis(450));
+        let mut b = b;
+        b.lift_press_ms = 99;
+        assert!(!b.is_valid());
+        b.lift_press_ms = 350;
+        b.hide_reach_px = 241;
+        assert!(!b.is_valid());
+        b.hide_reach_px = 48;
+        b.sheet_dwell_ms = 2001;
+        assert!(!b.is_valid());
+        b.sheet_dwell_ms = 450;
+        b.deck_reveal_strip_px = 1;
+        assert!(!b.is_valid());
+        let stepped = step_preset(&LIFT_PRESS_PRESETS, 350, 1);
+        assert_eq!(stepped, 500);
+        assert_eq!(step_preset(&HIDE_REACH_PRESETS, 48, -1), 32);
+        assert_eq!(step_preset(&SHEET_DWELL_PRESETS, 450, 1), 600);
+        assert_eq!(step_preset(&DECK_REVEAL_STRIP_PRESETS, 10, 1), 12);
+        assert_eq!(step_preset(&DECK_REVEAL_DELAY_PRESETS, 150, 1), 200);
+        assert_eq!(step_preset(&DECK_HIDE_DELAY_PRESETS, 600, 1), 900);
     }
 
     #[test]
-    fn an_advanced_value_moved_elsewhere_does_not_throw_the_settings_away() {
-        // A file from before BEHAVIOUR-01, with the aim in "advanced".
-        let mut p: SurfacePrefs = serde_json::from_str(
-            r#"{"osd_dwell_ms": 2500, "advanced": {"aim_slack_px": 20, "sheet_dwell_ms": 300}}"#,
+    fn the_dictation_preferences_keep_their_bounds() {
+        let p = SurfacePrefs::default();
+        assert_eq!((p.dictation_bubble, p.dictation_companion_gap_px), (0, 20));
+        let bad = SurfacePrefs {
+            dictation_bubble: 3,
+            ..SurfacePrefs::default()
+        };
+        assert!(!bad.is_valid());
+        let bad = SurfacePrefs {
+            dictation_companion_gap_px: 4,
+            ..SurfacePrefs::default()
+        };
+        assert!(!bad.is_valid());
+    }
+
+    #[test]
+    fn a_surfaces_file_with_the_former_advanced_map_still_loads_and_lets_it_go() {
+        // A file from before SET-03's values went to design defaults, the
+        // Behaviour page, the Dictation page and the material.
+        let p: SurfacePrefs = serde_json::from_str(
+            r#"{"osd_dwell_ms": 2500, "advanced": {"lift_press_ms": 500, "sheet_row_px": 36}}"#,
         )
         .unwrap();
-        assert!(!p.is_valid(), "as read, the unknown slug would be refused");
-        p.advanced.retain(|slug, _| tunable(slug).is_some());
         assert!(p.is_valid());
         assert_eq!(p.osd_dwell_ms, 2500, "the operator's other values kept");
-        assert_eq!(p.advanced("sheet_dwell_ms"), 300);
+        let written = serde_json::to_string(&p).unwrap();
+        assert!(!written.contains("advanced"), "dropped on the next save");
     }
 
     #[test]
@@ -1307,7 +1144,7 @@ mod tests {
     #[test]
     fn the_material_defaults_to_the_observed_reference_and_steps_per_surface() {
         let mut m = MaterialPrefs::default();
-        assert!(m.translucent && m.blur && m.is_valid());
+        assert!(m.translucent && m.blur && m.shell_field && m.is_valid());
         assert_eq!((m.shell_opacity_pct, m.layer_opacity_pct), (85, 40));
         assert_eq!(m.tint.palette().0, [0x13, 0x13, 0x17]);
         assert_eq!(m.surface_alpha("utilities"), None, "the shell's by default");

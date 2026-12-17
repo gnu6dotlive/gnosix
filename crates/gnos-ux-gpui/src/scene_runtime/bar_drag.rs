@@ -123,8 +123,7 @@ impl SceneHost {
             token,
         });
         cx.spawn(async move |this, cx| {
-            // SET-03: the hold is the operator's.
-            let lift = crate::surface_prefs::advanced_ms("lift_press_ms");
+            let lift = crate::surface_prefs::current().behaviour.lift_press();
             cx.background_executor().timer(lift).await;
             let _ = this.update(cx, |view, cx| view.bar_long_press(token, cx));
         })
@@ -175,8 +174,7 @@ impl SceneHost {
         let viewport = self.bar_viewport;
         let (rx, ry, rw, rh) = side.rail_rect(viewport);
         // Off the Bar (past a reach around the rail): hidden.
-        // SET-03: the operator's reach.
-        let reach = crate::surface_prefs::advanced("hide_reach_px") as f32;
+        let reach = crate::surface_prefs::current().behaviour.hide_reach_px as f32;
         let on_bar =
             x >= rx - reach && x <= rx + rw + reach && y >= ry - reach && y <= ry + rh + reach;
         // Still over its own place at rest: it stays where it was. (The

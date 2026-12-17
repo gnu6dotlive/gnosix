@@ -538,13 +538,10 @@ impl SceneHost {
             SurfaceEdge::Bottom => 2,
             SurfaceEdge::Left => 3,
         };
-        let frame = if crate::surface_prefs::advanced("frame_reserve") != 0 {
-            crate::reference_bar::BORDER_THICKNESS
-        } else {
-            0.0
-        };
-        let extra = crate::surface_prefs::advanced("frame_reserve_extra_px") as f32;
-        let zones = crate::edge_reservation::edge_zones(frame, extra, Some(index), zone as f32);
+        // FRAME-01: the frame is always reserved on every edge; a window
+        // keeps clear of it with no extra gap by default.
+        let frame = crate::reference_bar::BORDER_THICKNESS;
+        let zones = crate::edge_reservation::edge_zones(frame, 0.0, Some(index), zone as f32);
         let output = self
             .runtime_output
             .as_ref()

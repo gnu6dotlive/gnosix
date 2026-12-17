@@ -14,7 +14,9 @@ impl SceneHost {
     }
 
     fn deck_strip_area(&self, viewport: SurfaceViewport, on_top: bool) -> reveal::Area {
-        let strip = crate::surface_prefs::advanced("deck_reveal_strip_px") as f32;
+        let strip = crate::surface_prefs::current()
+            .behaviour
+            .deck_reveal_strip_px as f32;
         let viewport = (viewport.width, viewport.height);
         // DECK-FORM-01D: a side Deck comes back from its side.
         match self.deck_side {
@@ -72,11 +74,12 @@ impl SceneHost {
             self.deck_hide_pending = None;
             return;
         }
-        let delay = crate::surface_prefs::advanced_ms(if hidden {
-            "deck_hide_delay_ms"
+        let b = crate::surface_prefs::current().behaviour;
+        let delay = Duration::from_millis(u64::from(if hidden {
+            b.deck_hide_delay_ms
         } else {
-            "deck_reveal_delay_ms"
-        });
+            b.deck_reveal_delay_ms
+        }));
         if delay.is_zero() {
             self.set_deck_hidden(hidden, reason);
             self.start_motion_driver(cx);

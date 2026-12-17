@@ -2679,9 +2679,9 @@ pub fn idle_bar_column_modules(
             )
     });
 
-    // The Session button carries the Gnosix cube (or the power symbol).
-    let power = presentation.power_icon.as_ref().map(|icon| {
-        crate::identity::session_mark(icon, 18.0, COLOR_ERROR)
+    // The Session button carries the Gnosix cube.
+    let power = presentation.power_icon.as_ref().map(|_| {
+        crate::identity::session_mark(18.0)
             .font_weight(FontWeight::BOLD)
             .w(px(BAR_INNER_WIDTH))
             .h(px(POWER_MODULE_HEIGHT))
@@ -3034,9 +3034,9 @@ pub fn idle_bar_row_modules(
             )
     });
 
-    // The Session button carries the Gnosix cube (or the power symbol).
-    let power = presentation.power_icon.as_ref().map(|icon| {
-        crate::identity::session_mark(icon, 18.0, COLOR_ERROR)
+    // The Session button carries the Gnosix cube.
+    let power = presentation.power_icon.as_ref().map(|_| {
+        crate::identity::session_mark(18.0)
             .font_weight(FontWeight::BOLD)
             .w(px(POWER_MODULE_HEIGHT))
             .h(px(BAR_INNER_WIDTH))

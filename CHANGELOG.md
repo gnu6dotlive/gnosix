@@ -39,8 +39,9 @@ Rust and GPUI, in daily use by its author. Experimental; see
 - Wallpaper and desktop modules (clock, audio visualizer) on each output.
 
 ### Settings
-- One Settings surface: Bar, Deck, surfaces, displays with keep-or-revert,
-  default applications, notifications, language, wallpaper, advanced values.
+- One Settings surface: Bar, Deck, surfaces with their material and how
+  they answer the pointer, displays with keep-or-revert, default
+  applications, notifications, language, wallpaper.
 - English and French throughout.
 
 ### Under the hood

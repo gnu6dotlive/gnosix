@@ -32,10 +32,6 @@ use gnos_i18n::t;
 /// One item row.
 pub const ITEM: f32 = 30.0;
 
-/// SET-03: a row's height now, `ITEM` by default.
-fn item_height() -> f32 {
-    crate::surface_prefs::advanced("sheet_row_px") as f32
-}
 /// Between sections (windows, actions, pinning).
 pub const DIVIDER: f32 = 9.0;
 /// Between the last row and the hump.
@@ -140,7 +136,7 @@ fn dividers(items: &[SheetItem]) -> usize {
 /// The sheet's full height out of the hump: the label's crest, then the
 /// rows.
 pub fn sheet_height(items: &[SheetItem]) -> f32 {
-    TAB + items.len() as f32 * item_height() + dividers(items) as f32 * DIVIDER + SHEET_PAD
+    TAB + items.len() as f32 * ITEM + dividers(items) as f32 * DIVIDER + SHEET_PAD
 }
 
 /// The sheet's width for its widest text (measured by the scene) and its
@@ -179,9 +175,9 @@ pub fn sheet_rows(items: &[SheetItem], body: Rect, grows_up: bool) -> (Vec<Sheet
         }
         rows.push(SheetRow {
             item: i,
-            rect: Rect::new(x, y, width, item_height()),
+            rect: Rect::new(x, y, width, ITEM),
         });
-        y += item_height();
+        y += ITEM;
     }
     (rows, lines)
 }

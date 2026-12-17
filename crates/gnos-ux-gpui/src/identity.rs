@@ -37,22 +37,9 @@ pub fn cube(size: f32) -> Div {
         .child(img(cube_image(size)).w(px(size)).h(px(size)))
 }
 
-/// Whether the Session button carries the cube (else the power symbol).
-pub fn session_logo() -> bool {
-    #[cfg(feature = "component-lab")]
-    return crate::surface_prefs::advanced("session_logo") != 0;
-    #[cfg(not(feature = "component-lab"))]
-    true
-}
-
-/// The Session button's mark: the cube, or the power symbol `icon` in
-/// `colour` when the operator keeps it.
-pub fn session_mark(icon: &str, size: f32, colour: u32) -> Div {
-    let mark = if session_logo() {
-        cube(size + 4.0)
-    } else {
-        crate::icons::icon(icon.to_owned(), size, colour)
-    };
+/// The Session button's mark: the Gnosix cube.
+pub fn session_mark(size: f32) -> Div {
+    let mark = cube(size + 4.0);
     div().flex().items_center().justify_center().child(mark)
 }
 

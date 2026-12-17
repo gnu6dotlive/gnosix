@@ -44,7 +44,7 @@ fn row_element(row: OverflowRow, hovered: Option<OverflowPick>) -> Div {
                 .px(px(10.0))
                 .child(
                     if pick == OverflowPick::Module(crate::reference_bar::IdleBarEntry::Power) {
-                        crate::identity::session_mark(symbol, 18.0, COLOR_PRIMARY)
+                        crate::identity::session_mark(18.0)
                     } else {
                         crate::icons::icon(symbol, 18.0, COLOR_PRIMARY)
                     },

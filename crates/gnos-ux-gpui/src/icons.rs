@@ -147,7 +147,7 @@ impl IconSpec {
             style: Style::Outline,
             size,
             color,
-            weight: stroke_weight(),
+            weight: 1.0,
             drawn: DRAWN.with(Cell::get),
         }
     }
@@ -168,22 +168,9 @@ pub fn drawing<R>(drawn: f32, build: impl FnOnce() -> R) -> R {
 }
 
 /// How much a surface's icons are drawn at `openness`: they start once the
-/// surface is a third out and are whole when it is, unless the operator
-/// turned the motion off (Settings › Advanced).
+/// surface is a third out and are whole when it is.
 pub fn draw_on(openness: f32) -> f32 {
-    #[cfg(feature = "component-lab")]
-    if crate::surface_prefs::advanced("icon_draw_on") == 0 {
-        return 1.0;
-    }
     ((openness - 0.35) / 0.65).clamp(0.0, 1.0)
-}
-
-/// SET-03: the operator's stroke weight.
-fn stroke_weight() -> f32 {
-    #[cfg(feature = "component-lab")]
-    return crate::surface_prefs::advanced("icon_weight_pct") as f32 / 100.0;
-    #[cfg(not(feature = "component-lab"))]
-    1.0
 }
 
 type Parsed = Rc<(Vec<Segment>, f32)>;

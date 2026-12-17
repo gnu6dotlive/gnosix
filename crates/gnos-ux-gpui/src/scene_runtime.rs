@@ -4359,9 +4359,8 @@ impl Render for SceneHost {
                         bar_travel::report_modules(rail_side, &rest_now);
                     }
                     self.bar_rest_previous = Some((rail_side, rest_now.clone()));
-                    // SET-03: the reflow's duration is the operator's.
-                    let duration =
-                        crate::surface_prefs::advanced_ms("reflow_ms").div_f32(self.motion_tempo());
+                    // The Bar's reflow, before the scene's motion tempo scales it.
+                    let duration = Duration::from_millis(300).div_f32(self.motion_tempo());
                     let blend = self.bar_relayout.as_ref().and_then(|(from, started)| {
                         let t = started.elapsed().as_secs_f32() / duration.as_secs_f32();
                         (t < 1.0).then(|| (from.clone(), t * t * (3.0 - 2.0 * t)))
@@ -5874,7 +5873,7 @@ impl Render for SceneHost {
                         .map(|id| id.as_str().to_owned());
                     let here = here_owned.as_deref();
                     let form =
-                        BubbleForm::from_index(crate::surface_prefs::advanced("dictation_bubble"));
+                        BubbleForm::from_index(crate::surface_prefs::current().dictation_bubble);
                     let input = BubbleInput {
                         form,
                         free: (left, top, viewport.width - right, viewport.height - bottom),
@@ -5889,7 +5888,7 @@ impl Render for SceneHost {
                         deck_on_top: self.deck_edge() == crate::rail_topology::RailSide::Top,
                         deck_beside: self.deck_side,
                         size: (crate::desktop_layer::DICTATION_SURFACE_WIDTH, target_height),
-                        pointer_gap: crate::surface_prefs::advanced("dictation_companion_gap_px")
+                        pointer_gap: crate::surface_prefs::current().dictation_companion_gap_px
                             as f32,
                         sides: self.dictation_bubble_sides,
                     };
