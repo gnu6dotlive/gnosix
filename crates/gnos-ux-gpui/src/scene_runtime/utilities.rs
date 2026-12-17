@@ -1348,11 +1348,6 @@ impl SceneHost {
                 let mut p = crate::surface_prefs::current();
                 match setting {
                     S::OsdShown => p.osd_shown = !p.osd_shown,
-                    S::Advanced(i) => {
-                        if let Some(tune) = crate::surface_prefs::TUNABLES.get(usize::from(i)) {
-                            p.step_advanced(tune.slug, dir);
-                        }
-                    }
                     S::OsdDwell => {
                         p.osd_dwell_ms = step_preset(&OSD_DWELL_PRESETS, p.osd_dwell_ms, dir)
                     }
@@ -1363,6 +1358,7 @@ impl SceneHost {
                     S::DesktopClock => p.desktop_clock = !p.desktop_clock,
                     S::DesktopVisualiser => p.desktop_visualiser = !p.desktop_visualiser,
                     S::Translucent => p.material.translucent = !p.material.translucent,
+                    S::ShellField => p.material.shell_field = !p.material.shell_field,
                     S::ShellOpacity => {
                         p.material.shell_opacity_pct = step_preset(
                             &crate::surface_prefs::SHELL_OPACITY_PRESETS,
@@ -1417,6 +1413,57 @@ impl SceneHost {
                         )
                     }
                     S::SurfacesMeeting => p.surfaces_meeting = p.surfaces_meeting.step(dir),
+                    S::LiftPress => {
+                        p.behaviour.lift_press_ms = step_preset(
+                            &crate::surface_prefs::LIFT_PRESS_PRESETS,
+                            p.behaviour.lift_press_ms,
+                            dir,
+                        )
+                    }
+                    S::HideReach => {
+                        p.behaviour.hide_reach_px = step_preset(
+                            &crate::surface_prefs::HIDE_REACH_PRESETS,
+                            p.behaviour.hide_reach_px,
+                            dir,
+                        )
+                    }
+                    S::SheetDwell => {
+                        p.behaviour.sheet_dwell_ms = step_preset(
+                            &crate::surface_prefs::SHEET_DWELL_PRESETS,
+                            p.behaviour.sheet_dwell_ms,
+                            dir,
+                        )
+                    }
+                    S::DeckRevealStrip => {
+                        p.behaviour.deck_reveal_strip_px = step_preset(
+                            &crate::surface_prefs::DECK_REVEAL_STRIP_PRESETS,
+                            p.behaviour.deck_reveal_strip_px,
+                            dir,
+                        )
+                    }
+                    S::DeckRevealDelay => {
+                        p.behaviour.deck_reveal_delay_ms = step_preset(
+                            &crate::surface_prefs::DECK_REVEAL_DELAY_PRESETS,
+                            p.behaviour.deck_reveal_delay_ms,
+                            dir,
+                        )
+                    }
+                    S::DeckHideDelay => {
+                        p.behaviour.deck_hide_delay_ms = step_preset(
+                            &crate::surface_prefs::DECK_HIDE_DELAY_PRESETS,
+                            p.behaviour.deck_hide_delay_ms,
+                            dir,
+                        )
+                    }
+                    S::DictationBubble => {
+                        p.dictation_bubble =
+                            (p.dictation_bubble as i8 + dir.signum()).rem_euclid(3) as u32;
+                    }
+                    S::DictationCompanionGap => {
+                        let now = p.dictation_companion_gap_px as i32;
+                        p.dictation_companion_gap_px =
+                            (now + i32::from(dir.signum()) * 4).clamp(8, 48) as u32;
+                    }
                     S::WarmHandoff => p.behaviour.warm_handoff = !p.behaviour.warm_handoff,
                     S::Aim => p.behaviour.aim = !p.behaviour.aim,
                     S::AimSlack => {

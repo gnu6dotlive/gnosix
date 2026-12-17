@@ -40,8 +40,6 @@ pub enum PageId {
     Surfaces,
     /// BEHAVIOUR-01: how the surfaces answer the pointer.
     Behaviour,
-    /// SET-03: the values the review asked to be advanced settings.
-    Advanced,
     /// DICTATION-UX-02: the dictation bubble's form.
     Dictation,
     About,
@@ -69,7 +67,7 @@ impl Category {
 }
 
 /// Catalogue order, grouped like the reference's navigation pane (R01).
-pub const PAGES: [(PageId, Category); 20] = [
+pub const PAGES: [(PageId, Category); 19] = [
     (PageId::Appearance, Category::Appearance),
     (PageId::WallpaperAndStyle, Category::Appearance),
     (PageId::Display, Category::Connectivity),
@@ -88,7 +86,6 @@ pub const PAGES: [(PageId, Category); 20] = [
     (PageId::Notifications, Category::Shell),
     (PageId::Dictation, Category::Shell),
     (PageId::LanguageAndRegion, Category::Shell),
-    (PageId::Advanced, Category::Shell),
     (PageId::About, Category::About),
 ];
 
@@ -112,7 +109,6 @@ impl PageId {
             Self::Lock => t("Lock screen"),
             Self::Surfaces => t("Surfaces"),
             Self::Behaviour => t("Behaviour"),
-            Self::Advanced => t("Advanced"),
             Self::Dictation => t("Dictation"),
             Self::About => t("About"),
         }
@@ -137,7 +133,6 @@ impl PageId {
             Self::Lock => "lock",
             Self::Surfaces => "surfaces",
             Self::Behaviour => "behaviour",
-            Self::Advanced => "advanced",
             Self::Dictation => "dictation",
             Self::About => "about",
         }
@@ -154,8 +149,6 @@ impl PageId {
             Self::Surfaces => Some(t("This build has no surface settings yet.")),
             #[cfg(not(feature = "component-lab"))]
             Self::Behaviour => Some(t("This build has no surface settings yet.")),
-            #[cfg(not(feature = "component-lab"))]
-            Self::Advanced => Some(t("This build has no advanced settings yet.")),
             #[cfg(not(feature = "component-lab"))]
             Self::Dictation => Some(t("This build has no surface settings yet.")),
             _ => None,
@@ -217,6 +210,8 @@ pub enum SurfaceSetting {
     Tint,
     Blur,
     BlurMask,
+    /// SHELL-FIELD-01: the frame, the Bar and the surfaces as one shape.
+    ShellField,
     /// A surface's own opacity, by its index in `MATERIAL_SURFACES`.
     SurfaceOpacity(u8),
     /// SET-02D: the dashboard's width, a tab (by its index in
@@ -229,8 +224,6 @@ pub enum SurfaceSetting {
     VisualiserScale,
     /// SET-02C: hide what does not fit on a short edge.
     BarFitHide,
-    /// SET-03: an advanced value, by its index in `TUNABLES`.
-    Advanced(u8),
     /// A Bar module, by its index in `BAR_MODULES`, moved earlier or later
     /// in the order modules give way.
     BarGiveWay(u8),
@@ -255,6 +248,21 @@ pub enum SurfaceSetting {
     TrayOnHover,
     Dwell(u8),
     Grace(u8),
+    /// SET-03: how long a press rests on a Bar module before it lifts.
+    LiftPress,
+    /// SET-03: how far past the Bar a carried module goes before it hides.
+    HideReach,
+    /// DECK-01D: how long the pointer rests on a Deck card before its sheet
+    /// opens.
+    SheetDwell,
+    /// BAR-04B: the hidden Deck's reveal strip and each direction's delay.
+    DeckRevealStrip,
+    DeckRevealDelay,
+    DeckHideDelay,
+    /// DICTATION-UX-02: the dictation bubble's form and the companion's
+    /// distance from the pointer.
+    DictationBubble,
+    DictationCompanionGap,
     /// CURSOR-01B: how long the pointer says an application is starting.
     LaunchFeedback,
     /// WS-04: live thumbnails on or off, how often they refresh, and an
@@ -957,75 +965,32 @@ fn power_lines(facts: &SettingsFacts<'_>) -> Vec<SettingsLine> {
 }
 
 #[cfg(feature = "component-lab")]
-/// SET-03: every advanced value, each with its unit; a toggle is a choice,
-/// the others step within their bounds.
-fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
-    use crate::surface_prefs::TUNABLES;
-    let mut lines = vec![
-        SettingsLine::Header(t("Advanced").into()),
-        SettingsLine::Caption(t("Values the shell used to fix; each one returns to its default when stepped back onto it.").into()),
-    ];
-    for (i, tune) in TUNABLES.iter().enumerate() {
-        lines.push(tunable_line(p, tune, SurfaceSetting::Advanced(i as u8)));
-    }
-    lines
-}
-
-/// One tunable as a control: a toggle is a choice line (a click flips it),
-/// a choice steps both ways through its labels, the others step within
-/// their bounds.
-#[cfg(feature = "component-lab")]
-fn tunable_line(
-    p: &crate::surface_prefs::SurfacePrefs,
-    tune: &crate::surface_prefs::Tunable,
-    s: SurfaceSetting,
-) -> SettingsLine {
-    use crate::surface_prefs::Unit;
-    let v = p.advanced(tune.slug);
-    let label = t(tune.label);
-    let value = match tune.unit {
-        Unit::Ms => format!("{v} ms"),
-        Unit::Px => format!("{v} px"),
-        Unit::Pct => format!("{v} %"),
-        Unit::Count => v.to_string(),
-        Unit::Toggle => if v == 1 { t("On") } else { t("Off") }.to_owned(),
-        Unit::Choice(options) => options
-            .get(v as usize)
-            .map_or_else(|| v.to_string(), |o| t(o).to_owned()),
-    };
-    if tune.unit == Unit::Toggle {
-        live_choice(label, value, LiveControl::Surface(s, 1))
-    } else {
-        SettingsLine::Stepper {
-            label: label.to_owned(),
-            value,
-            down: SettingsAction::Live(LiveControl::Surface(s, -1)),
-            up: SettingsAction::Live(LiveControl::Surface(s, 1)),
-        }
-    }
-}
-
 /// DICTATION-UX-02: the bubble's form and the companion's distance from
 /// the pointer (operator choices of 2026-11-24).
 #[cfg(feature = "component-lab")]
 fn dictation_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
-    use crate::surface_prefs::TUNABLES;
-    let mut lines = vec![
+    use crate::dictation_bubble::BubbleForm;
+    let step = |label: &'static str, value: String, s: SurfaceSetting| SettingsLine::Stepper {
+        label: t(label).to_owned(),
+        value,
+        down: SettingsAction::Live(LiveControl::Surface(s, -1)),
+        up: SettingsAction::Live(LiveControl::Surface(s, 1)),
+    };
+    let bubble = BubbleForm::CHOICES
+        .get(p.dictation_bubble as usize)
+        .map_or_else(|| p.dictation_bubble.to_string(), |o| t(o).to_owned());
+    vec![
         SettingsLine::Header(t("Dictation").into()),
         SettingsLine::Caption(
             t("The bubble shows what you dictate, on the screen where the pointer is. It never takes a click.").into(),
         ),
-    ];
-    for slug in crate::surface_prefs::DICTATION_TUNABLES {
-        if let Some(i) = TUNABLES.iter().position(|tune| tune.slug == *slug) {
-            lines.push(tunable_line(
-                p,
-                &TUNABLES[i],
-                SurfaceSetting::Advanced(i as u8),
-            ));
-        }
-    }
-    lines
+        step("Dictation bubble", bubble, SurfaceSetting::DictationBubble), // i18n
+        step(
+            "Companion's distance from the pointer", // i18n
+            format!("{} px", p.dictation_companion_gap_px),
+            SurfaceSetting::DictationCompanionGap,
+        ),
+    ]
 }
 
 /// BEHAVIOUR-01: how the surfaces answer the pointer, in one place: for
@@ -1103,6 +1068,39 @@ fn behaviour_lines(
             ),
         ]);
     }
+    lines.extend([
+        SettingsLine::Header(t("Bar and Deck").into()),
+        step(
+            "Hold to lift a Bar module", // i18n
+            ms(b.lift_press_ms),
+            S::LiftPress,
+        ),
+        step(
+            "Reach before a carried module hides", // i18n
+            format!("{} px", b.hide_reach_px),
+            S::HideReach,
+        ),
+        step(
+            "Hover before the Deck's sheet opens", // i18n
+            ms(b.sheet_dwell_ms),
+            S::SheetDwell,
+        ),
+        step(
+            "Edge that brings the hidden Deck back", // i18n
+            format!("{} px", b.deck_reveal_strip_px),
+            S::DeckRevealStrip,
+        ),
+        step(
+            "Delay before the hidden Deck comes back", // i18n
+            ms(b.deck_reveal_delay_ms),
+            S::DeckRevealDelay,
+        ),
+        step(
+            "Delay before the Deck hides again", // i18n
+            ms(b.deck_hide_delay_ms),
+            S::DeckHideDelay,
+        ),
+    ]);
     lines.extend([
         SettingsLine::Header(t("Workspaces panel").into()),
         step(
@@ -1230,6 +1228,7 @@ fn surface_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
         step("Module layers", pct(m.layer_opacity_pct), S::LayerOpacity), // i18n
         step("Tint", t(m.tint.label()).to_owned(), S::Tint),  // i18n
         switch("Blur what lies behind", m.blur, S::Blur),     // i18n
+        switch("The shell as one shape", m.shell_field, S::ShellField), // i18n
         live_choice(
             t("Blur mask"),
             t(m.blur_mask.label()).to_owned(),
@@ -2022,10 +2021,6 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         #[cfg(not(feature = "component-lab"))]
         PageId::Behaviour => unreachable!("answered by missing_power"),
         #[cfg(feature = "component-lab")]
-        PageId::Advanced => advanced_lines(&facts.live.surfaces),
-        #[cfg(not(feature = "component-lab"))]
-        PageId::Advanced => unreachable!("answered by missing_power"),
-        #[cfg(feature = "component-lab")]
         PageId::Dictation => dictation_lines(&facts.live.surfaces),
         #[cfg(not(feature = "component-lab"))]
         PageId::Dictation => unreachable!("answered by missing_power"),
@@ -2756,12 +2751,12 @@ mod tests {
             }
         }
         // Updates only: Plugins lists the booted modules (MODS-01); a build
-        // without the shell's surfaces has no Surfaces, Behaviour,
-        // Advanced or Dictation page.
+        // without the shell's surfaces has no Surfaces, Behaviour or
+        // Dictation page.
         let expected = if cfg!(feature = "component-lab") {
             1
         } else {
-            5
+            4
         };
         assert_eq!(construction, expected);
         let plugins = page_lines(PageId::Plugins, &f);
@@ -2769,6 +2764,15 @@ mod tests {
             label: "Clock".into(),
             value: "Bar, Desktop · Native".into()
         }));
+    }
+
+    #[test]
+    fn settings_pages_are_named_by_subject_with_no_advanced_catch_all() {
+        assert_eq!(PAGES.len(), 19);
+        for (page, _) in PAGES {
+            assert_ne!(page.slug(), "advanced");
+            assert_ne!(page.title(), "Advanced");
+        }
     }
 
     #[test]

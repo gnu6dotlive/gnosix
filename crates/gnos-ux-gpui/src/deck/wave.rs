@@ -595,9 +595,9 @@ pub fn deck_shape_spaced(
     let tab_shape = tab.map(|t| {
         let crest = rise_at(&profile, t.center);
         let body_height = (t.height - TAB).max(0.0);
-        // SET-03: a sheet hanging from the top may carry its name on the
-        // Deck's side, its rows beyond it; both still ride the crest.
-        let near = !grows_up && crate::surface_prefs::advanced("hanging_name_near") == 1;
+        // A sheet hanging from the top carries its name on the Deck's side,
+        // its rows beyond it; both still ride the crest.
+        let near = !grows_up;
         let (name_y, body_y) = if near {
             (top - crest + body_height, top - crest)
         } else {

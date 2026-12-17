@@ -43,3 +43,14 @@ Whole-product release acceptance remains open. End-user screen-reader usability 
 Commit coherent, reviewable progress when it establishes implementation, a regression fix, qualification evidence, an operator decision, or a durable research conclusion. Review staged paths first and do not absorb unrelated concurrent work.
 
 When evidence contradicts a prior claim, retain the counterevidence and narrow or correct the claim. Never make the evidence disappear to preserve a narrative.
+
+## Product surfaces
+
+A surface is a budgeted resource, like memory and frame time. A new
+surface is a decided change that names the user decision it replaces; a
+capability projects into an existing surface (a command as data, a scene
+as model) rather than opening a screen by default. A value
+that is not the user's to choose is a default, a design token or a
+resource guard in the code, not a setting. Settings are pages by subject
+with few controls that matter first, and no catch-all page of
+implementation values (gnosix.ds SUR-012; skwir ADR-072).

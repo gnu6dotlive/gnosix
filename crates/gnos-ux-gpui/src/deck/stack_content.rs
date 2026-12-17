@@ -411,20 +411,15 @@ pub fn lay_out(
         sections.push((range(&first, &last), acc));
     }
     let width = columns as f32 * pitch - TILE_GAP;
-    // SET-03: a category that holds one row may go without its heading.
-    let one_row = tab != StackTab::All && sections.len() == 1 && sections[0].1.len() <= columns;
-    let headed = !one_row || crate::surface_prefs::advanced("one_row_heading") == 1;
     for (n, (label, members)) in sections.iter().enumerate() {
         if n > 0 {
             y += SECTION_GAP;
         }
-        if headed {
-            layout.items.push(Laid::Heading {
-                label: label.clone(),
-                rect: Rect::new(0.0, y, width, HEADING),
-            });
-            y += HEADING + HEADING_GAP;
-        }
+        layout.items.push(Laid::Heading {
+            label: label.clone(),
+            rect: Rect::new(0.0, y, width, HEADING),
+        });
+        y += HEADING + HEADING_GAP;
         place_tiles(&mut layout, members, &mut y, columns);
     }
     layout.height = y.max(0.0);

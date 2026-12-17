@@ -37,11 +37,13 @@ const CELL: f32 = 4.0;
 const SHADOW_BAND: f32 = 3.0;
 /// How far the inner shadow reaches into the hollow.
 const SHADOW_REACH: f32 = 15.0;
+/// The fillet joining a revealed surface to the frame.
+const JOINT_FILLET: f32 = 30.0;
 
-/// Whether the operator has the shell painted as one shape (Settings ›
-/// Advanced).
+/// Whether the shell is painted as one shape (the operator's material,
+/// Settings › Shell › Surfaces).
 pub fn enabled() -> bool {
-    crate::surface_prefs::advanced("shell_field") != 0
+    crate::surface_prefs::current().material.shell_field
 }
 
 /// A revealed surface as a member of the field: its visible part, pushed
@@ -224,7 +226,7 @@ impl ShellFieldCache {
         material: &ShellMaterial,
     ) -> &ShellShape {
         let hole = border.hole(output);
-        let blend = crate::surface_prefs::advanced("joint_fillet_px") as f32;
+        let blend = JOINT_FILLET;
         let key = format!(
             "{output:?}|{:.1},{:.1},{:.1},{:.1},{:.1}|{blend}|{}|{:?}",
             hole.x0,

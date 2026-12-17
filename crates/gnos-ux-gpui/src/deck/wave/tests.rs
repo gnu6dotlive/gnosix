@@ -292,13 +292,15 @@ fn the_tab_grows_on_into_a_sheet_and_its_body_rides_the_crest() {
     assert_eq!(half.body.height, 100.0);
     assert!((half.body.y - (half.clip.y + TAB)).abs() < 1e-3);
     assert!((half.clip.height - (TAB + 50.0)).abs() < 0.5);
-    // Hanging from the top, the crest is the bottom edge.
+    // Hanging from the top, the crest is the bottom edge and the name
+    // rides on the Deck's side, its rows beyond it.
     input.tab.as_mut().unwrap().extrusion = height;
     let down = deck_shape(&cards, 0.0, 16.0, false, SPAN, &input)
         .tab
         .unwrap();
-    assert_eq!(down.text_box.y + TAB, down.clip.y + down.clip.height);
-    assert_eq!(down.body.y + down.body.height, down.text_box.y);
+    assert!((down.text_box.y - down.clip.y).abs() < 1e-3);
+    assert!((down.body.y - (down.text_box.y + TAB)).abs() < 1e-3);
+    assert!((down.body.y + down.body.height - (down.clip.y + down.clip.height)).abs() < 1e-3);
 }
 
 #[test]

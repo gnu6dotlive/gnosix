@@ -85,7 +85,7 @@ impl SceneHost {
         let idle = self.deck_drag.is_none() && self.deck_press.is_none();
         if let Some(token) = token.filter(|_| idle) {
             cx.spawn(async move |this, cx| {
-                let dwell = crate::surface_prefs::advanced_ms("sheet_dwell_ms");
+                let dwell = crate::surface_prefs::current().behaviour.sheet_dwell();
                 cx.background_executor().timer(dwell).await;
                 let _ = this.update(cx, |view, cx| view.deck_dwell_elapsed(token, cx));
             })

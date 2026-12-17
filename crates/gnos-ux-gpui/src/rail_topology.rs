@@ -227,15 +227,8 @@ impl Relocation {
     pub const OUT_END: f32 = 0.4;
     pub const IN_START: f32 = 0.6;
 
-    fn out_end() -> f32 {
-        #[cfg(feature = "component-lab")]
-        return crate::surface_prefs::advanced("retract_split_pct") as f32 / 100.0;
-        #[cfg(not(feature = "component-lab"))]
-        Self::OUT_END
-    }
-
     fn in_start() -> f32 {
-        1.0 - Self::out_end()
+        1.0 - Self::OUT_END
     }
 
     pub fn new(from: RailSide, to: RailSide, progress: f32) -> Self {
@@ -294,8 +287,8 @@ impl Relocation {
     /// retracting, stays in, and comes out of its new edge.
     fn moving(&self, start: f32) -> f32 {
         let p = self.progress;
-        if p < Self::out_end() {
-            start + (1.0 - start) * Self::ease(p / Self::out_end())
+        if p < Self::OUT_END {
+            start + (1.0 - start) * Self::ease(p / Self::OUT_END)
         } else if p < Self::in_start() {
             1.0
         } else {
@@ -338,7 +331,7 @@ impl Relocation {
     fn of_dyn<T: PartialEq>(&self, place: &dyn Fn(RailSide) -> T) -> f32 {
         let start = self.prior.as_ref().map_or(0.0, |p| p.of_dyn(place));
         if place(self.from) == place(self.to) {
-            start * (1.0 - Self::ease(self.progress / Self::out_end()))
+            start * (1.0 - Self::ease(self.progress / Self::OUT_END))
         } else {
             self.moving(start)
         }
