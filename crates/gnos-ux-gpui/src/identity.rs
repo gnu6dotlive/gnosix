@@ -5,9 +5,9 @@
 //! The Gnosix cube stands on the Session button instead, where the power
 //! symbol stood, unless the operator keeps the symbol (Settings › Advanced).
 //!
-//! The cube is the design system's alpha master, resampled to the sizes
-//! embedded here (`assets/identity`, see its README); it is painted as an
-//! image, never recoloured.
+//! The cube is the design system's v2 mid master (`gnosix-cube-mid-alpha.svg`,
+//! adopted 2026-12-20), rendered at the sizes embedded here (`assets/identity`,
+//! see its README); it is painted as an image, never recoloured.
 
 use gpui::{Div, Image, ImageFormat, ParentElement, Styled, div, img, px};
 use std::sync::{Arc, OnceLock};
