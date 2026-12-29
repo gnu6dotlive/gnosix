@@ -158,6 +158,101 @@ impl SceneHost {
             .collect()
     }
 
+    /// Q3: one short observed line per subsystem under the quick toggles.
+    fn utilities_status_lines(&self) -> Vec<String> {
+        use gnos_i18n::{t, tf};
+        let network = self.product_runtime.network();
+        let bluetooth = self.product_runtime.bluetooth();
+        let power = self.product_runtime.power();
+        let network_line = if network.provider != gnos_network::NetworkProviderState::Available {
+            t("Network status unavailable").to_owned()
+        } else {
+            let user = |d: &&gnos_network::NetworkDeviceSnapshot| d.relevance.is_user_facing();
+            let wired = network.devices.values().filter(user).any(|d| {
+                d.kind == gnos_network::NetworkDeviceKind::Ethernet && d.state.is_connected()
+            });
+            let wifi_enabled = network.globals.as_ref().is_some_and(|g| g.wireless_enabled);
+            if wired {
+                t("Network: Ethernet").to_owned()
+            } else if wifi_enabled {
+                let ssid = network
+                    .devices
+                    .values()
+                    .filter(user)
+                    .filter(|d| {
+                        d.kind == gnos_network::NetworkDeviceKind::Wifi && d.state.is_connected()
+                    })
+                    .filter_map(|d| d.wifi.as_ref().map(|w| w.ssid.clone()))
+                    .next();
+                match ssid {
+                    Some(ssid) => tf("Wi-Fi: {ssid}", &[("ssid", &ssid)]),
+                    None => t("Wi-Fi: not connected").to_owned(),
+                }
+            } else {
+                t("Wi-Fi: off").to_owned()
+            }
+        };
+        let bluetooth_line =
+            if bluetooth.provider != gnos_bluetooth::BluetoothProviderState::Available {
+                t("Bluetooth status unavailable").to_owned()
+            } else if !bluetooth.adapters.values().any(|a| a.powered) {
+                t("Bluetooth: off").to_owned()
+            } else {
+                let connected: Vec<String> = bluetooth
+                    .devices
+                    .values()
+                    .filter(|d| d.connected)
+                    .map(|d| {
+                        d.alias
+                            .clone()
+                            .unwrap_or_else(|| t("Unnamed device").to_owned())
+                    })
+                    .collect();
+                if connected.is_empty() {
+                    t("Bluetooth: no device connected").to_owned()
+                } else {
+                    tf(
+                        "Bluetooth: {devices}",
+                        &[("devices", &connected.join(", "))],
+                    )
+                }
+            };
+        let power_line = match power {
+            gnos_power::PowerSnapshot::Battery {
+                percentage,
+                charging,
+                on_battery,
+            } => {
+                let percent = percentage.as_percent().round() as u32;
+                let state = if on_battery {
+                    t("On battery")
+                } else if percent == 100 {
+                    t("Fully charged!")
+                } else if charging {
+                    t("Charging")
+                } else {
+                    t("Plugged in, not charging")
+                };
+                format!(
+                    "{} · {}",
+                    tf(
+                        "Remaining: {percent}%",
+                        &[("percent", &percent.to_string())]
+                    ),
+                    state
+                )
+            }
+            gnos_power::PowerSnapshot::Profile(profile) => tf(
+                "Power profile: {profile}",
+                &[("profile", gnos_power::profile_name(profile))],
+            ),
+            gnos_power::PowerSnapshot::NoBatteryProfileUnavailable
+            | gnos_power::PowerSnapshot::BatteryStateUnsupported
+            | gnos_power::PowerSnapshot::Unavailable => t("Power status unavailable").to_owned(),
+        };
+        vec![network_line, bluetooth_line, power_line]
+    }
+
     /// The centre of the status icons along the Bar at rest on `side`.
     pub(super) fn status_icons_anchor(&self, side: crate::rail_topology::RailSide) -> Option<f32> {
         self.module_anchor(side, crate::reference_bar::IdleBarEntry::StatusIcons)
@@ -237,6 +332,7 @@ impl SceneHost {
                 .output
                 .and_then(|output| output.level)
                 .map(|level| (level.clamp(0.0, 1.0) * 100.0).round() as u8),
+            status: self.utilities_status_lines(),
             detecting: self.utilities_state.detecting,
         };
         changed |= self.utilities.set_model(model);
