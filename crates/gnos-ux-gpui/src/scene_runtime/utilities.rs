@@ -1524,7 +1524,6 @@ impl SceneHost {
                             dir,
                         )
                     }
-                    S::StatusOnHover => p.behaviour.status_on_hover = !p.behaviour.status_on_hover,
                     S::TrayOnHover => p.behaviour.tray_on_hover = !p.behaviour.tray_on_hover,
                     S::ThumbnailsLive => p.thumbnails.live = !p.thumbnails.live,
                     S::ThumbnailRefresh => {

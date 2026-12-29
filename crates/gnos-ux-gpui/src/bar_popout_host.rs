@@ -984,6 +984,23 @@ mod tests {
     fn attention() -> crate::attention::Attention {
         let mut att = crate::attention::Attention::new();
         crate::attention::declare(&mut att, &crate::surface_prefs::SurfacePrefs::default());
+        // These host tests drive the popout machinery directly; in production
+        // the per-status popouts are off (Q3) and a click opens Utilities.
+        use gnos_ux_surface::grammar::attention::{HoverTiming, Trigger};
+        for kind in [
+            crate::bar_pointer_routing::StatusEntryKind::Audio,
+            crate::bar_pointer_routing::StatusEntryKind::Network,
+            crate::bar_pointer_routing::StatusEntryKind::Bluetooth,
+            crate::bar_pointer_routing::StatusEntryKind::BatteryOrProfile,
+        ] {
+            att.declare(
+                crate::attention::Attendant::Status(kind),
+                Trigger::Hover(HoverTiming {
+                    dwell: Duration::ZERO,
+                    grace: Duration::ZERO,
+                }),
+            );
+        }
         att
     }
 
@@ -1076,6 +1093,9 @@ mod tests {
 
     fn host() -> (BarPopoutHost, f32) {
         let mut host = BarPopoutHost::new();
+        // Keep the status popout host under test, though Q3 turns it off by
+        // default (a click on the status icons opens Utilities).
+        host.config.status_popouts = true;
         host.sync(&presentation(), (2560.0, H), 180.0, &audio(false));
         let router =
             BarPointerRouter::new(&presentation(), BarPointerConfig::default(), H, H, 180.0)
@@ -1270,6 +1290,7 @@ mod tests {
         const W: f32 = 2560.0;
         for side in [RailSide::Top, RailSide::Bottom] {
             let mut host = BarPopoutHost::new();
+            host.config.status_popouts = true;
             let mut att = attention();
             host.set_side(side);
             host.sync(&presentation(), (W, H), 300.0, &audio(false));
