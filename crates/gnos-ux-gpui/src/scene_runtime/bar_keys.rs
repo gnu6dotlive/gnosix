@@ -411,7 +411,7 @@ impl SceneHost {
                 .top(px(r.y - 3.0))
                 .w(px(r.width + 6.0))
                 .h(px(r.height + 6.0))
-                .rounded(px(10.0))
+                .rounded(px(crate::panel_rail::radius()))
                 .border_2()
                 .border_color(rgba(crate::reference_bar::COLOR_PRIMARY)),
         )

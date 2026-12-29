@@ -167,7 +167,7 @@ fn rail_entry(entry: RailPaint, origin: (f32, f32)) -> Div {
         COLOR_ON_SURFACE_VARIANT
     };
     let mut element = placed(entry.rect, origin)
-        .rounded(px(crate::panel_rail::RADIUS))
+        .rounded(px(crate::panel_rail::radius()))
         .flex()
         .items_center()
         .px(px(crate::panel_rail::INSET))

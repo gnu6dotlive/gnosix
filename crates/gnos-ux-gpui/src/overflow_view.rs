@@ -36,7 +36,7 @@ fn row_element(row: OverflowRow, hovered: Option<OverflowPick>) -> Div {
         } => {
             let hot = hovered == Some(pick);
             placed(rect)
-                .rounded(px(10.0))
+                .rounded(px(crate::panel_rail::radius()))
                 .when(hot, |d| d.bg(with_alpha(COLOR_ON_SURFACE, 0x1f)))
                 .flex()
                 .items_center()

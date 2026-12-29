@@ -772,6 +772,9 @@ pub struct ShapePrefs {
     pub deck_pad_px: u32,
     /// Coins du trou, default `Circular`.
     pub hole_corner: HoleCorner,
+    /// Arrondi (bosses: rail entries and module tiles), 6..=12, default 10
+    /// (`panel_rail::RADIUS`, the tiles' 10 px corners).
+    pub round_px: u32,
 }
 
 impl Default for ShapePrefs {
@@ -788,6 +791,7 @@ impl ShapePrefs {
         deck_gap_px: 8,
         deck_pad_px: 10,
         hole_corner: HoleCorner::Circular,
+        round_px: 10,
     };
 
     pub const fn is_valid(&self) -> bool {
@@ -801,6 +805,8 @@ impl ShapePrefs {
             && self.deck_gap_px <= 10
             && self.deck_pad_px >= 4
             && self.deck_pad_px <= 24
+            && self.round_px >= 6
+            && self.round_px <= 12
     }
 
     fn step(value: &mut u32, dir: i8, min: u32, max: u32) {
@@ -830,6 +836,10 @@ impl ShapePrefs {
 
     pub fn step_hole_corner(&mut self) {
         self.hole_corner = self.hole_corner.toggled();
+    }
+
+    pub fn step_round(&mut self, dir: i8) {
+        Self::step(&mut self.round_px, dir, 6, 12);
     }
 }
 
@@ -1572,11 +1582,33 @@ mod tests {
         assert_eq!(shape.deck_gap_px, 8);
         assert_eq!(shape.deck_pad_px, 10);
         assert_eq!(shape.hole_corner, HoleCorner::Circular);
+        assert_eq!(shape.round_px, 10);
         assert!(shape.is_valid());
         shape.step_hole_corner();
         assert_eq!(shape.hole_corner, HoleCorner::Continuous);
         shape.step_hole_corner();
         assert_eq!(shape.hole_corner, HoleCorner::Circular);
+        shape.step_round(1);
+        assert_eq!(shape.round_px, 11);
+        shape.step_round(-1);
+        shape.step_round(-1);
+        assert_eq!(shape.round_px, 9);
+        for _ in 0..10 {
+            shape.step_round(1);
+        }
+        assert_eq!(shape.round_px, 12);
+        for _ in 0..10 {
+            shape.step_round(-1);
+        }
+        assert_eq!(shape.round_px, 6);
+        assert!(shape.is_valid());
+        assert!(
+            !ShapePrefs {
+                round_px: 13,
+                ..ShapePrefs::DEFAULT
+            }
+            .is_valid()
+        );
         shape.step_joint_fillet(1);
         shape.step_frame_thickness(-1);
         shape.step_frame_rounding(1);

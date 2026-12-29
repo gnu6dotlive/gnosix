@@ -119,6 +119,14 @@ it.
   **ADR-005 re-baselines the ceiling to 105** for the eleven native controls
   (the three extrusion-render controls stay web-only); ratchet 103 → 104,
   with Arrondi the last native control.
+
+  *2026-12-28 — Matière › Arrondi (fifth increment, operator decision):*
+  `ShapePrefs.round_px` 6..12, default 10 (`panel_rail::RADIUS`, the corner
+  radius of rail entries and module tiles); `panel_rail::radius()` feeds the
+  AppStack/Settings rail entries, the Deck's module tiles, the Deck sheet
+  rows, the overflow/workspace rows and the Bar keyboard ring. Ratchet
+  104 → **105**: all 11 native controls of ADR-001 are live; the three
+  extrusion-render controls stay web-only until the extrusion is ported.
 - The French catalogue gains the page's texts through `tools/i18n.py
   --check`; no text is translated outside `crates/gnos-i18n/locales/fr.json`.
 - SUR-012 holds in its spirit: the page is named by subject (the shell's

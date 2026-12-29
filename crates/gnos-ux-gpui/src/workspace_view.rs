@@ -72,7 +72,7 @@ fn row_element(
             // WS-02B: where a carried window would land, outlined (the
             // current workspace's card is already in the accent colour).
             placed(rect)
-                .rounded(px(10.0))
+                .rounded(px(crate::panel_rail::radius()))
                 .bg(bg)
                 .when(target == Some(index), |d| {
                     d.border_2().border_color(rgba(COLOR_ON_SURFACE))

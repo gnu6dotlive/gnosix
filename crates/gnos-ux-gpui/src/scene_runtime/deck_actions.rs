@@ -887,7 +887,7 @@ impl SceneHost {
             let hovered = self.deck_sheet.hovered() == Some(row.item);
             let focused = matches!(item, SheetItem::Window { focused: true, .. });
             let mut element = place(row.rect)
-                .rounded(px(10.0))
+                .rounded(px(crate::panel_rail::radius()))
                 .flex()
                 .items_center()
                 .gap(px(8.0))

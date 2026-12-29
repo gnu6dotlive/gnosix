@@ -272,6 +272,7 @@ pub enum SurfaceSetting {
     FrameThickness,
     FrameRounding,
     HoleCorner,
+    Round,
     Aim,
     AimSlack,
     AimSpeed,
@@ -1324,6 +1325,10 @@ fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
         ),
         SettingsLine::Caption(t("Minimal radius of the contour's hollows.").into()),
     ];
+    lines.push(step("Round", format!("{} px", shape.round_px), S::Round));
+    lines.push(SettingsLine::Caption(
+        t("Minimal radius of the bosses.").into(),
+    ));
     lines.push(step(
         "Card margin",
         format!("{} px", shape.deck_gap_px),
@@ -3206,6 +3211,7 @@ mod tests {
             actions,
             [
                 LiveControl::Surface(SurfaceSetting::ShapeJointFillet, 1),
+                LiveControl::Surface(SurfaceSetting::Round, 1),
                 LiveControl::Surface(SurfaceSetting::DeckGap, 1),
                 LiveControl::Surface(SurfaceSetting::DeckPad, 1),
                 LiveControl::Surface(SurfaceSetting::MaterialSpringPreset, 1),
@@ -3377,6 +3383,7 @@ mod tests {
                 })
                 .collect();
             assert!(labels.contains(&"Joint fillet"));
+            assert!(labels.contains(&"Round"));
             assert!(labels.contains(&"Card margin"));
             assert!(labels.contains(&"Card edge inset"));
             assert!(labels.contains(&"Matter spring"));
@@ -3399,15 +3406,15 @@ mod tests {
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
-    /// most 104 choice and stepper controls (90 on the default facts, 91
-    /// with the profile client, 104 with the shell's surfaces). Adding one
+    /// most 105 choice and stepper controls (90 on the default facts, 91
+    /// with the profile client, 105 with the shell's surfaces). Adding one
     /// takes another's place, or an ADR raises the ratchet and says why
-    /// (ADR-001: the Advanced page; 10 of its 11 native controls have landed:
-    /// the material spring, Congé, Marge autour des cartes, Retrait des
+    /// (ADR-001: the Advanced page, 11 of 11 native controls landed —
+    /// material spring, Congé, Arrondi, Marge autour des cartes, Retrait des
     /// cartes du bord, frame thickness and rounding, Coins du trou; ADR-005:
-    /// ceiling 105, Arrondi is the eleventh; ADR-002: the Region choice;
-    /// ADR-003: the Reduced motion choice of Appearance; ADR-004: the
-    /// AppStack behaviour on the Deck page, 94).
+    /// the 105 ceiling; ADR-002: the Region choice; ADR-003: the Reduced
+    /// motion choice of Appearance; ADR-004: the AppStack behaviour on the
+    /// Deck page, 94).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -3430,7 +3437,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 104;
+    const SETTINGS_CONTROLS_RATCHET: usize = 105;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {
