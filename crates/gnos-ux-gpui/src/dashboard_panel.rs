@@ -38,7 +38,7 @@ pub const CPU_HISTORY: usize = 60;
 pub fn dashboard_width() -> f32 {
     #[cfg(feature = "component-lab")]
     {
-        crate::surface_prefs::current().dashboard_width as f32
+        dashboard_width_for(&crate::surface_prefs::current())
     }
     #[cfg(not(feature = "component-lab"))]
     {
@@ -46,15 +46,31 @@ pub fn dashboard_width() -> f32 {
     }
 }
 
+/// The dashboard width for an explicit preference set (S-004 chain).
+#[cfg(feature = "component-lab")]
+pub fn dashboard_width_for(prefs: &crate::surface_prefs::SurfacePrefs) -> f32 {
+    prefs.dashboard_width as f32
+}
+
 /// SET-02D: the tabs the operator shows, in order (at least one).
 pub fn shown_tabs() -> Vec<DashTab> {
     #[cfg(feature = "component-lab")]
-    let hidden = crate::surface_prefs::current().dashboard_hidden_tabs;
+    {
+        shown_tabs_for(&crate::surface_prefs::current())
+    }
     #[cfg(not(feature = "component-lab"))]
-    let hidden = std::collections::BTreeSet::<String>::new();
+    {
+        DashTab::ALL.to_vec()
+    }
+}
+
+/// The dashboard's visible tabs for an explicit preference set: the hidden
+/// slugs are dropped, and an empty result keeps every tab (one stays).
+#[cfg(feature = "component-lab")]
+pub fn shown_tabs_for(prefs: &crate::surface_prefs::SurfacePrefs) -> Vec<DashTab> {
     let shown: Vec<DashTab> = DashTab::ALL
         .into_iter()
-        .filter(|t| !hidden.contains(t.slug()))
+        .filter(|t| !prefs.dashboard_hidden_tabs.contains(t.slug()))
         .collect();
     if shown.is_empty() {
         DashTab::ALL.to_vec()

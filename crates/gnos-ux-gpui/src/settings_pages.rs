@@ -4338,4 +4338,102 @@ mod tests {
         assert_eq!(crate::reference_bar::border_thickness_for(&back), 10.0);
         assert_eq!(back.material_spring.spring_config(), default_spring);
     }
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_surfaces_page_values_reach_the_render_and_survive_a_reload() {
+        use super::SurfaceSetting as S;
+        use crate::surface_prefs::{SurfacePrefs, parse_surfaces};
+        fn surfaces(prefs: &SurfacePrefs) -> Vec<SettingsLine> {
+            let (p, n, b, a) = empty();
+            let live = LiveFacts {
+                surfaces: prefs.clone(),
+                ..LiveFacts::default()
+            };
+            let facts = SettingsFacts {
+                live: &live,
+                ..facts(&p, &n, &b, &a)
+            };
+            page_lines(PageId::Surfaces, &facts)
+        }
+        let value = |lines: &[SettingsLine], setting: S| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Stepper {
+                    value,
+                    up: SettingsAction::Live(LiveControl::Surface(s, 1)),
+                    ..
+                }
+                | SettingsLine::Choice {
+                    value,
+                    action: SettingsAction::Live(LiveControl::Surface(s, 1)),
+                    ..
+                } if *s == setting => Some(value.clone()),
+                _ => None,
+            })
+        };
+        let defaults = SurfacePrefs::default();
+        let lines = surfaces(&defaults);
+        assert_eq!(value(&lines, S::OsdDwell).as_deref(), Some("1.6 s"));
+        assert_eq!(value(&lines, S::SessionHold).as_deref(), Some("1.0 s"));
+        assert_eq!(value(&lines, S::DashboardWidth).as_deref(), Some("520 px"));
+        assert_eq!(value(&lines, S::ClockScale).as_deref(), Some("100 %"));
+        assert_eq!(value(&lines, S::DesktopClock).as_deref(), Some("On"));
+        assert_eq!(
+            crate::dashboard_panel::dashboard_width_for(&defaults),
+            520.0
+        );
+        assert_eq!(
+            crate::dashboard_panel::shown_tabs_for(&defaults).len(),
+            crate::dashboard_panel::DashTab::ALL.len()
+        );
+
+        // Change the values: the page, the render functions and the reload
+        // agree; the dashboard's visible tabs honor the hidden set with one
+        // tab kept.
+        let mut p = SurfacePrefs {
+            osd_dwell_ms: 2500,
+            session_hold_ms: 1500,
+            dashboard_width: 640,
+            clock_scale_pct: 130,
+            clock_date: false,
+            clock_seconds: true,
+            desktop_clock: false,
+            desktop_visualiser: false,
+            visualiser_scale_pct: 80,
+            workspaces_tile_px: 160,
+            workspaces_windows: 10,
+            ..SurfacePrefs::default()
+        };
+        p.dashboard_hidden_tabs.insert("resources".into());
+        assert!(p.is_valid());
+        let lines = surfaces(&p);
+        assert_eq!(value(&lines, S::OsdDwell).as_deref(), Some("2.5 s"));
+        assert_eq!(value(&lines, S::SessionHold).as_deref(), Some("1.5 s"));
+        assert_eq!(value(&lines, S::DashboardWidth).as_deref(), Some("640 px"));
+        assert_eq!(value(&lines, S::ClockScale).as_deref(), Some("130 %"));
+        assert_eq!(value(&lines, S::ClockSeconds).as_deref(), Some("On"));
+        assert_eq!(value(&lines, S::DesktopClock).as_deref(), Some("Off"));
+        assert_eq!(value(&lines, S::DesktopVisualiser).as_deref(), Some("Off"));
+        assert_eq!(value(&lines, S::VisualiserScale).as_deref(), Some("80 %"));
+        assert_eq!(value(&lines, S::WorkspacesTile).as_deref(), Some("160 px"));
+        assert_eq!(value(&lines, S::WorkspacesWindows).as_deref(), Some("10"));
+        assert_eq!(crate::dashboard_panel::dashboard_width_for(&p), 640.0);
+        let tabs = crate::dashboard_panel::shown_tabs_for(&p);
+        assert_eq!(tabs.len(), crate::dashboard_panel::DashTab::ALL.len() - 1);
+        assert!(!tabs.contains(&crate::dashboard_panel::DashTab::Resources));
+
+        let reloaded = parse_surfaces(&serde_json::to_string(&p).unwrap());
+        assert_eq!(reloaded, p);
+        assert_eq!(
+            crate::dashboard_panel::dashboard_width_for(&reloaded),
+            640.0
+        );
+        assert_eq!(crate::dashboard_panel::shown_tabs_for(&reloaded), tabs);
+        let back = parse_surfaces(&serde_json::to_string(&SurfacePrefs::default()).unwrap());
+        assert_eq!(back, defaults);
+        assert_eq!(crate::dashboard_panel::dashboard_width_for(&back), 520.0);
+        assert_eq!(
+            crate::dashboard_panel::shown_tabs_for(&back).len(),
+            crate::dashboard_panel::DashTab::ALL.len()
+        );
+    }
 }
