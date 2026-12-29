@@ -66,6 +66,7 @@ pub mod product_profile;
 pub mod product_reference_consumer;
 pub mod product_runtime;
 pub mod product_scene;
+mod product_scene_engine;
 pub mod product_shared_envelope;
 pub mod product_shell_blur;
 pub mod product_status_session;

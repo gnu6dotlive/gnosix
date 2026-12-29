@@ -24,12 +24,16 @@ the old surface behind its proof. This file is the matrix Q10 asks for and
 | Scene algebra and dynamics | `@gnu6/in` (in.gnu6, pinned); `src/tx/tx.js`, `src/algebra` in the bundle | `crates/in-gnu6-core` (P0, `f97cb491`) | the nine scene laws (`inspect_scene_laws`), `SceneEngine` transactions, analytic spring, hierarchy, lifecycle | `in.gnu6` is the reference; the crate reproduces `ENGINE-CONFORMANCE-v1` (32 TS tests, 7 Rust tests) | n/a | SOURCE-QUALIFIED (tests and clippy in `cargo xtask ci`; not yet wired into `gnos-ux-gpui`) |
 | Product contracts | `src/lab/presets.js`, `src/product/*` | `in-gnu-os-settings-core`, `in-gnu-os-desktop-profiles`, `in-gnu-os-settings-read-model`, `gnosix-hyprland` | — (settings/profile contracts, not scene laws) | typed, effect-free contracts; profile store writes through its authority | n/a | PROVEN (profile store), SOURCE-QUALIFIED (settings core, default profile) |
 
-**Wiring (2026-12-28).** `gnos-ux-gpui` now depends on `in-gnu6-core`: the
-shared Dock/AppStack envelope advances through `spring_step` with the shell's
-material spring (`SpringConfig`, Advanced › Extrusion, ADR-001). The scene
-transactions (`SceneEngine`) and `world_pose` hierarchy are still outside
-`in-gnu6-core`; the "engine law" column below stays the target law for those
-surfaces until they are re-based.
+**Wiring (2026-12-29).** `gnos-ux-gpui` depends on `in-gnu6-core`:
+- the shared Dock/AppStack envelope advances through `spring_step` with the
+  shell's material spring (`SpringConfig`, Advanced › Extrusion, ADR-001);
+- every `ProductLayout::frame` commits its scene nodes and relations through
+  `SceneEngine::mutate` (scene laws: order permutation, acyclic parent,
+  explicit relation kinds), and each child's envelope origin is recomputed
+  from its parent's world pose through `world_pose`
+  (`product_scene_engine.rs`). Interaction transactions (attention/panel
+  toggles) still use the product's own state machine; the "engine law" column
+  below stays the target law for the remaining surfaces.
 
 ## 2. Bar and modules
 
