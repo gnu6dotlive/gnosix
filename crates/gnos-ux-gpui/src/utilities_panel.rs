@@ -29,6 +29,7 @@ const TOGGLE: f32 = 56.0;
 const TOGGLE_HEIGHT: f32 = 66.0;
 const TOGGLE_GAP: f32 = 6.0;
 const ROW: f32 = 40.0;
+const STATUS_ROW: f32 = 22.0;
 const LABEL_WIDTH: f32 = 104.0;
 /// How fast the shown height follows the content (per second; about
 /// 250 ms to settle), and when it counts as arrived.
@@ -166,6 +167,9 @@ pub struct UtilitiesModel {
     /// Q3: the default output's volume, in percent; None when no output is
     /// observed or its level is unknown.
     pub volume: Option<u8>,
+    /// Q3: short observed status lines (network, Bluetooth, power), already
+    /// in the user's language, shown under the quick toggles.
+    pub status: Vec<String>,
     /// Displays are being detected (DDC/CI is slow).
     pub detecting: bool,
 }
@@ -469,6 +473,7 @@ impl UtilitiesPanel {
             + GAP
             + TOGGLE_HEIGHT
             + GAP
+            + self.model.status.len() as f32 * STATUS_ROW
             + HEADER
             + GAP / 2.0
             + rows * ROW
@@ -505,6 +510,16 @@ impl UtilitiesPanel {
             });
         }
         y += TOGGLE_HEIGHT + GAP;
+        for text in &self.model.status {
+            rows.push(UtilitiesRow::Caption {
+                text: text.clone(),
+                x: PAD,
+                y,
+                width: inner,
+                height: STATUS_ROW,
+            });
+            y += STATUS_ROW;
+        }
         rows.push(UtilitiesRow::Header {
             text: t("Brightness"),
             x: PAD,
@@ -789,6 +804,7 @@ mod tests {
                 })
                 .collect(),
             volume: Some(50),
+            status: Vec::new(),
             detecting: false,
         }
     }
@@ -933,6 +949,33 @@ mod tests {
                 ..
             }
         )));
+    }
+
+    #[test]
+    fn observed_status_lines_grow_the_panel_under_the_toggles() {
+        let mut p = open_panel(RailSide::Left, 1);
+        let before = p.frame().unwrap().rect.height();
+        let mut m = p.model().clone();
+        m.status = vec![
+            "Wi-Fi: gnu6-lab".into(),
+            "Bluetooth: off".into(),
+            "Remaining: 82% · Charging".into(),
+        ];
+        assert!(p.set_model(m));
+        p.tick(Instant::now(), true);
+        let rows = p.rows();
+        let captions: Vec<&str> = rows
+            .iter()
+            .filter_map(|r| match r {
+                UtilitiesRow::Caption { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(captions.contains(&"Wi-Fi: gnu6-lab"));
+        assert!(captions.contains(&"Bluetooth: off"));
+        assert!(captions.contains(&"Remaining: 82% · Charging"));
+        let after = p.frame().unwrap().rect.height();
+        assert!((after - before - 3.0 * STATUS_ROW).abs() < 0.5);
     }
 
     #[test]
