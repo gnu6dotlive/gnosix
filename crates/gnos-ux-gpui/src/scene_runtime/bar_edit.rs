@@ -257,6 +257,7 @@ impl SceneHost {
     pub(super) fn bar_edit_stop(&mut self) {
         self.bar_edit_mode = false;
         self.bar_edit_focus = None;
+        self.bar_edit_pressed = None;
         self.bar_edit_reveal.retarget(false, false);
         self.reset_bar_edit_pointer();
     }
@@ -281,8 +282,9 @@ impl SceneHost {
         changed
     }
 
-    /// A primary press on the « Done » pill leaves the edit mode. Returns
-    /// whether the press was the pill's.
+    /// A primary press on the « Done » pill holds it down; the release
+    /// decides (see `bar_edit_release`). Returns whether the press was the
+    /// pill's.
     pub(super) fn bar_edit_done_click(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
         let Some(rect) = self.bar_edit_done_rect() else {
             return false;
@@ -290,10 +292,46 @@ impl SceneHost {
         if !rect.contains(x, y) {
             return false;
         }
-        self.bar_edit_stop();
-        println!("GNOS_UX_BAR_EDIT state=stop reason=done");
+        self.bar_edit_pressed = Some(EditControl::Done);
         self.swallow_click = true;
         cx.notify();
+        true
+    }
+
+    /// The primary release on the edit controls: a held control runs its
+    /// action only when the pointer is still on it. Returns whether this
+    /// release belonged to edit mode.
+    pub(super) fn bar_edit_release(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
+        let Some(pressed) = self.bar_edit_pressed.take() else {
+            return false;
+        };
+        self.swallow_click = false;
+        cx.notify();
+        match pressed {
+            EditControl::Done => {
+                if self
+                    .bar_edit_done_rect()
+                    .is_some_and(|rect| rect.contains(x, y))
+                {
+                    self.bar_edit_stop();
+                    println!("GNOS_UX_BAR_EDIT state=stop reason=done");
+                }
+            }
+            EditControl::Slot(zone) => {
+                if let Some(slot) = self
+                    .bar_edit_slots()
+                    .into_iter()
+                    .find(|slot| slot.zone == zone && slot.contains(x, y))
+                {
+                    self.bar_edit_open_slot(
+                        zone,
+                        slot.x + slot.size / 2.0,
+                        slot.y + slot.size / 2.0,
+                        cx,
+                    );
+                }
+            }
+        }
         true
     }
 
@@ -326,8 +364,9 @@ impl SceneHost {
         }
     }
 
-    /// A primary press on a `+` slot: open the hidden-module menu for that
-    /// zone. Returns whether the press was a slot's.
+    /// A primary press on a `+` slot holds it down (pressed state); the
+    /// release opens the hidden-module menu for that zone. Returns whether
+    /// the press was a slot's.
     pub(super) fn bar_edit_slot_click(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
         if !self.bar_edit_mode || self.bar_travelling || self.settings.is_open() {
             return false;
@@ -340,8 +379,9 @@ impl SceneHost {
         else {
             return false;
         };
-        self.bar_edit_open_slot(zone, x, y, cx);
+        self.bar_edit_pressed = Some(EditControl::Slot(zone));
         self.swallow_click = true;
+        cx.notify();
         true
     }
 
@@ -478,6 +518,7 @@ impl SceneHost {
                 }))
                 .children(slots.into_iter().map(move |slot| {
                     let focused = self.bar_edit_focus == Some(EditControl::Slot(slot.zone));
+                    let pressed = self.bar_edit_pressed == Some(EditControl::Slot(slot.zone));
                     let hot = focused || self.bar_edit_slot_hover == Some(slot.zone);
                     let state = if focused {
                         ProductControlState::Selected
@@ -492,12 +533,13 @@ impl SceneHost {
                         .w(px(slot.size))
                         .h(px(slot.size))
                         .rounded(px(radius))
-                        .border_color(if hot {
+                        .border_color(if hot || pressed {
                             ProductPalette::accent()
                         } else {
                             ProductPalette::border_selected()
                         })
-                        .when(hot, |d| d.bg(ProductPalette::control_hover()))
+                        .when(pressed, |d| d.bg(ProductPalette::control_pressed()))
+                        .when(hot && !pressed, |d| d.bg(ProductPalette::control_hover()))
                         .flex()
                         .items_center()
                         .justify_center()
@@ -528,6 +570,7 @@ impl SceneHost {
             ProductRadius, ProductTextStyle, control_accessibility, text,
         };
         let focused = self.bar_edit_focus == Some(EditControl::Done);
+        let pressed = self.bar_edit_pressed == Some(EditControl::Done);
         let hot = focused || self.bar_edit_done_hover;
         let label = gnos_i18n::t("Done editing");
         let state = if focused {
@@ -544,12 +587,14 @@ impl SceneHost {
             .w(px(rect.width))
             .h(px(rect.height))
             .rounded(px(ProductRadius::control()))
-            .bg(if hot {
+            .bg(if pressed {
+                ProductPalette::control_pressed()
+            } else if hot {
                 ProductPalette::control_hover()
             } else {
                 ProductPalette::panel_elevated()
             })
-            .border_color(if hot {
+            .border_color(if hot || pressed {
                 ProductPalette::accent()
             } else {
                 ProductPalette::border()

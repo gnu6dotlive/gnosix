@@ -526,6 +526,9 @@ struct SceneHost {
     /// BAR-01L: the edit control reached by Tab (slots, then Done).
     #[cfg(feature = "component-lab")]
     bar_edit_focus: Option<bar_edit::EditControl>,
+    /// BAR-01L: the edit control held down by a primary press.
+    #[cfg(feature = "component-lab")]
+    bar_edit_pressed: Option<bar_edit::EditControl>,
     /// BAR-01K: the open menu's extrusion on the shared material spring.
     #[cfg(feature = "component-lab")]
     bar_overlay_reveal: bar_menu::MenuReveal,
@@ -1828,6 +1831,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             bar_edit_done_hover: false,
             #[cfg(feature = "component-lab")]
             bar_edit_focus: None,
+            #[cfg(feature = "component-lab")]
+            bar_edit_pressed: None,
             #[cfg(feature = "component-lab")]
             bar_overlay_reveal: bar_menu::MenuReveal::default(),
             #[cfg(feature = "component-lab")]
@@ -6779,6 +6784,20 @@ impl Render for SceneHost {
                                 && this.bar_module_up(window, cx)
                             {
                                 this.swallow_click = false;
+                                cx.stop_propagation();
+                                return;
+                            }
+                            // BAR-01K: a pressed menu row chooses on release
+                            // (or cancels when released off it).
+                            #[cfg(feature = "component-lab")]
+                            if this.bar_menu_release(x, y, cx) {
+                                cx.stop_propagation();
+                                return;
+                            }
+                            // BAR-01L: the edit controls' release (Done, or a
+                            // `+` slot's add menu).
+                            #[cfg(feature = "component-lab")]
+                            if this.bar_edit_release(x, y, cx) {
                                 cx.stop_propagation();
                                 return;
                             }
