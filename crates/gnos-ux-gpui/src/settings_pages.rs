@@ -271,6 +271,7 @@ pub enum SurfaceSetting {
     DeckPad,
     FrameThickness,
     FrameRounding,
+    HoleCorner,
     Aim,
     AimSlack,
     AimSpeed,
@@ -1375,6 +1376,15 @@ fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
     ));
     lines.push(SettingsLine::Caption(
         t("The radius of the hole's corners where windows live.").into(),
+    ));
+    lines.push(live_choice(
+        t("Hole corners"),
+        t(shape.hole_corner.label()).to_owned(),
+        LiveControl::Surface(S::HoleCorner, 1),
+    ));
+    lines.push(SettingsLine::Caption(
+        t("Circular: an arc of a circle. Continuous: a superellipse, with no break in curvature.")
+            .into(),
     ));
     lines
 }
@@ -3204,6 +3214,7 @@ mod tests {
                 LiveControl::Surface(SurfaceSetting::MaterialMass, 1),
                 LiveControl::Surface(SurfaceSetting::FrameThickness, 1),
                 LiveControl::Surface(SurfaceSetting::FrameRounding, 1),
+                LiveControl::Surface(SurfaceSetting::HoleCorner, 1),
             ]
         );
         // A preset shows its values as facts, not as steppers.
@@ -3374,6 +3385,7 @@ mod tests {
             assert!(labels.contains(&"Mass"));
             assert!(labels.contains(&"Frame thickness"));
             assert!(labels.contains(&"Frame rounding"));
+            assert!(labels.contains(&"Hole corners"));
             for header in ["Material", "Extrusion", "Frame"] {
                 assert!(lines.iter().any(|line| matches!(
                     line,
@@ -3387,14 +3399,15 @@ mod tests {
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
-    /// most 103 choice and stepper controls (90 on the default facts, 91
-    /// with the profile client, 103 with the shell's surfaces). Adding one
+    /// most 104 choice and stepper controls (90 on the default facts, 91
+    /// with the profile client, 104 with the shell's surfaces). Adding one
     /// takes another's place, or an ADR raises the ratchet and says why
-    /// (ADR-001: the Advanced page, ceiling 103; 9 of its controls have
-    /// landed: the material spring, Congé, Marge autour des cartes, Retrait
-    /// des cartes du bord, frame thickness and rounding; ADR-002: the Region
-    /// choice; ADR-003: the Reduced motion choice of Appearance; ADR-004:
-    /// the AppStack behaviour on the Deck page, 94).
+    /// (ADR-001: the Advanced page; 10 of its 11 native controls have landed:
+    /// the material spring, Congé, Marge autour des cartes, Retrait des
+    /// cartes du bord, frame thickness and rounding, Coins du trou; ADR-005:
+    /// ceiling 105, Arrondi is the eleventh; ADR-002: the Region choice;
+    /// ADR-003: the Reduced motion choice of Appearance; ADR-004: the
+    /// AppStack behaviour on the Deck page, 94).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -3417,7 +3430,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 103;
+    const SETTINGS_CONTROLS_RATCHET: usize = 104;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {

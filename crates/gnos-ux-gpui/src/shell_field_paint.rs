@@ -251,6 +251,7 @@ impl ShellFieldCache {
                 hollow: FieldBox::new(hole.x0, hole.y0, hole.x1, hole.y1, border.radius),
                 members: members.to_vec(),
                 blend,
+                corner: border.corner,
             };
             let bands: Vec<f32> = match material.shadow {
                 Some(_) => (0..)

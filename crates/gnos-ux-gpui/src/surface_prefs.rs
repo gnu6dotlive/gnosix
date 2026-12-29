@@ -723,6 +723,38 @@ impl MaterialSpring {
     }
 }
 
+/// ADR-001 (Advanced › Cadre › Coins du trou): the hole's corner curve.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HoleCorner {
+    #[default]
+    Circular,
+    Continuous,
+}
+
+impl HoleCorner {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Circular => "Circular",     // i18n
+            Self::Continuous => "Continuous", // i18n
+        }
+    }
+
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::Circular => Self::Continuous,
+            Self::Continuous => Self::Circular,
+        }
+    }
+
+    pub fn shape(self) -> gnos_ux_surface::grammar::shell_field::CornerShape {
+        match self {
+            Self::Circular => gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
+            Self::Continuous => gnos_ux_surface::grammar::shell_field::CornerShape::Continuous,
+        }
+    }
+}
+
 /// ADR-001 (Advanced › Matière and Cadre): the shell's shape around the
 /// screen. Every value is the native constant it replaces, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -738,6 +770,8 @@ pub struct ShapePrefs {
     pub deck_gap_px: u32,
     /// Retrait des cartes du bord, 4..=24, default 10 (`deck::PAD`).
     pub deck_pad_px: u32,
+    /// Coins du trou, default `Circular`.
+    pub hole_corner: HoleCorner,
 }
 
 impl Default for ShapePrefs {
@@ -753,6 +787,7 @@ impl ShapePrefs {
         frame_rounding_px: 25,
         deck_gap_px: 8,
         deck_pad_px: 10,
+        hole_corner: HoleCorner::Circular,
     };
 
     pub const fn is_valid(&self) -> bool {
@@ -791,6 +826,10 @@ impl ShapePrefs {
 
     pub fn step_deck_pad(&mut self, dir: i8) {
         Self::step(&mut self.deck_pad_px, dir, 4, 24);
+    }
+
+    pub fn step_hole_corner(&mut self) {
+        self.hole_corner = self.hole_corner.toggled();
     }
 }
 
@@ -1532,7 +1571,12 @@ mod tests {
         assert_eq!(shape.frame_rounding_px, 25);
         assert_eq!(shape.deck_gap_px, 8);
         assert_eq!(shape.deck_pad_px, 10);
+        assert_eq!(shape.hole_corner, HoleCorner::Circular);
         assert!(shape.is_valid());
+        shape.step_hole_corner();
+        assert_eq!(shape.hole_corner, HoleCorner::Continuous);
+        shape.step_hole_corner();
+        assert_eq!(shape.hole_corner, HoleCorner::Circular);
         shape.step_joint_fillet(1);
         shape.step_frame_thickness(-1);
         shape.step_frame_rounding(1);

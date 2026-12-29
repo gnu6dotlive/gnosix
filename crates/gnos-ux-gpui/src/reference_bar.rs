@@ -54,6 +54,18 @@ pub fn border_thickness() -> f32 {
     }
 }
 
+/// ADR-001 (Advanced › Cadre): the hole's corner curve in force.
+pub fn hole_corner() -> gnos_ux_surface::grammar::shell_field::CornerShape {
+    #[cfg(feature = "component-lab")]
+    {
+        crate::surface_prefs::current().shape.hole_corner.shape()
+    }
+    #[cfg(not(feature = "component-lab"))]
+    {
+        gnos_ux_surface::grammar::shell_field::CornerShape::Circular
+    }
+}
+
 /// ADR-001 (Advanced › Cadre): the hole's corner radius in force.
 pub fn border_rounding() -> f32 {
     #[cfg(feature = "component-lab")]
@@ -1978,6 +1990,7 @@ pub fn reference_shell_border_on(
         right,
         bottom,
         radius: border_rounding(),
+        corner: hole_corner(),
     }
 }
 
@@ -2003,6 +2016,7 @@ pub fn reference_shell_border_for(bar_present: bool) -> crate::product_shell_mat
         border_thickness(),
         border_rounding(),
     )
+    .with_corner(hole_corner())
 }
 
 /// `MultiEffect.blurMax` and `shadowColor` alpha of the shell's shadow.
