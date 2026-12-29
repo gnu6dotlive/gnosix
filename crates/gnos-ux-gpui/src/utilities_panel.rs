@@ -163,6 +163,9 @@ pub struct BrightnessRow {
 pub struct UtilitiesModel {
     pub toggles: Vec<ToggleState>,
     pub brightness: Vec<BrightnessRow>,
+    /// Q3: the default output's volume, in percent; None when no output is
+    /// observed or its level is unknown.
+    pub volume: Option<u8>,
     /// Displays are being detected (DDC/CI is slow).
     pub detecting: bool,
 }
@@ -172,6 +175,7 @@ pub struct UtilitiesModel {
 pub enum UtilitiesEffect {
     Toggle { kind: ToggleKind, enable: bool },
     Brightness { index: usize, percent: u8 },
+    Volume { percent: u8 },
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -210,6 +214,16 @@ pub enum UtilitiesRow {
         percent: Option<u8>,
         preview: Option<u8>,
         pending: bool,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+    /// Q3: the default output's volume slider (same gesture as a brightness
+    /// slider).
+    Volume {
+        percent: Option<u8>,
+        preview: Option<u8>,
         x: f32,
         y: f32,
         width: f32,
@@ -261,6 +275,13 @@ impl UtilitiesRow {
                 width,
                 height,
                 ..
+            }
+            | Self::Volume {
+                x,
+                y,
+                width,
+                height,
+                ..
             } => (*x, *y, *width, *height),
         }
     }
@@ -275,6 +296,14 @@ impl UtilitiesRow {
 enum Press {
     Toggle(ToggleKind),
     Slider(usize),
+    Volume,
+}
+
+fn volume_percent(x: f32, width: f32, lx: f32) -> u8 {
+    if width <= 0.0 {
+        return 0;
+    }
+    (((lx - x) / width).clamp(0.0, 1.0) * 100.0).round() as u8
 }
 
 pub struct UtilitiesPanel {
@@ -289,6 +318,7 @@ pub struct UtilitiesPanel {
     model: UtilitiesModel,
     press: Option<Press>,
     preview: Option<(usize, u8)>,
+    volume_preview: Option<u8>,
     /// The height shown: it follows the content's height (rows arrive
     /// once the displays are detected) instead of jumping to it.
     shown_height: Option<f32>,
@@ -313,6 +343,7 @@ impl UtilitiesPanel {
             model: UtilitiesModel::default(),
             press: None,
             preview: None,
+            volume_preview: None,
             shown_height: None,
             last_tick: None,
         }
@@ -356,6 +387,12 @@ impl UtilitiesPanel {
         {
             self.preview = None;
         }
+        if self.volume_preview.is_some()
+            && !matches!(self.press, Some(Press::Volume))
+            && model.volume != self.model.volume
+        {
+            self.volume_preview = None;
+        }
         self.model = model;
         true
     }
@@ -376,6 +413,8 @@ impl UtilitiesPanel {
         }
         self.open = false;
         self.press = None;
+        self.preview = None;
+        self.volume_preview = None;
         self.motion.set_open(false);
         true
     }
@@ -426,7 +465,18 @@ impl UtilitiesPanel {
 
     fn height(&self) -> f32 {
         let rows = self.model.brightness.len().max(1) as f32;
-        PAD + HEADER + GAP + TOGGLE_HEIGHT + GAP + HEADER + GAP / 2.0 + rows * ROW + PAD
+        PAD + HEADER
+            + GAP
+            + TOGGLE_HEIGHT
+            + GAP
+            + HEADER
+            + GAP / 2.0
+            + rows * ROW
+            + GAP / 2.0
+            + HEADER
+            + GAP / 2.0
+            + ROW
+            + PAD
     }
 
     /// The parts, laid out in panel coordinates.
@@ -496,6 +546,23 @@ impl UtilitiesPanel {
             });
             y += ROW;
         }
+        y += GAP / 2.0;
+        rows.push(UtilitiesRow::Header {
+            text: t("Volume"),
+            x: PAD,
+            y,
+            width: inner,
+            height: HEADER,
+        });
+        y += HEADER + GAP / 2.0;
+        rows.push(UtilitiesRow::Volume {
+            percent: self.model.volume,
+            preview: self.volume_preview,
+            x: PAD,
+            y,
+            width: inner,
+            height: ROW,
+        });
         rows
     }
 
@@ -601,6 +668,12 @@ impl UtilitiesPanel {
                         outcome.changed = true;
                     }
                 }
+                UtilitiesRow::Volume { x, width, .. } => {
+                    self.press = Some(Press::Volume);
+                    let p = volume_percent(x, width, lx);
+                    self.volume_preview = Some(p);
+                    outcome.changed = true;
+                }
                 _ => {}
             }
         }
@@ -616,6 +689,14 @@ impl UtilitiesPanel {
             outcome.consumed = true;
             if self.preview != Some((index, p)) {
                 self.preview = Some((index, p));
+                outcome.changed = true;
+            }
+        } else if let Some(Press::Volume) = self.press {
+            let lx = x - self.frame().map_or(0.0, |f| f.rect.left());
+            let p = volume_percent(PAD, PANEL_WIDTH - 2.0 * PAD, lx);
+            outcome.consumed = true;
+            if self.volume_preview != Some(p) {
+                self.volume_preview = Some(p);
                 outcome.changed = true;
             }
         } else if self.local(x, y).is_some() {
@@ -662,6 +743,16 @@ impl UtilitiesPanel {
                     outcome.changed = true;
                 }
             }
+            Press::Volume => {
+                if let Some(percent) = self.volume_preview {
+                    if self.model.volume != Some(percent) {
+                        outcome.effects.push(UtilitiesEffect::Volume { percent });
+                    } else {
+                        self.volume_preview = None;
+                    }
+                    outcome.changed = true;
+                }
+            }
         }
         outcome
     }
@@ -697,6 +788,7 @@ mod tests {
                     pending: false,
                 })
                 .collect(),
+            volume: Some(50),
             detecting: false,
         }
     }
@@ -838,6 +930,45 @@ mod tests {
             r,
             UtilitiesRow::Slider {
                 preview: Some(_),
+                ..
+            }
+        )));
+    }
+
+    #[test]
+    fn the_volume_slider_previews_and_asks_once_on_release() {
+        let mut p = open_panel(RailSide::Left, 1);
+        let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Volume { .. }));
+        assert!(p.pointer_down(x, y).consumed);
+        let inner = PANEL_WIDTH - 2.0 * PAD;
+        let frame = p.frame().unwrap();
+        let at = frame.rect.left() + PAD + inner * 0.8;
+        assert!(p.pointer_moved(at, y).changed);
+        assert!(p.rows().iter().any(|r| matches!(
+            r,
+            UtilitiesRow::Volume {
+                preview: Some(80),
+                ..
+            }
+        )));
+        let up = p.pointer_up(at, y);
+        assert_eq!(up.effects, [UtilitiesEffect::Volume { percent: 80 }]);
+        // The observed value is unchanged: the preview stays until it is.
+        assert!(p.rows().iter().any(|r| matches!(
+            r,
+            UtilitiesRow::Volume {
+                preview: Some(80),
+                ..
+            }
+        )));
+        let mut observed = p.model().clone();
+        observed.volume = Some(80);
+        p.set_model(observed);
+        assert!(p.rows().iter().any(|r| matches!(
+            r,
+            UtilitiesRow::Volume {
+                percent: Some(80),
+                preview: None,
                 ..
             }
         )));

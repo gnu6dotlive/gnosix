@@ -38,6 +38,45 @@ fn mark(kind: ToggleKind) -> &'static str {
     }
 }
 
+fn slider_element(rect: (f32, f32, f32, f32), shown: Option<u8>, pending: bool) -> Div {
+    let (_, _, w, h) = rect;
+    let fill = shown.map_or(0.0, |p| w * f32::from(p) / 100.0);
+    let mut track = div()
+        .absolute()
+        .left(px(0.0))
+        .top(px((h - TRACK) / 2.0))
+        .w(px(w))
+        .h(px(TRACK))
+        .rounded(px(TRACK / 2.0))
+        .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST));
+    if shown.is_some() {
+        track = track.child(
+            div()
+                .absolute()
+                .left(px(0.0))
+                .top(px(0.0))
+                .w(px(fill))
+                .h(px(TRACK))
+                .rounded(px(TRACK / 2.0))
+                .bg(rgba(if pending {
+                    COLOR_OUTLINE_VARIANT
+                } else {
+                    COLOR_PRIMARY
+                })),
+        );
+    }
+    let label = shown.map_or("—".to_owned(), |p| format!("{p}%"));
+    placed(rect).child(track).child(
+        div()
+            .absolute()
+            .right(px(0.0))
+            .top(px(0.0))
+            .text_size(px(10.0))
+            .text_color(rgba(COLOR_ON_SURFACE_VARIANT))
+            .child(label),
+    )
+}
+
 fn row_element(row: UtilitiesRow) -> Div {
     let rect = row.rect();
     match row {
@@ -101,45 +140,10 @@ fn row_element(row: UtilitiesRow) -> Div {
             preview,
             pending,
             ..
-        } => {
-            let (_, _, w, h) = rect;
-            let shown = preview.or(percent);
-            let fill = shown.map_or(0.0, |p| w * f32::from(p) / 100.0);
-            let mut track = div()
-                .absolute()
-                .left(px(0.0))
-                .top(px((h - TRACK) / 2.0))
-                .w(px(w))
-                .h(px(TRACK))
-                .rounded(px(TRACK / 2.0))
-                .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST));
-            if shown.is_some() {
-                track = track.child(
-                    div()
-                        .absolute()
-                        .left(px(0.0))
-                        .top(px(0.0))
-                        .w(px(fill))
-                        .h(px(TRACK))
-                        .rounded(px(TRACK / 2.0))
-                        .bg(rgba(if pending {
-                            COLOR_OUTLINE_VARIANT
-                        } else {
-                            COLOR_PRIMARY
-                        })),
-                );
-            }
-            let label = shown.map_or("—".to_owned(), |p| format!("{p}%"));
-            placed(rect).child(track).child(
-                div()
-                    .absolute()
-                    .right(px(0.0))
-                    .top(px(0.0))
-                    .text_size(px(10.0))
-                    .text_color(rgba(COLOR_ON_SURFACE_VARIANT))
-                    .child(label),
-            )
-        }
+        } => slider_element(rect, preview.or(percent), pending),
+        UtilitiesRow::Volume {
+            percent, preview, ..
+        } => slider_element(rect, preview.or(percent), false),
     }
 }
 

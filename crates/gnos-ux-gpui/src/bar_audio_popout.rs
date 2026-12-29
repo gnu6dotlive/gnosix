@@ -139,6 +139,27 @@ impl AudioPopoutModel {
         }
     }
 
+    /// Q3 (Utilities › Volume): the typed intents for a volume percentage,
+    /// unmuting like `set_volume`.
+    pub fn volume_intents(&self, percent: u8) -> Vec<AudioIntent> {
+        let Some(output) = self.output else {
+            return Vec::new();
+        };
+        let Ok(level) = ProductVolume::new(f32::from(percent.min(100)) / 100.0) else {
+            return Vec::new();
+        };
+        let mut intents = vec![AudioIntent::SetOutputVolume {
+            target: output.target,
+            level,
+        }];
+        if output.muted {
+            intents.push(AudioIntent::ToggleOutputMute {
+                target: output.target,
+            });
+        }
+        intents
+    }
+
     /// Setting the volume unmutes, as the reference `setVolume` does.
     fn set_volume(&self, level: f32) -> Vec<AudioPopoutEffect> {
         let Some(output) = self.output else {
