@@ -219,6 +219,8 @@ impl SceneHost {
                     .map_or("-", |n| n.as_str())
             );
         }
+        let audio =
+            crate::bar_audio_popout::AudioPopoutModel::from_snapshot(self.product_runtime.audio());
         let model = UtilitiesModel {
             toggles: self.utilities_toggles(),
             brightness: self
@@ -231,6 +233,10 @@ impl SceneHost {
                     pending: e.pending,
                 })
                 .collect(),
+            volume: audio
+                .output
+                .and_then(|output| output.level)
+                .map(|level| (level.clamp(0.0, 1.0) * 100.0).round() as u8),
             detecting: self.utilities_state.detecting,
         };
         changed |= self.utilities.set_model(model);
@@ -538,6 +544,18 @@ impl SceneHost {
     fn utilities_effect(&mut self, effect: UtilitiesEffect, cx: &mut Context<Self>) {
         match effect {
             UtilitiesEffect::Toggle { kind, enable } => self.utilities_toggle(kind, enable, cx),
+            UtilitiesEffect::Volume { percent } => {
+                let model = crate::bar_audio_popout::AudioPopoutModel::from_snapshot(
+                    self.product_runtime.audio(),
+                );
+                let intents = model.volume_intents(percent);
+                if let Some(audio) = self.audio_interaction_readonly(cx) {
+                    for intent in intents {
+                        println!("GNOS_UX_UTILITIES_AUDIO intent={intent:?}");
+                        (audio.dispatch)(cx, intent);
+                    }
+                }
+            }
             UtilitiesEffect::Brightness { index, percent } => {
                 self.utilities_brightness(index, percent, cx)
             }
