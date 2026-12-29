@@ -476,7 +476,7 @@ pub fn render_audio_status_with_interaction(
             .role(gpui::Role::Button)
             .hover(|style| style.bg(ProductPalette::control_hover()))
             .active(|style| style.bg(ProductPalette::control_pressed()))
-            .rounded(px(ProductRadius::CONTROL))
+            .rounded(px(ProductRadius::control()))
             .px(px(ProductSpacing::XXS))
             .on_click(move |_event, _window, cx| {
                 emit_audio_intent(&dispatch, cx, intent.clone());
@@ -715,7 +715,7 @@ pub fn render_tray(
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(ProductRadius::CONTROL))
+            .rounded(px(ProductRadius::control()))
             .text_color(if item.needs_attention {
                 ProductPalette::warning()
             } else {

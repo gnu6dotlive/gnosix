@@ -104,7 +104,7 @@ pub fn indicator_content(
         .flex()
         .items_center()
         .gap(px(ProductSpacing::XS))
-        .rounded(px(ProductRadius::CONTROL))
+        .rounded(px(ProductRadius::control()))
         .border_1()
         .border_color(tone)
         .bg(ProductPalette::panel_elevated())

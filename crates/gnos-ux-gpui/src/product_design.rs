@@ -129,8 +129,17 @@ impl ProductSpacing {
 pub struct ProductRadius;
 
 impl ProductRadius {
-    pub const CONTROL: f32 = 6.0;
-    pub const PANEL: f32 = 20.0;
+    /// One curvature authority (SUR-003): controls follow the shell's
+    /// `Arrondi` token, the same value the Bar rail entries and module tiles
+    /// use (`panel_rail::radius`).
+    pub fn control() -> f32 {
+        crate::panel_rail::radius()
+    }
+
+    pub const fn panel() -> f32 {
+        20.0
+    }
+
     pub const BADGE: f32 = 999.0;
 }
 
@@ -376,7 +385,7 @@ pub fn button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(ProductRadius::CONTROL))
+        .rounded(px(ProductRadius::control()))
         .border_1()
         .border_color(if selected {
             ProductPalette::border_selected()
@@ -437,7 +446,7 @@ pub fn selectable_item(
         .flex()
         .items_center()
         .justify_between()
-        .rounded(px(ProductRadius::CONTROL))
+        .rounded(px(ProductRadius::control()))
         .border_1()
         .border_color(if selected {
             ProductPalette::border_selected()
@@ -645,7 +654,7 @@ pub fn appstack_empty_state(
 pub fn panel() -> Div {
     div()
         .p(px(ProductSpacing::MD))
-        .rounded(px(ProductRadius::PANEL))
+        .rounded(px(ProductRadius::panel()))
         .border_1()
         .border_color(ProductPalette::border())
         .bg(ProductPalette::panel())
@@ -816,7 +825,7 @@ impl gpui::Render for ProductTooltip {
         div()
             .px(px(ProductSpacing::XS))
             .py(px(ProductSpacing::XXS))
-            .rounded(px(ProductRadius::CONTROL))
+            .rounded(px(ProductRadius::control()))
             .bg(ProductPalette::panel_elevated())
             .border_1()
             .border_color(ProductPalette::border())
@@ -955,5 +964,14 @@ mod tests {
             control_semantics(ProductControlState::Default).selected,
             Some(false)
         );
+    }
+    #[test]
+    fn product_controls_share_the_shell_curvature_authority() {
+        assert_eq!(
+            ProductRadius::control(),
+            crate::panel_rail::radius(),
+            "control corners must follow the same Arrondi authority as rail entries"
+        );
+        assert_eq!(ProductRadius::panel(), 20.0);
     }
 }

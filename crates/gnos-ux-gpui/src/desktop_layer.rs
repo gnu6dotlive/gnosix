@@ -14,7 +14,8 @@ use crate::reference_bar::{COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_PRI
 use gpui::prelude::*;
 use gpui::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, InteractiveElement, IntoElement,
-    ParentElement, Render, Styled, Subscription, Window, div, point, px, rgba, size,
+    ParentElement, Render, Styled, Subscription, Window, div, fill, linear_color_stop,
+    linear_gradient, point, px, rgba, size,
 };
 
 pub const DESKTOP_NAMESPACE: &str = "gnosix-desktop";
@@ -552,10 +553,63 @@ impl Render for DesktopLayer {
                     .size_full()
                     .object_fit(gpui::ObjectFit::Cover)
             }),
-            None => base,
+            // PARITE-AGNOSIX: the mockup's default ground when no picture is
+            // chosen: warm pools over a dark ground, with its dot weave.
+            None => base.child(agnosix_wallpaper()),
         };
         base.child(root.absolute().top_0().left_0())
     }
+}
+
+/// The Agnosix default desktop ground: the warm `wp-*` pools and `wp-dot`
+/// weave from `gnu6/desk` `src/render/tokens.js`. Painted behind the desktop
+/// modules, never taking input itself.
+fn agnosix_wallpaper() -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| (),
+        |bounds, _, window, _| {
+            let ground = linear_gradient(
+                135.0,
+                linear_color_stop(rgba(0x3d2e1cff), 0.0),
+                linear_color_stop(rgba(0x1b150eff), 1.0),
+            );
+            window.paint_quad(fill(bounds, ground));
+            let warm = linear_gradient(
+                35.0,
+                linear_color_stop(rgba(0x8a6a3ecc), 0.0),
+                linear_color_stop(rgba(0x2a201600), 1.0),
+            );
+            window.paint_quad(fill(bounds, warm));
+            let pool = linear_gradient(
+                310.0,
+                linear_color_stop(rgba(0xb08a5500), 0.0),
+                linear_color_stop(rgba(0xb08a5588), 1.0),
+            );
+            window.paint_quad(fill(bounds, pool));
+            let x0 = f32::from(bounds.origin.x);
+            let y0 = f32::from(bounds.origin.y);
+            let right = x0 + f32::from(bounds.size.width);
+            let bottom = y0 + f32::from(bounds.size.height);
+            let step = 26.0_f32;
+            let dot = 1.6_f32;
+            let mut y = y0 + 10.0;
+            while y < bottom {
+                let mut x = x0 + 10.0;
+                while x < right {
+                    window.paint_quad(fill(
+                        Bounds::new(point(px(x), px(y)), size(px(dot), px(dot))),
+                        rgba(0x0000002e),
+                    ));
+                    x += step;
+                }
+                y += step;
+            }
+        },
+    )
+    .absolute()
+    .left(px(0.0))
+    .top(px(0.0))
+    .size_full()
 }
 
 /// Open the desktop surface for one output and return its model.
