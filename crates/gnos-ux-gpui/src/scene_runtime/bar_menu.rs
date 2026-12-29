@@ -63,6 +63,12 @@ pub(super) struct BarMenu {
     pub title: String,
     pub items: Vec<BarMenuItem>,
     pub rect: MenuRect,
+    /// Row under the pointer (mouse mode).
+    pub hovered: Option<usize>,
+    /// Row selected from the keyboard (arrow mode).
+    pub selected: usize,
+    /// The keyboard has driven the selection since the menu opened.
+    pub keyboard: bool,
 }
 
 /// The Bar module behind a rail entry, if any.
@@ -211,6 +217,9 @@ impl BarMenu {
             title,
             items,
             rect,
+            hovered: None,
+            selected: 0,
+            keyboard: false,
         }
     }
 
@@ -242,11 +251,14 @@ impl BarMenu {
             title: gnos_i18n::t("Add a module").to_owned(),
             items,
             rect,
+            hovered: None,
+            selected: 0,
+            keyboard: false,
         })
     }
 
-    /// The action under a scene point, if any.
-    pub(super) fn hit(&self, x: f32, y: f32) -> Option<BarMenuAction> {
+    /// The row index under a scene point, if any.
+    pub(super) fn row_at(&self, x: f32, y: f32) -> Option<usize> {
         if !self.rect.contains(x, y) {
             return None;
         }
@@ -255,18 +267,61 @@ impl BarMenu {
         if row < 0.0 {
             return None;
         }
-        self.items
-            .get(usize::try_from(row as i64).ok()?)
-            .map(|item| item.action)
+        let index = usize::try_from(row as i64).ok()?;
+        (index < self.items.len()).then_some(index)
+    }
+
+    /// The action under a scene point, if any.
+    pub(super) fn hit(&self, x: f32, y: f32) -> Option<BarMenuAction> {
+        self.row_at(x, y).map(|index| self.items[index].action)
+    }
+
+    /// Follow the pointer: returns whether the highlighted row changed.
+    pub(super) fn set_hover(&mut self, x: f32, y: f32) -> bool {
+        let hovered = self.row_at(x, y);
+        if hovered == self.hovered {
+            return false;
+        }
+        self.hovered = hovered;
+        if hovered.is_some() {
+            self.keyboard = false;
+        }
+        true
+    }
+
+    /// Move the keyboard selection by `dir`, wrapping at the ends.
+    pub(super) fn move_selection(&mut self, dir: isize) -> usize {
+        let n = self.items.len() as isize;
+        if n == 0 {
+            return 0;
+        }
+        let next = (self.selected as isize + dir).rem_euclid(n);
+        self.selected = next as usize;
+        self.keyboard = true;
+        self.selected
+    }
+
+    /// The highlighted row, whichever input mode drives it.
+    pub(super) fn highlighted(&self) -> Option<usize> {
+        if self.keyboard {
+            (self.selected < self.items.len()).then_some(self.selected)
+        } else {
+            self.hovered
+        }
+    }
+
+    pub(super) fn selected_action(&self) -> Option<BarMenuAction> {
+        self.items.get(self.selected).map(|item| item.action)
     }
 
     /// The panel painted over the scene.
     pub(super) fn layer(&self) -> gpui::Div {
-        use crate::notification_view::line;
+        use crate::notification_view::{line, with_alpha};
         use crate::reference_bar::{
-            COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT,
+            COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY,
             COLOR_SURFACE_CONTAINER_HIGHEST,
         };
+        let highlighted = self.highlighted();
         div()
             .absolute()
             .left(px(self.rect.x))
@@ -288,10 +343,12 @@ impl BarMenu {
                     .px(px(8.0))
                     .child(line(&self.title, COLOR_ON_SURFACE_VARIANT, 11.0, 14.0)),
             )
-            .children(self.items.iter().map(|item| {
+            .children(self.items.iter().enumerate().map(|(index, item)| {
+                let hot = highlighted == Some(index);
                 div()
                     .h(px(ROW))
                     .rounded(px(8.0))
+                    .when(hot, |d| d.bg(with_alpha(COLOR_PRIMARY, 0x30)))
                     .flex()
                     .items_center()
                     .px(px(8.0))
@@ -341,8 +398,27 @@ impl SceneHost {
         );
         self.bar_menu = Some(menu);
         self.bar_menu_swallow_up = true;
+        // The menu is modal: the Bar's hover panels go back in instead of
+        // lingering behind it.
+        self.close_bar_overlays(cx);
         cx.notify();
         true
+    }
+
+    /// Put the Bar's transient surfaces back in before a modal menu or the
+    /// edit mode covers them.
+    fn close_bar_overlays(&mut self, cx: &mut Context<Self>) {
+        use crate::attention::Attendant;
+        self.attention_close(
+            &[
+                Attendant::Dashboard,
+                Attendant::Workspaces,
+                Attendant::Session,
+                Attendant::Utilities,
+                Attendant::Overflow,
+            ],
+            cx,
+        );
     }
 
     /// A primary press while the menu is open: choose the row, or close it
@@ -362,6 +438,40 @@ impl SceneHost {
         }
         // The release of this press acts on nothing beneath the menu either.
         self.swallow_click = true;
+        true
+    }
+
+    /// Keyboard on an open menu: arrows select, Enter/Space chooses, Escape
+    /// closes; the menu owns the keyboard while it is out.
+    pub(super) fn bar_menu_key(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(menu) = self.bar_menu.as_mut() else {
+            return false;
+        };
+        match event.keystroke.key.as_str() {
+            "up" => {
+                let index = menu.move_selection(-1);
+                println!("GNOS_UX_BAR_MENU state=select index={index}");
+                cx.notify();
+            }
+            "down" => {
+                let index = menu.move_selection(1);
+                println!("GNOS_UX_BAR_MENU state=select index={index}");
+                cx.notify();
+            }
+            "enter" | "space" => {
+                if let Some(action) = menu.selected_action() {
+                    self.bar_menu_apply(action, cx);
+                }
+            }
+            "escape" => {
+                self.bar_menu_escape(cx);
+            }
+            _ => {}
+        }
         true
     }
 
@@ -413,6 +523,7 @@ impl SceneHost {
                     println!("GNOS_UX_BAR_EDIT state=refused reason=layout_locked");
                 } else {
                     self.bar_edit_mode = true;
+                    self.close_bar_overlays(cx);
                     println!("GNOS_UX_BAR_EDIT state=start");
                 }
             }
@@ -642,5 +753,25 @@ mod tests {
             (20.0, 300.0, 26.0, 26.0)
         );
         assert!(overlay_input_regions((916.0, 1042.0), None, &[]).is_empty());
+    }
+    #[test]
+    fn menu_rows_hover_and_keyboard_selection_stay_in_bounds() {
+        let mut menu = BarMenu::open(
+            Some(E::Clock),
+            (30.0, 700.0),
+            (916.0, 1042.0),
+            Some(&order()),
+            false,
+            false,
+        );
+        let top = menu.rect.y + PAD + HEADER;
+        assert!(menu.set_hover(menu.rect.x + 10.0, top + ROW + 4.0));
+        assert_eq!(menu.highlighted(), Some(1));
+        assert!(!menu.set_hover(menu.rect.x + 10.0, top + ROW + 8.0));
+        assert_eq!(menu.move_selection(-1), menu.items.len() - 1);
+        assert_eq!(menu.highlighted(), Some(menu.items.len() - 1));
+        assert_eq!(menu.selected_action(), Some(BarMenuAction::OpenSettings));
+        assert_eq!(menu.move_selection(1), 0);
+        assert_eq!(menu.highlighted(), Some(0));
     }
 }

@@ -288,6 +288,21 @@ impl SceneHost {
             cx.notify();
             return true;
         }
+        // BAR-01K: Shift+F10 or the ContextMenu key opens the focused
+        // module's context menu, as the mockup's keyboard route does.
+        if event.keystroke.key == "contextmenu" || (shift && event.keystroke.key == "f10") {
+            if let Some(module) = modules.iter().find(|m| m.entry == entry) {
+                let (x, y) = centre(module.clip);
+                if self.bar_menu_secondary(x, y, cx) {
+                    if let Some(menu) = self.bar_menu.as_mut() {
+                        menu.keyboard = true;
+                    }
+                    println!("GNOS_UX_BAR_KEYS state=menu module={entry:?}");
+                }
+            }
+            cx.notify();
+            return true;
+        }
         let step: Option<isize> = match event.keystroke.key.as_str() {
             "left" | "up" => Some(-1),
             "right" | "down" => Some(1),

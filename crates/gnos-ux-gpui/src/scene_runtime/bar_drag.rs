@@ -237,6 +237,16 @@ impl SceneHost {
     pub(super) fn bar_module_up(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let press = self.bar_press.take();
         let Some(drag) = self.bar_drag.take() else {
+            // PARITE-AGNOSIX: in edit mode a click on a module opens its
+            // context menu (a long press still drags it; the menu carries
+            // Done, and the module keeps its ring).
+            if self.bar_edit_mode
+                && !self.settings.is_open()
+                && let Some(press) = press.as_ref()
+                && self.bar_menu.is_none()
+            {
+                return self.bar_menu_secondary(press.x, press.y, cx);
+            }
             // SURF-01B (U03): a click (no lift, no travel) on the status
             // icons opens or closes Utilities.
             // SURF-02B (S01): a click on the power button opens or closes
