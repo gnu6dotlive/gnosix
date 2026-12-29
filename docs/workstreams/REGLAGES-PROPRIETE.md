@@ -52,6 +52,9 @@ Une surface lit ce magasin ; elle ne garde pas une seconde copie du concept.
 3. Un changement de réglage prouve sa chaîne **page → rendu → rechargement →
    retour au défaut** : tests MR !58 pour Arrondi et le ressort, MR !60 pour le
    cadre (épaisseur, arrondi, coins du trou), la marge/retrait des cartes, le
-   congé, le champ de coque et la page Surfaces (largeur et onglets du tableau
-   de bord, OSD, session, horloge, visualiseur, panneau des espaces) ; les
-   autres contrôles suivent la même chaîne au fur et à mesure.
+   congé, le champ de coque, la page Surfaces (largeur et onglets du tableau
+   de bord, OSD, session, horloge, visualiseur, panneau des espaces), la
+   matière de la page Apparence (opacités, teinte, flou, masque, coque, opacité
+   par surface) et la page Comportement (délais, aim et sa dépendance, appui,
+   Deck). Les pages temps réel (réseau, audio, etc.) sont des actions live,
+   sans valeur stockée à recharger.
