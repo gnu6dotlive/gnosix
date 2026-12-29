@@ -228,10 +228,15 @@ pub enum BarModule {
     Clock,
     StatusIcons,
     Power,
+    /// Wave 3 (mockup's `native: null` tokens): the three modules that
+    /// enter the Bar as native modules.
+    Notifications,
+    Settings,
+    Applications,
 }
 
 impl BarModule {
-    pub const ALL: [BarModule; 7] = [
+    pub const ALL: [BarModule; 10] = [
         BarModule::Logo,
         BarModule::Workspaces,
         BarModule::ActiveWindow,
@@ -239,6 +244,9 @@ impl BarModule {
         BarModule::Clock,
         BarModule::StatusIcons,
         BarModule::Power,
+        BarModule::Notifications,
+        BarModule::Settings,
+        BarModule::Applications,
     ];
 
     fn index(self) -> usize {
@@ -265,7 +273,7 @@ pub enum BarModulePlace {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "BarModuleLayoutWire", into = "BarModuleLayoutWire")]
 pub struct BarModuleLayout {
-    places: [BarModulePlace; 7],
+    places: [BarModulePlace; 10],
 }
 
 /// The layout as written: three lists of module names.
@@ -305,7 +313,7 @@ impl BarModuleLayout {
     }
 
     pub fn from_groups(groups: [&[BarModule]; 3]) -> Result<Self, BarModuleLayoutError> {
-        let mut places = [BarModulePlace::Hidden; 7];
+        let mut places = [BarModulePlace::Hidden; 10];
         for (group, modules) in groups.iter().enumerate() {
             for (rank, module) in modules.iter().enumerate() {
                 let slot = &mut places[module.index()];

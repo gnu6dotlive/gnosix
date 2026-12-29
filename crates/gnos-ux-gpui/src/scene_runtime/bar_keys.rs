@@ -375,6 +375,23 @@ impl SceneHost {
                 .ok_or("refused"),
             // The first item the rail presents, as a primary click on it:
             // activate, or its menu when that is its primary action.
+            IdleBarEntry::Notifications => {
+                let outcome = if self.notification_centre.is_open() {
+                    self.notification_centre.close()
+                } else {
+                    self.notification_centre.open()
+                };
+                self.apply_toast_outcome(outcome, cx);
+                Ok(())
+            }
+            IdleBarEntry::Settings => {
+                self.attention_toggle(crate::attention::Attendant::Settings, cx);
+                Ok(())
+            }
+            IdleBarEntry::Applications => {
+                self.deck_module_activate(crate::deck::modules::DeckModuleId::AppStack, window, cx);
+                Ok(())
+            }
             IdleBarEntry::Tray => {
                 if self.rail_tray_count() == 0 {
                     return Err("no_tray_items");

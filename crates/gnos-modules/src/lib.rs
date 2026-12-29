@@ -52,6 +52,14 @@ pub const NATIVE: &[(&str, &str)] = &[
     // DECK-MOD-01: the Deck's own modules.
     ("appstack", include_str!("../manifests/appstack.toml")),
     ("settings", include_str!("../manifests/settings.toml")),
+    (
+        "notifications",
+        include_str!("../manifests/notifications.toml"),
+    ),
+    (
+        "applications",
+        include_str!("../manifests/applications.toml"),
+    ),
 ];
 
 /// The native implementations a manifest can boot.
@@ -66,6 +74,8 @@ pub const NATIVE_ENTRIES: &[&str] = &[
     "dictation",
     "appstack",
     "settings",
+    "notifications",
+    "applications",
 ];
 
 /// Where a module can stand.
