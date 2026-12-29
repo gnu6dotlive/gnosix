@@ -1257,7 +1257,7 @@ impl ProductLayout {
                 });
             }
         }
-        SceneFrame {
+        let frame = SceneFrame {
             scene_id,
             epoch,
             viewport: self.viewport,
@@ -1267,7 +1267,12 @@ impl ProductLayout {
             input_regions,
             reservation: self.bar_placement.reservation(),
             influence_pressure: 0.0,
-        }
+        };
+        // Wave 2: every frame passes through the in.gnu6 scene engine
+        // (mutate validates the scene laws; world_pose composes the
+        // parent/child hierarchy) before anything paints it.
+        crate::product_scene_engine::review_frame(&frame)
+            .expect("product scene frame obeys the in.gnu6 scene engine")
     }
 
     /// Resolve a single scene epoch from one evaluated Bar transition frame.
