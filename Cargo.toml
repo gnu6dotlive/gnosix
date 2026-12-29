@@ -21,6 +21,7 @@ members = ["crates/gnos-ux-surface","crates/gnos-ux-gpui","crates/gnos-ux-sdk","
     "crates/gnosix-input-core",
     "crates/in-gnu-os-caller-auth",
     "crates/in-gnu-os-profile-service",
+    "crates/in-gnu6-core",
     "crates/gnos-ux-profile-client",
     "crates/gnosix-input-observation",
     "crates/gnosix-input-runtime-observer",

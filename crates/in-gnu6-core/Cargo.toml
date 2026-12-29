@@ -1,0 +1,12 @@
+[package]
+name = "in-gnu6-core"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+description = "Le cœur d'in.gnu6 porté en Rust : lois de scène, moteur transactionnel, hiérarchie et dynamique analytique"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
