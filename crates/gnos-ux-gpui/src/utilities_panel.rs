@@ -31,6 +31,7 @@ const TOGGLE_GAP: f32 = 6.0;
 const ROW: f32 = 40.0;
 const STATUS_ROW: f32 = 22.0;
 const WIFI_ROW: f32 = 28.0;
+const MUTE_ROW: f32 = 32.0;
 const LABEL_WIDTH: f32 = 104.0;
 /// How fast the shown height follows the content (per second; about
 /// 250 ms to settle), and when it counts as arrived.
@@ -174,6 +175,9 @@ pub struct UtilitiesModel {
     /// Q3: the observed Wi-Fi networks and Bluetooth devices (already
     /// formatted lines), listed under the status lines.
     pub details: Vec<String>,
+    /// Q3: whether the default output is muted; None when no output is
+    /// observed.
+    pub muted: Option<bool>,
     /// Q3/Q11: the Wi-Fi networks in range, clickable below the panel.
     pub wifi: Vec<WifiChoice>,
     /// Q11: the passphrase prompt line (what it asks and the masked dots).
@@ -208,6 +212,10 @@ pub enum UtilitiesEffect {
     WifiConnect(u8),
     /// Ask for this Wi-Fi network's passphrase.
     WifiPassword(u8),
+    /// Mute (or unmute) the default output.
+    Mute {
+        enable: bool,
+    },
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -256,6 +264,14 @@ pub enum UtilitiesRow {
     Volume {
         percent: Option<u8>,
         preview: Option<u8>,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+    /// Q3: the mute switch of the default output.
+    Mute {
+        on: Option<bool>,
         x: f32,
         y: f32,
         width: f32,
@@ -326,6 +342,13 @@ impl UtilitiesRow {
                 height,
                 ..
             }
+            | Self::Mute {
+                x,
+                y,
+                width,
+                height,
+                ..
+            }
             | Self::Wifi {
                 x,
                 y,
@@ -347,6 +370,7 @@ enum Press {
     Toggle(ToggleKind),
     Slider(usize),
     Volume,
+    Mute,
     Wifi(usize, bool),
 }
 
@@ -528,6 +552,7 @@ impl UtilitiesPanel {
             + HEADER
             + GAP / 2.0
             + ROW
+            + MUTE_ROW
             + if self.model.wifi.is_empty() {
                 0.0
             } else {
@@ -636,6 +661,14 @@ impl UtilitiesPanel {
             height: ROW,
         });
         y += ROW;
+        rows.push(UtilitiesRow::Mute {
+            on: self.model.muted,
+            x: PAD,
+            y,
+            width: inner,
+            height: MUTE_ROW,
+        });
+        y += MUTE_ROW;
         if !self.model.wifi.is_empty() {
             rows.push(UtilitiesRow::Header {
                 text: t("Wi-Fi networks"),
@@ -779,6 +812,11 @@ impl UtilitiesPanel {
                     self.volume_preview = Some(p);
                     outcome.changed = true;
                 }
+                UtilitiesRow::Mute { on, .. } => {
+                    if on.is_some() {
+                        self.press = Some(Press::Mute);
+                    }
+                }
                 UtilitiesRow::Wifi {
                     index,
                     active,
@@ -869,6 +907,14 @@ impl UtilitiesPanel {
                     outcome.changed = true;
                 }
             }
+            Press::Mute => {
+                let here = self
+                    .local(x, y)
+                    .and_then(|(lx, ly)| self.rows().into_iter().find(|r| r.contains(lx, ly)));
+                if let Some(UtilitiesRow::Mute { on: Some(on), .. }) = here {
+                    outcome.effects.push(UtilitiesEffect::Mute { enable: !on });
+                }
+            }
             Press::Wifi(index, needs_password) => {
                 let here = self
                     .local(x, y)
@@ -924,6 +970,7 @@ mod tests {
                 })
                 .collect(),
             volume: Some(50),
+            muted: Some(false),
             status: Vec::new(),
             details: Vec::new(),
             wifi: Vec::new(),
@@ -1072,6 +1119,32 @@ mod tests {
                 ..
             }
         )));
+    }
+
+    #[test]
+    fn the_mute_switch_toggles_the_output() {
+        let mut p = open_panel(RailSide::Left, 1);
+        let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Mute { .. }));
+        assert!(p.pointer_down(x, y).consumed);
+        assert_eq!(
+            p.pointer_up(x, y).effects,
+            [UtilitiesEffect::Mute { enable: true }]
+        );
+        let mut m = p.model().clone();
+        m.muted = Some(true);
+        p.set_model(m);
+        let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Mute { .. }));
+        p.pointer_down(x, y);
+        assert_eq!(
+            p.pointer_up(x, y).effects,
+            [UtilitiesEffect::Mute { enable: false }]
+        );
+        // No observed output: the switch is inert.
+        let mut m = p.model().clone();
+        m.muted = None;
+        p.set_model(m);
+        let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Mute { .. }));
+        assert!(p.pointer_up(x, y).effects.is_empty());
     }
 
     #[test]

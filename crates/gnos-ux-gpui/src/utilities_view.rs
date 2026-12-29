@@ -144,6 +144,30 @@ fn row_element(row: UtilitiesRow) -> Div {
         UtilitiesRow::Volume {
             percent, preview, ..
         } => slider_element(rect, preview.or(percent), false),
+        UtilitiesRow::Mute { on, .. } => {
+            let on = on == Some(true);
+            placed(rect)
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(line(
+                    gnos_i18n::t("Mute"),
+                    COLOR_ON_SURFACE_VARIANT,
+                    TEXT,
+                    LINE,
+                ))
+                .child(
+                    div()
+                        .w(px(36.0))
+                        .h(px(20.0))
+                        .rounded(px(10.0))
+                        .bg(rgba(if on {
+                            COLOR_PRIMARY
+                        } else {
+                            COLOR_SURFACE_CONTAINER_HIGHEST
+                        })),
+                )
+        }
         UtilitiesRow::Wifi { label, active, .. } => placed(rect).flex().items_center().child(line(
             &label,
             if active {

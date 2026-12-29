@@ -397,6 +397,7 @@ impl SceneHost {
         let model = UtilitiesModel {
             wifi,
             prompt,
+            muted: audio.output.map(|output| output.muted),
             toggles: self.utilities_toggles(),
             brightness: self
                 .utilities_state
@@ -735,6 +736,21 @@ impl SceneHost {
             UtilitiesEffect::WifiConnect(index) => {
                 if let Some(network) = self.utilities_state.wifi.get(usize::from(index)).cloned() {
                     self.utilities_connect_wifi(network, cx);
+                }
+            }
+            UtilitiesEffect::Mute { enable } => {
+                let model = crate::bar_audio_popout::AudioPopoutModel::from_snapshot(
+                    self.product_runtime.audio(),
+                );
+                if let Some(output) = model.output
+                    && output.muted != enable
+                    && let Some(audio) = self.audio_interaction_readonly(cx)
+                {
+                    let intent = crate::product_audio_action::AudioIntent::ToggleOutputMute {
+                        target: output.target,
+                    };
+                    println!("GNOS_UX_UTILITIES_AUDIO intent={intent:?}");
+                    (audio.dispatch)(cx, intent);
                 }
             }
             UtilitiesEffect::Volume { percent } => {
