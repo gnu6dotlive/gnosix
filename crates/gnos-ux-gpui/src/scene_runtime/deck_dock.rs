@@ -115,18 +115,20 @@ impl SceneHost {
             if carried.as_deref() == Some(card.key.as_str()) {
                 continue;
             }
-            let icon = ICON * scale;
+            // PARITE-AGNOSIX: the appcard face is the mockup's ivory tile:
+            // a reduced icon pip above a short name, on the ivory card.
+            let icon = 24.0 * scale;
             let glyph = match card.icon.as_deref().and_then(|name| self.app_icon(name)) {
                 Some(path) => gpui::img(path).w(px(icon)).h(px(icon)).into_any_element(),
                 None => div()
                     .w(px(icon))
                     .h(px(icon))
-                    .rounded(px(crate::panel_rail::radius() * scale))
+                    .rounded(px(4.0 * scale))
                     .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(16.0 * scale))
+                    .text_size(px(12.0 * scale))
                     .text_color(rgba(COLOR_ON_SURFACE))
                     .child(card.badge())
                     .into_any_element(),
@@ -154,19 +156,35 @@ impl SceneHost {
             };
             // Presses on cards are routed by the scene (DECK-01D), so a
             // press can become a click or a drag.
-            dock = dock.child(
-                div()
-                    .absolute()
-                    .left(px(rect.x - origin.0))
-                    .top(px(rect.y - origin.1))
-                    .w(px(rect.width))
-                    .h(px(rect.height))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(glyph)
-                    .child(dots),
-            );
+            let face = div()
+                .absolute()
+                .left(px(rect.x - origin.0))
+                .top(px(rect.y - origin.1))
+                .w(px(rect.width))
+                .h(px(rect.height))
+                .rounded(px(crate::product_design::ProductRadius::control() * scale))
+                .bg(rgba(crate::reference_bar::COLOR_IVORY))
+                .border_1()
+                .border_color(rgba(crate::reference_bar::COLOR_SECONDARY))
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(1.0 * scale))
+                .child(glyph)
+                .child(
+                    div()
+                        .max_w(px((rect.width - 4.0).max(8.0)))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_size(px(8.0 * scale))
+                        .line_height(px(10.0 * scale))
+                        .text_color(rgba(crate::reference_bar::COLOR_CARD_INK))
+                        .child(card.name.clone()),
+                )
+                .child(dots);
+            dock = dock.child(face);
         }
         for rect in &shape.separators {
             dock = dock.child(
@@ -250,7 +268,7 @@ impl SceneHost {
                 },
                 _ => (COLOR_ON_SURFACE, COLOR_SURFACE_CONTAINER_HIGHEST),
             };
-            let glyph = crate::icons::icon(module.icon(), 20.0 * scale, glyph_color);
+            let glyph = crate::icons::icon(module.icon(), 18.0 * scale, glyph_color);
             dock = dock.child(
                 div()
                     .absolute()
@@ -265,7 +283,7 @@ impl SceneHost {
                         div()
                             .w(px(tile))
                             .h(px(tile))
-                            .rounded(px(crate::panel_rail::radius() * scale))
+                            .rounded_full()
                             .bg(rgba(tile_color))
                             .when(
                                 *module == DeckModuleId::Dictation
