@@ -518,6 +518,14 @@ struct SceneHost {
     /// BAR-01L: the Bar's edit mode (session only; `+` slots per zone).
     #[cfg(feature = "component-lab")]
     bar_edit_mode: bool,
+    /// BAR-01L: the edit control under the pointer (a `+` slot, or Done).
+    #[cfg(feature = "component-lab")]
+    bar_edit_slot_hover: Option<u8>,
+    #[cfg(feature = "component-lab")]
+    bar_edit_done_hover: bool,
+    /// BAR-01K: the open menu's extrusion on the shared material spring.
+    #[cfg(feature = "component-lab")]
+    bar_overlay_reveal: bar_menu::MenuReveal,
     #[cfg(feature = "component-lab")]
     bar_order_pending: Option<(crate::reference_bar::BarModuleOrder, Instant)>,
     #[cfg(feature = "component-lab")]
@@ -1808,6 +1816,12 @@ connectivity={} checked={} overlay={} scene_output={}",
             bar_menu_swallow_up: false,
             #[cfg(feature = "component-lab")]
             bar_edit_mode: false,
+            #[cfg(feature = "component-lab")]
+            bar_edit_slot_hover: None,
+            #[cfg(feature = "component-lab")]
+            bar_edit_done_hover: false,
+            #[cfg(feature = "component-lab")]
+            bar_overlay_reveal: bar_menu::MenuReveal::default(),
             #[cfg(feature = "component-lab")]
             bar_order_pending: None,
             #[cfg(feature = "component-lab")]
@@ -3600,10 +3614,17 @@ impl Render for SceneHost {
                 } else {
                     Vec::new()
                 };
+                let done = self.bar_edit_done_rect().map(|d| bar_menu::MenuRect {
+                    x: d.x,
+                    y: d.y,
+                    width: d.width,
+                    height: d.height,
+                });
                 for region in bar_menu::overlay_input_regions(
                     (viewport.width, viewport.height),
                     self.bar_menu.as_ref(),
                     &slots,
+                    done,
                 ) {
                     input_regions.push(Bounds {
                         origin: point(px(region.x), px(region.y)),
@@ -6197,7 +6218,11 @@ impl Render for SceneHost {
                             this.deck_pointer(Some((pointer.x(), pointer.y())), cx);
                             if this.bar_edit_mode {
                                 // Edit mode keeps drag/reorder and slot clicks but
-                                // does not open hover panels underneath.
+                                // does not open hover panels underneath; its own
+                                // controls show the pointer on them.
+                                if this.bar_edit_pointer_moved(pointer.x(), pointer.y()) {
+                                    cx.notify();
+                                }
                                 return;
                             }
                             if this.settings.is_open() {
@@ -6475,7 +6500,11 @@ impl Render for SceneHost {
                                 cx.stop_propagation();
                                 return;
                             }
-                            // BAR-01L: a `+` slot of the Bar's edit mode.
+                            // BAR-01L: the edit mode's Done pill, then a `+` slot.
+                            if this.bar_edit_done_click(x, y, cx) {
+                                cx.stop_propagation();
+                                return;
+                            }
                             if this.bar_edit_slot_click(x, y, cx) {
                                 cx.stop_propagation();
                                 return;
@@ -7126,10 +7155,17 @@ impl Render for SceneHost {
             } else {
                 Vec::new()
             };
+            let done = self.bar_edit_done_rect().map(|d| bar_menu::MenuRect {
+                x: d.x,
+                y: d.y,
+                width: d.width,
+                height: d.height,
+            });
             for region in bar_menu::overlay_input_regions(
                 (viewport.width, viewport.height),
                 self.bar_menu.as_ref(),
                 &slots,
+                done,
             ) {
                 input_regions.push(Bounds {
                     origin: point(px(region.x), px(region.y)),

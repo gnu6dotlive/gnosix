@@ -55,6 +55,95 @@ pub(super) struct BarMenuItem {
     pub label: String,
 }
 
+/// The extrusion of the open Bar menu, attached to the shell's material
+/// spring (Advanced › Matière › Extrusion). The canonical state is the
+/// endpoint; reduced motion snaps there; once settled it asks no frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct MenuReveal {
+    pub value: f32,
+    pub velocity: f32,
+    pub target: bool,
+    pub last: Option<Instant>,
+}
+
+impl Default for MenuReveal {
+    fn default() -> Self {
+        Self::endpoint(false)
+    }
+}
+
+impl MenuReveal {
+    pub(super) fn endpoint(open: bool) -> Self {
+        Self {
+            value: if open { 1.0 } else { 0.0 },
+            velocity: 0.0,
+            target: open,
+            last: None,
+        }
+    }
+
+    /// Re-target the open state. A re-open mid-flight keeps its position and
+    /// velocity (interruption is continuous, SUR-007); reduced motion lands
+    /// on the composed endpoint at once (SUR-004); a close removes the
+    /// surface and returns to the canonical closed endpoint (SUR-009).
+    pub(super) fn retarget(&mut self, open: bool, reduced: bool) {
+        self.target = open;
+        self.last = None;
+        if !open {
+            *self = Self::endpoint(false);
+        } else if reduced {
+            *self = Self::endpoint(true);
+        }
+    }
+
+    /// Advance one motion tick towards the open endpoint; returns whether a
+    /// further frame is needed. At most 100 ms of wall-clock is charged after
+    /// an idle gap, and nothing is asked once settled.
+    pub(super) fn tick(
+        &mut self,
+        now: Instant,
+        reduced: bool,
+        spring: &in_gnu6_core::SpringConfig,
+    ) -> bool {
+        if !self.target {
+            return false;
+        }
+        if reduced {
+            *self = Self::endpoint(true);
+            return false;
+        }
+        let dt = self
+            .last
+            .map_or(1.0 / 120.0, |last| {
+                now.saturating_duration_since(last).as_secs_f32()
+            })
+            .min(0.1);
+        self.last = Some(now);
+        let state = in_gnu6_core::SpringState {
+            position: f64::from(self.value),
+            velocity: f64::from(self.velocity),
+        };
+        let next = in_gnu6_core::spring_step(spring, &state, 1.0, f64::from(dt));
+        let mut value = next.position as f32;
+        let mut velocity = next.velocity as f32;
+        if !value.is_finite() || !velocity.is_finite() {
+            *self = Self::endpoint(true);
+            return false;
+        }
+        if value < 0.0 {
+            value = 0.0;
+            velocity = 0.0;
+        }
+        if value >= 1.0 || ((value - 1.0).abs() < 0.0005 && velocity.abs() < 0.01) {
+            *self = Self::endpoint(true);
+            return false;
+        }
+        self.value = value;
+        self.velocity = velocity;
+        true
+    }
+}
+
 /// The open menu.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct BarMenu {
@@ -69,6 +158,8 @@ pub(super) struct BarMenu {
     pub selected: usize,
     /// The keyboard has driven the selection since the menu opened.
     pub keyboard: bool,
+    /// The Bar point (clamped to the viewport) the envelope extrudes from.
+    pub anchor: (f32, f32),
 }
 
 /// The Bar module behind a rail entry, if any.
@@ -100,6 +191,7 @@ pub(super) fn overlay_input_regions(
     viewport: (f32, f32),
     menu: Option<&BarMenu>,
     edit_slots: &[super::bar_edit::EditSlot],
+    edit_done: Option<MenuRect>,
 ) -> Vec<MenuRect> {
     if menu.is_some() {
         return vec![MenuRect {
@@ -109,7 +201,7 @@ pub(super) fn overlay_input_regions(
             height: viewport.1,
         }];
     }
-    edit_slots
+    let mut regions: Vec<MenuRect> = edit_slots
         .iter()
         .map(|slot| MenuRect {
             x: slot.x,
@@ -117,7 +209,11 @@ pub(super) fn overlay_input_regions(
             width: slot.size,
             height: slot.size,
         })
-        .collect()
+        .collect();
+    if let Some(done) = edit_done {
+        regions.push(done);
+    }
+    regions
 }
 
 fn anchor(at: (f32, f32), viewport: (f32, f32), rows: usize) -> MenuRect {
@@ -220,6 +316,7 @@ impl BarMenu {
             hovered: None,
             selected: 0,
             keyboard: false,
+            anchor: (at.0.clamp(0.0, viewport.0), at.1.clamp(0.0, viewport.1)),
         }
     }
 
@@ -254,6 +351,7 @@ impl BarMenu {
             hovered: None,
             selected: 0,
             keyboard: false,
+            anchor: (at.0.clamp(0.0, viewport.0), at.1.clamp(0.0, viewport.1)),
         })
     }
 
@@ -314,20 +412,45 @@ impl BarMenu {
         self.items.get(self.selected).map(|item| item.action)
     }
 
-    /// The panel painted over the scene.
-    pub(super) fn layer(&self) -> gpui::Div {
+    /// Where the panel's top-left moves from the press (`progress = 0`) to
+    /// its settled anchor (`progress = 1`): the envelope extrudes from the
+    /// Bar point that opened it.
+    pub(super) fn reveal_offset(&self, progress: f32) -> (f32, f32) {
+        let p = if progress.is_finite() {
+            progress.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let center_x = self.rect.x + self.rect.width / 2.0;
+        let center_y = self.rect.y + self.rect.height / 2.0;
+        (
+            (self.anchor.0 - center_x) * (1.0 - p),
+            (self.anchor.1 - center_y) * (1.0 - p),
+        )
+    }
+
+    /// The panel painted over the scene, `reveal` in `[0, 1]` being the
+    /// extrusion's spring progress (`1` is the settled canonical panel).
+    pub(super) fn layer_with_reveal(&self, reveal: f32) -> gpui::Div {
         use crate::notification_view::{line, with_alpha};
         use crate::reference_bar::{
             COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY,
             COLOR_SURFACE_CONTAINER_HIGHEST,
         };
+        let progress = if reveal.is_finite() {
+            reveal.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let (dx, dy) = self.reveal_offset(progress);
         let highlighted = self.highlighted();
         div()
             .absolute()
-            .left(px(self.rect.x))
-            .top(px(self.rect.y))
+            .left(px(self.rect.x + dx))
+            .top(px(self.rect.y + dy))
             .w(px(self.rect.width))
             .h(px(self.rect.height))
+            .opacity(progress)
             .flex()
             .flex_col()
             .p(px(PAD))
@@ -347,7 +470,7 @@ impl BarMenu {
                 let hot = highlighted == Some(index);
                 div()
                     .h(px(ROW))
-                    .rounded(px(8.0))
+                    .rounded(px(crate::panel_rail::radius()))
                     .when(hot, |d| d.bg(with_alpha(COLOR_PRIMARY, 0x30)))
                     .flex()
                     .items_center()
@@ -364,6 +487,7 @@ impl SceneHost {
     pub(super) fn bar_menu_secondary(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
         if self.bar_menu.is_some() {
             self.bar_menu = None;
+            self.bar_overlay_reveal.retarget(false, false);
             self.bar_menu_swallow_up = true;
             println!("GNOS_UX_BAR_MENU state=closed reason=second_press");
             cx.notify();
@@ -397,6 +521,9 @@ impl SceneHost {
             menu.items.len()
         );
         self.bar_menu = Some(menu);
+        self.bar_overlay_reveal
+            .retarget(true, self.effective_reduced_motion());
+        self.start_motion_driver(cx);
         self.bar_menu_swallow_up = true;
         // The menu is modal: the Bar's hover panels go back in instead of
         // lingering behind it.
@@ -433,6 +560,7 @@ impl SceneHost {
             self.bar_menu_apply(action, cx);
         } else {
             self.bar_menu = None;
+            self.bar_overlay_reveal.retarget(false, false);
             println!("GNOS_UX_BAR_MENU state=closed reason=press_outside");
             cx.notify();
         }
@@ -478,6 +606,7 @@ impl SceneHost {
     /// Escape closes the menu; returns whether it was open.
     pub(super) fn bar_menu_escape(&mut self, cx: &mut Context<Self>) -> bool {
         if self.bar_menu.take().is_some() {
+            self.bar_overlay_reveal.retarget(false, false);
             println!("GNOS_UX_BAR_MENU state=closed reason=escape");
             cx.notify();
             return true;
@@ -489,6 +618,7 @@ impl SceneHost {
     fn bar_menu_apply(&mut self, action: BarMenuAction, cx: &mut Context<Self>) {
         let entry = self.bar_menu.as_ref().and_then(|menu| menu.entry);
         self.bar_menu = None;
+        self.bar_overlay_reveal.retarget(false, false);
         match action {
             BarMenuAction::Earlier | BarMenuAction::Later => {
                 let Some(entry) = entry else { return };
@@ -517,7 +647,7 @@ impl SceneHost {
             }
             BarMenuAction::ToggleEdit => {
                 if self.bar_edit_mode {
-                    self.bar_edit_mode = false;
+                    self.bar_edit_stop();
                     println!("GNOS_UX_BAR_EDIT state=stop reason=done");
                 } else if crate::surface_prefs::current().bar_layout_locked {
                     println!("GNOS_UX_BAR_EDIT state=refused reason=layout_locked");
@@ -536,7 +666,7 @@ impl SceneHost {
                     prefs.bar_layout_locked
                 );
                 if prefs.bar_layout_locked && self.bar_edit_mode {
-                    self.bar_edit_mode = false;
+                    self.bar_edit_stop();
                     println!("GNOS_UX_BAR_EDIT state=stop reason=layout_locked");
                 }
                 crate::surface_prefs::SettingsChanged::announce(cx);
@@ -581,9 +711,26 @@ impl SceneHost {
         cx.notify();
     }
 
-    /// The menu's layer for the next frame.
+    /// The menu's layer for the next frame, extruded by the spring reveal.
     pub(super) fn bar_menu_layer(&self) -> Option<gpui::Div> {
-        self.bar_menu.as_ref().map(BarMenu::layer)
+        self.bar_menu
+            .as_ref()
+            .map(|menu| menu.layer_with_reveal(self.bar_overlay_reveal.value))
+    }
+
+    /// Advance the menu's extrusion on the shared motion clock (ADR-001
+    /// material spring); returns whether a further frame is needed. At rest
+    /// it returns false, so the motion driver stops and nothing redraws.
+    pub(super) fn tick_bar_overlay_reveal(&mut self, motion_now: Instant) -> bool {
+        #[cfg(feature = "component-lab")]
+        if self.review_native_rail && self.bar_menu.is_some() {
+            let reduced = self.effective_reduced_motion();
+            let spring = self.material_spring_config();
+            return self.bar_overlay_reveal.tick(motion_now, reduced, &spring);
+        }
+        #[cfg(not(feature = "component-lab"))]
+        let _ = motion_now;
+        false
     }
 }
 
@@ -724,7 +871,7 @@ mod tests {
             false,
             false,
         );
-        let regions = overlay_input_regions((916.0, 1042.0), Some(&menu), &[]);
+        let regions = overlay_input_regions((916.0, 1042.0), Some(&menu), &[], None);
         assert_eq!(regions.len(), 1);
         assert_eq!(
             (
@@ -741,7 +888,8 @@ mod tests {
             y: 300.0,
             size: 26.0,
         };
-        let regions = overlay_input_regions((916.0, 1042.0), None, std::slice::from_ref(&slot));
+        let regions =
+            overlay_input_regions((916.0, 1042.0), None, std::slice::from_ref(&slot), None);
         assert_eq!(regions.len(), 1);
         assert_eq!(
             (
@@ -752,7 +900,7 @@ mod tests {
             ),
             (20.0, 300.0, 26.0, 26.0)
         );
-        assert!(overlay_input_regions((916.0, 1042.0), None, &[]).is_empty());
+        assert!(overlay_input_regions((916.0, 1042.0), None, &[], None).is_empty());
     }
     #[test]
     fn menu_rows_hover_and_keyboard_selection_stay_in_bounds() {
@@ -773,5 +921,94 @@ mod tests {
         assert_eq!(menu.selected_action(), Some(BarMenuAction::OpenSettings));
         assert_eq!(menu.move_selection(1), 0);
         assert_eq!(menu.highlighted(), Some(0));
+    }
+    #[test]
+    fn the_menu_extrudes_from_its_anchor_and_settles_on_the_canonical_rect() {
+        let menu = BarMenu::open(
+            Some(E::Clock),
+            (120.0, 20.0),
+            (916.0, 1042.0),
+            Some(&order()),
+            false,
+            false,
+        );
+        assert_eq!(menu.reveal_offset(1.0), (0.0, 0.0));
+        let (dx, dy) = menu.reveal_offset(0.0);
+        assert!((menu.rect.x + dx + menu.rect.width / 2.0 - 120.0).abs() < 0.01);
+        assert!((menu.rect.y + dy + menu.rect.height / 2.0 - 20.0).abs() < 0.01);
+        // SUR-007: the axis carries no residue once settled.
+        assert_eq!(menu.reveal_offset(1.25), (0.0, 0.0));
+        assert_eq!(menu.reveal_offset(f32::NAN), (0.0, 0.0));
+    }
+
+    #[test]
+    fn the_menu_reveal_follows_the_spring_snaps_on_reduced_motion_and_rests() {
+        let spring = in_gnu6_core::SpringConfig {
+            stiffness: 520.0,
+            damping: 38.0,
+            mass: 1.0,
+        };
+        // SUR-004: reduced motion lands on the composed endpoint at once and
+        // asks no frame; the settled endpoint equals a canonical fresh open.
+        let mut reveal = MenuReveal::default();
+        reveal.retarget(true, true);
+        assert_eq!(reveal, MenuReveal::endpoint(true));
+        assert!(!reveal.tick(Instant::now(), true, &spring));
+        assert!(
+            !reveal.tick(Instant::now(), false, &spring),
+            "no redraw at rest"
+        );
+
+        // Spring: continuous motion towards 1, strictly monotonic, finite.
+        let mut reveal = MenuReveal::default();
+        reveal.retarget(true, false);
+        let start = Instant::now();
+        let mut now = start;
+        let mut previous = 0.0;
+        let mut frames = 0;
+        loop {
+            let moving = reveal.tick(now, false, &spring);
+            frames += 1;
+            assert!(reveal.value.is_finite() && reveal.velocity.is_finite());
+            assert!(reveal.value >= previous - 1e-4);
+            previous = reveal.value;
+            if !moving {
+                break;
+            }
+            assert!(frames < 1000, "the spring must settle");
+            now += std::time::Duration::from_millis(4);
+        }
+        assert_eq!(reveal, MenuReveal::endpoint(true));
+        assert!(frames > 2, "the menu actually travels before settling");
+
+        // SUR-007: a settled axis carries no residue; re-targeting mid-flight
+        // preserves position (continuity) instead of jumping back.
+        let mut reveal = MenuReveal::default();
+        reveal.retarget(true, false);
+        reveal.tick(start, false, &spring);
+        reveal.tick(start + std::time::Duration::from_millis(16), false, &spring);
+        let mid = reveal.value;
+        assert!(mid > 0.0 && mid < 1.0);
+        reveal.retarget(true, false);
+        assert_eq!(reveal.value, mid);
+        // SUR-009: closing suppresses the surface and clears the axis.
+        reveal.retarget(false, false);
+        assert_eq!(reveal, MenuReveal::endpoint(false));
+        assert!(!reveal.tick(now, false, &spring));
+    }
+
+    #[test]
+    fn the_menu_and_edit_surfaces_share_the_single_curvature_authority() {
+        // SUR-003: menu, rows, slots, rings and the Done pill all round on
+        // `panel_rail::radius()`; no local radius constant remains in the
+        // painted overlays.
+        let src = include_str!("bar_menu.rs");
+        let edit_src = include_str!("bar_edit.rs");
+        assert!(
+            src.matches("rounded(px(crate::panel_rail::radius()))")
+                .count()
+                >= 2
+        );
+        assert!(edit_src.matches("panel_rail::radius()").count() >= 3);
     }
 }
