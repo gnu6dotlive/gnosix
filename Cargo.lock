@@ -2029,6 +2029,7 @@ name = "gnos-clock"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "gnos-i18n",
  "libc",
 ]
 

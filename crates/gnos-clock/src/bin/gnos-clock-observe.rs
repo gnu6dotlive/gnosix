@@ -3,6 +3,9 @@
 //! Prints the locale time format, the derived cycle and `count` observations
 //! (default 1) as the minute observer delivers them.
 fn main() {
+    // The stored language and region (language.json), so the cycle follows the
+    // operator's region.
+    gnos_i18n::init();
     let count: usize = std::env::args()
         .nth(1)
         .and_then(|value| value.parse().ok())

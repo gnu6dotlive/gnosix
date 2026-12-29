@@ -200,7 +200,13 @@ pub fn run_minute_observer<F>(mut on_sample: F) -> std::io::Result<()>
 where
     F: FnMut(ClockObservation),
 {
-    let cycle = locale_clock_cycle();
+    // The operator's region decides the 12/24 cycle; the system's region when
+    // none was chosen (gnos-i18n reads LC_TIME and the language).
+    let cycle = if gnos_i18n::clock_is_24h() {
+        ClockCycle::TwentyFourHour
+    } else {
+        ClockCycle::TwelveHour
+    };
     let timer = RealtimeTimer::new()?;
     loop {
         let now = Local::now();

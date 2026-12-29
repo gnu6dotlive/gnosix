@@ -777,6 +777,8 @@ impl SceneHost {
             },
             language_choice: gnos_i18n::load_choice().language,
             language_active: gnos_i18n::language().to_owned(),
+            region_choice: gnos_i18n::load_choice().region,
+            region_active: gnos_i18n::region().to_owned(),
             notification_prefs: self.notification_prefs(),
             notification_apps: self.notification_apps(cx),
             notification_service: {
@@ -1614,13 +1616,34 @@ impl SceneHost {
                     .collect();
                 let at = codes.iter().position(|c| *c == current).unwrap_or(0);
                 let next = codes[(at + 1) % codes.len()].clone();
-                let outcome = gnos_i18n::save_choice(&gnos_i18n::LanguageChoice {
-                    language: next.clone(),
-                })
-                .map_err(|e| e.to_string());
+                let mut choice = gnos_i18n::load_choice();
+                choice.language = next.clone();
+                let outcome = gnos_i18n::save_choice(&choice).map_err(|e| e.to_string());
                 println!(
                     "GNOS_UX_SETTINGS_LIVE language={next:?} active={} outcome={outcome:?}",
                     gnos_i18n::language()
+                );
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::Region => {
+                // The system's, then each shipped region, round again.
+                let current = gnos_i18n::load_choice().region;
+                let codes: Vec<Option<String>> = std::iter::once(None)
+                    .chain(
+                        gnos_i18n::REGIONS
+                            .iter()
+                            .map(|(c, _)| Some((*c).to_owned())),
+                    )
+                    .collect();
+                let at = codes.iter().position(|c| *c == current).unwrap_or(0);
+                let next = codes[(at + 1) % codes.len()].clone();
+                let mut choice = gnos_i18n::load_choice();
+                choice.region = next.clone();
+                let outcome = gnos_i18n::save_choice(&choice).map_err(|e| e.to_string());
+                println!(
+                    "GNOS_UX_SETTINGS_LIVE region={next:?} active={} outcome={outcome:?}",
+                    gnos_i18n::region()
                 );
                 self.refresh_settings_lines(cx);
                 cx.notify();

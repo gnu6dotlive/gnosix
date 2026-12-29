@@ -18,6 +18,15 @@ use std::sync::{OnceLock, RwLock};
 /// The languages Gnosix ships, as (code, name in that language).
 pub const LANGUAGES: &[(&str, &str)] = &[("en", "English"), ("fr", "Français")];
 
+/// The regions Gnosix ships, as (code, English name). A surface shows the
+/// translated name; the catalogue carries it.
+pub const REGIONS: &[(&str, &str)] = &[
+    ("CA", "Canada"),
+    ("FR", "France"),
+    ("US", "United States"),
+    ("GB", "United Kingdom"),
+];
+
 const CATALOGUES: &[(&str, &str)] = &[("fr", include_str!("../locales/fr.json"))];
 
 type Catalogue = HashMap<String, String>;
@@ -38,11 +47,92 @@ fn catalogues() -> &'static HashMap<&'static str, Catalogue> {
 /// The active language's catalogue; `None` is English.
 static ACTIVE: RwLock<Option<&'static str>> = RwLock::new(None);
 
-/// What the operator chose: a language code, or `None` for the system's.
+/// What the operator chose: a language code and a region code, or `None`
+/// for the system's.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct LanguageChoice {
     pub language: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+}
+
+/// The active region's catalogue slot; `None` is the system's.
+static ACTIVE_REGION: RwLock<Option<&'static str>> = RwLock::new(None);
+
+/// The region a locale string names (`fr_CA.UTF-8` → `CA`).
+pub fn region_of_locale(locale: &str) -> Option<&'static str> {
+    let mut parts = locale.split(['_', '-']);
+    let _language = parts.next()?;
+    let territory = parts.next()?.split(['.', '@']).next()?.to_ascii_uppercase();
+    REGIONS
+        .iter()
+        .map(|(code, _)| *code)
+        .find(|code| *code == territory)
+}
+
+/// The system's region: `LC_TIME`, then `LC_ALL`, then `LANG`, then
+/// `LC_MESSAGES`; Canada when none names a shipped region.
+pub fn system_region() -> &'static str {
+    ["LC_TIME", "LC_ALL", "LANG", "LC_MESSAGES"]
+        .iter()
+        .filter_map(|v| std::env::var(v).ok())
+        .find(|v| !v.is_empty())
+        .and_then(|v| region_of_locale(&v))
+        .unwrap_or("CA")
+}
+
+fn set_region_choice(code: Option<&str>) {
+    let active: Option<&'static str> = code.and_then(|wanted| {
+        REGIONS
+            .iter()
+            .position(|(code, _)| *code == wanted)
+            .map(|i| REGIONS[i].0)
+    });
+    if let Ok(mut slot) = ACTIVE_REGION.write() {
+        *slot = active;
+    }
+}
+
+/// The active region code: the chosen one, else the system's.
+pub fn region() -> &'static str {
+    ACTIVE_REGION
+        .read()
+        .ok()
+        .and_then(|a| *a)
+        .unwrap_or_else(system_region)
+}
+
+/// The English name of a region code, for a surface that translates it.
+pub fn region_name(code: &str) -> &str {
+    match REGIONS.iter().find(|(c, _)| *c == code) {
+        Some(&(_, name)) => name,
+        None => code,
+    }
+}
+
+/// Whether the region reads the clock on 24 hours (Canada, France) or on 12
+/// (United States, United Kingdom).
+pub fn clock_is_24h_in(code: &str) -> bool {
+    matches!(code, "CA" | "FR")
+}
+
+pub fn clock_is_24h() -> bool {
+    clock_is_24h_in(region())
+}
+
+/// The date line of a region: « weekday day month » (Canada, France, United
+/// Kingdom) or « weekday, month day » (United States).
+pub fn format_weekday_date_in(code: &str, weekday: &str, day: u32, month: &str) -> String {
+    if code == "US" {
+        format!("{weekday}, {month} {day}")
+    } else {
+        format!("{weekday} {day} {month}")
+    }
+}
+
+pub fn format_weekday_date(weekday: &str, day: u32, month: &str) -> String {
+    format_weekday_date_in(region(), weekday, day, month)
 }
 
 /// The shipped language for a locale string (`fr_CA.UTF-8` → `fr`).
@@ -109,6 +199,14 @@ pub fn save_choice(choice: &LanguageChoice) -> std::io::Result<()> {
             "unknown language",
         ));
     }
+    if let Some(region) = &choice.region
+        && !REGIONS.iter().any(|(code, _)| code == region)
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "unknown region",
+        ));
+    }
     let path = choice_path()
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no config directory"))?;
     let dir = path.parent().expect("a file in a directory");
@@ -125,6 +223,7 @@ fn apply(choice: &LanguageChoice) {
         Some(code) => set_language(code),
         None => set_language(system_language()),
     }
+    set_region_choice(choice.region.as_deref());
 }
 
 /// For a binary at start: the stored choice, else the system's language.
@@ -165,6 +264,40 @@ pub fn catalogue_keys(code: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn locales_name_their_shipped_region() {
+        assert_eq!(region_of_locale("fr_CA.UTF-8"), Some("CA"));
+        assert_eq!(region_of_locale("en_US.UTF-8"), Some("US"));
+        assert_eq!(region_of_locale("en_GB"), Some("GB"));
+        assert_eq!(region_of_locale("fr_FR.UTF-8"), Some("FR"));
+        assert_eq!(region_of_locale("de_DE.UTF-8"), None);
+        assert_eq!(region_of_locale("fr"), None);
+    }
+
+    #[test]
+    fn a_region_sets_the_clock_cycle_and_the_date_line() {
+        assert!(clock_is_24h_in("CA") && clock_is_24h_in("FR"));
+        assert!(!clock_is_24h_in("US") && !clock_is_24h_in("GB"));
+        assert_eq!(
+            format_weekday_date_in("US", "Monday", 7, "October"),
+            "Monday, October 7"
+        );
+        for code in ["CA", "FR", "GB"] {
+            assert_eq!(
+                format_weekday_date_in(code, "Monday", 7, "October"),
+                "Monday 7 October"
+            );
+        }
+        // The active region is the system's when none was chosen; the pure
+        // rule above is what the surfaces call through `region()`.
+        assert!(REGIONS.iter().any(|(code, _)| *code == system_region()));
+        assert!(
+            REGIONS
+                .iter()
+                .any(|(code, name)| *code == "US" && *name == "United States")
+        );
+    }
 
     #[test]
     fn locales_name_their_shipped_language() {
