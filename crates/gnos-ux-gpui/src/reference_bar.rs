@@ -1009,6 +1009,105 @@ pub fn agnosix_clock_module_height(clock: &ClockPresentation) -> f32 {
     }
 }
 
+/// The Agnosix quick-settings face: four 16 px icons stacked with 6 px gaps
+/// and 6 px vertical padding (4*16 + 3*6 + 2*6 = 94).
+pub const AGNOSIX_STATUS_FACE: f32 = 94.0;
+pub const AGNOSIX_STATUS_GLYPH: f32 = 16.0;
+pub const AGNOSIX_STATUS_GAP: f32 = 6.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AgnosixStatusGlyph {
+    pub icon: &'static str,
+    pub on: bool,
+}
+
+/// The four Agnosix quick-settings icons (Wi-Fi, Bluetooth, volume, power)
+/// derived from the typed status entries: absent or off providers show the
+/// crossed/off glyphs, a wired network shows the world, muted/silent audio
+/// shows the muted speaker, a desktop profile or charging battery shows the
+/// plug.
+pub fn agnosix_status_glyphs(status: Option<&StatusPresentation>) -> [AgnosixStatusGlyph; 4] {
+    use crate::product_status_glyph::VolumeGlyph;
+    let entries = status
+        .map(|status| status.entries.as_slice())
+        .unwrap_or(&[]);
+    let find = |pick: fn(&StatusVisual) -> bool| entries.iter().find(|entry| pick(entry));
+    let wifi = match find(|e| matches!(e, StatusVisual::Network { .. })) {
+        Some(StatusVisual::Network {
+            glyph: StatusGlyph::Wifi { bars },
+        }) if *bars > 0 => AgnosixStatusGlyph {
+            icon: "wifi",
+            on: true,
+        },
+        Some(StatusVisual::Network {
+            glyph: StatusGlyph::Wired,
+        }) => AgnosixStatusGlyph {
+            icon: "world",
+            on: true,
+        },
+        _ => AgnosixStatusGlyph {
+            icon: "wifi-off",
+            on: false,
+        },
+    };
+    let bluetooth = match find(|e| matches!(e, StatusVisual::Bluetooth { .. })) {
+        Some(StatusVisual::Bluetooth {
+            glyph: StatusGlyph::BluetoothDisabled,
+            ..
+        }) => AgnosixStatusGlyph {
+            icon: "bluetooth-off",
+            on: false,
+        },
+        Some(StatusVisual::Bluetooth { .. }) => AgnosixStatusGlyph {
+            icon: "bluetooth",
+            on: true,
+        },
+        _ => AgnosixStatusGlyph {
+            icon: "bluetooth-off",
+            on: false,
+        },
+    };
+    let volume = match find(|e| matches!(e, StatusVisual::Audio { .. })) {
+        Some(StatusVisual::Audio {
+            glyph: StatusGlyph::Volume(VolumeGlyph::Muted | VolumeGlyph::Silent),
+        }) => AgnosixStatusGlyph {
+            icon: "volume-3",
+            on: false,
+        },
+        Some(StatusVisual::Audio {
+            glyph: StatusGlyph::Volume(_),
+        }) => AgnosixStatusGlyph {
+            icon: "volume",
+            on: true,
+        },
+        _ => AgnosixStatusGlyph {
+            icon: "volume-3",
+            on: false,
+        },
+    };
+    let power = match find(|e| matches!(e, StatusVisual::BatteryOrProfile { .. })) {
+        Some(StatusVisual::BatteryOrProfile { glyph, error }) => match glyph {
+            StatusGlyph::Profile(_) => AgnosixStatusGlyph {
+                icon: "plug",
+                on: !*error,
+            },
+            StatusGlyph::Battery { charging: true, .. } => AgnosixStatusGlyph {
+                icon: "plug",
+                on: !*error,
+            },
+            _ => AgnosixStatusGlyph {
+                icon: "battery-3",
+                on: !*error,
+            },
+        },
+        _ => AgnosixStatusGlyph {
+            icon: "plug",
+            on: false,
+        },
+    };
+    [wifi, bluetooth, volume, power]
+}
+
 /// The horizontal clock length: the Agnosix face is a stacked hh/mm column on
 /// every edge, so its length is its module height; the reference keeps its
 /// one-run length.
@@ -1813,7 +1912,15 @@ pub fn reference_module_layout(presentation: &BarPresentation) -> ModuleLayout {
                     BarFaceStyle::Agnosix => agnosix_clock_module_height(clock),
                     BarFaceStyle::Reference => clock_module_height(clock),
                 }),
-                IdleBarEntry::StatusIcons => presentation.status.as_ref().map(status_module_height),
+                IdleBarEntry::StatusIcons => {
+                    presentation
+                        .status
+                        .as_ref()
+                        .map(|status| match presentation.face_style {
+                            BarFaceStyle::Agnosix => AGNOSIX_STATUS_FACE,
+                            BarFaceStyle::Reference => status_module_height(status),
+                        })
+                }
                 IdleBarEntry::Power => presentation
                     .power_icon
                     .as_ref()
@@ -2441,6 +2548,41 @@ fn agnosix_clock_face(clock: &ClockPresentation, horizontal: bool) -> Div {
     }
 }
 
+/// The Agnosix quick-settings face: four 16 px outline icons (Wi-Fi,
+/// Bluetooth, volume, power), stacked vertically or in a row, no capsule.
+#[cfg(feature = "component-lab")]
+fn agnosix_status_face(status: Option<&StatusPresentation>, horizontal: bool) -> Div {
+    let glyphs = agnosix_status_glyphs(status);
+    let mut face = if horizontal {
+        div()
+            .w(px(AGNOSIX_STATUS_FACE))
+            .h(px(BAR_INNER_WIDTH))
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .gap(px(AGNOSIX_STATUS_GAP))
+    } else {
+        div()
+            .w(px(BAR_INNER_WIDTH))
+            .h(px(AGNOSIX_STATUS_FACE))
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(AGNOSIX_STATUS_GAP))
+    };
+    for glyph in glyphs {
+        let colour = if glyph.on {
+            COLOR_ON_SURFACE
+        } else {
+            COLOR_ON_SURFACE_VARIANT
+        };
+        face = face.child(crate::icons::icon(glyph.icon, AGNOSIX_STATUS_GLYPH, colour));
+    }
+    face
+}
+
 #[cfg(feature = "component-lab")]
 fn capsule(fill: u32) -> Div {
     div()
@@ -2590,10 +2732,15 @@ fn status_visual_element(item: &StatusVisual) -> Div {
 #[cfg(feature = "component-lab")]
 fn active_window_element(
     plan: &crate::reference_active_window::ActiveWindowPlan,
+    style: BarFaceStyle,
 ) -> impl gpui::IntoElement {
     use crate::product_icon::icon_paths;
     use crate::reference_active_window::title_paths;
 
+    let ink = match style {
+        BarFaceStyle::Agnosix => COLOR_ON_SURFACE,
+        BarFaceStyle::Reference => COLOR_PRIMARY,
+    };
     let inverted = plan.frame.inverted;
     let icon_left = ((plan.implicit_width - plan.icon_width) / 2.0).round();
     let title_top = plan.icon_height + ACTIVE_WINDOW_TITLE_TOP_MARGIN;
@@ -2615,7 +2762,7 @@ fn active_window_element(
                     );
                     for path in icon_paths(role, origin, crate::reference_active_window::ICON_SIZE)
                     {
-                        window.paint_path(path, rgba(COLOR_PRIMARY));
+                        window.paint_path(path, rgba(ink));
                     }
                 },
             )
@@ -2625,12 +2772,26 @@ fn active_window_element(
             .w(px(plan.icon_width))
             .h(px(plan.icon_height)),
         );
+    } else if style == BarFaceStyle::Agnosix {
+        // Agnosix fallback: the app-window outline when nothing is focused.
+        module = module.child(
+            div()
+                .absolute()
+                .left(px(icon_left))
+                .top(px(0.0))
+                .w(px(plan.icon_width))
+                .h(px(plan.icon_height))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(crate::icons::icon("app-window", 18.0, ink)),
+        );
     }
     for (title, opacity) in plan.frame.slots.iter().cloned() {
         if title.glyphs.is_empty() || opacity <= 0.0 {
             continue;
         }
-        let color = gpui::Hsla::from(rgba(COLOR_PRIMARY)).opacity(opacity);
+        let color = gpui::Hsla::from(rgba(ink)).opacity(opacity);
         module = module.child(
             canvas(
                 move |bounds, _, _| bounds,
@@ -2875,7 +3036,7 @@ pub fn idle_bar_column_modules(
             .flex_col()
             .items_start()
             .pl(px(((BAR_INNER_WIDTH - plan.implicit_width) / 2.0).round()))
-            .child(active_window_element(plan))
+            .child(active_window_element(plan, presentation.face_style))
             // Observation only: where the layout actually placed the module.
             .child(
                 canvas(
@@ -2894,8 +3055,6 @@ pub fn idle_bar_column_modules(
             )
     });
 
-    // Heights are the recipe's (`tray_module_height`), so the flex layout and
-    // the computed ActiveWindow maxHeight describe the same Bar.
     let tray = presentation.tray.as_ref().map(|slots| {
         div()
             .w(px(BAR_INNER_WIDTH))
@@ -2937,6 +3096,9 @@ pub fn idle_bar_column_modules(
         });
 
     let status = presentation.status.as_ref().map(|status| {
+        if presentation.face_style == BarFaceStyle::Agnosix {
+            return agnosix_status_face(Some(status), false);
+        }
         capsule(capsule_fill)
             .h(px(status_module_height(status)))
             .py(px(STATUS_PADDING))
@@ -3164,25 +3326,55 @@ pub fn idle_bar_row_modules(
 
     let active_window = active_window_plan.map(|plan| {
         use crate::product_icon::icon_paths;
-        let icon = plan.role.map(|role| {
-            let square_top = plan.icon_baseline - crate::reference_active_window::ICON_SIZE;
-            canvas(
-                move |bounds, _, _| bounds,
-                move |bounds, _, window, _| {
-                    let origin = (
-                        f32::from(bounds.left()),
-                        f32::from(bounds.top()) + square_top,
-                    );
-                    for path in icon_paths(role, origin, crate::reference_active_window::ICON_SIZE)
-                    {
-                        window.paint_path(path, rgba(COLOR_PRIMARY));
-                    }
-                },
-            )
-            .w(px(plan.icon_width))
-            .h(px(plan.icon_height))
-            .flex_shrink_0()
-        });
+        let agnosix = presentation.face_style == BarFaceStyle::Agnosix;
+        let ink = if agnosix {
+            COLOR_ON_SURFACE
+        } else {
+            COLOR_PRIMARY
+        };
+        let icon = match plan.role {
+            Some(role) => {
+                let square_top = plan.icon_baseline - crate::reference_active_window::ICON_SIZE;
+                canvas(
+                    move |bounds, _, _| bounds,
+                    move |bounds, _, window, _| {
+                        let origin = (
+                            f32::from(bounds.left()),
+                            f32::from(bounds.top()) + square_top,
+                        );
+                        for path in
+                            icon_paths(role, origin, crate::reference_active_window::ICON_SIZE)
+                        {
+                            window.paint_path(path, rgba(ink));
+                        }
+                    },
+                )
+                .w(px(plan.icon_width))
+                .h(px(plan.icon_height))
+                .flex_shrink_0()
+                .into_any_element()
+            }
+            None if agnosix => div()
+                .w(px(plan.icon_width))
+                .h(px(plan.icon_height))
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .child(crate::icons::icon("app-window", 18.0, ink))
+                .into_any_element(),
+            None => div()
+                .w(px(plan.icon_width))
+                .h(px(plan.icon_height))
+                .flex_shrink_0()
+                .into_any_element(),
+        };
+        let title_font = if agnosix {
+            crate::product_fonts::PRODUCT_FONT_MEDIUM
+        } else {
+            REFERENCE_FONT_FAMILY
+        };
+        let title_size = if agnosix { 12.5 } else { 13.0 };
         div()
             .w(px(row_active_window_length(plan.icon_width)))
             .h(px(BAR_INNER_WIDTH))
@@ -3191,14 +3383,19 @@ pub fn idle_bar_row_modules(
             .items_center()
             .gap(px(ROW_ACTIVE_WINDOW_GAP))
             .flex_shrink_0()
-            .when_some(icon, |module, icon| module.child(icon))
+            .child(icon)
             .child(
                 div()
                     .w(px(crate::rail_topology::metrics().title_width))
-                    .font_family(REFERENCE_FONT_FAMILY)
-                    .text_size(px(13.0))
+                    .font_family(title_font)
+                    .font_weight(if agnosix {
+                        gpui::FontWeight::MEDIUM
+                    } else {
+                        gpui::FontWeight::NORMAL
+                    })
+                    .text_size(px(title_size))
                     .line_height(px(18.0))
-                    .text_color(rgba(COLOR_PRIMARY))
+                    .text_color(rgba(ink))
                     .truncate()
                     .child(plan.source_title.clone()),
             )
@@ -3289,6 +3486,9 @@ pub fn idle_bar_row_modules(
                 .flex_shrink_0()
                 .children(cells)
         };
+        if presentation.face_style == BarFaceStyle::Agnosix {
+            return agnosix_status_face(Some(status), true);
+        }
         row_capsule(capsule_fill)
             .w(px(status_module_height(status)))
             .px(px(STATUS_PADDING))
@@ -5512,5 +5712,146 @@ mod tests {
             .map(|(_, height)| *height)
             .unwrap();
         assert_eq!(reference_height, 105.0);
+    }
+    #[test]
+    fn the_agnosix_quick_settings_face_maps_the_four_status_states() {
+        use crate::product_status_glyph::{StatusGlyph, VolumeGlyph};
+        let empty = agnosix_status_glyphs(None);
+        assert_eq!(empty[0].icon, "wifi-off");
+        assert_eq!(empty[1].icon, "bluetooth-off");
+        assert_eq!(empty[2].icon, "volume-3");
+        assert_eq!(empty[3].icon, "plug");
+        assert!(empty.iter().all(|glyph| !glyph.on));
+        let full = StatusPresentation {
+            entries: vec![
+                StatusVisual::Network {
+                    glyph: StatusGlyph::Wifi { bars: 3 },
+                },
+                StatusVisual::Bluetooth {
+                    glyph: StatusGlyph::Bluetooth,
+                    device_glyphs: Vec::new(),
+                },
+                StatusVisual::Audio {
+                    glyph: StatusGlyph::Volume(VolumeGlyph::High),
+                },
+                StatusVisual::BatteryOrProfile {
+                    glyph: StatusGlyph::Battery {
+                        level: 5,
+                        charging: false,
+                    },
+                    error: false,
+                },
+            ],
+        };
+        let glyphs = agnosix_status_glyphs(Some(&full));
+        assert_eq!(
+            glyphs[0],
+            AgnosixStatusGlyph {
+                icon: "wifi",
+                on: true
+            }
+        );
+        assert_eq!(
+            glyphs[1],
+            AgnosixStatusGlyph {
+                icon: "bluetooth",
+                on: true
+            }
+        );
+        assert_eq!(
+            glyphs[2],
+            AgnosixStatusGlyph {
+                icon: "volume",
+                on: true
+            }
+        );
+        assert_eq!(
+            glyphs[3],
+            AgnosixStatusGlyph {
+                icon: "battery-3",
+                on: true
+            }
+        );
+        let muted = StatusPresentation {
+            entries: vec![
+                StatusVisual::Network {
+                    glyph: StatusGlyph::Wired,
+                },
+                StatusVisual::Bluetooth {
+                    glyph: StatusGlyph::BluetoothDisabled,
+                    device_glyphs: Vec::new(),
+                },
+                StatusVisual::Audio {
+                    glyph: StatusGlyph::Volume(VolumeGlyph::Muted),
+                },
+                StatusVisual::BatteryOrProfile {
+                    glyph: StatusGlyph::Profile(PowerProfileGlyph::Balanced),
+                    error: false,
+                },
+            ],
+        };
+        let glyphs = agnosix_status_glyphs(Some(&muted));
+        assert_eq!(
+            glyphs[0],
+            AgnosixStatusGlyph {
+                icon: "world",
+                on: true
+            }
+        );
+        assert_eq!(
+            glyphs[1],
+            AgnosixStatusGlyph {
+                icon: "bluetooth-off",
+                on: false
+            }
+        );
+        assert_eq!(
+            glyphs[2],
+            AgnosixStatusGlyph {
+                icon: "volume-3",
+                on: false
+            }
+        );
+        assert_eq!(
+            glyphs[3],
+            AgnosixStatusGlyph {
+                icon: "plug",
+                on: true
+            }
+        );
+        for glyph in agnosix_status_glyphs(Some(&full))
+            .iter()
+            .chain(agnosix_status_glyphs(Some(&muted)).iter())
+            .chain(empty.iter())
+        {
+            assert!(
+                gnos_icons::icon(gnos_icons::Style::Outline, glyph.icon).is_some(),
+                "icon {} exists",
+                glyph.icon
+            );
+        }
+        assert_eq!(AGNOSIX_STATUS_FACE, 94.0);
+        assert_eq!(
+            4.0 * AGNOSIX_STATUS_GLYPH + 3.0 * AGNOSIX_STATUS_GAP + 2.0 * 6.0,
+            AGNOSIX_STATUS_FACE
+        );
+        // The layout switches heights with the face style.
+        let mut presentation = BarPresentation::captured_oracle_2026_10_07();
+        presentation.face_style = BarFaceStyle::Agnosix;
+        let layout = reference_module_layout(&presentation);
+        let height = layout
+            .entries
+            .iter()
+            .find(|(entry, _)| *entry == IdleBarEntry::StatusIcons)
+            .map(|(_, height)| *height);
+        assert_eq!(height, Some(AGNOSIX_STATUS_FACE));
+        let reference = reference_module_layout(&BarPresentation::captured_oracle_2026_10_07());
+        let reference_height = reference
+            .entries
+            .iter()
+            .find(|(entry, _)| *entry == IdleBarEntry::StatusIcons)
+            .map(|(_, height)| *height)
+            .unwrap();
+        assert_eq!(reference_height, 168.0);
     }
 }
