@@ -65,6 +65,8 @@ mod bar_drag;
 #[cfg(feature = "component-lab")]
 mod bar_keys;
 #[cfg(feature = "component-lab")]
+mod bar_menu;
+#[cfg(feature = "component-lab")]
 mod bar_travel;
 #[cfg(feature = "component-lab")]
 mod cursor;
@@ -505,6 +507,12 @@ struct SceneHost {
     bar_press_tokens: u64,
     #[cfg(feature = "component-lab")]
     bar_drag: Option<bar_drag::BarDrag>,
+    /// BAR-01K: the Bar context menu (a module's, or the bare Bar's), and
+    /// whether the right button that opened it still owes its release.
+    #[cfg(feature = "component-lab")]
+    bar_menu: Option<bar_menu::BarMenu>,
+    #[cfg(feature = "component-lab")]
+    bar_menu_swallow_up: bool,
     #[cfg(feature = "component-lab")]
     bar_order_pending: Option<(crate::reference_bar::BarModuleOrder, Instant)>,
     #[cfg(feature = "component-lab")]
@@ -1789,6 +1797,10 @@ connectivity={} checked={} overlay={} scene_output={}",
             bar_press_tokens: 0,
             #[cfg(feature = "component-lab")]
             bar_drag: None,
+            #[cfg(feature = "component-lab")]
+            bar_menu: None,
+            #[cfg(feature = "component-lab")]
+            bar_menu_swallow_up: false,
             #[cfg(feature = "component-lab")]
             bar_order_pending: None,
             #[cfg(feature = "component-lab")]
@@ -5644,6 +5656,15 @@ impl Render for SceneHost {
             };
             #[cfg(not(feature = "component-lab"))]
             let bar_keys_layer: Option<gpui::Div> = None;
+            // BAR-01K: the Bar's context menu.
+            #[cfg(feature = "component-lab")]
+            let bar_menu_layer = if self.review_native_rail {
+                self.bar_menu_layer()
+            } else {
+                None
+            };
+            #[cfg(not(feature = "component-lab"))]
+            let bar_menu_layer: Option<gpui::Div> = None;
             #[cfg(feature = "component-lab")]
             let settings_layer = if self.review_native_rail {
                 self.settings
@@ -6369,6 +6390,7 @@ impl Render for SceneHost {
                 .when_some(stack_layer, |root, layer| root.child(layer))
                 .when_some(ghost_layer, |root, layer| root.child(layer))
                 .when_some(bar_keys_layer, |root, layer| root.child(layer))
+                .when_some(bar_menu_layer, |root, layer| root.child(layer))
                 .when_some(settings_layer, |root, layer| root.child(layer))
                 // FOCUS-01D (layer): the surfaces standing above another.
                 .when_some(popout_above, |root, layer| root.child(layer))
@@ -6393,6 +6415,12 @@ impl Render for SceneHost {
                             // DICTATION-01: the element is a desktop module the
                             // scene drags.
                             this.dictation_pointer(x, y, 0, cx);
+                            // BAR-01K: the Bar's context menu takes its
+                            // presses; one outside closes it.
+                            if this.bar_menu_pointer(x, y, cx) {
+                                cx.stop_propagation();
+                                return;
+                            }
                             // BAR-02B: a press gives the keyboard back.
                             this.bar_keys_pointer(cx);
                             let outcome = this.settings.pointer_down(x, y);
@@ -6552,6 +6580,16 @@ impl Render for SceneHost {
                     .on_mouse_down(
                         gpui::MouseButton::Right,
                         cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
+                            // BAR-01K: a secondary click on the Bar opens its
+                            // module's menu, or the Bar's own.
+                            if this.bar_menu_secondary(
+                                f32::from(event.position.x),
+                                f32::from(event.position.y),
+                                cx,
+                            ) {
+                                cx.stop_propagation();
+                                return;
+                            }
                             // DICTATION-ANCHOR: a secondary click on the
                             // microphone pins it to the Deck, or detaches it
                             // onto the desktop.
@@ -6587,6 +6625,13 @@ impl Render for SceneHost {
                     .on_mouse_up(
                         gpui::MouseButton::Right,
                         cx.listener(|this, event: &gpui::MouseUpEvent, window, cx| {
+                            // BAR-01K: the right press belonged to the Bar's
+                            // menu; its release acts on nothing else.
+                            #[cfg(feature = "component-lab")]
+                            if std::mem::take(&mut this.bar_menu_swallow_up) {
+                                cx.stop_propagation();
+                                return;
+                            }
                             // RAIL-01: a secondary click on the rail (a tray
                             // item's menu).
                             #[cfg(feature = "component-lab")]
@@ -6884,6 +6929,10 @@ impl Render for SceneHost {
                                     return;
                                 }
                             }
+                        }
+                        if event.keystroke.key == "escape" && this.bar_menu_escape(cx) {
+                            cx.stop_propagation();
+                            return;
                         }
                         if event.keystroke.key == "escape" && this.bar_drag_escape(cx) {
                             cx.stop_propagation();
