@@ -128,29 +128,28 @@ impl BarMenu {
                 label: gnos_i18n::t("Bar settings").to_owned(),
             });
         } else {
-            if let Some(entry) = entry {
-                if !locked
-                    && let Some(order) = order
-                    && in_order(order, entry)
-                {
-                    if super::bar_keys::move_target(order, entry, -1).is_ok() {
-                        items.push(BarMenuItem {
-                            action: BarMenuAction::Earlier,
-                            label: gnos_i18n::t("Move earlier").to_owned(),
-                        });
-                    }
-                    if super::bar_keys::move_target(order, entry, 1).is_ok() {
-                        items.push(BarMenuItem {
-                            action: BarMenuAction::Later,
-                            label: gnos_i18n::t("Move later").to_owned(),
-                        });
-                    }
-                    if entry_module(entry).is_some() {
-                        items.push(BarMenuItem {
-                            action: BarMenuAction::Hide,
-                            label: gnos_i18n::t("Hide from bar").to_owned(),
-                        });
-                    }
+            if let Some(entry) = entry
+                && !locked
+                && let Some(order) = order
+                && in_order(order, entry)
+            {
+                if super::bar_keys::move_target(order, entry, -1).is_ok() {
+                    items.push(BarMenuItem {
+                        action: BarMenuAction::Earlier,
+                        label: gnos_i18n::t("Move earlier").to_owned(),
+                    });
+                }
+                if super::bar_keys::move_target(order, entry, 1).is_ok() {
+                    items.push(BarMenuItem {
+                        action: BarMenuAction::Later,
+                        label: gnos_i18n::t("Move later").to_owned(),
+                    });
+                }
+                if entry_module(entry).is_some() {
+                    items.push(BarMenuItem {
+                        action: BarMenuAction::Hide,
+                        label: gnos_i18n::t("Hide from bar").to_owned(),
+                    });
                 }
             }
             if !locked {

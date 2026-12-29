@@ -478,7 +478,7 @@ fn a_catalog_refresh_keeps_the_current_entry_by_identity() {
         .into_iter()
         .filter(|row| row.entry.as_str() != "app01.desktop")
         .collect();
-    fewer.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    fewer.sort_by_key(|a| a.name.to_lowercase());
     assert!(host.set_rows(fewer, ""));
     assert_eq!(host.current().unwrap().entry.as_str(), "app00.desktop");
 }
