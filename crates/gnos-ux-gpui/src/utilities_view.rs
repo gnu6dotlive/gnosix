@@ -178,6 +178,18 @@ fn row_element(row: UtilitiesRow) -> Div {
             TEXT,
             LINE,
         )),
+        UtilitiesRow::Bluetooth {
+            label, connected, ..
+        } => placed(rect).flex().items_center().child(line(
+            &label,
+            if connected {
+                COLOR_PRIMARY
+            } else {
+                COLOR_ON_SURFACE
+            },
+            TEXT,
+            LINE,
+        )),
     }
 }
 

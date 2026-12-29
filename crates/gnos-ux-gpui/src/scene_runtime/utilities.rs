@@ -387,6 +387,18 @@ impl SceneHost {
                 needs_password: !network.active && !network.can_connect_without_passphrase(),
             })
             .collect();
+        let bluetooth_devices = self
+            .paired_bluetooth()
+            .into_iter()
+            .take(5)
+            .map(|device| crate::utilities_panel::BluetoothChoice {
+                label: device
+                    .alias
+                    .clone()
+                    .unwrap_or_else(|| gnos_i18n::t("Unnamed device").to_owned()),
+                connected: device.connected,
+            })
+            .collect();
         let prompt = self.utilities_state.prompt.as_ref().map(|p| {
             format!(
                 "{}: {}|",
@@ -396,6 +408,7 @@ impl SceneHost {
         });
         let model = UtilitiesModel {
             wifi,
+            bluetooth_devices,
             prompt,
             muted: audio.output.map(|output| output.muted),
             toggles: self.utilities_toggles(),
@@ -737,6 +750,39 @@ impl SceneHost {
                 if let Some(network) = self.utilities_state.wifi.get(usize::from(index)).cloned() {
                     self.utilities_connect_wifi(network, cx);
                 }
+            }
+            UtilitiesEffect::BluetoothDevice(index) => {
+                let Some(device) = self.paired_bluetooth().get(usize::from(index)).cloned() else {
+                    return;
+                };
+                let snapshot = self.product_runtime.bluetooth().clone();
+                let connect = !device.connected;
+                cx.spawn(async move |this, cx| {
+                    let outcome = cx
+                        .background_executor()
+                        .spawn(async move {
+                            match zbus::Connection::system().await {
+                                Ok(bus) => {
+                                    gnos_bluetooth::request_device_connection(
+                                        &bus, &snapshot, &device.id, connect,
+                                    )
+                                    .await
+                                }
+                                Err(error) => gnos_bluetooth::BluetoothConnectOutcome::Failed(
+                                    error.to_string(),
+                                ),
+                            }
+                        })
+                        .await;
+                    let _ = this.update(cx, |view, cx| {
+                        println!(
+                            "GNOS_UX_UTILITIES_BLUETOOTH connect={connect} outcome={outcome:?}"
+                        );
+                        view.refresh_settings_lines(cx);
+                        cx.notify();
+                    });
+                })
+                .detach();
             }
             UtilitiesEffect::Mute { enable } => {
                 let model = crate::bar_audio_popout::AudioPopoutModel::from_snapshot(
