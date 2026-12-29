@@ -86,6 +86,7 @@ pub(crate) fn roles(urgency: Urgency) -> (u32, u32, u32, u32, u32) {
 pub(crate) fn line(text: &str, colour: u32, size_px: f32, line_px: f32) -> Div {
     div()
         .min_w_0()
+        .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
         .text_size(px(size_px))
         .line_height(px(line_px))
         .text_color(rgba(colour))
@@ -98,6 +99,7 @@ pub(crate) fn wrapped(text: &str, colour: u32, size_px: f32, line_px: f32, lines
         .w_full()
         .h(px(line_px * lines as f32))
         .overflow_hidden()
+        .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
         .text_size(px(size_px))
         .line_height(px(line_px))
         .text_color(rgba(colour))
