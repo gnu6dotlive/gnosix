@@ -43,6 +43,8 @@ pub enum PageId {
     Behaviour,
     /// DICTATION-UX-02: the dictation bubble's form.
     Dictation,
+    /// ADR-001: the shell's advanced values, by group.
+    Advanced,
     About,
 }
 
@@ -74,7 +76,7 @@ impl Category {
 /// Catalogue order, grouped like the reference's navigation pane (R01); Q13
 /// (Agnosix M6) adds the Devices category and moves apps, notifications and
 /// language to System, as the ported mockup lists them.
-pub const PAGES: [(PageId, Category); 19] = [
+pub const PAGES: [(PageId, Category); 20] = [
     (PageId::Appearance, Category::Appearance),
     (PageId::WallpaperAndStyle, Category::Appearance),
     (PageId::Network, Category::Connectivity),
@@ -93,6 +95,7 @@ pub const PAGES: [(PageId, Category); 19] = [
     (PageId::Behaviour, Category::Shell),
     (PageId::Dictation, Category::Shell),
     (PageId::Plugins, Category::Shell),
+    (PageId::Advanced, Category::Shell),
     (PageId::About, Category::About),
 ];
 
@@ -117,6 +120,7 @@ impl PageId {
             Self::Surfaces => t("Surfaces"),
             Self::Behaviour => t("Behaviour"),
             Self::Dictation => t("Dictation"),
+            Self::Advanced => t("Advanced"),
             Self::About => t("About"),
         }
     }
@@ -141,6 +145,7 @@ impl PageId {
             Self::Surfaces => "surfaces",
             Self::Behaviour => "behaviour",
             Self::Dictation => "dictation",
+            Self::Advanced => "advanced",
             Self::About => "about",
         }
     }
@@ -158,6 +163,8 @@ impl PageId {
             Self::Behaviour => Some(t("This build has no surface settings yet.")),
             #[cfg(not(feature = "component-lab"))]
             Self::Dictation => Some(t("This build has no surface settings yet.")),
+            #[cfg(not(feature = "component-lab"))]
+            Self::Advanced => Some(t("This build has no surface settings yet.")),
             _ => None,
         }
     }
@@ -253,6 +260,11 @@ pub enum SurfaceSetting {
     AppstackKeepOnHand,
     AppstackShowOpen,
     AppstackAppShown(u8),
+    /// ADR-001: the shell's material spring (Advanced › Extrusion).
+    MaterialSpringPreset,
+    MaterialStiffness,
+    MaterialDamping,
+    MaterialMass,
     Aim,
     AimSlack,
     AimSpeed,
@@ -1278,6 +1290,54 @@ fn material_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
     lines
 }
 
+/// ADR-001: the Advanced page, by group. This increment lands the
+/// Extrusion group's material spring (the shells' analytic spring through
+/// `in-gnu6-core`); the matter and frame groups follow in their own MRs and
+/// the extrusion-only render controls stay web-only with the extrusion.
+#[cfg(feature = "component-lab")]
+fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
+    use SurfaceSetting as S;
+    let spring = &p.material_spring;
+    let (stiffness, damping_tenths, mass_tenths) = spring.effective();
+    let damping = format!("{:.1}", f64::from(damping_tenths) / 10.0);
+    let mass = format!("{:.1}", f64::from(mass_tenths) / 10.0);
+    let mut lines = vec![
+        SettingsLine::Header(t("Extrusion").into()),
+        live_choice(
+            t("Matter spring"),
+            t(spring.preset.label()).to_owned(),
+            LiveControl::Surface(S::MaterialSpringPreset, 1),
+        ),
+        SettingsLine::Caption(
+            t("The shell's springs, same units. Instant under reduced motion.").into(),
+        ),
+    ];
+    let value = |label: &str, value: String| SettingsLine::Value {
+        label: label.to_owned(),
+        value,
+    };
+    if spring.preset == crate::surface_prefs::MaterialSpring::Regle {
+        let step = |label: &'static str, value: String, setting: S| SettingsLine::Stepper {
+            label: t(label).to_owned(),
+            value,
+            down: SettingsAction::Live(LiveControl::Surface(setting, -1)),
+            up: SettingsAction::Live(LiveControl::Surface(setting, 1)),
+        };
+        lines.push(step(
+            "Stiffness",
+            stiffness.to_string(),
+            S::MaterialStiffness,
+        ));
+        lines.push(step("Damping", damping, S::MaterialDamping));
+        lines.push(step("Mass", mass, S::MaterialMass));
+    } else {
+        lines.push(value(t("Stiffness"), stiffness.to_string()));
+        lines.push(value(t("Damping"), damping));
+        lines.push(value(t("Mass"), mass));
+    }
+    lines
+}
+
 /// Q4 (M6): the installed applications in the AppStack's order (visible
 /// name, then entry id), with the entry id the prefs hide by.
 #[cfg(feature = "component-lab")]
@@ -2223,6 +2283,10 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         #[cfg(not(feature = "component-lab"))]
         PageId::Dictation => unreachable!("answered by missing_power"),
         PageId::Plugins => plugin_lines(crate::modules::registry()),
+        #[cfg(feature = "component-lab")]
+        PageId::Advanced => advanced_lines(&facts.live.surfaces),
+        #[cfg(not(feature = "component-lab"))]
+        PageId::Advanced => unreachable!("answered by missing_power"),
         PageId::About => vec![
             SettingsLine::Header(t("Gnosix").into()),
             value(
@@ -3056,7 +3120,7 @@ mod tests {
         let expected = if cfg!(feature = "component-lab") {
             1
         } else {
-            4
+            5
         };
         assert_eq!(construction, expected);
         let plugins = page_lines(PageId::Plugins, &f);
@@ -3064,6 +3128,69 @@ mod tests {
             label: "Clock".into(),
             value: "Bar, Desktop · Native".into()
         }));
+    }
+
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_advanced_page_offers_the_material_spring_and_hides_preset_values() {
+        let (p, n, b, a) = empty();
+        let f = facts(&p, &n, &b, &a);
+        let lines = page_lines(PageId::Advanced, &f);
+        let actions: Vec<_> = lines
+            .iter()
+            .filter_map(|line| match line {
+                SettingsLine::Choice {
+                    action: SettingsAction::Live(control),
+                    ..
+                } => Some(*control),
+                SettingsLine::Stepper {
+                    down: SettingsAction::Live(down),
+                    up: SettingsAction::Live(up),
+                    ..
+                } => Some(*up).filter(|_| *down != *up),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            actions,
+            [
+                LiveControl::Surface(SurfaceSetting::MaterialSpringPreset, 1),
+                LiveControl::Surface(SurfaceSetting::MaterialStiffness, 1),
+                LiveControl::Surface(SurfaceSetting::MaterialDamping, 1),
+                LiveControl::Surface(SurfaceSetting::MaterialMass, 1),
+            ]
+        );
+        // A preset shows its values as facts, not as steppers.
+        let mut preset = LiveFacts::default();
+        preset.surfaces.material_spring.step_preset();
+        let facts = SettingsFacts {
+            preferences: &p,
+            network: &n,
+            bluetooth: &b,
+            power: PowerSnapshot::Profile(gnos_power::PowerProfile::Balanced),
+            audio: &a,
+            profile_writes: false,
+            profile_status: None,
+            profile_ready: false,
+            live: &preset,
+            deck_modules: None,
+        };
+        let lines = page_lines(PageId::Advanced, &facts);
+        assert!(lines.iter().any(|line| matches!(
+            line,
+            SettingsLine::Choice { label, value, .. }
+                if label == "Matter spring" && value == "Crisp"
+        )));
+        assert!(
+            !lines
+                .iter()
+                .any(|line| matches!(line, SettingsLine::Stepper { .. }))
+        );
+        assert!(lines.iter().any(|line| matches!(
+            line,
+            SettingsLine::Value { label, value }
+                if label == "Stiffness" && value == "600"
+        )));
     }
 
     #[cfg(feature = "component-lab")]
@@ -3166,22 +3293,54 @@ mod tests {
     }
 
     #[test]
-    fn settings_pages_are_named_by_subject_with_no_advanced_catch_all() {
-        assert_eq!(PAGES.len(), 19);
-        for (page, _) in PAGES {
-            assert_ne!(page.slug(), "advanced");
-            assert_ne!(page.title(), "Advanced");
+    fn settings_pages_name_the_advanced_page_and_its_controls() {
+        assert_eq!(PAGES.len(), 20);
+        let advanced: Vec<_> = PAGES
+            .iter()
+            .filter(|(page, _)| *page == PageId::Advanced)
+            .copied()
+            .collect();
+        assert_eq!(advanced, [(PageId::Advanced, Category::Shell)]);
+        assert_eq!(PageId::Advanced.slug(), "advanced");
+        assert_eq!(PageId::Advanced.title(), "Advanced");
+        // ADR-001: the Extrusion group's material spring is live; the other
+        // groups arrive by their own ADR-001 increment.
+        #[cfg(feature = "component-lab")]
+        {
+            let (p, n, b, a) = empty();
+            let f = facts(&p, &n, &b, &a);
+            let lines = page_lines(PageId::Advanced, &f);
+            let labels: Vec<_> = lines
+                .iter()
+                .filter_map(|line| match line {
+                    SettingsLine::Choice { label, .. }
+                    | SettingsLine::Stepper { label, .. }
+                    | SettingsLine::Value { label, .. } => Some(label.as_str()),
+                    _ => None,
+                })
+                .collect();
+            assert!(labels.contains(&"Matter spring"));
+            assert!(labels.contains(&"Stiffness"));
+            assert!(labels.contains(&"Damping"));
+            assert!(labels.contains(&"Mass"));
+            assert!(lines.iter().any(|line| matches!(
+                line,
+                SettingsLine::Header(header) if header == "Extrusion"
+            )));
         }
+        #[cfg(not(feature = "component-lab"))]
+        assert!(PageId::Advanced.missing_power().is_some());
     }
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
-    /// most 94 choice and stepper controls (90 on the default facts, 91 with
-    /// the profile client, 94 with the shell's surfaces). Adding one takes
+    /// most 98 choice and stepper controls (90 on the default facts, 91 with
+    /// the profile client, 98 with the shell's surfaces). Adding one takes
     /// another's place, or an ADR raises the ratchet and says why (ADR-001:
-    /// the Advanced page, ceiling 103; ADR-002: the Region choice; ADR-003:
-    /// the Reduced motion choice of Appearance; ADR-004: the AppStack
-    /// behaviour on the Deck page, 94).
+    /// the Advanced page, ceiling 103, of which 4 landed with the material
+    /// spring; ADR-002: the Region choice; ADR-003: the Reduced motion
+    /// choice of Appearance; ADR-004: the AppStack behaviour on the Deck
+    /// page, 94).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -3204,7 +3363,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 94;
+    const SETTINGS_CONTROLS_RATCHET: usize = 98;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {

@@ -24,11 +24,12 @@ the old surface behind its proof. This file is the matrix Q10 asks for and
 | Scene algebra and dynamics | `@gnu6/in` (in.gnu6, pinned); `src/tx/tx.js`, `src/algebra` in the bundle | `crates/in-gnu6-core` (P0, `f97cb491`) | the nine scene laws (`inspect_scene_laws`), `SceneEngine` transactions, analytic spring, hierarchy, lifecycle | `in.gnu6` is the reference; the crate reproduces `ENGINE-CONFORMANCE-v1` (32 TS tests, 7 Rust tests) | n/a | SOURCE-QUALIFIED (tests and clippy in `cargo xtask ci`; not yet wired into `gnos-ux-gpui`) |
 | Product contracts | `src/lab/presets.js`, `src/product/*` | `in-gnu-os-settings-core`, `in-gnu-os-desktop-profiles`, `in-gnu-os-settings-read-model`, `gnosix-hyprland` | — (settings/profile contracts, not scene laws) | typed, effect-free contracts; profile store writes through its authority | n/a | PROVEN (profile store), SOURCE-QUALIFIED (settings core, default profile) |
 
-**Wiring gap (observed).** No crate under `crates/gnos-ux-gpui` depends on
-`in-gnu6-core` yet; `gnos-ux-gpui` has its own layer and Hyprland projection.
-The "engine law" column below is therefore the law the surface must obey when
-it is ported (or when its existing code is re-based on `in-gnu6-core`), not a
-claim that the native surface calls the crate today.
+**Wiring (2026-12-28).** `gnos-ux-gpui` now depends on `in-gnu6-core`: the
+shared Dock/AppStack envelope advances through `spring_step` with the shell's
+material spring (`SpringConfig`, Advanced › Extrusion, ADR-001). The scene
+transactions (`SceneEngine`) and `world_pose` hierarchy are still outside
+`in-gnu6-core`; the "engine law" column below stays the target law for those
+surfaces until they are re-based.
 
 ## 2. Bar and modules
 
@@ -100,10 +101,10 @@ claim that the native surface calls the crate today.
 
 One page list for both is the target. Observed: Agnosix has 20 shell pages
 plus 4 lab pages (`src/render/settings.js`: `SET_CATS`, `LAB_PAGES`); the native
-`settings_pages.rs` has 19 `PageId`s (no **Avancé** — ADR-001 restores it —,
-no **Fenêtres**, **Mouvements**, **Contrôles**) and, since 2026-12-28,
-six categories with **Appareils** (Q13). The **Settings** claim in STATUS.md
-is QUALIFIED.
+`settings_pages.rs` has 20 `PageId`s (with **Avancé** — ADR-001 —; no
+**Fenêtres**, **Mouvements**, **Contrôles**) and, since 2026-12-28, six
+categories with **Appareils** (Q13). The **Settings** claim in STATUS.md is
+QUALIFIED.
 
 | page | web (Agnosix) | native (gnosix) | law / product | Q9 | class | portage |
 |---|---|---|---|---|---|---|
@@ -120,7 +121,7 @@ is QUALIFIED.
 | Applications | M6 (default applications per role, Q4) | `Apps` | product: default applications and targets | — | SOURCE-QUALIFIED | web → natif |
 | Notifications | `src/render/settings.js` | `Notifications` | product: per-application rules, do not disturb | — | PROVEN | = |
 | Bar, Deck, Surfaces, Comportement | M6 | `Bar`, `Deck`, `Surfaces`, `Behaviour` | product: the pages' settings | — | QUALIFIED | = (the mockup's Deck takes the AppStack behaviour; material moved to Appearance) |
-| Avancé | M6 | absent (`PageId` has no Advanced) | product: advanced values — ADR-001 brings the page back (20 pages, ceiling 103 controls); its values become preferences over real native mechanisms by group | — | — | web → natif (ADR-001) |
+| Avancé | M6 | `Advanced` (ADR-001) | product: advanced values — ADR-001 brings the page back (20 pages, ceiling 103 controls); 4 controls landed: Extrusion › material spring (preset + Raideur/Amortissement/Masse) through `in-gnu6-core` `spring_step` on the shared envelope; matter/frame groups and extrusion-only render controls still to come | — | — | web → natif (ADR-001, in progress) |
 | Extensions (Modules, Mods) | M6 | `Plugins` | product: modules booted from manifests, mods listed never run | — | SOURCE-QUALIFIED | = |
 | À propos (observed services) | M6 (partial: no service is queried) | `About` | product: about page | — | QUALIFIED | = |
 | Dictée | M6 | `Dictation` | product: dictation forms, publisher | — | — | web → natif (lab page in the web, shell page in the native) |
