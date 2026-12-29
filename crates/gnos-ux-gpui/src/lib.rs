@@ -45,6 +45,7 @@ pub mod product_dictation_pointer;
 pub mod product_display_restore;
 pub mod product_focus;
 pub mod product_focus_coordinator;
+pub mod product_fonts;
 pub mod product_hull;
 pub mod product_indicator;
 pub mod product_keyboard;

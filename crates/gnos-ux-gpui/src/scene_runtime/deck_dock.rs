@@ -178,6 +178,7 @@ impl SceneHost {
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
                         .text_size(px(8.0 * scale))
                         .line_height(px(10.0 * scale))
                         .text_color(rgba(crate::reference_bar::COLOR_CARD_INK))

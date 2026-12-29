@@ -161,8 +161,9 @@ impl ProductTextStyle {
     const fn base_size(self) -> f32 {
         match self {
             Self::Caption => 11.0,
-            Self::Body | Self::Label => 14.0,
-            Self::Title => 20.0,
+            Self::Body => 12.5,
+            Self::Label => 14.0,
+            Self::Title => 16.0,
         }
     }
 
@@ -224,6 +225,7 @@ pub fn text(
     context: ProductDesignContext,
 ) -> Div {
     div()
+        .font_family(crate::product_fonts::product_font_family(style.weight()))
         .text_size(px(context.scaled_px(style.base_size())))
         .font_weight(style.weight())
         .text_color(match style {

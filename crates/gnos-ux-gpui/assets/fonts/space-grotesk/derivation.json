@@ -1,0 +1,58 @@
+{
+  "source": "SpaceGrotesk-native.ttf (gnu6/gnosix.ds assets/fonts)",
+  "source_sha256": "1da7b6f522eacee65e0ee4197aac77ecc21274875edb9b62771438934577218a",
+  "license": "SpaceGrotesk-OFL.txt (SIL OFL 1.1)",
+  "tool": "fontTools varLib.instancer",
+  "axes": {
+    "wght": [
+      400,
+      500,
+      600,
+      700
+    ]
+  },
+  "internal_name_rewrite": {
+    "family": "Gnosix Product Sans <Style>",
+    "dropped_name_ids": [
+      16,
+      17,
+      21,
+      22,
+      25
+    ]
+  },
+  "instances": [
+    {
+      "weight": 400,
+      "style": "Regular",
+      "family": "Gnosix Product Sans Regular",
+      "file": "GnosixProductSans-Regular.ttf",
+      "sha256": "19913d4a326c6fedb2800f472ba207af0aadb36316d2bfe229dd4a3278c4c5a2",
+      "size": 88328
+    },
+    {
+      "weight": 500,
+      "style": "Medium",
+      "family": "Gnosix Product Sans Medium",
+      "file": "GnosixProductSans-Medium.ttf",
+      "sha256": "a0cf1ee293bf5fe3395b1706d2fd18da9f586469948a10cf5d2f396878c5104a",
+      "size": 88332
+    },
+    {
+      "weight": 600,
+      "style": "SemiBold",
+      "family": "Gnosix Product Sans SemiBold",
+      "file": "GnosixProductSans-SemiBold.ttf",
+      "sha256": "6e26b09686435db8b8eb95f1799b3490f9f1e57c64e65908e5016921e534537b",
+      "size": 88224
+    },
+    {
+      "weight": 700,
+      "style": "Bold",
+      "family": "Gnosix Product Sans Bold",
+      "file": "GnosixProductSans-Bold.ttf",
+      "sha256": "5f321f2f59f91f2494641522e3c7cf36822d2a9427ea53e40f6873a0dc8bab10",
+      "size": 88240
+    }
+  ]
+}

@@ -34,6 +34,15 @@ decision, 2026-10-21).
 - License: **SIL Open Font License 1.1**
 - Bundled license text: [`LICENSE-OFL-1.1.txt`](crates/gnos-ux-gpui/assets/fonts/gnosix-reference-sans-01f/LICENSE-OFL-1.1.txt)
 
+## `crates/gnos-ux-gpui/assets/fonts/space-grotesk`
+
+- Fonts: `GnosixProductSans-{Regular,Medium,SemiBold,Bold}.ttf`, static instances
+  derived from Space Grotesk (fontTools `varLib.instancer`; the axes and the
+  source's sha256 are in `derivation.json` beside them), renamed as the license
+  requires so they do not collide with a system font.
+- License: **SIL Open Font License 1.1**
+- Bundled license text: [`SpaceGrotesk-OFL.txt`](crates/gnos-ux-gpui/assets/fonts/space-grotesk/SpaceGrotesk-OFL.txt)
+
 Dependencies resolved through Cargo keep their own upstream licenses and are not copied into this repository merely because they appear in `Cargo.lock`.
 
 When adding vendored or copied third-party source, preserve its required notices and add it to this index before publication.

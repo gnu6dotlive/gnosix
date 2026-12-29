@@ -7346,6 +7346,7 @@ pub fn run_scene() -> i32 {
     let lifecycle_for_app = Arc::clone(&lifecycle);
     let exit_code_for_app = Arc::clone(&exit_code);
     gpui_platform::application().run(move |cx: &mut App| {
+        let _ = crate::product_fonts::register_product_fonts(cx.text_system());
         if topology_reconcile {
             cx.set_quit_mode(QuitMode::Explicit);
             start_dynamic_topology(
