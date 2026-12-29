@@ -4232,4 +4232,110 @@ mod tests {
             assert!(actions(&lines).contains(&S::DictationBubble));
         }
     }
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_frame_and_deck_settings_reach_the_render_values_and_survive_a_reload() {
+        use super::SurfaceSetting as S;
+        use crate::surface_prefs::{MaterialSpring, SurfacePrefs, parse_surfaces};
+        fn advanced(prefs: &SurfacePrefs) -> Vec<SettingsLine> {
+            let (p, n, b, a) = empty();
+            let live = LiveFacts {
+                surfaces: prefs.clone(),
+                ..LiveFacts::default()
+            };
+            let facts = SettingsFacts {
+                live: &live,
+                ..facts(&p, &n, &b, &a)
+            };
+            page_lines(PageId::Advanced, &facts)
+        }
+        let value = |lines: &[SettingsLine], setting: S| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Stepper {
+                    value,
+                    up: SettingsAction::Live(LiveControl::Surface(s, 1)),
+                    ..
+                } if *s == setting => Some(value.clone()),
+                SettingsLine::Choice {
+                    value,
+                    action: SettingsAction::Live(LiveControl::Surface(s, 1)),
+                    ..
+                } if *s == setting => Some(value.clone()),
+                _ => None,
+            })
+        };
+        let defaults = SurfacePrefs::default();
+        let lines = advanced(&defaults);
+        assert_eq!(value(&lines, S::FrameThickness).as_deref(), Some("10 px"));
+        assert_eq!(value(&lines, S::FrameRounding).as_deref(), Some("25 px"));
+        assert_eq!(value(&lines, S::DeckGap).as_deref(), Some("8 px"));
+        assert_eq!(value(&lines, S::DeckPad).as_deref(), Some("10 px"));
+        assert_eq!(value(&lines, S::ShapeJointFillet).as_deref(), Some("30 px"));
+        assert!(value(&lines, S::HoleCorner).is_some());
+        assert_eq!(crate::reference_bar::border_thickness_for(&defaults), 10.0);
+        assert_eq!(crate::reference_bar::border_rounding_for(&defaults), 25.0);
+        assert_eq!(crate::deck::gap_for(&defaults), 8.0);
+        assert_eq!(crate::deck::pad_for(&defaults), 10.0);
+        assert_eq!(crate::shell_field_paint::joint_fillet_for(&defaults), 30.0);
+        assert!(crate::shell_field_paint::enabled_for(&defaults));
+
+        // Move every frame/deck control, including the hole's corner shape:
+        // page value -> render function -> save/reload -> same everywhere.
+        let mut p = SurfacePrefs::default();
+        p.shape.frame_thickness_px = 14;
+        p.shape.frame_rounding_px = 32;
+        p.shape.deck_gap_px = 6;
+        p.shape.deck_pad_px = 12;
+        p.shape.joint_fillet_px = 20;
+        p.shape.step_hole_corner();
+        p.shape.round_px = 7;
+        p.material.shell_field = false;
+        assert!(p.is_valid());
+        let lines = advanced(&p);
+        assert_eq!(value(&lines, S::FrameThickness).as_deref(), Some("14 px"));
+        assert_eq!(value(&lines, S::FrameRounding).as_deref(), Some("32 px"));
+        assert_eq!(value(&lines, S::DeckGap).as_deref(), Some("6 px"));
+        assert_eq!(value(&lines, S::DeckPad).as_deref(), Some("12 px"));
+        assert_eq!(value(&lines, S::ShapeJointFillet).as_deref(), Some("20 px"));
+        assert_eq!(value(&lines, S::Round).as_deref(), Some("7 px"));
+        assert_eq!(crate::reference_bar::border_thickness_for(&p), 14.0);
+        assert_eq!(crate::reference_bar::border_rounding_for(&p), 32.0);
+        assert_eq!(crate::deck::gap_for(&p), 6.0);
+        assert_eq!(crate::deck::pad_for(&p), 12.0);
+        assert_eq!(crate::shell_field_paint::joint_fillet_for(&p), 20.0);
+        assert!(!crate::shell_field_paint::enabled_for(&p));
+        assert_ne!(
+            crate::reference_bar::hole_corner_for(&p),
+            crate::reference_bar::hole_corner_for(&defaults)
+        );
+        assert_eq!(crate::panel_rail::radius_for(&p), 7.0);
+
+        let reloaded = parse_surfaces(&serde_json::to_string(&p).unwrap());
+        assert_eq!(reloaded, p);
+        assert_eq!(crate::reference_bar::border_thickness_for(&reloaded), 14.0);
+        assert_eq!(crate::reference_bar::border_rounding_for(&reloaded), 32.0);
+        assert_eq!(crate::deck::gap_for(&reloaded), 6.0);
+        assert_eq!(crate::deck::pad_for(&reloaded), 12.0);
+        assert_eq!(crate::shell_field_paint::joint_fillet_for(&reloaded), 20.0);
+        assert_eq!(
+            crate::reference_bar::hole_corner_for(&reloaded),
+            crate::reference_bar::hole_corner_for(&p)
+        );
+
+        // Extrusion preset -> page -> spring config -> reload -> default.
+        let mut spring = SurfacePrefs::default();
+        spring.material_spring.preset = MaterialSpring::Vif;
+        let custom = spring.material_spring.spring_config();
+        let default_spring = defaults.material_spring.spring_config();
+        assert_ne!(custom.stiffness, default_spring.stiffness);
+        let lines = advanced(&spring);
+        assert!(value(&lines, S::MaterialStiffness).is_none());
+        let reloaded = parse_surfaces(&serde_json::to_string(&spring).unwrap());
+        assert_eq!(reloaded.material_spring, spring.material_spring);
+        assert_eq!(reloaded.material_spring.spring_config(), custom);
+        let back = parse_surfaces(&serde_json::to_string(&SurfacePrefs::default()).unwrap());
+        assert_eq!(back, defaults);
+        assert_eq!(crate::reference_bar::border_thickness_for(&back), 10.0);
+        assert_eq!(back.material_spring.spring_config(), default_spring);
+    }
 }
