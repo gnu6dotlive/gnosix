@@ -3230,7 +3230,7 @@ mod tests {
                     down: SettingsAction::Live(down),
                     up: SettingsAction::Live(up),
                     ..
-                } => Some(*up).filter(|_| *down != *up),
+                } => (*down != *up).then_some(*up),
                 _ => None,
             })
             .collect();

@@ -875,9 +875,9 @@ impl MaterialSpringPrefs {
     pub const fn is_valid(&self) -> bool {
         self.stiffness >= 50
             && self.stiffness <= 1500
-            && self.stiffness % 10 == 0
+            && self.stiffness.is_multiple_of(10)
             && self.damping_tenths <= 1200
-            && self.damping_tenths % 5 == 0
+            && self.damping_tenths.is_multiple_of(5)
             && self.mass_tenths >= 2
             && self.mass_tenths <= 50
     }
