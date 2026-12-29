@@ -100,9 +100,10 @@ claim that the native surface calls the crate today.
 
 One page list for both is the target. Observed: Agnosix has 20 shell pages
 plus 4 lab pages (`src/render/settings.js`: `SET_CATS`, `LAB_PAGES`); the native
-`settings_pages.rs` has 19 `PageId`s (no **Avancé**, no **Fenêtres**,
-**Mouvements**, **Contrôles**) and five categories (no **Appareils** category
-yet — Q13). The **Settings** claim in STATUS.md is QUALIFIED.
+`settings_pages.rs` has 19 `PageId`s (no **Avancé** — ADR-001 restores it —,
+no **Fenêtres**, **Mouvements**, **Contrôles**) and, since 2026-12-28,
+six categories with **Appareils** (Q13). The **Settings** claim in STATUS.md
+is QUALIFIED.
 
 | page | web (Agnosix) | native (gnosix) | law / product | Q9 | class | portage |
 |---|---|---|---|---|---|---|
@@ -114,12 +115,12 @@ yet — Q13). The **Settings** claim in STATUS.md is QUALIFIED.
 | Audio (outputs, mic) | M6 | `Audio` | product: outputs and microphone | — | QUALIFIED | = |
 | Alimentation | M6 | `Power` | product: battery, keep awake, idle sleep | — | QUALIFIED | = |
 | Mises à jour | M6 (construction, simulated check) | `Updates` | product: "under construction" on both sides | — | QUALIFIED | = |
-| Langue et région | M6 (`lang`, `region`, `keyboard`) | `LanguageAndRegion` | product: shell language (PROVEN); region formats and XKB layout are the mockup's addition | — | PROVEN (Languages) | web → natif (region, keyboard) |
+| Langue et région | M6 (`lang`, `region`, `keyboard`) | `LanguageAndRegion`, `settings_keyboard.rs` | product: shell language (PROVEN); keyboard layout: native GNOSIX-INPUT-02 (full XKB picker, the mockup shows a subset); **Region**: ADR-002 (dates and 24/12 time; stored with the language) | — | PROVEN (Languages) | = (region added by ADR-002, 2026-12-28) |
 | Verrou | M6 (partial) | `Lock` | product: lock settings | — | QUALIFIED | = (mockup now has styles, errors, idle) |
 | Applications | M6 (default applications per role, Q4) | `Apps` | product: default applications and targets | — | SOURCE-QUALIFIED | web → natif |
 | Notifications | `src/render/settings.js` | `Notifications` | product: per-application rules, do not disturb | — | PROVEN | = |
 | Bar, Deck, Surfaces, Comportement | M6 | `Bar`, `Deck`, `Surfaces`, `Behaviour` | product: the pages' settings | — | QUALIFIED | = (the mockup's Deck takes the AppStack behaviour) |
-| Avancé | M6 | absent (`PageId` has no Advanced) | product: advanced values | — | — | web → natif |
+| Avancé | M6 | absent (`PageId` has no Advanced) | product: advanced values — ADR-001 brings the page back (20 pages, ceiling 103 controls); its values become preferences over real native mechanisms by group | — | — | web → natif (ADR-001) |
 | Extensions (Modules, Mods) | M6 | `Plugins` | product: modules booted from manifests, mods listed never run | — | SOURCE-QUALIFIED | = |
 | À propos (observed services) | M6 (partial: no service is queried) | `About` | product: about page | — | QUALIFIED | = |
 | Dictée | M6 | `Dictation` | product: dictation forms, publisher | — | — | web → natif (lab page in the web, shell page in the native) |

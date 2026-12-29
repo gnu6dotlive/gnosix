@@ -54,6 +54,9 @@ that is not the user's to choose is a default, a design token or a
 resource guard in the code, not a setting. Settings are pages by subject
 with few controls that matter first, and no catch-all page of
 implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
-the inventory's ratchet (19 pages, 89 controls on the default facts); a
+the inventory's ratchet (19 pages, 90 controls on the default facts); a
 new control takes another's place, or an ADR raises the ratchet and says
-why (gnosix.ds SUR-012; skwir ADR-072).
+why (gnosix.ds SUR-012; skwir ADR-072). Two ADRs did: ADR-001
+(`docs/decisions/ADR-001-page-avancee.md`, the Advanced page, 20 pages and a
+ceiling of 103) and ADR-002 (`docs/decisions/ADR-002-region.md`, the Region
+choice, 90 controls).

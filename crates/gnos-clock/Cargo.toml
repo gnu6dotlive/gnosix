@@ -9,3 +9,4 @@ description = "Typed read-only local civil time observation for Gnosix"
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 libc = "0.2"
+gnos-i18n = { path = "../gnos-i18n" }

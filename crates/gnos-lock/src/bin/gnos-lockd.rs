@@ -365,12 +365,9 @@ impl Lockd {
     fn clock_text(&self) -> (String, String) {
         let now = chrono::Local::now();
         let config = self.machine.config();
-        let hour24 = config.clock_24h.unwrap_or_else(|| {
-            matches!(
-                gnos_clock::locale_clock_cycle(),
-                gnos_clock::ClockCycle::TwentyFourHour
-            )
-        });
+        // The chosen region decides the cycle; the system's region when none
+        // was chosen (gnos-i18n reads the locale).
+        let hour24 = config.clock_24h.unwrap_or_else(gnos_i18n::clock_is_24h);
         let time = if hour24 {
             now.format("%H:%M").to_string()
         } else {
@@ -379,7 +376,10 @@ impl Lockd {
         // The names, translated: "%A" and "%B" are English in chrono.
         let weekday = t(WEEKDAYS[now.weekday().num_days_from_monday() as usize]);
         let month = t(MONTHS[now.month0() as usize]);
-        (time, format!("{weekday} {} {month}", now.day()))
+        (
+            time,
+            gnos_i18n::format_weekday_date(weekday, now.day(), month),
+        )
     }
 
     fn draw_all(&mut self) {

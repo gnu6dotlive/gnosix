@@ -308,6 +308,8 @@ pub enum LiveControl {
     WallpaperFit,
     /// I18N-01: the next language (the system's, then each one shipped).
     Language,
+    /// Region (Q4, M6): the next region (the system's, then each one shipped).
+    Region,
     /// APPS-01: the next application for the role at this index of
     /// `DefaultRole::ALL`.
     DefaultApp(u8),
@@ -369,6 +371,9 @@ pub struct LiveFacts {
     /// language.
     pub language_choice: Option<String>,
     pub language_active: String,
+    /// The stored region (`None` is the system's) and the active region.
+    pub region_choice: Option<String>,
+    pub region_active: String,
     /// APPS-01: each role's default application (its name) and how many
     /// installed applications can take it.
     pub default_apps: Vec<(Option<String>, usize)>,
@@ -1412,10 +1417,34 @@ fn language_lines(live: &LiveFacts) -> Vec<SettingsLine> {
         SettingsLine::Caption(
             t("Applies at once; a few texts follow at their next change.").into(),
         ),
-        SettingsLine::Caption(t("Dates and numbers follow the system's region.").into()),
+        live_choice(t("Region"), region_value(live), LiveControl::Region),
+        SettingsLine::Caption(t("Dates and time follow the region.").into()),
     ];
     lines.extend(keyboard_lines(&live.keyboard));
     lines
+}
+
+/// Q4 (M6): the region whose formats the shell follows. The names are
+/// translated through the catalogue; the system's region stands when none was
+/// chosen.
+fn region_label(code: &str) -> &'static str {
+    match code {
+        "CA" => t("Canada"),
+        "FR" => t("France"),
+        "US" => t("United States"),
+        "GB" => t("United Kingdom"),
+        _ => t("Canada"),
+    }
+}
+
+fn region_value(live: &LiveFacts) -> String {
+    match &live.region_choice {
+        Some(code) => region_label(code).to_owned(),
+        None => tf(
+            "System ({region})",
+            &[("region", region_label(&live.region_active))],
+        ),
+    }
 }
 
 /// GNOSIX-INPUT-02: the keyboard layout the profile holds, a picker over
@@ -2509,6 +2538,8 @@ mod tests {
         default_apps: Vec::new(),
         language_choice: None,
         language_active: String::new(),
+        region_choice: None,
+        region_active: String::new(),
         wallpaper: None,
         #[cfg(feature = "component-lab")]
         surfaces: crate::surface_prefs::SurfacePrefs::DEFAULT,
@@ -2782,9 +2813,10 @@ mod tests {
     }
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
-    /// page is named by subject, and the whole Settings surface offers 89
+    /// page is named by subject, and the whole Settings surface offers 90
     /// choice and stepper controls on the default facts. Adding one takes
-    /// another's place, or an ADR raises the ratchet and says why.
+    /// another's place, or an ADR raises the ratchet and says why (ADR-002:
+    /// the Region choice; ADR-001: the Advanced page, ceiling 103).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -2807,7 +2839,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 89;
+    const SETTINGS_CONTROLS_RATCHET: usize = 90;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {
