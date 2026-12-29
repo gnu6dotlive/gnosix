@@ -27,12 +27,20 @@ pub const RADIUS: f32 = 10.0;
 pub fn radius() -> f32 {
     #[cfg(feature = "component-lab")]
     {
-        crate::surface_prefs::current().shape.round_px as f32
+        radius_for(&crate::surface_prefs::current())
     }
     #[cfg(not(feature = "component-lab"))]
     {
         RADIUS
     }
+}
+
+/// The same curvature authority for an explicit preference set: one value
+/// read by the rail, the menu, the edit overlay and every product control
+/// (`ProductRadius::control_for`). No surface keeps a second radius constant.
+#[cfg(feature = "component-lab")]
+pub fn radius_for(prefs: &crate::surface_prefs::SurfacePrefs) -> f32 {
+    prefs.shape.round_px as f32
 }
 /// The label's size and line height.
 pub const LABEL_PX: f32 = 13.0;

@@ -136,6 +136,13 @@ impl ProductRadius {
         crate::panel_rail::radius()
     }
 
+    /// The control radius for an explicit preference set (the same single
+    /// authority as [`Self::control`], testable without process globals).
+    #[cfg(feature = "component-lab")]
+    pub fn control_for(prefs: &crate::surface_prefs::SurfacePrefs) -> f32 {
+        crate::panel_rail::radius_for(prefs)
+    }
+
     pub const fn panel() -> f32 {
         20.0
     }
@@ -974,6 +981,23 @@ mod tests {
             crate::panel_rail::radius(),
             "control corners must follow the same Arrondi authority as rail entries"
         );
+        assert_eq!(ProductRadius::panel(), 20.0);
+    }
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_round_setting_is_the_one_curvature_of_controls_and_rail() {
+        for round_px in 6..=12 {
+            let mut prefs = crate::surface_prefs::SurfacePrefs::default();
+            prefs.shape.round_px = round_px;
+            assert_eq!(ProductRadius::control_for(&prefs), round_px as f32);
+            assert_eq!(crate::panel_rail::radius_for(&prefs), round_px as f32);
+        }
+        let default = crate::surface_prefs::SurfacePrefs::default();
+        assert_eq!(
+            ProductRadius::control(),
+            ProductRadius::control_for(&default)
+        );
+        assert_eq!(ProductRadius::control(), 10.0);
         assert_eq!(ProductRadius::panel(), 20.0);
     }
 }

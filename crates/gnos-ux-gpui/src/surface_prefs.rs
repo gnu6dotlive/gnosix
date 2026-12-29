@@ -1151,7 +1151,7 @@ fn read() -> SurfacePrefs {
 /// unknown entry, a wrong type or a value out of bounds loses only its own
 /// field (or its section for a nested one), never every other setting. A
 /// valid value takes the place of the default it replaces.
-fn parse_surfaces(text: &str) -> SurfacePrefs {
+pub(crate) fn parse_surfaces(text: &str) -> SurfacePrefs {
     let Ok(serde_json::Value::Object(incoming)) = serde_json::from_str(text) else {
         return SurfacePrefs::default();
     };
@@ -1320,6 +1320,53 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_surface_setting_survives_a_save_reload_and_an_invalid_value_leaves_the_default() {
+        // S-004: set → serialise → parse (the restart path) → same value;
+        // S-005: an out-of-range value falls back to the default, not to a
+        // neighbouring setting.
+        let mut p = SurfacePrefs::default();
+        p.shape.round_px = 7;
+        p.bar_layout_locked = true;
+        p.dictation_bubble = 1;
+        p.material_spring.preset = MaterialSpring::Regle;
+        p.material_spring.stiffness = 640;
+        assert!(p.is_valid());
+        let text = serde_json::to_string(&p).expect("serialisable");
+        let reloaded = parse_surfaces(&text);
+        assert_eq!(reloaded, p, "a valid preference set round-trips unchanged");
+        assert_eq!(
+            crate::panel_rail::radius_for(&reloaded),
+            7.0,
+            "the restored Arrondi is the radius the surfaces read"
+        );
+        assert_eq!(
+            crate::product_design::ProductRadius::control_for(&reloaded),
+            7.0
+        );
+
+        let mut out_of_range = serde_json::to_value(SurfacePrefs::default()).unwrap();
+        out_of_range["shape"]["round_px"] = serde_json::json!(99);
+        let parsed = parse_surfaces(&out_of_range.to_string());
+        assert_eq!(
+            parsed.shape.round_px,
+            SurfacePrefs::default().shape.round_px,
+            "an invalid Arrondi keeps the default, not 99"
+        );
+        assert_eq!(
+            crate::product_design::ProductRadius::control_for(&parsed),
+            10.0
+        );
+
+        // Back to defaults: the same parse path returns the canonical default.
+        let back = parse_surfaces(&serde_json::to_string(&SurfacePrefs::default()).unwrap());
+        assert_eq!(back, SurfacePrefs::default());
+        assert_eq!(
+            crate::product_design::ProductRadius::control_for(&back),
+            SurfacePrefs::default().shape.round_px as f32
+        );
+    }
 
     #[test]
     fn the_defaults_are_the_former_hard_coded_values_and_valid() {
