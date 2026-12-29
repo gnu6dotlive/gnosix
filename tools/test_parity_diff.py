@@ -7,7 +7,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tools.parity_diff import evaluate, main, measure, write_png
+from tools.parity_diff import evaluate, main, measure, parse_crop, write_png
 
 
 def solid(path: Path, colour, size=(64, 48)) -> Path:
@@ -98,6 +98,33 @@ class ParityDiffTests(unittest.TestCase):
             self.assertEqual(len(report["reference"]["sha256"]), 64)
             other = solid(root / "other.png", (255, 255, 255))
             self.assertEqual(main([str(ref), str(other)]), 1)
+
+    def test_a_crop_ignores_differences_outside_it_and_refuses_bad_bounds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ref = solid(root / "ref.png", (17, 20, 24))
+            cand = paint_rect(
+                root / "cand.png", (17, 20, 24), (0, 0, 8, 48), (255, 106, 0)
+            )
+            report = evaluate(measure(ref, cand, crop=(8, 0, 56, 48)), THRESHOLDS)
+            self.assertEqual(report["verdict"], "pass")
+            self.assertEqual(
+                report["crop"], {"x": 8, "y": 0, "width": 56, "height": 48}
+            )
+            bad = evaluate(measure(ref, cand, crop=(60, 0, 8, 48)), THRESHOLDS)
+            self.assertEqual(bad["verdict"], "fail")
+            self.assertIn("invalid_crop", bad["reasons"][0])
+            out = root / "report.json"
+            self.assertEqual(
+                main(
+                    [str(ref), str(cand), "--crop", "8,0,56,48", "--report", str(out)]
+                ),
+                0,
+            )
+            self.assertIn("crop", json.loads(out.read_text()))
+            self.assertEqual(parse_crop("1,2,3,4"), (1, 2, 3, 4))
+            with self.assertRaises(ValueError):
+                parse_crop("1,2,3")
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ usage: tools/parity_diff.py REFERENCE CANDIDATE
        [--report REPORT.json]
        [--mae 0.035] [--changed 0.20] [--luma 0.02]
        [--changed-tolerance 8]
+       [--crop X,Y,W,H]
 """
 import argparse
 import hashlib
@@ -160,9 +161,32 @@ def write_png(path: Path, width: int, height: int, pixels: bytes) -> None:
     Path(path).write_bytes(png)
 
 
-def measure(reference: Path, candidate: Path, tolerance: int = 8) -> dict:
+def crop_rgb(width: int, height: int, pixels: bytes, crop):
+    """Crop an RGB buffer to (x, y, w, h); refuses out-of-bounds rectangles."""
+    x, y, w, h = crop
+    if x < 0 or y < 0 or w <= 0 or h <= 0 or x + w > width or y + h > height:
+        raise ValueError(f"invalid_crop {x},{y},{w},{h} outside {width}x{height}")
+    out = bytearray()
+    for row in range(y, y + h):
+        start = (row * width + x) * 3
+        out.extend(pixels[start : start + w * 3])
+    return w, h, bytes(out)
+
+
+def parse_crop(spec: str):
+    parts = spec.split(",")
+    if len(parts) != 4:
+        raise ValueError(f"invalid_crop {spec}: expected X,Y,W,H")
+    try:
+        x, y, w, h = (int(p) for p in parts)
+    except ValueError as exc:
+        raise ValueError(f"invalid_crop {spec}: expected integers") from exc
+    return x, y, w, h
+
+
+def measure(reference: Path, candidate: Path, tolerance: int = 8, crop=None) -> dict:
     """Return the parity measurements plus a structural error when the pair
-    cannot be compared (different dimensions or unreadable PNG)."""
+    cannot be compared (different dimensions, unreadable PNG or bad crop)."""
     report = {
         "schema": SCHEMA,
         "reference": {
@@ -185,6 +209,16 @@ def measure(reference: Path, candidate: Path, tolerance: int = 8) -> dict:
     if (ref_w, ref_h) != (cand_w, cand_h):
         report["error"] = "dimension_mismatch"
         return report
+    if crop is not None:
+        try:
+            x, y, w, h = crop
+            ref_w, ref_h, ref = crop_rgb(ref_w, ref_h, ref, crop)
+            _, _, cand = crop_rgb(cand_w, cand_h, cand, crop)
+            cand_w, cand_h = ref_w, ref_h
+            report["crop"] = {"x": x, "y": y, "width": w, "height": h}
+        except ValueError as exc:
+            report["error"] = str(exc)
+            return report
     total_pixels = ref_w * ref_h
     total = 0
     changed_pixels = 0
@@ -249,8 +283,19 @@ def main(argv=None) -> int:
         type=int,
         default=DEFAULT_THRESHOLDS["changed_tolerance"],
     )
+    parser.add_argument("--crop", help="compare only X,Y,W,H inside both PNGs")
     args = parser.parse_args(argv)
-    report = measure(args.reference, args.candidate, args.changed_tolerance)
+    crop = None
+    crop_error = None
+    if args.crop:
+        try:
+            crop = parse_crop(args.crop)
+        except ValueError as exc:
+            crop_error = str(exc)
+    if crop_error is not None:
+        report = {"schema": SCHEMA, "error": crop_error}
+    else:
+        report = measure(args.reference, args.candidate, args.changed_tolerance, crop)
     thresholds = {
         "mae": args.mae,
         "changed": args.changed,

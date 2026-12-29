@@ -29,7 +29,14 @@ image ne se lit pas.
 tools/parity_diff.py reference-web.png capture-native.png \
   --report .ci-cache/parity-q9-v2/bureau/report.json
 # PARITY PASS mae=0.0120 changed=0.0410 luma=0.0080
+
+# Une surface seule (même rectangle dans les deux captures) :
+tools/parity_diff.py web.png natif.png --crop 64,120,216,248 \
+  --report .ci-cache/parity-q9-v2/bar-menu/report.json
 ```
+
+`--crop X,Y,W,H` restreint la comparaison à un rectangle identique dans les
+deux images (le rapport porte `crop`) ; un rectangle hors bornes est refusé.
 
 Tests : `python3 -m unittest tools.test_parity_diff` (identique, dérive
 tonale faible, changement local, dérive globale de luminance, dimensions
