@@ -3590,6 +3590,27 @@ impl Render for SceneHost {
                     size: gpui::Size::new(px(w), px(h)),
                 });
             }
+            // BAR-01K/L: an open Bar menu (or edit-mode `+` slot) lies
+            // outside the frame's input regions; claim it or the compositor
+            // sends the press to what is below.
+            #[cfg(feature = "component-lab")]
+            if self.review_native_rail {
+                let slots = if self.bar_edit_mode {
+                    self.bar_edit_slots()
+                } else {
+                    Vec::new()
+                };
+                for region in bar_menu::overlay_input_regions(
+                    (viewport.width, viewport.height),
+                    self.bar_menu.as_ref(),
+                    &slots,
+                ) {
+                    input_regions.push(Bounds {
+                        origin: point(px(region.x), px(region.y)),
+                        size: gpui::Size::new(px(region.width), px(region.height)),
+                    });
+                }
+            }
             window.set_input_region(Some(&input_regions));
 
             let connector_width = layout.connector_paint_width();
@@ -7071,6 +7092,27 @@ impl Render for SceneHost {
                 origin: point(px(x), px(y)),
                 size: gpui::Size::new(px(w), px(h)),
             });
+        }
+        // BAR-01K/L: the Bar's menu and edit slots are drawn outside the
+        // modules' hit region; claim them too, or the compositor sends their
+        // presses to what lies below.
+        #[cfg(feature = "component-lab")]
+        if self.review_native_rail {
+            let slots = if self.bar_edit_mode {
+                self.bar_edit_slots()
+            } else {
+                Vec::new()
+            };
+            for region in bar_menu::overlay_input_regions(
+                (viewport.width, viewport.height),
+                self.bar_menu.as_ref(),
+                &slots,
+            ) {
+                input_regions.push(Bounds {
+                    origin: point(px(region.x), px(region.y)),
+                    size: gpui::Size::new(px(region.width), px(region.height)),
+                });
+            }
         }
         window.set_input_region(Some(&input_regions));
 
