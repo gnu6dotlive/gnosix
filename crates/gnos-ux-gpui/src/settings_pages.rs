@@ -1043,17 +1043,29 @@ fn dictation_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> 
     let bubble = BubbleForm::CHOICES
         .get(p.dictation_bubble as usize)
         .map_or_else(|| p.dictation_bubble.to_string(), |o| t(o).to_owned());
+    // S-005: the distance only applies to the companion bubble (form 0);
+    // the other forms keep the row as a read-only fact, so the page keeps
+    // its shape and no dead control is offered.
+    let gap = format!("{} px", p.dictation_companion_gap_px);
+    let distance = if p.dictation_bubble == 0 {
+        step(
+            "Companion's distance from the pointer", // i18n
+            gap,
+            SurfaceSetting::DictationCompanionGap,
+        )
+    } else {
+        SettingsLine::Value {
+            label: t("Companion's distance from the pointer").to_owned(),
+            value: gap,
+        }
+    };
     vec![
         SettingsLine::Header(t("Dictation").into()),
         SettingsLine::Caption(
             t("The bubble shows what you dictate, on the screen where the pointer is. It never takes a click.").into(),
         ),
         step("Dictation bubble", bubble, SurfaceSetting::DictationBubble), // i18n
-        step(
-            "Companion's distance from the pointer", // i18n
-            format!("{} px", p.dictation_companion_gap_px),
-            SurfaceSetting::DictationCompanionGap,
-        ),
+        distance,
     ]
 }
 
@@ -4126,8 +4138,8 @@ mod tests {
             10.0
         );
 
-        // Set Arrondi to 7: page value → render radius → save/reload → page
-        // value → back to the default.
+        // Set Arrondi to 7: page value -> render radius -> save/reload ->
+        // page value -> back to the default.
         let mut p = SurfacePrefs::default();
         p.shape.round_px = 7;
         assert_eq!(value(&advanced(&p), S::Round).as_deref(), Some("7 px"));
@@ -4170,6 +4182,54 @@ mod tests {
                 value(&lines, setting).is_none(),
                 "{setting:?} is read-only on Crisp"
             );
+        }
+    }
+
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_dictation_distance_only_applies_to_the_companion_bubble() {
+        use super::SurfaceSetting as S;
+        use crate::surface_prefs::SurfacePrefs;
+        let page = |prefs: &SurfacePrefs| {
+            let (p, n, b, a) = empty();
+            let live = LiveFacts {
+                surfaces: prefs.clone(),
+                ..LiveFacts::default()
+            };
+            let facts = SettingsFacts {
+                live: &live,
+                ..facts(&p, &n, &b, &a)
+            };
+            page_lines(PageId::Dictation, &facts)
+        };
+        let actions = |lines: &[SettingsLine]| {
+            lines
+                .iter()
+                .filter_map(|line| match line {
+                    SettingsLine::Stepper {
+                        up: SettingsAction::Live(LiveControl::Surface(s, _)),
+                        ..
+                    } => Some(*s),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut prefs = SurfacePrefs::default();
+        assert_eq!(prefs.dictation_bubble, 0);
+        let lines = page(&prefs);
+        assert!(actions(&lines).contains(&S::DictationCompanionGap));
+        for form in [1, 2] {
+            prefs.dictation_bubble = form;
+            let lines = page(&prefs);
+            assert!(
+                !actions(&lines).contains(&S::DictationCompanionGap),
+                "form {form} offers no companion distance control"
+            );
+            assert!(lines.iter().any(|line| matches!(
+                line,
+                SettingsLine::Value { label, .. } if label.contains("distance")
+            )));
+            assert!(actions(&lines).contains(&S::DictationBubble));
         }
     }
 }

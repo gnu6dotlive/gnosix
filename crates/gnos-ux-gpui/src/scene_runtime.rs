@@ -529,6 +529,9 @@ struct SceneHost {
     /// BAR-01K: the open menu's extrusion on the shared material spring.
     #[cfg(feature = "component-lab")]
     bar_overlay_reveal: bar_menu::MenuReveal,
+    /// BAR-01L: the edit mode's reveal on the same spring (M-004).
+    #[cfg(feature = "component-lab")]
+    bar_edit_reveal: bar_menu::MenuReveal,
     #[cfg(feature = "component-lab")]
     bar_order_pending: Option<(crate::reference_bar::BarModuleOrder, Instant)>,
     #[cfg(feature = "component-lab")]
@@ -1827,6 +1830,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             bar_edit_focus: None,
             #[cfg(feature = "component-lab")]
             bar_overlay_reveal: bar_menu::MenuReveal::default(),
+            #[cfg(feature = "component-lab")]
+            bar_edit_reveal: bar_menu::MenuReveal::default(),
             #[cfg(feature = "component-lab")]
             bar_order_pending: None,
             #[cfg(feature = "component-lab")]

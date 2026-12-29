@@ -38,7 +38,7 @@ Une surface lit ce magasin ; elle ne garde pas une seconde copie du concept.
 | Stiffness / Damping / Mass (Extrusion) | `material_spring.preset` | éditables seulement sur `Regle` (Custom) ; sinon valeurs en lecture seule | testé (MR !58) |
 | Liste des applications des miniatures | `thumbnails.live` | masquée quand les miniatures sont coupées | testé (`behaviour_lines`) |
 | Réglages › Bar › Modules | `bar_layout_locked` | `bar_writable=false`, reçu `GNOS_UX_SETTINGS_BAR_LOCKED` | testé (MR !49) |
-| Distance de la bulle de dictée | `dictation_bubble == 0` (compagnon) | pertinente seulement en mode compagnon | **ouvert** : toujours affichée |
+| Distance de la bulle de dictée | `dictation_bubble == 0` (compagnon) | contrôle seulement en mode compagnon ; sinon valeur en lecture seule | testé (MR !59) |
 | Rayons des surfaces | `shape.round_px` | une seule valeur (rail, contrôles, menus, overlays) | testé (MR !58) |
 | Onglets du tableau de bord | au moins un onglet reste | la 3e case ne se coche pas | testé (`is_valid`) |
 
