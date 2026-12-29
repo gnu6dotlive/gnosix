@@ -75,6 +75,18 @@ it.
   geometry, material spring, extrusion when ported), each replacing a
   constant by a preference and proving it in the native tests and in the
   matrix `docs/workstreams/PORTAGE-MAQUETTE.md`.
+
+  *2026-12-28 — Extrusion group's material spring (first increment):* the
+  page exists (20 pages, 94 → 98 controls in the shell-surfaces build) with
+  `Ressort de la matière` (Crisp/Soft/Quick/Heavy/Custom = Net/Souple/Vif/
+  Lourd/Réglé) and, for `Custom`, `Raideur`, `Amortissement`, `Masse`
+  (`MaterialSpringPrefs` in `surfaces.json`, bounds 50..1500 by 10, 0..120 by
+  0.5, 0.2..5 by 0.1). The default is the native value before the choice
+  (critically damped ω0 = 20 s⁻¹: stiffness 400, damping 40, mass 1). The
+  shell's shared Dock/AppStack envelope now advances through `in-gnu6-core`
+  `spring_step` with this `SpringConfig` (`gnos-ux-gpui` depends on
+  `in-gnu6-core`; the reveal keeps its 20 → 22 ratio). The matter and frame
+  groups and the three web-only controls remain to come.
 - The French catalogue gains the page's texts through `tools/i18n.py
   --check`; no text is translated outside `crates/gnos-i18n/locales/fr.json`.
 - SUR-012 holds in its spirit: the page is named by subject (the shell's

@@ -2617,8 +2617,9 @@ impl Render for SceneHost {
                 .appstack_motion_previous
                 .replace(now)
                 .map_or(0.0, |p| now.duration_since(p).as_secs_f32());
+            let material_spring = self.material_spring_config();
             self.appstack_motion
-                .advance_observed(appstack_target_open, reduced_motion, dt)
+                .advance_observed_with(appstack_target_open, reduced_motion, dt, &material_spring)
                 .expect("monotonic wall-clock dt");
             if let Some(perf) = &self.perf_counters {
                 perf.appstack_solver_resolves

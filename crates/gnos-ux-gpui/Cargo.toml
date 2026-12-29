@@ -29,6 +29,7 @@ gnos-clock = { path = "../gnos-clock" }
 gnos-ux-profile-client = { path = "../gnos-ux-profile-client", optional = true }
 gnos-ux-indicator-client = { path = "../gnos-ux-indicator-client", optional = true }
 gnos-ux-surface = { path = "../gnos-ux-surface" }
+in-gnu6-core = { path = "../in-gnu6-core" }
 # PARITY-02: headless input routing from blob.in (private, pinned).
 blobin-ui-core = { path = "../../vendor/blobin-ui-core" }
 gnos-ux-product-intent = { path = "../gnos-ux-product-intent" }

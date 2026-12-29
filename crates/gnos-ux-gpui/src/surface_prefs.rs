@@ -679,6 +679,143 @@ impl MaterialPrefs {
     }
 }
 
+/// SET-03/ADR-001: the shell's material spring, on the Advanced page. The
+/// presets are the mockup's (Agnosix M6), in the shell's units; `Regle`
+/// (Réglé) uses the stored stiffness, damping and mass.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MaterialSpring {
+    Net,
+    Souple,
+    Vif,
+    Lourd,
+    #[default]
+    Regle,
+}
+
+impl MaterialSpring {
+    pub const ALL: [Self; 5] = [Self::Net, Self::Souple, Self::Vif, Self::Lourd, Self::Regle];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Net => "Crisp",    // i18n
+            Self::Souple => "Soft",  // i18n
+            Self::Vif => "Quick",    // i18n
+            Self::Lourd => "Heavy",  // i18n
+            Self::Regle => "Custom", // i18n
+        }
+    }
+
+    /// The preset's (stiffness, damping tenths, mass tenths).
+    pub const fn preset(self) -> Option<(u32, u32, u32)> {
+        match self {
+            Self::Net => Some((600, 490, 10)),
+            Self::Souple => Some((380, 312, 10)),
+            Self::Vif => Some((900, 420, 10)),
+            Self::Lourd => Some((500, 632, 20)),
+            Self::Regle => None,
+        }
+    }
+
+    pub fn next(self) -> Self {
+        let at = Self::ALL.iter().position(|s| *s == self).unwrap_or(0);
+        Self::ALL[(at + 1) % Self::ALL.len()]
+    }
+}
+
+/// ADR-001: the shell material spring. The defaults are what the shared
+/// envelope did before it was a choice: critically damped, ω0 = 20 s⁻¹
+/// (stiffness 400, damping 40, mass 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct MaterialSpringPrefs {
+    pub preset: MaterialSpring,
+    /// Stiffness, 50..=1500 by 10.
+    pub stiffness: u32,
+    /// Damping × 10, 0..=1200 by 5 (0..=120 by 0.5).
+    pub damping_tenths: u32,
+    /// Mass × 10, 2..=50 by 1 (0.2..=5 by 0.1).
+    pub mass_tenths: u32,
+}
+
+impl Default for MaterialSpringPrefs {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+impl MaterialSpringPrefs {
+    pub const DEFAULT: Self = Self {
+        preset: MaterialSpring::Regle,
+        stiffness: 400,
+        damping_tenths: 400,
+        mass_tenths: 10,
+    };
+
+    pub const fn is_valid(&self) -> bool {
+        self.stiffness >= 50
+            && self.stiffness <= 1500
+            && self.stiffness % 10 == 0
+            && self.damping_tenths <= 1200
+            && self.damping_tenths % 5 == 0
+            && self.mass_tenths >= 2
+            && self.mass_tenths <= 50
+    }
+
+    /// The (stiffness, damping tenths, mass tenths) in force: the preset's
+    /// or the stored custom values.
+    pub const fn effective(&self) -> (u32, u32, u32) {
+        match self.preset.preset() {
+            Some(values) => values,
+            None => (self.stiffness, self.damping_tenths, self.mass_tenths),
+        }
+    }
+
+    pub fn spring_config(&self) -> in_gnu6_core::SpringConfig {
+        let (stiffness, damping_tenths, mass_tenths) = self.effective();
+        in_gnu6_core::SpringConfig {
+            stiffness: f64::from(stiffness),
+            damping: f64::from(damping_tenths) / 10.0,
+            mass: f64::from(mass_tenths) / 10.0,
+        }
+    }
+
+    /// The three custom values start from what was in force, then move by
+    /// one step inside the bounds.
+    fn custom(&mut self) -> (u32, u32, u32) {
+        let (k, c, m) = self.effective();
+        self.preset = MaterialSpring::Regle;
+        self.stiffness = k;
+        self.damping_tenths = c;
+        self.mass_tenths = m;
+        (k, c, m)
+    }
+
+    pub fn step_preset(&mut self) {
+        self.preset = self.preset.next();
+    }
+
+    pub fn step_stiffness(&mut self, dir: i8) {
+        let (k, _, _) = self.custom();
+        let step = 10 * i32::from(dir.signum());
+        self.stiffness = (k as i32 + step).clamp(50, 1500) as u32;
+        self.stiffness -= self.stiffness % 10;
+    }
+
+    pub fn step_damping(&mut self, dir: i8) {
+        let (_, c, _) = self.custom();
+        let step = 5 * i32::from(dir.signum());
+        self.damping_tenths = (c as i32 + step).clamp(0, 1200) as u32;
+        self.damping_tenths -= self.damping_tenths % 5;
+    }
+
+    pub fn step_mass(&mut self, dir: i8) {
+        let (_, _, m) = self.custom();
+        let step = i32::from(dir.signum());
+        self.mass_tenths = (m as i32 + step).clamp(2, 50) as u32;
+    }
+}
+
 /// Q4 (M6): the AppStack's behaviour, set from the Deck page. The defaults
 /// are what the mockup and the native shell did before they were choices.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -769,6 +906,8 @@ pub struct SurfacePrefs {
     pub behaviour: BehaviourPrefs,
     /// WS-04: live window thumbnails in the workspaces panel.
     pub thumbnails: ThumbnailPrefs,
+    /// ADR-001: the shell's material spring (Advanced › Extrusion).
+    pub material_spring: MaterialSpringPrefs,
     /// Q4 (M6): the AppStack's behaviour, set from the Deck page.
     pub appstack: AppStackPrefs,
     /// SET-03's former `advanced` map: accepted on read so an older
@@ -812,6 +951,7 @@ impl SurfacePrefs {
         surfaces_meeting: SurfacesMeeting::OneAtATime,
         behaviour: BehaviourPrefs::DEFAULT,
         thumbnails: ThumbnailPrefs::DEFAULT,
+        material_spring: MaterialSpringPrefs::DEFAULT,
         appstack: AppStackPrefs::DEFAULT,
         former_advanced: BTreeMap::new(),
     };
@@ -835,6 +975,7 @@ impl SurfacePrefs {
             && (40..=400).contains(&self.workspaces_tile_px)
             && self.behaviour.is_valid()
             && self.thumbnails.is_valid()
+            && self.material_spring.is_valid()
             && self.appstack.is_valid()
             && self.dictation_bubble <= 2
             && (8..=48).contains(&self.dictation_companion_gap_px)
@@ -1306,5 +1447,65 @@ mod tests {
         assert!(edited.appstack.show_open);
         assert!(edited.appstack.hidden_apps.contains("alpha.desktop"));
         assert!(edited.is_valid());
+    }
+
+    #[test]
+    fn material_spring_defaults_to_the_native_critical_law_and_steps_within_bounds() {
+        let mut spring = MaterialSpringPrefs::DEFAULT;
+        assert_eq!(spring.preset, MaterialSpring::Regle);
+        assert_eq!(
+            spring.spring_config(),
+            in_gnu6_core::SpringConfig {
+                stiffness: 400.0,
+                damping: 40.0,
+                mass: 1.0
+            }
+        );
+        assert!(spring.is_valid());
+        spring.step_preset();
+        assert_eq!(spring.preset, MaterialSpring::Net);
+        assert_eq!(
+            spring.spring_config(),
+            in_gnu6_core::SpringConfig {
+                stiffness: 600.0,
+                damping: 49.0,
+                mass: 1.0
+            }
+        );
+        spring.step_preset();
+        assert_eq!(spring.preset, MaterialSpring::Souple);
+        assert_eq!(spring.effective(), (380, 312, 10));
+        for _ in 0..3 {
+            spring.step_preset();
+        }
+        assert_eq!(spring.preset, MaterialSpring::Regle);
+        // Stepping a value from a preset starts from that preset, then
+        // moves inside the bounds and switches to the custom choice.
+        spring.step_preset();
+        assert_eq!(spring.preset, MaterialSpring::Net);
+        spring.step_stiffness(1);
+        assert_eq!(spring.preset, MaterialSpring::Regle);
+        assert_eq!(spring.stiffness, 610);
+        spring.step_damping(-1);
+        assert_eq!(spring.damping_tenths, 485);
+        spring.step_mass(1);
+        assert_eq!(spring.mass_tenths, 11);
+        for _ in 0..300 {
+            spring.step_stiffness(1);
+            spring.step_damping(1);
+            spring.step_mass(1);
+        }
+        assert_eq!(spring.stiffness, 1500);
+        assert_eq!(spring.damping_tenths, 1200);
+        assert_eq!(spring.mass_tenths, 50);
+        assert!(spring.is_valid());
+        let bad = MaterialSpringPrefs {
+            stiffness: 405,
+            ..MaterialSpringPrefs::DEFAULT
+        };
+        assert!(!bad.is_valid());
+        let old_file: SurfacePrefs =
+            serde_json::from_str(r#"{"material": {"tint": "warm"}}"#).unwrap();
+        assert_eq!(old_file.material_spring, MaterialSpringPrefs::DEFAULT);
     }
 }

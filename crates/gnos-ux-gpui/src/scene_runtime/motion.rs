@@ -41,6 +41,21 @@ impl ProductMotionDriver {
 }
 
 impl SceneHost {
+    /// ADR-001: the shell's material spring as configured on the Advanced
+    /// page; the native critical default in builds without the surfaces.
+    pub(super) fn material_spring_config(&self) -> in_gnu6_core::SpringConfig {
+        #[cfg(feature = "component-lab")]
+        {
+            crate::surface_prefs::current()
+                .material_spring
+                .spring_config()
+        }
+        #[cfg(not(feature = "component-lab"))]
+        {
+            crate::product_shared_envelope::DEFAULT_MATERIAL_SPRING
+        }
+    }
+
     pub(super) fn refresh_effective_product_preferences(&mut self) -> bool {
         let effective = resolve_without_profile_authority(
             ProductPreferenceDefaults::default(),

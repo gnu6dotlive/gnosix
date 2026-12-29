@@ -2196,6 +2196,7 @@ dependencies = [
  "in-gnu-os-desktop-profiles",
  "in-gnu-os-settings-core",
  "in-gnu-os-settings-read-model",
+ "in-gnu6-core",
  "serde",
  "serde_json",
  "signal-hook",

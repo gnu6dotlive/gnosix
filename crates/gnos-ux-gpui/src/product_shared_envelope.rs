@@ -2,6 +2,15 @@
 //! backend independent; motion advances analytically from elapsed wall time.
 use gnos_ux_surface::grammar::shared_envelope::{SharedEnvelopeGeometry, SharedEnvelopeInput};
 use gnos_ux_surface::grammar::{GeometryError, GeometryRect, SurfaceViewport};
+use in_gnu6_core::{SpringConfig, SpringState, spring_step};
+
+/// ADR-001: the shared envelope's default spring, the native value before
+/// the Advanced page made it a choice: critically damped, ω0 = 20 s⁻¹.
+pub const DEFAULT_MATERIAL_SPRING: SpringConfig = SpringConfig {
+    stiffness: 400.0,
+    damping: 40.0,
+    mass: 1.0,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InnerId {
@@ -270,20 +279,23 @@ pub struct ExtentChannel {
     pub velocity: f32,
 }
 impl ExtentChannel {
-    fn step(&mut self, target: f32, omega: f32, dt: f32) {
-        // Closed-form critically damped response, invariant to render cadence.
-        let (target, omega, dt) = (f64::from(target), f64::from(omega), f64::from(dt));
-        let x = f64::from(self.value) - target;
-        let c = f64::from(self.velocity) + omega * x;
-        let decay = (-omega * dt).exp();
-        self.value = (target + (x + c * dt) * decay) as f32;
-        self.velocity = ((f64::from(self.velocity) - omega * c * dt) * decay) as f32;
+    /// One exact spring step toward `target`, through the shared `in.gnu6`
+    /// analytic law (`in-gnu6-core::spring_step`), invariant to render cadence.
+    fn step(&mut self, target: f32, spring: &SpringConfig, dt: f32) {
+        let state = SpringState {
+            position: f64::from(self.value),
+            velocity: f64::from(self.velocity),
+        };
+        let next = spring_step(spring, &state, f64::from(target), f64::from(dt));
+        self.value = next.position as f32;
+        self.velocity = next.velocity as f32;
         if self.value < 0.0 || self.value > 1.0 {
             self.value = self.value.clamp(0.0, 1.0);
             self.velocity = 0.0;
         }
-        if (f64::from(self.value) - target).abs() < 0.0005 && self.velocity.abs() < 0.01 {
-            self.value = target as f32;
+        if (f64::from(self.value) - f64::from(target)).abs() < 0.0005 && self.velocity.abs() < 0.01
+        {
+            self.value = target;
             self.velocity = 0.0;
         }
     }
@@ -314,11 +326,31 @@ impl SharedMotion {
         reduced: bool,
         dt: f32,
     ) -> Result<(), GeometryError> {
+        self.advance_with(target_open, reduced, dt, &DEFAULT_MATERIAL_SPRING)
+    }
+
+    /// ADR-001: advance under the shell's material spring. The reveal keeps
+    /// the native ratio it had (ω0 = 22 s⁻¹ against 20 s⁻¹): stiffness
+    /// scales by 1.21 and damping by 1.1.
+    pub fn advance_with(
+        &mut self,
+        target_open: bool,
+        reduced: bool,
+        dt: f32,
+        spring: &SpringConfig,
+    ) -> Result<(), GeometryError> {
         if !dt.is_finite() || dt < 0.0 {
             return Err(GeometryError::InvalidParameter {
                 name: "shared.motion.dt",
                 value: dt,
                 requirement: "finite nonnegative wall-clock seconds",
+            });
+        }
+        if !in_gnu6_core::valid_spring(spring) {
+            return Err(GeometryError::InvalidParameter {
+                name: "shared.motion.spring",
+                value: spring.stiffness as f32,
+                requirement: "positive stiffness and mass, nonnegative damping",
             });
         }
         for ch in [self.horizontal, self.vertical, self.reveal] {
@@ -333,10 +365,14 @@ impl SharedMotion {
             return Ok(());
         }
         let target = if target_open { 1.0 } else { 0.0 };
-        // Initial consumer profile, not a shared-solver or donor default.
-        self.horizontal.step(target, 20.0, dt);
-        self.vertical.step(target, 20.0, dt);
-        self.reveal.step(target, 22.0, dt);
+        let reveal = SpringConfig {
+            stiffness: spring.stiffness * 1.21,
+            damping: spring.damping * 1.1,
+            mass: spring.mass,
+        };
+        self.horizontal.step(target, spring, dt);
+        self.vertical.step(target, spring, dt);
+        self.reveal.step(target, &reveal, dt);
         Ok(())
     }
     /// Frozen inspection of the production opening trajectory, not a second
@@ -372,6 +408,17 @@ impl SharedMotion {
         reduced: bool,
         elapsed: f32,
     ) -> Result<(), GeometryError> {
+        self.advance_observed_with(open, reduced, elapsed, &DEFAULT_MATERIAL_SPRING)
+    }
+
+    /// ADR-001: the production observation path under the material spring.
+    pub fn advance_observed_with(
+        &mut self,
+        open: bool,
+        reduced: bool,
+        elapsed: f32,
+        spring: &SpringConfig,
+    ) -> Result<(), GeometryError> {
         if !elapsed.is_finite() || elapsed < 0.0 {
             return Err(GeometryError::InvalidParameter {
                 name: "shared.motion.elapsed",
@@ -384,7 +431,7 @@ impl SharedMotion {
         } else {
             elapsed
         };
-        self.advance(open, reduced, dt)
+        self.advance_with(open, reduced, dt, spring)
     }
     pub fn needs_frame(&self, open: bool, reduced: bool) -> bool {
         !reduced && !self.is_settled_for(open)
@@ -447,6 +494,37 @@ mod tests {
         );
         assert!(fixture(SharedMotion::endpoint(true)).appstack.visible);
     }
+    #[test]
+    fn the_envelope_spring_comes_from_the_shared_in_gnu6_core_law() {
+        // The default config is the native critical response: identical to
+        // the closed-form channel the envelope used before.
+        let mut default_motion = SharedMotion::default();
+        default_motion.advance(true, false, 0.05).unwrap();
+        let mut explicit = SharedMotion::default();
+        explicit
+            .advance_with(true, false, 0.05, &DEFAULT_MATERIAL_SPRING)
+            .unwrap();
+        assert_eq!(default_motion.vertical.value, explicit.vertical.value);
+        assert_eq!(default_motion.reveal.value, explicit.reveal.value);
+        // A softer preset from the Advanced page moves differently.
+        let soft = SpringConfig {
+            stiffness: 380.0,
+            damping: 31.2,
+            mass: 1.0,
+        };
+        let mut softer = SharedMotion::default();
+        softer.advance_with(true, false, 0.05, &soft).unwrap();
+        assert_ne!(softer.vertical.value, explicit.vertical.value);
+        // An invalid spring is refused rather than producing a NaN motion.
+        let mut refused = SharedMotion::default();
+        let bad = SpringConfig {
+            stiffness: 0.0,
+            damping: 1.0,
+            mass: 1.0,
+        };
+        assert!(refused.advance_with(true, false, 0.05, &bad).is_err());
+    }
+
     #[test]
     fn closed_and_open_keep_distinct_semantics_with_one_material_owner() {
         let closed = fixture(SharedMotion::endpoint(false));
