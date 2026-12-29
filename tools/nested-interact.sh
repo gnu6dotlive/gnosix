@@ -1,0 +1,323 @@
+#!/usr/bin/env bash
+# GNOSIX nested interaction harness: an isolated Hyprland (start-hyprland,
+# private session bus, private XDG dirs) drives gnos-ux-scene with real
+# pointer presses via ydotool and captures screenshots + telemetry.
+#
+#   tools/nested-interact.sh <gnos-ux-scene binary>
+#
+# Checks: menu open, lock/unlock rows, Utilities, edit mode, + zone 0, add
+# Notifications, Settings; restores the host pointer at exit.
+set -euo pipefail
+if [ -z "${GNOS_NESTED_PRIVATE_BUS:-}" ] && command -v dbus-run-session >/dev/null; then
+  export GNOS_NESTED_PRIVATE_BUS=1
+  exec dbus-run-session -- "$0" "$@"
+fi
+SCENE="${1:?scene binary}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT_ROOT="${GNOS_NESTED_OUT:-$ROOT/.ci-cache/nested}"
+mkdir -p "$OUT_ROOT"
+RUN="$OUT_ROOT/interact-$(date +%Y%m%d-%H%M%S)-$$"
+mkdir -p "$RUN"/{config,state,cache,data,logs}
+PARENT_SIG="${HYPRLAND_INSTANCE_SIGNATURE:-}"
+PARENT_WAYLAND="${WAYLAND_DISPLAY:-wayland-1}"
+parent_hypr() {
+  env -u HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY="$PARENT_WAYLAND" HYPRLAND_INSTANCE_SIGNATURE="$PARENT_SIG" hyprctl "$@"
+}
+nested_hypr() {
+  env HYPRLAND_INSTANCE_SIGNATURE="$SIG" WAYLAND_DISPLAY="$SOCK" hyprctl "$@"
+}
+SOCKET_DIR="${GNOS_NESTED_SOCKET_DIR:-/tmp/opencode}"
+mkdir -p "$SOCKET_DIR"
+YD_SOCK="$SOCKET_DIR/ydotool-$$.sock"
+yd() {
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool "$@"
+}
+move_host_abs() {
+  local tx="$1" ty="$2" pos cx cy dx dy sx sy i
+  for i in $(seq 1 240); do
+    pos=$(parent_hypr cursorpos 2>/dev/null | tr -d ' ') || break
+    cx="${pos%,*}"; cy="${pos#*,}"
+    dx=$(( tx - cx )); dy=$(( ty - cy ))
+    if [ "${dx#-}" -le 2 ] && [ "${dy#-}" -le 2 ]; then return 0; fi
+    sx=$(( dx / 2 )); sy=$(( dy / 2 ))
+    [ "$sx" -gt 80 ] && sx=80; [ "$sx" -lt -80 ] && sx=-80
+    [ "$sy" -gt 80 ] && sy=80; [ "$sy" -lt -80 ] && sy=-80
+    [ "$sx" -eq 0 ] && [ "$dx" -ne 0 ] && sx=$(( dx > 0 ? 1 : -1 ))
+    [ "$sy" -eq 0 ] && [ "$dy" -ne 0 ] && sy=$(( dy > 0 ? 1 : -1 ))
+    yd mousemove -x "$sx" -y "$sy" >/dev/null 2>&1 || return 0
+    sleep 0.018
+  done
+}
+click_nested() {
+  local nx="$1" ny="$2" button="${3:-0xC0}"
+  local hx=$(( WX + ${nx%.*} )) hy=$(( WY + ${ny%.*} ))
+  move_host_abs "$hx" "$hy"
+  sleep 0.2
+  yd click "$button" >/dev/null 2>&1
+  sleep 0.45
+}
+screenshot() {
+  grim "$RUN/$1" 2>>"$RUN/logs/grim.err" || true
+}
+log_has() {
+  grep -qE "$1" "$RUN/logs/scene.out" 2>/dev/null
+}
+wait_log() {
+  local pat="$1" timeout="${2:-20}"
+  for _ in $(seq 1 $((timeout * 10))); do
+    if log_has "$pat"; then return 0; fi
+    sleep 0.1
+  done
+  return 1
+}
+cleanup() {
+  if [ -n "${CURSOR_SAVED:-}" ] && [ -S "${YD_SOCK:-/nonexistent}" ]; then
+    local cx cy
+    cx="${CURSOR_SAVED%,*}"; cy="${CURSOR_SAVED#*,}"
+    move_host_abs "$cx" "$cy" || true
+  fi
+  [ -n "${YD_PID:-}" ] && kill "$YD_PID" 2>/dev/null || true
+  rm -f "${YD_SOCK:-}" 2>/dev/null || true
+  [ -n "${SCENE_PID:-}" ] && kill "$SCENE_PID" 2>/dev/null || true
+  [ -n "${HYPR_PID:-}" ] && kill -TERM "$HYPR_PID" 2>/dev/null || true
+  sleep 0.2
+  [ -n "${HYPR_PID:-}" ] && kill -KILL "$HYPR_PID" 2>/dev/null || true
+  if [ -n "${SIG_DIR:-}" ] && [ -d "$SIG_DIR" ]; then
+    cp "$SIG_DIR/hyprland.log" "$RUN/logs/hyprland.log" 2>/dev/null || true
+    rm -rf "$SIG_DIR" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+export XDG_CONFIG_HOME="$RUN/config"
+export XDG_STATE_HOME="$RUN/state"
+export XDG_CACHE_HOME="$RUN/cache"
+export XDG_DATA_HOME="$RUN/data"
+if [ -n "${GNOS_NESTED_PINS:-}" ]; then
+  mkdir -p "$XDG_STATE_HOME/gnosix"
+  python3 - "$XDG_STATE_HOME/gnosix/deck.json" "$GNOS_NESTED_PINS" <<'PY'
+import json, sys
+pins = [x.strip() for x in sys.argv[2].split(',') if x.strip()]
+open(sys.argv[1], 'w').write(json.dumps({"schema": "gnosix.deck.v1", "pinned": pins}) + "\n")
+PY
+fi
+mkdir -p "$XDG_CONFIG_HOME/hypr"
+cat > "$XDG_CONFIG_HOME/hypr/hyprland.lua" <<'CONF'
+hl.config({
+    general = {
+        gaps_in = 0,
+        gaps_out = 0,
+        border_size = 0,
+    },
+    decoration = {
+        rounding = 0,
+        blur = { enabled = false },
+        shadow = { enabled = false },
+    },
+    misc = {
+        disable_hyprland_logo = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper = 0,
+        background_color = "rgba(000000FF)",
+    },
+    cursor = {
+        no_hardware_cursors = true,
+    },
+})
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+CONF
+# Parent state before nested
+parent_hypr clients -j > "$RUN/logs/parent-clients-before.json" 2>/dev/null || echo '[]' > "$RUN/logs/parent-clients-before.json"
+CURSOR_SAVED=$(parent_hypr cursorpos 2>/dev/null | tr -d ' ' || true)
+LIST_BEFORE=$(ls -1 "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | sort)
+WAYLAND_BEFORE=$(ls -1 "$XDG_RUNTIME_DIR"/wayland-* 2>/dev/null | sort)
+env -u HYPRLAND_INSTANCE_SIGNATURE \
+  WAYLAND_DISPLAY="$PARENT_WAYLAND" \
+  XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Hyprland \
+  start-hyprland -- -c "$XDG_CONFIG_HOME/hypr/hyprland.lua" \
+  >"$RUN/logs/hyprland.out" 2>"$RUN/logs/hyprland.err" &
+HYPR_PID=$!
+SIG=""; SOCK=""
+for _ in $(seq 1 150); do
+  kill -0 "$HYPR_PID" 2>/dev/null || { echo HYPR_EXITED; cat "$RUN/logs/hyprland.err"; exit 1; }
+  LIST_NOW=$(ls -1 "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | sort)
+  NEW=$(comm -13 <(printf '%s\n' "$LIST_BEFORE") <(printf '%s\n' "$LIST_NOW") | head -1)
+  WAYLAND_NOW=$(ls -1 "$XDG_RUNTIME_DIR"/wayland-* 2>/dev/null | sort)
+  NEWSOCK=$(comm -13 <(printf '%s\n' "$WAYLAND_BEFORE") <(printf '%s\n' "$WAYLAND_NOW") | head -1)
+  if [ -n "$NEW" ] && [ -n "$NEWSOCK" ]; then SIG="$NEW"; SOCK="$(basename "$NEWSOCK")"; break; fi
+  sleep 0.1
+done
+[ -n "$SIG" ] && [ -n "$SOCK" ] || { echo NO_SIGNATURE; cat "$RUN/logs/hyprland.err"; exit 1; }
+SIG_DIR="$XDG_RUNTIME_DIR/hypr/$SIG"
+export HYPRLAND_INSTANCE_SIGNATURE="$SIG"
+export WAYLAND_DISPLAY="$SOCK"
+for _ in $(seq 1 100); do
+  if nested_hypr monitors -j >"$RUN/logs/monitors.json" 2>/dev/null; then break; fi
+  sleep 0.1
+done
+"$SCENE" --sdk8-topology-reconcile --product-scene --review-native-rail \
+  >"$RUN/logs/scene.out" 2>"$RUN/logs/scene.err" &
+SCENE_PID=$!
+wait_log 'GNOS_UX_HEALTH_RECEIPT .*phase=READY .*health=HEALTHY' 25 || { echo NO_READY; tail -30 "$RUN/logs/scene.out"; exit 1; }
+sleep 1
+screenshot 01-startup.png
+# Find nested window in parent and map coordinates
+parent_hypr clients -j > "$RUN/logs/parent-clients-after.json"
+read -r WADDR WX WY WIDTH HEIGHT < <(python3 - "$RUN/logs/parent-clients-before.json" "$RUN/logs/parent-clients-after.json" <<'PY'
+import json,sys
+before={c['address'] for c in json.load(open(sys.argv[1]))}
+after=json.load(open(sys.argv[2]))
+new=[c for c in after if c['address'] not in before]
+assert len(new)==1, new
+c=new[0]
+print(c['address'], c['at'][0], c['at'][1], c['size'][0], c['size'][1])
+PY
+)
+echo "WINDOW=$WADDR at=$WX,$WY size=$WIDTH x $HEIGHT"
+# start ydotool daemon
+YDOTOOL_SOCKET="$YD_SOCK" ydotoold -p "$YD_SOCK" -P 0600 >"$RUN/logs/ydotoold.log" 2>&1 &
+YD_PID=$!
+for _ in $(seq 1 50); do [ -S "$YD_SOCK" ] && break; sleep 0.05; done
+[ -S "$YD_SOCK" ] || { echo NO_YDOTOOL; cat "$RUN/logs/ydotoold.log"; exit 1; }
+# Focus the nested window: click an empty patch of it once.
+HOME_ADDR=$(parent_hypr -j activewindow 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("address",""))' || true)
+if [ "$HOME_ADDR" != "$WADDR" ]; then
+  echo "focusing nested window (active=$HOME_ADDR wanted=$WADDR)"
+  click_nested 700 500 0xC0
+  sleep 0.4
+fi
+ACTIVE_NOW=$(parent_hypr -j activewindow 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("address",""))' || true)
+echo "ACTIVE_PARENT=$ACTIVE_NOW"
+# Parse latest module rects from scene log
+python3 - "$RUN/logs/scene.out" <<'PY' > "$RUN/logs/layout.txt"
+import re,sys
+lines=open(sys.argv[1]).read().splitlines()
+mods=[]
+for line in lines:
+    if line.startswith('GNOS_UX_BAR_MODULES'):
+        mods=re.findall(r'\{(\w+) rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]\}', line)
+if not mods:
+    sys.exit('no modules')
+for name,x,y,w,h in mods:
+    print(f'{name} {float(x):.1f} {float(y):.1f} {float(w):.1f} {float(h):.1f}')
+PY
+cat "$RUN/logs/layout.txt"
+rect_center() {
+  awk -v k="$1" '$1==k { printf "%d %d\n", $2+$4/2, $3+$5/2 }' "$RUN/logs/layout.txt"
+}
+# 1) Right-click Clock -> menu, click Lock row, verify, unlock
+read -r CX CY < <(rect_center Clock)
+echo "CLOCK=$CX,$CY"
+click_nested "$CX" "$CY" 0xC1
+wait_log 'GNOS_UX_BAR_MENU state=open target=Some\(Clock\)' 5 || { echo NO_CLOCK_MENU; exit 1; }
+screenshot 02-clock-menu.png
+# Menu layout mirrors bar_menu::anchor: 6 items -> height 12 + 26 + 6*30 = 218
+# at was clicked at (CX,CY); x fits unless near right edge; y flips upward
+python3 - "$CX" "$CY" 6 "$WIDTH" "$HEIGHT" 4 <<'PY' > "$RUN/logs/click-lock.txt"
+import sys
+atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
+W=216; M=8; P=6; H=26; R=30
+height=P*2+H+R*n
+x=max(M, atx-W) if atx+W+M>vw else max(M,atx)
+y=max(M, aty-height) if aty+height+M>vh else min(aty,(vh-height-M))
+print(x+100, y+P+H+row*R+R//2)
+PY
+read -r MX MY < "$RUN/logs/click-lock.txt"
+echo "MENU_LOCK_CLICK=$MX,$MY"
+click_nested "$MX" "$MY" 0xC0
+wait_log 'GNOS_UX_BAR_MENU action=lock locked=true' 5 || { echo LOCK_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
+screenshot 03-after-lock.png
+# Reopen menu (now 2 items: unlock, settings), click unlock row 0
+click_nested "$CX" "$CY" 0xC1
+wait_log 'GNOS_UX_BAR_MENU state=open target=Some\(Clock\)' 5 || true
+python3 - "$CX" "$CY" 2 "$WIDTH" "$HEIGHT" 0 <<'PY' > "$RUN/logs/click-unlock.txt"
+import sys
+atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
+W=216; M=8; P=6; H=26; R=30
+height=P*2+H+R*n
+x=max(M, atx-W) if atx+W+M>vw else max(M,atx)
+y=max(M, aty-height) if aty+height+M>vh else min(aty,(vh-height-M))
+print(x+100, y+P+H+row*R+R//2)
+PY
+read -r UX UY < "$RUN/logs/click-unlock.txt"
+echo "MENU_UNLOCK_CLICK=$UX,$UY"
+click_nested "$UX" "$UY" 0xC0
+wait_log 'GNOS_UX_BAR_MENU action=lock locked=false' 5 || { echo UNLOCK_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
+# 2) Left-click status icons -> Utilities
+read -r SX SY < <(rect_center StatusIcons)
+echo "STATUS=$SX,$SY"
+click_nested "$SX" "$SY" 0xC0
+wait_log 'GNOS_UX_UTILITIES state=opened open=true' 5 || { echo UTILITIES_FAILED; tail -20 "$RUN/logs/scene.out"; }
+screenshot 07-utilities.png
+# click outside to close utilities
+click_nested 700 500 0xC0
+sleep 0.4
+screenshot 08-after-outside.png
+# 2) Edit layout via menu row 3
+click_nested "$CX" "$CY" 0xC1
+sleep 0.4
+python3 - "$CX" "$CY" 6 "$WIDTH" "$HEIGHT" 3 <<'PY' > "$RUN/logs/click-edit.txt"
+import sys
+atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
+W=216; M=8; P=6; H=26; R=30
+height=P*2+H+R*n
+x=max(M, atx-W) if atx+W+M>vw else max(M,atx)
+y=max(M, aty-height) if aty+height+M>vh else min(aty,(vh-height-M))
+print(x+100, y+P+H+row*R+R//2)
+PY
+read -r EX EY < "$RUN/logs/click-edit.txt"
+echo "MENU_EDIT_CLICK=$EX,$EY"
+click_nested "$EX" "$EY" 0xC0
+wait_log 'GNOS_UX_BAR_EDIT state=start' 5 || { echo EDIT_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
+sleep 0.3
+screenshot 04-edit-mode.png
+# 3) Click the + slot of zone 0 (after Workspaces) and choose its first hidden module
+python3 - "$RUN/logs/layout.txt" "$WIDTH" "$HEIGHT" <<'PY' > "$RUN/logs/slot0.txt"
+import sys
+rows={}
+for line in open(sys.argv[1]):
+ p=line.split()
+ if len(p)==5: rows[p[0]]=tuple(map(float,p[1:]))
+end=rows['Workspaces'][1]+rows['Workspaces'][3]
+print(30, int(end+4+13))
+PY
+read -r ZX ZY < "$RUN/logs/slot0.txt"
+echo "EDIT_SLOT=$ZX,$ZY"
+click_nested "$ZX" "$ZY" 0xC0
+wait_log 'GNOS_UX_BAR_EDIT action=slot zone=0 hidden=[0-9]+' 5 || { echo SLOT_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
+screenshot 05-edit-add-menu.png
+N_HIDDEN=$(grep -oE 'GNOS_UX_BAR_EDIT action=slot zone=0 hidden=[0-9]+' "$RUN/logs/scene.out" | tail -1 | grep -oE '[0-9]+$')
+python3 - "$ZX" "$ZY" "$N_HIDDEN" "$WIDTH" "$HEIGHT" <<'PY2' > "$RUN/logs/click-add-row.txt"
+import sys
+atx,aty,n,vw,vh=map(int,sys.argv[1:])
+W=216; M=8; P=6; H=26; R=30
+height=P*2+H+R*n
+x=max(M, atx-W) if atx+W+M>vw else max(M,atx)
+y=max(M, aty-height) if aty+height+M>vh else min(aty,(vh-height-M))
+print(x+100, y+P+H+R//2)
+PY2
+read -r AX AY < "$RUN/logs/click-add-row.txt"
+echo "ADD_ROW_CLICK=$AX,$AY"
+click_nested "$AX" "$AY" 0xC0
+wait_log 'GNOS_UX_BAR_EDIT action=add module=' 5 || { echo ADD_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
+screenshot 06-after-add.png
+# 4) Click settings deck module
+DECK=$(grep '^GNOS_UX_DECK deck=' "$RUN/logs/scene.out" | tail -1)
+read -r DSX DSY < <(python3 - "$DECK" <<'PY'
+import re,sys
+m=re.search(r'gnosix\.settings rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY
+)
+echo "SETTINGS_DECK=$DSX,$DSY"
+click_nested "$DSX" "$DSY" 0xC0
+sleep 0.8
+screenshot 09-settings.png
+if ! grep -q 'GNOS_UX_UXE05_SETTINGS state=opened' "$RUN/logs/scene.out"; then
+  echo SETTINGS_CLICK_FAILED >&2
+  tail -20 "$RUN/logs/scene.out" >&2
+  exit 1
+fi
+echo "INTERACT_OK"
+echo "== LOG RECEIPTS =="
+grep -E "GNOS_UX_BAR_MENU|GNOS_UX_BAR_EDIT|GNOS_UX_UTILITIES state=opened|GNOS_UX_ATTENTION surface=|GNOS_UX_UXE05_SETTINGS|GNOS_UX_HEALTH_RECEIPT .*phase=READY" "$RUN/logs/scene.out" | tail -60
+echo "RUN=$RUN"
