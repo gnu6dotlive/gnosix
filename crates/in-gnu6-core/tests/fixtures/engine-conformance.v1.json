@@ -1,0 +1,7280 @@
+{
+  "contract": "ENGINE-CONFORMANCE-v1",
+  "source": "in.gnu6 src/algebra/laws.ts, src/dynamics/math.ts, src/dynamics/spring-analytic.ts, src/scene/engine.ts, src/scene/hierarchy.ts, src/scene/lifecycle.ts",
+  "tolerance": {
+    "numbers": 1e-9,
+    "crossLanguage": 0.000001
+  },
+  "laws": [
+    {
+      "name": "empty",
+      "state": {
+        "time": 0,
+        "entities": [],
+        "relations": [],
+        "order": [],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [],
+      "assertMessage": null
+    },
+    {
+      "name": "valid-graph",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": "b"
+          },
+          {
+            "id": "b",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          },
+          {
+            "id": "c",
+            "role": "card",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "polygon",
+              "vertices": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 4,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 2
+                }
+              ],
+              "closed": true
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          },
+          {
+            "id": "d",
+            "role": "decoration",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 3,
+            "visible": false,
+            "parent": null
+          }
+        ],
+        "relations": [
+          {
+            "kind": "attached",
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "kind": "ext:depends-on",
+            "from": "b",
+            "to": "c"
+          }
+        ],
+        "order": ["a", "b", "c", "d"],
+        "targets": [
+          {
+            "entityId": "a",
+            "pose": {
+              "position": {
+                "x": 12,
+                "y": -4
+              },
+              "rotation": 0.5,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "spring": {
+              "stiffness": 200,
+              "damping": 20,
+              "mass": 1
+            }
+          },
+          {
+            "entityId": "c",
+            "pose": {
+              "position": {
+                "x": 2,
+                "y": 2
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "spring": {
+              "stiffness": 400,
+              "damping": 30,
+              "mass": 2
+            }
+          }
+        ],
+        "fields": []
+      },
+      "violations": [],
+      "assertMessage": null
+    },
+    {
+      "name": "order-duplicate",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          },
+          {
+            "id": "b",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [],
+        "order": ["a", "a"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "ORDER_IS_INJECTIVE",
+          "detail": "scene order contains duplicate identity"
+        },
+        {
+          "law": "ORDER_IS_PERMUTATION_OF_ENTITIES",
+          "detail": "scene order and entity set differ"
+        }
+      ],
+      "assertMessage": "ORDER_IS_INJECTIVE: scene order contains duplicate identity\nORDER_IS_PERMUTATION_OF_ENTITIES: scene order and entity set differ"
+    },
+    {
+      "name": "order-missing",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          },
+          {
+            "id": "b",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [],
+        "order": ["a"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "ORDER_IS_PERMUTATION_OF_ENTITIES",
+          "detail": "scene order and entity set differ"
+        }
+      ],
+      "assertMessage": "ORDER_IS_PERMUTATION_OF_ENTITIES: scene order and entity set differ"
+    },
+    {
+      "name": "order-extra",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [],
+        "order": ["a", "b"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "ORDER_IS_PERMUTATION_OF_ENTITIES",
+          "detail": "scene order and entity set differ"
+        }
+      ],
+      "assertMessage": "ORDER_IS_PERMUTATION_OF_ENTITIES: scene order and entity set differ"
+    },
+    {
+      "name": "pose-zero-scale",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 0,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [],
+        "order": ["a"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "POSE_IS_FINITE_WITH_POSITIVE_SCALE",
+          "detail": "invalid pose for a"
+        }
+      ],
+      "assertMessage": "POSE_IS_FINITE_WITH_POSITIVE_SCALE: invalid pose for a"
+    },
+    {
+      "name": "pose-negative-scale",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": -2
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [],
+        "order": ["a"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "POSE_IS_FINITE_WITH_POSITIVE_SCALE",
+          "detail": "invalid pose for a"
+        }
+      ],
+      "assertMessage": "POSE_IS_FINITE_WITH_POSITIVE_SCALE: invalid pose for a"
+    },
+    {
+      "name": "parent-missing",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": "ghost"
+          }
+        ],
+        "relations": [],
+        "order": ["a"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "PARENT_BELONGS_TO_ENTITY_SET",
+          "detail": "a refers to missing parent ghost"
+        }
+      ],
+      "assertMessage": "PARENT_BELONGS_TO_ENTITY_SET: a refers to missing parent ghost"
+    },
+    {
+      "name": "parent-cycle",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": "b"
+          },
+          {
+            "id": "b",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": "a"
+          }
+        ],
+        "relations": [],
+        "order": ["a", "b"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "HIERARCHY_IS_ACYCLIC",
+          "detail": "parent cycle reaches a from a"
+        },
+        {
+          "law": "HIERARCHY_IS_ACYCLIC",
+          "detail": "parent cycle reaches b from b"
+        }
+      ],
+      "assertMessage": "HIERARCHY_IS_ACYCLIC: parent cycle reaches a from a\nHIERARCHY_IS_ACYCLIC: parent cycle reaches b from b"
+    },
+    {
+      "name": "relation-invalid-kind",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          },
+          {
+            "id": "b",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [
+          {
+            "kind": "depends-on",
+            "from": "a",
+            "to": "b"
+          }
+        ],
+        "order": ["a", "b"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "RELATION_KIND_IS_EXPLICIT",
+          "detail": "relation kind must be attached or ext:<name>, received \"depends-on\""
+        }
+      ],
+      "assertMessage": "RELATION_KIND_IS_EXPLICIT: relation kind must be attached or ext:<name>, received \"depends-on\""
+    },
+    {
+      "name": "relation-ext-empty",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          },
+          {
+            "id": "b",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [
+          {
+            "kind": "ext:",
+            "from": "a",
+            "to": "b"
+          }
+        ],
+        "order": ["a", "b"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "RELATION_KIND_IS_EXPLICIT",
+          "detail": "relation kind must be attached or ext:<name>, received \"ext:\""
+        }
+      ],
+      "assertMessage": "RELATION_KIND_IS_EXPLICIT: relation kind must be attached or ext:<name>, received \"ext:\""
+    },
+    {
+      "name": "relation-duplicate",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          },
+          {
+            "id": "b",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [
+          {
+            "kind": "attached",
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "kind": "attached",
+            "from": "a",
+            "to": "b"
+          }
+        ],
+        "order": ["a", "b"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "RELATIONS_ARE_SET",
+          "detail": "duplicate relation attached: a -> b"
+        }
+      ],
+      "assertMessage": "RELATIONS_ARE_SET: duplicate relation attached: a -> b"
+    },
+    {
+      "name": "relation-endpoints-missing",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [
+          {
+            "kind": "attached",
+            "from": "a",
+            "to": "ghost"
+          }
+        ],
+        "order": ["a"],
+        "targets": [],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "RELATION_ENDPOINTS_EXIST",
+          "detail": "attached: a -> ghost"
+        }
+      ],
+      "assertMessage": "RELATION_ENDPOINTS_EXIST: attached: a -> ghost"
+    },
+    {
+      "name": "target-unknown-owner",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [],
+        "order": ["a"],
+        "targets": [
+          {
+            "entityId": "ghost",
+            "pose": {
+              "position": {
+                "x": 1,
+                "y": 1
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "spring": {
+              "stiffness": 200,
+              "damping": 20,
+              "mass": 1
+            }
+          }
+        ],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "TARGET_HAS_EXACT_ENTITY_OWNER",
+          "detail": "inconsistent target owner ghost"
+        }
+      ],
+      "assertMessage": "TARGET_HAS_EXACT_ENTITY_OWNER: inconsistent target owner ghost"
+    },
+    {
+      "name": "several",
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "card",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": "ghost"
+          },
+          {
+            "id": "b",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [
+          {
+            "kind": "bogus",
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "kind": "attached",
+            "from": "a",
+            "to": "z"
+          },
+          {
+            "kind": "attached",
+            "from": "a",
+            "to": "b"
+          },
+          {
+            "kind": "attached",
+            "from": "a",
+            "to": "b"
+          }
+        ],
+        "order": ["a", "b", "b"],
+        "targets": [
+          {
+            "entityId": "z",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "spring": {
+              "stiffness": 200,
+              "damping": 20,
+              "mass": 1
+            }
+          }
+        ],
+        "fields": []
+      },
+      "violations": [
+        {
+          "law": "ORDER_IS_INJECTIVE",
+          "detail": "scene order contains duplicate identity"
+        },
+        {
+          "law": "PARENT_BELONGS_TO_ENTITY_SET",
+          "detail": "a refers to missing parent ghost"
+        },
+        {
+          "law": "RELATION_KIND_IS_EXPLICIT",
+          "detail": "relation kind must be attached or ext:<name>, received \"bogus\""
+        },
+        {
+          "law": "RELATION_ENDPOINTS_EXIST",
+          "detail": "attached: a -> z"
+        },
+        {
+          "law": "RELATIONS_ARE_SET",
+          "detail": "duplicate relation attached: a -> b"
+        },
+        {
+          "law": "TARGET_HAS_EXACT_ENTITY_OWNER",
+          "detail": "inconsistent target owner z"
+        }
+      ],
+      "assertMessage": "ORDER_IS_INJECTIVE: scene order contains duplicate identity\nPARENT_BELONGS_TO_ENTITY_SET: a refers to missing parent ghost\nRELATION_KIND_IS_EXPLICIT: relation kind must be attached or ext:<name>, received \"bogus\"\nRELATION_ENDPOINTS_EXIST: attached: a -> z\nRELATIONS_ARE_SET: duplicate relation attached: a -> b\nTARGET_HAS_EXACT_ENTITY_OWNER: inconsistent target owner z"
+    }
+  ],
+  "math": {
+    "vec2": [
+      {
+        "a": {
+          "x": 3,
+          "y": -4
+        },
+        "b": {
+          "x": -1,
+          "y": 2
+        },
+        "scalar": 2.5,
+        "expected": {
+          "add": {
+            "x": 2,
+            "y": -2
+          },
+          "sub": {
+            "x": 4,
+            "y": -6
+          },
+          "mul": {
+            "x": 7.5,
+            "y": -10
+          },
+          "magnitude": 5,
+          "distance": 7.211102550927979
+        }
+      },
+      {
+        "a": {
+          "x": 1,
+          "y": -2
+        },
+        "b": {
+          "x": 0.5,
+          "y": 0.25
+        },
+        "scalar": -0.5,
+        "expected": {
+          "add": {
+            "x": 1.5,
+            "y": -1.75
+          },
+          "sub": {
+            "x": 0.5,
+            "y": -2.25
+          },
+          "mul": {
+            "x": -0.5,
+            "y": 1
+          },
+          "magnitude": 2.23606797749979,
+          "distance": 2.304886114323222
+        }
+      }
+    ],
+    "clamp": [
+      {
+        "value": 5,
+        "min": 0,
+        "max": 10,
+        "expected": 5
+      },
+      {
+        "value": -2,
+        "min": 0,
+        "max": 10,
+        "expected": 0
+      },
+      {
+        "value": 11,
+        "min": 0,
+        "max": 10,
+        "expected": 10
+      }
+    ],
+    "validPose": [
+      {
+        "pose": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "expected": true
+      },
+      {
+        "pose": {
+          "position": {
+            "x": 1,
+            "y": 2
+          },
+          "rotation": -0.5,
+          "scale": {
+            "x": 0.25,
+            "y": 4
+          }
+        },
+        "expected": true
+      },
+      {
+        "pose": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 0,
+            "y": 1
+          }
+        },
+        "expected": false
+      },
+      {
+        "pose": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": -1
+          }
+        },
+        "expected": false
+      }
+    ],
+    "springAcceleration": [
+      {
+        "position": 1,
+        "velocity": 0,
+        "target": 0,
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "expected": -200
+      },
+      {
+        "position": 0.5,
+        "velocity": -2,
+        "target": 1.25,
+        "config": {
+          "stiffness": 400,
+          "damping": 12,
+          "mass": 3
+        },
+        "expected": 108
+      },
+      {
+        "position": 1,
+        "velocity": 0,
+        "target": 0,
+        "config": {
+          "stiffness": 10,
+          "damping": 1,
+          "mass": 0
+        },
+        "expected": -10000000
+      }
+    ],
+    "integrateScalar": [
+      {
+        "position": 1,
+        "velocity": 0,
+        "target": 0,
+        "dt": 0.016,
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "expected": {
+          "velocity": -3.2,
+          "position": 0.9488
+        }
+      },
+      {
+        "position": 0,
+        "velocity": 3,
+        "target": -1,
+        "dt": 0.033,
+        "config": {
+          "stiffness": 80,
+          "damping": 6,
+          "mass": 2
+        },
+        "expected": {
+          "velocity": 1.383,
+          "position": 0.045639
+        }
+      }
+    ]
+  },
+  "spring": {
+    "canonical": [
+      {
+        "name": "underdamped",
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "expected": [14.142135623730951, 0.7071067811865475]
+      },
+      {
+        "name": "critical",
+        "config": {
+          "stiffness": 100,
+          "damping": 20,
+          "mass": 1
+        },
+        "expected": [10, 1]
+      },
+      {
+        "name": "overdamped",
+        "config": {
+          "stiffness": 100,
+          "damping": 40,
+          "mass": 1
+        },
+        "expected": [10, 2]
+      }
+    ],
+    "valid": [
+      {
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "expected": true
+      },
+      {
+        "config": {
+          "stiffness": 100,
+          "damping": 20,
+          "mass": 1
+        },
+        "expected": true
+      },
+      {
+        "config": {
+          "stiffness": 100,
+          "damping": 40,
+          "mass": 1
+        },
+        "expected": true
+      },
+      {
+        "config": {
+          "stiffness": 0,
+          "damping": 10,
+          "mass": 1
+        },
+        "expected": false
+      },
+      {
+        "config": {
+          "stiffness": 100,
+          "damping": -1,
+          "mass": 1
+        },
+        "expected": false
+      },
+      {
+        "config": {
+          "stiffness": 100,
+          "damping": 10,
+          "mass": 0
+        },
+        "expected": false
+      }
+    ],
+    "propagator": [
+      {
+        "name": "underdamped",
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "dt": 0.016,
+        "expected": [
+          [0.9770216180620915, 0.013576202023556529],
+          [-2.715240404711306, 0.7054975775909611]
+        ]
+      },
+      {
+        "name": "underdamped",
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "dt": 0.064,
+        "expected": [
+          [0.7378356483928887, 0.031489663190343395],
+          [-6.297932638068679, 0.10804238458602085]
+        ]
+      },
+      {
+        "name": "critical",
+        "config": {
+          "stiffness": 100,
+          "damping": 20,
+          "mass": 1
+        },
+        "dt": 0.016,
+        "expected": [
+          [0.9884867952008051, 0.013634300623459382],
+          [-1.363430062345938, 0.7158007827316175]
+        ]
+      },
+      {
+        "name": "critical",
+        "config": {
+          "stiffness": 100,
+          "damping": 20,
+          "mass": 1
+        },
+        "dt": 0.064,
+        "expected": [
+          [0.8647595754305997, 0.03374671513875511],
+          [-3.374671513875511, 0.18982527265549748]
+        ]
+      },
+      {
+        "name": "overdamped",
+        "config": {
+          "stiffness": 100,
+          "damping": 40,
+          "mass": 1
+        },
+        "dt": 0.016,
+        "expected": [
+          [0.9895655165284686, 0.011767672028162406],
+          [-1.1767672028162408, 0.5188586354019723]
+        ]
+      },
+      {
+        "name": "overdamped",
+        "config": {
+          "stiffness": 100,
+          "damping": 40,
+          "mass": 1
+        },
+        "dt": 0.064,
+        "expected": [
+          [0.900473384161327, 0.021669246828362364],
+          [-2.1669246828362363, 0.03370351102683257]
+        ]
+      }
+    ],
+    "step": [
+      {
+        "name": "underdamped",
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "state": {
+          "position": 1,
+          "velocity": -0.5
+        },
+        "target": 2,
+        "dt": 0.032,
+        "expected": {
+          "position": 1.0708702998618675,
+          "velocity": 4.33801201188462
+        }
+      },
+      {
+        "name": "critical",
+        "config": {
+          "stiffness": 100,
+          "damping": 20,
+          "mass": 1
+        },
+        "state": {
+          "position": 1,
+          "velocity": -0.5
+        },
+        "target": 2,
+        "dt": 0.032,
+        "expected": {
+          "position": 1.0298648864695488,
+          "velocity": 2.0767862460307565
+        }
+      },
+      {
+        "name": "overdamped",
+        "config": {
+          "stiffness": 100,
+          "damping": 40,
+          "mass": 1
+        },
+        "state": {
+          "position": 1,
+          "velocity": -0.5
+        },
+        "target": 2,
+        "dt": 0.032,
+        "expected": {
+          "position": 1.0257325786443467,
+          "velocity": 1.6473808334101663
+        }
+      }
+    ],
+    "ramp": [
+      {
+        "name": "underdamped",
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "state": {
+          "position": 0,
+          "velocity": 0
+        },
+        "target": 1,
+        "targetVelocity": 2,
+        "dt": 0.032,
+        "expected": {
+          "position": 0.08414868707557785,
+          "velocity": 4.733026921971968
+        }
+      },
+      {
+        "name": "overdamped",
+        "config": {
+          "stiffness": 100,
+          "damping": 40,
+          "mass": 1
+        },
+        "state": {
+          "position": 1,
+          "velocity": 1
+        },
+        "target": 0,
+        "targetVelocity": -1.5,
+        "dt": 0.064,
+        "expected": {
+          "position": 0.9183624707354368,
+          "velocity": -2.282511095567413
+        }
+      }
+    ],
+    "settled": [
+      {
+        "name": "near",
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "state": {
+          "position": 0,
+          "velocity": 0
+        },
+        "target": 0.0005,
+        "expected": true
+      },
+      {
+        "name": "far",
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "state": {
+          "position": 0.01,
+          "velocity": 0
+        },
+        "target": 0,
+        "expected": false
+      },
+      {
+        "name": "fast",
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "state": {
+          "position": 0,
+          "velocity": 0.1
+        },
+        "target": 0,
+        "expected": false
+      },
+      {
+        "name": "custom-epsilon",
+        "config": {
+          "stiffness": 100,
+          "damping": 20,
+          "mass": 1
+        },
+        "state": {
+          "position": 0,
+          "velocity": 0.005
+        },
+        "target": 0,
+        "epsilon": 0.2,
+        "expected": true
+      }
+    ],
+    "analytic": [
+      {
+        "name": "underdamped-lands",
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "value": 0,
+        "epsilon": 0.001,
+        "ops": [
+          {
+            "op": "aim",
+            "target": 4
+          },
+          {
+            "op": "advance",
+            "dt": 0.016,
+            "reduced": false
+          },
+          {
+            "op": "advance",
+            "dt": 0.016,
+            "reduced": false
+          },
+          {
+            "op": "advance",
+            "dt": 0.064,
+            "reduced": false
+          },
+          {
+            "op": "advance",
+            "dt": 0.064,
+            "reduced": false
+          },
+          {
+            "op": "advance",
+            "dt": 0.064,
+            "reduced": false
+          },
+          {
+            "op": "advance",
+            "dt": 0.1,
+            "reduced": false
+          }
+        ],
+        "final": {
+          "value": 4.158829934986382,
+          "velocity": 1.1614028686035467,
+          "settled": false
+        }
+      },
+      {
+        "name": "reduced-lands-at-once",
+        "config": {
+          "stiffness": 200,
+          "damping": 20,
+          "mass": 1
+        },
+        "value": 1.5,
+        "epsilon": 0.001,
+        "ops": [
+          {
+            "op": "aim",
+            "target": -3
+          },
+          {
+            "op": "advance",
+            "dt": 0.016,
+            "reduced": true
+          }
+        ],
+        "final": {
+          "value": -3,
+          "velocity": 0,
+          "settled": true
+        }
+      },
+      {
+        "name": "snap-and-aim-again",
+        "config": {
+          "stiffness": 100,
+          "damping": 40,
+          "mass": 1
+        },
+        "value": 0,
+        "epsilon": 0.01,
+        "ops": [
+          {
+            "op": "aim",
+            "target": 5
+          },
+          {
+            "op": "advance",
+            "dt": 0.032,
+            "reduced": false
+          },
+          {
+            "op": "snap",
+            "value": 2
+          },
+          {
+            "op": "aim",
+            "target": -1
+          },
+          {
+            "op": "advance",
+            "dt": 0.032,
+            "reduced": false
+          }
+        ],
+        "final": {
+          "value": 1.8961763030180459,
+          "velocity": -5.325192209782935,
+          "settled": false
+        }
+      }
+    ],
+    "invalidConfig": {
+      "config": {
+        "stiffness": 0,
+        "damping": 10,
+        "mass": 1
+      },
+      "error": "a spring needs positive stiffness and mass"
+    }
+  },
+  "engine": {
+    "cases": [
+      {
+        "name": "empty-engine-and-step-clamp",
+        "ops": [
+          {
+            "op": "snapshot"
+          },
+          {
+            "op": "step",
+            "dt": 0.016
+          },
+          {
+            "op": "step",
+            "dt": -1
+          },
+          {
+            "op": "step",
+            "dt": 1
+          },
+          {
+            "op": "snapshot"
+          }
+        ],
+        "results": [
+          {
+            "op": {
+              "op": "snapshot"
+            },
+            "state": {
+              "time": 0,
+              "entities": [],
+              "relations": [],
+              "order": [],
+              "targets": [],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "step",
+              "dt": 0.016
+            },
+            "state": {
+              "time": 0.016,
+              "entities": [],
+              "relations": [],
+              "order": [],
+              "targets": [],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "step",
+              "dt": -1
+            },
+            "state": {
+              "time": 0.016,
+              "entities": [],
+              "relations": [],
+              "order": [],
+              "targets": [],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "step",
+              "dt": 1
+            },
+            "state": {
+              "time": 0.08266666666666667,
+              "entities": [],
+              "relations": [],
+              "order": [],
+              "targets": [],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "snapshot"
+            },
+            "state": {
+              "time": 0.08266666666666667,
+              "entities": [],
+              "relations": [],
+              "order": [],
+              "targets": [],
+              "fields": []
+            },
+            "error": null
+          }
+        ]
+      },
+      {
+        "name": "add-relate-targets-step-remove",
+        "ops": [
+          {
+            "op": "mutate",
+            "change": {
+              "add": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                },
+                {
+                  "id": "c",
+                  "role": "proxy",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 5
+                      },
+                      {
+                        "x": 0,
+                        "y": 5
+                      }
+                    ],
+                    "closed": true
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ]
+            }
+          },
+          {
+            "op": "mutate",
+            "change": {
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                },
+                {
+                  "kind": "ext:depends-on",
+                  "from": "b",
+                  "to": "c"
+                }
+              ]
+            }
+          },
+          {
+            "op": "setTarget",
+            "target": {
+              "entityId": "a",
+              "pose": {
+                "position": {
+                  "x": 10,
+                  "y": 0
+                },
+                "rotation": 0.25,
+                "scale": {
+                  "x": 2,
+                  "y": 2
+                }
+              },
+              "spring": {
+                "stiffness": 200,
+                "damping": 20,
+                "mass": 1
+              }
+            }
+          },
+          {
+            "op": "setTarget",
+            "target": {
+              "entityId": "b",
+              "pose": {
+                "position": {
+                  "x": -4,
+                  "y": 3
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "spring": {
+                "stiffness": 200,
+                "damping": 20,
+                "mass": 1
+              }
+            }
+          },
+          {
+            "op": "setTarget",
+            "target": {
+              "entityId": "c",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "spring": {
+                "stiffness": 400,
+                "damping": 30,
+                "mass": 2
+              }
+            }
+          },
+          {
+            "op": "step",
+            "dt": 0.016
+          },
+          {
+            "op": "step",
+            "dt": 0.016
+          },
+          {
+            "op": "step",
+            "dt": 0.016
+          },
+          {
+            "op": "isTargetSettled",
+            "id": "a"
+          },
+          {
+            "op": "clearTarget",
+            "id": "b"
+          },
+          {
+            "op": "mutate",
+            "change": {
+              "remove": ["c"]
+            }
+          },
+          {
+            "op": "mutate",
+            "change": {
+              "remove": ["a"]
+            }
+          },
+          {
+            "op": "step",
+            "dt": 0.032
+          },
+          {
+            "op": "snapshot"
+          }
+        ],
+        "results": [
+          {
+            "op": {
+              "op": "mutate",
+              "change": {
+                "add": [
+                  {
+                    "id": "a",
+                    "role": "card",
+                    "pose": {
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "rotation": 0,
+                      "scale": {
+                        "x": 1,
+                        "y": 1
+                      }
+                    },
+                    "velocity": {
+                      "linear": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "angular": 0,
+                      "scale": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "shape": {
+                      "kind": "rect",
+                      "width": 10,
+                      "height": 10,
+                      "radius": 0
+                    },
+                    "z": 0,
+                    "visible": true,
+                    "parent": null
+                  },
+                  {
+                    "id": "b",
+                    "role": "surface",
+                    "pose": {
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "rotation": 0,
+                      "scale": {
+                        "x": 1,
+                        "y": 1
+                      }
+                    },
+                    "velocity": {
+                      "linear": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "angular": 0,
+                      "scale": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "shape": {
+                      "kind": "rect",
+                      "width": 10,
+                      "height": 10,
+                      "radius": 0
+                    },
+                    "z": 0,
+                    "visible": true,
+                    "parent": "a"
+                  },
+                  {
+                    "id": "c",
+                    "role": "proxy",
+                    "pose": {
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "rotation": 0,
+                      "scale": {
+                        "x": 1,
+                        "y": 1
+                      }
+                    },
+                    "velocity": {
+                      "linear": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "angular": 0,
+                      "scale": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "shape": {
+                      "kind": "polygon",
+                      "vertices": [
+                        {
+                          "x": 0,
+                          "y": 0
+                        },
+                        {
+                          "x": 10,
+                          "y": 0
+                        },
+                        {
+                          "x": 10,
+                          "y": 5
+                        },
+                        {
+                          "x": 0,
+                          "y": 5
+                        }
+                      ],
+                      "closed": true
+                    },
+                    "z": 0,
+                    "visible": true,
+                    "parent": null
+                  }
+                ]
+              }
+            },
+            "state": {
+              "time": 0,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                },
+                {
+                  "id": "c",
+                  "role": "proxy",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 5
+                      },
+                      {
+                        "x": 0,
+                        "y": 5
+                      }
+                    ],
+                    "closed": true
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [],
+              "order": ["a", "b", "c"],
+              "targets": [],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "mutate",
+              "change": {
+                "relations": [
+                  {
+                    "kind": "attached",
+                    "from": "a",
+                    "to": "b"
+                  },
+                  {
+                    "kind": "ext:depends-on",
+                    "from": "b",
+                    "to": "c"
+                  }
+                ]
+              }
+            },
+            "state": {
+              "time": 0,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                },
+                {
+                  "id": "c",
+                  "role": "proxy",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 5
+                      },
+                      {
+                        "x": 0,
+                        "y": 5
+                      }
+                    ],
+                    "closed": true
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                },
+                {
+                  "kind": "ext:depends-on",
+                  "from": "b",
+                  "to": "c"
+                }
+              ],
+              "order": ["a", "b", "c"],
+              "targets": [],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "setTarget",
+              "target": {
+                "entityId": "a",
+                "pose": {
+                  "position": {
+                    "x": 10,
+                    "y": 0
+                  },
+                  "rotation": 0.25,
+                  "scale": {
+                    "x": 2,
+                    "y": 2
+                  }
+                },
+                "spring": {
+                  "stiffness": 200,
+                  "damping": 20,
+                  "mass": 1
+                }
+              }
+            },
+            "state": {
+              "time": 0,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                },
+                {
+                  "id": "c",
+                  "role": "proxy",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 5
+                      },
+                      {
+                        "x": 0,
+                        "y": 5
+                      }
+                    ],
+                    "closed": true
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                },
+                {
+                  "kind": "ext:depends-on",
+                  "from": "b",
+                  "to": "c"
+                }
+              ],
+              "order": ["a", "b", "c"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 10,
+                      "y": 0
+                    },
+                    "rotation": 0.25,
+                    "scale": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "setTarget",
+              "target": {
+                "entityId": "b",
+                "pose": {
+                  "position": {
+                    "x": -4,
+                    "y": 3
+                  },
+                  "rotation": 0,
+                  "scale": {
+                    "x": 1,
+                    "y": 1
+                  }
+                },
+                "spring": {
+                  "stiffness": 200,
+                  "damping": 20,
+                  "mass": 1
+                }
+              }
+            },
+            "state": {
+              "time": 0,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                },
+                {
+                  "id": "c",
+                  "role": "proxy",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 5
+                      },
+                      {
+                        "x": 0,
+                        "y": 5
+                      }
+                    ],
+                    "closed": true
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                },
+                {
+                  "kind": "ext:depends-on",
+                  "from": "b",
+                  "to": "c"
+                }
+              ],
+              "order": ["a", "b", "c"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 10,
+                      "y": 0
+                    },
+                    "rotation": 0.25,
+                    "scale": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                },
+                {
+                  "entityId": "b",
+                  "pose": {
+                    "position": {
+                      "x": -4,
+                      "y": 3
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "setTarget",
+              "target": {
+                "entityId": "c",
+                "pose": {
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "rotation": 0,
+                  "scale": {
+                    "x": 1,
+                    "y": 1
+                  }
+                },
+                "spring": {
+                  "stiffness": 400,
+                  "damping": 30,
+                  "mass": 2
+                }
+              }
+            },
+            "state": {
+              "time": 0,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                },
+                {
+                  "id": "c",
+                  "role": "proxy",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 5
+                      },
+                      {
+                        "x": 0,
+                        "y": 5
+                      }
+                    ],
+                    "closed": true
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                },
+                {
+                  "kind": "ext:depends-on",
+                  "from": "b",
+                  "to": "c"
+                }
+              ],
+              "order": ["a", "b", "c"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 10,
+                      "y": 0
+                    },
+                    "rotation": 0.25,
+                    "scale": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                },
+                {
+                  "entityId": "b",
+                  "pose": {
+                    "position": {
+                      "x": -4,
+                      "y": 3
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                },
+                {
+                  "entityId": "c",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 400,
+                    "damping": 30,
+                    "mass": 2
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "step",
+              "dt": 0.016
+            },
+            "state": {
+              "time": 0.016,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 0.22978381937908487,
+                      "y": 0
+                    },
+                    "rotation": 0.005744595484477116,
+                    "scale": {
+                      "x": 1.0229783819379086,
+                      "y": 1.0229783819379086
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 27.15240404711306,
+                      "y": 0
+                    },
+                    "angular": 0.6788101011778265,
+                    "scale": {
+                      "x": 2.715240404711306,
+                      "y": 2.715240404711306
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": -0.09191352775163386,
+                      "y": 0.06893514581372528
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": -10.860961618845224,
+                      "y": 8.145721214133918
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                },
+                {
+                  "id": "c",
+                  "role": "proxy",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 5
+                      },
+                      {
+                        "x": 0,
+                        "y": 5
+                      }
+                    ],
+                    "closed": true
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                },
+                {
+                  "kind": "ext:depends-on",
+                  "from": "b",
+                  "to": "c"
+                }
+              ],
+              "order": ["a", "b", "c"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 10,
+                      "y": 0
+                    },
+                    "rotation": 0.25,
+                    "scale": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                },
+                {
+                  "entityId": "b",
+                  "pose": {
+                    "position": {
+                      "x": -4,
+                      "y": 3
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                },
+                {
+                  "entityId": "c",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 400,
+                    "damping": 30,
+                    "mass": 2
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "step",
+              "dt": 0.016
+            },
+            "state": {
+              "time": 0.032,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 0.8229141011621659,
+                      "y": 0
+                    },
+                    "rotation": 0.020572852529054154,
+                    "scale": {
+                      "x": 1.0822914101162167,
+                      "y": 1.0822914101162167
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 45.68444101739536,
+                      "y": 0
+                    },
+                    "angular": 1.1421110254348839,
+                    "scale": {
+                      "x": 4.568444101739535,
+                      "y": 4.568444101739535
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": -0.32916564046486646,
+                      "y": 0.24687423034864953
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": -18.27377640695814,
+                      "y": 13.705332305218608
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                },
+                {
+                  "id": "c",
+                  "role": "proxy",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 5
+                      },
+                      {
+                        "x": 0,
+                        "y": 5
+                      }
+                    ],
+                    "closed": true
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                },
+                {
+                  "kind": "ext:depends-on",
+                  "from": "b",
+                  "to": "c"
+                }
+              ],
+              "order": ["a", "b", "c"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 10,
+                      "y": 0
+                    },
+                    "rotation": 0.25,
+                    "scale": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                },
+                {
+                  "entityId": "b",
+                  "pose": {
+                    "position": {
+                      "x": -4,
+                      "y": 3
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                },
+                {
+                  "entityId": "c",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 400,
+                    "damping": 30,
+                    "mass": 2
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "step",
+              "dt": 0.016
+            },
+            "state": {
+              "time": 0.048,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 1.6540098866080668,
+                      "y": 0
+                    },
+                    "rotation": 0.041350247165201706,
+                    "scale": {
+                      "x": 1.1654009886608068,
+                      "y": 1.1654009886608068
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 57.14825690140043,
+                      "y": 0
+                    },
+                    "angular": 1.4287064225350106,
+                    "scale": {
+                      "x": 5.714825690140042,
+                      "y": 5.714825690140042
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": -0.6616039546432273,
+                      "y": 0.49620296598241975
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": -22.85930276056017,
+                      "y": 17.14447707042013
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                },
+                {
+                  "id": "c",
+                  "role": "proxy",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 5
+                      },
+                      {
+                        "x": 0,
+                        "y": 5
+                      }
+                    ],
+                    "closed": true
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                },
+                {
+                  "kind": "ext:depends-on",
+                  "from": "b",
+                  "to": "c"
+                }
+              ],
+              "order": ["a", "b", "c"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 10,
+                      "y": 0
+                    },
+                    "rotation": 0.25,
+                    "scale": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                },
+                {
+                  "entityId": "b",
+                  "pose": {
+                    "position": {
+                      "x": -4,
+                      "y": 3
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                },
+                {
+                  "entityId": "c",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 400,
+                    "damping": 30,
+                    "mass": 2
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "isTargetSettled",
+              "id": "a"
+            },
+            "result": false,
+            "error": null
+          },
+          {
+            "op": {
+              "op": "clearTarget",
+              "id": "b"
+            },
+            "state": {
+              "time": 0.048,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 1.6540098866080668,
+                      "y": 0
+                    },
+                    "rotation": 0.041350247165201706,
+                    "scale": {
+                      "x": 1.1654009886608068,
+                      "y": 1.1654009886608068
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 57.14825690140043,
+                      "y": 0
+                    },
+                    "angular": 1.4287064225350106,
+                    "scale": {
+                      "x": 5.714825690140042,
+                      "y": 5.714825690140042
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": -0.6616039546432273,
+                      "y": 0.49620296598241975
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": -22.85930276056017,
+                      "y": 17.14447707042013
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                },
+                {
+                  "id": "c",
+                  "role": "proxy",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 0
+                      },
+                      {
+                        "x": 10,
+                        "y": 5
+                      },
+                      {
+                        "x": 0,
+                        "y": 5
+                      }
+                    ],
+                    "closed": true
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                },
+                {
+                  "kind": "ext:depends-on",
+                  "from": "b",
+                  "to": "c"
+                }
+              ],
+              "order": ["a", "b", "c"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 10,
+                      "y": 0
+                    },
+                    "rotation": 0.25,
+                    "scale": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                },
+                {
+                  "entityId": "c",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 400,
+                    "damping": 30,
+                    "mass": 2
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "mutate",
+              "change": {
+                "remove": ["c"]
+              }
+            },
+            "state": {
+              "time": 0.048,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 1.6540098866080668,
+                      "y": 0
+                    },
+                    "rotation": 0.041350247165201706,
+                    "scale": {
+                      "x": 1.1654009886608068,
+                      "y": 1.1654009886608068
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 57.14825690140043,
+                      "y": 0
+                    },
+                    "angular": 1.4287064225350106,
+                    "scale": {
+                      "x": 5.714825690140042,
+                      "y": 5.714825690140042
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": -0.6616039546432273,
+                      "y": 0.49620296598241975
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": -22.85930276056017,
+                      "y": 17.14447707042013
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                }
+              ],
+              "order": ["a", "b"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 10,
+                      "y": 0
+                    },
+                    "rotation": 0.25,
+                    "scale": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "mutate",
+              "change": {
+                "remove": ["a"]
+              }
+            },
+            "state": null,
+            "error": "PARENT_BELONGS_TO_ENTITY_SET: b refers to missing parent a"
+          },
+          {
+            "op": {
+              "op": "step",
+              "dt": 0.032
+            },
+            "state": {
+              "time": 0.08,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 3.6462062676845832,
+                      "y": 0
+                    },
+                    "rotation": 0.09115515669211456,
+                    "scale": {
+                      "x": 1.3646206267684582,
+                      "y": 1.3646206267684582
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 64.4657738454124,
+                      "y": 0
+                    },
+                    "angular": 1.6116443461353098,
+                    "scale": {
+                      "x": 6.446577384541239,
+                      "y": 6.446577384541239
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": -0.6616039546432273,
+                      "y": 0.49620296598241975
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": -22.85930276056017,
+                      "y": 17.14447707042013
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                }
+              ],
+              "order": ["a", "b"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 10,
+                      "y": 0
+                    },
+                    "rotation": 0.25,
+                    "scale": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "snapshot"
+            },
+            "state": {
+              "time": 0.08,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "card",
+                  "pose": {
+                    "position": {
+                      "x": 3.6462062676845832,
+                      "y": 0
+                    },
+                    "rotation": 0.09115515669211456,
+                    "scale": {
+                      "x": 1.3646206267684582,
+                      "y": 1.3646206267684582
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 64.4657738454124,
+                      "y": 0
+                    },
+                    "angular": 1.6116443461353098,
+                    "scale": {
+                      "x": 6.446577384541239,
+                      "y": 6.446577384541239
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "surface",
+                  "pose": {
+                    "position": {
+                      "x": -0.6616039546432273,
+                      "y": 0.49620296598241975
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": -22.85930276056017,
+                      "y": 17.14447707042013
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": "a"
+                }
+              ],
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "b"
+                }
+              ],
+              "order": ["a", "b"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 10,
+                      "y": 0
+                    },
+                    "rotation": 0.25,
+                    "scale": {
+                      "x": 2,
+                      "y": 2
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          }
+        ]
+      },
+      {
+        "name": "settle-shape-and-thresholds",
+        "ops": [
+          {
+            "op": "mutate",
+            "change": {
+              "add": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ]
+            }
+          },
+          {
+            "op": "setTarget",
+            "target": {
+              "entityId": "a",
+              "pose": {
+                "position": {
+                  "x": 1,
+                  "y": 2
+                },
+                "rotation": 0.5,
+                "scale": {
+                  "x": 1.5,
+                  "y": 1.5
+                }
+              },
+              "spring": {
+                "stiffness": 200,
+                "damping": 20,
+                "mass": 1
+              }
+            }
+          },
+          {
+            "op": "isTargetSettled",
+            "id": "a"
+          },
+          {
+            "op": "step",
+            "dt": 0.064
+          },
+          {
+            "op": "isTargetSettled",
+            "id": "a",
+            "thresholds": {
+              "position": 100,
+              "rotation": 100,
+              "scale": 100,
+              "velocity": 100
+            }
+          },
+          {
+            "op": "settleTarget",
+            "id": "a"
+          },
+          {
+            "op": "isTargetSettled",
+            "id": "a"
+          },
+          {
+            "op": "setShape",
+            "id": "a",
+            "shape": {
+              "kind": "polygon",
+              "vertices": [
+                {
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "x": 3,
+                  "y": 0
+                },
+                {
+                  "x": 0,
+                  "y": 3
+                }
+              ],
+              "closed": true
+            }
+          },
+          {
+            "op": "setShape",
+            "id": "a",
+            "shape": {
+              "kind": "rect",
+              "width": 20,
+              "height": 8,
+              "radius": 2
+            }
+          },
+          {
+            "op": "isTargetSettled",
+            "id": "b"
+          },
+          {
+            "op": "snapshot"
+          }
+        ],
+        "results": [
+          {
+            "op": {
+              "op": "mutate",
+              "change": {
+                "add": [
+                  {
+                    "id": "a",
+                    "role": "control",
+                    "pose": {
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "rotation": 0,
+                      "scale": {
+                        "x": 1,
+                        "y": 1
+                      }
+                    },
+                    "velocity": {
+                      "linear": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "angular": 0,
+                      "scale": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "shape": {
+                      "kind": "rect",
+                      "width": 10,
+                      "height": 10,
+                      "radius": 0
+                    },
+                    "z": 0,
+                    "visible": true,
+                    "parent": null
+                  },
+                  {
+                    "id": "b",
+                    "role": "control",
+                    "pose": {
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "rotation": 0,
+                      "scale": {
+                        "x": 1,
+                        "y": 1
+                      }
+                    },
+                    "velocity": {
+                      "linear": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "angular": 0,
+                      "scale": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "shape": {
+                      "kind": "rect",
+                      "width": 10,
+                      "height": 10,
+                      "radius": 0
+                    },
+                    "z": 0,
+                    "visible": true,
+                    "parent": null
+                  }
+                ]
+              }
+            },
+            "state": {
+              "time": 0,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [],
+              "order": ["a", "b"],
+              "targets": [],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "setTarget",
+              "target": {
+                "entityId": "a",
+                "pose": {
+                  "position": {
+                    "x": 1,
+                    "y": 2
+                  },
+                  "rotation": 0.5,
+                  "scale": {
+                    "x": 1.5,
+                    "y": 1.5
+                  }
+                },
+                "spring": {
+                  "stiffness": 200,
+                  "damping": 20,
+                  "mass": 1
+                }
+              }
+            },
+            "state": {
+              "time": 0,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [],
+              "order": ["a", "b"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 2
+                    },
+                    "rotation": 0.5,
+                    "scale": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "isTargetSettled",
+              "id": "a"
+            },
+            "result": false,
+            "error": null
+          },
+          {
+            "op": {
+              "op": "step",
+              "dt": 0.064
+            },
+            "state": {
+              "time": 0.064,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0.26216435160711127,
+                      "y": 0.5243287032142225
+                    },
+                    "rotation": 0.13108217580355563,
+                    "scale": {
+                      "x": 1.1310821758035556,
+                      "y": 1.1310821758035556
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 6.297932638068679,
+                      "y": 12.595865276137358
+                    },
+                    "angular": 3.1489663190343395,
+                    "scale": {
+                      "x": 3.1489663190343395,
+                      "y": 3.1489663190343395
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [],
+              "order": ["a", "b"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 2
+                    },
+                    "rotation": 0.5,
+                    "scale": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "isTargetSettled",
+              "id": "a",
+              "thresholds": {
+                "position": 100,
+                "rotation": 100,
+                "scale": 100,
+                "velocity": 100
+              }
+            },
+            "result": true,
+            "error": null
+          },
+          {
+            "op": {
+              "op": "settleTarget",
+              "id": "a"
+            },
+            "state": {
+              "time": 0.064,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 2
+                    },
+                    "rotation": 0.5,
+                    "scale": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [],
+              "order": ["a", "b"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 2
+                    },
+                    "rotation": 0.5,
+                    "scale": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "isTargetSettled",
+              "id": "a"
+            },
+            "result": true,
+            "error": null
+          },
+          {
+            "op": {
+              "op": "setShape",
+              "id": "a",
+              "shape": {
+                "kind": "polygon",
+                "vertices": [
+                  {
+                    "x": 0,
+                    "y": 0
+                  },
+                  {
+                    "x": 3,
+                    "y": 0
+                  },
+                  {
+                    "x": 0,
+                    "y": 3
+                  }
+                ],
+                "closed": true
+              }
+            },
+            "state": {
+              "time": 0.064,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 2
+                    },
+                    "rotation": 0.5,
+                    "scale": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "polygon",
+                    "closed": true,
+                    "vertices": [
+                      {
+                        "x": 0,
+                        "y": 0
+                      },
+                      {
+                        "x": 3,
+                        "y": 0
+                      },
+                      {
+                        "x": 0,
+                        "y": 3
+                      }
+                    ]
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [],
+              "order": ["a", "b"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 2
+                    },
+                    "rotation": 0.5,
+                    "scale": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "setShape",
+              "id": "a",
+              "shape": {
+                "kind": "rect",
+                "width": 20,
+                "height": 8,
+                "radius": 2
+              }
+            },
+            "state": {
+              "time": 0.064,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 2
+                    },
+                    "rotation": 0.5,
+                    "scale": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 20,
+                    "height": 8,
+                    "radius": 2
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [],
+              "order": ["a", "b"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 2
+                    },
+                    "rotation": 0.5,
+                    "scale": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "isTargetSettled",
+              "id": "b"
+            },
+            "result": false,
+            "error": null
+          },
+          {
+            "op": {
+              "op": "snapshot"
+            },
+            "state": {
+              "time": 0.064,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 2
+                    },
+                    "rotation": 0.5,
+                    "scale": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 20,
+                    "height": 8,
+                    "radius": 2
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [],
+              "order": ["a", "b"],
+              "targets": [
+                {
+                  "entityId": "a",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 2
+                    },
+                    "rotation": 0.5,
+                    "scale": {
+                      "x": 1.5,
+                      "y": 1.5
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ],
+              "fields": []
+            },
+            "error": null
+          }
+        ]
+      },
+      {
+        "name": "refusals-leave-the-state-untouched",
+        "ops": [
+          {
+            "op": "mutate",
+            "change": {
+              "add": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ]
+            }
+          },
+          {
+            "op": "mutate",
+            "change": {
+              "add": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ]
+            }
+          },
+          {
+            "op": "mutate",
+            "change": {
+              "add": [
+                {
+                  "id": "bad",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ]
+            }
+          },
+          {
+            "op": "mutate",
+            "change": {
+              "targets": [
+                {
+                  "entityId": "ghost",
+                  "pose": {
+                    "position": {
+                      "x": 1,
+                      "y": 1
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "spring": {
+                    "stiffness": 200,
+                    "damping": 20,
+                    "mass": 1
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "op": "mutate",
+            "change": {
+              "relations": [
+                {
+                  "kind": "attached",
+                  "from": "a",
+                  "to": "ghost"
+                }
+              ]
+            }
+          },
+          {
+            "op": "setShape",
+            "id": "ghost",
+            "shape": {
+              "kind": "rect",
+              "width": 1,
+              "height": 1,
+              "radius": 0
+            }
+          },
+          {
+            "op": "settleTarget",
+            "id": "b"
+          },
+          {
+            "op": "settleTarget",
+            "id": "ghost"
+          },
+          {
+            "op": "snapshot"
+          }
+        ],
+        "results": [
+          {
+            "op": {
+              "op": "mutate",
+              "change": {
+                "add": [
+                  {
+                    "id": "a",
+                    "role": "control",
+                    "pose": {
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "rotation": 0,
+                      "scale": {
+                        "x": 1,
+                        "y": 1
+                      }
+                    },
+                    "velocity": {
+                      "linear": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "angular": 0,
+                      "scale": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "shape": {
+                      "kind": "rect",
+                      "width": 10,
+                      "height": 10,
+                      "radius": 0
+                    },
+                    "z": 0,
+                    "visible": true,
+                    "parent": null
+                  },
+                  {
+                    "id": "b",
+                    "role": "control",
+                    "pose": {
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "rotation": 0,
+                      "scale": {
+                        "x": 1,
+                        "y": 1
+                      }
+                    },
+                    "velocity": {
+                      "linear": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "angular": 0,
+                      "scale": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "shape": {
+                      "kind": "rect",
+                      "width": 10,
+                      "height": 10,
+                      "radius": 0
+                    },
+                    "z": 0,
+                    "visible": true,
+                    "parent": null
+                  }
+                ]
+              }
+            },
+            "state": {
+              "time": 0,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [],
+              "order": ["a", "b"],
+              "targets": [],
+              "fields": []
+            },
+            "error": null
+          },
+          {
+            "op": {
+              "op": "mutate",
+              "change": {
+                "add": [
+                  {
+                    "id": "a",
+                    "role": "control",
+                    "pose": {
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "rotation": 0,
+                      "scale": {
+                        "x": 1,
+                        "y": 1
+                      }
+                    },
+                    "velocity": {
+                      "linear": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "angular": 0,
+                      "scale": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "shape": {
+                      "kind": "rect",
+                      "width": 10,
+                      "height": 10,
+                      "radius": 0
+                    },
+                    "z": 0,
+                    "visible": true,
+                    "parent": null
+                  }
+                ]
+              }
+            },
+            "state": null,
+            "error": "Duplicate scene identity: a"
+          },
+          {
+            "op": {
+              "op": "mutate",
+              "change": {
+                "add": [
+                  {
+                    "id": "bad",
+                    "role": "control",
+                    "pose": {
+                      "position": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "rotation": 0,
+                      "scale": {
+                        "x": 0,
+                        "y": 1
+                      }
+                    },
+                    "velocity": {
+                      "linear": {
+                        "x": 0,
+                        "y": 0
+                      },
+                      "angular": 0,
+                      "scale": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    "shape": {
+                      "kind": "rect",
+                      "width": 10,
+                      "height": 10,
+                      "radius": 0
+                    },
+                    "z": 0,
+                    "visible": true,
+                    "parent": null
+                  }
+                ]
+              }
+            },
+            "state": null,
+            "error": "POSE_IS_FINITE_WITH_POSITIVE_SCALE: invalid pose for bad"
+          },
+          {
+            "op": {
+              "op": "mutate",
+              "change": {
+                "targets": [
+                  {
+                    "entityId": "ghost",
+                    "pose": {
+                      "position": {
+                        "x": 1,
+                        "y": 1
+                      },
+                      "rotation": 0,
+                      "scale": {
+                        "x": 1,
+                        "y": 1
+                      }
+                    },
+                    "spring": {
+                      "stiffness": 200,
+                      "damping": 20,
+                      "mass": 1
+                    }
+                  }
+                ]
+              }
+            },
+            "state": null,
+            "error": "Target owner is not in scene: ghost"
+          },
+          {
+            "op": {
+              "op": "mutate",
+              "change": {
+                "relations": [
+                  {
+                    "kind": "attached",
+                    "from": "a",
+                    "to": "ghost"
+                  }
+                ]
+              }
+            },
+            "state": null,
+            "error": "RELATION_ENDPOINTS_EXIST: attached: a -> ghost"
+          },
+          {
+            "op": {
+              "op": "setShape",
+              "id": "ghost",
+              "shape": {
+                "kind": "rect",
+                "width": 1,
+                "height": 1,
+                "radius": 0
+              }
+            },
+            "state": null,
+            "error": "Unknown scene entity: ghost"
+          },
+          {
+            "op": {
+              "op": "settleTarget",
+              "id": "b"
+            },
+            "state": null,
+            "error": "Scene entity has no target: b"
+          },
+          {
+            "op": {
+              "op": "settleTarget",
+              "id": "ghost"
+            },
+            "state": null,
+            "error": "Unknown scene entity: ghost"
+          },
+          {
+            "op": {
+              "op": "snapshot"
+            },
+            "state": {
+              "time": 0,
+              "entities": [
+                {
+                  "id": "a",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                },
+                {
+                  "id": "b",
+                  "role": "control",
+                  "pose": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "velocity": {
+                    "linear": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "angular": 0,
+                    "scale": {
+                      "x": 0,
+                      "y": 0
+                    }
+                  },
+                  "shape": {
+                    "kind": "rect",
+                    "width": 10,
+                    "height": 10,
+                    "radius": 0
+                  },
+                  "z": 0,
+                  "visible": true,
+                  "parent": null
+                }
+              ],
+              "relations": [],
+              "order": ["a", "b"],
+              "targets": [],
+              "fields": []
+            },
+            "error": null
+          }
+        ]
+      }
+    ],
+    "invalidInitial": {
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 0,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [],
+        "order": ["a"],
+        "targets": [
+          {
+            "entityId": "ghost",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 1,
+                "y": 1
+              }
+            },
+            "spring": {
+              "stiffness": 200,
+              "damping": 20,
+              "mass": 1
+            }
+          }
+        ],
+        "fields": []
+      },
+      "error": "POSE_IS_FINITE_WITH_POSITIVE_SCALE: invalid pose for a\nTARGET_HAS_EXACT_ENTITY_OWNER: inconsistent target owner ghost"
+    }
+  },
+  "hierarchy": {
+    "compose": [
+      {
+        "parent": {
+          "position": {
+            "x": 10,
+            "y": 20
+          },
+          "rotation": 1.5707963267948966,
+          "scale": {
+            "x": 2,
+            "y": 3
+          }
+        },
+        "child": {
+          "position": {
+            "x": 1,
+            "y": -2
+          },
+          "rotation": 0.25,
+          "scale": {
+            "x": 0.5,
+            "y": 2
+          }
+        },
+        "expected": {
+          "position": {
+            "x": 16,
+            "y": 22
+          },
+          "rotation": 1.8207963267948966,
+          "scale": {
+            "x": 1,
+            "y": 6
+          }
+        }
+      },
+      {
+        "parent": {
+          "position": {
+            "x": -3,
+            "y": 4
+          },
+          "rotation": -0.5,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "child": {
+          "position": {
+            "x": 0.5,
+            "y": 1.5
+          },
+          "rotation": 1,
+          "scale": {
+            "x": 4,
+            "y": 0.25
+          }
+        },
+        "expected": {
+          "position": {
+            "x": -1.8420704111485091,
+            "y": 5.076661073533458
+          },
+          "rotation": 0.5,
+          "scale": {
+            "x": 4,
+            "y": 0.25
+          }
+        }
+      }
+    ],
+    "world": [
+      {
+        "name": "root-child-grandchild",
+        "state": {
+          "time": 0,
+          "entities": [
+            {
+              "id": "root",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 10,
+                  "y": 5
+                },
+                "rotation": 0.2,
+                "scale": {
+                  "x": 2,
+                  "y": 2
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            },
+            {
+              "id": "child",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 1,
+                  "y": 2
+                },
+                "rotation": 0.5,
+                "scale": {
+                  "x": 0.5,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": "root"
+            },
+            {
+              "id": "grand",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": -1,
+                  "y": 0.5
+                },
+                "rotation": -0.25,
+                "scale": {
+                  "x": 1,
+                  "y": 2
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": "child"
+            }
+          ],
+          "relations": [],
+          "order": ["root", "child", "grand"],
+          "targets": [],
+          "fields": []
+        },
+        "id": "grand",
+        "expected": {
+          "position": {
+            "x": 9.756395957980057,
+            "y": 9.438229473001885
+          },
+          "rotation": 0.44999999999999996,
+          "scale": {
+            "x": 1,
+            "y": 4
+          }
+        },
+        "error": null
+      },
+      {
+        "name": "root-alone",
+        "state": {
+          "time": 0,
+          "entities": [
+            {
+              "id": "root",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 3,
+                  "y": -4
+                },
+                "rotation": 1.25,
+                "scale": {
+                  "x": 1.5,
+                  "y": 0.5
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            }
+          ],
+          "relations": [],
+          "order": ["root"],
+          "targets": [],
+          "fields": []
+        },
+        "id": "root",
+        "expected": {
+          "position": {
+            "x": 3,
+            "y": -4
+          },
+          "rotation": 1.25,
+          "scale": {
+            "x": 1.5,
+            "y": 0.5
+          }
+        },
+        "error": null
+      },
+      {
+        "name": "unknown-entity",
+        "state": {
+          "time": 0,
+          "entities": [
+            {
+              "id": "root",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            }
+          ],
+          "relations": [],
+          "order": ["root"],
+          "targets": [],
+          "fields": []
+        },
+        "id": "ghost",
+        "expected": null,
+        "error": "Unknown scene entity ghost"
+      }
+    ],
+    "acyclic": [
+      {
+        "name": "valid-forest",
+        "state": {
+          "time": 0,
+          "entities": [
+            {
+              "id": "a",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            },
+            {
+              "id": "b",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            },
+            {
+              "id": "c",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": "a"
+            },
+            {
+              "id": "d",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": "b"
+            }
+          ],
+          "relations": [],
+          "order": ["a", "b", "c", "d"],
+          "targets": [],
+          "fields": []
+        },
+        "error": null
+      },
+      {
+        "name": "cycle",
+        "state": {
+          "time": 0,
+          "entities": [
+            {
+              "id": "a",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": "b"
+            },
+            {
+              "id": "b",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": "a"
+            }
+          ],
+          "relations": [],
+          "order": ["a", "b"],
+          "targets": [],
+          "fields": []
+        },
+        "error": "Scene hierarchy contains cycle at a"
+      }
+    ]
+  },
+  "lifecycle": {
+    "cases": [
+      {
+        "name": "born-persisted-terminated",
+        "before": {
+          "time": 0,
+          "entities": [
+            {
+              "id": "a",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            },
+            {
+              "id": "b",
+              "role": "card",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            }
+          ],
+          "relations": [],
+          "order": ["a", "b"],
+          "targets": [],
+          "fields": []
+        },
+        "after": {
+          "time": 0,
+          "entities": [
+            {
+              "id": "b",
+              "role": "card",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            },
+            {
+              "id": "c",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": "b"
+            }
+          ],
+          "relations": [],
+          "order": ["b", "c"],
+          "targets": [],
+          "fields": []
+        },
+        "expected": {
+          "born": ["c"],
+          "persisted": ["b"],
+          "terminated": ["a"]
+        },
+        "error": null
+      },
+      {
+        "name": "same-identity-set-shape-and-pose-change",
+        "before": {
+          "time": 0,
+          "entities": [
+            {
+              "id": "a",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            },
+            {
+              "id": "b",
+              "role": "card",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            }
+          ],
+          "relations": [],
+          "order": ["a", "b"],
+          "targets": [],
+          "fields": []
+        },
+        "after": {
+          "time": 0,
+          "entities": [
+            {
+              "id": "b",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 9,
+                  "y": 9
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            },
+            {
+              "id": "a",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "polygon",
+                "vertices": [
+                  {
+                    "x": 0,
+                    "y": 0
+                  },
+                  {
+                    "x": 1,
+                    "y": 0
+                  },
+                  {
+                    "x": 0,
+                    "y": 1
+                  }
+                ],
+                "closed": true
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            }
+          ],
+          "relations": [],
+          "order": ["b", "a"],
+          "targets": [],
+          "fields": []
+        },
+        "expected": {
+          "born": [],
+          "persisted": ["b", "a"],
+          "terminated": []
+        },
+        "error": null
+      },
+      {
+        "name": "empty-to-one",
+        "before": {
+          "time": 0,
+          "entities": [],
+          "relations": [],
+          "order": [],
+          "targets": [],
+          "fields": []
+        },
+        "after": {
+          "time": 0,
+          "entities": [
+            {
+              "id": "a",
+              "role": "control",
+              "pose": {
+                "position": {
+                  "x": 0,
+                  "y": 0
+                },
+                "rotation": 0,
+                "scale": {
+                  "x": 1,
+                  "y": 1
+                }
+              },
+              "velocity": {
+                "linear": {
+                  "x": 0,
+                  "y": 0
+                },
+                "angular": 0,
+                "scale": {
+                  "x": 0,
+                  "y": 0
+                }
+              },
+              "shape": {
+                "kind": "rect",
+                "width": 10,
+                "height": 10,
+                "radius": 0
+              },
+              "z": 0,
+              "visible": true,
+              "parent": null
+            }
+          ],
+          "relations": [],
+          "order": ["a"],
+          "targets": [],
+          "fields": []
+        },
+        "expected": {
+          "born": ["a"],
+          "persisted": [],
+          "terminated": []
+        },
+        "error": null
+      }
+    ],
+    "invalidBefore": {
+      "state": {
+        "time": 0,
+        "entities": [
+          {
+            "id": "a",
+            "role": "control",
+            "pose": {
+              "position": {
+                "x": 0,
+                "y": 0
+              },
+              "rotation": 0,
+              "scale": {
+                "x": 0,
+                "y": 1
+              }
+            },
+            "velocity": {
+              "linear": {
+                "x": 0,
+                "y": 0
+              },
+              "angular": 0,
+              "scale": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "shape": {
+              "kind": "rect",
+              "width": 10,
+              "height": 10,
+              "radius": 0
+            },
+            "z": 0,
+            "visible": true,
+            "parent": null
+          }
+        ],
+        "relations": [],
+        "order": ["a"],
+        "targets": [],
+        "fields": []
+      },
+      "error": "POSE_IS_FINITE_WITH_POSITIVE_SCALE: invalid pose for a"
+    }
+  }
+}

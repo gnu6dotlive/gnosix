@@ -117,6 +117,9 @@ pub const CLIPPY_TARGETS: &[(&str, &[&str])] = &[
     // needs libwayland) and the capture worker (pure Rust Wayland).
     ("clippy-hyprland", &["-p", "gnosix-hyprland"]),
     ("clippy-thumbnails", &["-p", "gnos-thumbnails"]),
+    // Le cœur d'in.gnu6 porté en Rust (Q5, maquette Agnosix) : lois de scène,
+    // moteur transactionnel, dynamique analytique ; conformité par vecteurs.
+    ("clippy-in-gnu6-core", &["-p", "in-gnu6-core"]),
     ("clippy-xtask", &["-p", "xtask"]),
 ];
 
@@ -215,6 +218,7 @@ pub const TEST_TARGETS: &[(&str, &[&str])] = &[
     ("test-hyprland", &["-p", "gnosix-hyprland", "--lib"]),
     ("test-thumbnails", &["-p", "gnos-thumbnails"]),
     ("test-text", &["-p", "gnos-text"]),
+    ("test-in-gnu6-core", &["-p", "in-gnu6-core"]),
     ("test-xtask", &["-p", "xtask", "--bin", "xtask"]),
 ];
 
