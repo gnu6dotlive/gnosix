@@ -983,6 +983,54 @@ pub enum SystemLogoPresentation {
     DistroIcon { identity: String },
 }
 
+/// Which visual recipe the Bar's module faces follow: the frozen Caelestia
+/// reference oracle, or the ported Agnosix design (five workspace dots).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BarFaceStyle {
+    #[default]
+    Reference,
+    Agnosix,
+}
+
+/// The Agnosix workspaces face: five 6 px dots, the active one elongated to
+/// 16 px, with 4 px gaps (6*4 + 16 + 4*4 = 56).
+pub const AGNOSIX_WORKSPACES_FACE: f32 = 56.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorkspaceDotState {
+    Unused,
+    Used,
+    Active,
+}
+
+/// The five workspace dots of the Agnosix face, from the presentation's
+/// workspaces: label "1".."5" names the slot; active wins, occupied is
+/// filled, the rest is an outline. With no workspace at all slot 1 is active.
+pub fn agnosix_workspace_dot_states(
+    workspaces: &[WorkspacePresentation],
+) -> [WorkspaceDotState; 5] {
+    let mut states = [WorkspaceDotState::Unused; 5];
+    let mut active_seen = false;
+    for (index, workspace) in workspaces.iter().enumerate() {
+        let slot = workspace
+            .label
+            .parse::<usize>()
+            .ok()
+            .filter(|n| (1..=5).contains(n))
+            .map_or(index.min(4), |n| n - 1);
+        if workspace.active {
+            states[slot] = WorkspaceDotState::Active;
+            active_seen = true;
+        } else if workspace.window_count() > 0 {
+            states[slot] = WorkspaceDotState::Used;
+        }
+    }
+    if !active_seen && workspaces.is_empty() {
+        states[0] = WorkspaceDotState::Active;
+    }
+    states
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BarPresentation {
     /// Observable logo branch, not merely the host's os-release LOGO token.
@@ -1003,6 +1051,8 @@ pub struct BarPresentation {
     pub overflow: bool,
     /// BAR-01D: the modules' groups and order (the reference's by default).
     pub order: BarModuleOrder,
+    /// Visual recipe of the workspace face: frozen reference or Agnosix.
+    pub face_style: BarFaceStyle,
 }
 
 /// BAR-01D (B03): the Bar's modules in three groups (start, centre, end),
@@ -1144,6 +1194,7 @@ impl BarPresentation {
             power_icon: Some("power_settings_new".into()),
             overflow: false,
             order: BarModuleOrder::default(),
+            face_style: BarFaceStyle::Reference,
         }
     }
 
@@ -1219,6 +1270,7 @@ impl BarPresentation {
             power_icon: None,
             overflow: false,
             order: BarModuleOrder::default(),
+            face_style: BarFaceStyle::Agnosix,
         }
     }
 
@@ -1716,7 +1768,15 @@ pub fn reference_module_layout(presentation: &BarPresentation) -> ModuleLayout {
                 .system_logo
                 .as_ref()
                 .map(|_| LOGO_MODULE_HEIGHT),
-            IdleBarEntry::Workspaces => Some(workspaces_module_height(&presentation.workspaces)),
+            IdleBarEntry::Workspaces => {
+                if presentation.workspaces.is_empty() {
+                    None
+                } else if presentation.face_style == BarFaceStyle::Agnosix {
+                    Some(AGNOSIX_WORKSPACES_FACE)
+                } else {
+                    Some(workspaces_module_height(&presentation.workspaces))
+                }
+            }
             IdleBarEntry::Spacer => Some(0.0),
             IdleBarEntry::ActiveWindow => presentation.active_window.as_ref().map(|_| 0.0),
             IdleBarEntry::Tray => presentation
@@ -2243,6 +2303,59 @@ fn material_shape(shape: MaterialShape, size_px: f32, color: u32) -> AnyElement 
         .flex_shrink_0()
         .text_color(rgba(color))
         .into_any_element()
+}
+
+/// The Agnosix workspaces face: five dots, vertical on an edge rail or
+/// horizontal on a top/bottom rail.
+#[cfg(feature = "component-lab")]
+fn agnosix_workspaces_face(workspaces: &[WorkspacePresentation], horizontal: bool) -> Div {
+    let states = agnosix_workspace_dot_states(workspaces);
+    let mut face = if horizontal {
+        div()
+            .w(px(AGNOSIX_WORKSPACES_FACE))
+            .h(px(BAR_INNER_WIDTH))
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .gap(px(4.0))
+    } else {
+        div()
+            .w(px(BAR_INNER_WIDTH))
+            .h(px(AGNOSIX_WORKSPACES_FACE))
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(4.0))
+    };
+    for state in states {
+        let (width, height) = match (state, horizontal) {
+            (WorkspaceDotState::Active, true) => (16.0, 6.0),
+            (WorkspaceDotState::Active, false) => (6.0, 16.0),
+            (_, _) => (6.0, 6.0),
+        };
+        let dot = match state {
+            WorkspaceDotState::Active => div()
+                .w(px(width))
+                .h(px(height))
+                .rounded(px(3.0))
+                .bg(rgba(COLOR_PRIMARY)),
+            WorkspaceDotState::Used => div()
+                .w(px(width))
+                .h(px(height))
+                .rounded(px(3.0))
+                .bg(rgba(COLOR_SECONDARY)),
+            WorkspaceDotState::Unused => div()
+                .w(px(width))
+                .h(px(height))
+                .rounded(px(3.0))
+                .border_1()
+                .border_color(rgba(COLOR_SECONDARY)),
+        };
+        face = face.child(dot);
+    }
+    face
 }
 
 #[cfg(feature = "component-lab")]
@@ -2797,13 +2910,17 @@ pub fn idle_bar_column_modules(
                 .into_any_element(),
         ));
     }
-    modules.push((
-        IdleBarEntry::Workspaces,
+    let workspaces_module = if presentation.face_style == BarFaceStyle::Agnosix {
+        agnosix_workspaces_face(&presentation.workspaces, false)
+    } else {
         capsule(capsule_fill)
             .py(px(EXTRA_SMALL_SPACING))
             .gap(px(EXTRA_SMALL_SPACING))
             .children(workspaces)
-            .into_any_element(),
+    };
+    modules.push((
+        IdleBarEntry::Workspaces,
+        workspaces_module.into_any_element(),
     ));
     let rest = [
         (
@@ -3172,13 +3289,17 @@ pub fn idle_bar_row_modules(
                 .into_any_element(),
         ));
     }
-    modules.push((
-        IdleBarEntry::Workspaces,
+    let workspaces_module = if presentation.face_style == BarFaceStyle::Agnosix {
+        agnosix_workspaces_face(&presentation.workspaces, true)
+    } else {
         row_capsule(capsule_fill)
             .px(px(EXTRA_SMALL_SPACING))
             .gap(px(EXTRA_SMALL_SPACING))
             .children(workspaces)
-            .into_any_element(),
+    };
+    modules.push((
+        IdleBarEntry::Workspaces,
+        workspaces_module.into_any_element(),
     ));
     let rest = [
         (
@@ -5197,6 +5318,72 @@ mod tests {
         assert_eq!(
             reference_active_window_max_height(&presentation, 1440.0) - base,
             128.0 + MEDIUM_SPACING
+        );
+    }
+    #[test]
+    fn the_agnosix_workspaces_face_marks_active_and_used_dots_in_five_slots() {
+        let mut workspaces = BarPresentation::captured_oracle_2026_10_07().workspaces;
+        // Workspace 1 is active (with one mark); 2..5 are empty in the oracle.
+        let states = agnosix_workspace_dot_states(&workspaces);
+        assert_eq!(states[0], WorkspaceDotState::Active);
+        assert_eq!(
+            &states[1..],
+            &[
+                WorkspaceDotState::Unused,
+                WorkspaceDotState::Unused,
+                WorkspaceDotState::Unused,
+                WorkspaceDotState::Unused
+            ]
+        );
+        // A window on workspace 2 fills its dot.
+        workspaces[1].window_marks = workspaces[0].window_marks.clone();
+        let states = agnosix_workspace_dot_states(&workspaces);
+        assert_eq!(states[1], WorkspaceDotState::Used);
+        assert_eq!(states[0], WorkspaceDotState::Active);
+        // Labels name the slot, even when only a later workspace exists.
+        workspaces[0].active = false;
+        workspaces[1].active = true;
+        let states = agnosix_workspace_dot_states(&workspaces);
+        assert_eq!(states[1], WorkspaceDotState::Active);
+        assert_eq!(
+            states[0],
+            WorkspaceDotState::Used,
+            "workspace 1 still has a window"
+        );
+        // No presentation still shows slot 1 active.
+        assert_eq!(
+            agnosix_workspace_dot_states(&[])[0],
+            WorkspaceDotState::Active
+        );
+        // Agnosix geometry is fixed at 56 px whatever the workspace count;
+        // the reference recipe keeps its donor heights.
+        let mut product_style = BarPresentation::captured_oracle_2026_10_07();
+        product_style.face_style = BarFaceStyle::Agnosix;
+        let agnosix = reference_module_layout(&product_style);
+        let agnosix_height = agnosix
+            .entries
+            .iter()
+            .find(|(entry, _)| *entry == IdleBarEntry::Workspaces)
+            .map(|(_, h)| *h);
+        assert_eq!(agnosix_height, Some(AGNOSIX_WORKSPACES_FACE));
+        assert_eq!(AGNOSIX_WORKSPACES_FACE, 56.0);
+        let reference = reference_module_layout(&BarPresentation::captured_oracle_2026_10_07());
+        let reference_height = reference
+            .entries
+            .iter()
+            .find(|(entry, _)| *entry == IdleBarEntry::Workspaces)
+            .map(|(_, h)| *h)
+            .unwrap();
+        assert!(reference_height > AGNOSIX_WORKSPACES_FACE);
+        assert_eq!(
+            BarPresentation::captured_oracle_2026_10_07().face_style,
+            BarFaceStyle::Reference
+        );
+        // The product adapter asks for the Agnosix faces.
+        let semantic = crate::product_scene::ProductSemanticState::Unavailable;
+        assert_eq!(
+            BarPresentation::from_product_semantics(&semantic).face_style,
+            BarFaceStyle::Agnosix
         );
     }
 }
