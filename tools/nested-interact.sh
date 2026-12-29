@@ -300,6 +300,13 @@ echo "ADD_ROW_CLICK=$AX,$AY"
 click_nested "$AX" "$AY" 0xC0
 wait_log 'GNOS_UX_BAR_EDIT action=add module=' 5 || { echo ADD_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
 screenshot 06-after-add.png
+# 2c) The visible Done pill leaves the edit mode without opening the menu
+DONE_X=150
+DONE_Y=$((HEIGHT / 2))
+echo "EDIT_DONE=$DONE_X,$DONE_Y"
+click_nested "$DONE_X" "$DONE_Y" 0xC0
+wait_log 'GNOS_UX_BAR_EDIT state=stop reason=done' 5 || { echo DONE_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
+screenshot 06b-after-done.png
 # 4) Click settings deck module
 DECK=$(grep '^GNOS_UX_DECK deck=' "$RUN/logs/scene.out" | tail -1)
 read -r DSX DSY < <(python3 - "$DECK" <<'PY'

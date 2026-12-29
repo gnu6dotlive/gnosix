@@ -14,6 +14,11 @@ use crate::reference_bar::{BarModuleOrder, IdleBarEntry};
 pub(super) const SLOT: f32 = 26.0;
 const GAP: f32 = 4.0;
 const MARGIN: f32 = 6.0;
+/// The visible « Done » pill of the edit mode, beside the rail.
+const DONE_W: f32 = 124.0;
+const DONE_H: f32 = 30.0;
+const DONE_GAP: f32 = 8.0;
+const DONE_MARGIN: f32 = 8.0;
 
 /// One `+` slot for a zone (0 start, 1 centre, 2 end).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -27,6 +32,57 @@ pub(super) struct EditSlot {
 impl EditSlot {
     pub(super) fn contains(self, x: f32, y: f32) -> bool {
         x >= self.x && x < self.x + self.size && y >= self.y && y < self.y + self.size
+    }
+}
+
+/// The visible « Done » control of the edit mode: a pill just outside the
+/// rail, centred along it, so leaving the edit mode never depends on opening
+/// the context menu.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct EditDone {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl EditDone {
+    pub(super) fn contains(self, x: f32, y: f32) -> bool {
+        x >= self.x && x < self.x + self.width && y >= self.y && y < self.y + self.height
+    }
+}
+
+/// Where the edit mode's « Done » pill stands on a viewport.
+pub(super) fn done_rect(viewport: (f32, f32), side: RailSide) -> EditDone {
+    let (rx, ry, rw, rh) = side.rail_rect(viewport);
+    let (x, y) = if side.is_horizontal() {
+        let x = (viewport.0 - DONE_W) / 2.0;
+        let y = match side {
+            RailSide::Top => ry + rh + DONE_GAP,
+            _ => ry - DONE_GAP - DONE_H,
+        };
+        (x, y)
+    } else {
+        let y = (viewport.1 - DONE_H) / 2.0;
+        let x = match side {
+            RailSide::Left => rx + rw + DONE_GAP,
+            _ => rx - DONE_GAP - DONE_W,
+        };
+        (x, y)
+    };
+    let x = x.clamp(
+        DONE_MARGIN,
+        (viewport.0 - DONE_W - DONE_MARGIN).max(DONE_MARGIN),
+    );
+    let y = y.clamp(
+        DONE_MARGIN,
+        (viewport.1 - DONE_H - DONE_MARGIN).max(DONE_MARGIN),
+    );
+    EditDone {
+        x,
+        y,
+        width: DONE_W,
+        height: DONE_H,
     }
 }
 
@@ -145,6 +201,61 @@ impl SceneHost {
         slots(self.bar_viewport, *side, placements, order)
     }
 
+    /// The edit mode's « Done » pill, while the mode is on and not travelling.
+    pub(super) fn bar_edit_done_rect(&self) -> Option<EditDone> {
+        if !self.bar_edit_mode || self.bar_travelling {
+            return None;
+        }
+        Some(done_rect(self.bar_viewport, self.rail_side()))
+    }
+
+    fn reset_bar_edit_pointer(&mut self) {
+        self.bar_edit_slot_hover = None;
+        self.bar_edit_done_hover = false;
+    }
+
+    /// Leave the edit mode, forgetting the pointer's transient hover state.
+    pub(super) fn bar_edit_stop(&mut self) {
+        self.bar_edit_mode = false;
+        self.reset_bar_edit_pointer();
+    }
+
+    /// Follow the pointer in edit mode: the `+` slot or the « Done » pill
+    /// under it lights up. Returns whether the hovered control changed.
+    pub(super) fn bar_edit_pointer_moved(&mut self, x: f32, y: f32) -> bool {
+        if !self.bar_edit_mode {
+            return false;
+        }
+        let slot = self
+            .bar_edit_slots()
+            .into_iter()
+            .find(|slot| slot.contains(x, y))
+            .map(|slot| slot.zone);
+        let done = self
+            .bar_edit_done_rect()
+            .is_some_and(|rect| rect.contains(x, y));
+        let changed = slot != self.bar_edit_slot_hover || done != self.bar_edit_done_hover;
+        self.bar_edit_slot_hover = slot;
+        self.bar_edit_done_hover = done;
+        changed
+    }
+
+    /// A primary press on the « Done » pill leaves the edit mode. Returns
+    /// whether the press was the pill's.
+    pub(super) fn bar_edit_done_click(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
+        let Some(rect) = self.bar_edit_done_rect() else {
+            return false;
+        };
+        if !rect.contains(x, y) {
+            return false;
+        }
+        self.bar_edit_stop();
+        println!("GNOS_UX_BAR_EDIT state=stop reason=done");
+        self.swallow_click = true;
+        cx.notify();
+        true
+    }
+
     /// A primary press on a `+` slot: open the hidden-module menu for that
     /// zone. Returns whether the press was a slot's.
     pub(super) fn bar_edit_slot_click(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
@@ -175,6 +286,9 @@ impl SceneHost {
                     hidden.len()
                 );
                 self.bar_menu = Some(menu);
+                self.bar_overlay_reveal
+                    .retarget(true, self.effective_reduced_motion());
+                self.start_motion_driver(cx);
                 cx.notify();
             }
             None => {
@@ -188,7 +302,7 @@ impl SceneHost {
     /// Escape leaves the edit mode; returns whether it was on.
     pub(super) fn bar_edit_escape(&mut self, cx: &mut Context<Self>) -> bool {
         if self.bar_edit_mode {
-            self.bar_edit_mode = false;
+            self.bar_edit_stop();
             println!("GNOS_UX_BAR_EDIT state=stop reason=escape");
             cx.notify();
             return true;
@@ -196,13 +310,17 @@ impl SceneHost {
         false
     }
 
-    /// The `+` slots painted over the Bar while edit mode lasts.
+    /// The `+` slots, module rings and « Done » pill painted while edit mode
+    /// lasts. Curvature comes from the single authority (`panel_rail::radius`);
+    /// the hovered control shows it.
     pub(super) fn bar_edit_layer(&self) -> Option<gpui::Div> {
         if !self.bar_edit_mode || self.bar_travelling {
             return None;
         }
         use crate::notification_view::{line, with_alpha};
-        use crate::reference_bar::COLOR_PRIMARY;
+        use crate::reference_bar::{
+            COLOR_ON_SURFACE, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST,
+        };
         let slots = self.bar_edit_slots();
         if slots.is_empty() {
             return None;
@@ -223,6 +341,15 @@ impl SceneHost {
             })
             .unwrap_or_default();
         let ring_color = with_alpha(COLOR_PRIMARY, 0xb0);
+        let radius = crate::panel_rail::radius();
+        let done = self.bar_edit_done_rect().map(|rect| {
+            self.edit_done_pill(
+                rect,
+                COLOR_SURFACE_CONTAINER_HIGHEST,
+                COLOR_ON_SURFACE,
+                COLOR_OUTLINE_VARIANT,
+            )
+        });
         Some(
             gpui::div()
                 .absolute()
@@ -237,26 +364,71 @@ impl SceneHost {
                         .top(px(r.y - 2.0))
                         .w(px(r.width + 4.0))
                         .h(px(r.height + 4.0))
-                        .rounded(px(crate::panel_rail::radius() + 2.0))
+                        .rounded(px(radius + 2.0))
                         .border_1()
                         .border_color(ring_color)
                 }))
                 .children(slots.into_iter().map(|slot| {
+                    let hot = self.bar_edit_slot_hover == Some(slot.zone);
                     gpui::div()
                         .absolute()
                         .left(px(slot.x))
                         .top(px(slot.y))
                         .w(px(slot.size))
                         .h(px(slot.size))
-                        .rounded(px(crate::panel_rail::radius()))
+                        .rounded(px(radius))
                         .border_1()
-                        .border_color(rgba(COLOR_PRIMARY))
+                        .border_color(if hot {
+                            rgba(COLOR_PRIMARY)
+                        } else {
+                            with_alpha(COLOR_PRIMARY, 0xb0)
+                        })
+                        .when(hot, |d| d.bg(with_alpha(COLOR_PRIMARY, 0x30)))
                         .flex()
                         .items_center()
                         .justify_center()
                         .child(line("+", COLOR_PRIMARY, 18.0, 20.0))
-                })),
+                }))
+                .children(done),
         )
+    }
+
+    fn edit_done_pill(
+        &self,
+        rect: EditDone,
+        surface: u32,
+        ink: u32,
+        outline: u32,
+    ) -> impl gpui::IntoElement {
+        use crate::notification_view::{line, with_alpha};
+        use crate::reference_bar::COLOR_PRIMARY;
+        let hot = self.bar_edit_done_hover;
+        let radius = crate::panel_rail::radius();
+        gpui::div()
+            .id("gnosix-bar-edit-done")
+            .absolute()
+            .left(px(rect.x))
+            .top(px(rect.y))
+            .w(px(rect.width))
+            .h(px(rect.height))
+            .rounded(px(radius))
+            .bg(if hot {
+                with_alpha(COLOR_PRIMARY, 0x30)
+            } else {
+                rgba(surface)
+            })
+            .border_1()
+            .border_color(if hot {
+                rgba(COLOR_PRIMARY)
+            } else {
+                rgba(outline)
+            })
+            .role(gpui::Role::Button)
+            .aria_label(gnos_i18n::t("Done editing"))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(line(gnos_i18n::t("Done editing"), ink, 13.0, 16.0))
     }
 }
 
@@ -350,5 +522,39 @@ mod tests {
         let hidden = hidden_modules(&order());
         assert_eq!(hidden, [M::Notifications, M::Settings, M::Applications]);
         assert!(hidden_modules(&BarModuleOrder([vec![], vec![], vec![]])).len() == 10);
+    }
+    #[test]
+    fn the_done_pill_stands_beside_the_rail_inside_the_viewport() {
+        for side in [
+            RailSide::Top,
+            RailSide::Bottom,
+            RailSide::Left,
+            RailSide::Right,
+        ] {
+            let viewport = (916.0, 1042.0);
+            let rect = done_rect(viewport, side);
+            assert!(rect.x >= 8.0 && rect.x + rect.width <= viewport.0 - 8.0 + 0.01);
+            assert!(rect.y >= 8.0 && rect.y + rect.height <= viewport.1 - 8.0 + 0.01);
+            let (rx, ry, rw, rh) = side.rail_rect(viewport);
+            let overlaps = rect.x < rx + rw
+                && rect.x + rect.width > rx
+                && rect.y < ry + rh
+                && rect.y + rect.height > ry;
+            assert!(!overlaps, "the Done pill never covers a module ({side:?})");
+            assert!(rect.contains(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0));
+            assert!(!rect.contains(rect.x - 1.0, rect.y + 1.0));
+        }
+    }
+
+    #[test]
+    fn the_edit_surfaces_share_the_single_curvature_authority() {
+        // SUR-003: menu, rings, slots and the Done pill all follow the same
+        // `panel_rail::radius()` (the Arrondi setting), not a local constant.
+        assert_eq!(
+            crate::panel_rail::radius(),
+            crate::product_design::ProductRadius::control()
+        );
+        assert_eq!(crate::panel_rail::radius(), 10.0);
+        assert_eq!(crate::panel_rail::radius() + 2.0, 12.0);
     }
 }
