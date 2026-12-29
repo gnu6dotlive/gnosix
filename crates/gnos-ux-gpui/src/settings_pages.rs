@@ -4103,6 +4103,90 @@ mod tests {
     }
     #[cfg(feature = "component-lab")]
     #[test]
+    fn the_round_setting_reaches_the_page_the_render_radius_and_survives_a_reload() {
+        use super::SurfaceSetting as S;
+        use crate::surface_prefs::{MaterialSpring, SurfacePrefs, parse_surfaces};
+        fn advanced(prefs: &SurfacePrefs) -> Vec<SettingsLine> {
+            let (p, n, b, a) = empty();
+            let live = LiveFacts {
+                surfaces: prefs.clone(),
+                ..LiveFacts::default()
+            };
+            let facts = SettingsFacts {
+                live: &live,
+                ..facts(&p, &n, &b, &a)
+            };
+            page_lines(PageId::Advanced, &facts)
+        }
+        let value = |lines: &[SettingsLine], setting: S| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Stepper {
+                    value,
+                    up: SettingsAction::Live(LiveControl::Surface(s, 1)),
+                    ..
+                } if *s == setting => Some(value.clone()),
+                _ => None,
+            })
+        };
+        let defaults = SurfacePrefs::default();
+        assert_eq!(
+            value(&advanced(&defaults), S::Round).as_deref(),
+            Some("10 px")
+        );
+        assert_eq!(
+            crate::product_design::ProductRadius::control_for(&defaults),
+            10.0
+        );
+
+        // Set Arrondi to 7: page value -> render radius -> save/reload ->
+        // page value -> back to the default.
+        let mut p = SurfacePrefs::default();
+        p.shape.round_px = 7;
+        assert_eq!(value(&advanced(&p), S::Round).as_deref(), Some("7 px"));
+        assert_eq!(crate::product_design::ProductRadius::control_for(&p), 7.0);
+
+        let saved = serde_json::to_string(&p).unwrap();
+        let reloaded = parse_surfaces(&saved);
+        assert_eq!(reloaded.shape.round_px, 7);
+        assert_eq!(
+            crate::product_design::ProductRadius::control_for(&reloaded),
+            7.0
+        );
+        assert_eq!(
+            value(&advanced(&reloaded), S::Round).as_deref(),
+            Some("7 px")
+        );
+
+        let back = parse_surfaces(&serde_json::to_string(&SurfacePrefs::default()).unwrap());
+        assert_eq!(
+            crate::product_design::ProductRadius::control_for(&back),
+            10.0
+        );
+        assert_eq!(value(&advanced(&back), S::Round).as_deref(), Some("10 px"));
+
+        // S-005 dependency: the custom spring exposes its three controls;
+        // a named preset shows them as read-only values.
+        assert_eq!(defaults.material_spring.preset, MaterialSpring::Regle);
+        let lines = advanced(&defaults);
+        for setting in [S::MaterialStiffness, S::MaterialDamping, S::MaterialMass] {
+            assert!(
+                value(&lines, setting).is_some(),
+                "{setting:?} is a stepper on Custom"
+            );
+        }
+        let mut named = SurfacePrefs::default();
+        named.material_spring.preset = MaterialSpring::Net;
+        let lines = advanced(&named);
+        for setting in [S::MaterialStiffness, S::MaterialDamping, S::MaterialMass] {
+            assert!(
+                value(&lines, setting).is_none(),
+                "{setting:?} is read-only on Crisp"
+            );
+        }
+    }
+
+    #[cfg(feature = "component-lab")]
+    #[test]
     fn the_dictation_distance_only_applies_to_the_companion_bubble() {
         use super::SurfaceSetting as S;
         use crate::surface_prefs::SurfacePrefs;
