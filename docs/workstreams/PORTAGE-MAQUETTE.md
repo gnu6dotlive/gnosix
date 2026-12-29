@@ -89,7 +89,7 @@ the old surface behind its proof. This file is the matrix Q10 asks for and
 | surface | web (Agnosix) | native (gnosix) | engine law | product law | Q9 | class | portage |
 |---|---|---|---|---|---|---|---|
 | Lock surface per output (time, date) | `src/render/view.js` (lock) | `crates/gnos-lock`, `gnos-ux-gpui` lock | one surface per output, Ω | a lock surface on each output with time and date | — | QUALIFIED | = |
-| Styles: veil / panel / filter | `src/render/settings.js` (Verrouillage), `src/render/view.js` | `crates/gnos-lock` (no style variants observed) | — | the lock's three paints | — | — | web → natif |
+| Styles: veil / panel / filter | `src/render/settings.js` (Verrouillage), `src/render/view.js` | `gnos-lock` `LockStyle` (config + `LockSetting::Style`), `gnos-lockd` paints veil / panel plaque / filter tint, Settings › Lock › Style du verrou | — | the lock's three paints | — | QUALIFIED | = (Filtre : le flou derrière n'est pas lisible sous ext-session-lock, teinte approchée ; plaque commune Panneau/Filtre) |
 | Password entry, errors, attempt policy | `src/render/main.js` (simulated: password, 15 s cooldown after three failures) | `gnos-lock` PAM | — | real authentication is native; the mockup simulates it and never authenticates | — | QUALIFIED | = (simulated in the web) |
 | Idle lock | `src/render/main.js` (`idleLock`), `src/render/settings.js` | `gnosix-hyprland` idle lock + settings | — | idle lock with its settings | — | QUALIFIED | = |
 

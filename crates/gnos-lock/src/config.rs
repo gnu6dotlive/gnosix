@@ -24,6 +24,46 @@ pub struct LockConfig {
     pub wait_secs: u32,
     /// Show one dot per typed character.
     pub show_typed_length: bool,
+    /// The lock's paint: Veil, Panel or Filter.
+    pub style: LockStyle,
+}
+
+/// The lock's three paints (LOCK-01, mockup styles).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LockStyle {
+    #[default]
+    Veil,
+    Panel,
+    Filter,
+}
+
+impl LockStyle {
+    pub const ALL: [Self; 3] = [Self::Veil, Self::Panel, Self::Filter];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Veil => "veil",
+            Self::Panel => "panel",
+            Self::Filter => "filter",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Veil => Self::Panel,
+            Self::Panel => Self::Filter,
+            Self::Filter => Self::Veil,
+        }
+    }
+
+    pub fn previous(self) -> Self {
+        match self {
+            Self::Veil => Self::Filter,
+            Self::Panel => Self::Veil,
+            Self::Filter => Self::Panel,
+        }
+    }
 }
 
 impl Default for LockConfig {
@@ -40,6 +80,7 @@ impl Default for LockConfig {
             attempts_before_wait: 3,
             wait_secs: 30,
             show_typed_length: true,
+            style: LockStyle::Veil,
         }
     }
 }
@@ -101,6 +142,8 @@ pub enum LockSetting {
     ShowTypedLength,
     Attempts,
     Wait,
+    /// The lock's paint (veil, panel, filter).
+    Style,
 }
 
 /// The idle delays a control offers, in seconds (`None` is off).
@@ -187,6 +230,13 @@ impl LockConfig {
                     None => Some(false),
                     Some(false) => Some(true),
                     Some(true) => None,
+                };
+            }
+            LockSetting::Style => {
+                next.style = if dir < 0 {
+                    self.style.previous()
+                } else {
+                    self.style.next()
                 };
             }
         }
@@ -366,6 +416,16 @@ mod tests {
             })
             .collect();
         assert_eq!(seen, [Some(false), Some(true), None]);
+        let styles: Vec<_> = (0..3)
+            .map(|_| {
+                cycle = cycle.stepped(LockSetting::Style, 1);
+                cycle.style
+            })
+            .collect();
+        assert_eq!(
+            styles,
+            [LockStyle::Panel, LockStyle::Filter, LockStyle::Veil]
+        );
         for setting in [
             LockSetting::IdleLock,
             LockSetting::LockBeforeSleep,
@@ -377,6 +437,7 @@ mod tests {
             LockSetting::ShowTypedLength,
             LockSetting::Attempts,
             LockSetting::Wait,
+            LockSetting::Style,
         ] {
             for dir in [-1, 1] {
                 assert_eq!(
@@ -400,12 +461,20 @@ mod tests {
         };
         save(&path, &c).unwrap();
         assert_eq!(load(&path), c);
+        let styled = LockConfig {
+            style: LockStyle::Filter,
+            ..c.clone()
+        };
+        save(&path, &styled).unwrap();
+        assert_eq!(load(&path), styled);
+        let legacy: LockConfig = serde_json::from_str(r#"{"wait_secs":30}"#).unwrap();
+        assert_eq!(legacy.style, LockStyle::Veil);
         let bad = LockConfig {
             wait_secs: 1,
             ..c.clone()
         };
         assert!(save(&path, &bad).is_err());
-        assert_eq!(load(&path), c);
+        assert_eq!(load(&path), styled);
         std::fs::write(&path, "{ not json").unwrap();
         assert_eq!(load(&path), LockConfig::default());
         std::fs::write(&path, r#"{"wait_secs": 1}"#).unwrap();
