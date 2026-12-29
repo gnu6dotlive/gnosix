@@ -213,7 +213,7 @@ pub fn render_now_playing(
             .flex_col()
             .px(px(ProductSpacing::XS))
             .py(px(ProductSpacing::XXS))
-            .rounded(px(ProductRadius::PANEL))
+            .rounded(px(ProductRadius::panel()))
             .border_1()
             .border_color(ProductPalette::border())
             .bg(ProductPalette::panel_elevated())
@@ -241,7 +241,7 @@ pub fn render_now_playing(
         .max_w(px(360.0))
         .px(px(ProductSpacing::XS))
         .py(px(ProductSpacing::XXS))
-        .rounded(px(ProductRadius::PANEL))
+        .rounded(px(ProductRadius::panel()))
         .border_1()
         .border_color(ProductPalette::border())
         .bg(ProductPalette::panel_elevated())
@@ -325,13 +325,13 @@ fn render_progress(fraction: f64, design: ProductDesignContext) -> Stateful<Div>
         .role(gpui::Role::Slider)
         .h(px(3.0))
         .w(px(track_width))
-        .rounded(px(ProductRadius::CONTROL))
+        .rounded(px(ProductRadius::control()))
         .bg(ProductPalette::border())
         .child(
             div()
                 .h(px(3.0))
                 .w(px(filled))
-                .rounded(px(ProductRadius::CONTROL))
+                .rounded(px(ProductRadius::control()))
                 .bg(ProductPalette::accent()),
         )
         .child(
@@ -359,7 +359,7 @@ fn render_control(
         .justify_center()
         .w(px(36.0))
         .h(px(28.0))
-        .rounded(px(ProductRadius::CONTROL))
+        .rounded(px(ProductRadius::control()))
         .cursor(if control.enabled {
             gpui::CursorStyle::PointingHand
         } else {

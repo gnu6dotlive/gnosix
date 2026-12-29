@@ -586,6 +586,16 @@ fn cycle_bool(value: Option<bool>) -> Option<bool> {
     }
 }
 
+/// S-001: the Bar layout lock closes every module edit path, including the
+/// Settings › Bar › Modules rows, not only drag, arrows and the Bar menu.
+pub fn bar_layout_edit_allowed(action: SettingsAction, locked: bool) -> bool {
+    !(locked
+        && matches!(
+            action,
+            SettingsAction::ModuleGroup(_) | SettingsAction::ModuleOrder(_, _)
+        ))
+}
+
 /// The next state for `action`, from the projection the user is looking at.
 /// `None` when the step would leave the domain (a count outside 1..=20).
 pub fn bar_edit(
@@ -2201,6 +2211,11 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
             let display = o
                 .workspace_display
                 .map_or(t("Default").into(), |m| format!("{m:?}"));
+            #[cfg(feature = "component-lab")]
+            let bar_locked = facts.live.surfaces.bar_layout_locked;
+            #[cfg(not(feature = "component-lab"))]
+            let bar_locked = false;
+            let bar_writable = facts.profile_writes && facts.profile_ready && !bar_locked;
             let mut lines = vec![SettingsLine::Header(t("Bar").into())];
             if facts.profile_writes && facts.profile_ready {
                 let choice = |label: &str, value: String, action| SettingsLine::Choice {
@@ -2242,7 +2257,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                         SettingsAction::CycleTrayCompact,
                     ),
                 ]);
-                lines.extend(shell_lines(o, true));
+                lines.extend(shell_lines(o, bar_writable));
             } else {
                 lines.extend([
                     value(t("Edge"), edge),
@@ -2253,7 +2268,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                     value(t("Workspace display"), display),
                     value(t("Compact tray"), on_off(o.tray_compact)),
                 ]);
-                lines.extend(shell_lines(o, false));
+                lines.extend(shell_lines(o, bar_writable));
             }
             #[cfg(feature = "component-lab")]
             {
@@ -4047,5 +4062,31 @@ mod tests {
             Some(Err(R::NotPinned))
         );
         assert_eq!(deck_module_edit(SettingsAction::CycleEdge, &all), None);
+    }
+    #[test]
+    fn the_bar_layout_lock_closes_settings_module_edits_too() {
+        use in_gnu_os_settings_read_model::BarModule as M;
+        assert!(bar_layout_edit_allowed(
+            SettingsAction::ModuleGroup(M::Clock),
+            false
+        ));
+        assert!(bar_layout_edit_allowed(
+            SettingsAction::ModuleOrder(M::Clock, 1),
+            false
+        ));
+        assert!(!bar_layout_edit_allowed(
+            SettingsAction::ModuleGroup(M::Clock),
+            true
+        ));
+        assert!(!bar_layout_edit_allowed(
+            SettingsAction::ModuleOrder(M::Clock, -1),
+            true
+        ));
+        // Non-layout Bar settings stay reachable; only module edits close.
+        assert!(bar_layout_edit_allowed(SettingsAction::CycleEdge, true));
+        assert!(bar_layout_edit_allowed(
+            SettingsAction::WorkspaceCountUp,
+            true
+        ));
     }
 }

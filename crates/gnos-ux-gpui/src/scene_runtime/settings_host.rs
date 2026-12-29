@@ -169,6 +169,14 @@ impl SceneHost {
             );
             return;
         }
+        let bar_locked = crate::surface_prefs::current().bar_layout_locked;
+        if !crate::settings_pages::bar_layout_edit_allowed(action, bar_locked) {
+            println!(
+                "GNOS_UX_SETTINGS_BAR_LOCKED action={} refused=layout_locked",
+                action.slug()
+            );
+            return;
+        }
         let preferences = self.product_runtime.preferences();
         let edit = crate::settings_pages::bar_edit(
             action,

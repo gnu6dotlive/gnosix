@@ -41,7 +41,7 @@ pub fn render_tray_menu_surface(
         .flex_col()
         .min_w(px(180.0))
         .max_w(px(320.0))
-        .rounded(px(ProductRadius::PANEL))
+        .rounded(px(ProductRadius::panel()))
         .border_1()
         .border_color(ProductPalette::border())
         .bg(ProductPalette::panel_elevated())
@@ -89,7 +89,7 @@ fn render_row(
         .gap(px(ProductSpacing::XS))
         .px(px(ProductSpacing::XS + indent))
         .py(px(ProductSpacing::XXS))
-        .rounded(px(ProductRadius::CONTROL));
+        .rounded(px(ProductRadius::control()));
 
     match row.role {
         TrayMenuRowRole::Separator => {

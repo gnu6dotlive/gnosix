@@ -428,7 +428,7 @@ impl gpui::Render for AppStackSearchInput {
             field
                 .h(px(design.scaled_px(36.0)))
                 .px(px(ProductSpacing::SM))
-                .rounded(px(ProductRadius::CONTROL))
+                .rounded(px(ProductRadius::control()))
                 .border(px(ProductStroke::STANDARD))
                 .border_color(ProductPalette::border())
                 .bg(ProductPalette::control())
