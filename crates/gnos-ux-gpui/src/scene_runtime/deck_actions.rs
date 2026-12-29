@@ -611,6 +611,28 @@ impl SceneHost {
                 self.deck_module_press = module;
                 return true;
             }
+            // Q4 (M6): a press on the hand closes the AppStack unless the
+            // Deck keeps it open for a card to be dropped and disarmed.
+            #[cfg(feature = "component-lab")]
+            if !self.settings.is_open()
+                && self.stack.is_visible()
+                && self.stack.content() == crate::deck::stack::PanelContent::AppStack
+                && !crate::surface_prefs::current().appstack.keep_on_hand
+                && self
+                    .deck_shape
+                    .as_ref()
+                    .is_some_and(|shape| shape.card_at(x, y).is_some())
+            {
+                let outcome = self.stack.close();
+                if outcome.closed {
+                    self.appstack_search
+                        .update(cx, |search, cx| search.clear(cx));
+                    self.report_stack("closed");
+                    self.start_motion_driver(cx);
+                    cx.notify();
+                }
+                return true;
+            }
             return false;
         }
         if self.deck_sheet.is_open() {

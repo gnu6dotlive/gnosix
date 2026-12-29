@@ -679,6 +679,44 @@ impl MaterialPrefs {
     }
 }
 
+/// Q4 (M6): the AppStack's behaviour, set from the Deck page. The defaults
+/// are what the mockup and the native shell did before they were choices.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct AppStackPrefs {
+    /// Close the AppStack after a successful launch.
+    pub close_on_launch: bool,
+    /// A press on the Deck's hand keeps the AppStack open.
+    pub keep_on_hand: bool,
+    /// Mark the applications that have a window open.
+    pub show_open: bool,
+    /// Entry ids hidden from the AppStack.
+    pub hidden_apps: BTreeSet<String>,
+}
+
+impl Default for AppStackPrefs {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+impl AppStackPrefs {
+    pub const DEFAULT: Self = Self {
+        close_on_launch: true,
+        keep_on_hand: true,
+        show_open: false,
+        hidden_apps: BTreeSet::new(),
+    };
+
+    pub fn is_valid(&self) -> bool {
+        self.hidden_apps.len() <= 256
+            && self
+                .hidden_apps
+                .iter()
+                .all(|id| !id.is_empty() && id.len() <= 256)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct SurfacePrefs {
@@ -731,6 +769,8 @@ pub struct SurfacePrefs {
     pub behaviour: BehaviourPrefs,
     /// WS-04: live window thumbnails in the workspaces panel.
     pub thumbnails: ThumbnailPrefs,
+    /// Q4 (M6): the AppStack's behaviour, set from the Deck page.
+    pub appstack: AppStackPrefs,
     /// SET-03's former `advanced` map: accepted on read so an older
     /// `surfaces.json` still loads, and dropped on the next save. Each of
     /// its values went where its decision belongs: a design default, the
@@ -772,6 +812,7 @@ impl SurfacePrefs {
         surfaces_meeting: SurfacesMeeting::OneAtATime,
         behaviour: BehaviourPrefs::DEFAULT,
         thumbnails: ThumbnailPrefs::DEFAULT,
+        appstack: AppStackPrefs::DEFAULT,
         former_advanced: BTreeMap::new(),
     };
 
@@ -794,6 +835,7 @@ impl SurfacePrefs {
             && (40..=400).contains(&self.workspaces_tile_px)
             && self.behaviour.is_valid()
             && self.thumbnails.is_valid()
+            && self.appstack.is_valid()
             && self.dictation_bubble <= 2
             && (8..=48).contains(&self.dictation_companion_gap_px)
     }
@@ -1237,5 +1279,32 @@ mod tests {
             serde_json::from_str(r#"{"material": {"tint": "warm"}}"#).unwrap();
         assert_eq!(partial.material.tint, Tint::Warm);
         assert_eq!(partial.material.shell_opacity_pct, 85);
+    }
+
+    #[test]
+    fn appstack_behaviour_defaults_and_keeps_old_files() {
+        let old: SurfacePrefs = serde_json::from_str(r#"{"material": {"tint": "warm"}}"#).unwrap();
+        assert_eq!(old.appstack, AppStackPrefs::DEFAULT);
+        assert!(old.appstack.close_on_launch);
+        assert!(old.appstack.keep_on_hand);
+        assert!(!old.appstack.show_open);
+        assert!(old.appstack.hidden_apps.is_empty());
+        assert!(old.is_valid());
+
+        let bad = AppStackPrefs {
+            hidden_apps: [String::new()].into(),
+            ..AppStackPrefs::DEFAULT
+        };
+        assert!(!bad.is_valid());
+
+        let edited: SurfacePrefs = serde_json::from_str(
+            r#"{"appstack":{"close_on_launch":false,"show_open":true,"hidden_apps":["alpha.desktop"]}}"#,
+        )
+        .unwrap();
+        assert!(!edited.appstack.close_on_launch);
+        assert!(edited.appstack.keep_on_hand);
+        assert!(edited.appstack.show_open);
+        assert!(edited.appstack.hidden_apps.contains("alpha.desktop"));
+        assert!(edited.is_valid());
     }
 }

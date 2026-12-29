@@ -254,11 +254,29 @@ impl SceneHost {
             return changed;
         };
         let query_empty = query.text.is_empty();
+        #[cfg(feature = "component-lab")]
+        let appstack_prefs = crate::surface_prefs::current().appstack;
+        #[cfg(feature = "component-lab")]
+        let search_preferences = crate::product_application_search::ApplicationSearchPreferences {
+            hidden: appstack_prefs
+                .hidden_apps
+                .iter()
+                .filter_map(|id| gnosix_application_catalog::DesktopEntryId::parse(id.clone()).ok())
+                .collect(),
+            ..Default::default()
+        };
+        #[cfg(not(feature = "component-lab"))]
+        let search_preferences =
+            crate::product_application_search::ApplicationSearchPreferences::default();
+        #[cfg(feature = "component-lab")]
+        let show_open = appstack_prefs.show_open;
+        #[cfg(not(feature = "component-lab"))]
+        let show_open = true;
         let content = self.product_runtime.installed_applications();
         let hits = crate::product_application_search::search_installed_applications(
             content.clone(),
             &query,
-            &crate::product_application_search::ApplicationSearchPreferences::default(),
+            &search_preferences,
         );
         let rows = hits
             .into_iter()
@@ -282,7 +300,7 @@ impl SceneHost {
                     icon,
                     favourite: hit.favourite,
                     categories: item.map(|c| c.categories.clone()).unwrap_or_default(),
-                    running: card.is_some_and(|c| !c.windows.is_empty()),
+                    running: show_open && card.is_some_and(|c| !c.windows.is_empty()),
                     pinned: card.is_some_and(|c| c.pinned),
                 }
             })
@@ -456,8 +474,22 @@ impl SceneHost {
         );
         if launched {
             self.stack.record_launch(&entry);
-            let outcome = self.stack.close();
-            self.apply_stack_outcome(outcome, window, cx);
+            #[cfg(feature = "component-lab")]
+            let close_on_launch = crate::surface_prefs::current().appstack.close_on_launch;
+            #[cfg(not(feature = "component-lab"))]
+            let close_on_launch = true;
+            if close_on_launch {
+                let outcome = self.stack.close();
+                self.apply_stack_outcome(outcome, window, cx);
+            } else {
+                // Q4 (M6): the AppStack stays open; the opened mark follows.
+                println!("GNOS_UX_APPSTACK_LAUNCH kept_open=1");
+                if self.refresh_stack_rows(cx) {
+                    self.report_stack("feedback");
+                }
+                self.start_motion_driver(cx);
+                cx.notify();
+            }
         } else {
             self.stack
                 .set_feedback(Some(format!("Could not start {}", selected.name)));
