@@ -265,6 +265,10 @@ pub enum SurfaceSetting {
     MaterialStiffness,
     MaterialDamping,
     MaterialMass,
+    /// ADR-001: the shell's shape (Advanced › Matière and Cadre).
+    ShapeJointFillet,
+    FrameThickness,
+    FrameRounding,
     Aim,
     AimSlack,
     AimSpeed,
@@ -1297,32 +1301,40 @@ fn material_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
 #[cfg(feature = "component-lab")]
 fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
     use SurfaceSetting as S;
-    let spring = &p.material_spring;
-    let (stiffness, damping_tenths, mass_tenths) = spring.effective();
-    let damping = format!("{:.1}", f64::from(damping_tenths) / 10.0);
-    let mass = format!("{:.1}", f64::from(mass_tenths) / 10.0);
-    let mut lines = vec![
-        SettingsLine::Header(t("Extrusion").into()),
-        live_choice(
-            t("Matter spring"),
-            t(spring.preset.label()).to_owned(),
-            LiveControl::Surface(S::MaterialSpringPreset, 1),
-        ),
-        SettingsLine::Caption(
-            t("The shell's springs, same units. Instant under reduced motion.").into(),
-        ),
-    ];
+    let step = |label: &'static str, value: String, setting: S| SettingsLine::Stepper {
+        label: t(label).to_owned(),
+        value,
+        down: SettingsAction::Live(LiveControl::Surface(setting, -1)),
+        up: SettingsAction::Live(LiveControl::Surface(setting, 1)),
+    };
     let value = |label: &str, value: String| SettingsLine::Value {
         label: label.to_owned(),
         value,
     };
+    let shape = &p.shape;
+    let mut lines = vec![
+        SettingsLine::Header(t("Material").into()),
+        step(
+            "Joint fillet",
+            format!("{} px", shape.joint_fillet_px),
+            S::ShapeJointFillet,
+        ),
+        SettingsLine::Caption(t("Minimal radius of the contour's hollows.").into()),
+    ];
+    let spring = &p.material_spring;
+    let (stiffness, damping_tenths, mass_tenths) = spring.effective();
+    let damping = format!("{:.1}", f64::from(damping_tenths) / 10.0);
+    let mass = format!("{:.1}", f64::from(mass_tenths) / 10.0);
+    lines.push(SettingsLine::Header(t("Extrusion").into()));
+    lines.push(live_choice(
+        t("Matter spring"),
+        t(spring.preset.label()).to_owned(),
+        LiveControl::Surface(S::MaterialSpringPreset, 1),
+    ));
+    lines.push(SettingsLine::Caption(
+        t("The shell's springs, same units. Instant under reduced motion.").into(),
+    ));
     if spring.preset == crate::surface_prefs::MaterialSpring::Regle {
-        let step = |label: &'static str, value: String, setting: S| SettingsLine::Stepper {
-            label: t(label).to_owned(),
-            value,
-            down: SettingsAction::Live(LiveControl::Surface(setting, -1)),
-            up: SettingsAction::Live(LiveControl::Surface(setting, 1)),
-        };
         lines.push(step(
             "Stiffness",
             stiffness.to_string(),
@@ -1335,6 +1347,20 @@ fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
         lines.push(value(t("Damping"), damping));
         lines.push(value(t("Mass"), mass));
     }
+    lines.push(SettingsLine::Header(t("Frame").into()));
+    lines.push(step(
+        "Frame thickness",
+        format!("{} px", shape.frame_thickness_px),
+        S::FrameThickness,
+    ));
+    lines.push(step(
+        "Frame rounding",
+        format!("{} px", shape.frame_rounding_px),
+        S::FrameRounding,
+    ));
+    lines.push(SettingsLine::Caption(
+        t("The radius of the hole's corners where windows live.").into(),
+    ));
     lines
 }
 
@@ -3154,10 +3180,13 @@ mod tests {
         assert_eq!(
             actions,
             [
+                LiveControl::Surface(SurfaceSetting::ShapeJointFillet, 1),
                 LiveControl::Surface(SurfaceSetting::MaterialSpringPreset, 1),
                 LiveControl::Surface(SurfaceSetting::MaterialStiffness, 1),
                 LiveControl::Surface(SurfaceSetting::MaterialDamping, 1),
                 LiveControl::Surface(SurfaceSetting::MaterialMass, 1),
+                LiveControl::Surface(SurfaceSetting::FrameThickness, 1),
+                LiveControl::Surface(SurfaceSetting::FrameRounding, 1),
             ]
         );
         // A preset shows its values as facts, not as steppers.
@@ -3181,11 +3210,11 @@ mod tests {
             SettingsLine::Choice { label, value, .. }
                 if label == "Matter spring" && value == "Crisp"
         )));
-        assert!(
-            !lines
-                .iter()
-                .any(|line| matches!(line, SettingsLine::Stepper { .. }))
-        );
+        assert!(!lines.iter().any(|line| matches!(
+            line,
+            SettingsLine::Stepper { label, .. }
+                if matches!(label.as_str(), "Stiffness" | "Damping" | "Mass")
+        )));
         assert!(lines.iter().any(|line| matches!(
             line,
             SettingsLine::Value { label, value }
@@ -3319,14 +3348,19 @@ mod tests {
                     _ => None,
                 })
                 .collect();
+            assert!(labels.contains(&"Joint fillet"));
             assert!(labels.contains(&"Matter spring"));
             assert!(labels.contains(&"Stiffness"));
             assert!(labels.contains(&"Damping"));
             assert!(labels.contains(&"Mass"));
-            assert!(lines.iter().any(|line| matches!(
-                line,
-                SettingsLine::Header(header) if header == "Extrusion"
-            )));
+            assert!(labels.contains(&"Frame thickness"));
+            assert!(labels.contains(&"Frame rounding"));
+            for header in ["Material", "Extrusion", "Frame"] {
+                assert!(lines.iter().any(|line| matches!(
+                    line,
+                    SettingsLine::Header(h) if h == header
+                )));
+            }
         }
         #[cfg(not(feature = "component-lab"))]
         assert!(PageId::Advanced.missing_power().is_some());
@@ -3334,11 +3368,12 @@ mod tests {
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
-    /// most 98 choice and stepper controls (90 on the default facts, 91 with
-    /// the profile client, 98 with the shell's surfaces). Adding one takes
-    /// another's place, or an ADR raises the ratchet and says why (ADR-001:
-    /// the Advanced page, ceiling 103, of which 4 landed with the material
-    /// spring; ADR-002: the Region choice; ADR-003: the Reduced motion
+    /// most 101 choice and stepper controls (90 on the default facts, 91
+    /// with the profile client, 101 with the shell's surfaces). Adding one
+    /// takes another's place, or an ADR raises the ratchet and says why
+    /// (ADR-001: the Advanced page, ceiling 103; 7 of its controls have
+    /// landed: the material spring, Congé and the frame's thickness and
+    /// rounding; ADR-002: the Region choice; ADR-003: the Reduced motion
     /// choice of Appearance; ADR-004: the AppStack behaviour on the Deck
     /// page, 94).
     #[test]
@@ -3363,7 +3398,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 98;
+    const SETTINGS_CONTROLS_RATCHET: usize = 101;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {

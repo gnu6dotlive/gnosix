@@ -920,7 +920,7 @@ impl SettingsHost {
             rest_y,
             x + width,
             rest_y + height,
-            crate::reference_bar::BORDER_ROUNDING.min(height / 2.0),
+            crate::reference_bar::border_rounding().min(height / 2.0),
         )
         .ok()
         .and_then(|child| revealed(child, edge, phase))
@@ -930,7 +930,7 @@ impl SettingsHost {
                 anchor,
                 0.0,
                 g.viewport.0,
-                crate::reference_bar::BORDER_ROUNDING,
+                crate::reference_bar::border_rounding(),
             )?;
             fused_hull(border, visible, edge)
         });

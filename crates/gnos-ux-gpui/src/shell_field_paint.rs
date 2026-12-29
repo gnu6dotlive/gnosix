@@ -37,8 +37,11 @@ const CELL: f32 = 4.0;
 const SHADOW_BAND: f32 = 3.0;
 /// How far the inner shadow reaches into the hollow.
 const SHADOW_REACH: f32 = 15.0;
-/// The fillet joining a revealed surface to the frame.
-const JOINT_FILLET: f32 = 30.0;
+/// The fillet joining a revealed surface to the frame; ADR-001 makes it a
+/// preference (Advanced › Matière › Congé), default 30 (`JOINT_FILLET`).
+fn joint_fillet() -> f32 {
+    crate::surface_prefs::current().shape.joint_fillet_px as f32
+}
 
 /// Whether the shell is painted as one shape (the operator's material,
 /// Settings › Shell › Surfaces).
@@ -50,7 +53,7 @@ pub fn enabled() -> bool {
 /// into the rail by its radius so its joint is all fillet.
 pub fn member(frame: &PopoutFrame) -> FieldBox {
     let v = frame.visible;
-    let r = v.radius().max(crate::reference_bar::BORDER_ROUNDING);
+    let r = v.radius().max(crate::reference_bar::border_rounding());
     let (mut l, mut t, mut rt, mut b) = (v.left(), v.top(), v.right(), v.bottom());
     match frame.side {
         RailSide::Left => l -= r,
@@ -69,7 +72,7 @@ pub fn member_flush(
     hole: crate::product_shell_material::Rect,
 ) -> FieldBox {
     const FLUSH: f32 = 1.5;
-    let radius = crate::reference_bar::BORDER_ROUNDING;
+    let radius = crate::reference_bar::border_rounding();
     let reach = |side: f32, edge: f32, outward: f32| {
         if (side - edge) * outward >= -FLUSH {
             side + outward * radius
@@ -226,7 +229,7 @@ impl ShellFieldCache {
         material: &ShellMaterial,
     ) -> &ShellShape {
         let hole = border.hole(output);
-        let blend = JOINT_FILLET;
+        let blend = joint_fillet();
         let key = format!(
             "{output:?}|{:.1},{:.1},{:.1},{:.1},{:.1}|{blend}|{}|{:?}",
             hole.x0,

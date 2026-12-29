@@ -723,6 +723,59 @@ impl MaterialSpring {
     }
 }
 
+/// ADR-001 (Advanced › Matière and Cadre): the shell's shape around the
+/// screen. Every value is the native constant it replaces, in pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ShapePrefs {
+    /// Congé (the joint fillet), 16..=32, default 30 (`JOINT_FILLET`).
+    pub joint_fillet_px: u32,
+    /// Épaisseur du cadre, 4..=24, default 10 (`BORDER_THICKNESS`).
+    pub frame_thickness_px: u32,
+    /// Arrondi du cadre, 8..=40, default 25 (`BORDER_ROUNDING`).
+    pub frame_rounding_px: u32,
+}
+
+impl Default for ShapePrefs {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+impl ShapePrefs {
+    pub const DEFAULT: Self = Self {
+        joint_fillet_px: 30,
+        frame_thickness_px: 10,
+        frame_rounding_px: 25,
+    };
+
+    pub const fn is_valid(&self) -> bool {
+        self.joint_fillet_px >= 16
+            && self.joint_fillet_px <= 32
+            && self.frame_thickness_px >= 4
+            && self.frame_thickness_px <= 24
+            && self.frame_rounding_px >= 8
+            && self.frame_rounding_px <= 40
+    }
+
+    fn step(value: &mut u32, dir: i8, min: u32, max: u32) {
+        let next = *value as i32 + i32::from(dir.signum());
+        *value = next.clamp(min as i32, max as i32) as u32;
+    }
+
+    pub fn step_joint_fillet(&mut self, dir: i8) {
+        Self::step(&mut self.joint_fillet_px, dir, 16, 32);
+    }
+
+    pub fn step_frame_thickness(&mut self, dir: i8) {
+        Self::step(&mut self.frame_thickness_px, dir, 4, 24);
+    }
+
+    pub fn step_frame_rounding(&mut self, dir: i8) {
+        Self::step(&mut self.frame_rounding_px, dir, 8, 40);
+    }
+}
+
 /// ADR-001: the shell material spring. The defaults are what the shared
 /// envelope did before it was a choice: critically damped, ω0 = 20 s⁻¹
 /// (stiffness 400, damping 40, mass 1).
@@ -906,6 +959,8 @@ pub struct SurfacePrefs {
     pub behaviour: BehaviourPrefs,
     /// WS-04: live window thumbnails in the workspaces panel.
     pub thumbnails: ThumbnailPrefs,
+    /// ADR-001: the shell's shape (Advanced › Matière and Cadre).
+    pub shape: ShapePrefs,
     /// ADR-001: the shell's material spring (Advanced › Extrusion).
     pub material_spring: MaterialSpringPrefs,
     /// Q4 (M6): the AppStack's behaviour, set from the Deck page.
@@ -951,6 +1006,7 @@ impl SurfacePrefs {
         surfaces_meeting: SurfacesMeeting::OneAtATime,
         behaviour: BehaviourPrefs::DEFAULT,
         thumbnails: ThumbnailPrefs::DEFAULT,
+        shape: ShapePrefs::DEFAULT,
         material_spring: MaterialSpringPrefs::DEFAULT,
         appstack: AppStackPrefs::DEFAULT,
         former_advanced: BTreeMap::new(),
@@ -975,6 +1031,7 @@ impl SurfacePrefs {
             && (40..=400).contains(&self.workspaces_tile_px)
             && self.behaviour.is_valid()
             && self.thumbnails.is_valid()
+            && self.shape.is_valid()
             && self.material_spring.is_valid()
             && self.appstack.is_valid()
             && self.dictation_bubble <= 2
@@ -1447,6 +1504,61 @@ mod tests {
         assert!(edited.appstack.show_open);
         assert!(edited.appstack.hidden_apps.contains("alpha.desktop"));
         assert!(edited.is_valid());
+    }
+
+    #[test]
+    fn shape_prefs_default_to_the_native_constants_and_step_within_bounds() {
+        let mut shape = ShapePrefs::DEFAULT;
+        assert_eq!(shape.joint_fillet_px, 30);
+        assert_eq!(shape.frame_thickness_px, 10);
+        assert_eq!(shape.frame_rounding_px, 25);
+        assert!(shape.is_valid());
+        shape.step_joint_fillet(1);
+        shape.step_frame_thickness(-1);
+        shape.step_frame_rounding(1);
+        assert_eq!(shape.joint_fillet_px, 31);
+        assert_eq!(shape.frame_thickness_px, 9);
+        assert_eq!(shape.frame_rounding_px, 26);
+        for _ in 0..100 {
+            shape.step_joint_fillet(-1);
+            shape.step_frame_thickness(-1);
+            shape.step_frame_rounding(1);
+        }
+        assert_eq!(shape.joint_fillet_px, 16);
+        assert_eq!(shape.frame_thickness_px, 4);
+        assert_eq!(shape.frame_rounding_px, 40);
+        for _ in 0..100 {
+            shape.step_joint_fillet(1);
+            shape.step_frame_thickness(1);
+            shape.step_frame_rounding(-1);
+        }
+        assert_eq!(shape.joint_fillet_px, 32);
+        assert_eq!(shape.frame_thickness_px, 24);
+        assert_eq!(shape.frame_rounding_px, 8);
+        assert!(shape.is_valid());
+        assert!(
+            !ShapePrefs {
+                joint_fillet_px: 15,
+                ..ShapePrefs::DEFAULT
+            }
+            .is_valid()
+        );
+        assert!(
+            !ShapePrefs {
+                frame_thickness_px: 25,
+                ..ShapePrefs::DEFAULT
+            }
+            .is_valid()
+        );
+        assert!(
+            !ShapePrefs {
+                frame_rounding_px: 41,
+                ..ShapePrefs::DEFAULT
+            }
+            .is_valid()
+        );
+        let old: SurfacePrefs = serde_json::from_str(r#"{"material": {"tint": "warm"}}"#).unwrap();
+        assert_eq!(old.shape, ShapePrefs::DEFAULT);
     }
 
     #[test]

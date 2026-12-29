@@ -22,7 +22,7 @@ use crate::bar_pointer_routing::{
 use crate::bar_status_popouts::InfoPopout;
 use crate::product_audio_action::AudioIntent;
 use crate::rail_topology::RailSide;
-use crate::reference_bar::{self, BORDER_ROUNDING, BORDER_THICKNESS, BarPresentation};
+use crate::reference_bar::{self, BarPresentation};
 use gnos_audio::AudioSnapshot;
 use gnos_ux_surface::grammar::connective_hull::ConnectiveHullGeometry;
 use gnos_ux_surface::grammar::handoff::{ContentStrip, MorphFrame};
@@ -852,11 +852,18 @@ impl BarPopoutHost {
         let rect = if self.side.is_horizontal() {
             // TOPO-01C: centred on the anchor along a horizontal rail, and
             // hanging below a top rail or standing on a bottom one.
-            let area = width - 2.0 * BORDER_THICKNESS;
-            let left = BORDER_THICKNESS + popout_top(anchor, popout_width, area, BORDER_THICKNESS);
+            let area = width - 2.0 * reference_bar::border_thickness();
+            let left = reference_bar::border_thickness()
+                + popout_top(
+                    anchor,
+                    popout_width,
+                    area,
+                    reference_bar::border_thickness(),
+                );
             let left = left.clamp(
-                BORDER_THICKNESS,
-                (width - BORDER_THICKNESS - popout_width).max(BORDER_THICKNESS),
+                reference_bar::border_thickness(),
+                (width - reference_bar::border_thickness() - popout_width)
+                    .max(reference_bar::border_thickness()),
             );
             let rail = crate::rail_topology::rail_width();
             let top = if self.side == RailSide::Top {
@@ -866,11 +873,13 @@ impl BarPopoutHost {
             };
             GeometryRect::try_new(left, top, left + popout_width, top + h, 0.0).ok()?
         } else {
-            let area = height - 2.0 * BORDER_THICKNESS;
-            let top = BORDER_THICKNESS + popout_top(anchor, h, area, BORDER_THICKNESS);
+            let area = height - 2.0 * reference_bar::border_thickness();
+            let top = reference_bar::border_thickness()
+                + popout_top(anchor, h, area, reference_bar::border_thickness());
             let top = top.clamp(
-                BORDER_THICKNESS,
-                (height - BORDER_THICKNESS - h).max(BORDER_THICKNESS),
+                reference_bar::border_thickness(),
+                (height - reference_bar::border_thickness() - h)
+                    .max(reference_bar::border_thickness()),
             );
             let x = self
                 .side
@@ -923,7 +932,7 @@ impl BarPopoutHost {
             rect.top(),
             rect.right(),
             rect.bottom(),
-            BORDER_ROUNDING.min(h / 2.0),
+            reference_bar::border_rounding().min(h / 2.0),
         )
         .ok()?;
         let visible = revealed(rounded, self.side.edge(), openness).or_else(|| {
@@ -954,9 +963,11 @@ pub(crate) fn popout_hull(
     side: RailSide,
 ) -> Option<ConnectiveHullGeometry> {
     let rail_radius = if side.is_horizontal() {
-        BORDER_ROUNDING.min(child.left()).min(width - child.right())
+        reference_bar::border_rounding()
+            .min(child.left())
+            .min(width - child.right())
     } else {
-        BORDER_ROUNDING
+        reference_bar::border_rounding()
             .min(child.top())
             .min(height - child.bottom())
     };
@@ -1105,7 +1116,7 @@ mod tests {
         assert_eq!(open.visible.width(), AUDIO_POPOUT_WIDTH);
         assert!(
             ((open.rect.top() + open.rect.bottom()) / 2.0 - anchor).abs() < 1.0
-                || open.rect.bottom() >= H - BORDER_THICKNESS - 0.5
+                || open.rect.bottom() >= H - reference_bar::border_thickness() - 0.5
         );
         let hull = open.hull.expect("flush fused joint resolves");
         assert_eq!(hull.bounds().left(), 0.0);
@@ -1289,7 +1300,7 @@ mod tests {
             assert_eq!(frame.side, side);
             // Centred on the anchor, bounded by the frame's inner edge.
             assert!(frame.rect.left() <= anchor && anchor <= frame.rect.right());
-            assert!(frame.rect.right() <= W - BORDER_THICKNESS);
+            assert!(frame.rect.right() <= W - reference_bar::border_thickness());
             match side {
                 RailSide::Top => assert_eq!(frame.rect.top(), BAR_WIDTH),
                 _ => assert_eq!(frame.rect.bottom(), H - BAR_WIDTH),

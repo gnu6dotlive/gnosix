@@ -16,7 +16,7 @@
 use crate::bar_audio_popout::popout_top;
 use crate::bar_popout_host::PopoutFrame;
 use crate::rail_topology::RailSide;
-use crate::reference_bar::{BORDER_ROUNDING, BORDER_THICKNESS};
+
 use gnos_i18n::t;
 use gnos_ux_surface::grammar::{ExtrusionMotion, GeometryRect, TemporalResponseMode, revealed};
 use std::time::Instant;
@@ -51,12 +51,19 @@ pub(crate) fn beside_module(
     let (width, height) = viewport;
     let rail = crate::rail_topology::rail_width();
     let rect = if side.is_horizontal() {
-        let area = width - 2.0 * BORDER_THICKNESS;
-        let left = (BORDER_THICKNESS + popout_top(anchor, panel_width, area, BORDER_THICKNESS))
-            .clamp(
-                BORDER_THICKNESS,
-                (width - BORDER_THICKNESS - panel_width).max(BORDER_THICKNESS),
-            );
+        let area = width - 2.0 * crate::reference_bar::border_thickness();
+        let left = (crate::reference_bar::border_thickness()
+            + popout_top(
+                anchor,
+                panel_width,
+                area,
+                crate::reference_bar::border_thickness(),
+            ))
+        .clamp(
+            crate::reference_bar::border_thickness(),
+            (width - crate::reference_bar::border_thickness() - panel_width)
+                .max(crate::reference_bar::border_thickness()),
+        );
         let top = if side == RailSide::Top {
             rail
         } else {
@@ -64,10 +71,13 @@ pub(crate) fn beside_module(
         };
         GeometryRect::try_new(left, top, left + panel_width, top + h, 0.0).ok()?
     } else {
-        let area = height - 2.0 * BORDER_THICKNESS;
-        let top = (BORDER_THICKNESS + popout_top(anchor, h, area, BORDER_THICKNESS)).clamp(
-            BORDER_THICKNESS,
-            (height - BORDER_THICKNESS - h).max(BORDER_THICKNESS),
+        let area = height - 2.0 * crate::reference_bar::border_thickness();
+        let top = (crate::reference_bar::border_thickness()
+            + popout_top(anchor, h, area, crate::reference_bar::border_thickness()))
+        .clamp(
+            crate::reference_bar::border_thickness(),
+            (height - crate::reference_bar::border_thickness() - h)
+                .max(crate::reference_bar::border_thickness()),
         );
         let x = side.mirror_span(rail, panel_width, width);
         GeometryRect::try_new(x, top, x + panel_width, top + h, 0.0).ok()?
@@ -77,7 +87,7 @@ pub(crate) fn beside_module(
         rect.top(),
         rect.right(),
         rect.bottom(),
-        BORDER_ROUNDING.min(h / 2.0),
+        crate::reference_bar::border_rounding().min(h / 2.0),
     )
     .ok()?;
     let visible = revealed(rounded, side.edge(), openness)?;

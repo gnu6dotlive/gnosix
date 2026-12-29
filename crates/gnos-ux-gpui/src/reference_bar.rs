@@ -40,6 +40,31 @@ pub const MAX_WORKSPACE_WINDOW_MARKS: usize = 5;
 pub const WORKSPACE_IGNORED_TAGS: &[&str] = &["hide_in_bar", "xwl_popup"];
 pub const BORDER_THICKNESS: f32 = 10.0;
 pub const BORDER_ROUNDING: f32 = 25.0;
+
+/// ADR-001 (Advanced › Cadre): the frame's thickness in force, the native
+/// constant unless the shell's surfaces have made it a preference.
+pub fn border_thickness() -> f32 {
+    #[cfg(feature = "component-lab")]
+    {
+        crate::surface_prefs::current().shape.frame_thickness_px as f32
+    }
+    #[cfg(not(feature = "component-lab"))]
+    {
+        BORDER_THICKNESS
+    }
+}
+
+/// ADR-001 (Advanced › Cadre): the hole's corner radius in force.
+pub fn border_rounding() -> f32 {
+    #[cfg(feature = "component-lab")]
+    {
+        crate::surface_prefs::current().shape.frame_rounding_px as f32
+    }
+    #[cfg(not(feature = "component-lab"))]
+    {
+        BORDER_ROUNDING
+    }
+}
 pub const BORDER_SMOOTHING: f32 = 20.0;
 
 pub const COLOR_SURFACE: u32 = 0x131317ff;
@@ -1952,7 +1977,7 @@ pub fn reference_shell_border_on(
         top,
         right,
         bottom,
-        radius: BORDER_ROUNDING,
+        radius: border_rounding(),
     }
 }
 
@@ -1974,9 +1999,9 @@ pub fn reference_shell_border_shown(
 /// keeps the ordinary border thickness on the Bar's side).
 pub fn reference_shell_border_for(bar_present: bool) -> crate::product_shell_material::ShellBorder {
     crate::product_shell_material::ShellBorder::for_output(
-        bar_present.then_some(BAR_INNER_WIDTH + 2.0 * SMALL_PADDING.max(BORDER_THICKNESS)),
-        BORDER_THICKNESS,
-        BORDER_ROUNDING,
+        bar_present.then_some(crate::rail_topology::rail_width()),
+        border_thickness(),
+        border_rounding(),
     )
 }
 
@@ -2068,21 +2093,22 @@ pub fn paint_idle_shell_border(bounds: Bounds<Pixels>, window: &mut Window) {
     let top = f32::from(bounds.top());
     let width = f32::from(bounds.size.width);
     let height = f32::from(bounds.size.height);
-    let bar_width = BAR_INNER_WIDTH + 2.0 * SMALL_PADDING.max(BORDER_THICKNESS);
+    let bar_width = crate::rail_topology::rail_width();
+    let thickness = border_thickness();
 
     for quad in [
         Bounds::new(point(px(left), px(top)), size(px(bar_width), px(height))),
         Bounds::new(
             point(px(left + bar_width), px(top)),
-            size(px((width - bar_width).max(0.0)), px(BORDER_THICKNESS)),
+            size(px((width - bar_width).max(0.0)), px(thickness)),
         ),
         Bounds::new(
-            point(px(left + bar_width), px(top + height - BORDER_THICKNESS)),
-            size(px((width - bar_width).max(0.0)), px(BORDER_THICKNESS)),
+            point(px(left + bar_width), px(top + height - thickness)),
+            size(px((width - bar_width).max(0.0)), px(thickness)),
         ),
         Bounds::new(
-            point(px(left + width - BORDER_THICKNESS), px(top)),
-            size(px(BORDER_THICKNESS), px(height)),
+            point(px(left + width - thickness), px(top)),
+            size(px(thickness), px(height)),
         ),
     ] {
         window.paint_quad(fill(quad, rgba(COLOR_SURFACE)));

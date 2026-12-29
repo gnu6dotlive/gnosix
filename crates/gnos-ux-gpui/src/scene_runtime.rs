@@ -2895,7 +2895,7 @@ impl Render for SceneHost {
                 let (_, inset_top, _, inset_bottom) = self.rail_side().insets4();
                 // DECK-FORM-01D: beside a turned Deck the panel opens
                 // sideways, toward the screen, from where the Deck is painted.
-                let border = crate::reference_bar::BORDER_THICKNESS;
+                let border = crate::reference_bar::border_thickness();
                 let beside = self.deck_side;
                 let (rest, rest_control, stack_span) = match self.deck_turn {
                     Some(turn) => {
@@ -3294,7 +3294,7 @@ impl Render for SceneHost {
                 // their edge (T03, T05); the centre meets a horizontal Bar.
                 let side = relocation.as_ref().map_or(self.rail_side(), |r| r.side());
                 let rail = crate::rail_topology::rail_width();
-                let border = crate::reference_bar::BORDER_THICKNESS;
+                let border = crate::reference_bar::border_thickness();
                 let drawers_left = side == crate::rail_topology::RailSide::Right;
                 self.notification_toasts.set_on_left(drawers_left);
                 self.notification_toasts
@@ -3317,7 +3317,7 @@ impl Render for SceneHost {
                         .latest()
                         .map(|update| (&update.snapshot, update.now_ms)),
                     (viewport.width, viewport.height),
-                    crate::reference_bar::BORDER_THICKNESS,
+                    crate::reference_bar::border_thickness(),
                     &mut measure,
                 );
                 if changed {
@@ -3330,7 +3330,7 @@ impl Render for SceneHost {
                         .latest()
                         .map(|update| (&update.snapshot, update.now_ms)),
                     (viewport.width, viewport.height),
-                    crate::reference_bar::BORDER_THICKNESS,
+                    crate::reference_bar::border_thickness(),
                     &mut measure,
                 );
                 if centre_changed {
@@ -3398,7 +3398,7 @@ impl Render for SceneHost {
                 } else if side == crate::rail_topology::RailSide::Bottom {
                     self.settings.set_geometry_standing(
                         (viewport.width, viewport.height),
-                        crate::reference_bar::BORDER_THICKNESS,
+                        crate::reference_bar::border_thickness(),
                         inset_left,
                         inset_right,
                         layout.dock.bottom(),
@@ -3407,7 +3407,7 @@ impl Render for SceneHost {
                 } else {
                     self.settings.set_geometry_on(
                         (viewport.width, viewport.height),
-                        crate::reference_bar::BORDER_THICKNESS,
+                        crate::reference_bar::border_thickness(),
                         inset_left,
                         inset_right,
                         layout.dock.top(),
@@ -3868,7 +3868,7 @@ impl Render for SceneHost {
                             let surface = rgba(u32::from_be_bytes(material.surface.to_u8()));
                             let w = f32::from(bounds.size.width);
                             let h = f32::from(bounds.size.height);
-                            let b = crate::reference_bar::BORDER_THICKNESS;
+                            let b = crate::reference_bar::border_thickness();
                             for arm in &transition.arms {
                                 // The arm's part inside the frame, joined to
                                 // every inner edge it touches (frame joint).
@@ -5266,7 +5266,7 @@ impl Render for SceneHost {
                                     .h(px(f.visible.height()))
                                     .overflow_hidden()
                                     .when_some(tray_own, |d, fill| {
-                                        d.bg(fill).rounded(px(crate::reference_bar::BORDER_ROUNDING))
+                                        d.bg(fill).rounded(px(crate::reference_bar::border_rounding()))
                                     })
                                     .children(tray_live_inert)
                                     .child(content.left(px(dx)).top(px(dy)))
@@ -5332,7 +5332,7 @@ impl Render for SceneHost {
                             .overflow_hidden()
                             .when_some(tray_own, |d, fill| {
                                 d.bg(fill)
-                                    .rounded(px(crate::reference_bar::BORDER_ROUNDING))
+                                    .rounded(px(crate::reference_bar::border_rounding()))
                             })
                             .children(tray_retract_inert),
                     )

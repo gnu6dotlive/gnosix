@@ -147,7 +147,7 @@ impl SceneHost {
         viewport: (f32, f32),
     ) -> f32 {
         let gap = 8.0;
-        let border = crate::reference_bar::BORDER_THICKNESS;
+        let border = crate::reference_bar::border_thickness();
         // DECK-FORM-01D: a Deck on a side edge shares no edge with them.
         if !side.is_horizontal() || self.deck_side.is_some() {
             return 0.0;
