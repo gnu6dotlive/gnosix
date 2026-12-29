@@ -1,21 +1,34 @@
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-import sys
-
-from PIL import Image
-
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tools.parity_diff import evaluate, main, measure
+from tools.parity_diff import evaluate, main, measure, write_png
 
 
 def solid(path: Path, colour, size=(64, 48)) -> Path:
-    Image.new("RGB", size, colour).save(path)
+    width, height = size
+    write_png(path, width, height, bytes(colour) * (width * height))
     return path
+
+
+def paint_rect(path: Path, base, rect, colour, size=(64, 48)) -> Path:
+    width, height = size
+    pixels = bytearray(bytes(base) * (width * height))
+    x0, y0, x1, y1 = rect
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            off = (y * width + x) * 3
+            pixels[off : off + 3] = bytes(colour)
+    write_png(path, width, height, bytes(pixels))
+    return path
+
+
+THRESHOLDS = {"mae": 0.035, "changed": 0.20, "luma": 0.02}
 
 
 class ParityDiffTests(unittest.TestCase):
@@ -24,7 +37,7 @@ class ParityDiffTests(unittest.TestCase):
             root = Path(tmp)
             ref = solid(root / "ref.png", (17, 20, 24))
             cand = solid(root / "cand.png", (17, 20, 24))
-            report = evaluate(measure(ref, cand), {"mae": 0.035, "changed": 0.20, "luma": 0.02})
+            report = evaluate(measure(ref, cand), THRESHOLDS)
             self.assertEqual(report["verdict"], "pass")
             self.assertEqual(report["metrics"]["mae"], 0.0)
             self.assertEqual(report["metrics"]["changed"], 0.0)
@@ -35,7 +48,7 @@ class ParityDiffTests(unittest.TestCase):
             root = Path(tmp)
             ref = solid(root / "ref.png", (100, 100, 100))
             cand = solid(root / "cand.png", (102, 102, 102))
-            report = evaluate(measure(ref, cand), {"mae": 0.035, "changed": 0.20, "luma": 0.02})
+            report = evaluate(measure(ref, cand), THRESHOLDS)
             self.assertEqual(report["verdict"], "pass")
             self.assertLess(report["metrics"]["mae"], 0.01)
 
@@ -43,13 +56,10 @@ class ParityDiffTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             ref = solid(root / "ref.png", (17, 20, 24))
-            cand = solid(root / "cand.png", (17, 20, 24))
-            img = Image.open(cand)
-            for x in range(0, 32):
-                for y in range(48):
-                    img.putpixel((x, y), (255, 106, 0))
-            img.save(cand)
-            report = evaluate(measure(ref, cand), {"mae": 0.035, "changed": 0.20, "luma": 0.02})
+            cand = paint_rect(
+                root / "cand.png", (17, 20, 24), (0, 0, 32, 48), (255, 106, 0)
+            )
+            report = evaluate(measure(ref, cand), THRESHOLDS)
             self.assertEqual(report["verdict"], "fail")
             self.assertEqual(report["metrics"]["changed"], 0.5)
             self.assertTrue(any(r.startswith("changed:") for r in report["reasons"]))
@@ -59,8 +69,10 @@ class ParityDiffTests(unittest.TestCase):
             root = Path(tmp)
             ref = solid(root / "ref.png", (100, 100, 100))
             cand = solid(root / "cand.png", (107, 107, 107))
-            report = evaluate(measure(ref, cand), {"mae": 0.035, "changed": 0.20, "luma": 0.02})
-            self.assertEqual(report["metrics"]["changed"], 0.0, "below the per-pixel tolerance")
+            report = evaluate(measure(ref, cand), THRESHOLDS)
+            self.assertEqual(
+                report["metrics"]["changed"], 0.0, "below the per-pixel tolerance"
+            )
             self.assertEqual(report["verdict"], "fail")
             self.assertTrue(any(r.startswith("luma:") for r in report["reasons"]))
 
@@ -69,7 +81,7 @@ class ParityDiffTests(unittest.TestCase):
             root = Path(tmp)
             ref = solid(root / "ref.png", (0, 0, 0), size=(64, 48))
             cand = solid(root / "cand.png", (0, 0, 0), size=(32, 48))
-            report = evaluate(measure(ref, cand), {"mae": 0.035, "changed": 0.20, "luma": 0.02})
+            report = evaluate(measure(ref, cand), THRESHOLDS)
             self.assertEqual(report["verdict"], "fail")
             self.assertIn("dimension_mismatch", report["reasons"])
 
