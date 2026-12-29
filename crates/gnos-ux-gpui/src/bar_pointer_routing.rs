@@ -264,7 +264,9 @@ impl BarPointerRouter {
                 IdleBarEntry::Clock => leaf(
                     BarTarget::Clock,
                     snap(match presentation.clock.as_ref() {
-                        Some(clock) if horizontal => reference_bar::row_clock_length(clock),
+                        Some(clock) if horizontal => {
+                            reference_bar::row_clock_length_for(presentation.face_style, clock)
+                        }
                         _ => *height,
                     }),
                 ),

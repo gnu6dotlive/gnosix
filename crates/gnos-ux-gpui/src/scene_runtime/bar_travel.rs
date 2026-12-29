@@ -17,7 +17,7 @@ pub(super) fn module_forms(
     active_window: Option<&crate::reference_active_window::ActiveWindowPlan>,
 ) -> Vec<ModuleForm> {
     use crate::reference_bar::{
-        reference_module_layout, row_active_window_length, row_clock_length,
+        reference_module_layout, row_active_window_length, row_clock_length_for,
     };
     reference_module_layout(presentation)
         .entries
@@ -34,10 +34,9 @@ pub(super) fn module_forms(
                 }
                 IdleBarEntry::Clock => (
                     *height,
-                    presentation
-                        .clock
-                        .as_ref()
-                        .map_or(*height, row_clock_length),
+                    presentation.clock.as_ref().map_or(*height, |clock| {
+                        row_clock_length_for(presentation.face_style, clock)
+                    }),
                 ),
                 _ => (*height, *height),
             };
