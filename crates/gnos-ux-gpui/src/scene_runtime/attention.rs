@@ -565,6 +565,22 @@ impl SceneHost {
     /// Carry the conductor's changes out; returns whether any surface
     /// changed (or a panel's change waits for the window).
     fn carry_out(&mut self, changes: Vec<Transition<Attendant>>) -> bool {
+        // C-004: every attention change is one SceneEngine transaction (the
+        // surfaces out are Decoration entities attached to the attention
+        // root); the engine's laws validate the whole batch before it lands.
+        let bodies: Vec<_> = changes
+            .iter()
+            .map(|t| (t.key, self.surface_body(t.key).map(|(rect, _)| rect)))
+            .collect();
+        match self.attention_scene.apply(&changes, &bodies) {
+            Ok(count) if count > 0 => println!(
+                "GNOS_UX_ATTENTION_ENGINE state=committed surfaces={} visible={}",
+                count,
+                self.attention_scene.visible_slugs()
+            ),
+            Ok(_) => {}
+            Err(error) => println!("GNOS_UX_ATTENTION_ENGINE state=refused error={error}"),
+        }
         let mut changed = false;
         for t in &changes {
             println!("{}", crate::attention::receipt(t));
