@@ -1,0 +1,53 @@
+# Q9 v2 — preuve de parité visuelle web / natif
+
+**Décision :** opérateur, 2026-12-20 (Q9, `gnu6/desk`). **Registre :**
+`AUDIT-PARITE-AGNOSIX.md`, finding **C-001**.
+
+Le format Q9 v1 fige le bureau, la Bar, le Deck et les fenêtres ; les surfaces
+ouvertes, la disposition des modules et les états transitoires sont hors v1.
+Q9 v2 ajoute ces états et une comparaison chiffrée, pour qu’un finding ne se
+ferme pas sur une appréciation visuelle.
+
+## Métrique et seuils nommés
+
+`tools/parity_diff.py` compare deux PNG de même dimensions (aucun
+redimensionnement : une différence de taille est un échec) et calcule :
+
+| mesure | définition | seuil par défaut |
+|---|---|---|
+| `mae` | erreur absolue moyenne RGB sur 3 canaux, normalisée 0..1 | ≤ **0.035** |
+| `changed` | fraction de pixels dont le pire canal diffère de plus de `8/255` | ≤ **0.20** |
+| `luma` | erreur absolue moyenne de luminance, normalisée 0..1 | ≤ **0.02** |
+
+Les trois seuils sont des contrats Q9 v2 : ils ne se relâchent que par
+décision datée. Le rapport JSON (`gnosix.parity-report.v1`) contient le sha256
+et les dimensions des deux entrées, les mesures, les seuils et le verdict.
+Code de sortie : `0` si conforme, `1` si un seuil est dépassé, `2` si une
+image ne se lit pas.
+
+```bash
+tools/parity_diff.py reference-web.png capture-native.png \
+  --report .ci-cache/parity-q9-v2/bureau/report.json
+# PARITY PASS mae=0.0120 changed=0.0410 luma=0.0080
+```
+
+Tests : `python3 -m unittest tools.test_parity_diff` (identique, dérive
+tonale faible, changement local, dérive globale de luminance, dimensions
+différentes, rapport CLI).
+
+## États Q9 v2 à capturer
+
+Même état, même taille de viewport, même horloge figée, mouvement réduit.
+
+| état | web (`gnu6/desk`) | natif (`gnosix`) | statut |
+|---|---|---|---|
+| `bureau` | fixture `fixtures/scene-states/bureau.json` | `tools/nested-smoke.sh` avec Deck épinglé (`GNOS_NESTED_PINS`) | à apparier |
+| `bar-menu` | menu contextuel ouvert sur l’horloge | `tools/nested-interact.sh` (`02-clock-menu.png`) | à apparier |
+| `bar-edition` | mode édition : anneaux, `+` par zone, « Terminer » | `tools/nested-interact.sh` (`04-edit-mode.png`, `06b-after-done.png`) | à apparier |
+| `utilities` | panneau d’état unique ouvert | `tools/nested-interact.sh` (`07-utilities.png`) | à apparier |
+| `reglages` | Réglages › Apparence | `tools/nested-interact.sh` (`09-settings.png`) | à apparier |
+
+Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
+passant est cité par chemin et sha256 dans le registre d’audit, ou copié sous
+`docs/evidence/` pour les états promus. Tant que la paire n’a pas été capturée
+et passée sous les seuils, **C-001 reste ouvert**.
