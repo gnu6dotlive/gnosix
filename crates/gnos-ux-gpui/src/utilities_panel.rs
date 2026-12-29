@@ -180,6 +180,8 @@ pub struct UtilitiesModel {
     pub muted: Option<bool>,
     /// Q3/Q11: the Wi-Fi networks in range, clickable below the panel.
     pub wifi: Vec<WifiChoice>,
+    /// Q3: the paired Bluetooth devices, clickable to connect/disconnect.
+    pub bluetooth_devices: Vec<BluetoothChoice>,
     /// Q11: the passphrase prompt line (what it asks and the masked dots).
     pub prompt: Option<String>,
     /// Displays are being detected (DDC/CI is slow).
@@ -192,6 +194,13 @@ pub struct WifiChoice {
     pub label: String,
     pub active: bool,
     pub needs_password: bool,
+}
+
+/// One paired Bluetooth device row in Utilities.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BluetoothChoice {
+    pub label: String,
+    pub connected: bool,
 }
 
 /// What the scene turns into a typed power.
@@ -216,6 +225,8 @@ pub enum UtilitiesEffect {
     Mute {
         enable: bool,
     },
+    /// Connect or disconnect the paired Bluetooth device at this index.
+    BluetoothDevice(u8),
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -288,6 +299,16 @@ pub enum UtilitiesRow {
         width: f32,
         height: f32,
     },
+    /// Q3: one paired Bluetooth device row (click toggles its connection).
+    Bluetooth {
+        index: usize,
+        label: String,
+        connected: bool,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
     Caption {
         text: String,
         x: f32,
@@ -355,6 +376,13 @@ impl UtilitiesRow {
                 width,
                 height,
                 ..
+            }
+            | Self::Bluetooth {
+                x,
+                y,
+                width,
+                height,
+                ..
             } => (*x, *y, *width, *height),
         }
     }
@@ -372,6 +400,7 @@ enum Press {
     Volume,
     Mute,
     Wifi(usize, bool),
+    Bluetooth(usize),
 }
 
 fn volume_percent(x: f32, width: f32, lx: f32) -> u8 {
@@ -558,6 +587,11 @@ impl UtilitiesPanel {
             } else {
                 HEADER + GAP / 2.0 + self.model.wifi.len() as f32 * WIFI_ROW
             }
+            + if self.model.bluetooth_devices.is_empty() {
+                0.0
+            } else {
+                HEADER + GAP / 2.0 + self.model.bluetooth_devices.len() as f32 * WIFI_ROW
+            }
             + if self.model.prompt.is_some() {
                 STATUS_ROW
             } else {
@@ -684,6 +718,28 @@ impl UtilitiesPanel {
                     label: choice.label.clone(),
                     active: choice.active,
                     needs_password: choice.needs_password,
+                    x: PAD,
+                    y,
+                    width: inner,
+                    height: WIFI_ROW,
+                });
+                y += WIFI_ROW;
+            }
+        }
+        if !self.model.bluetooth_devices.is_empty() {
+            rows.push(UtilitiesRow::Header {
+                text: t("Bluetooth devices"),
+                x: PAD,
+                y,
+                width: inner,
+                height: HEADER,
+            });
+            y += HEADER + GAP / 2.0;
+            for (index, choice) in self.model.bluetooth_devices.iter().enumerate() {
+                rows.push(UtilitiesRow::Bluetooth {
+                    index,
+                    label: choice.label.clone(),
+                    connected: choice.connected,
                     x: PAD,
                     y,
                     width: inner,
@@ -828,6 +884,9 @@ impl UtilitiesPanel {
                         outcome.changed = true;
                     }
                 }
+                UtilitiesRow::Bluetooth { index, .. } => {
+                    self.press = Some(Press::Bluetooth(index));
+                }
                 _ => {}
             }
         }
@@ -915,6 +974,18 @@ impl UtilitiesPanel {
                     outcome.effects.push(UtilitiesEffect::Mute { enable: !on });
                 }
             }
+            Press::Bluetooth(index) => {
+                let here = self
+                    .local(x, y)
+                    .and_then(|(lx, ly)| self.rows().into_iter().find(|r| r.contains(lx, ly)));
+                if let Some(UtilitiesRow::Bluetooth { index: hit, .. }) = here
+                    && hit == index
+                {
+                    outcome
+                        .effects
+                        .push(UtilitiesEffect::BluetoothDevice(index as u8));
+                }
+            }
             Press::Wifi(index, needs_password) => {
                 let here = self
                     .local(x, y)
@@ -974,6 +1045,7 @@ mod tests {
             status: Vec::new(),
             details: Vec::new(),
             wifi: Vec::new(),
+            bluetooth_devices: Vec::new(),
             prompt: None,
             detecting: false,
         }
@@ -1119,6 +1191,35 @@ mod tests {
                 ..
             }
         )));
+    }
+
+    #[test]
+    fn bluetooth_rows_click_to_connect_or_disconnect() {
+        let mut p = open_panel(RailSide::Left, 1);
+        let mut m = p.model().clone();
+        m.bluetooth_devices = vec![
+            BluetoothChoice {
+                label: "Casque Ardoise".into(),
+                connected: true,
+            },
+            BluetoothChoice {
+                label: "Enceinte salon".into(),
+                connected: false,
+            },
+        ];
+        p.set_model(m);
+        p.tick(Instant::now(), true);
+        for index in [0_usize, 1_usize] {
+            let (x, y) = centre(
+                &p,
+                |r| matches!(r, UtilitiesRow::Bluetooth { index: i, .. } if *i == index),
+            );
+            assert!(p.pointer_down(x, y).consumed);
+            assert_eq!(
+                p.pointer_up(x, y).effects,
+                [UtilitiesEffect::BluetoothDevice(index as u8)]
+            );
+        }
     }
 
     #[test]
