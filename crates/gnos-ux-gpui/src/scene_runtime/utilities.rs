@@ -1604,6 +1604,7 @@ impl SceneHost {
                     S::MaterialDamping => p.material_spring.step_damping(dir),
                     S::MaterialMass => p.material_spring.step_mass(dir),
                     S::ShapeJointFillet => p.shape.step_joint_fillet(dir),
+                    S::Round => p.shape.step_round(dir),
                     S::DeckGap => p.shape.step_deck_gap(dir),
                     S::DeckPad => p.shape.step_deck_pad(dir),
                     S::FrameThickness => p.shape.step_frame_thickness(dir),

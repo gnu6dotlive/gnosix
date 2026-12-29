@@ -20,6 +20,20 @@ pub const ENTRY_GAP: f32 = 2.0;
 pub const INSET: f32 = 12.0;
 /// An entry's corner radius.
 pub const RADIUS: f32 = 10.0;
+
+/// ADR-001 (Advanced › Matière › Arrondi): the corner radius of the shell's
+/// rail entries and module tiles in force (`RADIUS` unless the shell's
+/// surfaces made it a preference).
+pub fn radius() -> f32 {
+    #[cfg(feature = "component-lab")]
+    {
+        crate::surface_prefs::current().shape.round_px as f32
+    }
+    #[cfg(not(feature = "component-lab"))]
+    {
+        RADIUS
+    }
+}
 /// The label's size and line height.
 pub const LABEL_PX: f32 = 13.0;
 pub const LINE_PX: f32 = 18.0;

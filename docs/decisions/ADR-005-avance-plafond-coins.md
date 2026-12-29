@@ -41,7 +41,13 @@ and `topology/material.js` define them.
    hole distance with the Lamé parametrisation
    (`x = cx + r·sign(cos t)·|cos t|^(2/p)`), which is the circle at p = 2.
 3. **The live ratchet constant is 104**; Arrondi is the eleventh native
-   control and brings it to the 105 ceiling.
+   control and brings it to the 105 ceiling. *2026-12-28 — Arrondi
+   (operator decision):* `ShapePrefs.round_px` 6..12, default 10
+   (`panel_rail::RADIUS`, the native corner radius of rail entries and
+   module tiles). `panel_rail::radius()` feeds the rail entries, the Deck's
+   module tiles (`scale × radius`), the Deck sheet rows, the overflow and
+   workspace rows and the Bar keyboard ring; ratchet 104 → **105**, the
+   ceiling is reached and all 11 native Advanced controls are live.
 
 ## Consequences
 

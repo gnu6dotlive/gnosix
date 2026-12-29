@@ -54,12 +54,12 @@ that is not the user's to choose is a default, a design token or a
 resource guard in the code, not a setting. Settings are pages by subject
 with few controls that matter first, and no catch-all page of
 implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
-the inventory's ratchet (20 pages, 104 controls at most in the largest build,
+the inventory's ratchet (20 pages, 105 controls at most in the largest build,
 90 on the default facts); a new control takes another's place, or an ADR
 raises the ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Five
 ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
-page, 20 pages — 10 of its 11 native controls have landed: the material
-spring, Congé, Marge autour des cartes, Retrait des cartes du bord, frame
+page, 20 pages — all 11 native controls have landed: the material spring,
+Congé, Arrondi, Marge autour des cartes, Retrait des cartes du bord, frame
 thickness and rounding, Coins du trou), ADR-002
 (`docs/decisions/ADR-002-region.md`, the Region choice, 90 controls),
 ADR-003 (`docs/decisions/ADR-003-reduced-motion.md`, the Reduced motion
@@ -67,5 +67,5 @@ choice of Appearance, 91 controls with the profile client), ADR-004
 (`docs/decisions/ADR-004-appstack-deck.md`, the AppStack behaviour on the
 Deck page, 94 controls with the shell's surfaces) and ADR-005
 (`docs/decisions/ADR-005-avance-plafond-coins.md`, the Advanced ceiling
-re-baselined to 105 — Arrondi is the eleventh native control; the three
-web-only extrusion-render controls stay web-only).
+re-baselined to 105; the three web-only extrusion-render controls stay
+web-only).

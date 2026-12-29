@@ -121,7 +121,7 @@ impl SceneHost {
                 None => div()
                     .w(px(icon))
                     .h(px(icon))
-                    .rounded(px(10.0 * scale))
+                    .rounded(px(crate::panel_rail::radius() * scale))
                     .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
                     .flex()
                     .items_center()
@@ -265,7 +265,7 @@ impl SceneHost {
                         div()
                             .w(px(tile))
                             .h(px(tile))
-                            .rounded(px(10.0 * scale))
+                            .rounded(px(crate::panel_rail::radius() * scale))
                             .bg(rgba(tile_color))
                             .when(
                                 *module == DeckModuleId::Dictation
