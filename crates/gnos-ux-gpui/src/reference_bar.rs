@@ -996,6 +996,29 @@ pub enum BarFaceStyle {
 /// 16 px, with 4 px gaps (6*4 + 16 + 4*4 = 56).
 pub const AGNOSIX_WORKSPACES_FACE: f32 = 56.0;
 
+/// The Agnosix clock face: hour over minute in Space Grotesk SemiBold 12.5,
+/// no calendar glyph; the optional date line adds 10 px.
+pub const AGNOSIX_CLOCK_HEIGHT: f32 = 40.0;
+pub const AGNOSIX_CLOCK_DATE_HEIGHT: f32 = 50.0;
+
+pub fn agnosix_clock_module_height(clock: &ClockPresentation) -> f32 {
+    if clock.date.is_some() {
+        AGNOSIX_CLOCK_DATE_HEIGHT
+    } else {
+        AGNOSIX_CLOCK_HEIGHT
+    }
+}
+
+/// The horizontal clock length: the Agnosix face is a stacked hh/mm column on
+/// every edge, so its length is its module height; the reference keeps its
+/// one-run length.
+pub fn row_clock_length_for(style: BarFaceStyle, clock: &ClockPresentation) -> f32 {
+    match style {
+        BarFaceStyle::Agnosix => agnosix_clock_module_height(clock),
+        BarFaceStyle::Reference => row_clock_length(clock),
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorkspaceDotState {
     Unused,
@@ -1763,37 +1786,43 @@ pub struct ModuleLayout {
 pub fn reference_module_layout(presentation: &BarPresentation) -> ModuleLayout {
     let mut entries = Vec::new();
     for entry in &presentation.order.entries() {
-        let height = match entry {
-            IdleBarEntry::Logo => presentation
-                .system_logo
-                .as_ref()
-                .map(|_| LOGO_MODULE_HEIGHT),
-            IdleBarEntry::Workspaces => {
-                if presentation.workspaces.is_empty() {
-                    None
-                } else if presentation.face_style == BarFaceStyle::Agnosix {
-                    Some(AGNOSIX_WORKSPACES_FACE)
-                } else {
-                    Some(workspaces_module_height(&presentation.workspaces))
+        let height =
+            match entry {
+                IdleBarEntry::Logo => presentation
+                    .system_logo
+                    .as_ref()
+                    .map(|_| LOGO_MODULE_HEIGHT),
+                IdleBarEntry::Workspaces => {
+                    if presentation.workspaces.is_empty() {
+                        None
+                    } else if presentation.face_style == BarFaceStyle::Agnosix {
+                        Some(AGNOSIX_WORKSPACES_FACE)
+                    } else {
+                        Some(workspaces_module_height(&presentation.workspaces))
+                    }
                 }
-            }
-            IdleBarEntry::Spacer => Some(0.0),
-            IdleBarEntry::ActiveWindow => presentation.active_window.as_ref().map(|_| 0.0),
-            IdleBarEntry::Tray => presentation
-                .tray
-                .as_ref()
-                .map(|slots| tray_module_height(slots.len())),
-            IdleBarEntry::Clock => presentation.clock.as_ref().map(clock_module_height),
-            IdleBarEntry::StatusIcons => presentation.status.as_ref().map(status_module_height),
-            IdleBarEntry::Power => presentation
-                .power_icon
-                .as_ref()
-                .map(|_| POWER_MODULE_HEIGHT),
-            IdleBarEntry::Notifications | IdleBarEntry::Settings | IdleBarEntry::Applications => {
-                Some(POWER_MODULE_HEIGHT)
-            }
-            IdleBarEntry::Overflow => presentation.overflow.then_some(POWER_MODULE_HEIGHT),
-        };
+                IdleBarEntry::Spacer => Some(0.0),
+                IdleBarEntry::ActiveWindow => presentation.active_window.as_ref().map(|_| 0.0),
+                IdleBarEntry::Tray => presentation
+                    .tray
+                    .as_ref()
+                    .map(|slots| tray_module_height(slots.len())),
+                IdleBarEntry::Clock => presentation.clock.as_ref().map(|clock| match presentation
+                    .face_style
+                {
+                    BarFaceStyle::Agnosix => agnosix_clock_module_height(clock),
+                    BarFaceStyle::Reference => clock_module_height(clock),
+                }),
+                IdleBarEntry::StatusIcons => presentation.status.as_ref().map(status_module_height),
+                IdleBarEntry::Power => presentation
+                    .power_icon
+                    .as_ref()
+                    .map(|_| POWER_MODULE_HEIGHT),
+                IdleBarEntry::Notifications
+                | IdleBarEntry::Settings
+                | IdleBarEntry::Applications => Some(POWER_MODULE_HEIGHT),
+                IdleBarEntry::Overflow => presentation.overflow.then_some(POWER_MODULE_HEIGHT),
+            };
         if let Some(height) = height {
             entries.push((*entry, height));
         }
@@ -2358,6 +2387,60 @@ fn agnosix_workspaces_face(workspaces: &[WorkspacePresentation], horizontal: boo
     face
 }
 
+/// The Agnosix clock face: hour over minute (plus the optional date), no
+/// calendar glyph, on the vertical and horizontal Bars alike.
+#[cfg(feature = "component-lab")]
+fn agnosix_clock_face(clock: &ClockPresentation, horizontal: bool) -> Div {
+    let line = |text: String, size: f32, line_px: f32, colour: u32| {
+        div()
+            .font_family(crate::product_fonts::PRODUCT_FONT_SEMIBOLD)
+            .text_size(px(size))
+            .line_height(px(line_px))
+            .text_color(rgba(colour))
+            .child(text)
+    };
+    let minute = match clock.meridiem {
+        Some(meridiem) => format!("{} {}", clock.minute, meridiem.as_str()),
+        None => clock.minute.clone(),
+    };
+    let mut column = div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .child(line(clock.hour.clone(), 12.5, 14.0, COLOR_ON_SURFACE))
+        .child(line(minute, 12.5, 14.0, COLOR_ON_SURFACE));
+    if let Some(date) = &clock.date {
+        column = column.child(
+            div()
+                .mt(px(2.0))
+                .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+                .text_size(px(9.0))
+                .line_height(px(11.0))
+                .text_color(rgba(COLOR_SECONDARY))
+                .child(date.clone()),
+        );
+    }
+    let height = agnosix_clock_module_height(clock);
+    if horizontal {
+        div()
+            .w(px(height))
+            .h(px(BAR_INNER_WIDTH))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(column)
+    } else {
+        div()
+            .w(px(BAR_INNER_WIDTH))
+            .h(px(height))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(column)
+    }
+}
+
 #[cfg(feature = "component-lab")]
 fn capsule(fill: u32) -> Div {
     div()
@@ -2848,7 +2931,10 @@ pub fn idle_bar_column_modules(
     let clock = presentation
         .clock
         .as_ref()
-        .map(|clock| clock_element(clock, capsule_fill));
+        .map(|clock| match presentation.face_style {
+            BarFaceStyle::Agnosix => agnosix_clock_face(clock, false),
+            BarFaceStyle::Reference => clock_element(clock, capsule_fill),
+        });
 
     let status = presentation.status.as_ref().map(|status| {
         capsule(capsule_fill)
@@ -3150,6 +3236,9 @@ pub fn idle_bar_row_modules(
     });
 
     let clock = presentation.clock.as_ref().map(|clock| {
+        if presentation.face_style == BarFaceStyle::Agnosix {
+            return agnosix_clock_face(clock, true);
+        }
         let text = |width: f32, size: f32, text: String| {
             div()
                 .w(px(width))
@@ -5385,5 +5474,43 @@ mod tests {
             BarPresentation::from_product_semantics(&semantic).face_style,
             BarFaceStyle::Agnosix
         );
+    }
+    #[test]
+    fn the_agnosix_clock_face_has_its_own_compact_module_height() {
+        let mut presentation = BarPresentation::captured_oracle_2026_10_07();
+        presentation.face_style = BarFaceStyle::Agnosix;
+        let clock = presentation.clock.as_ref().unwrap().clone();
+        assert_eq!(agnosix_clock_module_height(&clock), AGNOSIX_CLOCK_HEIGHT);
+        assert_eq!(AGNOSIX_CLOCK_HEIGHT, 40.0);
+        // Both orientations use the stacked face length.
+        assert_eq!(
+            row_clock_length_for(BarFaceStyle::Agnosix, &clock),
+            AGNOSIX_CLOCK_HEIGHT
+        );
+        // The reference keeps its one-run length and calendar recipe.
+        assert!(row_clock_length_for(BarFaceStyle::Reference, &clock) > 48.0);
+        let layout = reference_module_layout(&presentation);
+        let agnosix_height = layout
+            .entries
+            .iter()
+            .find(|(entry, _)| *entry == IdleBarEntry::Clock)
+            .map(|(_, height)| *height);
+        assert_eq!(agnosix_height, Some(AGNOSIX_CLOCK_HEIGHT));
+        // The date line grows the module by 10 px, not more.
+        let mut dated = clock.clone();
+        dated.date = Some("7 Oct".into());
+        assert_eq!(
+            agnosix_clock_module_height(&dated),
+            AGNOSIX_CLOCK_DATE_HEIGHT
+        );
+        assert_eq!(AGNOSIX_CLOCK_DATE_HEIGHT, 50.0);
+        let reference = reference_module_layout(&BarPresentation::captured_oracle_2026_10_07());
+        let reference_height = reference
+            .entries
+            .iter()
+            .find(|(entry, _)| *entry == IdleBarEntry::Clock)
+            .map(|(_, height)| *height)
+            .unwrap();
+        assert_eq!(reference_height, 105.0);
     }
 }
