@@ -10,7 +10,7 @@
 use crate::bar_status_popout_view::info_row_element;
 use crate::bar_status_popouts::{InfoRow, InfoRowKind};
 use crate::notification_toasts::ButtonKind;
-use crate::notification_view::{chevron_or_cross, line, with_alpha};
+use crate::notification_view::{chevron_or_cross, line, mono_line, with_alpha};
 use crate::reference_bar::{
     COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY,
 };
@@ -68,7 +68,7 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
             .items_center()
             .gap(px(12.0))
             .child(line(&label, COLOR_ON_SURFACE, 13.0, 18.0).flex_1())
-            .child(line(&value, COLOR_ON_SURFACE_VARIANT, 13.0, 18.0).flex_none()),
+            .child(mono_line(&value, COLOR_ON_SURFACE_VARIANT, 13.0, 18.0).flex_none()),
         SettingsLine::Choice { label, value, .. } => {
             let (button, _) = paint.buttons[0];
             placed(rect, origin)
@@ -90,7 +90,7 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(line(&value, COLOR_PRIMARY, 13.0, 18.0)),
+                        .child(mono_line(&value, COLOR_PRIMARY, 13.0, 18.0)),
                 )
         }
         SettingsLine::Stepper { label, value, .. } => {
@@ -117,7 +117,7 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
                         .items_center()
                         .gap(px(12.0))
                         .child(line(&label, COLOR_ON_SURFACE, 13.0, 18.0).flex_1())
-                        .child(line(&value, COLOR_PRIMARY, 13.0, 18.0).flex_none()),
+                        .child(mono_line(&value, COLOR_PRIMARY, 13.0, 18.0).flex_none()),
                 )
                 .child(step(down, "−"))
                 .child(step(up, "+"))

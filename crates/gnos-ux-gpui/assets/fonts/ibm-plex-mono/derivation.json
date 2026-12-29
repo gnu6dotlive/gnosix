@@ -1,0 +1,44 @@
+{
+  "source": "gnosix.ds assets/fonts/IBMPlexMono-native-{400,500,600}.ttf",
+  "license": "IBMPlexMono-OFL.txt (SIL OFL 1.1)",
+  "tool": "fontTools name-table rewrite (static faces, no axis instancing)",
+  "internal_name_rewrite": {
+    "family": "Gnosix Product Mono <Style>",
+    "dropped_name_ids": [
+      16,
+      17,
+      21,
+      22,
+      25
+    ]
+  },
+  "instances": [
+    {
+      "weight": 400,
+      "style": "Regular",
+      "family": "Gnosix Product Mono Regular",
+      "file": "GnosixProductMono-Regular.ttf",
+      "sha256": "fbd2e5e86f756dd99553b6844743d5c24e43629db3d0d9aed9f7317290c06f50",
+      "source_sha256": "5c6be3be05cc075aa0c353d818a8eb22a1f06b7f3d25a537b22c4c7751d7ae0e",
+      "size": 41252
+    },
+    {
+      "weight": 500,
+      "style": "Medium",
+      "family": "Gnosix Product Mono Medium",
+      "file": "GnosixProductMono-Medium.ttf",
+      "sha256": "87a640b6ecd2f5cd1db375f814c1170b6cd2bb02d149f5b1e9fff87667d9d571",
+      "source_sha256": "2c8c2e6c958ca6a3ad2c4f4eea1a9eafde9d6ef6bc6219103878a86fdbd45586",
+      "size": 41668
+    },
+    {
+      "weight": 600,
+      "style": "SemiBold",
+      "family": "Gnosix Product Mono SemiBold",
+      "file": "GnosixProductMono-SemiBold.ttf",
+      "sha256": "3832efc205bbf36ce770a44d2ec036580e995f257ccae58819bf620162ae17db",
+      "source_sha256": "aa6a6a54da1c0d5104b31b45550fd27eb493e4a0d44c85195555bae332eff2e0",
+      "size": 44592
+    }
+  ]
+}

@@ -13,6 +13,9 @@ pub const PRODUCT_FONT_REGULAR: &str = "Gnosix Product Sans Regular";
 pub const PRODUCT_FONT_MEDIUM: &str = "Gnosix Product Sans Medium";
 pub const PRODUCT_FONT_SEMIBOLD: &str = "Gnosix Product Sans SemiBold";
 pub const PRODUCT_FONT_BOLD: &str = "Gnosix Product Sans Bold";
+pub const PRODUCT_MONO_REGULAR: &str = "Gnosix Product Mono Regular";
+pub const PRODUCT_MONO_MEDIUM: &str = "Gnosix Product Mono Medium";
+pub const PRODUCT_MONO_SEMIBOLD: &str = "Gnosix Product Mono SemiBold";
 
 const REGULAR_BYTES: &[u8] =
     include_bytes!("../assets/fonts/space-grotesk/GnosixProductSans-Regular.ttf");
@@ -22,6 +25,12 @@ const SEMIBOLD_BYTES: &[u8] =
     include_bytes!("../assets/fonts/space-grotesk/GnosixProductSans-SemiBold.ttf");
 const BOLD_BYTES: &[u8] =
     include_bytes!("../assets/fonts/space-grotesk/GnosixProductSans-Bold.ttf");
+const MONO_REGULAR_BYTES: &[u8] =
+    include_bytes!("../assets/fonts/ibm-plex-mono/GnosixProductMono-Regular.ttf");
+const MONO_MEDIUM_BYTES: &[u8] =
+    include_bytes!("../assets/fonts/ibm-plex-mono/GnosixProductMono-Medium.ttf");
+const MONO_SEMIBOLD_BYTES: &[u8] =
+    include_bytes!("../assets/fonts/ibm-plex-mono/GnosixProductMono-SemiBold.ttf");
 
 /// Register the four static product faces with this process's text system.
 /// Idempotent: already registered families are left as is. Returns whether
@@ -33,6 +42,9 @@ pub fn register_product_fonts(text_system: &TextSystem) -> bool {
             Cow::Borrowed(MEDIUM_BYTES),
             Cow::Borrowed(SEMIBOLD_BYTES),
             Cow::Borrowed(BOLD_BYTES),
+            Cow::Borrowed(MONO_REGULAR_BYTES),
+            Cow::Borrowed(MONO_MEDIUM_BYTES),
+            Cow::Borrowed(MONO_SEMIBOLD_BYTES),
         ]);
     }
     product_font_registered(text_system)
@@ -45,6 +57,9 @@ pub fn product_font_registered(text_system: &TextSystem) -> bool {
         PRODUCT_FONT_MEDIUM,
         PRODUCT_FONT_SEMIBOLD,
         PRODUCT_FONT_BOLD,
+        PRODUCT_MONO_REGULAR,
+        PRODUCT_MONO_MEDIUM,
+        PRODUCT_MONO_SEMIBOLD,
     ]
     .iter()
     .all(|family| names.iter().any(|name| name == family))
@@ -57,6 +72,26 @@ pub fn product_font_family(weight: FontWeight) -> &'static str {
         FontWeight::SEMIBOLD => PRODUCT_FONT_SEMIBOLD,
         FontWeight::MEDIUM => PRODUCT_FONT_MEDIUM,
         _ => PRODUCT_FONT_REGULAR,
+    }
+}
+
+/// The product mono face for a weight (IBM Plex Mono derived).
+pub fn product_mono_family(weight: FontWeight) -> &'static str {
+    match weight {
+        FontWeight::BOLD => PRODUCT_MONO_SEMIBOLD,
+        FontWeight::SEMIBOLD => PRODUCT_MONO_SEMIBOLD,
+        FontWeight::MEDIUM => PRODUCT_MONO_MEDIUM,
+        _ => PRODUCT_MONO_REGULAR,
+    }
+}
+
+/// The product mono font at a weight.
+pub fn product_mono(weight: FontWeight) -> Font {
+    Font {
+        family: product_mono_family(weight).into(),
+        weight,
+        style: FontStyle::Normal,
+        ..Default::default()
     }
 }
 
