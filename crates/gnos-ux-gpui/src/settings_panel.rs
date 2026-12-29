@@ -274,7 +274,7 @@ impl Geometry {
     }
 }
 
-const CATEGORIES: f32 = 5.0;
+const CATEGORIES: f32 = 6.0;
 
 fn nav_height_with(item: f32, category: f32) -> f32 {
     CATEGORIES * category + PAGES.len() as f32 * item
@@ -1239,7 +1239,7 @@ mod tests {
             frame.nav.iter().filter(|n| n.page.is_some()).count(),
             PAGES.len()
         );
-        assert_eq!(frame.nav.iter().filter(|n| n.category.is_some()).count(), 5);
+        assert_eq!(frame.nav.iter().filter(|n| n.category.is_some()).count(), 6);
         assert!(frame.panel.y + frame.panel.height <= 790.0 - 12.0);
     }
 
@@ -1313,7 +1313,8 @@ mod tests {
         );
         assert!(host.key(SettingsKey::Down).changed);
         assert!(host.key(SettingsKey::Tab).changed);
-        assert_eq!(host.page(), PageId::Display);
+        // Q13: the catalogue's third page is Network (Connectivity) after Wallpaper.
+        assert_eq!(host.page(), PageId::Network);
         host.key(SettingsKey::BackTab);
         assert_eq!(host.page(), PageId::WallpaperAndStyle);
         assert!(host.key(SettingsKey::Escape).closed);
