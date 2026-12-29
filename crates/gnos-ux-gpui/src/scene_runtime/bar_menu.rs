@@ -160,6 +160,8 @@ pub(super) struct BarMenu {
     pub keyboard: bool,
     /// The Bar point (clamped to the viewport) the envelope extrudes from.
     pub anchor: (f32, f32),
+    /// Row held down by a primary press, until the release chooses or cancels.
+    pub pressed: Option<usize>,
 }
 
 /// The Bar module behind a rail entry, if any.
@@ -317,6 +319,7 @@ impl BarMenu {
             selected: 0,
             keyboard: false,
             anchor: (at.0.clamp(0.0, viewport.0), at.1.clamp(0.0, viewport.1)),
+            pressed: None,
         }
     }
 
@@ -352,6 +355,7 @@ impl BarMenu {
             selected: 0,
             keyboard: false,
             anchor: (at.0.clamp(0.0, viewport.0), at.1.clamp(0.0, viewport.1)),
+            pressed: None,
         })
     }
 
@@ -370,6 +374,7 @@ impl BarMenu {
     }
 
     /// The action under a scene point, if any.
+    #[cfg(test)]
     pub(super) fn hit(&self, x: f32, y: f32) -> Option<BarMenuAction> {
         self.row_at(x, y).map(|index| self.items[index].action)
     }
@@ -396,7 +401,29 @@ impl BarMenu {
         let next = (self.selected as isize + dir).rem_euclid(n);
         self.selected = next as usize;
         self.keyboard = true;
+        self.pressed = None;
         self.selected
+    }
+
+    /// The row a primary press holds down: it paints pressed until release.
+    /// Returns the pressed index when the press is on a row.
+    pub(super) fn press(&mut self, x: f32, y: f32) -> Option<usize> {
+        let index = self.row_at(x, y)?;
+        self.pressed = Some(index);
+        self.hovered = Some(index);
+        self.keyboard = false;
+        Some(index)
+    }
+
+    /// The release chooses the pressed row if it lands on it, cancels it
+    /// otherwise. Returns the action to carry out, or `None`.
+    pub(super) fn release(&mut self, x: f32, y: f32) -> Option<BarMenuAction> {
+        let pressed = self.pressed.take()?;
+        if self.row_at(x, y) == Some(pressed) {
+            self.items.get(pressed).map(|item| item.action)
+        } else {
+            None
+        }
     }
 
     /// The highlighted row, whichever input mode drives it.
@@ -472,6 +499,7 @@ impl BarMenu {
             )
             .children(self.items.iter().enumerate().map(|(index, item)| {
                 let hot = highlighted == Some(index);
+                let pressed = self.pressed == Some(index);
                 let state = if hot {
                     ProductControlState::Selected
                 } else {
@@ -481,7 +509,8 @@ impl BarMenu {
                     .id(("gnosix-bar-menu-row", index))
                     .h(px(ROW))
                     .rounded(px(ProductRadius::control()))
-                    .when(hot, |d| d.bg(ProductPalette::control_hover()))
+                    .when(pressed, |d| d.bg(ProductPalette::control_pressed()))
+                    .when(hot && !pressed, |d| d.bg(ProductPalette::control_hover()))
                     .flex()
                     .items_center()
                     .px(px(8.0))
@@ -568,12 +597,12 @@ impl SceneHost {
     /// on a press outside; either way the press does not reach what is
     /// beneath.
     pub(super) fn bar_menu_pointer(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
-        let Some(menu) = self.bar_menu.as_ref() else {
+        let Some(menu) = self.bar_menu.as_mut() else {
             return false;
         };
-        let action = menu.hit(x, y);
-        if let Some(action) = action {
-            self.bar_menu_apply(action, cx);
+        if menu.press(x, y).is_some() {
+            // A row now paints pressed; the release chooses it or cancels.
+            cx.notify();
         } else {
             self.bar_menu = None;
             self.bar_overlay_reveal.retarget(false, false);
@@ -582,6 +611,25 @@ impl SceneHost {
         }
         // The release of this press acts on nothing beneath the menu either.
         self.swallow_click = true;
+        true
+    }
+
+    /// The primary release on an open menu: a pressed row runs its action
+    /// when the pointer is still on it, and is cancelled otherwise. Returns
+    /// whether this release belonged to the menu (it is swallowed).
+    pub(super) fn bar_menu_release(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
+        let Some(menu) = self.bar_menu.as_mut() else {
+            return false;
+        };
+        if menu.pressed.is_none() {
+            return false;
+        }
+        let action = menu.release(x, y);
+        self.swallow_click = false;
+        cx.notify();
+        if let Some(action) = action {
+            self.bar_menu_apply(action, cx);
+        }
         true
     }
 
@@ -1039,5 +1087,33 @@ mod tests {
         assert!(src.contains("ProductControlState::Selected"));
         assert!(src.contains("control_accessibility("));
         assert!(src.contains("ProductRadius::control()"));
+    }
+    #[test]
+    fn a_pressed_row_runs_only_when_released_on_it() {
+        let mut menu = BarMenu::open(
+            Some(E::Clock),
+            (30.0, 700.0),
+            (916.0, 1042.0),
+            Some(&order()),
+            false,
+            false,
+        );
+        let top = menu.rect.y + PAD + HEADER;
+        let row = |index: usize| (menu.rect.x + 10.0, top + ROW * index as f32 + 4.0);
+        let (x1, y1) = row(1);
+        assert_eq!(menu.press(x1, y1), Some(1));
+        assert_eq!(menu.pressed, Some(1));
+        // Releasing elsewhere cancels without closing.
+        assert_eq!(menu.release(menu.rect.x - 5.0, y1), None);
+        assert_eq!(menu.pressed, None);
+        assert!(menu.items.len() > 1);
+        // Releasing on the same row returns its action.
+        assert_eq!(menu.press(x1, y1), Some(1));
+        assert_eq!(menu.release(x1, y1), Some(menu.items[1].action));
+        assert_eq!(menu.pressed, None);
+        // The keyboard path does not leave a pressed row behind.
+        menu.press(x1, y1);
+        menu.move_selection(1);
+        assert_eq!(menu.release(x1, y1), None);
     }
 }
