@@ -1,0 +1,181 @@
+# Porting the Agnosix mockup to the native gnosix — the surface matrix
+
+**Decision (operator, 2026-12-20; Q10, Q15 in `gnu6/desk` `docs/MAQUETTE.md`).**
+Agnosix is the design of the next gnosix. The native shell aligns on the
+mockup, surface by surface, on `main`: one merge request per surface, replacing
+the old surface behind its proof. This file is the matrix Q10 asks for and
+`gnosix` owns it; the design itself stays in `gnu6/desk` (`docs/MAQUETTE.md`).
+
+- **Observed at:** `gnosix` `ee05b409` (2026-12-28, `in-gnu6-core` merged),
+  `desk` `b8da933`, `in.gnu6` `af48fea` (`ENGINE-CONFORMANCE-v1`).
+- **Classes** are the vocabulary of [`docs/status/STATUS.md`](../status/STATUS.md)
+  (PROVEN, QUALIFIED, SOURCE-QUALIFIED, EXPERIMENTAL, OPEN) and are not new
+  claims. `—` means no native surface exists yet (or it is not a STATUS claim).
+- **Q9 states:** `B` = `bureau.json`, `F` = `deux-fenetres.json`, `S` =
+  `deux-sorties.json` (`gnu6/desk` `fixtures/scene-states/`). `—` = not covered
+  by the frozen-state format v1 (`docs/scene-states.md`: v1 covers the desktop,
+  the Bar, the Deck and the windows; open surfaces, module layout, toasts,
+  notifications, OSD and app content are deferred to a later version).
+
+## 1. Engine — P0 (done)
+
+| surface | web (Agnosix) | native (gnosix) | engine law | product law | Q9 | class |
+|---|---|---|---|---|---|---|
+| Scene algebra and dynamics | `@gnu6/in` (in.gnu6, pinned); `src/tx/tx.js`, `src/algebra` in the bundle | `crates/in-gnu6-core` (P0, `f97cb491`) | the nine scene laws (`inspect_scene_laws`), `SceneEngine` transactions, analytic spring, hierarchy, lifecycle | `in.gnu6` is the reference; the crate reproduces `ENGINE-CONFORMANCE-v1` (32 TS tests, 7 Rust tests) | n/a | SOURCE-QUALIFIED (tests and clippy in `cargo xtask ci`; not yet wired into `gnos-ux-gpui`) |
+| Product contracts | `src/lab/presets.js`, `src/product/*` | `in-gnu-os-settings-core`, `in-gnu-os-desktop-profiles`, `in-gnu-os-settings-read-model`, `gnosix-hyprland` | — (settings/profile contracts, not scene laws) | typed, effect-free contracts; profile store writes through its authority | n/a | PROVEN (profile store), SOURCE-QUALIFIED (settings core, default profile) |
+
+**Wiring gap (observed).** No crate under `crates/gnos-ux-gpui` depends on
+`in-gnu6-core` yet; `gnos-ux-gpui` has its own layer and Hyprland projection.
+The "engine law" column below is therefore the law the surface must obey when
+it is ported (or when its existing code is re-based on `in-gnu6-core`), not a
+claim that the native surface calls the crate today.
+
+## 2. Bar and modules
+
+| surface | web (Agnosix) | native (gnosix) | engine law | product law | Q9 | class | portage |
+|---|---|---|---|---|---|---|---|
+| Bar frame: edge, thickness, reveal, travel | `src/render/view.js` (`sideFrame`, topology), `src/topology/rail.js`, `src/render/main.js` | `crates/gnos-ux-gpui/src/product_bar.rs`, `product_bar_settings.rs`, `rail_topology.rs`, `scene_runtime/bar_travel.rs`, `scene_runtime/rail.rs` | Ω (order, poses) + `SceneEngine` transaction for geometry; `spring_step` for travel/reveal | one persistent Bar on any edge of any output; it travels along the frame, modules ride and turn with it; edge, density, thickness, visibility settings | B, S | QUALIFIED | = (the mockup gained the bottom edge in M5) |
+| Bar zones: start / centre / end, justified | `src/catalog/modules.js` (`ZONES`), `src/render/bar.js`, `src/render/view.js` (`barRow`, `barGap`) | `product_bar.rs`, `scene_runtime/bar_drag.rs`, `modules.rs` | `SceneEngine` order/injectivity; module order is data, not scene order | three zones, free length shared by spacers; the Bar's modules reorder by drag | B | QUALIFIED | = |
+| Overflow panel « … » (BAR-02A) | `src/render/view.js` (`barOverflow`), `index.html` | `overflow_panel.rs`, `overflow_view.rs` | — (layout measure, no scene mutation) | modules that do not fit leave the row for a « … » panel; choosing one opens it; they return when room returns | — | QUALIFIED (Bar) | = (both now) |
+| Module edit mode: catalogue, context menu, layout lock | `src/render/bar.js` (edit mode), `src/render/main.js` (`editBar`, `openBarMenu`), `src/render/settings.js` (Bar › Modules) | absent (drag reorder only) | `SceneEngine` for the module layout transaction | explicit edit mode, catalogue of native modules, menu, locked layout | — | — | web → natif |
+| Modules: workspaces, active window, clock, quick settings, session | `src/render/view.js`, `src/render/bar.js`, `src/scene/panels.js`, `src/catalog/modules.js` | `product_workspace_presentation.rs`, `product_bar.rs`, `product_clock.rs`, `product_status_glyph.rs`, `product_status_session.rs`, `session_panel.rs`, `modules.rs` | Ω + `SceneEngine`; `spring_step` for the reactive states | the modules manifest: workspaces, active window, clock, quick settings, session (`gnos-modules/manifests`) | B, S | QUALIFIED | = |
+| Tray | `src/render/view.js` (tray, simulated menus) | `product_tray.rs`, `product_tray_*.rs` (real dbusmenu) | — | tray icon per running app that asks for it; the native real menus stay | B | QUALIFIED (Bar) | = (mockup menus are simulated) |
+| Notification bell, Settings, Applications as Bar modules | `src/catalog/modules.js` (`native: null`), `src/render/bar.js` | absent (catalogue says `native: null`) | — | the three tokens enter the Bar as modules | — | — | web → natif |
+| State popouts: network / Bluetooth / battery / audio | Q3: one quick-settings panel opened on the pressed state (`src/scene/panels.js`, `src/render/view.js`) | `bar_status_popouts.rs`, `bar_status_popout_view.rs`, `bar_popout_host.rs`, `bar_popout_view.rs`, `bar_audio_popout.rs`, `bar_osd.rs` | `spring_step` for the popout | a single quick-settings panel opened unfolded on the pressed state; replaces the per-status popouts | — | QUALIFIED (existing native surface) | web → natif (replace) |
+| Keyboard on the Bar | `src/render/main.js` (shell focus, ring), accessibility names | `scene_runtime/bar_keys.rs` (partial); STATUS: designed, not built | — | focus, arrows, Enter on the Bar | — | OPEN | web → natif |
+
+## 3. Deck, AppStack, cards
+
+| surface | web (Agnosix) | native (gnosix) | engine law | product law | Q9 | class | portage |
+|---|---|---|---|---|---|---|---|
+| Deck, magnification wave, drag | `src/render/view.js`, `src/render/deck-layout.js`, `src/scene/drawer.js` | `deck.rs`, `deck/wave.rs`, `deck/wave/*`, `deck/drag.rs`, `deck/modules.rs` | analytic spring (`spring_step`) on deck wave and cards | dock of app cards with magnification; wave and drag | B, F, S | QUALIFIED | = |
+| AppStack: recent, A–Z, categories, search | `src/appstack/search.js`, `src/render/view.js` | `product_appstack.rs`, `product_appstack_view.rs`, `product_appstack_search_input.rs`, `product_application_search.rs` | — | the AppStack searches the application catalogue (recent, A–Z, categories, search modes) and launches | — | QUALIFIED | = |
+| Jokers (macros) in the AppStack | `src/catalog/catalog.js`, `src/appstack/search.js` | absent | — | a joker is a macro card that acts on the catalogue entry | — | — | web → natif |
+| Card action sheet | `src/render/main.js` (`openSheet`, sheet) | `deck/sheet.rs` | — | a card's action sheet (open, new window, pin, stash, arm, …) | — | QUALIFIED | = |
+| Stash (drawer, stacks), card forms (tile, playing, tarot), fan, module tokens, name tab | `src/render/view.js`, `src/render/settings.js` (Deck forms), `src/scene/drawer.js`, `src/catalog/modules.js` | absent (the cache is a Hyprland stash only) | `SceneEngine` for the stash transaction; `diff_scene_lifecycle` for put-away/persist | piles in a drawer, four card forms, fan, module tokens and the name tab | — | — | web → natif |
+
+## 4. Windows and workspaces
+
+| surface | web (Agnosix) | native (gnosix) | engine law | product law | Q9 | class | portage |
+|---|---|---|---|---|---|---|---|
+| Window manager: dwindle / master, tabs, floating, special | `src/wm/wm.js`, `src/render/main.js`, `src/render/settings.js` (Fenêtres) | `crates/gnosix-hyprland`; the rules are projected into Hyprland (Q1) | `SceneEngine` for the target graph; Ω on the scene layout | Hyprland is the compositor authority; the native projects intent into its rules | B, F | — (Hyprland; not a STATUS row) | web → natif (Hyprland) |
+| Window ↔ card flights, retile motion | `src/render/view.js` (flights), `src/motion/motion.js` | absent (motion preference only: `motion_preference.rs`) | `spring_step` (analytic); `SceneEngine` targets | flights drawn by gnosix over Hyprland | F | — | web → natif |
+| `hyprland.conf` generator (Contrôles) | `src/wm/hyprconf.js`, `src/controls/controls.js`, `src/render/settings.js` (Contrôles, lab) | `gnosix-hyprland` (apply/rollback); no Settings page for the table | — | one table of shortcuts drives the GUI actions and the signed block | — | — | web → natif |
+| Typed workspace activation | `src/topology`, `src/render/main.js` | `gnosix-hyprland` activation | — | exact workspace activation through the authenticated scene caller | B, F, S | PROVEN | = |
+
+## 5. Extruded Bar panels and OSD
+
+| surface | web (Agnosix) | native (gnosix) | engine law | product law | Q9 | class | portage |
+|---|---|---|---|---|---|---|---|
+| Envelope (common or per module) | `src/render/view.js` (envelope), `src/render/settings.js` (Bar › Panneaux) | `crates/gnos-ux-surface/src/envelope.rs`, `product_shared_envelope.rs` | `spring_step`; Ω | the extruded envelope of the Bar, common or per module | — | QUALIFIED | = |
+| Session panel | `src/scene/panels.js` (`SESSION`), `src/render/view.js` | `session_panel.rs`, `session_view.rs` | `spring_step` | lock, suspend, log out, reboot, power off through logind; heavy actions held; blockers shown | — | QUALIFIED | = (mockup now has blockers and holding, M2) |
+| Quick settings | `src/scene/panels.js` (`QUICK`), `src/render/view.js` | `product_audio*.rs`, `product_network*.rs`, `product_preferences.rs`, `product_indicator.rs` | — | quick toggles (do not disturb, keep awake, microphone, Wi-Fi, Bluetooth), brightness (backlight, DDC/CI), volume | — | QUALIFIED | web → natif (Q3: panel unfolds on the pressed state; DDC/CI, keep-awake, mic) |
+| Dashboard: calendar, media | `src/scene/panels.js`, `src/render/view.js` | `dashboard_panel.rs`, `dashboard_view.rs`, `product_mpris*.rs`, `product_now_playing.rs` | — | calendar and media controls from the Bar's clock | — | QUALIFIED | = |
+| Dashboard: resources (CPU, memory, disk) | `src/scene/panels.js` (simulated in the lab, never in the product — M2) | `dashboard_panel.rs` (reads the system) | — | the lab draws simulated resources, never as real; the product omits them | — | QUALIFIED | natif → web (design now in the mockup for the lab) |
+| Notification centre | `src/notify/notify.js`, `src/scene/panels.js`, `src/render/view.js` | `notification_centre.rs`, `notification_centre_view.rs`, `product_notification_session.rs` | `diff_scene_lifecycle` (born/terminated notices) | Gnosix is `org.freedesktop.Notifications`, per-application rules, do not disturb | — | PROVEN | = |
+| Workspaces manager with live thumbnails | `src/scene/panels.js`, `src/render/view.js` | `product_thumbnails.rs`, `product_workspace_presentation.rs` | — | workspace manager extruded from the Bar; live thumbnails in memory only, never while locked, app deny-list | — | QUALIFIED | = |
+| OSD volume | `src/render/view.js` (osd), `src/scene/panels.js` | `bar_osd.rs`, `bar_osd_view.rs`, `product_audio_osd.rs` | `spring_step` | on-screen volume level | B | QUALIFIED | = |
+| OSD brightness | `src/render/view.js` (osd) | `bar_osd.rs` | `spring_step` | on-screen brightness level | — | QUALIFIED | = (added to the mockup since) |
+| Notification toasts | `src/notify/notify.js`, `src/render/view.js` | `notification_toasts.rs`, `notification_view.rs` | `spring_step`; `diff_scene_lifecycle` | toasts with actions, critical urgency, per-app rules | — | PROVEN | = |
+| Dictation bubble | `src/render/dictation.js` | `crates/gnos-ux-gpui/src/dictation_bubble.rs` (DICTATION-UX-02: companion / anchored, placement, stagger) | `spring_step` | the dictation bubble (forms, distance, publisher) | — | — (not a STATUS row; crate tests) | = (the mockup cited the file as absent; it exists — fixed in desk `docs/MAQUETTE.md`) |
+
+## 6. Lock screen
+
+| surface | web (Agnosix) | native (gnosix) | engine law | product law | Q9 | class | portage |
+|---|---|---|---|---|---|---|---|
+| Lock surface per output (time, date) | `src/render/view.js` (lock) | `crates/gnos-lock`, `gnos-ux-gpui` lock | one surface per output, Ω | a lock surface on each output with time and date | — | QUALIFIED | = |
+| Styles: veil / panel / filter | `src/render/settings.js` (Verrouillage), `src/render/view.js` | `crates/gnos-lock` (no style variants observed) | — | the lock's three paints | — | — | web → natif |
+| Password entry, errors, attempt policy | `src/render/main.js` (simulated: password, 15 s cooldown after three failures) | `gnos-lock` PAM | — | real authentication is native; the mockup simulates it and never authenticates | — | QUALIFIED | = (simulated in the web) |
+| Idle lock | `src/render/main.js` (`idleLock`), `src/render/settings.js` | `gnosix-hyprland` idle lock + settings | — | idle lock with its settings | — | QUALIFIED | = |
+
+## 7. Desktop
+
+| surface | web (Agnosix) | native (gnosix) | engine law | product law | Q9 | class | portage |
+|---|---|---|---|---|---|---|---|
+| Wallpaper per output, choice | `src/render/main.js` (M1), `src/render/settings.js` (Fond et style) | `desktop_layer.rs`, `settings_pages.rs` (WallpaperAndStyle) | Ω; `SceneEngine` | a wallpaper chosen per output, drawn by gnosix | B, S | QUALIFIED | = (the mockup gained it in M1) |
+| Desktop clock, audio visualiser | `src/render/desk-layer.js`, `src/render/settings.js` | `desktop_modules.rs` | `spring_step` for the visualiser; clock is paint | the wallpaper and desktop modules (clock, audio visualiser) on each output | B | QUALIFIED | = (the mockup's visualiser is a paint with no audio source) |
+| Desktop dictation element | `src/render/desk-layer.js` / dictation module places (M2) | absent | `spring_step` | dictation is a module: Deck / Bar / desktop, Deck by default | — | — | web → natif |
+
+## 8. Settings pages
+
+One page list for both is the target. Observed: Agnosix has 20 shell pages
+plus 4 lab pages (`src/render/settings.js`: `SET_CATS`, `LAB_PAGES`); the native
+`settings_pages.rs` has 19 `PageId`s (no **Avancé**, no **Fenêtres**,
+**Mouvements**, **Contrôles**) and five categories (no **Appareils** category
+yet — Q13). The **Settings** claim in STATUS.md is QUALIFIED.
+
+| page | web (Agnosix) | native (gnosix) | law / product | Q9 | class | portage |
+|---|---|---|---|---|---|---|
+| Apparence (Q4: scheme, text scale, reduced motion, then material) | `src/render/settings.js` (M6) | `settings_pages.rs` `Appearance` | product: the fused Appearance page | — | QUALIFIED (Settings) | web → natif |
+| Fond et style | `src/render/settings.js` (M1) | `WallpaperAndStyle` | product: wallpaper and style page | B | QUALIFIED | = |
+| Affichage (+ keep/revert, brightness) | `src/render/settings.js` (M6), `src/topology/displays.js` | `settings_pages.rs` `Display`, `gnos-utilities` (`displays.rs`) | `logic of the native display keep/revert` (12 s) | — | QUALIFIED | = |
+| Réseau (list) | `src/render/settings.js` (M6) | `Network` | product: the networks in range | — | QUALIFIED | = |
+| Bluetooth (paired devices) | M6 | `Bluetooth` | product: paired devices and battery | — | QUALIFIED | = |
+| Audio (outputs, mic) | M6 | `Audio` | product: outputs and microphone | — | QUALIFIED | = |
+| Alimentation | M6 | `Power` | product: battery, keep awake, idle sleep | — | QUALIFIED | = |
+| Mises à jour | M6 (construction, simulated check) | `Updates` | product: "under construction" on both sides | — | QUALIFIED | = |
+| Langue et région | M6 (`lang`, `region`, `keyboard`) | `LanguageAndRegion` | product: shell language (PROVEN); region formats and XKB layout are the mockup's addition | — | PROVEN (Languages) | web → natif (region, keyboard) |
+| Verrou | M6 (partial) | `Lock` | product: lock settings | — | QUALIFIED | = (mockup now has styles, errors, idle) |
+| Applications | M6 (default applications per role, Q4) | `Apps` | product: default applications and targets | — | SOURCE-QUALIFIED | web → natif |
+| Notifications | `src/render/settings.js` | `Notifications` | product: per-application rules, do not disturb | — | PROVEN | = |
+| Bar, Deck, Surfaces, Comportement | M6 | `Bar`, `Deck`, `Surfaces`, `Behaviour` | product: the pages' settings | — | QUALIFIED | = (the mockup's Deck takes the AppStack behaviour) |
+| Avancé | M6 | absent (`PageId` has no Advanced) | product: advanced values | — | — | web → natif |
+| Extensions (Modules, Mods) | M6 | `Plugins` | product: modules booted from manifests, mods listed never run | — | SOURCE-QUALIFIED | = |
+| À propos (observed services) | M6 (partial: no service is queried) | `About` | product: about page | — | QUALIFIED | = |
+| Dictée | M6 | `Dictation` | product: dictation forms, publisher | — | — | web → natif (lab page in the web, shell page in the native) |
+| Fenêtres, Mouvements, Contrôles (lab/proposal) | `src/render/settings.js` (lab pages) | absent | product: the wm options, motion contracts, shortcut table | — | — | web → natif (align the native to the mockup's windows/motion/controls) |
+| Catégorie Appareils (Q13) | M6: `Appareils` (Affichage, Audio, Bluetooth, Alimentation) | categories: Appearance, Connectivity, System, Shell, About | product: category structure | — | QUALIFIED (Settings) | web → natif |
+| Comportement de l'AppStack (Deck, Q4) | M6 | done in the mockup (Deck) | product: moved into Deck | — | — | web → natif |
+
+## 9. New surfaces (Q11)
+
+| surface | web (Agnosix) | native (gnosix) | engine law | product law | Q9 | class | portage |
+|---|---|---|---|---|---|---|---|
+| Polkit prompt | `src/render/main.js` (`openPolkit`, simulated) | absent (external agent) | — | action, requesting application, password; replaces the external agent | — | — | web → natif |
+| Screen capture and sharing | `src/render/main.js` (capture zone, share bar, M4) | absent | — | zone / window / output, recording, share indicator, portal xdg request | — | — | web → natif |
+| Network prompt | M3 quick settings (password, captive portal) | `product_network*.rs` (no prompt observed) | — | Wi-Fi password and captive portal, in quick settings | — | — | web → natif |
+| Overview and Alt-Tab | `src/render/main.js` (M4) | absent | — | keyboard selector and overview of workspaces; projected on Hyprland | — | — | web → natif |
+| Clipboard | `src/catalog/modules.js` (`home: 'off'`, `labOnly: true`), `src/render/view.js` (panel), `src/scene/panels.js` | absent | `diff_scene_lifecycle` for the history | history, in a panel or module; never offered by the product (lab only) | — | — | web → natif |
+| Global launcher | dropped (Q11: the AppStack is the search) | — | — | — | — | — | — |
+
+## 10. Apps, outputs, keyboard, lab
+
+| surface | web (Agnosix) | native (gnosix) | engine law | product law | Q9 | class | portage |
+|---|---|---|---|---|---|---|---|
+| Bounded apps: Fichiers, Terminal, Éditeur, Galerie | `src/product/*`, `src/render/*-view.js` | native launches the system's apps: `gnosix-application-launch`, `product_launch.rs` | — | the web apps are bounded and virtual; only the window frame, card face and rules port | — | — | web seul (Q2) |
+| Account, Licence, Support, portal pages | `src/product/*`, `in.gnu6` (portal) | portal service | — | session and payment belong to the portal | — | — | web seul |
+| Lab sample apps | `src/catalog/catalog.js` (lab only) | — | — | faces only | — | — | web seul |
+| Second output (simulated) | `src/topology/outputs.js`, `src/render/main.js` | current-session multi-output routing | Ω; `SceneEngine` | outputs in the current session; topology add/remove/reattach | S | PROVEN | = |
+| Keyboard regions, focus, names | `src/a11y/a11y.js`, `src/render/settings.js` (opts) | `crates/gnos-ux-surface`, `product_keyboard.rs` | — | keyboard traversal, focus, bounded AT-SPI naming | — | SOURCE-QUALIFIED | web → natif |
+| Shortcut table, Super emulation | `src/controls/controls.js`, `src/render/settings.js` (Contrôles, lab) | absent | — | one table of shortcuts; Super emulation is the lab's own | — | — | web → natif |
+| Lab panel F6, presets, guides | `src/render/main.js` (`renderSide`, lab) | `component-lab` feature | — | the lab is its own; not ported | — | — | web seul |
+| Mobile / touch | out of the mockup (Q7) | — | — | a web-only question, after the port | — | — | — |
+
+## 11. What the Q9 states cover today
+
+The frozen-state format v1 (`gnu6/desk` `docs/scene-states.md`) covers the
+desktop, the Bar's rail and modules, the Deck and the windows through three
+fixtures: `bureau.json` (default desktop: 5 windows, 2 workspaces, Bar, Deck),
+`deux-fenetres.json` (tiling) and `deux-sorties.json` (main + portrait right).
+
+It does **not** yet cover open surfaces (panels, Settings, card sheet, drawer,
+AppStack), notifications, toasts, OSD, module layout, or app content. Those
+are the Q9 increments the port must add as each surface is ported, and the
+pixel-parity proof of a surface rests on them.
+
+## 12. Proposed waves (to validate by the operator)
+
+1. **Settings contracts (no scene):** align the native pages on Q4/Q13 —
+   fused Appearance, `Appareils` category, Advanced, region and XKB layout —
+   because they are pure contracts (`in-gnu-os-settings-core`) and unblock the
+   rest.
+2. **Engine wiring:** make `gnos-ux-gpui` use `in-gnu6-core` for scene
+   transactions, springs and hierarchy (one crate dependency, the laws stay
+   in one place).
+3. **Bar / Deck / panels alignment:** replace per-status popouts with the
+   single quick-settings panel (Q3), module edit mode and catalogue, card
+   forms and stash, dictation bubble.
+4. **New surfaces Q11:** polkit prompt, capture and share, overview and
+   Alt-Tab, network prompt, clipboard.
+5. **Q9 v2:** extend the frozen-state format for open surfaces and toasts,
+   then prove pixel parity per surface against the native renderer.
