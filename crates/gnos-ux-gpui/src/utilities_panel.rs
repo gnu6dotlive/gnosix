@@ -170,6 +170,9 @@ pub struct UtilitiesModel {
     /// Q3: short observed status lines (network, Bluetooth, power), already
     /// in the user's language, shown under the quick toggles.
     pub status: Vec<String>,
+    /// Q3: the observed Wi-Fi networks and Bluetooth devices (already
+    /// formatted lines), listed under the status lines.
+    pub details: Vec<String>,
     /// Displays are being detected (DDC/CI is slow).
     pub detecting: bool,
 }
@@ -473,7 +476,7 @@ impl UtilitiesPanel {
             + GAP
             + TOGGLE_HEIGHT
             + GAP
-            + self.model.status.len() as f32 * STATUS_ROW
+            + (self.model.status.len() + self.model.details.len()) as f32 * STATUS_ROW
             + HEADER
             + GAP / 2.0
             + rows * ROW
@@ -510,7 +513,7 @@ impl UtilitiesPanel {
             });
         }
         y += TOGGLE_HEIGHT + GAP;
-        for text in &self.model.status {
+        for text in self.model.status.iter().chain(&self.model.details) {
             rows.push(UtilitiesRow::Caption {
                 text: text.clone(),
                 x: PAD,
@@ -805,6 +808,7 @@ mod tests {
                 .collect(),
             volume: Some(50),
             status: Vec::new(),
+            details: Vec::new(),
             detecting: false,
         }
     }
@@ -961,6 +965,7 @@ mod tests {
             "Bluetooth: off".into(),
             "Remaining: 82% · Charging".into(),
         ];
+        m.details = vec!["· gnu6-lab (Connecté)".into()];
         assert!(p.set_model(m));
         p.tick(Instant::now(), true);
         let rows = p.rows();
@@ -974,8 +979,9 @@ mod tests {
         assert!(captions.contains(&"Wi-Fi: gnu6-lab"));
         assert!(captions.contains(&"Bluetooth: off"));
         assert!(captions.contains(&"Remaining: 82% · Charging"));
+        assert!(captions.contains(&"· gnu6-lab (Connecté)"));
         let after = p.frame().unwrap().rect.height();
-        assert!((after - before - 3.0 * STATUS_ROW).abs() < 0.5);
+        assert!((after - before - 4.0 * STATUS_ROW).abs() < 0.5);
     }
 
     #[test]
