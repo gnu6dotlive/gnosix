@@ -201,13 +201,28 @@ impl SceneHost {
         if !self.bar_edit_mode || self.bar_travelling {
             return None;
         }
-        use crate::notification_view::line;
+        use crate::notification_view::{line, with_alpha};
         use crate::reference_bar::COLOR_PRIMARY;
         let slots = self.bar_edit_slots();
         if slots.is_empty() {
             return None;
         }
         let viewport = self.bar_viewport;
+        let rings: Vec<_> = self
+            .bar_rest_previous
+            .as_ref()
+            .filter(|(side, _)| *side == self.rail_side())
+            .map(|(_, placements)| {
+                placements
+                    .iter()
+                    .filter(|m| {
+                        m.entry != IdleBarEntry::Spacer && m.entry != IdleBarEntry::Overflow
+                    })
+                    .map(|m| m.clip)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        let ring_color = with_alpha(COLOR_PRIMARY, 0xb0);
         Some(
             gpui::div()
                 .absolute()
@@ -215,6 +230,17 @@ impl SceneHost {
                 .top(px(0.0))
                 .w(px(viewport.0))
                 .h(px(viewport.1))
+                .children(rings.into_iter().map(move |r| {
+                    gpui::div()
+                        .absolute()
+                        .left(px(r.x - 2.0))
+                        .top(px(r.y - 2.0))
+                        .w(px(r.width + 4.0))
+                        .h(px(r.height + 4.0))
+                        .rounded(px(crate::panel_rail::radius() + 2.0))
+                        .border_1()
+                        .border_color(ring_color)
+                }))
                 .children(slots.into_iter().map(|slot| {
                     gpui::div()
                         .absolute()

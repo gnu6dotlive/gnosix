@@ -6181,8 +6181,25 @@ impl Render for SceneHost {
                         let next_pointer = (zone == BarPointerZone::Surface).then_some(pointer);
                         #[cfg(feature = "component-lab")]
                         if this.review_native_rail {
+                            if this.bar_menu.is_some() {
+                                let changed = this
+                                    .bar_menu
+                                    .as_mut()
+                                    .is_some_and(|menu| menu.set_hover(pointer.x(), pointer.y()));
+                                if changed {
+                                    cx.notify();
+                                }
+                                // A modal menu owns the pointer: nothing beneath
+                                // (dashboard, modules, panels) reacts to hover.
+                                return;
+                            }
                             this.bar_module_moved(pointer.x(), pointer.y(), cx);
                             this.deck_pointer(Some((pointer.x(), pointer.y())), cx);
+                            if this.bar_edit_mode {
+                                // Edit mode keeps drag/reorder and slot clicks but
+                                // does not open hover panels underneath.
+                                return;
+                            }
                             if this.settings.is_open() {
                                 // SET-04: the control under the pointer shows it.
                                 if this.settings.pointer_moved(pointer.x(), pointer.y()) {
@@ -6889,6 +6906,12 @@ impl Render for SceneHost {
                         if modifiers.control && event.keystroke.key == "," {
                             let outcome = this.settings.toggle();
                             this.apply_settings_outcome(outcome, window, cx);
+                            cx.stop_propagation();
+                            return;
+                        }
+                        // BAR-01K: an open Bar menu owns the keyboard.
+                        #[cfg(feature = "component-lab")]
+                        if this.bar_menu_key(event, cx) {
                             cx.stop_propagation();
                             return;
                         }
