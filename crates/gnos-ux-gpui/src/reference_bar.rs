@@ -159,6 +159,10 @@ pub enum IdleBarEntry {
     Clock,
     StatusIcons,
     Power,
+    /// Wave 3: the three tokens that enter the Bar as modules.
+    Notifications,
+    Settings,
+    Applications,
     /// BAR-02A: the "…" that stands in for the modules that gave way.
     Overflow,
 }
@@ -1025,6 +1029,9 @@ impl BarModuleOrder {
             M::Clock => IdleBarEntry::Clock,
             M::StatusIcons => IdleBarEntry::StatusIcons,
             M::Power => IdleBarEntry::Power,
+            M::Notifications => IdleBarEntry::Notifications,
+            M::Settings => IdleBarEntry::Settings,
+            M::Applications => IdleBarEntry::Applications,
         };
         Self(layout.groups().map(|g| g.into_iter().map(entry).collect()))
     }
@@ -1700,6 +1707,9 @@ pub fn reference_module_layout(presentation: &BarPresentation) -> ModuleLayout {
                 .power_icon
                 .as_ref()
                 .map(|_| POWER_MODULE_HEIGHT),
+            IdleBarEntry::Notifications | IdleBarEntry::Settings | IdleBarEntry::Applications => {
+                Some(POWER_MODULE_HEIGHT)
+            }
             IdleBarEntry::Overflow => presentation.overflow.then_some(POWER_MODULE_HEIGHT),
         };
         if let Some(height) = height {
@@ -2732,6 +2742,22 @@ pub fn idle_bar_column_modules(
             .h(px(POWER_MODULE_HEIGHT))
     });
 
+    let token = |name: &'static str| {
+        div()
+            .w(px(BAR_INNER_WIDTH))
+            .h(px(POWER_MODULE_HEIGHT))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(crate::icons::icon(name, 18.0, COLOR_ON_SURFACE))
+    };
+    let token_entries = || {
+        [
+            (IdleBarEntry::Notifications, token("bell")),
+            (IdleBarEntry::Settings, token("settings")),
+            (IdleBarEntry::Applications, token("apps")),
+        ]
+    };
     let mut modules: Vec<(IdleBarEntry, AnyElement)> = Vec::new();
     if let Some(identity) = presentation.system_logo.as_ref() {
         modules.push((
@@ -2774,6 +2800,9 @@ pub fn idle_bar_column_modules(
             overflow.map(|e| e.into_any_element()),
         ),
     ];
+    for (entry, element) in token_entries() {
+        modules.push((entry, element.into_any_element()));
+    }
     modules.extend(
         rest.into_iter()
             .filter_map(|(entry, e)| e.map(|e| (entry, e))),
@@ -3088,6 +3117,23 @@ pub fn idle_bar_row_modules(
             .h(px(BAR_INNER_WIDTH))
             .flex_shrink_0()
     });
+    let token = |name: &'static str| {
+        div()
+            .w(px(POWER_MODULE_HEIGHT))
+            .h(px(BAR_INNER_WIDTH))
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(crate::icons::icon(name, 18.0, COLOR_ON_SURFACE))
+    };
+    let token_entries = || {
+        [
+            (IdleBarEntry::Notifications, token("bell")),
+            (IdleBarEntry::Settings, token("settings")),
+            (IdleBarEntry::Applications, token("apps")),
+        ]
+    };
 
     let mut modules: Vec<(IdleBarEntry, AnyElement)> = Vec::new();
     if let Some(identity) = presentation.system_logo.as_ref() {
@@ -3129,6 +3175,9 @@ pub fn idle_bar_row_modules(
             overflow.map(|e| e.into_any_element()),
         ),
     ];
+    for (entry, element) in token_entries() {
+        modules.push((entry, element.into_any_element()));
+    }
     modules.extend(
         rest.into_iter()
             .filter_map(|(entry, e)| e.map(|e| (entry, e))),

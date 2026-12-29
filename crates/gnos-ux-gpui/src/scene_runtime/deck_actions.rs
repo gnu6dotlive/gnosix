@@ -486,7 +486,7 @@ impl SceneHost {
     }
 
     /// DECK-MOD-01: a click on a module's card.
-    fn deck_module_activate(
+    pub(super) fn deck_module_activate(
         &mut self,
         module: crate::deck::modules::DeckModuleId,
         window: &mut Window,

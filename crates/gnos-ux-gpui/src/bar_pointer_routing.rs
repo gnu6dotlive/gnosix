@@ -98,6 +98,10 @@ pub enum BarTarget {
     StatusIcons,
     StatusEntry(StatusEntryKind),
     Power,
+    /// Wave 3: the three token modules.
+    Notifications,
+    Settings,
+    Applications,
     /// BAR-02A: the "…" module.
     Overflow,
 }
@@ -265,6 +269,9 @@ impl BarPointerRouter {
                     }),
                 ),
                 IdleBarEntry::Power => leaf(BarTarget::Power, snap(*height)),
+                IdleBarEntry::Notifications => leaf(BarTarget::Notifications, snap(*height)),
+                IdleBarEntry::Settings => leaf(BarTarget::Settings, snap(*height)),
+                IdleBarEntry::Applications => leaf(BarTarget::Applications, snap(*height)),
                 IdleBarEntry::Overflow => leaf(BarTarget::Overflow, snap(*height)),
                 IdleBarEntry::Workspaces => NodeSpec {
                     target: BarTarget::Workspaces,

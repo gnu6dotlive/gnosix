@@ -32,6 +32,9 @@ pub fn describe(entry: IdleBarEntry) -> (&'static str, &'static str) {
         IdleBarEntry::Clock => (t("Clock"), "schedule"),
         IdleBarEntry::StatusIcons => (t("Quick settings"), "tune"),
         IdleBarEntry::Power => (t("Session"), "power_settings_new"),
+        IdleBarEntry::Notifications => (t("Notifications"), "bell"),
+        IdleBarEntry::Settings => (t("Settings"), "settings"),
+        IdleBarEntry::Applications => (t("Applications"), "apps"),
         // Never hidden into the "…": the Bar's own parts, and the donor's
         // logo button, which Gnosix does not boot.
         IdleBarEntry::Logo | IdleBarEntry::Spacer | IdleBarEntry::Overflow => ("", "more_horiz"),

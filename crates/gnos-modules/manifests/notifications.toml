@@ -1,0 +1,12 @@
+schema = "gnosix.module.v1"
+id = "gnosix.notifications"
+name = "Notifications"
+description = "Opens the notification centre from the Bar."
+icon = "bell"
+version = "1.0.0"
+places = ["bar"]
+needs = []
+
+[provider]
+kind = "native"
+entry = "notifications"

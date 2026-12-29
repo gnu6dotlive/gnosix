@@ -1,0 +1,12 @@
+schema = "gnosix.module.v1"
+id = "gnosix.applications"
+name = "Applications"
+description = "Opens the AppStack from the Bar."
+icon = "apps"
+version = "1.0.0"
+places = ["bar"]
+needs = ["applications"]
+
+[provider]
+kind = "native"
+entry = "applications"

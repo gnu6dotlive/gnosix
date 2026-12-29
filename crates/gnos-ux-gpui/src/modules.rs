@@ -44,6 +44,9 @@ pub fn bar_entry(entry: IdleBarEntry) -> Option<&'static str> {
         IdleBarEntry::Clock => "clock",
         IdleBarEntry::StatusIcons => "status_icons",
         IdleBarEntry::Power => "power",
+        IdleBarEntry::Notifications => "notifications",
+        IdleBarEntry::Settings => "settings",
+        IdleBarEntry::Applications => "applications",
         IdleBarEntry::Spacer | IdleBarEntry::Overflow => return None,
     })
 }
@@ -75,6 +78,8 @@ mod tests {
         "Dictation",      // i18n
         "AppStack",       // i18n
         "Settings",       // i18n
+        "Notifications",  // i18n
+        "Applications",   // i18n
     ];
 
     /// The native modules' descriptions, for the catalogue (MODS-01B shows
@@ -89,7 +94,9 @@ mod tests {
         "The workspaces of the output; the workspace manager opens out of it.", // i18n
         "The microphone, and what it is hearing.",        // i18n
         "Every application, searched and launched; its card in the Deck becomes the search field.", // i18n
-        "Opens Settings from the Deck.", // i18n
+        "Opens Settings from the Bar or the Deck.", // i18n
+        "Opens the notification centre from the Bar.", // i18n
+        "Opens the AppStack from the Bar.",         // i18n
     ];
 
     #[test]
@@ -122,6 +129,9 @@ mod tests {
             IdleBarEntry::Clock,
             IdleBarEntry::StatusIcons,
             IdleBarEntry::Power,
+            IdleBarEntry::Notifications,
+            IdleBarEntry::Settings,
+            IdleBarEntry::Applications,
             IdleBarEntry::Spacer,
             IdleBarEntry::Overflow,
         ] {

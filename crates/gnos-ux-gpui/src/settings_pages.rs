@@ -486,6 +486,9 @@ pub fn module_slug(module: BarModule) -> &'static str {
         BarModule::Clock => "clock",
         BarModule::StatusIcons => "status_icons",
         BarModule::Power => "power",
+        BarModule::Notifications => "notifications",
+        BarModule::Settings => "settings",
+        BarModule::Applications => "applications",
     }
 }
 
@@ -498,6 +501,9 @@ pub fn module_label(module: BarModule) -> &'static str {
         BarModule::Clock => t("Clock"),
         BarModule::StatusIcons => t("Status icons"),
         BarModule::Power => t("Power"),
+        BarModule::Notifications => t("Notifications"),
+        BarModule::Settings => t("Settings"),
+        BarModule::Applications => t("Applications"),
     }
 }
 
@@ -3515,6 +3521,9 @@ mod tests {
                 ("Session", "End 2"),
                 ("Tray", "Off the Bar"),
                 ("Clock", "Off the Bar"),
+                ("Notifications", "Off the Bar"),
+                ("Settings", "Off the Bar"),
+                ("Applications", "Off the Bar"),
             ]
         );
         let SettingsLine::Module {

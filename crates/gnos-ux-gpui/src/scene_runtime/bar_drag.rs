@@ -246,6 +246,27 @@ impl SceneHost {
                     self.toggle_session(cx);
                     return true;
                 }
+                Some(IdleBarEntry::Notifications) if !self.settings.is_open() => {
+                    let outcome = if self.notification_centre.is_open() {
+                        self.notification_centre.close()
+                    } else {
+                        self.notification_centre.open()
+                    };
+                    self.apply_toast_outcome(outcome, cx);
+                    return true;
+                }
+                Some(IdleBarEntry::Settings) if !self.settings.is_open() => {
+                    self.attention_toggle(crate::attention::Attendant::Settings, cx);
+                    return true;
+                }
+                Some(IdleBarEntry::Applications) if !self.settings.is_open() => {
+                    self.deck_module_activate(
+                        crate::deck::modules::DeckModuleId::AppStack,
+                        window,
+                        cx,
+                    );
+                    return true;
+                }
                 // BAR-02A: a click on the "…" opens or closes the overflow panel.
                 Some(IdleBarEntry::Overflow)
                     if !self.settings.is_open() && !self.bar_travelling =>
@@ -340,6 +361,9 @@ impl SceneHost {
                 IdleBarEntry::Clock => Some(M::Clock),
                 IdleBarEntry::StatusIcons => Some(M::StatusIcons),
                 IdleBarEntry::Power => Some(M::Power),
+                IdleBarEntry::Notifications => Some(M::Notifications),
+                IdleBarEntry::Settings => Some(M::Settings),
+                IdleBarEntry::Applications => Some(M::Applications),
                 IdleBarEntry::Spacer | IdleBarEntry::Overflow => None,
             };
             let groups: [Vec<M>; 3] = order

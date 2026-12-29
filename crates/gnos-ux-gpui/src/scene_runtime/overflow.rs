@@ -198,6 +198,38 @@ impl SceneHost {
                 self.attention_toggle(crate::attention::Attendant::Workspaces, cx);
                 true
             }
+            IdleBarEntry::Notifications => {
+                let outcome = if self.notification_centre.is_open() {
+                    self.notification_centre.close()
+                } else {
+                    self.notification_centre.open()
+                };
+                self.apply_toast_outcome(outcome, cx);
+                true
+            }
+            IdleBarEntry::Settings => {
+                self.attention_toggle(crate::attention::Attendant::Settings, cx);
+                true
+            }
+            IdleBarEntry::Applications => {
+                let outcome = self.stack.toggle();
+                if outcome.opened {
+                    self.refresh_product_runtime();
+                    self.appstack_search
+                        .update(cx, |search, cx| search.clear(cx));
+                    self.refresh_stack_rows(cx);
+                    self.report_stack("opened");
+                } else if outcome.closed {
+                    self.appstack_search
+                        .update(cx, |search, cx| search.clear(cx));
+                    self.report_stack("closed");
+                }
+                if outcome.changed || outcome.opened || outcome.closed {
+                    self.start_motion_driver(cx);
+                    cx.notify();
+                }
+                true
+            }
             _ => false,
         }
     }
