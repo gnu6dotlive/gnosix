@@ -53,7 +53,7 @@ pub const HEIGHT: f32 = CARD + 2.0 * PAD;
 pub fn gap() -> f32 {
     #[cfg(feature = "component-lab")]
     {
-        crate::surface_prefs::current().shape.deck_gap_px as f32
+        gap_for(&crate::surface_prefs::current())
     }
     #[cfg(not(feature = "component-lab"))]
     {
@@ -61,16 +61,28 @@ pub fn gap() -> f32 {
     }
 }
 
+/// The gap around the cards for an explicit preference set.
+#[cfg(feature = "component-lab")]
+pub fn gap_for(prefs: &crate::surface_prefs::SurfacePrefs) -> f32 {
+    prefs.shape.deck_gap_px as f32
+}
+
 /// ADR-001 (Advanced > Matiere): the cards' inset from the edge (`PAD`).
 pub fn pad() -> f32 {
     #[cfg(feature = "component-lab")]
     {
-        crate::surface_prefs::current().shape.deck_pad_px as f32
+        pad_for(&crate::surface_prefs::current())
     }
     #[cfg(not(feature = "component-lab"))]
     {
         PAD
     }
+}
+
+/// The cards' inset from the edge for an explicit preference set.
+#[cfg(feature = "component-lab")]
+pub fn pad_for(prefs: &crate::surface_prefs::SurfacePrefs) -> f32 {
+    prefs.shape.deck_pad_px as f32
 }
 
 /// The Deck's row height with the pad in force.

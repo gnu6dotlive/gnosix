@@ -46,7 +46,7 @@ pub const BORDER_ROUNDING: f32 = 25.0;
 pub fn border_thickness() -> f32 {
     #[cfg(feature = "component-lab")]
     {
-        crate::surface_prefs::current().shape.frame_thickness_px as f32
+        border_thickness_for(&crate::surface_prefs::current())
     }
     #[cfg(not(feature = "component-lab"))]
     {
@@ -54,11 +54,17 @@ pub fn border_thickness() -> f32 {
     }
 }
 
+/// The frame thickness for an explicit preference set (S-004 chain).
+#[cfg(feature = "component-lab")]
+pub fn border_thickness_for(prefs: &crate::surface_prefs::SurfacePrefs) -> f32 {
+    prefs.shape.frame_thickness_px as f32
+}
+
 /// ADR-001 (Advanced › Cadre): the hole's corner curve in force.
 pub fn hole_corner() -> gnos_ux_surface::grammar::shell_field::CornerShape {
     #[cfg(feature = "component-lab")]
     {
-        crate::surface_prefs::current().shape.hole_corner.shape()
+        hole_corner_for(&crate::surface_prefs::current())
     }
     #[cfg(not(feature = "component-lab"))]
     {
@@ -66,16 +72,30 @@ pub fn hole_corner() -> gnos_ux_surface::grammar::shell_field::CornerShape {
     }
 }
 
+/// The hole's corner shape for an explicit preference set.
+#[cfg(feature = "component-lab")]
+pub fn hole_corner_for(
+    prefs: &crate::surface_prefs::SurfacePrefs,
+) -> gnos_ux_surface::grammar::shell_field::CornerShape {
+    prefs.shape.hole_corner.shape()
+}
+
 /// ADR-001 (Advanced › Cadre): the hole's corner radius in force.
 pub fn border_rounding() -> f32 {
     #[cfg(feature = "component-lab")]
     {
-        crate::surface_prefs::current().shape.frame_rounding_px as f32
+        border_rounding_for(&crate::surface_prefs::current())
     }
     #[cfg(not(feature = "component-lab"))]
     {
         BORDER_ROUNDING
     }
+}
+
+/// The hole's corner radius for an explicit preference set.
+#[cfg(feature = "component-lab")]
+pub fn border_rounding_for(prefs: &crate::surface_prefs::SurfacePrefs) -> f32 {
+    prefs.shape.frame_rounding_px as f32
 }
 pub const BORDER_SMOOTHING: f32 = 20.0;
 

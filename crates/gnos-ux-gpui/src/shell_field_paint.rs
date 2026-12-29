@@ -40,13 +40,25 @@ const SHADOW_REACH: f32 = 15.0;
 /// The fillet joining a revealed surface to the frame; ADR-001 makes it a
 /// preference (Advanced › Matière › Congé), default 30 (`JOINT_FILLET`).
 fn joint_fillet() -> f32 {
-    crate::surface_prefs::current().shape.joint_fillet_px as f32
+    joint_fillet_for(&crate::surface_prefs::current())
+}
+
+/// The joint fillet for an explicit preference set.
+#[cfg(feature = "component-lab")]
+pub fn joint_fillet_for(prefs: &crate::surface_prefs::SurfacePrefs) -> f32 {
+    prefs.shape.joint_fillet_px as f32
 }
 
 /// Whether the shell is painted as one shape (the operator's material,
 /// Settings › Shell › Surfaces).
 pub fn enabled() -> bool {
-    crate::surface_prefs::current().material.shell_field
+    enabled_for(&crate::surface_prefs::current())
+}
+
+/// The shell-field choice for an explicit preference set.
+#[cfg(feature = "component-lab")]
+pub fn enabled_for(prefs: &crate::surface_prefs::SurfacePrefs) -> bool {
+    prefs.material.shell_field
 }
 
 /// A revealed surface as a member of the field: its visible part, pushed

@@ -50,5 +50,7 @@ Une surface lit ce magasin ; elle ne garde pas une seconde copie du concept.
 2. Un contrôle dépendant est grisé ou masqué par la page, et un test hermétique
    le vérifie (MR !58 : ressort custom vs preset nommé).
 3. Un changement de réglage prouve sa chaîne **page → rendu → rechargement →
-   retour au défaut** (test MR !58 pour Arrondi) ; les autres contrôles suivent
-   la même chaîne au fur et à mesure.
+   retour au défaut** : tests MR !58 pour Arrondi et le ressort, MR !60 pour le
+   cadre (épaisseur, arrondi, coins du trou), la marge/retrait des cartes, le
+   congé et le champ de coque ; les autres contrôles suivent la même chaîne au
+   fur et à mesure.
