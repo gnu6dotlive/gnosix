@@ -1220,13 +1220,13 @@ fn behaviour_lines(
     lines
 }
 
-/// SET-02A: what each surface shows (how each answers the pointer is
-/// BEHAVIOUR-01's page).
+/// Q4 (M6): the shell's material, on the fused Appearance page. Only the
+/// mechanisms the native shell renders are here; the mockup's edge light,
+/// light, direction, grain and glass await their native renderer.
 #[cfg(feature = "component-lab")]
-fn surface_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
+fn material_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
     use SurfaceSetting as S;
     let on_off = |on: bool| if on { t("On") } else { t("Off") }.to_owned();
-    let secs = |ms: u32| format!("{:.1} s", f64::from(ms) / 1000.0);
     let switch = |label: &'static str, on: bool, s: S| {
         live_choice(t(label), on_off(on), LiveControl::Surface(s, 1))
     };
@@ -1265,7 +1265,27 @@ fn surface_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
     lines.push(SettingsLine::Caption(
         t("Blur needs a compositor that offers it; opaque ignores the opacities.").into(),
     ));
-    lines.extend([
+    lines
+}
+
+/// SET-02A: what each surface shows (how each answers the pointer is
+/// BEHAVIOUR-01's page).
+#[cfg(feature = "component-lab")]
+fn surface_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
+    use SurfaceSetting as S;
+    let on_off = |on: bool| if on { t("On") } else { t("Off") }.to_owned();
+    let secs = |ms: u32| format!("{:.1} s", f64::from(ms) / 1000.0);
+    let switch = |label: &'static str, on: bool, s: S| {
+        live_choice(t(label), on_off(on), LiveControl::Surface(s, 1))
+    };
+    let step = |label: &'static str, value: String, s: S| SettingsLine::Stepper {
+        label: t(label).to_owned(),
+        value,
+        down: SettingsAction::Live(LiveControl::Surface(s, -1)),
+        up: SettingsAction::Live(LiveControl::Surface(s, 1)),
+    };
+    let pct = |p: u32| format!("{p} %");
+    let mut lines = vec![
         SettingsLine::Header(t("On-screen display").into()),
         switch(
             "Show volume and brightness changes",
@@ -1285,7 +1305,7 @@ fn surface_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
             format!("{} px", p.dashboard_width),
             S::DashboardWidth,
         ),
-    ]);
+    ];
     for (i, tab) in crate::dashboard_panel::DashTab::ALL.iter().enumerate() {
         if let Ok(i) = u8::try_from(i) {
             lines.push(live_choice(
@@ -1950,6 +1970,10 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                     t("These follow your system settings.").into(),
                 ));
             }
+            // Q4 (M6): the material lives on the fused Appearance page; the
+            // mockup's extra lighting controls have no native mechanism yet.
+            #[cfg(feature = "component-lab")]
+            lines.extend(material_lines(&facts.live.surfaces));
             lines
         }
         PageId::Bar => {
@@ -2957,6 +2981,31 @@ mod tests {
             label: "Clock".into(),
             value: "Bar, Desktop · Native".into()
         }));
+    }
+
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_material_lives_on_the_fused_appearance_page() {
+        let (p, n, b, a) = empty();
+        let f = facts(&p, &n, &b, &a);
+        let appearance = page_lines(PageId::Appearance, &f);
+        assert!(appearance.iter().any(|line| matches!(
+            line,
+            SettingsLine::Header(header) if header == "Material"
+        )));
+        assert!(appearance.iter().any(|line| matches!(
+            line,
+            SettingsLine::Choice { label, .. } if label == "Translucent"
+        )));
+        let surfaces = page_lines(PageId::Surfaces, &f);
+        assert!(!surfaces.iter().any(|line| matches!(
+            line,
+            SettingsLine::Header(header) if header == "Material"
+        )));
+        assert!(surfaces.iter().any(|line| matches!(
+            line,
+            SettingsLine::Header(header) if header == "On-screen display"
+        )));
     }
 
     #[test]

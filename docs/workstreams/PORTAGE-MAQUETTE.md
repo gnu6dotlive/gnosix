@@ -107,7 +107,7 @@ is QUALIFIED.
 
 | page | web (Agnosix) | native (gnosix) | law / product | Q9 | class | portage |
 |---|---|---|---|---|---|---|
-| Apparence (Q4: scheme, text scale, reduced motion, then material) | `src/render/settings.js` (M6) | `settings_pages.rs` `Appearance` | product: the fused Appearance page | — | QUALIFIED (Settings) | web → natif (reduced motion: ADR-003, 2026-12-28; scheme/text scale stay system; material next) |
+| Apparence (Q4: scheme, text scale, reduced motion, then material) | `src/render/settings.js` (M6) | `settings_pages.rs` `Appearance` | product: the fused Appearance page | — | QUALIFIED (Settings) | web → natif (reduced motion: ADR-003; native material controls moved from Surfaces into Appearance; mockup's edge light, light, direction, grain and glass await a native renderer; scheme/text scale stay system) |
 | Fond et style | `src/render/settings.js` (M1) | `WallpaperAndStyle` | product: wallpaper and style page | B | QUALIFIED | = |
 | Affichage (+ keep/revert, brightness) | `src/render/settings.js` (M6), `src/topology/displays.js` | `settings_pages.rs` `Display`, `gnos-utilities` (`displays.rs`) | `logic of the native display keep/revert` (12 s) | — | QUALIFIED | = |
 | Réseau (list) | `src/render/settings.js` (M6) | `Network` | product: the networks in range | — | QUALIFIED | = |
@@ -119,7 +119,7 @@ is QUALIFIED.
 | Verrou | M6 (partial) | `Lock` | product: lock settings | — | QUALIFIED | = (mockup now has styles, errors, idle) |
 | Applications | M6 (default applications per role, Q4) | `Apps` | product: default applications and targets | — | SOURCE-QUALIFIED | web → natif |
 | Notifications | `src/render/settings.js` | `Notifications` | product: per-application rules, do not disturb | — | PROVEN | = |
-| Bar, Deck, Surfaces, Comportement | M6 | `Bar`, `Deck`, `Surfaces`, `Behaviour` | product: the pages' settings | — | QUALIFIED | = (the mockup's Deck takes the AppStack behaviour) |
+| Bar, Deck, Surfaces, Comportement | M6 | `Bar`, `Deck`, `Surfaces`, `Behaviour` | product: the pages' settings | — | QUALIFIED | = (the mockup's Deck takes the AppStack behaviour; material moved to Appearance) |
 | Avancé | M6 | absent (`PageId` has no Advanced) | product: advanced values — ADR-001 brings the page back (20 pages, ceiling 103 controls); its values become preferences over real native mechanisms by group | — | — | web → natif (ADR-001) |
 | Extensions (Modules, Mods) | M6 | `Plugins` | product: modules booted from manifests, mods listed never run | — | SOURCE-QUALIFIED | = |
 | À propos (observed services) | M6 (partial: no service is queried) | `About` | product: about page | — | QUALIFIED | = |
