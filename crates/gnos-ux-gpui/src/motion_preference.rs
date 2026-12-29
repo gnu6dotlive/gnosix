@@ -9,6 +9,7 @@ pub(super) enum MotionPreference {
 pub(super) struct MotionPreferenceState {
     cli_override: bool,
     system: MotionPreference,
+    durable: MotionPreference,
 }
 
 impl MotionPreference {
@@ -35,6 +36,17 @@ impl MotionPreference {
             Self::Reduce => Some(true),
         }
     }
+
+    /// ADR-003: the profile's durable choice. No override follows the system.
+    #[cfg(feature = "r12-production-client")]
+    pub(super) fn from_durable(
+        preference: Option<in_gnu_os_desktop_profiles::ReducedMotionPreference>,
+    ) -> Self {
+        match preference {
+            Some(in_gnu_os_desktop_profiles::ReducedMotionPreference::Reduce) => Self::Reduce,
+            _ => Self::NoPreference,
+        }
+    }
 }
 
 impl MotionPreferenceState {
@@ -42,17 +54,37 @@ impl MotionPreferenceState {
         Self {
             cli_override,
             system: MotionPreference::NoPreference,
+            durable: MotionPreference::NoPreference,
         }
     }
 
     pub(super) fn effective_reduced_motion(self) -> bool {
-        self.cli_override || self.system == MotionPreference::Reduce
+        self.cli_override
+            || match self.durable {
+                MotionPreference::Reduce => true,
+                MotionPreference::NoPreference => self.system == MotionPreference::Reduce,
+            }
     }
 
     pub(super) fn update_system(&mut self, preference: MotionPreference) -> bool {
         let was_reduced = self.effective_reduced_motion();
         self.system = preference;
         was_reduced != self.effective_reduced_motion()
+    }
+
+    /// ADR-003: the profile's durable choice. Returns whether the effective
+    /// state changed. A durable `Reduce` overrides the system; clearing it
+    /// hands the decision back to the system reading.
+    #[cfg(feature = "r12-production-client")]
+    pub(super) fn update_durable(&mut self, preference: MotionPreference) -> bool {
+        let was_reduced = self.effective_reduced_motion();
+        self.durable = preference;
+        was_reduced != self.effective_reduced_motion()
+    }
+
+    #[cfg(feature = "r12-production-client")]
+    pub(super) fn durable(self) -> MotionPreference {
+        self.durable
     }
 
     pub(super) fn cli_override_enabled(self) -> bool {
@@ -112,6 +144,46 @@ mod tests {
         assert!(!state.update_system(MotionPreference::Reduce));
         assert!(state.update_system(MotionPreference::NoPreference));
         assert!(!state.effective_reduced_motion());
+    }
+
+    #[cfg(feature = "r12-production-client")]
+    #[test]
+    fn a_durable_reduce_overrides_the_system_and_clearing_returns_to_it() {
+        let mut state = MotionPreferenceState::new(false);
+        state.update_system(MotionPreference::NoPreference);
+        assert!(!state.effective_reduced_motion());
+        assert!(state.update_durable(MotionPreference::Reduce));
+        assert!(state.effective_reduced_motion());
+        state.update_system(MotionPreference::Reduce);
+        assert!(!state.update_durable(MotionPreference::Reduce));
+        assert!(state.effective_reduced_motion());
+        state.update_system(MotionPreference::NoPreference);
+        assert!(state.effective_reduced_motion());
+        assert!(state.update_durable(MotionPreference::NoPreference));
+        assert!(!state.effective_reduced_motion());
+        let mut cli = MotionPreferenceState::new(true);
+        assert!(!cli.update_durable(MotionPreference::Reduce));
+        assert!(cli.effective_reduced_motion());
+        assert!(!cli.update_durable(MotionPreference::NoPreference));
+        assert!(cli.effective_reduced_motion());
+    }
+
+    #[cfg(feature = "r12-production-client")]
+    #[test]
+    fn durable_preferences_map_reduce_and_follow_system() {
+        use in_gnu_os_desktop_profiles::ReducedMotionPreference as Durable;
+        assert_eq!(
+            MotionPreference::from_durable(None),
+            MotionPreference::NoPreference
+        );
+        assert_eq!(
+            MotionPreference::from_durable(Some(Durable::FollowSystem)),
+            MotionPreference::NoPreference
+        );
+        assert_eq!(
+            MotionPreference::from_durable(Some(Durable::Reduce)),
+            MotionPreference::Reduce
+        );
     }
 
     #[test]

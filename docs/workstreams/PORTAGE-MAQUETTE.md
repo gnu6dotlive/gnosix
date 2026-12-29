@@ -107,7 +107,7 @@ is QUALIFIED.
 
 | page | web (Agnosix) | native (gnosix) | law / product | Q9 | class | portage |
 |---|---|---|---|---|---|---|
-| Apparence (Q4: scheme, text scale, reduced motion, then material) | `src/render/settings.js` (M6) | `settings_pages.rs` `Appearance` | product: the fused Appearance page | — | QUALIFIED (Settings) | web → natif |
+| Apparence (Q4: scheme, text scale, reduced motion, then material) | `src/render/settings.js` (M6) | `settings_pages.rs` `Appearance` | product: the fused Appearance page | — | QUALIFIED (Settings) | web → natif (reduced motion: ADR-003, 2026-12-28; scheme/text scale stay system; material next) |
 | Fond et style | `src/render/settings.js` (M1) | `WallpaperAndStyle` | product: wallpaper and style page | B | QUALIFIED | = |
 | Affichage (+ keep/revert, brightness) | `src/render/settings.js` (M6), `src/topology/displays.js` | `settings_pages.rs` `Display`, `gnos-utilities` (`displays.rs`) | `logic of the native display keep/revert` (12 s) | — | QUALIFIED | = |
 | Réseau (list) | `src/render/settings.js` (M6) | `Network` | product: the networks in range | — | QUALIFIED | = |

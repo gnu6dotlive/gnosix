@@ -94,6 +94,36 @@ fn decode_keyboard_request(
     })
 }
 
+/// Reduced-motion requests carry one bounded preference, or `null`.
+const MAX_REDUCED_MOTION_JSON: usize = 256;
+
+fn decode_reduced_motion_request(
+    request_id: Vec<u8>,
+    epoch: Vec<u8>,
+    profile_id: Vec<u8>,
+    revision: u64,
+    digest: Vec<u8>,
+    reduced_motion_json: &str,
+) -> fdo::Result<SetReducedMotionPreference> {
+    if reduced_motion_json.len() > MAX_REDUCED_MOTION_JSON {
+        return Err(fdo::Error::InvalidArgs(
+            "oversized reduced-motion preference".into(),
+        ));
+    }
+    let reduced_motion: Option<ReducedMotionPreference> = serde_json::from_str(reduced_motion_json)
+        .map_err(|_| fdo::Error::InvalidArgs("invalid reduced-motion preference".into()))?;
+    Ok(SetReducedMotionPreference {
+        request_id: exact(request_id)?,
+        epoch: exact(epoch)?,
+        profile_id: DesktopProfileId::from_bytes(exact(profile_id)?),
+        expected: ProfileVersion::Current {
+            revision,
+            etag: exact(digest)?,
+        },
+        reduced_motion,
+    })
+}
+
 /// How the authority checks and projects the durable keyboard layout. The
 /// host implements it over the compositor; tests over a double.
 pub trait KeyboardProjection: Send + Sync + 'static {
@@ -144,6 +174,19 @@ impl Shared {
         };
         drop(writer);
         KeyboardWriteReceipt { write, compositor }
+    }
+
+    fn set_reduced_motion(&self, request: SetReducedMotionPreference) -> BarWriteReceipt {
+        let request_id = request.request_id;
+        let refused = |code| BarWriteReceipt {
+            request_id,
+            code,
+            version: None,
+        };
+        let Ok(mut writer) = self.writer.lock() else {
+            return refused(BarWriteCode::AuthorityUnavailable);
+        };
+        writer.apply_reduced_motion(request)
     }
 
     fn reconcile_durable(&self) -> KeyboardProjectionOutcome {
@@ -286,6 +329,43 @@ impl ProfileBoundary {
         if let Some(outcome) = &receipt.compositor {
             println!("{outcome} trigger=settings");
         }
+        serde_json::to_string(&receipt).map_err(|_| fdo::Error::Failed("encoding failed".into()))
+    }
+    /// The durable reduced-motion preference, at the version a write must name.
+    fn read_reduced_motion(&self, #[zbus(header)] header: Header<'_>) -> fdo::Result<String> {
+        self.authenticate(&header)?;
+        let snapshot = self
+            .shared
+            .writer
+            .lock()
+            .map_err(|_| fdo::Error::Failed("authority unavailable".into()))?
+            .read_reduced_motion()
+            .map_err(|_| fdo::Error::Failed("profile unavailable or recovery required".into()))?;
+        serde_json::to_string(&snapshot).map_err(|_| fdo::Error::Failed("encoding failed".into()))
+    }
+    /// The durable reduced-motion preference's one write path (ADR-003): CAS
+    /// on the profile, then the shell reads it back.
+    #[allow(clippy::too_many_arguments)]
+    fn set_reduced_motion(
+        &self,
+        request_id: Vec<u8>,
+        epoch: Vec<u8>,
+        profile_id: Vec<u8>,
+        revision: u64,
+        digest: Vec<u8>,
+        reduced_motion_json: &str,
+        #[zbus(header)] header: Header<'_>,
+    ) -> fdo::Result<String> {
+        self.authenticate(&header)?;
+        let request = decode_reduced_motion_request(
+            request_id,
+            epoch,
+            profile_id,
+            revision,
+            digest,
+            reduced_motion_json,
+        )?;
+        let receipt = self.shared.set_reduced_motion(request);
         serde_json::to_string(&receipt).map_err(|_| fdo::Error::Failed("encoding failed".into()))
     }
 }
@@ -656,5 +736,49 @@ mod keyboard_tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn reduced_motion_writes_through_the_authority_and_reads_back() {
+        let (_dir, open) = provisioned();
+        let (shared, _recorder) = shared(open(), true);
+        let snapshot = shared.writer.lock().unwrap().read_reduced_motion().unwrap();
+        assert_eq!(snapshot.reduced_motion, None);
+        let request = SetReducedMotionPreference {
+            request_id: [1; 16],
+            epoch: snapshot.epoch,
+            profile_id: snapshot.profile_id,
+            expected: snapshot.version.clone(),
+            reduced_motion: Some(ReducedMotionPreference::Reduce),
+        };
+        let receipt = shared.set_reduced_motion(request);
+        assert_eq!(receipt.code, BarWriteCode::Applied);
+        let after = shared.writer.lock().unwrap().read_reduced_motion().unwrap();
+        assert_eq!(after.reduced_motion, Some(ReducedMotionPreference::Reduce));
+
+        let decode = |raw: &str| {
+            decode_reduced_motion_request(
+                vec![1; 16],
+                vec![2; 16],
+                vec![3; 16],
+                4,
+                vec![5; 32],
+                raw,
+            )
+        };
+        assert_eq!(
+            decode("\"reduce\"").unwrap().reduced_motion,
+            Some(ReducedMotionPreference::Reduce)
+        );
+        assert_eq!(
+            decode("\"follow_system\"").unwrap().reduced_motion,
+            Some(ReducedMotionPreference::FollowSystem)
+        );
+        assert_eq!(decode("null").unwrap().reduced_motion, None);
+        for raw in ["", "true", "1", "unknown", "\"always\""] {
+            assert!(decode(raw).is_err(), "accepted {raw}");
+        }
+        let oversized = format!("\"{}\"", "a".repeat(300));
+        assert!(decode(&oversized).is_err());
     }
 }

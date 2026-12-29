@@ -15,6 +15,7 @@ use gnos_bluetooth::BluetoothSnapshot;
 use gnos_i18n::{t, tf};
 use gnos_network::NetworkSnapshot;
 use gnos_power::PowerSnapshot;
+use in_gnu_os_desktop_profiles::ReducedMotionPreference;
 use in_gnu_os_settings_read_model::{BarModule, BarModuleLayout, BarPreferenceOverrides, DeckForm};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -341,6 +342,9 @@ pub enum LiveControl {
     KeyboardChoose(u8),
     /// Clear the profile's layout: the compositor keeps the one it has.
     KeyboardClear,
+    /// ADR-003: the next reduced-motion choice (follow the system, or
+    /// always); the profile authority keeps the durable answer.
+    ReducedMotion,
 }
 
 /// SETTINGS-02: the live facts the pages show beside the observed services.
@@ -395,6 +399,8 @@ pub struct LiveFacts {
     pub prompt: Option<(String, usize)>,
     /// GNOSIX-INPUT-02: the profile's keyboard layout and its picker.
     pub keyboard: crate::settings_keyboard::KeyboardFacts,
+    /// ADR-003: the profile's durable reduced-motion preference.
+    pub reduced_motion: crate::settings_motion::MotionFacts,
 }
 
 /// A bounded value a stepper moves.
@@ -1863,37 +1869,89 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         value,
     };
     match page {
-        PageId::Appearance => vec![
-            SettingsLine::Header(t("Appearance").into()),
-            value(
-                t("Colour scheme"),
-                format!(
-                    "{} ({})",
-                    match p.color_scheme {
-                        ProductColorScheme::Light => t("Light"),
-                        ProductColorScheme::Dark => t("Dark"),
-                    },
-                    source(Some(p.color_scheme_source))
+        PageId::Appearance => {
+            let motion = &facts.live.reduced_motion;
+            let mut lines = vec![
+                SettingsLine::Header(t("Appearance").into()),
+                value(
+                    t("Colour scheme"),
+                    format!(
+                        "{} ({})",
+                        match p.color_scheme {
+                            ProductColorScheme::Light => t("Light"),
+                            ProductColorScheme::Dark => t("Dark"),
+                        },
+                        source(Some(p.color_scheme_source))
+                    ),
                 ),
-            ),
-            value(
-                t("Reduced motion"),
-                format!(
-                    "{} ({})",
-                    if p.reduced_motion { t("On") } else { t("Off") },
-                    source(Some(p.reduced_motion_source))
-                ),
-            ),
-            value(
-                t("Text scale"),
-                format!(
-                    "{}% ({})",
-                    p.text_scale_basis_points / 100,
-                    source(Some(p.text_scale_source))
-                ),
-            ),
-            SettingsLine::Caption(t("These follow your system settings.").into()),
-        ],
+            ];
+            if motion.writable {
+                lines.push(value(
+                    t("Text scale"),
+                    format!(
+                        "{}% ({})",
+                        p.text_scale_basis_points / 100,
+                        source(Some(p.text_scale_source))
+                    ),
+                ));
+                lines.push(SettingsLine::Caption(
+                    t("Colour scheme and text scale follow your system settings.").into(),
+                ));
+                let (motion_value, actionable) = if motion.busy {
+                    (t("Reading…").to_owned(), false)
+                } else {
+                    match motion.current {
+                        Some(ReducedMotionPreference::Reduce) => (t("Always").to_owned(), true),
+                        Some(ReducedMotionPreference::FollowSystem) => {
+                            (t("Follow the system").to_owned(), true)
+                        }
+                        None => (
+                            t("Unknown: the profile authority is not available").to_owned(),
+                            false,
+                        ),
+                    }
+                };
+                lines.push(if actionable {
+                    live_choice(
+                        t("Reduced motion"),
+                        motion_value,
+                        LiveControl::ReducedMotion,
+                    )
+                } else {
+                    SettingsLine::Value {
+                        label: t("Reduced motion").into(),
+                        value: motion_value,
+                    }
+                });
+                lines.push(SettingsLine::Caption(
+                    t("Always: flights, retiling and macros go straight to the point.").into(),
+                ));
+                if let Some(status) = &motion.status {
+                    lines.push(SettingsLine::Caption(status.clone()));
+                }
+            } else {
+                lines.push(value(
+                    t("Reduced motion"),
+                    format!(
+                        "{} ({})",
+                        if p.reduced_motion { t("On") } else { t("Off") },
+                        source(Some(p.reduced_motion_source))
+                    ),
+                ));
+                lines.push(value(
+                    t("Text scale"),
+                    format!(
+                        "{}% ({})",
+                        p.text_scale_basis_points / 100,
+                        source(Some(p.text_scale_source))
+                    ),
+                ));
+                lines.push(SettingsLine::Caption(
+                    t("These follow your system settings.").into(),
+                ));
+            }
+            lines
+        }
         PageId::Bar => {
             let o = &p.bar_overrides;
             let edge = format!(
@@ -2563,6 +2621,7 @@ mod tests {
         bluetooth: Vec::new(),
         prompt: None,
         keyboard: crate::settings_keyboard::KeyboardFacts::NONE,
+        reduced_motion: crate::settings_motion::MotionFacts::NONE,
     };
 
     #[cfg(feature = "component-lab")]
@@ -2721,6 +2780,103 @@ mod tests {
         );
     }
 
+    #[test]
+    fn reduced_motion_is_a_profile_choice_when_this_build_carries_the_client() {
+        use crate::settings_motion::MotionFacts;
+        use in_gnu_os_desktop_profiles::ReducedMotionPreference as M;
+        let (p, n, b, a) = empty();
+        fn pages<'a>(
+            p: &'a EffectiveProductPreferences,
+            n: &'a NetworkSnapshot,
+            b: &'a BluetoothSnapshot,
+            a: &'a AudioSnapshot,
+            live: &'a LiveFacts,
+        ) -> SettingsFacts<'a> {
+            SettingsFacts {
+                preferences: p,
+                network: n,
+                bluetooth: b,
+                power: PowerSnapshot::Profile(gnos_power::PowerProfile::Balanced),
+                audio: a,
+                profile_writes: true,
+                profile_status: None,
+                profile_ready: true,
+                live,
+                deck_modules: None,
+            }
+        }
+        let choice = |lines: &[SettingsLine]| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Choice {
+                    label,
+                    value,
+                    action,
+                } if label == "Reduced motion" => Some((value.clone(), *action)),
+                _ => None,
+            })
+        };
+
+        let reduce_live = LiveFacts {
+            reduced_motion: MotionFacts {
+                writable: true,
+                busy: false,
+                current: Some(M::Reduce),
+                status: Some("Saved.".into()),
+            },
+            ..LiveFacts::default()
+        };
+        let lines = page_lines(PageId::Appearance, &pages(&p, &n, &b, &a, &reduce_live));
+        assert_eq!(
+            choice(&lines),
+            Some((
+                "Always".to_owned(),
+                SettingsAction::Live(LiveControl::ReducedMotion)
+            ))
+        );
+        assert!(lines.contains(&SettingsLine::Caption("Saved.".into())));
+
+        let follow_live = LiveFacts {
+            reduced_motion: MotionFacts {
+                writable: true,
+                current: Some(M::FollowSystem),
+                ..MotionFacts::NONE
+            },
+            ..LiveFacts::default()
+        };
+        let lines = page_lines(PageId::Appearance, &pages(&p, &n, &b, &a, &follow_live));
+        assert_eq!(
+            choice(&lines),
+            Some((
+                "Follow the system".to_owned(),
+                SettingsAction::Live(LiveControl::ReducedMotion)
+            ))
+        );
+
+        for motion in [
+            MotionFacts {
+                writable: true,
+                busy: true,
+                current: Some(M::Reduce),
+                ..MotionFacts::NONE
+            },
+            MotionFacts {
+                writable: true,
+                ..MotionFacts::NONE
+            },
+        ] {
+            let live = LiveFacts {
+                reduced_motion: motion,
+                ..LiveFacts::default()
+            };
+            let lines = page_lines(PageId::Appearance, &pages(&p, &n, &b, &a, &live));
+            assert!(choice(&lines).is_none());
+            assert!(lines.iter().any(|line| matches!(
+                line,
+                SettingsLine::Value { label, .. } if label == "Reduced motion"
+            )));
+        }
+    }
+
     fn facts<'a>(
         preferences: &'a EffectiveProductPreferences,
         network: &'a NetworkSnapshot,
@@ -2813,10 +2969,12 @@ mod tests {
     }
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
-    /// page is named by subject, and the whole Settings surface offers 90
-    /// choice and stepper controls on the default facts. Adding one takes
-    /// another's place, or an ADR raises the ratchet and says why (ADR-002:
-    /// the Region choice; ADR-001: the Advanced page, ceiling 103).
+    /// page is named by subject, and the whole Settings surface offers at
+    /// most 91 choice and stepper controls (90 on the default facts, 91 with
+    /// the profile client). Adding one takes another's place, or an ADR
+    /// raises the ratchet and says why (ADR-001: the Advanced page, ceiling
+    /// 103; ADR-002: the Region choice; ADR-003: the Reduced motion choice
+    /// of Appearance, 91 with the profile client).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -2839,7 +2997,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 90;
+    const SETTINGS_CONTROLS_RATCHET: usize = 91;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {

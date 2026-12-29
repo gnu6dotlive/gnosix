@@ -47,10 +47,20 @@ impl SceneHost {
             self.system_product_preferences,
         );
         #[cfg(feature = "r12-production-client")]
-        let effective = crate::product_preferences::preserve_durable_bar_projection(
-            effective,
-            self.product_runtime.preferences(),
-        );
+        let effective = {
+            let mut effective = effective;
+            let durable = match self.motion_preference.durable() {
+                MotionPreference::Reduce => {
+                    Some(in_gnu_os_desktop_profiles::ReducedMotionPreference::Reduce)
+                }
+                MotionPreference::NoPreference => None,
+            };
+            crate::product_preferences::apply_reduced_motion_projection(&mut effective, durable);
+            crate::product_preferences::preserve_durable_bar_projection(
+                effective,
+                self.product_runtime.preferences(),
+            )
+        };
         self.product_runtime.set_preferences(effective)
     }
 
@@ -108,6 +118,47 @@ impl SceneHost {
             product_preferences.projection_state,
         );
         if motion_changed || preferences_changed {
+            cx.notify();
+        }
+    }
+
+    /// ADR-003: the profile's durable reduced-motion choice takes effect at
+    /// once, beside the system's portal observation and the command line's
+    /// override. `None` clears the durable override.
+    #[cfg(feature = "r12-production-client")]
+    pub(super) fn apply_durable_reduced_motion(
+        &mut self,
+        preference: Option<in_gnu_os_desktop_profiles::ReducedMotionPreference>,
+        cx: &mut Context<Self>,
+    ) {
+        let durable = MotionPreference::from_durable(preference);
+        let motion_changed = self.motion_preference.update_durable(durable);
+        let preferences_changed = self.refresh_effective_product_preferences();
+        let effective = self.effective_reduced_motion();
+        println!(
+            "GNOS_UX_MOTION_PREFERENCE output={} source=profile value={} effective={} cli_override={}",
+            self.runtime_output
+                .as_ref()
+                .map_or("UNKNOWN", RuntimeId::as_str),
+            durable.as_str(),
+            if effective { "reduce" } else { "no_preference" },
+            self.motion_preference.cli_override_enabled(),
+        );
+        if motion_changed && effective {
+            self.motion_driver.stop();
+        }
+        let product_preferences = self.product_runtime.preferences();
+        println!(
+            "GNOS_UX_EFFECTIVE_PREFERENCES output={} field=reduced_motion value={} source={:?} projection_state={:?}",
+            self.runtime_output
+                .as_ref()
+                .map_or("UNKNOWN", RuntimeId::as_str),
+            product_preferences.reduced_motion,
+            product_preferences.reduced_motion_source,
+            product_preferences.projection_state,
+        );
+        if motion_changed || preferences_changed {
+            self.start_motion_driver(cx);
             cx.notify();
         }
     }

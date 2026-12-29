@@ -443,6 +443,20 @@ pub fn apply_bar_projection(
     }
 }
 
+/// Merge the authority's validated durable reduced-motion choice. The
+/// refreshed projection already carries the system's or the default value; a
+/// durable `Reduce` overrides it and is attributed to the profile. A cleared
+/// or `FollowSystem` choice leaves the system's reading standing.
+pub fn apply_reduced_motion_projection(
+    effective: &mut EffectiveProductPreferences,
+    reduced_motion: Option<ReducedMotionPreference>,
+) {
+    if reduced_motion == Some(ReducedMotionPreference::Reduce) {
+        effective.reduced_motion = true;
+        effective.reduced_motion_source = PreferenceValueSource::DurableProfile;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -806,5 +820,32 @@ mod donor11_projection_tests {
             effective.projection_state,
             ProductPreferenceProjectionState::RecoveryRequired
         );
+    }
+
+    #[test]
+    fn durable_reduced_motion_overrides_the_system_reading_only_when_reduce() {
+        let system = SystemProductPreferences {
+            reduced_motion: Some(false),
+            ..SystemProductPreferences::default()
+        };
+        let mut effective =
+            resolve_without_profile_authority(ProductPreferenceDefaults::default(), system);
+        apply_reduced_motion_projection(&mut effective, Some(ReducedMotionPreference::Reduce));
+        assert!(effective.reduced_motion);
+        assert_eq!(
+            effective.reduced_motion_source,
+            PreferenceValueSource::DurableProfile
+        );
+
+        for choice in [None, Some(ReducedMotionPreference::FollowSystem)] {
+            let mut effective =
+                resolve_without_profile_authority(ProductPreferenceDefaults::default(), system);
+            apply_reduced_motion_projection(&mut effective, choice);
+            assert!(!effective.reduced_motion);
+            assert_eq!(
+                effective.reduced_motion_source,
+                PreferenceValueSource::SystemObservation
+            );
+        }
     }
 }

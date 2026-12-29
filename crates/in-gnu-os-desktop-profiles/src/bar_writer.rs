@@ -10,6 +10,7 @@ enum BarMutation {
     Edge(SetBarEdge),
     Overrides(SetBarPreferenceOverrides),
     Keyboard(SetKeyboardPreference),
+    ReducedMotion(SetReducedMotionPreference),
 }
 impl BarMutation {
     fn request_id(&self) -> [u8; 16] {
@@ -17,6 +18,7 @@ impl BarMutation {
             Self::Edge(request) => request.request_id,
             Self::Overrides(request) => request.request_id,
             Self::Keyboard(request) => request.request_id,
+            Self::ReducedMotion(request) => request.request_id,
         }
     }
     fn epoch(&self) -> [u8; 16] {
@@ -24,6 +26,7 @@ impl BarMutation {
             Self::Edge(request) => request.epoch,
             Self::Overrides(request) => request.epoch,
             Self::Keyboard(request) => request.epoch,
+            Self::ReducedMotion(request) => request.epoch,
         }
     }
     fn profile_id(&self) -> DesktopProfileId {
@@ -31,6 +34,7 @@ impl BarMutation {
             Self::Edge(request) => request.profile_id,
             Self::Overrides(request) => request.profile_id,
             Self::Keyboard(request) => request.profile_id,
+            Self::ReducedMotion(request) => request.profile_id,
         }
     }
 }
@@ -91,6 +95,30 @@ impl BarProfileWriter {
     pub fn apply_keyboard(&mut self, request: SetKeyboardPreference) -> BarWriteReceipt {
         self.apply_mutation(BarMutation::Keyboard(request))
     }
+    /// The selected profile's durable reduced-motion preference, at the
+    /// version a reduced-motion write must name.
+    pub fn read_reduced_motion(&self) -> Result<ReducedMotionProfileSnapshot, ProfileStoreError> {
+        let snapshot = self.read()?;
+        let (document, version) = self.load_expected(&snapshot.version)?;
+        let reduced_motion = document
+            .profiles
+            .into_iter()
+            .find(|profile| profile.id == self.profile_id)
+            .ok_or(ProfileStoreError::UnknownSelectedProfile(self.profile_id))?
+            .preferences
+            .motion
+            .reduced_motion;
+        Ok(ReducedMotionProfileSnapshot {
+            epoch: self.epoch,
+            profile_id: self.profile_id,
+            version,
+            reduced_motion,
+        })
+    }
+    /// Commit the durable reduced-motion preference. `None` clears the override.
+    pub fn apply_reduced_motion(&mut self, request: SetReducedMotionPreference) -> BarWriteReceipt {
+        self.apply_mutation(BarMutation::ReducedMotion(request))
+    }
     fn apply_mutation(&mut self, mutation: BarMutation) -> BarWriteReceipt {
         let request_id = mutation.request_id();
         let refusal = |code| BarWriteReceipt {
@@ -118,6 +146,7 @@ impl BarProfileWriter {
                 BarMutation::Edge(request) => self.apply_edge_uncached(request),
                 BarMutation::Overrides(request) => self.apply_overrides_uncached(request),
                 BarMutation::Keyboard(request) => self.apply_keyboard_uncached(request),
+                BarMutation::ReducedMotion(request) => self.apply_reduced_motion_uncached(request),
             };
             match result {
                 Ok((code, version)) => BarWriteReceipt {
@@ -224,6 +253,19 @@ impl BarProfileWriter {
             return Ok((BarWriteCode::AlreadySatisfied, version));
         }
         profile.preferences.keyboard = request.keyboard.clone();
+        let version = self.commit_changed(&request.expected, document)?;
+        Ok((BarWriteCode::Applied, version))
+    }
+    fn apply_reduced_motion_uncached(
+        &self,
+        request: &SetReducedMotionPreference,
+    ) -> Result<(BarWriteCode, ProfileVersion), ProfileStoreError> {
+        let (mut document, version) = self.load_expected(&request.expected)?;
+        let profile = self.profile_mut(&mut document)?;
+        if profile.preferences.motion.reduced_motion == request.reduced_motion {
+            return Ok((BarWriteCode::AlreadySatisfied, version));
+        }
+        profile.preferences.motion.reduced_motion = request.reduced_motion;
         let version = self.commit_changed(&request.expected, document)?;
         Ok((BarWriteCode::Applied, version))
     }
