@@ -144,6 +144,16 @@ fn row_element(row: UtilitiesRow) -> Div {
         UtilitiesRow::Volume {
             percent, preview, ..
         } => slider_element(rect, preview.or(percent), false),
+        UtilitiesRow::Wifi { label, active, .. } => placed(rect).flex().items_center().child(line(
+            &label,
+            if active {
+                COLOR_PRIMARY
+            } else {
+                COLOR_ON_SURFACE
+            },
+            TEXT,
+            LINE,
+        )),
     }
 }
 

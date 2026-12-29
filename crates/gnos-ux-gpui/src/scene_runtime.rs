@@ -6811,6 +6811,15 @@ impl Render for SceneHost {
                             cx.stop_propagation();
                             return;
                         }
+                        // Q11: a Wi-Fi passphrase being typed in Utilities.
+                        #[cfg(feature = "component-lab")]
+                        if this.utilities.is_open()
+                            && this.utilities_state.prompt.is_some()
+                            && this.settings_prompt_key(event, cx)
+                        {
+                            cx.stop_propagation();
+                            return;
+                        }
                         if this.settings.is_open() {
                             // GNOSIX-INPUT-02: the keyboard layout search.
                             #[cfg(all(

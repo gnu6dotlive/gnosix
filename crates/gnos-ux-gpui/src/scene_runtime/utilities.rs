@@ -345,6 +345,9 @@ impl SceneHost {
         cx: &mut Context<Self>,
     ) {
         let anchor = self.status_icons_anchor(side);
+        if self.utilities.is_open() {
+            self.settings_read_wifi(cx);
+        }
         let mut changed = self.utilities.place(side, viewport, anchor);
         let toggles = self.utilities_toggles();
         // A pending toggle settles when its state is observed, or times out.
@@ -373,7 +376,27 @@ impl SceneHost {
         }
         let audio =
             crate::bar_audio_popout::AudioPopoutModel::from_snapshot(self.product_runtime.audio());
+        let wifi = self
+            .utilities_state
+            .wifi
+            .iter()
+            .take(5)
+            .map(|network| crate::utilities_panel::WifiChoice {
+                label: format!("{}  {} %", network.ssid, network.strength),
+                active: network.active,
+                needs_password: !network.active && !network.can_connect_without_passphrase(),
+            })
+            .collect();
+        let prompt = self.utilities_state.prompt.as_ref().map(|p| {
+            format!(
+                "{}: {}|",
+                gnos_i18n::tf("Password for {network}", &[("network", &p.network.ssid)]),
+                "•".repeat(p.text.chars().count())
+            )
+        });
         let model = UtilitiesModel {
+            wifi,
+            prompt,
             toggles: self.utilities_toggles(),
             brightness: self
                 .utilities_state
@@ -502,6 +525,7 @@ impl SceneHost {
         self.utilities.toggle_open();
         if opening {
             // The OSD gives way (the other surfaces already have).
+            self.settings_read_wifi(cx);
             if self.bar_osd.close() {
                 self.report_osd("closing");
             }
@@ -698,6 +722,21 @@ impl SceneHost {
     fn utilities_effect(&mut self, effect: UtilitiesEffect, cx: &mut Context<Self>) {
         match effect {
             UtilitiesEffect::Toggle { kind, enable } => self.utilities_toggle(kind, enable, cx),
+            UtilitiesEffect::WifiPassword(index) => {
+                if let Some(network) = self.utilities_state.wifi.get(usize::from(index)).cloned() {
+                    self.utilities_state.prompt = Some(WifiPrompt {
+                        network,
+                        text: String::new(),
+                    });
+                    println!("GNOS_UX_UTILITIES_WIFI prompt=opened");
+                    self.sync_utilities_panel_after_change(cx);
+                }
+            }
+            UtilitiesEffect::WifiConnect(index) => {
+                if let Some(network) = self.utilities_state.wifi.get(usize::from(index)).cloned() {
+                    self.utilities_connect_wifi(network, cx);
+                }
+            }
             UtilitiesEffect::Volume { percent } => {
                 let model = crate::bar_audio_popout::AudioPopoutModel::from_snapshot(
                     self.product_runtime.audio(),
@@ -1384,6 +1423,42 @@ impl SceneHost {
                 println!("GNOS_UX_SETTINGS_LIVE wifi_networks={}", networks.len());
                 view.utilities_state.wifi = networks;
                 view.utilities_state.wifi_reading = false;
+                view.refresh_settings_lines(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Place the panel beside the status icons and give it the observed
+    /// state; used after a quick-settings action changed its content.
+    fn sync_utilities_panel_after_change(&mut self, cx: &mut Context<Self>) {
+        let side = self.rail_side();
+        let viewport = self.bar_viewport;
+        self.sync_utilities(side, viewport, cx);
+        self.start_motion_driver(cx);
+        cx.notify();
+    }
+
+    /// Q11: connect to one Wi-Fi network from the quick-settings list.
+    fn utilities_connect_wifi(
+        &mut self,
+        network: gnos_network::WifiNetwork,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn(async move |this, cx| {
+            let outcome = cx
+                .background_executor()
+                .spawn(async move {
+                    match zbus::Connection::system().await {
+                        Ok(bus) => gnos_network::connect(&bus, &network).await,
+                        Err(error) => gnos_network::WifiConnectOutcome::Failed(error.to_string()),
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |view, cx| {
+                println!("GNOS_UX_UTILITIES_WIFI connect outcome={outcome:?}");
+                view.utilities_state.wifi_read_at = None;
                 view.refresh_settings_lines(cx);
                 cx.notify();
             });

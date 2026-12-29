@@ -30,6 +30,7 @@ const TOGGLE_HEIGHT: f32 = 66.0;
 const TOGGLE_GAP: f32 = 6.0;
 const ROW: f32 = 40.0;
 const STATUS_ROW: f32 = 22.0;
+const WIFI_ROW: f32 = 28.0;
 const LABEL_WIDTH: f32 = 104.0;
 /// How fast the shown height follows the content (per second; about
 /// 250 ms to settle), and when it counts as arrived.
@@ -173,16 +174,40 @@ pub struct UtilitiesModel {
     /// Q3: the observed Wi-Fi networks and Bluetooth devices (already
     /// formatted lines), listed under the status lines.
     pub details: Vec<String>,
+    /// Q3/Q11: the Wi-Fi networks in range, clickable below the panel.
+    pub wifi: Vec<WifiChoice>,
+    /// Q11: the passphrase prompt line (what it asks and the masked dots).
+    pub prompt: Option<String>,
     /// Displays are being detected (DDC/CI is slow).
     pub detecting: bool,
+}
+
+/// One Wi-Fi network row in Utilities.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WifiChoice {
+    pub label: String,
+    pub active: bool,
+    pub needs_password: bool,
 }
 
 /// What the scene turns into a typed power.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UtilitiesEffect {
-    Toggle { kind: ToggleKind, enable: bool },
-    Brightness { index: usize, percent: u8 },
-    Volume { percent: u8 },
+    Toggle {
+        kind: ToggleKind,
+        enable: bool,
+    },
+    Brightness {
+        index: usize,
+        percent: u8,
+    },
+    Volume {
+        percent: u8,
+    },
+    /// Connect to this Wi-Fi network without a passphrase.
+    WifiConnect(u8),
+    /// Ask for this Wi-Fi network's passphrase.
+    WifiPassword(u8),
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -231,6 +256,17 @@ pub enum UtilitiesRow {
     Volume {
         percent: Option<u8>,
         preview: Option<u8>,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+    /// Q11: one Wi-Fi network row (click connects or asks its passphrase).
+    Wifi {
+        index: usize,
+        label: String,
+        active: bool,
+        needs_password: bool,
         x: f32,
         y: f32,
         width: f32,
@@ -289,6 +325,13 @@ impl UtilitiesRow {
                 width,
                 height,
                 ..
+            }
+            | Self::Wifi {
+                x,
+                y,
+                width,
+                height,
+                ..
             } => (*x, *y, *width, *height),
         }
     }
@@ -304,6 +347,7 @@ enum Press {
     Toggle(ToggleKind),
     Slider(usize),
     Volume,
+    Wifi(usize, bool),
 }
 
 fn volume_percent(x: f32, width: f32, lx: f32) -> u8 {
@@ -484,6 +528,16 @@ impl UtilitiesPanel {
             + HEADER
             + GAP / 2.0
             + ROW
+            + if self.model.wifi.is_empty() {
+                0.0
+            } else {
+                HEADER + GAP / 2.0 + self.model.wifi.len() as f32 * WIFI_ROW
+            }
+            + if self.model.prompt.is_some() {
+                STATUS_ROW
+            } else {
+                0.0
+            }
             + PAD
     }
 
@@ -581,6 +635,39 @@ impl UtilitiesPanel {
             width: inner,
             height: ROW,
         });
+        y += ROW;
+        if !self.model.wifi.is_empty() {
+            rows.push(UtilitiesRow::Header {
+                text: t("Wi-Fi networks"),
+                x: PAD,
+                y,
+                width: inner,
+                height: HEADER,
+            });
+            y += HEADER + GAP / 2.0;
+            for (index, choice) in self.model.wifi.iter().enumerate() {
+                rows.push(UtilitiesRow::Wifi {
+                    index,
+                    label: choice.label.clone(),
+                    active: choice.active,
+                    needs_password: choice.needs_password,
+                    x: PAD,
+                    y,
+                    width: inner,
+                    height: WIFI_ROW,
+                });
+                y += WIFI_ROW;
+            }
+        }
+        if let Some(text) = &self.model.prompt {
+            rows.push(UtilitiesRow::Caption {
+                text: text.clone(),
+                x: PAD,
+                y,
+                width: inner,
+                height: STATUS_ROW,
+            });
+        }
         rows
     }
 
@@ -692,6 +779,17 @@ impl UtilitiesPanel {
                     self.volume_preview = Some(p);
                     outcome.changed = true;
                 }
+                UtilitiesRow::Wifi {
+                    index,
+                    active,
+                    needs_password,
+                    ..
+                } => {
+                    if !active {
+                        self.press = Some(Press::Wifi(index, needs_password));
+                        outcome.changed = true;
+                    }
+                }
                 _ => {}
             }
         }
@@ -771,6 +869,25 @@ impl UtilitiesPanel {
                     outcome.changed = true;
                 }
             }
+            Press::Wifi(index, needs_password) => {
+                let here = self
+                    .local(x, y)
+                    .and_then(|(lx, ly)| self.rows().into_iter().find(|r| r.contains(lx, ly)));
+                if let Some(UtilitiesRow::Wifi {
+                    index: hit,
+                    active: false,
+                    ..
+                }) = here
+                    && hit == index
+                {
+                    let effect = if needs_password {
+                        UtilitiesEffect::WifiPassword(index as u8)
+                    } else {
+                        UtilitiesEffect::WifiConnect(index as u8)
+                    };
+                    outcome.effects.push(effect);
+                }
+            }
         }
         outcome
     }
@@ -809,6 +926,8 @@ mod tests {
             volume: Some(50),
             status: Vec::new(),
             details: Vec::new(),
+            wifi: Vec::new(),
+            prompt: None,
             detecting: false,
         }
     }
@@ -952,6 +1071,50 @@ mod tests {
                 preview: Some(_),
                 ..
             }
+        )));
+    }
+
+    #[test]
+    fn wifi_rows_click_for_connect_or_passphrase_and_the_prompt_shows() {
+        let mut p = open_panel(RailSide::Left, 1);
+        let mut m = p.model().clone();
+        m.wifi = vec![
+            WifiChoice {
+                label: "gnu6-lab  80 %".into(),
+                active: false,
+                needs_password: true,
+            },
+            WifiChoice {
+                label: "gnu6-invite  60 %".into(),
+                active: false,
+                needs_password: false,
+            },
+            WifiChoice {
+                label: "connected  90 %".into(),
+                active: true,
+                needs_password: false,
+            },
+        ];
+        m.prompt = Some("Password for gnu6-lab: ••|".into());
+        p.set_model(m);
+        p.tick(Instant::now(), true);
+        let click = |p: &mut UtilitiesPanel, index: usize| {
+            let (x, y) = centre(
+                p,
+                |r| matches!(r, UtilitiesRow::Wifi { index: i, .. } if *i == index),
+            );
+            assert!(p.pointer_down(x, y).consumed);
+            p.pointer_up(x, y).effects
+        };
+        assert_eq!(click(&mut p, 0), [UtilitiesEffect::WifiPassword(0)]);
+        assert_eq!(click(&mut p, 1), [UtilitiesEffect::WifiConnect(1)]);
+        assert!(
+            click(&mut p, 2).is_empty(),
+            "the active network does not reconnect"
+        );
+        assert!(p.rows().iter().any(|r| matches!(
+            r,
+            UtilitiesRow::Caption { text, .. } if text == "Password for gnu6-lab: ••|"
         )));
     }
 
