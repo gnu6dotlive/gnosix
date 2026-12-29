@@ -52,6 +52,45 @@ impl EditDone {
     }
 }
 
+/// A keyboard-reachable control of the edit mode: the three `+` slots, then
+/// the « Done » pill.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum EditControl {
+    Slot(u8),
+    Done,
+}
+
+impl EditControl {
+    pub(super) const ORDER: [Self; 4] = [Self::Slot(0), Self::Slot(1), Self::Slot(2), Self::Done];
+
+    pub(super) fn token(self) -> &'static str {
+        match self {
+            Self::Slot(0) => "slot0",
+            Self::Slot(1) => "slot1",
+            Self::Slot(_) => "slot2",
+            Self::Done => "done",
+        }
+    }
+}
+
+/// Tab / Shift+Tab through the edit controls, wrapping at both ends.
+pub(super) fn cycle_control(current: Option<EditControl>, dir: isize) -> EditControl {
+    let n = EditControl::ORDER.len() as isize;
+    let index = match current {
+        Some(control) => EditControl::ORDER
+            .iter()
+            .position(|c| *c == control)
+            .unwrap_or(0) as isize,
+        None => {
+            if dir >= 0 {
+                return EditControl::ORDER[0];
+            }
+            return EditControl::ORDER[EditControl::ORDER.len() - 1];
+        }
+    };
+    EditControl::ORDER[(index + dir).rem_euclid(n) as usize]
+}
+
 /// Where the edit mode's « Done » pill stands on a viewport.
 pub(super) fn done_rect(viewport: (f32, f32), side: RailSide) -> EditDone {
     let (rx, ry, rw, rh) = side.rail_rect(viewport);
@@ -217,6 +256,7 @@ impl SceneHost {
     /// Leave the edit mode, forgetting the pointer's transient hover state.
     pub(super) fn bar_edit_stop(&mut self) {
         self.bar_edit_mode = false;
+        self.bar_edit_focus = None;
         self.reset_bar_edit_pointer();
     }
 
@@ -256,22 +296,10 @@ impl SceneHost {
         true
     }
 
-    /// A primary press on a `+` slot: open the hidden-module menu for that
-    /// zone. Returns whether the press was a slot's.
-    pub(super) fn bar_edit_slot_click(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
-        if !self.bar_edit_mode || self.bar_travelling || self.settings.is_open() {
-            return false;
-        }
-        let Some(zone) = self
-            .bar_edit_slots()
-            .into_iter()
-            .find(|slot| slot.contains(x, y))
-            .map(|slot| slot.zone)
-        else {
-            return false;
-        };
+    /// Open the hidden-module menu for `zone`, anchored at `(x, y)`.
+    fn bar_edit_open_slot(&mut self, zone: u8, x: f32, y: f32, cx: &mut Context<Self>) {
         let Some(order) = self.bar_rest_order.as_ref() else {
-            return false;
+            return;
         };
         let hidden = hidden_modules(order);
         match crate::scene_runtime::bar_menu::BarMenu::open_add(
@@ -295,8 +323,82 @@ impl SceneHost {
                 println!("GNOS_UX_BAR_EDIT action=slot zone={zone} hidden=0");
             }
         }
+    }
+
+    /// A primary press on a `+` slot: open the hidden-module menu for that
+    /// zone. Returns whether the press was a slot's.
+    pub(super) fn bar_edit_slot_click(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
+        if !self.bar_edit_mode || self.bar_travelling || self.settings.is_open() {
+            return false;
+        }
+        let Some(zone) = self
+            .bar_edit_slots()
+            .into_iter()
+            .find(|slot| slot.contains(x, y))
+            .map(|slot| slot.zone)
+        else {
+            return false;
+        };
+        self.bar_edit_open_slot(zone, x, y, cx);
         self.swallow_click = true;
         true
+    }
+
+    /// Keyboard on the edit mode: Tab / Shift+Tab (or arrows) walk the three
+    /// `+` slots and « Done »; Enter / Space opens the add menu for a slot or
+    /// finishes on « Done ». Escape is left to the scene handler.
+    pub(super) fn bar_edit_key(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.bar_edit_mode || self.bar_travelling || self.settings.is_open() {
+            return false;
+        }
+        let shift = event.keystroke.modifiers.shift;
+        match event.keystroke.key.as_str() {
+            "tab" | "down" | "right" => {
+                let dir = if shift { -1 } else { 1 };
+                let next = cycle_control(self.bar_edit_focus, dir);
+                self.bar_edit_focus = Some(next);
+                println!("GNOS_UX_BAR_EDIT focus={}", next.token());
+                cx.notify();
+                true
+            }
+            "up" | "left" => {
+                let next = cycle_control(self.bar_edit_focus, -1);
+                self.bar_edit_focus = Some(next);
+                println!("GNOS_UX_BAR_EDIT focus={}", next.token());
+                cx.notify();
+                true
+            }
+            "enter" | "space" => {
+                match self.bar_edit_focus {
+                    Some(EditControl::Slot(zone)) => {
+                        if let Some(slot) = self
+                            .bar_edit_slots()
+                            .into_iter()
+                            .find(|slot| slot.zone == zone)
+                        {
+                            self.bar_edit_open_slot(
+                                zone,
+                                slot.x + slot.size / 2.0,
+                                slot.y + slot.size / 2.0,
+                                cx,
+                            );
+                        }
+                    }
+                    Some(EditControl::Done) => {
+                        self.bar_edit_stop();
+                        println!("GNOS_UX_BAR_EDIT state=stop reason=done");
+                        cx.notify();
+                    }
+                    None => {}
+                }
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Escape leaves the edit mode; returns whether it was on.
@@ -368,16 +470,19 @@ impl SceneHost {
                         .border_1()
                         .border_color(ring_color)
                 }))
-                .children(slots.into_iter().map(|slot| {
-                    let hot = self.bar_edit_slot_hover == Some(slot.zone);
-                    gpui::div()
+                .children(slots.into_iter().map(move |slot| {
+                    let focused = self.bar_edit_focus == Some(EditControl::Slot(slot.zone));
+                    let hot = focused || self.bar_edit_slot_hover == Some(slot.zone);
+                    let mut control = gpui::div()
+                        .id(("gnosix-bar-edit-slot", usize::from(slot.zone)))
+                        .role(gpui::Role::Button)
+                        .aria_label(gnos_i18n::t("Add a module"))
                         .absolute()
                         .left(px(slot.x))
                         .top(px(slot.y))
                         .w(px(slot.size))
                         .h(px(slot.size))
                         .rounded(px(radius))
-                        .border_1()
                         .border_color(if hot {
                             rgba(COLOR_PRIMARY)
                         } else {
@@ -387,7 +492,13 @@ impl SceneHost {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(line("+", COLOR_PRIMARY, 18.0, 20.0))
+                        .child(line("+", COLOR_PRIMARY, 18.0, 20.0));
+                    control = if focused {
+                        control.border_2()
+                    } else {
+                        control.border_1()
+                    };
+                    control
                 }))
                 .children(done),
         )
@@ -402,9 +513,10 @@ impl SceneHost {
     ) -> impl gpui::IntoElement {
         use crate::notification_view::{line, with_alpha};
         use crate::reference_bar::COLOR_PRIMARY;
-        let hot = self.bar_edit_done_hover;
+        let focused = self.bar_edit_focus == Some(EditControl::Done);
+        let hot = focused || self.bar_edit_done_hover;
         let radius = crate::panel_rail::radius();
-        gpui::div()
+        let mut pill = gpui::div()
             .id("gnosix-bar-edit-done")
             .absolute()
             .left(px(rect.x))
@@ -417,7 +529,6 @@ impl SceneHost {
             } else {
                 rgba(surface)
             })
-            .border_1()
             .border_color(if hot {
                 rgba(COLOR_PRIMARY)
             } else {
@@ -428,7 +539,13 @@ impl SceneHost {
             .flex()
             .items_center()
             .justify_center()
-            .child(line(gnos_i18n::t("Done editing"), ink, 13.0, 16.0))
+            .child(line(gnos_i18n::t("Done editing"), ink, 13.0, 16.0));
+        pill = if focused {
+            pill.border_2()
+        } else {
+            pill.border_1()
+        };
+        pill
     }
 }
 
@@ -556,5 +673,32 @@ mod tests {
         );
         assert_eq!(crate::panel_rail::radius(), 10.0);
         assert_eq!(crate::panel_rail::radius() + 2.0, 12.0);
+    }
+    #[test]
+    fn the_edit_keyboard_walks_slots_then_done_and_wraps() {
+        assert_eq!(cycle_control(None, 1), EditControl::Slot(0));
+        assert_eq!(cycle_control(None, -1), EditControl::Done);
+        assert_eq!(
+            cycle_control(Some(EditControl::Slot(0)), 1),
+            EditControl::Slot(1)
+        );
+        assert_eq!(
+            cycle_control(Some(EditControl::Slot(2)), 1),
+            EditControl::Done
+        );
+        assert_eq!(
+            cycle_control(Some(EditControl::Done), 1),
+            EditControl::Slot(0)
+        );
+        assert_eq!(
+            cycle_control(Some(EditControl::Slot(0)), -1),
+            EditControl::Done
+        );
+        assert_eq!(
+            cycle_control(Some(EditControl::Done), -1),
+            EditControl::Slot(2)
+        );
+        assert_eq!(EditControl::Slot(0).token(), "slot0");
+        assert_eq!(EditControl::Done.token(), "done");
     }
 }

@@ -523,6 +523,9 @@ struct SceneHost {
     bar_edit_slot_hover: Option<u8>,
     #[cfg(feature = "component-lab")]
     bar_edit_done_hover: bool,
+    /// BAR-01L: the edit control reached by Tab (slots, then Done).
+    #[cfg(feature = "component-lab")]
+    bar_edit_focus: Option<bar_edit::EditControl>,
     /// BAR-01K: the open menu's extrusion on the shared material spring.
     #[cfg(feature = "component-lab")]
     bar_overlay_reveal: bar_menu::MenuReveal,
@@ -1820,6 +1823,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             bar_edit_slot_hover: None,
             #[cfg(feature = "component-lab")]
             bar_edit_done_hover: false,
+            #[cfg(feature = "component-lab")]
+            bar_edit_focus: None,
             #[cfg(feature = "component-lab")]
             bar_overlay_reveal: bar_menu::MenuReveal::default(),
             #[cfg(feature = "component-lab")]
@@ -6941,6 +6946,12 @@ impl Render for SceneHost {
                         // BAR-01K: an open Bar menu owns the keyboard.
                         #[cfg(feature = "component-lab")]
                         if this.bar_menu_key(event, cx) {
+                            cx.stop_propagation();
+                            return;
+                        }
+                        // BAR-01L: edit mode's `+` slots and Done on Tab/Enter.
+                        #[cfg(feature = "component-lab")]
+                        if this.bar_edit_key(event, cx) {
                             cx.stop_propagation();
                             return;
                         }
