@@ -2667,7 +2667,7 @@ impl Render for SceneHost {
                 let (left, bottom) = self
                     .side_deck_centre(viewport)
                     .map_or((left, bottom), |(cx, cy)| {
-                        (cx - width / 2.0, cy + crate::deck::HEIGHT / 2.0)
+                        (cx - width / 2.0, cy + crate::deck::height() / 2.0)
                     });
                 // DECK-01B: the wave widens the Deck about the pointer; the
                 // Dock envelope takes the widened base.

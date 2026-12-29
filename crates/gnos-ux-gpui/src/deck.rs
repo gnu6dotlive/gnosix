@@ -47,6 +47,36 @@ pub const SEPARATOR: f32 = 1.0;
 // card is the slot DECK-01C turns into the search field.
 /// The Deck's height.
 pub const HEIGHT: f32 = CARD + 2.0 * PAD;
+
+/// ADR-001 (Advanced > Matiere): the gap around the cards in force
+/// (`GAP` unless the shell's surfaces made it a preference).
+pub fn gap() -> f32 {
+    #[cfg(feature = "component-lab")]
+    {
+        crate::surface_prefs::current().shape.deck_gap_px as f32
+    }
+    #[cfg(not(feature = "component-lab"))]
+    {
+        GAP
+    }
+}
+
+/// ADR-001 (Advanced > Matiere): the cards' inset from the edge (`PAD`).
+pub fn pad() -> f32 {
+    #[cfg(feature = "component-lab")]
+    {
+        crate::surface_prefs::current().shape.deck_pad_px as f32
+    }
+    #[cfg(not(feature = "component-lab"))]
+    {
+        PAD
+    }
+}
+
+/// The Deck's row height with the pad in force.
+pub fn height() -> f32 {
+    CARD + 2.0 * pad()
+}
 /// Running indicator: at most this many dots per appcard.
 pub const MAX_DOTS: usize = 3;
 
@@ -289,11 +319,11 @@ pub fn deck_width(cards: &[DeckCard]) -> f32 {
 pub fn deck_width_spaced(cards: &[DeckCard], spacing: &DeckSpacing) -> f32 {
     let slots = slots(cards, spacing);
     let last = slots.len().saturating_sub(1);
-    2.0 * PAD
+    2.0 * pad()
         + slots
             .iter()
             .enumerate()
-            .map(|(i, (s, p))| (slot_width(*s) + if i < last { GAP } else { 0.0 }) * p)
+            .map(|(i, (s, p))| (slot_width(*s) + if i < last { gap() } else { 0.0 }) * p)
             .sum::<f32>()
 }
 
@@ -304,14 +334,14 @@ pub fn deck_layout(cards: &[DeckCard], x: f32, y: f32) -> DeckLayout {
 
 pub fn deck_layout_spaced(cards: &[DeckCard], spacing: &DeckSpacing, x: f32, y: f32) -> DeckLayout {
     let mut layout = DeckLayout {
-        deck: Rect::new(x, y, deck_width_spaced(cards, spacing), HEIGHT),
+        deck: Rect::new(x, y, deck_width_spaced(cards, spacing), height()),
         cards: Vec::with_capacity(cards.len()),
         separators: Vec::new(),
         modules: Vec::new(),
         control: Rect::new(0.0, 0.0, 0.0, 0.0),
     };
-    let mut at = x + PAD;
-    let top = y + PAD;
+    let mut at = x + pad();
+    let top = y + pad();
     for (slot, presence) in slots(cards, spacing) {
         let width = slot_width(slot);
         match slot {
@@ -330,7 +360,7 @@ pub fn deck_layout_spaced(cards: &[DeckCard], spacing: &DeckSpacing, x: f32, y: 
                 layout.modules.push((module, card));
             }
         }
-        at += (width + GAP) * presence;
+        at += (width + gap()) * presence;
     }
     layout
 }
