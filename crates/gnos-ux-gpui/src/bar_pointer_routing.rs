@@ -51,7 +51,7 @@ pub struct BarPointerConfig {
 impl Default for BarPointerConfig {
     fn default() -> Self {
         Self {
-            status_popouts: true,
+            status_popouts: false,
             tray_popouts: true,
             active_window_popout: true,
             active_window_show_on_hover: true,
@@ -714,7 +714,7 @@ mod tests {
     }
 
     #[test]
-    fn hover_on_status_icon_shows_its_popout_and_gaps_hide() {
+    fn hover_on_status_icon_opens_no_popout_and_gaps_hide() {
         let mut r = router(BarPointerConfig::default());
         let bar = BarPresentation::captured_oracle_2026_10_07();
         let first = bar
@@ -724,17 +724,17 @@ mod tests {
             .map(StatusEntryKind::from)
             .expect("oracle has a status entry");
         let y = centre(&r, BarTarget::StatusEntry(first));
-        let intents = r
-            .pointer_moved(30.0, y, 1, PopoutContext::default())
-            .unwrap();
-        assert!(matches!(
-            intents.as_slice(),
-            [BarPointerIntent::Popout(PopoutChange::Show { popout: BarPopout::Status(k), .. })] if *k == first
-        ));
+        // Q3: the status icons open the single quick-settings panel on a
+        // click; hovering one no longer raises a popout of its own.
+        assert!(
+            r.pointer_moved(30.0, y, 1, PopoutContext::default())
+                .unwrap()
+                .is_empty()
+        );
         // The vertical gap between Workspaces and the first spacer is not a child.
         let (_, ws_bottom) = r.vertical_extent(BarTarget::Workspaces).unwrap();
         let open = PopoutContext {
-            current: Some(BarPopout::Status(first)),
+            current: Some(BarPopout::ActiveWindow),
             ..PopoutContext::default()
         };
         assert_eq!(

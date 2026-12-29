@@ -277,7 +277,6 @@ pub enum SurfaceSetting {
     AimSlack,
     AimSpeed,
     AimWindow,
-    StatusOnHover,
     TrayOnHover,
     Dwell(u8),
     Grace(u8),
@@ -1219,17 +1218,6 @@ fn behaviour_lines(
     ]);
     if p.dashboard_on_hover {
         lines.extend(timing(1));
-    }
-    lines.extend([
-        SettingsLine::Header(t("Status popouts").into()),
-        switch(
-            "Open when the pointer rests on their icon", // i18n
-            b.status_on_hover,
-            S::StatusOnHover,
-        ),
-    ]);
-    if b.status_on_hover {
-        lines.extend(timing(2));
     }
     lines.extend([
         SettingsLine::Header(t("Tray menus").into()),

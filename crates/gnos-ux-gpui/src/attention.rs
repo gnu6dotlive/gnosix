@@ -137,13 +137,10 @@ pub fn triggers(prefs: &SurfacePrefs) -> Vec<(Attendant, Trigger)> {
             },
         ),
     ];
-    // The status popouts: by hover, or not at all (a click on the status
-    // icons is Utilities').
-    let status = if prefs.behaviour.status_on_hover {
-        hover(prefs.behaviour.status)
-    } else {
-        Trigger::Off
-    };
+    // Q3: the per-status popouts are replaced by the single quick-settings
+    // panel (Utilities), opened on a click of the status icons; hovering a
+    // status icon opens no popout of its own.
+    let status = Trigger::Off;
     all.extend(Attendant::POPOUTS[1..].iter().map(|a| (*a, status)));
     all.extend([
         // Its actions shut the hardware down: a click, and nothing else.

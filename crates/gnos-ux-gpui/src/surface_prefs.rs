@@ -345,9 +345,9 @@ impl ThumbnailPrefs {
 pub struct BehaviourPrefs {
     pub workspaces: Timing,
     pub dashboard: Timing,
-    /// The status popouts (audio, network, Bluetooth, battery) open when the
-    /// pointer rests on their icon (else not at all: a click on the icons is
-    /// Utilities').
+    /// Legacy (Q3, 2026-12-29): the per-status popouts were replaced by the
+    /// single Utilities panel opened on a click of the status icons. Kept so
+    /// an older `surfaces.json` still loads; no surface reads them.
     pub status_on_hover: bool,
     pub status: Timing,
     /// A tray item's menu opens when the pointer rests on it (else on a
