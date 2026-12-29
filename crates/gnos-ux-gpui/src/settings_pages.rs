@@ -49,6 +49,9 @@ pub enum PageId {
 pub enum Category {
     Appearance,
     Connectivity,
+    /// Q13 (Agnosix M6, 2026-12-20): one category for the hardware — display,
+    /// audio, Bluetooth, power; connectivity keeps the network alone.
+    Devices,
     System,
     Shell,
     About,
@@ -59,6 +62,7 @@ impl Category {
         match self {
             Self::Appearance => t("Appearance"),
             Self::Connectivity => t("Connectivity"),
+            Self::Devices => t("Devices"),
             Self::System => t("System"),
             Self::Shell => t("Shell"),
             Self::About => t("About"),
@@ -66,26 +70,28 @@ impl Category {
     }
 }
 
-/// Catalogue order, grouped like the reference's navigation pane (R01).
+/// Catalogue order, grouped like the reference's navigation pane (R01); Q13
+/// (Agnosix M6) adds the Devices category and moves apps, notifications and
+/// language to System, as the ported mockup lists them.
 pub const PAGES: [(PageId, Category); 19] = [
     (PageId::Appearance, Category::Appearance),
     (PageId::WallpaperAndStyle, Category::Appearance),
-    (PageId::Display, Category::Connectivity),
     (PageId::Network, Category::Connectivity),
-    (PageId::Bluetooth, Category::Connectivity),
-    (PageId::Audio, Category::Connectivity),
-    (PageId::Power, Category::System),
-    (PageId::Lock, Category::System),
+    (PageId::Display, Category::Devices),
+    (PageId::Audio, Category::Devices),
+    (PageId::Bluetooth, Category::Devices),
+    (PageId::Power, Category::Devices),
     (PageId::Updates, Category::System),
-    (PageId::Plugins, Category::System),
+    (PageId::LanguageAndRegion, Category::System),
+    (PageId::Lock, Category::System),
+    (PageId::Apps, Category::System),
+    (PageId::Notifications, Category::System),
     (PageId::Bar, Category::Shell),
     (PageId::Deck, Category::Shell),
     (PageId::Surfaces, Category::Shell),
     (PageId::Behaviour, Category::Shell),
-    (PageId::Apps, Category::Shell),
-    (PageId::Notifications, Category::Shell),
     (PageId::Dictation, Category::Shell),
-    (PageId::LanguageAndRegion, Category::Shell),
+    (PageId::Plugins, Category::Shell),
     (PageId::About, Category::About),
 ];
 
@@ -96,7 +102,7 @@ impl PageId {
             Self::WallpaperAndStyle => t("Wallpaper & style"),
             Self::Display => t("Display"),
             Self::Network => t("Network"),
-            Self::Bluetooth => t("Connected devices"),
+            Self::Bluetooth => t("Bluetooth"),
             Self::Audio => t("Audio"),
             Self::Power => t("Power"),
             Self::Updates => t("Updates"),
