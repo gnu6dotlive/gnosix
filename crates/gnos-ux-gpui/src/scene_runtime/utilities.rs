@@ -253,6 +253,63 @@ impl SceneHost {
         vec![network_line, bluetooth_line, power_line]
     }
 
+    /// Q3: the Wi-Fi networks and Bluetooth devices the popouts showed,
+    /// compact lines under the status lines (at most five each).
+    fn utilities_detail_lines(&self) -> Vec<String> {
+        use gnos_i18n::t;
+        let mut out = Vec::new();
+        let network = self.product_runtime.network();
+        if network.provider == gnos_network::NetworkProviderState::Available {
+            let mut networks: Vec<(bool, u8, &str)> = network
+                .devices
+                .values()
+                .filter(|d| {
+                    d.kind == gnos_network::NetworkDeviceKind::Wifi && d.relevance.is_user_facing()
+                })
+                .filter_map(|d| {
+                    d.wifi
+                        .as_ref()
+                        .map(|w| (d.state.is_connected(), w.strength, w.ssid.as_str()))
+                })
+                .collect();
+            networks.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(b.2)));
+            for (connected, _, ssid) in networks.into_iter().take(5) {
+                if connected {
+                    out.push(format!("· {ssid} ({})", t("Connected")));
+                } else {
+                    out.push(format!("· {ssid}"));
+                }
+            }
+        }
+        let bluetooth = self.product_runtime.bluetooth();
+        if bluetooth.provider == gnos_bluetooth::BluetoothProviderState::Available
+            && bluetooth.adapters.values().any(|a| a.powered)
+        {
+            let mut devices: Vec<(bool, bool, String)> = bluetooth
+                .devices
+                .values()
+                .map(|d| {
+                    (
+                        d.connected,
+                        d.paired,
+                        d.alias
+                            .clone()
+                            .unwrap_or_else(|| t("Unnamed device").to_owned()),
+                    )
+                })
+                .collect();
+            devices.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
+            for (connected, _, name) in devices.into_iter().take(5) {
+                if connected {
+                    out.push(format!("· {name} ({})", t("Connected")));
+                } else {
+                    out.push(format!("· {name}"));
+                }
+            }
+        }
+        out
+    }
+
     /// The centre of the status icons along the Bar at rest on `side`.
     pub(super) fn status_icons_anchor(&self, side: crate::rail_topology::RailSide) -> Option<f32> {
         self.module_anchor(side, crate::reference_bar::IdleBarEntry::StatusIcons)
@@ -333,6 +390,7 @@ impl SceneHost {
                 .and_then(|output| output.level)
                 .map(|level| (level.clamp(0.0, 1.0) * 100.0).round() as u8),
             status: self.utilities_status_lines(),
+            details: self.utilities_detail_lines(),
             detecting: self.utilities_state.detecting,
         };
         changed |= self.utilities.set_model(model);
