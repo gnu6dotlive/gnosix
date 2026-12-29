@@ -653,6 +653,9 @@ impl SceneHost {
                     println!("GNOS_UX_BAR_EDIT state=refused reason=layout_locked");
                 } else {
                     self.bar_edit_mode = true;
+                    self.bar_edit_reveal
+                        .retarget(true, self.effective_reduced_motion());
+                    self.start_motion_driver(cx);
                     self.close_bar_overlays(cx);
                     println!("GNOS_UX_BAR_EDIT state=start");
                 }
@@ -723,10 +726,14 @@ impl SceneHost {
     /// it returns false, so the motion driver stops and nothing redraws.
     pub(super) fn tick_bar_overlay_reveal(&mut self, motion_now: Instant) -> bool {
         #[cfg(feature = "component-lab")]
-        if self.review_native_rail && self.bar_menu.is_some() {
+        if self.review_native_rail {
             let reduced = self.effective_reduced_motion();
             let spring = self.material_spring_config();
-            return self.bar_overlay_reveal.tick(motion_now, reduced, &spring);
+            let menu_moving = self.bar_menu.is_some()
+                && self.bar_overlay_reveal.tick(motion_now, reduced, &spring);
+            let edit_moving =
+                self.bar_edit_mode && self.bar_edit_reveal.tick(motion_now, reduced, &spring);
+            return menu_moving || edit_moving;
         }
         #[cfg(not(feature = "component-lab"))]
         let _ = motion_now;

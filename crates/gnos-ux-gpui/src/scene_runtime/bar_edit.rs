@@ -257,6 +257,7 @@ impl SceneHost {
     pub(super) fn bar_edit_stop(&mut self) {
         self.bar_edit_mode = false;
         self.bar_edit_focus = None;
+        self.bar_edit_reveal.retarget(false, false);
         self.reset_bar_edit_pointer();
     }
 
@@ -444,6 +445,14 @@ impl SceneHost {
             .unwrap_or_default();
         let ring_color = with_alpha(COLOR_PRIMARY, 0xb0);
         let radius = crate::panel_rail::radius();
+        // M-004: the edit overlay's controls fade/pop in on the shared
+        // material spring; reduced motion lands on the endpoint at once and
+        // a settled overlay asks no frame.
+        let reveal = if self.effective_reduced_motion() {
+            1.0
+        } else {
+            self.bar_edit_reveal.value.clamp(0.0, 1.0)
+        };
         let done = self.bar_edit_done_rect().map(|rect| {
             self.edit_done_pill(
                 rect,
@@ -459,6 +468,7 @@ impl SceneHost {
                 .top(px(0.0))
                 .w(px(viewport.0))
                 .h(px(viewport.1))
+                .opacity(reveal)
                 .children(rings.into_iter().map(move |r| {
                     gpui::div()
                         .absolute()
@@ -700,5 +710,46 @@ mod tests {
         );
         assert_eq!(EditControl::Slot(0).token(), "slot0");
         assert_eq!(EditControl::Done.token(), "done");
+    }
+    #[test]
+    fn slots_and_the_done_pill_never_overlap_and_stay_inside_the_viewport() {
+        // SUR-002: compose first, paint once. The control rectangles come from
+        // one pure composition (`slots` + `done_rect`); the painted layer
+        // merely draws those rectangles, so they cannot disagree or collide.
+        let order = BarModuleOrder([
+            vec![IdleBarEntry::Logo, IdleBarEntry::Workspaces],
+            vec![IdleBarEntry::ActiveWindow],
+            vec![IdleBarEntry::Tray, IdleBarEntry::Clock],
+        ]);
+        let placements = placed(&[
+            (IdleBarEntry::Logo, 10.0, 10.0),
+            (IdleBarEntry::Workspaces, 50.0, 10.0),
+            (IdleBarEntry::ActiveWindow, 200.0, 10.0),
+            (IdleBarEntry::Tray, 400.0, 10.0),
+            (IdleBarEntry::Clock, 440.0, 10.0),
+        ]);
+        for side in [
+            RailSide::Top,
+            RailSide::Bottom,
+            RailSide::Left,
+            RailSide::Right,
+        ] {
+            let viewport = (916.0, 1042.0);
+            let done = done_rect(viewport, side);
+            let slots = slots(viewport, side, &placements, &order);
+            for slot in &slots {
+                let overlap = slot.x < done.x + done.width
+                    && slot.x + slot.size > done.x
+                    && slot.y < done.y + done.height
+                    && slot.y + slot.size > done.y;
+                assert!(
+                    !overlap,
+                    "slot {} collides with Done on {side:?}",
+                    slot.zone
+                );
+                assert!(slot.x >= 0.0 && slot.y >= 0.0);
+                assert!(slot.x + slot.size <= viewport.0 && slot.y + slot.size <= viewport.1);
+            }
+        }
     }
 }
