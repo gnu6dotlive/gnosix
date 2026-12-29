@@ -462,8 +462,8 @@ impl SceneHost {
             return None;
         }
         use crate::product_design::{
-            ProductControlFocus, ProductControlState, ProductDesignContext, ProductPalette,
-            ProductRadius, ProductTextStyle, control_accessibility, text,
+            ProductControlFocus, ProductControlState, ProductPalette, ProductRadius,
+            control_accessibility,
         };
         let slots = self.bar_edit_slots();
         if slots.is_empty() {
@@ -485,7 +485,6 @@ impl SceneHost {
             })
             .unwrap_or_default();
         let radius = ProductRadius::control();
-        let context = ProductDesignContext::default();
         // M-004: the edit overlay's controls fade/pop in on the shared
         // material spring; reduced motion lands on the endpoint at once and
         // a settled overlay asks no frame.
@@ -543,11 +542,11 @@ impl SceneHost {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(
-                            text("+", ProductTextStyle::Title, context)
-                                .text_size(px(18.0))
-                                .text_color(ProductPalette::accent()),
-                        );
+                        .child(crate::icons::icon(
+                            "plus",
+                            14.0,
+                            crate::reference_bar::COLOR_PRIMARY,
+                        ));
                     let control = if focused {
                         control.border_2()
                     } else {
@@ -602,6 +601,12 @@ impl SceneHost {
             .flex()
             .items_center()
             .justify_center()
+            .gap(px(6.0))
+            .child(crate::icons::icon(
+                "check",
+                14.0,
+                crate::reference_bar::COLOR_ON_SURFACE,
+            ))
             .child(text(label, ProductTextStyle::Body, context));
         let pill = if focused {
             pill.border_2()
