@@ -111,6 +111,14 @@ it.
   defaults. Ratchet 101 → 103, reaching ADR-001's ceiling; Arrondi, Coins du
   trou and the extrusion-render controls remain (the next increment needs a
   ratchet decision because the ceiling is reached).
+
+  *2026-12-28 — Cadre › Coins du trou (fourth increment):* `ShapePrefs`
+  gains `hole_corner` (`Circular` default, `Continuous` a Lamé p = 4 curve);
+  `gnos-ux-surface`'s `FieldBox` and `ShellField` and the shell's
+  `ShellBorder` (distance, fillets, shadow inset) follow the corner shape.
+  **ADR-005 re-baselines the ceiling to 105** for the eleven native controls
+  (the three extrusion-render controls stay web-only); ratchet 103 → 104,
+  with Arrondi the last native control.
 - The French catalogue gains the page's texts through `tools/i18n.py
   --check`; no text is translated outside `crates/gnos-i18n/locales/fr.json`.
 - SUR-012 holds in its spirit: the page is named by subject (the shell's

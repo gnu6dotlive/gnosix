@@ -20,6 +20,24 @@
 
 use super::curves::Point2;
 
+/// The shape of a rounded box's corners (ADR-001, Coins du trou): a circle
+/// (p = 2), or a continuous Lamé curve (p = 4) with no break in curvature.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CornerShape {
+    #[default]
+    Circular,
+    Continuous,
+}
+
+impl CornerShape {
+    pub const fn exponent(self) -> f32 {
+        match self {
+            Self::Circular => 2.0,
+            Self::Continuous => 4.0,
+        }
+    }
+}
+
 /// A rounded box: `[left, top, right, bottom]` and its corner radius.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FieldBox {
@@ -41,14 +59,29 @@ impl FieldBox {
         }
     }
 
-    /// Signed distance to the box's edge (negative inside).
+    /// Signed distance to the box's edge (negative inside), with circular
+    /// corners.
     pub fn distance(&self, x: f32, y: f32) -> f32 {
+        self.distance_with_corner(x, y, CornerShape::Circular)
+    }
+
+    /// Signed distance to the box's edge (negative inside) with the chosen
+    /// corner curve: the p-norm of the outside terms (`p = 2` a circle,
+    /// `p = 4` a Lamé curve), `min` of the inside terms, less the radius.
+    pub fn distance_with_corner(&self, x: f32, y: f32, corner: CornerShape) -> f32 {
         let hw = (self.right - self.left) * 0.5;
         let hh = (self.bottom - self.top) * 0.5;
         let r = self.radius.clamp(0.0, hw.min(hh).max(0.0));
         let qx = (x - (self.left + hw)).abs() - (hw - r);
         let qy = (y - (self.top + hh)).abs() - (hh - r);
-        let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
+        let ax = qx.max(0.0);
+        let ay = qy.max(0.0);
+        let p = corner.exponent();
+        let outside = if corner == CornerShape::Circular {
+            (ax * ax + ay * ay).sqrt()
+        } else {
+            (ax.powf(p) + ay.powf(p)).powf(1.0 / p)
+        };
         outside + qx.max(qy).min(0.0) - r
     }
 
@@ -82,6 +115,8 @@ pub struct ShellField {
     pub members: Vec<FieldBox>,
     /// The fillet radius of every joint.
     pub blend: f32,
+    /// The hollow's corner curve (ADR-001, Coins du trou).
+    pub corner: CornerShape,
 }
 
 /// What `topology` found.
@@ -98,7 +133,7 @@ impl ShellField {
     pub fn distance(&self, x: f32, y: f32) -> f32 {
         // The frame: everything outside the hollow (past the output too, so
         // the only edge is the hollow's, with what comes out into it).
-        let frame = -self.hollow.distance(x, y);
+        let frame = -self.hollow.distance_with_corner(x, y, self.corner);
         let output = FieldBox::new(0.0, 0.0, self.output.0, self.output.1, 0.0);
         self.members.iter().fold(frame, |d, m| {
             // A member farther than `d + blend` changes nothing: a cheap
@@ -496,7 +531,34 @@ mod tests {
             hollow: FieldBox::new(10.0, 60.0, 990.0, 790.0, 25.0),
             members,
             blend: 20.0,
+            corner: CornerShape::Circular,
         }
+    }
+
+    #[test]
+    fn continuous_corners_follow_the_lame_curve() {
+        let b = FieldBox::new(0.0, 0.0, 100.0, 100.0, 20.0);
+        // At the diagonal of the corner square, the circular and Lamé
+        // corners differ: sqrt(2) vs 2^(1/4) on the arc, so the same point
+        // is outside the circle corner but inside the continuous one.
+        assert!(b.distance_with_corner(93.0, 93.0, CornerShape::Circular) < 0.0);
+        let q = (
+            100.0 - 20.0 + 20.0 / 2.0f32.powf(0.25),
+            100.0 - 20.0 + 20.0 / 2.0f32.powf(0.25),
+        );
+        let circular = b.distance_with_corner(q.0, q.1, CornerShape::Circular);
+        let continuous = b.distance_with_corner(q.0, q.1, CornerShape::Continuous);
+        assert!(circular > 0.0, "outside a circle corner");
+        assert!(continuous.abs() < 0.01, "on the Lamé curve: {continuous}");
+        // The centre and the middle of an edge do not depend on the corner.
+        assert_eq!(
+            b.distance_with_corner(50.0, 50.0, CornerShape::Continuous),
+            -50.0
+        );
+        assert_eq!(
+            b.distance_with_corner(50.0, 0.0, CornerShape::Continuous),
+            b.distance_with_corner(50.0, 0.0, CornerShape::Circular)
+        );
     }
 
     #[test]
@@ -613,6 +675,7 @@ mod timing {
                 FieldBox::new(420.0, 1700.0, 560.0, 1830.0, 25.0),
             ],
             blend: 20.0,
+            corner: CornerShape::Circular,
         };
         EVALS.store(0, std::sync::atomic::Ordering::Relaxed);
         let t = std::time::Instant::now();

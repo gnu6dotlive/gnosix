@@ -26,6 +26,8 @@ pub struct ShellBorder {
     pub bottom: f32,
     /// Radius of the rounded cut-out's four corners.
     pub radius: f32,
+    /// Coins du trou: the corner curve (ADR-001).
+    pub corner: gnos_ux_surface::grammar::shell_field::CornerShape,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -55,7 +57,17 @@ impl ShellBorder {
             right: thickness,
             bottom: thickness,
             radius,
+            corner: gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
         }
+    }
+
+    /// The same border with the given corner curve.
+    pub fn with_corner(
+        mut self,
+        corner: gnos_ux_surface::grammar::shell_field::CornerShape,
+    ) -> Self {
+        self.corner = corner;
+        self
     }
 
     /// The shell of one output. A Bar that is present widens the left border to
@@ -94,8 +106,31 @@ impl ShellBorder {
         let cy = (hole.y0 + hole.y1) / 2.0;
         let dx = (x - cx).abs() - hole.width() / 2.0 + r;
         let dy = (y - cy).abs() - hole.height() / 2.0 + r;
-        let outside = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt();
+        let ax = dx.max(0.0);
+        let ay = dy.max(0.0);
+        let outside =
+            if self.corner == gnos_ux_surface::grammar::shell_field::CornerShape::Continuous {
+                (ax.powi(4) + ay.powi(4)).powf(0.25)
+            } else {
+                (ax * ax + ay * ay).sqrt()
+            };
         outside + dx.max(dy).min(0.0) - r
+    }
+
+    /// A Lamé corner point: `r` scaled by the p = 2 (circle) or p = 4
+    /// (continuous) curve at angle `a`.
+    fn corner_point(
+        centre: (f32, f32),
+        r: f32,
+        a: f32,
+        corner: gnos_ux_surface::grammar::shell_field::CornerShape,
+    ) -> (f32, f32) {
+        if corner == gnos_ux_surface::grammar::shell_field::CornerShape::Continuous {
+            let lame = |v: f32| v.signum() * v.abs().powf(2.0 / 4.0);
+            (centre.0 + r * lame(a.cos()), centre.1 + r * lame(a.sin()))
+        } else {
+            (centre.0 + r * a.cos(), centre.1 + r * a.sin())
+        }
     }
 
     /// Paint coverage of the shell at the centre of pixel `(px, py)`:
@@ -153,11 +188,12 @@ impl ShellBorder {
         if r <= 0.0 {
             return Vec::new();
         }
+        let corner = self.corner;
         let arc = |centre: (f32, f32), from_deg: f32| -> Vec<(f32, f32)> {
             (0..=arc_segments)
                 .map(|i| {
                     let a = (from_deg + 90.0 * i as f32 / arc_segments as f32).to_radians();
-                    (centre.0 + r * a.cos(), centre.1 + r * a.sin())
+                    Self::corner_point(centre, r, a, corner)
                 })
                 .collect()
         };
@@ -207,7 +243,7 @@ impl ShellBorder {
             }
             for i in 0..=arc_segments {
                 let a = (start + 90.0 * i as f32 / arc_segments as f32).to_radians();
-                points.push((cx + r * a.cos(), cy + r * a.sin()));
+                points.push(Self::corner_point((cx, cy), r, a, self.corner));
             }
         }
         points
@@ -517,6 +553,23 @@ mod tests {
             OUTPUT.0 * OUTPUT.1 - hole_area,
             0.5
         ));
+    }
+
+    #[test]
+    fn continuous_corners_move_the_hole_edge_and_its_fillets() {
+        use gnos_ux_surface::grammar::shell_field::CornerShape;
+        let circular = border();
+        let continuous = border().with_corner(CornerShape::Continuous);
+        // On the Lamé curve of the top-left corner (21 px from the corner
+        // centre on both axes): the continuous corner is the hole's boundary,
+        // while the circular corner still leaves 4.7 px of shell there.
+        let (x, y) = (64.0, 14.0);
+        assert!(circular.hole_distance(OUTPUT, x, y) > 1.0);
+        assert!(continuous.hole_distance(OUTPUT, x, y).abs() < 0.5);
+        let arc = |b: &ShellBorder| b.fillets(OUTPUT, 8)[0][3];
+        assert_ne!(arc(&circular), arc(&continuous));
+        let inset = |b: &ShellBorder| b.inset_outline(OUTPUT, 1.0, 8)[3];
+        assert_ne!(inset(&circular), inset(&continuous));
     }
 
     #[test]
