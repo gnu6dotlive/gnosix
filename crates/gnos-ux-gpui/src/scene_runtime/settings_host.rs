@@ -99,6 +99,10 @@ impl SceneHost {
         if page == crate::settings_pages::PageId::LanguageAndRegion {
             self.settings_read_keyboard(cx);
         }
+        #[cfg(feature = "r12-production-client")]
+        if page == crate::settings_pages::PageId::Appearance {
+            self.settings_read_reduced_motion(cx);
+        }
         let live = self.settings_live_facts(cx);
         #[cfg(feature = "r12-production-client")]
         let (profile_status, profile_ready) = {

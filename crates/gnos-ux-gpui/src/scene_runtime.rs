@@ -94,6 +94,9 @@ mod utilities;
 // GNOSIX-INPUT-02: the keyboard layout in Settings.
 #[cfg(all(feature = "component-lab", feature = "r12-production-client"))]
 mod keyboard_settings;
+// ADR-003: reduced motion in Settings.
+#[cfg(all(feature = "component-lab", feature = "r12-production-client"))]
+mod motion_settings;
 #[cfg(feature = "component-lab")]
 mod workspaces;
 // ARCH-01A: parts of the scene, each in its module; their free items are
@@ -887,6 +890,36 @@ impl SceneHost {
             this.start_motion_driver(cx);
             cx.notify();
         });
+        // ADR-003: the durable reduced-motion choice takes effect at start.
+        #[cfg(feature = "r12-production-client")]
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async {
+                    gnos_ux_profile_client::ProfileClient::session()
+                        .and_then(|client| client.read_reduced_motion())
+                })
+                .await;
+            let _ = this.update(cx, |view, cx| match result {
+                Ok(snapshot) => {
+                    println!(
+                        "GNOS_UX_SETTINGS_LIVE reduced_motion_read outcome=current preference={:?}",
+                        snapshot.reduced_motion
+                    );
+                    let durable = snapshot.reduced_motion;
+                    #[cfg(feature = "component-lab")]
+                    {
+                        view.utilities_state.motion.snapshot = Some(snapshot);
+                        view.utilities_state.motion.read_at = Some(Instant::now());
+                    }
+                    view.apply_durable_reduced_motion(durable, cx);
+                }
+                Err(error) => println!(
+                    "GNOS_UX_SETTINGS_LIVE reduced_motion_read outcome=unavailable reason={error:?}"
+                ),
+            });
+        })
+        .detach();
         let native_rail_requested = product_mode
             && cfg!(feature = "component-lab")
             && args.iter().any(|arg| arg == "--review-native-rail");

@@ -106,6 +106,9 @@ pub(super) struct UtilitiesState {
     /// GNOSIX-INPUT-02: the keyboard layout as Settings last read it.
     #[cfg(feature = "r12-production-client")]
     pub(super) keyboard: super::keyboard_settings::KeyboardState,
+    /// ADR-003: the reduced-motion preference as Settings last read it.
+    #[cfg(feature = "r12-production-client")]
+    pub(super) motion: super::motion_settings::MotionState,
 }
 
 /// Run a future on a private current-thread runtime (zbus here runs on
@@ -822,6 +825,10 @@ impl SceneHost {
             keyboard: self.settings_keyboard_facts(),
             #[cfg(not(feature = "r12-production-client"))]
             keyboard: crate::settings_keyboard::KeyboardFacts::NONE,
+            #[cfg(feature = "r12-production-client")]
+            reduced_motion: self.settings_motion_facts(),
+            #[cfg(not(feature = "r12-production-client"))]
+            reduced_motion: crate::settings_motion::MotionFacts::NONE,
         }
     }
 
@@ -1653,6 +1660,10 @@ impl SceneHost {
             | LiveControl::KeyboardClear => {
                 #[cfg(feature = "r12-production-client")]
                 self.settings_keyboard_control(control, cx);
+            }
+            LiveControl::ReducedMotion => {
+                #[cfg(feature = "r12-production-client")]
+                self.settings_motion_control(control, cx);
             }
             LiveControl::DefaultApp(index) => {
                 use gnosix_application_catalog::defaults::{

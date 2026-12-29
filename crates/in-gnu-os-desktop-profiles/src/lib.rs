@@ -23,6 +23,8 @@ pub mod test_hooks;
 pub use bar_write_contract::*;
 mod keyboard_write_contract;
 pub use keyboard_write_contract::*;
+mod reduced_motion_write_contract;
+pub use reduced_motion_write_contract::*;
 mod shell_preferences;
 pub use shell_preferences::*;
 #[cfg(test)]

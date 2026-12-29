@@ -1311,3 +1311,77 @@ fn rendezvous(dir: &std::path::Path, callers: usize) {
         std::thread::sleep(Duration::from_millis(5));
     }
 }
+
+fn reduced_motion_request(
+    writer: &crate::bar_writer::BarProfileWriter,
+    request_id: u8,
+    reduced_motion: Option<crate::ReducedMotionPreference>,
+) -> crate::SetReducedMotionPreference {
+    let snapshot = writer.read_reduced_motion().unwrap();
+    crate::SetReducedMotionPreference {
+        request_id: [request_id; 16],
+        epoch: snapshot.epoch,
+        profile_id: snapshot.profile_id,
+        expected: snapshot.version,
+        reduced_motion,
+    }
+}
+#[test]
+fn reduced_motion_write_is_durable_and_leaves_every_other_preference_alone() {
+    let (mut writer, dir) = bounded_fixture();
+    let before = DesktopProfileAuthority::issue(DesktopProfileStore::new(
+        dir.0.join("profiles"),
+        in_gnu_os_output_identity::FilesystemOutputIdentityStore::new(dir.0.join("identity")),
+    ))
+    .current_document()
+    .unwrap();
+    assert_eq!(writer.read_reduced_motion().unwrap().reduced_motion, None);
+
+    let request = reduced_motion_request(&writer, 30, Some(crate::ReducedMotionPreference::Reduce));
+    let receipt = writer.apply_reduced_motion(request.clone());
+    assert_eq!(receipt.code, crate::BarWriteCode::Applied);
+    assert_eq!(writer.apply_reduced_motion(request.clone()), receipt);
+    let mut reused = request;
+    reused.reduced_motion = None;
+    assert_eq!(
+        writer.apply_reduced_motion(reused).code,
+        crate::BarWriteCode::Invalid
+    );
+
+    let restarted = reopen_bar_writer(&dir, [11; 16]);
+    let snapshot = restarted.read_reduced_motion().unwrap();
+    assert_eq!(
+        snapshot.reduced_motion,
+        Some(crate::ReducedMotionPreference::Reduce)
+    );
+    assert_eq!(Some(snapshot.version), receipt.version);
+
+    let mut after = DesktopProfileAuthority::issue(DesktopProfileStore::new(
+        dir.0.join("profiles"),
+        in_gnu_os_output_identity::FilesystemOutputIdentityStore::new(dir.0.join("identity")),
+    ))
+    .current_document()
+    .unwrap();
+    after.profiles[0].preferences.motion.reduced_motion = None;
+    after.revision = before.revision;
+    assert_eq!(after, before);
+
+    let cleared = writer.apply_reduced_motion(reduced_motion_request(&writer, 31, None));
+    assert_eq!(cleared.code, crate::BarWriteCode::Applied);
+    assert_eq!(writer.read_reduced_motion().unwrap().reduced_motion, None);
+}
+#[test]
+fn reduced_motion_write_uses_profile_cas_shared_with_the_bar() {
+    let (mut writer, _dir) = bounded_fixture();
+    let request = reduced_motion_request(&writer, 32, Some(crate::ReducedMotionPreference::Reduce));
+    assert_eq!(
+        writer.apply(bar_request(&writer)).code,
+        crate::BarWriteCode::Applied
+    );
+    let before = writer.read_reduced_motion().unwrap();
+    assert_eq!(
+        writer.apply_reduced_motion(request).code,
+        crate::BarWriteCode::Conflict
+    );
+    assert_eq!(writer.read_reduced_motion().unwrap(), before);
+}

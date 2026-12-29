@@ -6,8 +6,9 @@
 pub use in_gnu_os_settings_read_model::{
     BarEdgePreference, EffectiveProductPreferences, PreferenceValueSource, ProductColorScheme,
     ProductPreferenceDefaults, ProductPreferenceProjectionState, ProductPreferenceReadError,
-    ProductPreferenceResolveError, SystemProductPreferences, read_effective_preferences,
-    resolve_effective_preferences, resolve_without_profile_authority, session_output_observation,
+    ProductPreferenceResolveError, SystemProductPreferences, apply_reduced_motion_projection,
+    read_effective_preferences, resolve_effective_preferences, resolve_without_profile_authority,
+    session_output_observation,
 };
 
 /// Map validated durable intent onto the already-qualified bounded placement

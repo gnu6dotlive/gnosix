@@ -11,6 +11,10 @@ pub use in_gnu_os_desktop_profiles::{
     KeyboardPreference, KeyboardProfileSnapshot, KeyboardProjectionOutcome, KeyboardWriteReceipt,
     SetKeyboardPreference,
 };
+pub use in_gnu_os_desktop_profiles::{
+    ReducedMotionPreference, ReducedMotionProfileSnapshot, ReducedMotionWriteReceipt,
+    SetReducedMotionPreference,
+};
 use zbus::blocking::{Connection, Proxy};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BarApplyState {
@@ -59,6 +63,20 @@ trait KeyboardTransport {
         request: &SetKeyboardPreference,
     ) -> Result<KeyboardWriteReceipt, SendFailure>;
 }
+/// The outcome of one reduced-motion write, reconciled against a fresh read.
+#[derive(Clone, Debug)]
+pub struct ReducedMotionApplyResult {
+    pub state: BarApplyState,
+    pub receipt: Option<ReducedMotionWriteReceipt>,
+    pub projection: Option<ReducedMotionProfileSnapshot>,
+}
+trait ReducedMotionTransport {
+    fn read_reduced_motion(&self) -> Result<ReducedMotionProfileSnapshot, String>;
+    fn send_reduced_motion(
+        &self,
+        request: &SetReducedMotionPreference,
+    ) -> Result<ReducedMotionWriteReceipt, SendFailure>;
+}
 pub struct ProfileClient {
     connection: Connection,
 }
@@ -90,6 +108,16 @@ impl ProfileClient {
     /// One keyboard write, then a fresh read. Never retried automatically.
     pub fn set_keyboard_once(&self, request: &SetKeyboardPreference) -> KeyboardApplyResult {
         set_keyboard_once(self, request)
+    }
+    pub fn read_reduced_motion(&self) -> Result<ReducedMotionProfileSnapshot, String> {
+        ReducedMotionTransport::read_reduced_motion(self)
+    }
+    /// One reduced-motion write, then a fresh read. Never retried automatically.
+    pub fn set_reduced_motion_once(
+        &self,
+        request: &SetReducedMotionPreference,
+    ) -> ReducedMotionApplyResult {
+        set_reduced_motion_once(self, request)
     }
     fn proxy(&self) -> Result<Proxy<'_>, String> {
         let bus =
@@ -249,6 +277,60 @@ impl KeyboardTransport for ProfileClient {
         Ok(receipt)
     }
 }
+impl ReducedMotionTransport for ProfileClient {
+    fn read_reduced_motion(&self) -> Result<ReducedMotionProfileSnapshot, String> {
+        let raw: String = self
+            .proxy()?
+            .call("ReadReducedMotion", &())
+            .map_err(|e| e.to_string())?;
+        if raw.len() > 4096 {
+            return Err("oversized reduced-motion projection".into());
+        }
+        let value: ReducedMotionProfileSnapshot =
+            serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+        if !matches!(value.version, ProfileVersion::Current { .. }) {
+            return Err("missing profile version".into());
+        }
+        Ok(value)
+    }
+    fn send_reduced_motion(
+        &self,
+        request: &SetReducedMotionPreference,
+    ) -> Result<ReducedMotionWriteReceipt, SendFailure> {
+        let ProfileVersion::Current { revision, etag } = request.expected else {
+            return Err(SendFailure::Rejected);
+        };
+        let reduced_motion =
+            serde_json::to_string(&request.reduced_motion).map_err(|_| SendFailure::Rejected)?;
+        if reduced_motion.len() > 256 {
+            return Err(SendFailure::Rejected);
+        }
+        // Lookup/authentication failures precede dispatch: known unavailability.
+        let proxy = self.proxy().map_err(|_| SendFailure::Unavailable)?;
+        let raw: String = proxy
+            .call(
+                "SetReducedMotion",
+                &(
+                    request.request_id.to_vec(),
+                    request.epoch.to_vec(),
+                    request.profile_id.into_bytes().to_vec(),
+                    revision,
+                    etag.to_vec(),
+                    reduced_motion,
+                ),
+            )
+            .map_err(classify_send_error)?;
+        if raw.len() > 4096 {
+            return Err(SendFailure::Unknown);
+        }
+        let receipt: ReducedMotionWriteReceipt =
+            serde_json::from_str(&raw).map_err(|_| SendFailure::Unknown)?;
+        if receipt.request_id != request.request_id {
+            return Err(SendFailure::Unknown);
+        }
+        Ok(receipt)
+    }
+}
 fn classify_send_error(error: zbus::Error) -> SendFailure {
     match error {
         zbus::Error::MethodError(name, _, _)
@@ -395,6 +477,52 @@ fn set_keyboard_once(
         BarWriteCode::Invalid | BarWriteCode::Failed => BarApplyState::Failed,
     };
     KeyboardApplyResult {
+        state,
+        receipt: Some(receipt),
+        projection,
+    }
+}
+fn set_reduced_motion_once(
+    transport: &impl ReducedMotionTransport,
+    request: &SetReducedMotionPreference,
+) -> ReducedMotionApplyResult {
+    let receipt = transport.send_reduced_motion(request);
+    // Also reconcile unknown outcomes, but never infer attribution from matching value alone.
+    let projection = transport
+        .read_reduced_motion()
+        .ok()
+        .filter(|projection| projection.profile_id == request.profile_id);
+    let receipt = match receipt {
+        Ok(receipt) => receipt,
+        Err(error) => {
+            return ReducedMotionApplyResult {
+                state: match error {
+                    SendFailure::Unavailable => BarApplyState::Unavailable,
+                    SendFailure::Rejected => BarApplyState::Failed,
+                    SendFailure::Unknown => BarApplyState::OutcomeUnknown,
+                },
+                receipt: None,
+                projection,
+            };
+        }
+    };
+    let state = match receipt.code {
+        BarWriteCode::Applied | BarWriteCode::AlreadySatisfied => {
+            if projection.as_ref().is_some_and(|projection| {
+                projection.epoch == request.epoch
+                    && Some(&projection.version) == receipt.version.as_ref()
+                    && projection.reduced_motion == request.reduced_motion
+            }) {
+                BarApplyState::Applied
+            } else {
+                BarApplyState::CommittedUnconfirmed
+            }
+        }
+        BarWriteCode::Conflict => BarApplyState::Conflict,
+        BarWriteCode::AuthorityUnavailable => BarApplyState::Unavailable,
+        BarWriteCode::Invalid | BarWriteCode::Failed => BarApplyState::Failed,
+    };
+    ReducedMotionApplyResult {
         state,
         receipt: Some(receipt),
         projection,
@@ -849,5 +977,101 @@ mod donor11_tests {
             apply_preferences_once(&transport, &request).state,
             BarApplyState::OutcomeUnknown
         );
+    }
+
+    mod reduced_motion_tests {
+        use super::*;
+        use std::cell::Cell;
+
+        fn version(revision: u8) -> ProfileVersion {
+            ProfileVersion::Current {
+                revision: u64::from(revision),
+                etag: [revision; 32],
+            }
+        }
+        fn fresh(reduced_motion: Option<ReducedMotionPreference>) -> ReducedMotionProfileSnapshot {
+            ReducedMotionProfileSnapshot {
+                epoch: [1; 16],
+                profile_id: DesktopProfileId::from_bytes([2; 16]),
+                version: version(2),
+                reduced_motion,
+            }
+        }
+        fn request() -> SetReducedMotionPreference {
+            SetReducedMotionPreference {
+                request_id: [7; 16],
+                epoch: [1; 16],
+                profile_id: DesktopProfileId::from_bytes([2; 16]),
+                expected: version(1),
+                reduced_motion: Some(ReducedMotionPreference::Reduce),
+            }
+        }
+        struct Authority {
+            sends: Cell<usize>,
+            answer: Option<BarWriteCode>,
+            fresh: Option<ReducedMotionProfileSnapshot>,
+        }
+        impl ReducedMotionTransport for Authority {
+            fn read_reduced_motion(&self) -> Result<ReducedMotionProfileSnapshot, String> {
+                self.fresh.clone().ok_or("unavailable".into())
+            }
+            fn send_reduced_motion(
+                &self,
+                request: &SetReducedMotionPreference,
+            ) -> Result<ReducedMotionWriteReceipt, SendFailure> {
+                self.sends.set(self.sends.get() + 1);
+                let code = self.answer.ok_or(SendFailure::Unknown)?;
+                let committed =
+                    matches!(code, BarWriteCode::Applied | BarWriteCode::AlreadySatisfied);
+                Ok(BarWriteReceipt {
+                    request_id: request.request_id,
+                    code,
+                    version: committed.then(|| version(2)),
+                })
+            }
+        }
+
+        #[test]
+        fn a_committed_preference_read_back_fresh_is_applied() {
+            let authority = Authority {
+                sends: Cell::new(0),
+                answer: Some(BarWriteCode::Applied),
+                fresh: Some(fresh(Some(ReducedMotionPreference::Reduce))),
+            };
+            let result = set_reduced_motion_once(&authority, &request());
+            assert_eq!(result.state, BarApplyState::Applied);
+            assert_eq!(authority.sends.get(), 1);
+        }
+
+        #[test]
+        fn a_conflict_or_an_unconfirmed_read_is_named() {
+            let conflict = Authority {
+                sends: Cell::new(0),
+                answer: Some(BarWriteCode::Conflict),
+                fresh: Some(fresh(None)),
+            };
+            assert_eq!(
+                set_reduced_motion_once(&conflict, &request()).state,
+                BarApplyState::Conflict
+            );
+            let unconfirmed = Authority {
+                sends: Cell::new(0),
+                answer: Some(BarWriteCode::Applied),
+                fresh: Some(fresh(None)),
+            };
+            assert_eq!(
+                set_reduced_motion_once(&unconfirmed, &request()).state,
+                BarApplyState::CommittedUnconfirmed
+            );
+            let lost = Authority {
+                sends: Cell::new(0),
+                answer: None,
+                fresh: Some(fresh(Some(ReducedMotionPreference::Reduce))),
+            };
+            assert_eq!(
+                set_reduced_motion_once(&lost, &request()).state,
+                BarApplyState::OutcomeUnknown
+            );
+        }
     }
 }
