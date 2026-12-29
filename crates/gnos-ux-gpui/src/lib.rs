@@ -25,6 +25,8 @@ pub mod product_application_search;
 pub mod product_appstack;
 pub mod product_appstack_search_input;
 pub mod product_appstack_view;
+#[cfg(feature = "component-lab")]
+mod product_attention_engine;
 pub mod product_audio;
 pub mod product_audio_action;
 pub mod product_audio_osd;

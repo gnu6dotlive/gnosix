@@ -298,6 +298,9 @@ struct SceneHost {
     attention: crate::attention::Attention,
     #[cfg(feature = "component-lab")]
     attention_state: attention::AttentionState,
+    /// C-004: the attention transitions committed through `SceneEngine`.
+    #[cfg(feature = "component-lab")]
+    attention_scene: crate::product_attention_engine::AttentionScene,
     /// CURSOR-01: where the pointer is on the scene, and the shape last
     /// reported.
     #[cfg(feature = "component-lab")]
@@ -1696,6 +1699,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             attention: crate::attention::Attention::new(),
             #[cfg(feature = "component-lab")]
             attention_state: Default::default(),
+            #[cfg(feature = "component-lab")]
+            attention_scene: Default::default(),
             #[cfg(feature = "component-lab")]
             cursor_at: None,
             #[cfg(feature = "component-lab")]
