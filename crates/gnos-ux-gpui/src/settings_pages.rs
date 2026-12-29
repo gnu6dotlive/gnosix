@@ -4436,4 +4436,202 @@ mod tests {
             crate::dashboard_panel::DashTab::ALL.len()
         );
     }
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_appearance_material_reaches_the_page_and_survives_a_reload() {
+        use super::SurfaceSetting as S;
+        use crate::surface_prefs::{BlurMask, MaterialPrefs, SurfacePrefs, Tint, parse_surfaces};
+        fn appearance(prefs: &SurfacePrefs) -> Vec<SettingsLine> {
+            let (p, n, b, a) = empty();
+            let live = LiveFacts {
+                surfaces: prefs.clone(),
+                ..LiveFacts::default()
+            };
+            let facts = SettingsFacts {
+                live: &live,
+                ..facts(&p, &n, &b, &a)
+            };
+            page_lines(PageId::Appearance, &facts)
+        }
+        let value = |lines: &[SettingsLine], setting: S| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Stepper {
+                    value,
+                    up: SettingsAction::Live(LiveControl::Surface(s, 1)),
+                    ..
+                }
+                | SettingsLine::Choice {
+                    value,
+                    action: SettingsAction::Live(LiveControl::Surface(s, 1)),
+                    ..
+                } if *s == setting => Some(value.clone()),
+                _ => None,
+            })
+        };
+        let defaults = SurfacePrefs::default();
+        let lines = appearance(&defaults);
+        assert_eq!(value(&lines, S::Translucent).as_deref(), Some("On"));
+        assert_eq!(value(&lines, S::ShellOpacity).as_deref(), Some("85 %"));
+        assert_eq!(value(&lines, S::LayerOpacity).as_deref(), Some("40 %"));
+        assert_eq!(value(&lines, S::Tint).as_deref(), Some("Neutral"));
+        assert_eq!(value(&lines, S::Blur).as_deref(), Some("On"));
+        assert_eq!(value(&lines, S::ShellField).as_deref(), Some("On"));
+        assert_eq!(
+            value(&lines, S::BlurMask).as_deref(),
+            Some("Painted pixels")
+        );
+        assert_eq!(
+            value(&lines, S::SurfaceOpacity(0)).as_deref(),
+            Some("Same as the shell")
+        );
+
+        let mut p = SurfacePrefs::default();
+        p.material.shell_opacity_pct = 70;
+        p.material.layer_opacity_pct = 55;
+        p.material.tint = Tint::Warm;
+        p.material.blur = false;
+        p.material.blur_mask = BlurMask::Regions;
+        p.material.shell_field = false;
+        p.material.surface_opacity_pct.insert("popouts".into(), 60);
+        assert!(p.is_valid());
+        let lines = appearance(&p);
+        assert_eq!(value(&lines, S::ShellOpacity).as_deref(), Some("70 %"));
+        assert_eq!(value(&lines, S::LayerOpacity).as_deref(), Some("55 %"));
+        assert_eq!(value(&lines, S::Tint).as_deref(), Some("Warm"));
+        assert_eq!(value(&lines, S::Blur).as_deref(), Some("Off"));
+        assert_eq!(value(&lines, S::BlurMask).as_deref(), Some("Rectangles"));
+        assert_eq!(value(&lines, S::ShellField).as_deref(), Some("Off"));
+        assert_eq!(value(&lines, S::SurfaceOpacity(0)).as_deref(), Some("60 %"));
+        assert_eq!(p.material.surface_alpha("popouts"), Some(0.6));
+        // Opaque ignores per-surface alpha (the page still shows the stored
+        // value until the operator changes it).
+        let mut opaque = p.clone();
+        opaque.material.translucent = false;
+        assert_eq!(opaque.material.surface_alpha("popouts"), None);
+        assert_eq!(
+            value(&appearance(&opaque), S::Translucent).as_deref(),
+            Some("Off")
+        );
+
+        let reloaded = parse_surfaces(&serde_json::to_string(&p).unwrap());
+        assert_eq!(reloaded, p);
+        let lines = appearance(&reloaded);
+        assert_eq!(value(&lines, S::ShellOpacity).as_deref(), Some("70 %"));
+        assert_eq!(value(&lines, S::Tint).as_deref(), Some("Warm"));
+        assert_eq!(value(&lines, S::SurfaceOpacity(0)).as_deref(), Some("60 %"));
+        let back = parse_surfaces(&serde_json::to_string(&SurfacePrefs::default()).unwrap());
+        assert_eq!(back, defaults);
+        assert_eq!(back.material, MaterialPrefs::DEFAULT);
+        assert_eq!(
+            value(&appearance(&back), S::ShellOpacity).as_deref(),
+            Some("85 %")
+        );
+    }
+
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_behaviour_page_values_and_the_aim_dependency_survive_a_reload() {
+        use super::SurfaceSetting as S;
+        use crate::surface_prefs::{SurfacePrefs, Timing, parse_surfaces};
+        fn behaviour(prefs: &SurfacePrefs) -> Vec<SettingsLine> {
+            let (p, n, b, a) = empty();
+            let live = LiveFacts {
+                surfaces: prefs.clone(),
+                ..LiveFacts::default()
+            };
+            let facts = SettingsFacts {
+                live: &live,
+                ..facts(&p, &n, &b, &a)
+            };
+            page_lines(PageId::Behaviour, &facts)
+        }
+        let value = |lines: &[SettingsLine], setting: S| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Stepper {
+                    value,
+                    up: SettingsAction::Live(LiveControl::Surface(s, 1)),
+                    ..
+                }
+                | SettingsLine::Choice {
+                    value,
+                    action: SettingsAction::Live(LiveControl::Surface(s, 1)),
+                    ..
+                } if *s == setting => Some(value.clone()),
+                _ => None,
+            })
+        };
+        let defaults = SurfacePrefs::default();
+        let lines = behaviour(&defaults);
+        assert_eq!(value(&lines, S::WarmHandoff).as_deref(), Some("On"));
+        assert_eq!(value(&lines, S::Aim).as_deref(), Some("On"));
+        assert_eq!(value(&lines, S::AimSlack).as_deref(), Some("12 px"));
+        assert_eq!(value(&lines, S::AimSpeed).as_deref(), Some("150 px/s"));
+        assert_eq!(value(&lines, S::AimWindow).as_deref(), Some("100 ms"));
+        assert_eq!(value(&lines, S::LiftPress).as_deref(), Some("350 ms"));
+        assert_eq!(value(&lines, S::HideReach).as_deref(), Some("48 px"));
+        assert_eq!(value(&lines, S::SheetDwell).as_deref(), Some("450 ms"));
+        assert_eq!(value(&lines, S::DeckRevealStrip).as_deref(), Some("10 px"));
+        assert_eq!(
+            defaults.behaviour.lift_press(),
+            std::time::Duration::from_millis(350)
+        );
+        assert_eq!(defaults.behaviour.timing(0), Some(Timing::new(0, 280)));
+
+        let mut p = SurfacePrefs::default();
+        p.behaviour.workspaces = Timing::new(120, 300);
+        p.behaviour.warm_handoff = false;
+        p.behaviour.aim = false;
+        p.behaviour.aim_slack_px = 16;
+        p.behaviour.aim_min_speed = 200;
+        p.behaviour.aim_window_ms = 150;
+        p.behaviour.launch_feedback_s = 0;
+        p.behaviour.lift_press_ms = 500;
+        p.behaviour.hide_reach_px = 70;
+        p.behaviour.sheet_dwell_ms = 600;
+        p.behaviour.deck_reveal_strip_px = 16;
+        p.behaviour.deck_reveal_delay_ms = 250;
+        p.behaviour.deck_hide_delay_ms = 800;
+        assert!(p.is_valid());
+        let lines = behaviour(&p);
+        assert_eq!(value(&lines, S::WarmHandoff).as_deref(), Some("Off"));
+        assert_eq!(value(&lines, S::Aim).as_deref(), Some("Off"));
+        assert_eq!(value(&lines, S::LaunchFeedback).as_deref(), Some("Off"));
+        assert_eq!(value(&lines, S::Dwell(0)).as_deref(), Some("120 ms"));
+        assert_eq!(value(&lines, S::Grace(0)).as_deref(), Some("300 ms"));
+        assert_eq!(value(&lines, S::LiftPress).as_deref(), Some("500 ms"));
+        assert_eq!(value(&lines, S::HideReach).as_deref(), Some("70 px"));
+        assert_eq!(value(&lines, S::SheetDwell).as_deref(), Some("600 ms"));
+        assert_eq!(value(&lines, S::DeckRevealStrip).as_deref(), Some("16 px"));
+        assert_eq!(value(&lines, S::DeckRevealDelay).as_deref(), Some("250 ms"));
+        assert_eq!(value(&lines, S::DeckHideDelay).as_deref(), Some("800 ms"));
+        // S-005: the aim controls disappear while the aim is off, and come
+        // back with their stored values when it is on.
+        for setting in [S::AimSlack, S::AimSpeed, S::AimWindow] {
+            assert!(value(&lines, setting).is_none(), "{setting:?} hidden");
+        }
+        let mut aimed = p.clone();
+        aimed.behaviour.aim = true;
+        let lines = behaviour(&aimed);
+        assert_eq!(value(&lines, S::AimSlack).as_deref(), Some("16 px"));
+        assert_eq!(value(&lines, S::AimSpeed).as_deref(), Some("200 px/s"));
+        assert_eq!(value(&lines, S::AimWindow).as_deref(), Some("150 ms"));
+        assert_eq!(
+            p.behaviour.lift_press(),
+            std::time::Duration::from_millis(500)
+        );
+        assert_eq!(p.behaviour.timing(0), Some(Timing::new(120, 300)));
+
+        let reloaded = parse_surfaces(&serde_json::to_string(&p).unwrap());
+        assert_eq!(reloaded, p);
+        let lines = behaviour(&reloaded);
+        assert_eq!(value(&lines, S::LiftPress).as_deref(), Some("500 ms"));
+        assert_eq!(value(&lines, S::DeckRevealStrip).as_deref(), Some("16 px"));
+        assert_eq!(reloaded.behaviour.timing(0), Some(Timing::new(120, 300)));
+        let back = parse_surfaces(&serde_json::to_string(&SurfacePrefs::default()).unwrap());
+        assert_eq!(back, defaults);
+        assert_eq!(
+            value(&behaviour(&back), S::LiftPress).as_deref(),
+            Some("350 ms")
+        );
+    }
 }
