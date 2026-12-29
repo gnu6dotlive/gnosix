@@ -58,7 +58,7 @@ pub const DICTATION_SURFACE_CHROME: f32 = 20.0;
 /// The width of a character of the body style, estimated.
 pub const DICTATION_CHAR_WIDTH: f32 = 7.2;
 /// The deck's fill: the dictation surface is the same material as the deck.
-const DICTATION_FILL: u32 = 0x2638_44ff;
+const DICTATION_FILL: u32 = 0x191d22ff;
 
 #[derive(Default)]
 pub struct DesktopModel {

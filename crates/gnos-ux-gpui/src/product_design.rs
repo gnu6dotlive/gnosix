@@ -51,67 +51,67 @@ pub struct ProductPalette;
 
 impl ProductPalette {
     pub fn canvas() -> Rgba {
-        rgba(0x0d1218ff)
+        rgba(0x111418ff)
     }
 
     pub fn panel() -> Rgba {
-        rgba(0x172029f7)
+        rgba(0x191d22f7)
     }
 
     pub fn panel_elevated() -> Rgba {
-        rgba(0x162733ee)
+        rgba(0x252b31ee)
     }
 
     pub fn control() -> Rgba {
-        rgba(0x162733cc)
+        rgba(0x252b31cc)
     }
 
     pub fn control_hover() -> Rgba {
-        rgba(0x1c3445e6)
+        rgba(0x30373ee6)
     }
 
     pub fn control_pressed() -> Rgba {
-        rgba(0x24465aff)
+        rgba(0x454c54ff)
     }
 
     pub fn focus_ring() -> Rgba {
-        rgba(0x8bdde7ff)
+        rgba(0xff6a00ff)
     }
 
     pub fn control_selected() -> Rgba {
-        rgba(0x315f79ff)
+        rgba(0x8a3700ff)
     }
 
     pub fn border() -> Rgba {
-        rgba(0xffffff33)
+        rgba(0x30373eff)
     }
 
     pub fn border_selected() -> Rgba {
-        rgba(0xb7eef4aau32)
+        rgba(0xff8e40aa)
     }
 
     pub fn text_primary() -> Rgba {
-        rgba(0xffffffff)
+        rgba(0xf7f3edff)
     }
 
     pub fn text_secondary() -> Rgba {
-        rgba(0xd8e9efff)
+        rgba(0xa1a6adff)
     }
 
     pub fn text_muted() -> Rgba {
-        rgba(0xa4b7c0ff)
+        rgba(0x717a83ff)
     }
 
     pub fn accent() -> Rgba {
-        rgba(0x8bdde7ff)
+        rgba(0xff6a00ff)
     }
 
     pub fn danger() -> Rgba {
-        rgba(0xe47d7dff)
+        rgba(0xf26367ff)
     }
 
     pub fn warning() -> Rgba {
-        rgba(0xe7bf72ff)
+        rgba(0xf5a524ff)
     }
 }
 
@@ -129,8 +129,8 @@ impl ProductSpacing {
 pub struct ProductRadius;
 
 impl ProductRadius {
-    pub const CONTROL: f32 = 10.0;
-    pub const PANEL: f32 = 14.0;
+    pub const CONTROL: f32 = 6.0;
+    pub const PANEL: f32 = 20.0;
     pub const BADGE: f32 = 999.0;
 }
 

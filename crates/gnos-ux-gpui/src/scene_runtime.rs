@@ -7192,7 +7192,7 @@ pub(crate) fn paint_product_scene_with_transition(
             SceneNodeRole::Bar if reactive.is_some() => continue,
             SceneNodeRole::Bar => rgba(0x183b4dff),
             SceneNodeRole::Dock if appstack.is_some() => continue,
-            SceneNodeRole::Dock => rgba(0x263844ff),
+            SceneNodeRole::Dock => rgba(0x191d22ff),
             SceneNodeRole::Body => rgba(0x304957ff),
             // Painted as a connective hull above, so painting its bounding
             // rectangle here would put a second, seamed copy of the same body

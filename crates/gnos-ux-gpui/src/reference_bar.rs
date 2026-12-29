@@ -79,17 +79,17 @@ pub fn border_rounding() -> f32 {
 }
 pub const BORDER_SMOOTHING: f32 = 20.0;
 
-pub const COLOR_SURFACE: u32 = 0x131317ff;
-pub const COLOR_SURFACE_CONTAINER: u32 = 0x201f23ff;
-pub const COLOR_SURFACE_CONTAINER_HIGHEST: u32 = 0x353438ff;
-pub const COLOR_ON_SURFACE: u32 = 0xe5e1e7ff;
-pub const COLOR_ON_SURFACE_VARIANT: u32 = 0xc8c5d1ff;
-pub const COLOR_OUTLINE_VARIANT: u32 = 0x47464fff;
-pub const COLOR_PRIMARY: u32 = 0xc2c1ffff;
-pub const COLOR_ON_PRIMARY: u32 = 0x2a2a60ff;
-pub const COLOR_SECONDARY: u32 = 0xc6c4e0ff;
-pub const COLOR_TERTIARY: u32 = 0xf5b2e0ff;
-pub const COLOR_ERROR: u32 = 0xffb4abff;
+pub const COLOR_SURFACE: u32 = 0x111418ff;
+pub const COLOR_SURFACE_CONTAINER: u32 = 0x191d22ff;
+pub const COLOR_SURFACE_CONTAINER_HIGHEST: u32 = 0x252b31ff;
+pub const COLOR_ON_SURFACE: u32 = 0xf7f3edff;
+pub const COLOR_ON_SURFACE_VARIANT: u32 = 0xa1a6adff;
+pub const COLOR_OUTLINE_VARIANT: u32 = 0x30373eff;
+pub const COLOR_PRIMARY: u32 = 0xff6a00ff;
+pub const COLOR_ON_PRIMARY: u32 = 0x111418ff;
+pub const COLOR_SECONDARY: u32 = 0xa1a6adff;
+pub const COLOR_TERTIARY: u32 = 0x8da982ff;
+pub const COLOR_ERROR: u32 = 0xf26367ff;
 
 pub fn workspace_preferred_height(window_count: usize) -> f32 {
     let visible_marks = window_count.min(MAX_WORKSPACE_WINDOW_MARKS);
