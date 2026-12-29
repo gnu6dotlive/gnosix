@@ -132,7 +132,7 @@ pub(super) fn hidden_modules(
 }
 
 impl SceneHost {
-    fn bar_edit_slots(&self) -> Vec<EditSlot> {
+    pub(super) fn bar_edit_slots(&self) -> Vec<EditSlot> {
         let Some((side, placements)) = self.bar_rest_previous.as_ref() else {
             return Vec::new();
         };
@@ -207,9 +207,14 @@ impl SceneHost {
         if slots.is_empty() {
             return None;
         }
+        let viewport = self.bar_viewport;
         Some(
             gpui::div()
                 .absolute()
+                .left(px(0.0))
+                .top(px(0.0))
+                .w(px(viewport.0))
+                .h(px(viewport.1))
                 .children(slots.into_iter().map(|slot| {
                     gpui::div()
                         .absolute()

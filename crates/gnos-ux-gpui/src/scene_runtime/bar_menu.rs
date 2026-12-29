@@ -86,6 +86,34 @@ fn in_order(order: &BarModuleOrder, entry: IdleBarEntry) -> bool {
     order.0.iter().any(|group| group.contains(&entry))
 }
 
+/// The Wayland input region the Bar's overlays need: an open menu takes the
+/// whole viewport (so a press outside closes it), while edit mode takes its
+/// `+` slots. Without this the surface's hit region stops at the modules and
+/// the compositor sends presses on the drawn panel to what lies below.
+pub(super) fn overlay_input_regions(
+    viewport: (f32, f32),
+    menu: Option<&BarMenu>,
+    edit_slots: &[super::bar_edit::EditSlot],
+) -> Vec<MenuRect> {
+    if menu.is_some() {
+        return vec![MenuRect {
+            x: 0.0,
+            y: 0.0,
+            width: viewport.0,
+            height: viewport.1,
+        }];
+    }
+    edit_slots
+        .iter()
+        .map(|slot| MenuRect {
+            x: slot.x,
+            y: slot.y,
+            width: slot.size,
+            height: slot.size,
+        })
+        .collect()
+}
+
 fn anchor(at: (f32, f32), viewport: (f32, f32), rows: usize) -> MenuRect {
     let height = PAD * 2.0 + HEADER + ROW * rows as f32;
     let x = if at.0 + WIDTH + MARGIN > viewport.0 {
@@ -574,5 +602,45 @@ mod tests {
         );
         assert_eq!(menu.hit(menu.rect.x - 1.0, top + 5.0), None);
         assert_eq!(menu.hit(menu.rect.x + 20.0, menu.rect.y + 5.0), None);
+    }
+    #[test]
+    fn an_open_menu_claims_the_whole_viewport_and_edit_mode_its_slots() {
+        let menu = BarMenu::open(
+            Some(E::Clock),
+            (30.0, 700.0),
+            (916.0, 1042.0),
+            Some(&order()),
+            false,
+            false,
+        );
+        let regions = overlay_input_regions((916.0, 1042.0), Some(&menu), &[]);
+        assert_eq!(regions.len(), 1);
+        assert_eq!(
+            (
+                regions[0].x,
+                regions[0].y,
+                regions[0].width,
+                regions[0].height
+            ),
+            (0.0, 0.0, 916.0, 1042.0)
+        );
+        let slot = super::super::bar_edit::EditSlot {
+            zone: 1,
+            x: 20.0,
+            y: 300.0,
+            size: 26.0,
+        };
+        let regions = overlay_input_regions((916.0, 1042.0), None, std::slice::from_ref(&slot));
+        assert_eq!(regions.len(), 1);
+        assert_eq!(
+            (
+                regions[0].x,
+                regions[0].y,
+                regions[0].width,
+                regions[0].height
+            ),
+            (20.0, 300.0, 26.0, 26.0)
+        );
+        assert!(overlay_input_regions((916.0, 1042.0), None, &[]).is_empty());
     }
 }
