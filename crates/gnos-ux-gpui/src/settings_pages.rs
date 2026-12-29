@@ -267,6 +267,8 @@ pub enum SurfaceSetting {
     MaterialMass,
     /// ADR-001: the shell's shape (Advanced › Matière and Cadre).
     ShapeJointFillet,
+    DeckGap,
+    DeckPad,
     FrameThickness,
     FrameRounding,
     Aim,
@@ -1321,6 +1323,19 @@ fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
         ),
         SettingsLine::Caption(t("Minimal radius of the contour's hollows.").into()),
     ];
+    lines.push(step(
+        "Card margin",
+        format!("{} px", shape.deck_gap_px),
+        S::DeckGap,
+    ));
+    lines.push(step(
+        "Card edge inset",
+        format!("{} px", shape.deck_pad_px),
+        S::DeckPad,
+    ));
+    lines.push(SettingsLine::Caption(
+        t("The gap between the screen edge and the foot of the cards.").into(),
+    ));
     let spring = &p.material_spring;
     let (stiffness, damping_tenths, mass_tenths) = spring.effective();
     let damping = format!("{:.1}", f64::from(damping_tenths) / 10.0);
@@ -3181,6 +3196,8 @@ mod tests {
             actions,
             [
                 LiveControl::Surface(SurfaceSetting::ShapeJointFillet, 1),
+                LiveControl::Surface(SurfaceSetting::DeckGap, 1),
+                LiveControl::Surface(SurfaceSetting::DeckPad, 1),
                 LiveControl::Surface(SurfaceSetting::MaterialSpringPreset, 1),
                 LiveControl::Surface(SurfaceSetting::MaterialStiffness, 1),
                 LiveControl::Surface(SurfaceSetting::MaterialDamping, 1),
@@ -3349,6 +3366,8 @@ mod tests {
                 })
                 .collect();
             assert!(labels.contains(&"Joint fillet"));
+            assert!(labels.contains(&"Card margin"));
+            assert!(labels.contains(&"Card edge inset"));
             assert!(labels.contains(&"Matter spring"));
             assert!(labels.contains(&"Stiffness"));
             assert!(labels.contains(&"Damping"));
@@ -3368,14 +3387,14 @@ mod tests {
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
-    /// most 101 choice and stepper controls (90 on the default facts, 91
-    /// with the profile client, 101 with the shell's surfaces). Adding one
+    /// most 103 choice and stepper controls (90 on the default facts, 91
+    /// with the profile client, 103 with the shell's surfaces). Adding one
     /// takes another's place, or an ADR raises the ratchet and says why
-    /// (ADR-001: the Advanced page, ceiling 103; 7 of its controls have
-    /// landed: the material spring, Congé and the frame's thickness and
-    /// rounding; ADR-002: the Region choice; ADR-003: the Reduced motion
-    /// choice of Appearance; ADR-004: the AppStack behaviour on the Deck
-    /// page, 94).
+    /// (ADR-001: the Advanced page, ceiling 103; 9 of its controls have
+    /// landed: the material spring, Congé, Marge autour des cartes, Retrait
+    /// des cartes du bord, frame thickness and rounding; ADR-002: the Region
+    /// choice; ADR-003: the Reduced motion choice of Appearance; ADR-004:
+    /// the AppStack behaviour on the Deck page, 94).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -3398,7 +3417,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 101;
+    const SETTINGS_CONTROLS_RATCHET: usize = 103;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {

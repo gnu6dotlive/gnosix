@@ -126,7 +126,7 @@ impl SceneHost {
                 println!(
                     "GNOS_UX_DECK_TUNING magnify={:.2} reach={:.2} tempo={:.2}",
                     tuning.magnify(),
-                    tuning.reach() / (crate::deck::CARD + crate::deck::GAP),
+                    tuning.reach() / (crate::deck::CARD + crate::deck::gap()),
                     tuning.tempo()
                 );
                 self.deck_wave.set_tuning(tuning);

@@ -25,7 +25,7 @@
 //! that are not installed now (they keep their place).
 
 use super::wave::DeckShape;
-use super::{CARD, DeckCard, DeckSpacing, GAP, PAD};
+use super::{CARD, DeckCard, DeckSpacing};
 use blobin_ui_core::layout::Rect;
 use gnos_ux_surface::grammar::{Follow, TemporalResponseMode};
 use std::path::PathBuf;
@@ -298,8 +298,8 @@ pub fn drop_target(
         let end = others
             .iter()
             .chain(&shape.gaps)
-            .map(|r| r.x + r.width + GAP / 2.0)
-            .fold(shape.base.x + PAD + CARD / 2.0, f32::max);
+            .map(|r| r.x + r.width + super::gap() / 2.0)
+            .fold(shape.base.x + super::pad() + CARD / 2.0, f32::max);
         if pointer.0 > end {
             return DropTarget::Cancel;
         }

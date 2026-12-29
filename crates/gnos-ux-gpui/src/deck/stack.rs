@@ -29,6 +29,7 @@
 //! identity, and the scene hands that to the typed launch capability, which
 //! re-resolves it against the same catalog generation.
 
+#[cfg(test)]
 use super::HEIGHT;
 use super::stack_content::{
     AppCategory, ContentLayout, Laid, RailEntry, StackEmpty, StackTab, lay_out, marked,
@@ -340,7 +341,7 @@ impl StackGeometry {
     /// Room between the Deck row and the limit.
     fn room(&self) -> f32 {
         if self.beside.is_some() {
-            return (self.viewport.1 - 2.0 * (self.border + 16.0) - HEIGHT).max(0.0);
+            return (self.viewport.1 - 2.0 * (self.border + 16.0) - crate::deck::height()).max(0.0);
         }
         if self.grows_up {
             self.rest.y - self.limit
@@ -1680,7 +1681,7 @@ impl StackHost {
             frame.row_shift = current.row_shift;
             frame.control = current.control;
             frame.clip = current.clip;
-            frame.radius = (HEIGHT / 2.0)
+            frame.radius = (crate::deck::height() / 2.0)
                 .min(current.envelope.height / 2.0)
                 .min(current.envelope.width / 2.0);
         }
@@ -1747,7 +1748,11 @@ impl StackHost {
     /// within the frame: the AppStack's search row on top, its content
     /// below; a hosted content alone.
     fn placed_beside(&self, g: StackGeometry, extra: f32, width: f32, right: bool) -> Placed {
-        let head = if self.hosted().is_some() { 0.0 } else { HEIGHT };
+        let head = if self.hosted().is_some() {
+            0.0
+        } else {
+            crate::deck::height()
+        };
         let height = head + extra;
         let lo = g.border + 16.0;
         let hi = (g.viewport.1 - g.border - 16.0 - height).max(lo);
@@ -1764,7 +1769,7 @@ impl StackHost {
             row_shift: 0.0,
             control: Rect::new(
                 left + GRID_PAD,
-                top + (HEIGHT - super::CARD) / 2.0,
+                top + (crate::deck::height() - super::CARD) / 2.0,
                 (width - 2.0 * GRID_PAD).max(0.0),
                 super::CARD,
             ),
@@ -1785,7 +1790,7 @@ impl StackHost {
         // From the far edge when the Deck grows up; from the row down when
         // it hangs, or beside a turned Deck (DECK-FORM-01D).
         let top_down = !g.grows_up || g.beside.is_some();
-        let radius = (HEIGHT / 2.0)
+        let radius = (crate::deck::height() / 2.0)
             .min(envelope.height / 2.0)
             .min(envelope.width / 2.0);
         // DECK-PANEL-01: a hosted content gets its box, laid out as when

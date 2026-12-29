@@ -734,6 +734,10 @@ pub struct ShapePrefs {
     pub frame_thickness_px: u32,
     /// Arrondi du cadre, 8..=40, default 25 (`BORDER_ROUNDING`).
     pub frame_rounding_px: u32,
+    /// Marge autour des cartes, 4..=10, default 8 (`deck::GAP`).
+    pub deck_gap_px: u32,
+    /// Retrait des cartes du bord, 4..=24, default 10 (`deck::PAD`).
+    pub deck_pad_px: u32,
 }
 
 impl Default for ShapePrefs {
@@ -747,6 +751,8 @@ impl ShapePrefs {
         joint_fillet_px: 30,
         frame_thickness_px: 10,
         frame_rounding_px: 25,
+        deck_gap_px: 8,
+        deck_pad_px: 10,
     };
 
     pub const fn is_valid(&self) -> bool {
@@ -756,6 +762,10 @@ impl ShapePrefs {
             && self.frame_thickness_px <= 24
             && self.frame_rounding_px >= 8
             && self.frame_rounding_px <= 40
+            && self.deck_gap_px >= 4
+            && self.deck_gap_px <= 10
+            && self.deck_pad_px >= 4
+            && self.deck_pad_px <= 24
     }
 
     fn step(value: &mut u32, dir: i8, min: u32, max: u32) {
@@ -773,6 +783,14 @@ impl ShapePrefs {
 
     pub fn step_frame_rounding(&mut self, dir: i8) {
         Self::step(&mut self.frame_rounding_px, dir, 8, 40);
+    }
+
+    pub fn step_deck_gap(&mut self, dir: i8) {
+        Self::step(&mut self.deck_gap_px, dir, 4, 10);
+    }
+
+    pub fn step_deck_pad(&mut self, dir: i8) {
+        Self::step(&mut self.deck_pad_px, dir, 4, 24);
     }
 }
 
@@ -1512,29 +1530,43 @@ mod tests {
         assert_eq!(shape.joint_fillet_px, 30);
         assert_eq!(shape.frame_thickness_px, 10);
         assert_eq!(shape.frame_rounding_px, 25);
+        assert_eq!(shape.deck_gap_px, 8);
+        assert_eq!(shape.deck_pad_px, 10);
         assert!(shape.is_valid());
         shape.step_joint_fillet(1);
         shape.step_frame_thickness(-1);
         shape.step_frame_rounding(1);
+        shape.step_deck_gap(1);
+        shape.step_deck_pad(-1);
         assert_eq!(shape.joint_fillet_px, 31);
         assert_eq!(shape.frame_thickness_px, 9);
         assert_eq!(shape.frame_rounding_px, 26);
+        assert_eq!(shape.deck_gap_px, 9);
+        assert_eq!(shape.deck_pad_px, 9);
         for _ in 0..100 {
             shape.step_joint_fillet(-1);
             shape.step_frame_thickness(-1);
             shape.step_frame_rounding(1);
+            shape.step_deck_gap(-1);
+            shape.step_deck_pad(-1);
         }
         assert_eq!(shape.joint_fillet_px, 16);
         assert_eq!(shape.frame_thickness_px, 4);
         assert_eq!(shape.frame_rounding_px, 40);
+        assert_eq!(shape.deck_gap_px, 4);
+        assert_eq!(shape.deck_pad_px, 4);
         for _ in 0..100 {
             shape.step_joint_fillet(1);
             shape.step_frame_thickness(1);
             shape.step_frame_rounding(-1);
+            shape.step_deck_gap(1);
+            shape.step_deck_pad(1);
         }
         assert_eq!(shape.joint_fillet_px, 32);
         assert_eq!(shape.frame_thickness_px, 24);
         assert_eq!(shape.frame_rounding_px, 8);
+        assert_eq!(shape.deck_gap_px, 10);
+        assert_eq!(shape.deck_pad_px, 24);
         assert!(shape.is_valid());
         assert!(
             !ShapePrefs {

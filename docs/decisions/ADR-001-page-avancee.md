@@ -101,6 +101,16 @@ it.
   Ratchet 98 → 101. Still to come: Matière › Arrondi, Marge autour des cartes,
   Retrait des cartes du bord; Cadre › Coins du trou; the three web-only
   extrusion-render controls.
+
+  *2026-12-28 — Matière › Marge autour des cartes and Retrait des cartes du
+  bord (third increment):* `ShapePrefs` gains `deck_gap_px` 4..10 (default 8,
+  `deck::GAP` — the gap between cards) and `deck_pad_px` 4..24 (default 10,
+  `deck::PAD` — the cards' inset from the Deck/screen edge). `deck::gap()`,
+  `deck::pad()` and `deck::height()` feed the Deck's layout, wave, drag
+  targets, shell-field hump and stack frame; the constants stay the
+  defaults. Ratchet 101 → 103, reaching ADR-001's ceiling; Arrondi, Coins du
+  trou and the extrusion-render controls remain (the next increment needs a
+  ratchet decision because the ceiling is reached).
 - The French catalogue gains the page's texts through `tools/i18n.py
   --check`; no text is translated outside `crates/gnos-i18n/locales/fr.json`.
 - SUR-012 holds in its spirit: the page is named by subject (the shell's

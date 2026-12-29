@@ -17,7 +17,9 @@
 //! Everything here is pure geometry over rest coordinates; `DeckWave` holds
 //! the animated amounts and the scene feeds it pointer positions.
 
-use super::{CARD, DeckCard, DeckSpacing, GAP, HEIGHT, PAD, Slot, slot_width, slots};
+use super::{CARD, DeckCard, DeckSpacing, Slot, slot_width, slots};
+#[cfg(test)]
+use super::{GAP, HEIGHT, PAD};
 use blobin_ui_core::layout::Rect;
 use gnos_ux_surface::grammar::{Follow, HullCommand, Point2, TemporalResponseMode};
 use std::time::Instant;
@@ -87,7 +89,7 @@ impl WaveTuning {
 
     /// Rest distance over which the wave falls back to scale 1.
     pub fn reach(&self) -> f32 {
-        self.reach_slots * (CARD + GAP)
+        self.reach_slots * (CARD + super::gap())
     }
 
     /// How far the hump rises at full magnification.
@@ -259,7 +261,7 @@ impl DeckShape {
         }
         self.cards
             .iter()
-            .position(|r| x >= r.x - GAP / 2.0 && x < r.x + r.width + GAP / 2.0)
+            .position(|r| x >= r.x - super::gap() / 2.0 && x < r.x + r.width + super::gap() / 2.0)
     }
 
     /// DECK-MOD-01: the module whose card holds the point, by the same rule
@@ -274,7 +276,7 @@ impl DeckShape {
         }
         self.modules
             .iter()
-            .find(|(_, r)| x >= r.x - GAP / 2.0 && x < r.x + r.width + GAP / 2.0)
+            .find(|(_, r)| x >= r.x - super::gap() / 2.0 && x < r.x + r.width + super::gap() / 2.0)
             .map(|(module, _)| *module)
     }
 
@@ -437,13 +439,13 @@ pub fn deck_shape_spaced(
     // Rest starts and the widths that stand, then the grown widths and
     // starts.
     let mut rest = Vec::with_capacity(slots.len());
-    let mut at = PAD;
+    let mut at = super::pad();
     for (slot, p) in slots.iter().zip(&presence) {
         let w = slot_width(*slot) * p;
         rest.push((at, w));
-        at += w + GAP * p;
+        at += w + super::gap() * p;
     }
-    let rest_width = at - GAP + PAD;
+    let rest_width = at - super::gap() + super::pad();
     let scales_at = |amount: f32| -> Vec<f32> {
         slots
             .iter()
@@ -476,15 +478,15 @@ pub fn deck_shape_spaced(
         amount
     };
     let mut grown = Vec::with_capacity(slots.len());
-    let mut at = PAD;
+    let mut at = super::pad();
     for (((_, w), s), p) in rest.iter().zip(&scales).zip(&presence) {
         grown.push(at);
-        at += w * s + GAP * p;
+        at += w * s + super::gap() * p;
     }
-    let width = at - GAP + PAD;
+    let width = at - super::gap() + super::pad();
     // Rest x to unshifted grown x, piecewise linear.
     let forward = |x: f32| -> f32 {
-        let mut previous_end = (PAD, PAD);
+        let mut previous_end = (super::pad(), super::pad());
         for (i, (r0, w)) in rest.iter().enumerate() {
             if x < *r0 {
                 return previous_end.1 + (x - previous_end.0);
@@ -509,8 +511,8 @@ pub fn deck_shape_spaced(
     if left < span.0 {
         left = span.0;
     }
-    let base = Rect::new(left, base_top, width, HEIGHT);
-    let (top, bottom) = (base_top, base_top + HEIGHT);
+    let base = Rect::new(left, base_top, width, super::height());
+    let (top, bottom) = (base_top, base_top + super::height());
     // Mirror for a Deck hanging from the top border.
     let flip = |y: f32| if grows_up { y } else { top + bottom - y };
     let flip_rect = |r: Rect| {
@@ -532,22 +534,32 @@ pub fn deck_shape_spaced(
         match slot {
             Slot::Card(_) => {
                 let size = CARD * scales[i] * presence[i];
-                shape_cards.push(flip_rect(Rect::new(x, bottom - PAD - size, size, size)));
+                shape_cards.push(flip_rect(Rect::new(
+                    x,
+                    bottom - super::pad() - size,
+                    size,
+                    size,
+                )));
                 card_scales.push(scales[i]);
             }
             Slot::Gap => {
                 let size = CARD * scales[i] * presence[i];
-                gaps.push(flip_rect(Rect::new(x, bottom - PAD - size, size, size)));
+                gaps.push(flip_rect(Rect::new(
+                    x,
+                    bottom - super::pad() - size,
+                    size,
+                    size,
+                )));
             }
             Slot::Separator => separators.push(Rect::new(
                 x,
-                top + PAD + CARD * 0.2,
+                top + super::pad() + CARD * 0.2,
                 super::SEPARATOR,
                 CARD * 0.6,
             )),
             Slot::Module(module) => {
                 let size = CARD * scales[i] * presence[i];
-                let card = flip_rect(Rect::new(x, bottom - PAD - size, size, size));
+                let card = flip_rect(Rect::new(x, bottom - super::pad() - size, size, size));
                 if *module == super::modules::DeckModuleId::AppStack {
                     control = card;
                 }
@@ -589,7 +601,13 @@ pub fn deck_shape_spaced(
     let tab = wave.tab.filter(|t| t.extrusion > 0.0 && t.width > 0.0);
     let peak = tab.map_or(0.0, |t| rise_at(&bell_profile, t.center));
     let profile = match tab {
-        Some(t) => tab_profile(&bell_profile, t, peak + t.extrusion, HEIGHT / 2.0, &tuning),
+        Some(t) => tab_profile(
+            &bell_profile,
+            t,
+            peak + t.extrusion,
+            super::height() / 2.0,
+            &tuning,
+        ),
         None => bell_profile.clone(),
     };
     let tab_shape = tab.map(|t| {
@@ -622,7 +640,7 @@ pub fn deck_shape_spaced(
     });
 
     // Outline, clockwise, built for a rising Deck and mirrored.
-    let r = HEIGHT / 2.0;
+    let r = super::height() / 2.0;
     let (l, rt) = (left, left + width);
     let hl = rise_at(&profile, l + r);
     let hr = rise_at(&profile, rt - r);
@@ -662,7 +680,7 @@ pub fn deck_shape_spaced(
     // differ, the arcs alone still bound it; the profile's highest point
     // bounds the shape.
     let crest = profile.iter().map(|(_, h)| *h).fold(hl.max(hr), f32::max);
-    let bounds = flip_rect(Rect::new(l, top - crest, width, HEIGHT + crest));
+    let bounds = flip_rect(Rect::new(l, top - crest, width, super::height() + crest));
     DeckShape {
         base,
         cards: shape_cards,

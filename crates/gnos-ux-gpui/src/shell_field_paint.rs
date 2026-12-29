@@ -186,7 +186,7 @@ pub fn deck_members(
             .map(along)
             .fold((f32::MAX, f32::MIN), |(l, h), (a, z)| (l.min(a), h.max(z)));
         if lo < hi {
-            let pad = crate::deck::PAD;
+            let pad = crate::deck::pad();
             let radius = (rise / 2.0 + pad).min(24.0);
             out.push(member_to(far, lo - pad, hi + pad, radius));
         }
