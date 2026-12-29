@@ -414,15 +414,16 @@ impl SceneHost {
     }
 
     /// The `+` slots, module rings and « Done » pill painted while edit mode
-    /// lasts. Curvature comes from the single authority (`panel_rail::radius`);
-    /// the hovered control shows it.
+    /// lasts. Styling, radius, text and accessibility come from the product
+    /// primitives (M-005); curvature comes from the single authority
+    /// (`ProductRadius::control`).
     pub(super) fn bar_edit_layer(&self) -> Option<gpui::Div> {
         if !self.bar_edit_mode || self.bar_travelling {
             return None;
         }
-        use crate::notification_view::{line, with_alpha};
-        use crate::reference_bar::{
-            COLOR_ON_SURFACE, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST,
+        use crate::product_design::{
+            ProductControlFocus, ProductControlState, ProductDesignContext, ProductPalette,
+            ProductRadius, ProductTextStyle, control_accessibility, text,
         };
         let slots = self.bar_edit_slots();
         if slots.is_empty() {
@@ -443,8 +444,8 @@ impl SceneHost {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        let ring_color = with_alpha(COLOR_PRIMARY, 0xb0);
-        let radius = crate::panel_rail::radius();
+        let radius = ProductRadius::control();
+        let context = ProductDesignContext::default();
         // M-004: the edit overlay's controls fade/pop in on the shared
         // material spring; reduced motion lands on the endpoint at once and
         // a settled overlay asks no frame.
@@ -453,14 +454,9 @@ impl SceneHost {
         } else {
             self.bar_edit_reveal.value.clamp(0.0, 1.0)
         };
-        let done = self.bar_edit_done_rect().map(|rect| {
-            self.edit_done_pill(
-                rect,
-                COLOR_SURFACE_CONTAINER_HIGHEST,
-                COLOR_ON_SURFACE,
-                COLOR_OUTLINE_VARIANT,
-            )
-        });
+        let done = self
+            .bar_edit_done_rect()
+            .map(|rect| self.edit_done_pill(rect));
         Some(
             gpui::div()
                 .absolute()
@@ -478,15 +474,18 @@ impl SceneHost {
                         .h(px(r.height + 4.0))
                         .rounded(px(radius + 2.0))
                         .border_1()
-                        .border_color(ring_color)
+                        .border_color(ProductPalette::border_selected())
                 }))
                 .children(slots.into_iter().map(move |slot| {
                     let focused = self.bar_edit_focus == Some(EditControl::Slot(slot.zone));
                     let hot = focused || self.bar_edit_slot_hover == Some(slot.zone);
-                    let mut control = gpui::div()
+                    let state = if focused {
+                        ProductControlState::Selected
+                    } else {
+                        ProductControlState::Default
+                    };
+                    let control = gpui::div()
                         .id(("gnosix-bar-edit-slot", usize::from(slot.zone)))
-                        .role(gpui::Role::Button)
-                        .aria_label(gnos_i18n::t("Add a module"))
                         .absolute()
                         .left(px(slot.x))
                         .top(px(slot.y))
@@ -494,68 +493,77 @@ impl SceneHost {
                         .h(px(slot.size))
                         .rounded(px(radius))
                         .border_color(if hot {
-                            rgba(COLOR_PRIMARY)
+                            ProductPalette::accent()
                         } else {
-                            with_alpha(COLOR_PRIMARY, 0xb0)
+                            ProductPalette::border_selected()
                         })
-                        .when(hot, |d| d.bg(with_alpha(COLOR_PRIMARY, 0x30)))
+                        .when(hot, |d| d.bg(ProductPalette::control_hover()))
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(line("+", COLOR_PRIMARY, 18.0, 20.0));
-                    control = if focused {
+                        .child(
+                            text("+", ProductTextStyle::Title, context)
+                                .text_size(px(18.0))
+                                .text_color(ProductPalette::accent()),
+                        );
+                    let control = if focused {
                         control.border_2()
                     } else {
                         control.border_1()
                     };
-                    control
+                    control_accessibility(
+                        control,
+                        gnos_i18n::t("Add a module").into(),
+                        state,
+                        &ProductControlFocus::inert(),
+                    )
                 }))
                 .children(done),
         )
     }
 
-    fn edit_done_pill(
-        &self,
-        rect: EditDone,
-        surface: u32,
-        ink: u32,
-        outline: u32,
-    ) -> impl gpui::IntoElement {
-        use crate::notification_view::{line, with_alpha};
-        use crate::reference_bar::COLOR_PRIMARY;
+    fn edit_done_pill(&self, rect: EditDone) -> impl gpui::IntoElement {
+        use crate::product_design::{
+            ProductControlFocus, ProductControlState, ProductDesignContext, ProductPalette,
+            ProductRadius, ProductTextStyle, control_accessibility, text,
+        };
         let focused = self.bar_edit_focus == Some(EditControl::Done);
         let hot = focused || self.bar_edit_done_hover;
-        let radius = crate::panel_rail::radius();
-        let mut pill = gpui::div()
+        let label = gnos_i18n::t("Done editing");
+        let state = if focused {
+            ProductControlState::Selected
+        } else {
+            ProductControlState::Default
+        };
+        let context = ProductDesignContext::default();
+        let pill = gpui::div()
             .id("gnosix-bar-edit-done")
             .absolute()
             .left(px(rect.x))
             .top(px(rect.y))
             .w(px(rect.width))
             .h(px(rect.height))
-            .rounded(px(radius))
+            .rounded(px(ProductRadius::control()))
             .bg(if hot {
-                with_alpha(COLOR_PRIMARY, 0x30)
+                ProductPalette::control_hover()
             } else {
-                rgba(surface)
+                ProductPalette::panel_elevated()
             })
             .border_color(if hot {
-                rgba(COLOR_PRIMARY)
+                ProductPalette::accent()
             } else {
-                rgba(outline)
+                ProductPalette::border()
             })
-            .role(gpui::Role::Button)
-            .aria_label(gnos_i18n::t("Done editing"))
             .flex()
             .items_center()
             .justify_center()
-            .child(line(gnos_i18n::t("Done editing"), ink, 13.0, 16.0));
-        pill = if focused {
+            .child(text(label, ProductTextStyle::Body, context));
+        let pill = if focused {
             pill.border_2()
         } else {
             pill.border_1()
         };
-        pill
+        control_accessibility(pill, label.into(), state, &ProductControlFocus::inert())
     }
 }
 
@@ -751,5 +759,14 @@ mod tests {
                 assert!(slot.x + slot.size <= viewport.0 && slot.y + slot.size <= viewport.1);
             }
         }
+    }
+    #[test]
+    fn edit_controls_use_the_product_primitives_and_state_semantics() {
+        let src = include_str!("bar_edit.rs");
+        assert!(src.contains("ProductPalette::control_hover()"));
+        assert!(src.contains("ProductPalette::panel_elevated()"));
+        assert!(src.contains("ProductTextStyle::Body"));
+        assert!(src.contains("ProductControlState::Selected"));
+        assert!(src.contains("control_accessibility("));
     }
 }

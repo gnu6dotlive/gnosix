@@ -431,11 +431,14 @@ impl BarMenu {
 
     /// The panel painted over the scene, `reveal` in `[0, 1]` being the
     /// extrusion's spring progress (`1` is the settled canonical panel).
+    /// Styling, radius, text and accessibility come from the product
+    /// primitives (M-005): the rows publish their selected state through
+    /// `control_accessibility` and share `ProductPalette` with the rest of
+    /// the shell.
     pub(super) fn layer_with_reveal(&self, reveal: f32) -> gpui::Div {
-        use crate::notification_view::{line, with_alpha};
-        use crate::reference_bar::{
-            COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY,
-            COLOR_SURFACE_CONTAINER_HIGHEST,
+        use crate::product_design::{
+            ProductControlFocus, ProductControlState, ProductDesignContext, ProductPalette,
+            ProductRadius, ProductTextStyle, control_accessibility, text,
         };
         let progress = if reveal.is_finite() {
             reveal.clamp(0.0, 1.0)
@@ -444,6 +447,7 @@ impl BarMenu {
         };
         let (dx, dy) = self.reveal_offset(progress);
         let highlighted = self.highlighted();
+        let context = ProductDesignContext::default();
         div()
             .absolute()
             .left(px(self.rect.x + dx))
@@ -454,28 +458,40 @@ impl BarMenu {
             .flex()
             .flex_col()
             .p(px(PAD))
-            .rounded(px(crate::panel_rail::radius()))
-            .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
+            .rounded(px(ProductRadius::control()))
+            .bg(ProductPalette::panel_elevated())
             .border_1()
-            .border_color(rgba(COLOR_OUTLINE_VARIANT))
+            .border_color(ProductPalette::border())
             .child(
                 div()
                     .h(px(HEADER))
                     .flex()
                     .items_center()
                     .px(px(8.0))
-                    .child(line(&self.title, COLOR_ON_SURFACE_VARIANT, 11.0, 14.0)),
+                    .child(text(self.title.clone(), ProductTextStyle::Caption, context)),
             )
             .children(self.items.iter().enumerate().map(|(index, item)| {
                 let hot = highlighted == Some(index);
-                div()
+                let state = if hot {
+                    ProductControlState::Selected
+                } else {
+                    ProductControlState::Default
+                };
+                let row = div()
+                    .id(("gnosix-bar-menu-row", index))
                     .h(px(ROW))
-                    .rounded(px(crate::panel_rail::radius()))
-                    .when(hot, |d| d.bg(with_alpha(COLOR_PRIMARY, 0x30)))
+                    .rounded(px(ProductRadius::control()))
+                    .when(hot, |d| d.bg(ProductPalette::control_hover()))
                     .flex()
                     .items_center()
                     .px(px(8.0))
-                    .child(line(&item.label, COLOR_ON_SURFACE, 13.0, 16.0))
+                    .child(text(item.label.clone(), ProductTextStyle::Body, context));
+                control_accessibility(
+                    row,
+                    item.label.clone().into(),
+                    state,
+                    &ProductControlFocus::inert(),
+                )
             }))
     }
 }
@@ -1011,11 +1027,17 @@ mod tests {
         // painted overlays.
         let src = include_str!("bar_menu.rs");
         let edit_src = include_str!("bar_edit.rs");
-        assert!(
-            src.matches("rounded(px(crate::panel_rail::radius()))")
-                .count()
-                >= 2
-        );
-        assert!(edit_src.matches("panel_rail::radius()").count() >= 3);
+        assert!(src.matches("ProductRadius::control()").count() >= 2);
+        assert!(edit_src.matches("ProductRadius::control()").count() >= 2);
+    }
+    #[test]
+    fn menu_rows_use_the_product_primitives_and_state_semantics() {
+        let src = include_str!("bar_menu.rs");
+        assert!(src.contains("ProductPalette::panel_elevated()"));
+        assert!(src.contains("ProductPalette::control_hover()"));
+        assert!(src.contains("ProductTextStyle::Body"));
+        assert!(src.contains("ProductControlState::Selected"));
+        assert!(src.contains("control_accessibility("));
+        assert!(src.contains("ProductRadius::control()"));
     }
 }
