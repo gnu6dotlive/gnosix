@@ -1,0 +1,438 @@
+//! BAR-01K: the Bar's context menu (wave 3, module edit).
+//!
+//! A secondary click on a Bar module opens its menu; a secondary click on
+//! the bare Bar opens the Bar's own. The menu is a pure list of actions
+//! (earlier, later, hide, lock the layout, Bar settings), anchored to the
+//! press and kept inside the viewport. It changes only what the palette
+//! already owns: the module order through the profile authority (as a drag
+//! does), the layout lock through `SurfacePrefs`, and the Settings page.
+
+use super::*;
+use crate::reference_bar::{BarModuleOrder, IdleBarEntry};
+use in_gnu_os_settings_read_model::BarModule;
+
+pub(super) const WIDTH: f32 = 216.0;
+const ROW: f32 = 30.0;
+const HEADER: f32 = 26.0;
+const PAD: f32 = 6.0;
+const MARGIN: f32 = 8.0;
+
+/// A rectangle in scene coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct MenuRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl MenuRect {
+    pub(super) fn contains(self, x: f32, y: f32) -> bool {
+        x >= self.x && x < self.x + self.width && y >= self.y && y < self.y + self.height
+    }
+}
+
+/// What choosing a row does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum BarMenuAction {
+    Earlier,
+    Later,
+    Hide,
+    ToggleLock,
+    OpenSettings,
+}
+
+/// One clickable row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct BarMenuItem {
+    pub action: BarMenuAction,
+    pub label: String,
+}
+
+/// The open menu.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct BarMenu {
+    pub entry: Option<IdleBarEntry>,
+    pub locked: bool,
+    pub title: String,
+    pub items: Vec<BarMenuItem>,
+    pub rect: MenuRect,
+}
+
+/// The Bar module behind a rail entry, if any.
+pub(super) fn entry_module(entry: IdleBarEntry) -> Option<BarModule> {
+    match entry {
+        IdleBarEntry::Logo => Some(BarModule::Logo),
+        IdleBarEntry::Workspaces => Some(BarModule::Workspaces),
+        IdleBarEntry::ActiveWindow => Some(BarModule::ActiveWindow),
+        IdleBarEntry::Tray => Some(BarModule::Tray),
+        IdleBarEntry::Clock => Some(BarModule::Clock),
+        IdleBarEntry::StatusIcons => Some(BarModule::StatusIcons),
+        IdleBarEntry::Power => Some(BarModule::Power),
+        IdleBarEntry::Notifications => Some(BarModule::Notifications),
+        IdleBarEntry::Settings => Some(BarModule::Settings),
+        IdleBarEntry::Applications => Some(BarModule::Applications),
+        IdleBarEntry::Spacer | IdleBarEntry::Overflow => None,
+    }
+}
+
+fn in_order(order: &BarModuleOrder, entry: IdleBarEntry) -> bool {
+    order.0.iter().any(|group| group.contains(&entry))
+}
+
+impl BarMenu {
+    /// Build the menu for a press at `at` in a viewport, for a Bar module
+    /// (`Some(entry)`) or the bare Bar (`None`).
+    pub(super) fn open(
+        entry: Option<IdleBarEntry>,
+        at: (f32, f32),
+        viewport: (f32, f32),
+        order: Option<&BarModuleOrder>,
+        locked: bool,
+    ) -> Self {
+        let mut items = Vec::new();
+        if let Some(entry) = entry {
+            if !locked
+                && let Some(order) = order
+                && in_order(order, entry)
+            {
+                if super::bar_keys::move_target(order, entry, -1).is_ok() {
+                    items.push(BarMenuItem {
+                        action: BarMenuAction::Earlier,
+                        label: gnos_i18n::t("Move earlier").to_owned(),
+                    });
+                }
+                if super::bar_keys::move_target(order, entry, 1).is_ok() {
+                    items.push(BarMenuItem {
+                        action: BarMenuAction::Later,
+                        label: gnos_i18n::t("Move later").to_owned(),
+                    });
+                }
+                if entry_module(entry).is_some() {
+                    items.push(BarMenuItem {
+                        action: BarMenuAction::Hide,
+                        label: gnos_i18n::t("Hide from bar").to_owned(),
+                    });
+                }
+            }
+        }
+        items.push(BarMenuItem {
+            action: BarMenuAction::ToggleLock,
+            label: if locked {
+                gnos_i18n::t("Unlock the layout")
+            } else {
+                gnos_i18n::t("Lock the layout")
+            }
+            .to_owned(),
+        });
+        items.push(BarMenuItem {
+            action: BarMenuAction::OpenSettings,
+            label: gnos_i18n::t("Bar settings").to_owned(),
+        });
+        let title = match entry.and_then(entry_module) {
+            Some(module) => crate::settings_pages::module_label(module).to_owned(),
+            None => gnos_i18n::t("Bar").to_owned(),
+        };
+        let height = PAD * 2.0 + HEADER + ROW * items.len() as f32;
+        let x = if at.0 + WIDTH + MARGIN > viewport.0 {
+            (at.0 - WIDTH).max(MARGIN)
+        } else {
+            at.0.max(MARGIN)
+        };
+        let y = if at.1 + height + MARGIN > viewport.1 {
+            (at.1 - height).max(MARGIN)
+        } else {
+            at.1.min((viewport.1 - height - MARGIN).max(MARGIN))
+        };
+        Self {
+            entry,
+            locked,
+            title,
+            items,
+            rect: MenuRect {
+                x,
+                y,
+                width: WIDTH,
+                height,
+            },
+        }
+    }
+
+    /// The action under a scene point, if any.
+    pub(super) fn hit(&self, x: f32, y: f32) -> Option<BarMenuAction> {
+        if !self.rect.contains(x, y) {
+            return None;
+        }
+        let top = self.rect.y + PAD + HEADER;
+        let row = ((y - top) / ROW).floor();
+        if row < 0.0 {
+            return None;
+        }
+        self.items
+            .get(usize::try_from(row as i64).ok()?)
+            .map(|item| item.action)
+    }
+
+    /// The panel painted over the scene.
+    pub(super) fn layer(&self) -> gpui::Div {
+        use crate::notification_view::line;
+        use crate::reference_bar::{
+            COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT,
+            COLOR_SURFACE_CONTAINER_HIGHEST,
+        };
+        div()
+            .absolute()
+            .left(px(self.rect.x))
+            .top(px(self.rect.y))
+            .w(px(self.rect.width))
+            .h(px(self.rect.height))
+            .flex()
+            .flex_col()
+            .p(px(PAD))
+            .rounded(px(crate::panel_rail::radius()))
+            .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
+            .border_1()
+            .border_color(rgba(COLOR_OUTLINE_VARIANT))
+            .child(
+                div()
+                    .h(px(HEADER))
+                    .flex()
+                    .items_center()
+                    .px(px(8.0))
+                    .child(line(&self.title, COLOR_ON_SURFACE_VARIANT, 11.0, 14.0)),
+            )
+            .children(self.items.iter().map(|item| {
+                div()
+                    .h(px(ROW))
+                    .rounded(px(8.0))
+                    .flex()
+                    .items_center()
+                    .px(px(8.0))
+                    .child(line(&item.label, COLOR_ON_SURFACE, 13.0, 16.0))
+            }))
+    }
+}
+
+impl SceneHost {
+    /// A secondary press on the Bar: open the module menu, or the Bar menu
+    /// on the bare Bar; a second press closes it. Returns whether it was the
+    /// menu's.
+    pub(super) fn bar_menu_secondary(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
+        if self.bar_menu.is_some() {
+            self.bar_menu = None;
+            self.bar_menu_swallow_up = true;
+            println!("GNOS_UX_BAR_MENU state=closed reason=second_press");
+            cx.notify();
+            return true;
+        }
+        if self.settings.is_open() || self.bar_travelling {
+            return false;
+        }
+        let module = self.bar_module_at(x, y);
+        let on_bar = module.is_some() || {
+            let side = self.rail_side();
+            let (rx, ry, rw, rh) = side.rail_rect(self.bar_viewport);
+            x >= rx && x <= rx + rw && y >= ry && y <= ry + rh
+        };
+        if !on_bar {
+            return false;
+        }
+        let prefs = crate::surface_prefs::current();
+        let order = self.bar_rest_order.clone();
+        let menu = BarMenu::open(
+            module.map(|m| m.entry),
+            (x, y),
+            self.bar_viewport,
+            order.as_ref(),
+            prefs.bar_layout_locked,
+        );
+        println!(
+            "GNOS_UX_BAR_MENU state=open target={:?} items={}",
+            menu.entry,
+            menu.items.len()
+        );
+        self.bar_menu = Some(menu);
+        self.bar_menu_swallow_up = true;
+        cx.notify();
+        true
+    }
+
+    /// A primary press while the menu is open: choose the row, or close it
+    /// on a press outside; either way the press does not reach what is
+    /// beneath.
+    pub(super) fn bar_menu_pointer(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
+        let Some(menu) = self.bar_menu.as_ref() else {
+            return false;
+        };
+        let action = menu.hit(x, y);
+        if let Some(action) = action {
+            self.bar_menu_apply(action, cx);
+        } else {
+            self.bar_menu = None;
+            println!("GNOS_UX_BAR_MENU state=closed reason=press_outside");
+            cx.notify();
+        }
+        // The release of this press acts on nothing beneath the menu either.
+        self.swallow_click = true;
+        true
+    }
+
+    /// Escape closes the menu; returns whether it was open.
+    pub(super) fn bar_menu_escape(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.bar_menu.take().is_some() {
+            println!("GNOS_UX_BAR_MENU state=closed reason=escape");
+            cx.notify();
+            return true;
+        }
+        false
+    }
+
+    /// Carry out one chosen row.
+    fn bar_menu_apply(&mut self, action: BarMenuAction, cx: &mut Context<Self>) {
+        let entry = self.bar_menu.as_ref().and_then(|menu| menu.entry);
+        self.bar_menu = None;
+        match action {
+            BarMenuAction::Earlier | BarMenuAction::Later => {
+                let Some(entry) = entry else { return };
+                let dir = if action == BarMenuAction::Earlier {
+                    -1
+                } else {
+                    1
+                };
+                let outcome = self.bar_keys_move(entry, dir, cx);
+                println!(
+                    "GNOS_UX_BAR_MENU action=move module={entry:?} dir={dir} outcome={outcome}"
+                );
+            }
+            BarMenuAction::Hide => {
+                let Some(entry) = entry else { return };
+                let Some(order) = self.bar_rest_order.clone() else {
+                    println!("GNOS_UX_BAR_MENU action=hide module={entry:?} outcome=NO_ORDER");
+                    return;
+                };
+                let next = crate::bar_strip::moved(&order, entry, None);
+                let outcome = self.write_module_order(&next, cx);
+                if outcome == "SENT" {
+                    self.bar_order_pending = Some((next, Instant::now()));
+                }
+                println!("GNOS_UX_BAR_MENU action=hide module={entry:?} outcome={outcome}");
+            }
+            BarMenuAction::ToggleLock => {
+                let mut prefs = crate::surface_prefs::current();
+                prefs.bar_layout_locked = !prefs.bar_layout_locked;
+                let outcome = crate::surface_prefs::save(&prefs).map_err(|e| e.to_string());
+                println!(
+                    "GNOS_UX_BAR_MENU action=lock locked={} outcome={outcome:?}",
+                    prefs.bar_layout_locked
+                );
+                crate::surface_prefs::SettingsChanged::announce(cx);
+            }
+            BarMenuAction::OpenSettings => {
+                self.request_settings(crate::settings_pages::PageId::Bar, cx);
+                println!("GNOS_UX_BAR_MENU action=settings outcome=open");
+            }
+        }
+        self.refresh_settings_lines(cx);
+        cx.notify();
+    }
+
+    /// The menu's layer for the next frame.
+    pub(super) fn bar_menu_layer(&self) -> Option<gpui::Div> {
+        self.bar_menu.as_ref().map(BarMenu::layer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use IdleBarEntry as E;
+
+    fn order() -> BarModuleOrder {
+        BarModuleOrder([
+            vec![E::Logo, E::Workspaces],
+            vec![E::ActiveWindow],
+            vec![E::Tray, E::Clock, E::StatusIcons, E::Power],
+        ])
+    }
+
+    #[test]
+    fn a_module_menu_offers_its_moves_hide_lock_and_settings() {
+        let menu = BarMenu::open(
+            Some(E::Workspaces),
+            (100.0, 10.0),
+            (1920.0, 1080.0),
+            Some(&order()),
+            false,
+        );
+        let actions: Vec<_> = menu.items.iter().map(|i| i.action).collect();
+        assert_eq!(
+            actions,
+            [
+                BarMenuAction::Earlier,
+                BarMenuAction::Later,
+                BarMenuAction::Hide,
+                BarMenuAction::ToggleLock,
+                BarMenuAction::OpenSettings,
+            ]
+        );
+        assert_eq!(menu.title, "Workspaces");
+    }
+
+    #[test]
+    fn ends_drop_the_impossible_moves_and_the_locked_bar_keeps_the_lock() {
+        let menu = BarMenu::open(
+            Some(E::Logo),
+            (100.0, 10.0),
+            (1920.0, 1080.0),
+            Some(&order()),
+            false,
+        );
+        assert_eq!(menu.items[0].action, BarMenuAction::Later);
+        assert!(
+            !menu
+                .items
+                .iter()
+                .any(|i| i.action == BarMenuAction::Earlier)
+        );
+        let locked = BarMenu::open(
+            Some(E::Logo),
+            (100.0, 10.0),
+            (1920.0, 1080.0),
+            Some(&order()),
+            true,
+        );
+        let actions: Vec<_> = locked.items.iter().map(|i| i.action).collect();
+        assert_eq!(
+            actions,
+            [BarMenuAction::ToggleLock, BarMenuAction::OpenSettings]
+        );
+        assert_eq!(locked.items[0].label, "Unlock the layout");
+        let bar = BarMenu::open(None, (100.0, 10.0), (1920.0, 1080.0), None, false);
+        assert_eq!(bar.title, "Bar");
+        assert_eq!(bar.items.len(), 2);
+    }
+
+    #[test]
+    fn rows_hit_the_action_and_the_menu_stays_inside_the_viewport() {
+        let menu = BarMenu::open(
+            Some(E::Clock),
+            (1900.0, 1070.0),
+            (1920.0, 1080.0),
+            Some(&order()),
+            false,
+        );
+        assert!(menu.rect.x + menu.rect.width <= 1920.0 - 8.0 + 0.01);
+        assert!(menu.rect.y + menu.rect.height <= 1080.0 - 8.0 + 0.01);
+        let top = menu.rect.y + PAD + HEADER;
+        assert_eq!(
+            menu.hit(menu.rect.x + 20.0, top + 5.0),
+            Some(menu.items[0].action)
+        );
+        assert_eq!(
+            menu.hit(menu.rect.x + 20.0, top + ROW + 5.0),
+            Some(menu.items[1].action)
+        );
+        assert_eq!(menu.hit(menu.rect.x - 1.0, top + 5.0), None);
+        assert_eq!(menu.hit(menu.rect.x + 20.0, menu.rect.y + 5.0), None);
+    }
+}

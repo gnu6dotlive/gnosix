@@ -332,7 +332,7 @@ impl SceneHost {
     }
 
     /// Move `entry` one place along the order, across a group's end.
-    fn bar_keys_move(
+    pub(super) fn bar_keys_move(
         &mut self,
         entry: IdleBarEntry,
         dir: isize,
@@ -454,7 +454,7 @@ fn focus_step(modules: &[ModulePlacement], entry: IdleBarEntry, dir: isize) -> I
 /// Where Shift + arrow moves `entry` in the order: one place earlier or
 /// later, across a group's end; refused for a hidden module or at the Bar's
 /// ends.
-fn move_target(
+pub(super) fn move_target(
     order: &BarModuleOrder,
     entry: IdleBarEntry,
     dir: isize,
