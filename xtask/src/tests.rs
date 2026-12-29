@@ -1559,3 +1559,27 @@ fn input_runtime_observer_is_in_canonical_test_and_clippy_catalogues() {
     assert!(tests.contains(&"test-input-runtime-observer"));
     assert!(clippy.contains(&"clippy-input-runtime-observer"));
 }
+
+#[test]
+fn the_trial_scene_build_keeps_component_lab_and_all_production_clients() {
+    let trial = checks::BUILD_TARGETS
+        .iter()
+        .find(|(name, _)| *name == "build-gnos-ux-scene-trial")
+        .expect("the test-session scene build is declared")
+        .1;
+    let features = trial
+        .iter()
+        .find(|arg| arg.contains("production-client"))
+        .expect("trial scene declares production clients");
+    for feature in [
+        "component-lab",
+        "r12-production-client",
+        "r13-production-client",
+        "indicator-production-client",
+    ] {
+        assert!(
+            features.split(',').any(|f| f == feature),
+            "trial scene keeps {feature}"
+        );
+    }
+}
