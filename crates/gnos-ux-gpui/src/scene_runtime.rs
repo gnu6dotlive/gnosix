@@ -962,6 +962,11 @@ impl SceneHost {
                     if let Some(model) = this.desktop_state.model.clone() {
                         model.update(cx, |_, cx| cx.notify());
                     }
+                    // Q4 (M6): the AppStack's visibility and marks follow.
+                    if this.stack.is_open() && this.refresh_stack_rows(cx) {
+                        this.report_stack("settings");
+                        this.start_motion_driver(cx);
+                    }
                 }
                 cx.notify();
             })

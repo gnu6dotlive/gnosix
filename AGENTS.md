@@ -54,11 +54,13 @@ that is not the user's to choose is a default, a design token or a
 resource guard in the code, not a setting. Settings are pages by subject
 with few controls that matter first, and no catch-all page of
 implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
-the inventory's ratchet (19 pages, 91 controls at most in the largest build,
+the inventory's ratchet (19 pages, 94 controls at most in the largest build,
 90 on the default facts); a new control takes another's place, or an ADR
-raises the ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Three
+raises the ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Four
 ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
 page, 20 pages and a ceiling of 103), ADR-002
-(`docs/decisions/ADR-002-region.md`, the Region choice, 90 controls) and
-ADR-003 (`docs/decisions/ADR-003-reduced-motion.md`, the Reduced motion
-choice of Appearance, 91 controls with the profile client).
+(`docs/decisions/ADR-002-region.md`, the Region choice, 90 controls), ADR-003
+(`docs/decisions/ADR-003-reduced-motion.md`, the Reduced motion choice of
+Appearance, 91 controls with the profile client) and ADR-004
+(`docs/decisions/ADR-004-appstack-deck.md`, the AppStack behaviour on the
+Deck page, 94 controls with the shell's surfaces).

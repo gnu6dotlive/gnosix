@@ -759,6 +759,16 @@ impl SceneHost {
             default_apps: self.default_apps(),
             surfaces: crate::surface_prefs::current(),
             thumbnail_apps: self.thumbnail_apps(),
+            appstack_apps: {
+                let hidden = &crate::surface_prefs::current().appstack.hidden_apps;
+                crate::settings_pages::appstack_catalog(&self.product_runtime)
+                    .into_iter()
+                    .map(|(id, name)| {
+                        let shown = !hidden.contains(&id);
+                        (id, name, shown)
+                    })
+                    .collect()
+            },
             wallpaper: {
                 let prefs = crate::wallpaper::load();
                 let folder = prefs.folder();
@@ -1571,6 +1581,21 @@ impl SceneHost {
                             let slug = kind.slug().to_owned();
                             if !p.hidden_tiles.remove(&slug) {
                                 p.hidden_tiles.insert(slug);
+                            }
+                        }
+                    }
+                    S::AppstackCloseOnLaunch => {
+                        p.appstack.close_on_launch = !p.appstack.close_on_launch
+                    }
+                    S::AppstackKeepOnHand => p.appstack.keep_on_hand = !p.appstack.keep_on_hand,
+                    S::AppstackShowOpen => p.appstack.show_open = !p.appstack.show_open,
+                    S::AppstackAppShown(i) => {
+                        let catalog =
+                            crate::settings_pages::appstack_catalog(&self.product_runtime);
+                        if let Some((id, _)) = catalog.get(usize::from(i)) {
+                            let id = id.clone();
+                            if !p.appstack.hidden_apps.remove(&id) {
+                                p.appstack.hidden_apps.insert(id);
                             }
                         }
                     }

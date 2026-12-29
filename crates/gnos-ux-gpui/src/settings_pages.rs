@@ -247,6 +247,12 @@ pub enum SurfaceSetting {
     /// popouts' and tray menus' opening, and a module's delay and grace (by
     /// its index: 0 workspaces, 1 dashboard, 2 status popouts, 3 tray menus).
     WarmHandoff,
+    /// Q4 (M6): the AppStack's behaviour and one application's visibility
+    /// (its index in the catalogue, sorted by name then entry id).
+    AppstackCloseOnLaunch,
+    AppstackKeepOnHand,
+    AppstackShowOpen,
+    AppstackAppShown(u8),
     Aim,
     AimSlack,
     AimSpeed,
@@ -401,6 +407,10 @@ pub struct LiveFacts {
     pub keyboard: crate::settings_keyboard::KeyboardFacts,
     /// ADR-003: the profile's durable reduced-motion preference.
     pub reduced_motion: crate::settings_motion::MotionFacts,
+    /// Q4 (M6): the installed applications the AppStack can show, in the
+    /// AppStack's order: entry id, visible name, and whether shown.
+    #[cfg(feature = "component-lab")]
+    pub appstack_apps: Vec<(String, String, bool)>,
 }
 
 /// A bounded value a stepper moves.
@@ -1268,6 +1278,72 @@ fn material_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
     lines
 }
 
+/// Q4 (M6): the installed applications in the AppStack's order (visible
+/// name, then entry id), with the entry id the prefs hide by.
+#[cfg(feature = "component-lab")]
+pub fn appstack_catalog(runtime: &crate::product_runtime::ProductRuntime) -> Vec<(String, String)> {
+    let mut apps: Vec<_> = runtime
+        .installed_applications()
+        .into_iter()
+        .map(|item| (item.reference.entry().as_str().to_owned(), item.name))
+        .collect();
+    apps.sort_by(|left, right| {
+        left.1
+            .to_lowercase()
+            .cmp(&right.1.to_lowercase())
+            .then_with(|| left.0.cmp(&right.0))
+    });
+    apps
+}
+
+/// Q4 (M6): the AppStack's behaviour on the Deck page, as the mockup puts
+/// it there, then the applications it is shown.
+#[cfg(feature = "component-lab")]
+fn appstack_lines(
+    p: &crate::surface_prefs::SurfacePrefs,
+    apps: &[(String, String, bool)],
+) -> Vec<SettingsLine> {
+    use SurfaceSetting as S;
+    let on_off = |on: bool| if on { t("On") } else { t("Off") }.to_owned();
+    let a = &p.appstack;
+    let mut lines = vec![
+        SettingsLine::Header(t("AppStack").into()),
+        live_choice(
+            t("Close after launch"),
+            on_off(a.close_on_launch),
+            LiveControl::Surface(S::AppstackCloseOnLaunch, 1),
+        ),
+        live_choice(
+            t("A press on the hand keeps it open"),
+            on_off(a.keep_on_hand),
+            LiveControl::Surface(S::AppstackKeepOnHand, 1),
+        ),
+        SettingsLine::Caption(
+            t("For dropping a card from the hand and disarming it.").into(),
+        ),
+        live_choice(
+            t("Mark open applications"),
+            on_off(a.show_open),
+            LiveControl::Surface(S::AppstackShowOpen, 1),
+        ),
+        SettingsLine::Caption(
+            t("The armed mark is always there; this adds the open one. The Deck never shows what runs.")
+                .into(),
+        ),
+        SettingsLine::Header(t("Shown in the AppStack").into()),
+    ];
+    for (index, (_, name, shown)) in apps.iter().enumerate() {
+        if let Ok(index) = u8::try_from(index) {
+            lines.push(live_choice(
+                name,
+                on_off(*shown),
+                LiveControl::Surface(S::AppstackAppShown(index), 1),
+            ));
+        }
+    }
+    lines
+}
+
 /// SET-02A: what each surface shows (how each answers the pointer is
 /// BEHAVIOUR-01's page).
 #[cfg(feature = "component-lab")]
@@ -2071,6 +2147,11 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
             if let Some((modules, store_writable)) = facts.deck_modules {
                 lines.extend(deck_module_lines(modules, store_writable));
             }
+            #[cfg(feature = "component-lab")]
+            lines.extend(appstack_lines(
+                &facts.live.surfaces,
+                &facts.live.appstack_apps,
+            ));
             lines.push(value(
                 t("Profile"),
                 facts
@@ -2627,6 +2708,8 @@ mod tests {
         surfaces: crate::surface_prefs::SurfacePrefs::DEFAULT,
         #[cfg(feature = "component-lab")]
         thumbnail_apps: Vec::new(),
+        #[cfg(feature = "component-lab")]
+        appstack_apps: Vec::new(),
         displays: Vec::new(),
         display_revert_in: None,
         lock: gnos_lock::LockConfig {
@@ -2985,6 +3068,80 @@ mod tests {
 
     #[cfg(feature = "component-lab")]
     #[test]
+    fn the_deck_page_carries_the_appstack_behaviour_and_shown_applications() {
+        let (p, n, b, a) = empty();
+        let live = LiveFacts {
+            appstack_apps: vec![
+                ("alpha.desktop".into(), "Alpha".into(), true),
+                ("beta.desktop".into(), "Beta".into(), false),
+            ],
+            ..LiveFacts::default()
+        };
+        let facts = SettingsFacts {
+            preferences: &p,
+            network: &n,
+            bluetooth: &b,
+            power: PowerSnapshot::Profile(gnos_power::PowerProfile::Balanced),
+            audio: &a,
+            profile_writes: false,
+            profile_status: None,
+            profile_ready: false,
+            live: &live,
+            deck_modules: None,
+        };
+        let lines = page_lines(PageId::Deck, &facts);
+        let choice = |label: &str| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Choice {
+                    label: l,
+                    value,
+                    action,
+                } if l == label => Some((value.clone(), *action)),
+                _ => None,
+            })
+        };
+        assert_eq!(
+            choice("Close after launch"),
+            Some((
+                "On".to_owned(),
+                SettingsAction::Live(LiveControl::Surface(
+                    SurfaceSetting::AppstackCloseOnLaunch,
+                    1
+                ))
+            ))
+        );
+        assert_eq!(
+            choice("A press on the hand keeps it open"),
+            Some((
+                "On".to_owned(),
+                SettingsAction::Live(LiveControl::Surface(SurfaceSetting::AppstackKeepOnHand, 1))
+            ))
+        );
+        assert_eq!(
+            choice("Mark open applications"),
+            Some((
+                "Off".to_owned(),
+                SettingsAction::Live(LiveControl::Surface(SurfaceSetting::AppstackShowOpen, 1))
+            ))
+        );
+        assert_eq!(
+            choice("Alpha"),
+            Some((
+                "On".to_owned(),
+                SettingsAction::Live(LiveControl::Surface(SurfaceSetting::AppstackAppShown(0), 1))
+            ))
+        );
+        assert_eq!(
+            choice("Beta"),
+            Some((
+                "Off".to_owned(),
+                SettingsAction::Live(LiveControl::Surface(SurfaceSetting::AppstackAppShown(1), 1))
+            ))
+        );
+    }
+
+    #[cfg(feature = "component-lab")]
+    #[test]
     fn the_material_lives_on_the_fused_appearance_page() {
         let (p, n, b, a) = empty();
         let f = facts(&p, &n, &b, &a);
@@ -3019,11 +3176,12 @@ mod tests {
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
-    /// most 91 choice and stepper controls (90 on the default facts, 91 with
-    /// the profile client). Adding one takes another's place, or an ADR
-    /// raises the ratchet and says why (ADR-001: the Advanced page, ceiling
-    /// 103; ADR-002: the Region choice; ADR-003: the Reduced motion choice
-    /// of Appearance, 91 with the profile client).
+    /// most 94 choice and stepper controls (90 on the default facts, 91 with
+    /// the profile client, 94 with the shell's surfaces). Adding one takes
+    /// another's place, or an ADR raises the ratchet and says why (ADR-001:
+    /// the Advanced page, ceiling 103; ADR-002: the Region choice; ADR-003:
+    /// the Reduced motion choice of Appearance; ADR-004: the AppStack
+    /// behaviour on the Deck page, 94).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -3046,7 +3204,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 91;
+    const SETTINGS_CONTROLS_RATCHET: usize = 94;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {
