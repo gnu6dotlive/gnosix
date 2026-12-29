@@ -87,6 +87,20 @@ it.
   `spring_step` with this `SpringConfig` (`gnos-ux-gpui` depends on
   `in-gnu6-core`; the reveal keeps its 20 → 22 ratio). The matter and frame
   groups and the three web-only controls remain to come.
+
+  *2026-12-28 — Matière (Congé) and first frame controls (second
+  increment):* `ShapePrefs` in `surfaces.json` makes three native constants
+  preferences, defaulting to their constant value: `joint_fillet_px` 16..32
+  (default 30, `shell_field_paint.rs` `JOINT_FILLET` — the shell field's
+  smooth-union fillet), `frame_thickness_px` 4..24 (default 10,
+  `BORDER_THICKNESS` — border sides, shell border, popout/panel frames, Deck
+  edge gap) and `frame_rounding_px` 8..40 (default 25, `BORDER_ROUNDING` —
+  hollow corners, members, shell border). `reference_bar::border_thickness()`
+  and `border_rounding()` read the preferences in shell-surface builds and
+  the constants otherwise; the Bar's own thickness stays `rail_width()`.
+  Ratchet 98 → 101. Still to come: Matière › Arrondi, Marge autour des cartes,
+  Retrait des cartes du bord; Cadre › Coins du trou; the three web-only
+  extrusion-render controls.
 - The French catalogue gains the page's texts through `tools/i18n.py
   --check`; no text is translated outside `crates/gnos-i18n/locales/fr.json`.
 - SUR-012 holds in its spirit: the page is named by subject (the shell's

@@ -20,7 +20,7 @@ const APART_GAP: f32 = 16.0;
 pub(super) fn edge_gap(form: Option<DeckForm>) -> f32 {
     match form {
         Some(DeckForm::Apart) => APART_GAP,
-        None | Some(DeckForm::Fused) => crate::reference_bar::BORDER_THICKNESS,
+        None | Some(DeckForm::Fused) => crate::reference_bar::border_thickness(),
     }
 }
 
@@ -281,10 +281,10 @@ mod tests {
 
     #[test]
     fn a_fused_deck_rests_on_the_frame_and_a_separate_one_stands_off_it() {
-        assert_eq!(edge_gap(None), crate::reference_bar::BORDER_THICKNESS);
+        assert_eq!(edge_gap(None), crate::reference_bar::border_thickness());
         assert_eq!(
             edge_gap(Some(DeckForm::Fused)),
-            crate::reference_bar::BORDER_THICKNESS
+            crate::reference_bar::border_thickness()
         );
         assert_eq!(edge_gap(Some(DeckForm::Apart)), 16.0);
     }

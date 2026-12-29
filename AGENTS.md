@@ -54,14 +54,15 @@ that is not the user's to choose is a default, a design token or a
 resource guard in the code, not a setting. Settings are pages by subject
 with few controls that matter first, and no catch-all page of
 implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
-the inventory's ratchet (20 pages, 98 controls at most in the largest build,
+the inventory's ratchet (20 pages, 101 controls at most in the largest build,
 90 on the default facts); a new control takes another's place, or an ADR
 raises the ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Four
 ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
-page, 20 pages and a ceiling of 103 — 4 of its controls have landed with the
-material spring), ADR-002 (`docs/decisions/ADR-002-region.md`, the Region
-choice, 90 controls), ADR-003 (`docs/decisions/ADR-003-reduced-motion.md`,
-the Reduced motion choice of Appearance, 91 controls with the profile
-client) and ADR-004 (`docs/decisions/ADR-004-appstack-deck.md`, the AppStack
-behaviour on the Deck page, 94 controls with the shell's surfaces; the 98
-count is ADR-001's material spring group).
+page, 20 pages and a ceiling of 103 — 7 of its controls have landed: the
+material spring, Congé, frame thickness and frame rounding), ADR-002
+(`docs/decisions/ADR-002-region.md`, the Region choice, 90 controls), ADR-003
+(`docs/decisions/ADR-003-reduced-motion.md`, the Reduced motion choice of
+Appearance, 91 controls with the profile client) and ADR-004
+(`docs/decisions/ADR-004-appstack-deck.md`, the AppStack behaviour on the
+Deck page, 94 controls with the shell's surfaces; the 101 count is ADR-001's
+seven advanced controls with the others).

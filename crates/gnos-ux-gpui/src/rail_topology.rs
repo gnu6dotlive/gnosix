@@ -161,7 +161,7 @@ impl RailSide {
 
     /// Frame insets `(left, top, right, bottom)`.
     pub fn insets4(self) -> (f32, f32, f32, f32) {
-        let b = BORDER_THICKNESS;
+        let b = crate::reference_bar::border_thickness();
         match self {
             Self::Left => (rail_width(), b, b, b),
             Self::Right => (b, b, rail_width(), b),

@@ -1603,6 +1603,9 @@ impl SceneHost {
                     S::MaterialStiffness => p.material_spring.step_stiffness(dir),
                     S::MaterialDamping => p.material_spring.step_damping(dir),
                     S::MaterialMass => p.material_spring.step_mass(dir),
+                    S::ShapeJointFillet => p.shape.step_joint_fillet(dir),
+                    S::FrameThickness => p.shape.step_frame_thickness(dir),
+                    S::FrameRounding => p.shape.step_frame_rounding(dir),
                 }
                 let outcome = crate::surface_prefs::save(&p).map_err(|e| e.to_string());
                 println!("GNOS_UX_SETTINGS_LIVE surface={setting:?} dir={dir} outcome={outcome:?}");

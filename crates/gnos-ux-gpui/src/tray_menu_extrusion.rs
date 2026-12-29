@@ -266,7 +266,7 @@ impl TrayMenuExtrusion {
             t,
             r,
             b,
-            crate::reference_bar::BORDER_ROUNDING
+            crate::reference_bar::border_rounding()
                 .min((r - l) / 2.0)
                 .min((b - t) / 2.0),
         )

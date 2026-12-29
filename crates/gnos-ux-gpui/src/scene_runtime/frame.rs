@@ -540,7 +540,7 @@ impl SceneHost {
         };
         // FRAME-01: the frame is always reserved on every edge; a window
         // keeps clear of it with no extra gap by default.
-        let frame = crate::reference_bar::BORDER_THICKNESS;
+        let frame = crate::reference_bar::border_thickness();
         let zones = crate::edge_reservation::edge_zones(frame, 0.0, Some(index), zone as f32);
         let output = self
             .runtime_output

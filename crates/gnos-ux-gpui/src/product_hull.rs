@@ -72,7 +72,7 @@ pub fn frame_joint_path(
     let outline = gnos_ux_surface::grammar::frame_joint_outline(
         child,
         flush,
-        crate::reference_bar::BORDER_ROUNDING,
+        crate::reference_bar::border_rounding(),
     )?;
     outline_path(
         Bounds::new(point(px(0.0), px(0.0)), gpui::size(px(0.0), px(0.0))),
