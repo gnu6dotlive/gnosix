@@ -53,6 +53,32 @@ pub(super) enum BarMenuAction {
 pub(super) struct BarMenuItem {
     pub action: BarMenuAction,
     pub label: String,
+    /// Tabler outline icon name shown before the label (V-004/V-007).
+    pub icon: &'static str,
+}
+
+fn action_icon(action: BarMenuAction, locked: bool, editing: bool) -> &'static str {
+    match action {
+        BarMenuAction::Earlier => "arrow-up",
+        BarMenuAction::Later => "arrow-down",
+        BarMenuAction::Hide => "eye-off",
+        BarMenuAction::ToggleEdit => {
+            if editing {
+                "check"
+            } else {
+                "pencil"
+            }
+        }
+        BarMenuAction::ToggleLock => {
+            if locked {
+                "lock"
+            } else {
+                "lock-open"
+            }
+        }
+        BarMenuAction::OpenSettings => "settings",
+        BarMenuAction::Add { .. } => "plus",
+    }
 }
 
 /// The extrusion of the open Bar menu, attached to the shell's material
@@ -254,10 +280,12 @@ impl BarMenu {
             items.push(BarMenuItem {
                 action: BarMenuAction::ToggleEdit,
                 label: gnos_i18n::t("Done").to_owned(),
+                icon: action_icon(BarMenuAction::ToggleEdit, locked, editing),
             });
             items.push(BarMenuItem {
                 action: BarMenuAction::OpenSettings,
                 label: gnos_i18n::t("Bar settings").to_owned(),
+                icon: action_icon(BarMenuAction::OpenSettings, locked, editing),
             });
         } else {
             if let Some(entry) = entry
@@ -269,18 +297,21 @@ impl BarMenu {
                     items.push(BarMenuItem {
                         action: BarMenuAction::Earlier,
                         label: gnos_i18n::t("Move earlier").to_owned(),
+                        icon: action_icon(BarMenuAction::Earlier, locked, editing),
                     });
                 }
                 if super::bar_keys::move_target(order, entry, 1).is_ok() {
                     items.push(BarMenuItem {
                         action: BarMenuAction::Later,
                         label: gnos_i18n::t("Move later").to_owned(),
+                        icon: action_icon(BarMenuAction::Later, locked, editing),
                     });
                 }
                 if entry_module(entry).is_some() {
                     items.push(BarMenuItem {
                         action: BarMenuAction::Hide,
                         label: gnos_i18n::t("Hide from bar").to_owned(),
+                        icon: action_icon(BarMenuAction::Hide, locked, editing),
                     });
                 }
             }
@@ -288,6 +319,7 @@ impl BarMenu {
                 items.push(BarMenuItem {
                     action: BarMenuAction::ToggleEdit,
                     label: gnos_i18n::t("Edit layout").to_owned(),
+                    icon: action_icon(BarMenuAction::ToggleEdit, locked, editing),
                 });
             }
             items.push(BarMenuItem {
@@ -298,10 +330,12 @@ impl BarMenu {
                     gnos_i18n::t("Lock the layout")
                 }
                 .to_owned(),
+                icon: action_icon(BarMenuAction::ToggleLock, locked, editing),
             });
             items.push(BarMenuItem {
                 action: BarMenuAction::OpenSettings,
                 label: gnos_i18n::t("Bar settings").to_owned(),
+                icon: action_icon(BarMenuAction::OpenSettings, locked, editing),
             });
         }
         let title = match entry.and_then(entry_module) {
@@ -342,6 +376,14 @@ impl BarMenu {
                     zone,
                 },
                 label: crate::settings_pages::module_label(*module).to_owned(),
+                icon: action_icon(
+                    BarMenuAction::Add {
+                        module: *module,
+                        zone,
+                    },
+                    false,
+                    false,
+                ),
             })
             .collect();
         let rect = anchor(at, viewport, items.len());
@@ -505,6 +547,11 @@ impl BarMenu {
                 } else {
                     ProductControlState::Default
                 };
+                let icon_color = if hot {
+                    crate::reference_bar::COLOR_PRIMARY
+                } else {
+                    crate::reference_bar::COLOR_ON_SURFACE_VARIANT
+                };
                 let row = div()
                     .id(("gnosix-bar-menu-row", index))
                     .h(px(ROW))
@@ -513,7 +560,9 @@ impl BarMenu {
                     .when(hot && !pressed, |d| d.bg(ProductPalette::control_hover()))
                     .flex()
                     .items_center()
+                    .gap(px(8.0))
                     .px(px(8.0))
+                    .child(crate::icons::icon(item.icon, 16.0, icon_color))
                     .child(text(item.label.clone(), ProductTextStyle::Body, context));
                 control_accessibility(
                     row,
@@ -1115,5 +1164,63 @@ mod tests {
         menu.press(x1, y1);
         menu.move_selection(1);
         assert_eq!(menu.release(x1, y1), None);
+    }
+    #[test]
+    fn every_menu_action_carries_an_existing_tabler_icon() {
+        use gnos_icons::{Style, icon as tabler_icon};
+        let module = BarMenu::open(
+            Some(E::Workspaces),
+            (100.0, 10.0),
+            (1920.0, 1080.0),
+            Some(&order()),
+            false,
+            false,
+        );
+        assert_eq!(module.items[0].icon, "arrow-up");
+        assert_eq!(module.items[1].icon, "arrow-down");
+        assert_eq!(module.items[2].icon, "eye-off");
+        assert_eq!(module.items[3].icon, "pencil");
+        assert_eq!(module.items[4].icon, "lock-open");
+        assert_eq!(module.items[5].icon, "settings");
+        let locked = BarMenu::open(
+            Some(E::Clock),
+            (100.0, 10.0),
+            (1920.0, 1080.0),
+            Some(&order()),
+            true,
+            false,
+        );
+        assert_eq!(locked.items[0].icon, "lock");
+        let editing = BarMenu::open(
+            Some(E::Clock),
+            (100.0, 10.0),
+            (1920.0, 1080.0),
+            Some(&order()),
+            false,
+            true,
+        );
+        assert_eq!(editing.items[0].icon, "check");
+        let add = BarMenu::open_add(
+            0,
+            (10.0, 10.0),
+            (1920.0, 1080.0),
+            &[BarModule::Notifications, BarModule::Settings],
+        )
+        .unwrap();
+        assert_eq!(add.items[0].icon, "plus");
+        for item in module
+            .items
+            .iter()
+            .chain(locked.items.iter())
+            .chain(editing.items.iter())
+            .chain(add.items.iter())
+        {
+            assert!(
+                tabler_icon(Style::Outline, item.icon).is_some(),
+                "{}: icon {} exists",
+                item.label,
+                item.icon
+            );
+        }
     }
 }
