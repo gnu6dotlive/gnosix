@@ -63,6 +63,8 @@ mod attention;
 #[cfg(feature = "component-lab")]
 mod bar_drag;
 #[cfg(feature = "component-lab")]
+mod bar_edit;
+#[cfg(feature = "component-lab")]
 mod bar_keys;
 #[cfg(feature = "component-lab")]
 mod bar_menu;
@@ -513,6 +515,9 @@ struct SceneHost {
     bar_menu: Option<bar_menu::BarMenu>,
     #[cfg(feature = "component-lab")]
     bar_menu_swallow_up: bool,
+    /// BAR-01L: the Bar's edit mode (session only; `+` slots per zone).
+    #[cfg(feature = "component-lab")]
+    bar_edit_mode: bool,
     #[cfg(feature = "component-lab")]
     bar_order_pending: Option<(crate::reference_bar::BarModuleOrder, Instant)>,
     #[cfg(feature = "component-lab")]
@@ -1801,6 +1806,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             bar_menu: None,
             #[cfg(feature = "component-lab")]
             bar_menu_swallow_up: false,
+            #[cfg(feature = "component-lab")]
+            bar_edit_mode: false,
             #[cfg(feature = "component-lab")]
             bar_order_pending: None,
             #[cfg(feature = "component-lab")]
@@ -5658,6 +5665,14 @@ impl Render for SceneHost {
             let bar_keys_layer: Option<gpui::Div> = None;
             // BAR-01K: the Bar's context menu.
             #[cfg(feature = "component-lab")]
+            let bar_edit_layer = if self.review_native_rail {
+                self.bar_edit_layer()
+            } else {
+                None
+            };
+            #[cfg(not(feature = "component-lab"))]
+            let bar_edit_layer: Option<gpui::Div> = None;
+            #[cfg(feature = "component-lab")]
             let bar_menu_layer = if self.review_native_rail {
                 self.bar_menu_layer()
             } else {
@@ -6390,6 +6405,7 @@ impl Render for SceneHost {
                 .when_some(stack_layer, |root, layer| root.child(layer))
                 .when_some(ghost_layer, |root, layer| root.child(layer))
                 .when_some(bar_keys_layer, |root, layer| root.child(layer))
+                .when_some(bar_edit_layer, |root, layer| root.child(layer))
                 .when_some(bar_menu_layer, |root, layer| root.child(layer))
                 .when_some(settings_layer, |root, layer| root.child(layer))
                 // FOCUS-01D (layer): the surfaces standing above another.
@@ -6418,6 +6434,11 @@ impl Render for SceneHost {
                             // BAR-01K: the Bar's context menu takes its
                             // presses; one outside closes it.
                             if this.bar_menu_pointer(x, y, cx) {
+                                cx.stop_propagation();
+                                return;
+                            }
+                            // BAR-01L: a `+` slot of the Bar's edit mode.
+                            if this.bar_edit_slot_click(x, y, cx) {
                                 cx.stop_propagation();
                                 return;
                             }
@@ -6931,6 +6952,10 @@ impl Render for SceneHost {
                             }
                         }
                         if event.keystroke.key == "escape" && this.bar_menu_escape(cx) {
+                            cx.stop_propagation();
+                            return;
+                        }
+                        if event.keystroke.key == "escape" && this.bar_edit_escape(cx) {
                             cx.stop_propagation();
                             return;
                         }

@@ -38,8 +38,14 @@ pub(super) enum BarMenuAction {
     Earlier,
     Later,
     Hide,
+    ToggleEdit,
     ToggleLock,
     OpenSettings,
+    /// Add this hidden module to the zone (0 start, 1 centre, 2 end).
+    Add {
+        module: BarModule,
+        zone: u8,
+    },
 }
 
 /// One clickable row.
@@ -80,6 +86,26 @@ fn in_order(order: &BarModuleOrder, entry: IdleBarEntry) -> bool {
     order.0.iter().any(|group| group.contains(&entry))
 }
 
+fn anchor(at: (f32, f32), viewport: (f32, f32), rows: usize) -> MenuRect {
+    let height = PAD * 2.0 + HEADER + ROW * rows as f32;
+    let x = if at.0 + WIDTH + MARGIN > viewport.0 {
+        (at.0 - WIDTH).max(MARGIN)
+    } else {
+        at.0.max(MARGIN)
+    };
+    let y = if at.1 + height + MARGIN > viewport.1 {
+        (at.1 - height).max(MARGIN)
+    } else {
+        at.1.min((viewport.1 - height - MARGIN).max(MARGIN))
+    };
+    MenuRect {
+        x,
+        y,
+        width: WIDTH,
+        height,
+    }
+}
+
 impl BarMenu {
     /// Build the menu for a press at `at` in a viewport, for a Bar module
     /// (`Some(entry)`) or the bare Bar (`None`).
@@ -89,73 +115,107 @@ impl BarMenu {
         viewport: (f32, f32),
         order: Option<&BarModuleOrder>,
         locked: bool,
+        editing: bool,
     ) -> Self {
         let mut items = Vec::new();
-        if let Some(entry) = entry {
-            if !locked
-                && let Some(order) = order
-                && in_order(order, entry)
-            {
-                if super::bar_keys::move_target(order, entry, -1).is_ok() {
-                    items.push(BarMenuItem {
-                        action: BarMenuAction::Earlier,
-                        label: gnos_i18n::t("Move earlier").to_owned(),
-                    });
-                }
-                if super::bar_keys::move_target(order, entry, 1).is_ok() {
-                    items.push(BarMenuItem {
-                        action: BarMenuAction::Later,
-                        label: gnos_i18n::t("Move later").to_owned(),
-                    });
-                }
-                if entry_module(entry).is_some() {
-                    items.push(BarMenuItem {
-                        action: BarMenuAction::Hide,
-                        label: gnos_i18n::t("Hide from bar").to_owned(),
-                    });
+        if editing {
+            items.push(BarMenuItem {
+                action: BarMenuAction::ToggleEdit,
+                label: gnos_i18n::t("Done").to_owned(),
+            });
+            items.push(BarMenuItem {
+                action: BarMenuAction::OpenSettings,
+                label: gnos_i18n::t("Bar settings").to_owned(),
+            });
+        } else {
+            if let Some(entry) = entry {
+                if !locked
+                    && let Some(order) = order
+                    && in_order(order, entry)
+                {
+                    if super::bar_keys::move_target(order, entry, -1).is_ok() {
+                        items.push(BarMenuItem {
+                            action: BarMenuAction::Earlier,
+                            label: gnos_i18n::t("Move earlier").to_owned(),
+                        });
+                    }
+                    if super::bar_keys::move_target(order, entry, 1).is_ok() {
+                        items.push(BarMenuItem {
+                            action: BarMenuAction::Later,
+                            label: gnos_i18n::t("Move later").to_owned(),
+                        });
+                    }
+                    if entry_module(entry).is_some() {
+                        items.push(BarMenuItem {
+                            action: BarMenuAction::Hide,
+                            label: gnos_i18n::t("Hide from bar").to_owned(),
+                        });
+                    }
                 }
             }
+            if !locked {
+                items.push(BarMenuItem {
+                    action: BarMenuAction::ToggleEdit,
+                    label: gnos_i18n::t("Edit layout").to_owned(),
+                });
+            }
+            items.push(BarMenuItem {
+                action: BarMenuAction::ToggleLock,
+                label: if locked {
+                    gnos_i18n::t("Unlock the layout")
+                } else {
+                    gnos_i18n::t("Lock the layout")
+                }
+                .to_owned(),
+            });
+            items.push(BarMenuItem {
+                action: BarMenuAction::OpenSettings,
+                label: gnos_i18n::t("Bar settings").to_owned(),
+            });
         }
-        items.push(BarMenuItem {
-            action: BarMenuAction::ToggleLock,
-            label: if locked {
-                gnos_i18n::t("Unlock the layout")
-            } else {
-                gnos_i18n::t("Lock the layout")
-            }
-            .to_owned(),
-        });
-        items.push(BarMenuItem {
-            action: BarMenuAction::OpenSettings,
-            label: gnos_i18n::t("Bar settings").to_owned(),
-        });
         let title = match entry.and_then(entry_module) {
             Some(module) => crate::settings_pages::module_label(module).to_owned(),
             None => gnos_i18n::t("Bar").to_owned(),
         };
-        let height = PAD * 2.0 + HEADER + ROW * items.len() as f32;
-        let x = if at.0 + WIDTH + MARGIN > viewport.0 {
-            (at.0 - WIDTH).max(MARGIN)
-        } else {
-            at.0.max(MARGIN)
-        };
-        let y = if at.1 + height + MARGIN > viewport.1 {
-            (at.1 - height).max(MARGIN)
-        } else {
-            at.1.min((viewport.1 - height - MARGIN).max(MARGIN))
-        };
+        let rect = anchor(at, viewport, items.len());
         Self {
             entry,
             locked,
             title,
             items,
-            rect: MenuRect {
-                x,
-                y,
-                width: WIDTH,
-                height,
-            },
+            rect,
         }
+    }
+
+    /// The menu listing the native modules that are not on the Bar, to add
+    /// one to `zone`. `None` when every module is already there.
+    pub(super) fn open_add(
+        zone: u8,
+        at: (f32, f32),
+        viewport: (f32, f32),
+        hidden: &[BarModule],
+    ) -> Option<Self> {
+        if hidden.is_empty() {
+            return None;
+        }
+        let items: Vec<BarMenuItem> = hidden
+            .iter()
+            .map(|module| BarMenuItem {
+                action: BarMenuAction::Add {
+                    module: *module,
+                    zone,
+                },
+                label: crate::settings_pages::module_label(*module).to_owned(),
+            })
+            .collect();
+        let rect = anchor(at, viewport, items.len());
+        Some(Self {
+            entry: None,
+            locked: false,
+            title: gnos_i18n::t("Add a module").to_owned(),
+            items,
+            rect,
+        })
     }
 
     /// The action under a scene point, if any.
@@ -245,6 +305,7 @@ impl SceneHost {
             self.bar_viewport,
             order.as_ref(),
             prefs.bar_layout_locked,
+            self.bar_edit_mode,
         );
         println!(
             "GNOS_UX_BAR_MENU state=open target={:?} items={}",
@@ -317,6 +378,17 @@ impl SceneHost {
                 }
                 println!("GNOS_UX_BAR_MENU action=hide module={entry:?} outcome={outcome}");
             }
+            BarMenuAction::ToggleEdit => {
+                if self.bar_edit_mode {
+                    self.bar_edit_mode = false;
+                    println!("GNOS_UX_BAR_EDIT state=stop reason=done");
+                } else if crate::surface_prefs::current().bar_layout_locked {
+                    println!("GNOS_UX_BAR_EDIT state=refused reason=layout_locked");
+                } else {
+                    self.bar_edit_mode = true;
+                    println!("GNOS_UX_BAR_EDIT state=start");
+                }
+            }
             BarMenuAction::ToggleLock => {
                 let mut prefs = crate::surface_prefs::current();
                 prefs.bar_layout_locked = !prefs.bar_layout_locked;
@@ -325,7 +397,42 @@ impl SceneHost {
                     "GNOS_UX_BAR_MENU action=lock locked={} outcome={outcome:?}",
                     prefs.bar_layout_locked
                 );
+                if prefs.bar_layout_locked && self.bar_edit_mode {
+                    self.bar_edit_mode = false;
+                    println!("GNOS_UX_BAR_EDIT state=stop reason=layout_locked");
+                }
                 crate::surface_prefs::SettingsChanged::announce(cx);
+            }
+            BarMenuAction::Add { module, zone } => {
+                let Some(order) = self.bar_rest_order.clone() else {
+                    println!("GNOS_UX_BAR_EDIT action=add module={module:?} outcome=NO_ORDER");
+                    self.refresh_settings_lines(cx);
+                    cx.notify();
+                    return;
+                };
+                if zone > 2 || crate::surface_prefs::current().bar_layout_locked {
+                    println!("GNOS_UX_BAR_EDIT action=add module={module:?} outcome=REFUSED");
+                    self.refresh_settings_lines(cx);
+                    cx.notify();
+                    return;
+                }
+                let mut groups = order.0.clone();
+                let entry = super::bar_edit::entry_of(module);
+                if groups.iter().any(|group| group.contains(&entry)) {
+                    println!("GNOS_UX_BAR_EDIT action=add module={module:?} outcome=ALREADY");
+                    self.refresh_settings_lines(cx);
+                    cx.notify();
+                    return;
+                }
+                groups[usize::from(zone)].push(entry);
+                let next = crate::reference_bar::BarModuleOrder(groups);
+                let outcome = self.write_module_order(&next, cx);
+                if outcome == "SENT" {
+                    self.bar_order_pending = Some((next, Instant::now()));
+                }
+                println!(
+                    "GNOS_UX_BAR_EDIT action=add module={module:?} zone={zone} outcome={outcome}"
+                );
             }
             BarMenuAction::OpenSettings => {
                 self.request_settings(crate::settings_pages::PageId::Bar, cx);
@@ -363,6 +470,7 @@ mod tests {
             (1920.0, 1080.0),
             Some(&order()),
             false,
+            false,
         );
         let actions: Vec<_> = menu.items.iter().map(|i| i.action).collect();
         assert_eq!(
@@ -371,6 +479,7 @@ mod tests {
                 BarMenuAction::Earlier,
                 BarMenuAction::Later,
                 BarMenuAction::Hide,
+                BarMenuAction::ToggleEdit,
                 BarMenuAction::ToggleLock,
                 BarMenuAction::OpenSettings,
             ]
@@ -386,6 +495,7 @@ mod tests {
             (1920.0, 1080.0),
             Some(&order()),
             false,
+            false,
         );
         assert_eq!(menu.items[0].action, BarMenuAction::Later);
         assert!(
@@ -400,6 +510,7 @@ mod tests {
             (1920.0, 1080.0),
             Some(&order()),
             true,
+            false,
         );
         let actions: Vec<_> = locked.items.iter().map(|i| i.action).collect();
         assert_eq!(
@@ -407,9 +518,38 @@ mod tests {
             [BarMenuAction::ToggleLock, BarMenuAction::OpenSettings]
         );
         assert_eq!(locked.items[0].label, "Unlock the layout");
-        let bar = BarMenu::open(None, (100.0, 10.0), (1920.0, 1080.0), None, false);
+        let bar = BarMenu::open(None, (100.0, 10.0), (1920.0, 1080.0), None, false, false);
         assert_eq!(bar.title, "Bar");
-        assert_eq!(bar.items.len(), 2);
+        assert_eq!(bar.items.len(), 3);
+        let done = BarMenu::open(
+            Some(E::Workspaces),
+            (100.0, 10.0),
+            (1920.0, 1080.0),
+            Some(&order()),
+            false,
+            true,
+        );
+        let actions: Vec<_> = done.items.iter().map(|i| i.action).collect();
+        assert_eq!(
+            actions,
+            [BarMenuAction::ToggleEdit, BarMenuAction::OpenSettings]
+        );
+        assert_eq!(done.items[0].label, "Done");
+        let add = BarMenu::open_add(
+            1,
+            (100.0, 10.0),
+            (1920.0, 1080.0),
+            &[BarModule::Notifications, BarModule::Settings],
+        )
+        .expect("hidden modules");
+        assert_eq!(add.title, "Add a module");
+        assert_eq!(
+            add.items[0].action,
+            BarMenuAction::Add {
+                module: BarModule::Notifications,
+                zone: 1
+            }
+        );
     }
 
     #[test]
@@ -419,6 +559,7 @@ mod tests {
             (1900.0, 1070.0),
             (1920.0, 1080.0),
             Some(&order()),
+            false,
             false,
         );
         assert!(menu.rect.x + menu.rect.width <= 1920.0 - 8.0 + 0.01);
