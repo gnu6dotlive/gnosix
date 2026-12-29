@@ -1,0 +1,82 @@
+# ADR-001 — Settings › Advanced comes back to the native shell
+
+- **Status:** accepted (operator decision, 2026-12-28).
+- **Supersedes:** the part of the SET-03 decision (commit `6fc8eb14`,
+  « settings: remove the Advanced page; its values went where they belong »)
+  that kept the native shell without an Advanced page.
+- **Keeps:** SUR-012 — a surface is a budgeted resource; every control names
+  the user decision it serves; a new control takes another's place or an ADR
+  raises the ratchet and says why.
+
+## Context
+
+The native shell had an Advanced page (SET-03, 15 tunables). On 2026-12-12
+it was removed after an audit: eight values were design defaults (constants
+or tokens), two duplicated existing controls, three were pointer tolerances
+that moved to Behaviour, the shell field became the Surfaces material, and
+the wallpaper folder cap became a resource guard. A test held the result:
+no page is named « advanced », the inventory shows 19 pages and 89 controls.
+
+On 2026-12-20 the operator fixed the design of the next gnosix in Agnosix
+(`gnu6/desk` `docs/MAQUETTE.md`, Q4/Q12/Q15). M6 (2026-12-27) gave the
+mockup a Settings page « Avancé », with three groups:
+
+- **La matière** — Congé, Arrondi, Marge autour des cartes, Retrait des
+  cartes du bord;
+- **L'extrusion** — Style d'extrusion, Le contenu, Ressort de la matière,
+  Raideur, Amortissement, Masse;
+- **Le cadre** — Épaisseur du cadre, Arrondi du cadre, Coins du trou, Rendu
+  de la matière.
+
+On 2026-12-28 the operator chose: the mockup is the design of reference,
+so the native shell adds Advanced (this ADR) rather than the mockup losing
+it.
+
+## Decision
+
+1. **Settings › Advanced exists in the native shell.** `PAGES` goes from 19
+   to 20 entries; the 14 controls of the mockup page enter the inventory
+   and the control ratchet rises from 89 to **103** (one control each).
+   The test `settings_pages_are_named_by_subject_with_no_advanced_catch_all`
+   is replaced by an inventory test that names the Advanced page and its
+   controls; the ratchet test stays the guard.
+2. **Every control drives a real native mechanism, with the current value
+   as its default.** No inert control is added. Where a value is today a
+   constant of the native paint or geometry, it becomes a preference with
+   the constant's value as its default:
+   - Congé, Arrondi, Marge autour des cartes, Retrait des cartes du bord:
+     the shell field and frame constants (`shell_field_paint.rs`:
+     `JOINT_FILLET`, the border rounding in `reference_bar.rs`, the gap
+     between the cards and the frame);
+   - Épaisseur du cadre, Arrondi du cadre, Coins du trou (Circular /
+     Continuous): the frame reservation and its corners (`scene_runtime/
+     frame.rs`, the border rounding, the Lamé / circle corner);
+   - Ressort de la matière (Net / Souple / Vif / Lourd / Réglé) and its
+     Raideur, Amortissement, Masse: the analytic spring (`in-gnu6-core`
+     `spring_step`, `SpringConfig`) as the shell's material spring, the
+     presets being typed `SpringConfig` values.
+3. **The three render-only controls are carried with the shell
+   extrusion.** « Style d'extrusion » (Pousse / Tige / Nappe), « Le contenu »
+   (Porté / Découvert) and « Rendu de la matière » (WebGL / SVG) describe
+   the web shell's rendering path. The native shell has no WebGL / SVG
+   switch and does not render the extrusion yet: these three controls are
+   not exposed natively until the extrusion of the shell (in.gnu6
+   `topology/extrusion`) is ported, which is an explicit carry-over, not an
+   omission. If the extrusion is not ported, they stay web-only and the
+   ratchet is re-baselined to 100 by a later ADR that says so.
+
+## Consequences
+
+- The native inventory becomes 20 pages (with the Devices category of Q13,
+  six categories) and a ceiling of 103 controls; the default facts still
+  count 89 until the controls land, and each porting MR adds its group's
+  real controls (matière, cadre, ressort) and keeps `cargo xtask ci` green.
+- The Advanced page is delivered in small MRs by group (frame and matter
+  geometry, material spring, extrusion when ported), each replacing a
+  constant by a preference and proving it in the native tests and in the
+  matrix `docs/workstreams/PORTAGE-MAQUETTE.md`.
+- The French catalogue gains the page's texts through `tools/i18n.py
+  --check`; no text is translated outside `crates/gnos-i18n/locales/fr.json`.
+- SUR-012 holds in its spirit: the page is named by subject (the shell's
+  material, geometry and motion), not a catch-all of implementation values;
+  values that are not user decisions (tokens, defaults) do not enter it.
