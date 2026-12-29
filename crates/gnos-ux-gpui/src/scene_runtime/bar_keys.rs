@@ -338,6 +338,9 @@ impl SceneHost {
         dir: isize,
         cx: &mut Context<Self>,
     ) -> &'static str {
+        if crate::surface_prefs::current().bar_layout_locked {
+            return "LOCKED";
+        }
         let Some(order) = self.bar_rest_order.clone() else {
             return "NO_ORDER";
         };

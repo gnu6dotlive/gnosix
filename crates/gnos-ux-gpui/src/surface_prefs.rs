@@ -1032,6 +1032,8 @@ pub struct SurfacePrefs {
     pub material_spring: MaterialSpringPrefs,
     /// Q4 (M6): the AppStack's behaviour, set from the Deck page.
     pub appstack: AppStackPrefs,
+    /// Wave 3: the Bar's layout is locked (no drag, no Shift+arrows move).
+    pub bar_layout_locked: bool,
     /// SET-03's former `advanced` map: accepted on read so an older
     /// `surfaces.json` still loads, and dropped on the next save. Each of
     /// its values went where its decision belongs: a design default, the
@@ -1076,6 +1078,7 @@ impl SurfacePrefs {
         shape: ShapePrefs::DEFAULT,
         material_spring: MaterialSpringPrefs::DEFAULT,
         appstack: AppStackPrefs::DEFAULT,
+        bar_layout_locked: false,
         former_advanced: BTreeMap::new(),
     };
 
@@ -1554,6 +1557,7 @@ mod tests {
         assert!(old.appstack.keep_on_hand);
         assert!(!old.appstack.show_open);
         assert!(old.appstack.hidden_apps.is_empty());
+        assert!(!old.bar_layout_locked);
         assert!(old.is_valid());
 
         let bad = AppStackPrefs {

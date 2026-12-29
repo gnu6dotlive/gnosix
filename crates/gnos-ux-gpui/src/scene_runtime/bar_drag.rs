@@ -135,6 +135,10 @@ impl SceneHost {
         let Some(press) = self.bar_press.take().filter(|p| p.token == token) else {
             return;
         };
+        if crate::surface_prefs::current().bar_layout_locked {
+            println!("GNOS_UX_BAR_DRAG state=locked reason=layout_locked");
+            return;
+        }
         let Some(module) = self.bar_module_at(press.x, press.y) else {
             return;
         };
