@@ -258,6 +258,19 @@ pub const BUILD_TARGETS: &[(&str, &[&str])] = &[
             "gnos-ux-lab",
         ],
     ),
+    (
+        // The test-session scene: the production clients plus the review
+        // native rail (`--review-native-rail` requires `component-lab`).
+        "build-gnos-ux-scene-trial",
+        &[
+            "-p",
+            "gnos-ux-gpui",
+            "--features",
+            "component-lab,r12-production-client,r13-production-client,indicator-production-client",
+            "--bin",
+            "gnos-ux-scene",
+        ],
+    ),
 ];
 
 /// A check that is evaluated in-process rather than spawned.
