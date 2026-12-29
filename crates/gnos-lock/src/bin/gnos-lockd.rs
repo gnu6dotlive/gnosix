@@ -396,7 +396,66 @@ impl Lockd {
         let config = self.machine.config().clone();
         let (time, date) = self.clock_text();
         let mut pixmap = tiny_skia::Pixmap::new(width, height).expect("a lock surface has a size");
-        pixmap.fill(tiny_skia::Color::from_rgba8(16, 16, 20, 255));
+        // LOCK-01 styles: Veil is the full dark matter; Panel adds a plaque
+        // behind the identity; Filter is the lighter tint with the same
+        // plaque. Under ext-session-lock nothing behind is readable, so
+        // Filter's backdrop blur/tint is approximated by the tint.
+        let base_colour = match config.style {
+            gnos_lock::LockStyle::Veil => (16, 16, 20),
+            gnos_lock::LockStyle::Panel => (16, 16, 20),
+            gnos_lock::LockStyle::Filter => (48, 50, 62),
+        };
+        pixmap.fill(tiny_skia::Color::from_rgba8(
+            base_colour.0,
+            base_colour.1,
+            base_colour.2,
+            255,
+        ));
+        if config.style != gnos_lock::LockStyle::Veil {
+            let (w, h) = (width as f32, height as f32);
+            let plaque_w = (w - 80.0).clamp(280.0, 640.0);
+            let plaque_x = (w - plaque_w) / 2.0;
+            let plaque_top = (h * 0.28 - 72.0).max(24.0);
+            let plaque_bottom = (h * 0.58 + 168.0).min(h - 24.0);
+            let plaque_h = (plaque_bottom - plaque_top).max(120.0);
+            let fill_rounded = |pixmap: &mut tiny_skia::Pixmap,
+                                x: f32,
+                                y: f32,
+                                w: f32,
+                                h: f32,
+                                r: f32,
+                                colour: (u8, u8, u8, u8)| {
+                if let Some(path) = rounded_rect(x, y, w, h, r) {
+                    let mut paint = tiny_skia::Paint::default();
+                    paint.set_color_rgba8(colour.0, colour.1, colour.2, colour.3);
+                    pixmap.fill_path(
+                        &path,
+                        &paint,
+                        tiny_skia::FillRule::Winding,
+                        tiny_skia::Transform::identity(),
+                        None,
+                    );
+                }
+            };
+            fill_rounded(
+                &mut pixmap,
+                plaque_x,
+                plaque_top,
+                plaque_w,
+                plaque_h,
+                18.0,
+                (64, 64, 80, 255),
+            );
+            fill_rounded(
+                &mut pixmap,
+                plaque_x + 1.0,
+                plaque_top + 1.0,
+                plaque_w - 2.0,
+                plaque_h - 2.0,
+                17.0,
+                (28, 28, 36, 235),
+            );
+        }
         let (cx, mut y) = (width as f32 / 2.0, height as f32 * 0.28);
         let text = &mut self.text;
         let soft = (190, 188, 205);
@@ -469,6 +528,26 @@ impl Lockd {
         }
         self.last_drawn = format!("{time}{date}");
     }
+}
+
+/// A rounded rectangle as a tiny-skia path (lock plaque).
+fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
+    if w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let r = r.min(w / 2.0).min(h / 2.0);
+    let mut b = tiny_skia::PathBuilder::new();
+    b.move_to(x + r, y);
+    b.line_to(x + w - r, y);
+    b.quad_to(x + w, y, x + w, y + r);
+    b.line_to(x + w, y + h - r);
+    b.quad_to(x + w, y + h, x + w - r, y + h);
+    b.line_to(x + r, y + h);
+    b.quad_to(x, y + h, x, y + h - r);
+    b.line_to(x, y + r);
+    b.quad_to(x, y, x + r, y);
+    b.close();
+    b.finish()
 }
 
 /// DPMS through Hyprland's own dispatcher (the instance in this process's

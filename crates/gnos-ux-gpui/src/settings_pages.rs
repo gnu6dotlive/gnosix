@@ -1856,6 +1856,24 @@ fn lock_lines(config: &gnos_lock::LockConfig) -> Vec<SettingsLine> {
         )
     };
     vec![
+        SettingsLine::Header(t("Lock style").into()),
+        live_choice(
+            t("Style"),
+            match config.style {
+                gnos_lock::LockStyle::Veil => t("Veil"),
+                gnos_lock::LockStyle::Panel => t("Panel"),
+                gnos_lock::LockStyle::Filter => t("Filter"),
+            }
+            .into(),
+            LiveControl::Lock(S::Style, 1),
+        ),
+        SettingsLine::Caption(
+            t("One style for every output, the same identity everywhere.").into(),
+        ),
+        SettingsLine::Caption(
+            t("Veil: the full matter. Panel: the identity on a plaque. Filter: what was behind, blurred and tinted.")
+                .into(),
+        ),
         SettingsLine::Header(t("When it locks").into()),
         step(
             t("Lock after being idle"),
@@ -2838,6 +2856,7 @@ mod tests {
             attempts_before_wait: 1,
             wait_secs: 5,
             show_typed_length: false,
+            style: gnos_lock::LockStyle::Veil,
         },
         bluetooth: Vec::new(),
         prompt: None,
