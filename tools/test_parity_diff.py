@@ -3,7 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import sys
+
 from PIL import Image
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tools.parity_diff import evaluate, main, measure
 

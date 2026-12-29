@@ -418,6 +418,24 @@ pub fn catalogue() -> Vec<Check> {
         ],
     ));
 
+    // Every Python helper's own tests, including the Q9 v2 parity diff
+    // thresholds (tools/test_parity_diff.py): the tooling is gated like the
+    // product, not exercised by hand only.
+    checks.push(Check::spawn(
+        "tools-self-tests",
+        CheckClass::RepositoryHermetic,
+        vec![
+            "python3".into(),
+            "-m".into(),
+            "unittest".into(),
+            "discover".into(),
+            "-s".into(),
+            "tools".into(),
+            "-p".into(),
+            "test_*.py".into(),
+        ],
+    ));
+
     // The lockfile is part of the qualified source state. `--locked`
     // throughout already enforces this for cargo commands; this check makes
     // the fact explicit and covers the non-cargo paths.

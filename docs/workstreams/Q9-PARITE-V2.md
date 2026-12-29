@@ -33,7 +33,8 @@ tools/parity_diff.py reference-web.png capture-native.png \
 
 Tests : `python3 -m unittest tools.test_parity_diff` (identique, dérive
 tonale faible, changement local, dérive globale de luminance, dimensions
-différentes, rapport CLI).
+différentes, rapport CLI). Ils sont gatés par `cargo xtask ci` via le check
+`tools-self-tests` (`python3 -m unittest discover -s tools -p 'test_*.py'`).
 
 ## États Q9 v2 à capturer
 
