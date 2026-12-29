@@ -1697,6 +1697,7 @@ impl SceneHost {
                             }
                         }
                     }
+                    S::BarLayoutLocked => p.bar_layout_locked = !p.bar_layout_locked,
                     S::AppstackCloseOnLaunch => {
                         p.appstack.close_on_launch = !p.appstack.close_on_launch
                     }

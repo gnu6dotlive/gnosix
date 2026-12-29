@@ -254,6 +254,8 @@ pub enum SurfaceSetting {
     /// popouts' and tray menus' opening, and a module's delay and grace (by
     /// its index: 0 workspaces, 1 dashboard, 2 status popouts, 3 tray menus).
     WarmHandoff,
+    /// Wave 3: lock the Bar's layout.
+    BarLayoutLocked,
     /// Q4 (M6): the AppStack's behaviour and one application's visibility
     /// (its index in the catalogue, sorted by name then entry id).
     AppstackCloseOnLaunch,
@@ -2253,6 +2255,18 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                 ]);
                 lines.extend(shell_lines(o, false));
             }
+            #[cfg(feature = "component-lab")]
+            {
+                let locked = facts.live.surfaces.bar_layout_locked;
+                lines.push(live_choice(
+                    t("Lock the Bar layout"),
+                    if locked { t("On") } else { t("Off") }.into(),
+                    LiveControl::Surface(SurfaceSetting::BarLayoutLocked, 1),
+                ));
+                lines.push(SettingsLine::Caption(
+                    t("Locked: dragging and Shift+arrows keep the modules where they are.").into(),
+                ));
+            }
             lines.push(value(
                 t("Profile"),
                 facts
@@ -3746,9 +3760,22 @@ mod tests {
                 ..
             }
         )));
+        let lock_choice = |line: &SettingsLine| {
+            matches!(
+                line,
+                SettingsLine::Choice {
+                    action: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::BarLayoutLocked,
+                        1
+                    )),
+                    ..
+                }
+            )
+        };
         assert!(
             waiting
                 .iter()
+                .filter(|line| !lock_choice(line))
                 .all(|l| !matches!(l, SettingsLine::Choice { .. }))
         );
         assert!(waiting.last().unwrap().label().contains("Waiting"));
