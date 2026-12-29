@@ -80,8 +80,8 @@ pub struct NativeShell {
 /// The reference palette roles (opaque, 8-bit) the material is derived from.
 pub const REFERENCE_MATERIAL_PALETTE: crate::product_shell_material::MaterialPalette =
     crate::product_shell_material::MaterialPalette {
-        surface: [0x13, 0x13, 0x17],
-        surface_container: [0x20, 0x1f, 0x23],
+        surface: [0x11, 0x14, 0x18],
+        surface_container: [0x19, 0x1d, 0x22],
         shadow: [0, 0, 0],
     };
 
@@ -733,7 +733,7 @@ impl Render for BarPlacementLab {
                 if matches!(self.shell_material, ShellMaterialRequest::Native(_)) {
                     0x0000_0000
                 } else {
-                    0x0d1218ff
+                    0x111418ff
                 },
             ))
             .child(paint)
@@ -788,7 +788,7 @@ mod tests {
         })
         .material((2560.0, 1440.0))
         .unwrap();
-        assert_eq!(material.surface.to_u8(), [0x13, 0x13, 0x17, 217]);
+        assert_eq!(material.surface.to_u8(), [0x11, 0x14, 0x18, 217]);
         let shadow = material.shadow.expect("the shell casts a shadow");
         assert_eq!(shadow.alpha, 0.7);
         assert!((shadow.sigma - 15.0 / 4.6).abs() < 1e-6);

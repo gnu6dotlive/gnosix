@@ -127,7 +127,7 @@ pub fn render(surface: &AppStackSurface, calibration: bool) -> AnyElement {
             // One shared shell; both inners paint content only.
             if body.is_none() {
                 let path = rounded_rect_path(bounds, dock);
-                window.paint_path(path, rgba(0x263844ff));
+                window.paint_path(path, rgba(0x191d22ff));
             }
             if let Some(frame) = body.as_ref() {
                 crate::product_hull::paint_shared_dock(bounds, frame.geometry.outer, window);
