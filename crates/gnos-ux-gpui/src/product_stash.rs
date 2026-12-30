@@ -25,15 +25,15 @@ pub const HANDLE_RESERVE: f32 = 42.0;
 /// Where the Deck's stash handle stands: a narrow pill just right of the
 /// Deck's base, vertically centred on it.
 pub fn handle_rect(base: blobin_ui_core::layout::Rect) -> blobin_ui_core::layout::Rect {
-    // Agnosix M6: a card-sized handle (32 × 67) right of the row.
+    // Agnosix M6: a card-sized handle (32 × the card's height) right of the row.
     const WIDTH: f32 = 32.0;
-    const HEIGHT: f32 = 67.0;
     const GAP: f32 = 16.0;
+    let height = crate::deck::current_look().card_h;
     blobin_ui_core::layout::Rect::new(
         base.x + base.width + GAP,
-        base.y + (base.height - HEIGHT) / 2.0,
+        base.y + (base.height - height) / 2.0,
         WIDTH,
-        HEIGHT,
+        height,
     )
 }
 

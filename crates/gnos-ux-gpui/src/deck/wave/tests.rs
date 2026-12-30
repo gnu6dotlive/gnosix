@@ -1,7 +1,9 @@
 //! The wave's geometry and motion, without a scene.
 
 use super::*;
-use crate::deck::{DeckCard, TOKEN, deck_layout, deck_width};
+use crate::deck::{
+    DeckCard, DeckSpacing, TOKEN, deck_layout, deck_layout_spaced_with_look, deck_width,
+};
 use std::time::Duration;
 
 fn cards(pinned: usize, running: usize) -> Vec<DeckCard> {
@@ -14,6 +16,7 @@ fn cards(pinned: usize, running: usize) -> Vec<DeckCard> {
             pinned: i < pinned,
             windows: Vec::new(),
             focused: false,
+            suit: "♣",
         })
         .collect()
 }
@@ -511,4 +514,141 @@ fn a_turned_deck_asks_the_unturned_row_and_maps_back_and_forth() {
     };
     let slid = shape.clone().turned(turn).translated(10.0);
     assert_eq!(slid.turn.unwrap().at, (60.0, 510.0));
+}
+
+fn plain_cards(n: usize) -> Vec<DeckCard> {
+    (0..n)
+        .map(|i| DeckCard {
+            key: format!("fan-{i}"),
+            entry: None,
+            name: format!("Card {i}"),
+            icon: None,
+            pinned: true,
+            windows: Vec::new(),
+            focused: false,
+            suit: "♣",
+        })
+        .collect()
+}
+
+fn fan_look() -> crate::deck::DeckLook {
+    crate::deck::DeckLook {
+        card_w: 48.0,
+        card_h: 67.0,
+        fan: true,
+        fan_arc: 0.6,
+        fan_rot: 9.0,
+        fan_lift: 12.0,
+        ..crate::deck::DeckLook::DEFAULT
+    }
+}
+
+#[test]
+fn a_fanned_hand_rotates_and_lifts_its_cards_about_the_centre() {
+    let cards = plain_cards(5);
+    let look = fan_look();
+    let rest = deck_layout_spaced_with_look(&cards, &DeckSpacing::default(), 0.0, 900.0, &look);
+    let input = wave(rest.deck.width / 2.0, 0.0);
+    let shape = deck_shape_spaced_with_look(
+        &cards,
+        &DeckSpacing::default(),
+        0.0,
+        900.0,
+        true,
+        SPAN,
+        &input,
+        &look,
+    );
+    assert_eq!(shape.rotations.len(), 5);
+    let max_rot = (9.0_f32 * 0.6).to_radians();
+    assert!((shape.rotations[0] + max_rot).abs() < 1e-5);
+    assert!(shape.rotations[1] < 0.0 && shape.rotations[3] > 0.0);
+    assert_eq!(shape.rotations[2], 0.0);
+    let lifts = [0.0_f32, 5.4, 7.2, 5.4, 0.0];
+    for i in 0..5 {
+        let lift = rest.cards[i].y - shape.cards[i].y;
+        assert!((lift - lifts[i]).abs() < 1e-3, "card {i} lift {lift}");
+    }
+    // The bounds cover the turned corners.
+    for (card, angle) in shape.cards.iter().zip(&shape.rotations) {
+        let (sin, cos) = (angle.sin().abs(), angle.cos().abs());
+        let rx = card.width / 2.0 * cos + card.height / 2.0 * sin;
+        let ry = card.width / 2.0 * sin + card.height / 2.0 * cos;
+        let cx = card.x + card.width / 2.0;
+        let cy = card.y + card.height / 2.0;
+        assert!(shape.bounds.x <= cx - rx + 1e-3);
+        assert!(shape.bounds.y <= cy - ry + 1e-3);
+        assert!(shape.bounds.x + shape.bounds.width >= cx + rx - 1e-3);
+        assert!(shape.bounds.y + shape.bounds.height >= cy + ry - 1e-3);
+    }
+}
+
+#[test]
+fn the_fan_leaves_modules_upright_and_module_cards_take_the_card_size() {
+    let cards = plain_cards(3);
+    let look = crate::deck::DeckLook {
+        module_w: 48.0,
+        module_h: 67.0,
+        module_cards: true,
+        ..fan_look()
+    };
+    let spacing = DeckSpacing {
+        modules: Some(vec![crate::deck::modules::DeckModuleId::Dictation]),
+        ..DeckSpacing::default()
+    };
+    let rest = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 900.0, &look);
+    assert_eq!(rest.cards.len(), 3);
+    assert_eq!(rest.modules.len(), 1);
+    assert_eq!(
+        (rest.modules[0].1.width, rest.modules[0].1.height),
+        (48.0, 67.0)
+    );
+    let shape = deck_shape_spaced_with_look(
+        &cards,
+        &spacing,
+        0.0,
+        900.0,
+        true,
+        SPAN,
+        &wave(rest.deck.width / 2.0, 0.0),
+        &look,
+    );
+    assert_eq!(shape.rotations.len(), 3);
+    assert_eq!(shape.modules.len(), 1);
+    assert_eq!(
+        (shape.modules[0].1.width, shape.modules[0].1.height),
+        (48.0, 67.0)
+    );
+}
+
+#[test]
+fn the_label_tab_height_follows_the_look() {
+    let cards = plain_cards(2);
+    let look = crate::deck::DeckLook {
+        card_tab: true,
+        tab_h: 32.0,
+        ..crate::deck::DeckLook::DEFAULT
+    };
+    let rest = deck_layout_spaced_with_look(&cards, &DeckSpacing::default(), 0.0, 900.0, &look);
+    let mut input = wave(rest.cards[0].x + rest.cards[0].width / 2.0, 0.0);
+    let center = rest.cards[0].x + rest.cards[0].width / 2.0;
+    input.tab = Some(TabInput {
+        center,
+        width: 80.0,
+        extrusion: 32.0,
+        height: 32.0,
+        across: false,
+    });
+    let shape = deck_shape_spaced_with_look(
+        &cards,
+        &DeckSpacing::default(),
+        0.0,
+        900.0,
+        true,
+        SPAN,
+        &input,
+        &look,
+    );
+    let tab = shape.tab.expect("a label tab");
+    assert_eq!(tab.text_box.height, 32.0);
 }

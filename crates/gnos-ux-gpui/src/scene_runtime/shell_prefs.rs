@@ -126,7 +126,8 @@ impl SceneHost {
                 println!(
                     "GNOS_UX_DECK_TUNING magnify={:.2} reach={:.2} tempo={:.2}",
                     tuning.magnify(),
-                    tuning.reach() / (crate::deck::CARD + crate::deck::gap()),
+                    tuning.reach_for(&crate::deck::current_look())
+                        / (crate::deck::current_look().card_w + crate::deck::gap()),
                     tuning.tempo()
                 );
                 self.deck_wave.set_tuning(tuning);
@@ -162,7 +163,7 @@ impl SceneHost {
         }
         // The Deck stands 16 px off its edge (TOPO-01C2b), or on the frame
         // (DECK-FORM-01).
-        let deck_reach = self.deck_edge_gap() + crate::deck::HEIGHT;
+        let deck_reach = self.deck_edge_gap() + crate::deck::height();
         deck_reach - border + gap
     }
 

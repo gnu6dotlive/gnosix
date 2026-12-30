@@ -4739,7 +4739,7 @@ mod tests {
             found,
             vec![
                 ("settings", "Always in the Deck · 1", true, true),
-                ("search", "Always in the Deck · 2", true, true),
+                ("apps", "Always in the Deck · 2", true, true),
                 ("microphone", "Not in the Deck", true, false),
             ]
         );

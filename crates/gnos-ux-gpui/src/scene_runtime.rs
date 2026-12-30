@@ -2787,21 +2787,22 @@ impl Render for SceneHost {
                 // DECK-01B: the wave widens the Deck about the pointer; the
                 // Dock envelope takes the widened base.
                 self.deck_rest_left = left;
+                let deck_height = crate::deck::height();
                 let shape = crate::deck::wave::deck_shape_spaced(
                     &self.deck_cards,
                     &spacing,
                     left,
-                    bottom - crate::deck::HEIGHT,
+                    bottom - deck_height,
                     true,
                     (inset_left + 16.0, viewport.width - inset_right - 16.0),
                     &self.deck_wave.input(),
                 );
                 if let Ok(deck) = GeometryRect::try_new(
                     shape.base.x,
-                    bottom - crate::deck::HEIGHT,
+                    bottom - deck_height,
                     shape.base.x + shape.base.width,
                     bottom,
-                    crate::deck::HEIGHT / 2.0,
+                    deck_height / 2.0,
                 ) {
                     layout.dock = deck;
                 }
@@ -3068,7 +3069,7 @@ impl Render for SceneHost {
                     && !dock_on_top
                     && self.deck_side.is_none()
                 {
-                    let rest_top = viewport.height - self.deck_edge_gap() - crate::deck::HEIGHT;
+                    let rest_top = viewport.height - self.deck_edge_gap() - crate::deck::height();
                     let lifted = shape.base.y;
                     let b = relocation.clearance();
                     let top = rest_top + (lifted - rest_top) * b;
@@ -3137,7 +3138,7 @@ impl Render for SceneHost {
                         layout.dock.top(),
                         self.deck_rest_left + rest_width,
                         layout.dock.bottom(),
-                        crate::deck::HEIGHT / 2.0,
+                        crate::deck::height() / 2.0,
                     )
                 {
                     self.report_deck(rest);

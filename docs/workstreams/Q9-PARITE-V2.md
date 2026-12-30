@@ -57,11 +57,39 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `applications` | AppStack ouvert depuis le jeton Applications du Deck | `tools/nested-interact.sh` (`08c-appstack.png`) | **pass** (2026-12-30) |
 | `matiere` | matière non par défaut (opacité 0.70, flou 12, edge 0.80, lumière 0.60/45°, grain 0.06, verre 12) | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `ivoire` | thème clair Ivory (`matTint: ivory`) | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
+| `deck-formes` | tarot 48 px, face sombre, modules en cartes | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
+| `deck-eventail` | carte à jouer 48×67, éventail arc 0.6 / rotation 9° / élévation 12 px | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
+| `deck-tuiles` | tuile 48×48, modules en cartes, rangée | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 
 Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
 passant est cité par chemin et sha256 dans le registre d’audit, ou copié sous
 `docs/evidence/` pour les états promus. Tant que la paire n’a pas été capturée
 et passée sous les seuils, **C-001 reste ouvert**.
+
+## Formes et éventail du Deck (2026-12-30, MR !101)
+
+`DeckLookPrefs` (`surface_prefs.rs`) et `DeckLook` (`deck.rs`) paramètrent la
+géométrie du Deck : formes tuile/carte/tarot, taille 36–72 px, face
+sombre/ivoire, composition rangée/éventail (arc, rotation, élévation),
+modules jetons/cartes et échelle, languette de nom (activation et hauteur
+18–40 px). Trois paires Q9 v2 couvrent les formes restantes ; preuves
+`docs/evidence/q9-v2/{deck-formes,deck-eventail,deck-tuiles}/`.
+
+| état | comparaison | mae | changed | luma | verdict |
+|---|---|---|---|---|---|
+| `deck-formes` | pleine image | **0.008559** | **0.039879** | **0.008092** | **pass** |
+| `deck-formes` | rail | **0.007478** | **0.028503** | **0.007440** | **pass** |
+| `deck-eventail` | pleine image | **0.018254** | **0.038476** | **0.018172** | **pass** |
+| `deck-eventail` | rail | **0.007452** | **0.028551** | **0.007413** | **pass** |
+| `deck-tuiles` | pleine image | **0.004489** | **0.025417** | **0.004254** | **pass** |
+| `deck-tuiles` | rail | **0.007452** | **0.028551** | **0.007413** | **pass** |
+
+Non-régression (même binaire) : `bureau-nu` luma 0.017748, `bar-menu`
+0.017919, `bar-edition` 0.017844, `utilities` 0.018339, `reglages`
+0.017979, `applications` 0.017490, `matiere` 0.018345, `ivoire` 0.008290.
+Écarts résiduels : fixture web à 7 cartes contre 5 natives, libellés et
+icônes des cartes de l’éventail peints à l’horizontale (faces, bords et
+pastilles tournés), fantôme de glisser encore générique.
 
 ## Première paire réelle (2026-12-29)
 

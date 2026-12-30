@@ -91,8 +91,95 @@ pub fn pad_for(prefs: &crate::surface_prefs::SurfacePrefs) -> f32 {
 
 /// The Deck's row height with the pad in force.
 pub fn height() -> f32 {
-    CARD_HEIGHT + 2.0 * pad()
+    current_look().card_h + 2.0 * pad()
 }
+
+/// The Deck's look at rest (Agnosix M6): card form and size, the modules'
+/// form and the fan. Geometry reads this instead of the default constants;
+/// the default look equals the 48 × 67 playing card, 32 px tokens, row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeckLook {
+    pub card_w: f32,
+    pub card_h: f32,
+    pub module_w: f32,
+    pub module_h: f32,
+    pub module_cards: bool,
+    pub fan: bool,
+    pub fan_arc: f32,
+    pub fan_rot: f32,
+    pub fan_lift: f32,
+    pub card_tab: bool,
+    pub tab_h: f32,
+}
+
+impl DeckLook {
+    pub const DEFAULT: Self = Self {
+        card_w: CARD,
+        card_h: CARD_HEIGHT,
+        module_w: TOKEN,
+        module_h: TOKEN,
+        module_cards: false,
+        fan: false,
+        fan_arc: 0.6,
+        fan_rot: 9.0,
+        fan_lift: 12.0,
+        card_tab: true,
+        tab_h: 26.0,
+    };
+}
+
+impl Default for DeckLook {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+/// The look in force for a `SurfacePrefs` set (pure, used by tests and Q9).
+#[cfg(feature = "component-lab")]
+pub fn look_for(prefs: &crate::surface_prefs::SurfacePrefs) -> DeckLook {
+    use crate::surface_prefs::{CardForm, DeckComposition, ModuleForm};
+    let d = &prefs.deck_look;
+    let size = d.card_size_px as f32;
+    let card_h = match d.card_form {
+        CardForm::Tile => size,
+        CardForm::Playing => (size * 1.4).round(),
+        CardForm::Tarot => (size * 1.75).round(),
+    };
+    let token = (size.min(card_h) * d.module_scale_bp as f32 / 100.0)
+        .round()
+        .max(TOKEN);
+    let (module_w, module_h, module_cards) = match d.module_form {
+        ModuleForm::Tokens => (token, token, false),
+        ModuleForm::Cards => (size, card_h, true),
+    };
+    DeckLook {
+        card_w: size,
+        card_h,
+        module_w,
+        module_h,
+        module_cards,
+        fan: d.composition == DeckComposition::Fan,
+        fan_arc: d.fan_arc_bp as f32 / 100.0,
+        fan_rot: d.fan_rotation_deg as f32,
+        fan_lift: d.fan_lift_px as f32,
+        card_tab: d.card_tab,
+        tab_h: d.tab_height_px as f32,
+    }
+}
+
+/// The look in force (the operator's `surfaces.json` when the lab is built,
+/// otherwise the default constants).
+pub fn current_look() -> DeckLook {
+    #[cfg(feature = "component-lab")]
+    {
+        look_for(&crate::surface_prefs::current())
+    }
+    #[cfg(not(feature = "component-lab"))]
+    {
+        DeckLook::DEFAULT
+    }
+}
+
 /// Running indicator: at most this many dots per appcard.
 pub const MAX_DOTS: usize = 3;
 
@@ -110,6 +197,24 @@ pub struct DeckCard {
     pub windows: Vec<ProductApplicationContent>,
     /// One of its windows has focus.
     pub focused: bool,
+    /// Agnosix M6: the card's suit (the app's category), for the corner
+    /// index of the playing and tarot forms.
+    pub suit: &'static str,
+}
+
+/// The suit of an application's corner index, from its categories: the
+/// four suits of the mockup's cards (♦ Internet, ♠ Development/Games,
+/// ♥ Media/Graphics, ♣ System/Office/Utilities/Other).
+pub fn suit_for_categories(categories: &[String]) -> &'static str {
+    use crate::deck::stack_content::AppCategory;
+    match AppCategory::of(categories) {
+        AppCategory::Internet => "♦",
+        AppCategory::Development | AppCategory::Games => "♠",
+        AppCategory::Media | AppCategory::Graphics => "♥",
+        AppCategory::System | AppCategory::Office | AppCategory::Utilities | AppCategory::Other => {
+            "♣"
+        }
+    }
 }
 
 impl DeckCard {
@@ -194,6 +299,7 @@ pub fn deck_cards(
         pinned,
         windows: Vec::new(),
         focused: false,
+        suit: suit_for_categories(&entry.categories),
     };
     let mut cards: Vec<DeckCard> = Vec::new();
     for pin in pins {
@@ -236,6 +342,7 @@ pub fn deck_cards(
                         pinned: false,
                         windows: Vec::new(),
                         focused: false,
+                        suit: "♣",
                     });
                 cards.push(card);
                 cards.len() - 1
@@ -358,10 +465,10 @@ fn slots(cards: &[DeckCard], spacing: &DeckSpacing) -> Vec<(Slot, f32)> {
     out
 }
 
-fn slot_width(slot: Slot) -> f32 {
+fn slot_width_for(slot: Slot, look: &DeckLook) -> f32 {
     match slot {
-        Slot::Card(_) | Slot::Gap => CARD,
-        Slot::Module(_) => TOKEN,
+        Slot::Card(_) | Slot::Gap => look.card_w,
+        Slot::Module(_) => look.module_w,
         Slot::Separator => SEPARATOR,
     }
 }
@@ -374,13 +481,22 @@ pub fn deck_width(cards: &[DeckCard]) -> f32 {
 /// The Deck's width while a drag reshapes it. Every slot but the last takes
 /// a gap after it, scaled by its presence.
 pub fn deck_width_spaced(cards: &[DeckCard], spacing: &DeckSpacing) -> f32 {
+    deck_width_spaced_with_look(cards, spacing, &current_look())
+}
+
+/// The Deck's width for an explicit look.
+pub fn deck_width_spaced_with_look(
+    cards: &[DeckCard],
+    spacing: &DeckSpacing,
+    look: &DeckLook,
+) -> f32 {
     let slots = slots(cards, spacing);
     let last = slots.len().saturating_sub(1);
     2.0 * pad()
         + slots
             .iter()
             .enumerate()
-            .map(|(i, (s, p))| (slot_width(*s) + if i < last { gap() } else { 0.0 }) * p)
+            .map(|(i, (s, p))| (slot_width_for(*s, look) + if i < last { gap() } else { 0.0 }) * p)
             .sum::<f32>()
 }
 
@@ -390,35 +506,64 @@ pub fn deck_layout(cards: &[DeckCard], x: f32, y: f32) -> DeckLayout {
 }
 
 pub fn deck_layout_spaced(cards: &[DeckCard], spacing: &DeckSpacing, x: f32, y: f32) -> DeckLayout {
+    deck_layout_spaced_with_look(cards, spacing, x, y, &current_look())
+}
+
+/// Lays the cards out for an explicit look (pure, for tests and Q9).
+pub fn deck_layout_spaced_with_look(
+    cards: &[DeckCard],
+    spacing: &DeckSpacing,
+    x: f32,
+    y: f32,
+    look: &DeckLook,
+) -> DeckLayout {
+    let pad = pad();
+    let gap = gap();
     let mut layout = DeckLayout {
-        deck: Rect::new(x, y, deck_width_spaced(cards, spacing), height()),
+        deck: Rect::new(
+            x,
+            y,
+            deck_width_spaced_with_look(cards, spacing, look),
+            look.card_h + 2.0 * pad,
+        ),
         cards: Vec::with_capacity(cards.len()),
         separators: Vec::new(),
         modules: Vec::new(),
         control: Rect::new(0.0, 0.0, 0.0, 0.0),
     };
-    let mut at = x + pad();
-    let top = y + pad();
+    let mut at = x + pad;
+    let top = y + pad;
     for (slot, presence) in slots(cards, spacing) {
-        let width = slot_width(slot);
+        let width = slot_width_for(slot, look);
         match slot {
-            Slot::Card(_) => layout.cards.push(Rect::new(at, top, CARD, CARD_HEIGHT)),
+            Slot::Card(_) => layout
+                .cards
+                .push(Rect::new(at, top, look.card_w, look.card_h)),
             Slot::Gap => {}
             Slot::Separator => layout.separators.push(Rect::new(
                 at,
-                top + CARD_HEIGHT * 0.2,
+                top + look.card_h * 0.2,
                 SEPARATOR,
-                CARD_HEIGHT * 0.6,
+                look.card_h * 0.6,
             )),
             Slot::Module(module) => {
-                let card = Rect::new(at, top + CARD_HEIGHT - TOKEN, TOKEN, TOKEN);
+                let card = if look.module_cards {
+                    Rect::new(at, top, look.module_w, look.module_h)
+                } else {
+                    Rect::new(
+                        at,
+                        top + look.card_h - look.module_h,
+                        look.module_w,
+                        look.module_h,
+                    )
+                };
                 if module == modules::DeckModuleId::AppStack {
                     layout.control = card;
                 }
                 layout.modules.push((module, card));
             }
         }
-        at += (width + gap()) * presence;
+        at += (width + gap) * presence;
     }
     layout
 }

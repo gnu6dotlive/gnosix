@@ -1,0 +1,34 @@
+{
+  "schema": "gnosix.parity-report.v1",
+  "reference": {
+    "path": "/tmp/opencode/q9-final-deck-tuiles/web.png",
+    "sha256": "76239ebe7b4eea0a6bc70bf1ce3c99d36555bbf26f54a5686c750babe368b476",
+    "dimensions": [
+      916,
+      1042
+    ]
+  },
+  "candidate": {
+    "path": "/tmp/opencode/q9-final-deck-tuiles/native.png",
+    "sha256": "d42e76360df3433b2e906aa42a27b2d2d39e0d51a2ee91fe63248679449ef591",
+    "dimensions": [
+      916,
+      1042
+    ]
+  },
+  "metrics": {
+    "mae": 0.004489,
+    "changed": 0.025417,
+    "luma": 0.004254,
+    "changed_pixels": 24260,
+    "pixels": 954472,
+    "max_channel_error": 0.8980392156862745
+  },
+  "thresholds": {
+    "mae": 0.035,
+    "changed": 0.2,
+    "luma": 0.02
+  },
+  "verdict": "pass",
+  "reasons": []
+}

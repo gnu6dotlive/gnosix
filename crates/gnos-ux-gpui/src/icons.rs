@@ -19,7 +19,6 @@ use std::rc::Rc;
 
 /// Former Material Symbols names still used as keys, and their Tabler icon.
 const FROM_MATERIAL: &[(&str, &str)] = &[
-    ("apps", "grid-dots"),
     ("archive", "archive"),
     ("bedtime", "moon"),
     ("build", "tool"),

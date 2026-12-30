@@ -14,6 +14,7 @@ fn card(key: &str, pinned: bool) -> DeckCard {
         pinned,
         windows: Vec::new(),
         focused: false,
+        suit: "♣",
     }
 }
 
