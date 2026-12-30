@@ -376,6 +376,18 @@ if [ "${GNOS_INTERACT_STOP:-}" = "deck-keys" ]; then
     grep -E 'GNOS_UX_BAR_KEYS' "$RUN/logs/scene.out" | tail -4 >&2
     exit 1
   fi
+  if ! wait_log 'GNOS_UX_DECK_SPREAD state=settled value=1.000 frames=' 5; then
+    echo DECK_KEYS_SPREAD_SPRING_FAILED >&2
+    grep -E 'GNOS_UX_DECK_SPREAD' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  SPREAD_LINE=$(grep 'GNOS_UX_DECK_SPREAD state=settled value=1.000 frames=' "$RUN/logs/scene.out" | tail -1)
+  SPREAD_FRAMES=$(printf '%s' "$SPREAD_LINE" | sed 's/.*frames=//')
+  echo "DECK_KEYS_SPREAD_FRAMES=$SPREAD_FRAMES"
+  if [ "${SPREAD_FRAMES:-0}" -lt 2 ]; then
+    echo DECK_KEYS_SPREAD_NOT_ANIMATED >&2
+    exit 1
+  fi
   SPREAD_PITCH=""
   for _ in $(seq 1 40); do
     SPREAD_PITCH=$(deck_pitch)
@@ -402,6 +414,11 @@ if [ "${GNOS_INTERACT_STOP:-}" = "deck-keys" ]; then
   YDOTOOL_SOCKET="$YD_SOCK" ydotool key 15:1 15:0 >/dev/null 2>&1
   if ! wait_log 'GNOS_UX_BAR_KEYS state=focus region=bar' 5; then
     echo DECK_KEYS_BACK_FAILED >&2; exit 1
+  fi
+  if ! wait_log 'GNOS_UX_DECK_SPREAD state=settled value=0.000 frames=' 5; then
+    echo DECK_KEYS_CLOSE_SPRING_FAILED >&2
+    grep -E 'GNOS_UX_DECK_SPREAD' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
   fi
   BACK_PITCH=""
   for _ in $(seq 1 40); do

@@ -182,7 +182,14 @@ passants.
   l’anneau focalisé est peint. Vérifié en imbriqué : `DECK_KEYS_OK`,
   écart des jetons 18,6 → 39,5 → 18,6 px, capture
   `docs/evidence/deck-keys/01e-deck-keys.png`.
-- Gates : `gnos-ux-gpui --lib --features component-lab` **1109 passés,
+- **Ressort de `modSpread`** : `DeckLook::module_spread` (0–1) approché par
+  `deck::spread_approach` (70 ms / tempo, réduction immédiate) et écart des
+  jetons interpolé ; reçu `GNOS_UX_DECK_SPREAD state=settled value=1.000
+  frames=55` / `value=0.000 frames=54` en imbriqué. Recapture des **15 états**
+  Q9 v2 après changement : tous **pass** (applications `mae=0.0195`,
+  `changed=0.0553`, `luma=0.0189` ; deck-jetons `0.0193`/`0.0425`/`0.0191` ;
+  deck-formes `luma=0.0082` ; reglages `luma=0.0192` ; bureau-nu `luma=0.0131`).
+- Gates : `gnos-ux-gpui --lib --features component-lab` **1110 passés,
   1 ignoré** ; `fmt`, `i18n`, clippy et `cargo xtask ci` verts.
 
 ## Première paire réelle (2026-12-29)

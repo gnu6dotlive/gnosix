@@ -74,10 +74,14 @@ en offre quatre formes — jetons, cartes, **Bouton + menu** (un seul jeton
 - Q9 v2 : trois paires dédiées `deck-menu`, `deck-contexte` et `deck-jetons`
   (menu explicite, contexte résolu au menu, contexte résolu aux jetons
   serrés + sillon) ; preuves sous `docs/evidence/q9-v2/`.
-- Limites : la dispersion `modSpread` est un booléen sans ressort
-  d’approche (la maquette lisse `modSpread` vers 1) ; le sillon n’élargit
-  pas le bord de la cache. **Mise à jour 2026-12-30** : la dispersion suit
-  désormais la proximité du pointeur (MR !104) et le clavier du shell
-  lorsqu’il est posé sur un module du Deck par Tab (`DeckKeyTarget`,
-  `deck_keys_active`, `GNOS_UX_BAR_KEYS state=focus region=deck`) ; la fiche
-  du menu porte ses icônes.
+- Limites : le sillon n’élargit pas le bord de la cache. **Mise à jour
+  2026-12-30** : la dispersion suit désormais la proximité du pointeur
+  (MR !104) et le clavier du shell lorsqu’il est posé sur un module du Deck
+  par Tab (`DeckKeyTarget`, `deck_keys_active`, `GNOS_UX_BAR_KEYS state=focus
+  region=deck`) ; la fiche du menu porte ses icônes. **Ressort d’approche
+  (2026-12-30)** : `DeckLook::module_spread` est une fraction 0–1 animée par
+  `deck::spread_approach` (constante 70 ms divisée par le tempo du mouvement,
+  réduction immédiate), pilotée par `tick_deck_spread` dans le driver de
+  mouvement (`GNOS_UX_DECK_SPREAD state=settled value=… frames=…`), l’écart
+  des jetons interpolant `−0,42 × jeton` → `0,75 × écart` ; l’écart du jeton
+  de menu reste ponctuel.

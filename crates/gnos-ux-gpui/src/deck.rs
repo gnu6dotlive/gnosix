@@ -54,6 +54,25 @@ pub const HEIGHT: f32 = CARD_HEIGHT + 2.0 * PAD;
 
 /// ADR-001 (Advanced > Matiere): the gap around the cards in force
 /// (`GAP` unless the shell's surfaces made it a preference).
+/// V-006: the mockup's `modSpread` approach time constant, in ms, before
+/// the motion tempo scales it.
+pub const SPREAD_TAU_MS: f32 = 70.0;
+
+/// V-006: the mockup's `approach(cur, target, dt, 70 / tempo, reduced)`:
+/// frame-rate independent exponential approach; reduced motion snaps.
+pub fn spread_approach(current: f32, target: f32, dt: f32, tempo: f32, reduced: bool) -> f32 {
+    if reduced || !dt.is_finite() || dt <= 0.0 {
+        return target;
+    }
+    let tempo = if tempo.is_finite() && tempo > 0.0 {
+        tempo
+    } else {
+        1.0
+    };
+    let tau = (SPREAD_TAU_MS / 1000.0 / tempo).max(1.0e-4);
+    target + (current - target) * (-dt / tau).exp()
+}
+
 pub fn gap() -> f32 {
     #[cfg(feature = "component-lab")]
     {
@@ -119,8 +138,10 @@ pub struct DeckLook {
     /// The wide gaps of the groups (a space, or a groove in the matter).
     pub group_space_gap: f32,
     pub group_groove_gap: f32,
-    /// ADR-018: the tokens are spread while a surface is open.
-    pub module_spread: bool,
+    /// ADR-018 / V-006: how far the stacked tokens are spread (0 at rest,
+    /// 1 spread). Exponential approach toward the target in the mockup's
+    /// `approach(v.modSpread, target, dt, 70 / tempo, reduced)`.
+    pub module_spread: f32,
 }
 
 impl DeckLook {
@@ -141,7 +162,7 @@ impl DeckLook {
         deck_groups: crate::surface_prefs::DeckGroups::Space,
         group_space_gap: GAP + 8.0,
         group_groove_gap: 1.3 * 30.0 + 2.0 * 6.0,
-        module_spread: false,
+        module_spread: 0.0,
     };
 }
 
@@ -188,7 +209,7 @@ pub fn look_for(prefs: &crate::surface_prefs::SurfacePrefs) -> DeckLook {
         deck_groups: d.deck_groups,
         group_space_gap: gap_for(prefs) + 8.0,
         group_groove_gap: 1.3 * fillet + 2.0 * 6.0,
-        module_spread: false,
+        module_spread: 0.0,
     }
 }
 
@@ -572,10 +593,12 @@ fn gap_between(a: Slot, b: Slot, look: &DeckLook) -> f32 {
         && matches!(a, Slot::Module(_))
         && matches!(b, Slot::Module(_))
     {
-        if look.module_spread {
-            return base * 0.75;
-        }
-        return -look.module_w * 0.42;
+        // The mockup's gap: overlapped at rest, 0.75 × gap spread, blended
+        // by the approach spring (V-006).
+        let spread = look.module_spread.clamp(0.0, 1.0);
+        let rest = -look.module_w * 0.42;
+        let open = base * 0.75;
+        return rest + (open - rest) * spread;
     }
     base
 }
