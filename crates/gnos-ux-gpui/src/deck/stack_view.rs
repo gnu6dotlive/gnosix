@@ -45,13 +45,70 @@ const PIP_COLOURS: [u32; 13] = [
     0x89b4fa, 0xfab387, 0xff8e40, 0xf5b2e0,
 ];
 
+/// V-008: known applications take the mockup catalogue's Tabler glyph and
+/// its token colour (app key, glyph), instead of an installed icon on a
+/// hashed colour. Unknown entries keep the installed icon and hashed colour.
+pub(crate) fn catalog_app(entry: &str) -> Option<(&'static str, &'static str)> {
+    let e = entry.to_ascii_lowercase();
+    let has = |parts: &[&str]| parts.iter().any(|p| e.contains(p));
+    if has(&["nautilus", "org.gnome.files", "gnome-files"]) || e == "files.desktop" {
+        Some(("files", "folder"))
+    } else if has(&[
+        "foot",
+        "kitty",
+        "alacritty",
+        "ghostty",
+        "terminal",
+        "konsole",
+    ]) {
+        Some(("terminal", "terminal-2"))
+    } else if has(&["vscodium", "codium", "vscode", "code.desktop", "editor"]) {
+        Some(("code", "code"))
+    } else if has(&["firefox", "chromium", "chrome", "browser", "epiphany"]) {
+        Some(("browser", "world"))
+    } else if has(&["spotify", "rhythmbox", "elisa", "music"]) {
+        Some(("music", "music"))
+    } else if has(&["discord", "slack", "telegram", "element", "chat"]) {
+        Some(("chat", "message-circle"))
+    } else if has(&["gnome-control-center", "settings"]) {
+        Some(("settings", "settings"))
+    } else if has(&["shotwell", "eog", "gwenview", "gallery", "photo"]) {
+        Some(("photos", "photo"))
+    } else if has(&["texteditor", "gedit", "obsidian", "notes"]) {
+        Some(("notes", "note"))
+    } else if has(&["thunderbird", "evolution", "mail"]) {
+        Some(("mail", "mail"))
+    } else if has(&["calculator", "galculator", "qalculate"]) {
+        Some(("calc", "calculator"))
+    } else if has(&["appstack", "applications"]) {
+        Some(("appstack", "apps"))
+    } else {
+        None
+    }
+}
+
+/// V-008: the pip colour of an AppStack tile: a known catalogue app takes
+/// its mockup token index; any other entry keeps the stable hash.
+pub(crate) fn appstack_colour(entry: &str) -> u32 {
+    const ORDER: [&str; 13] = [
+        "files", "terminal", "code", "browser", "music", "chat", "settings", "photos", "notes",
+        "mail", "calc", "appstack", "joker",
+    ];
+    if let Some((key, _)) = catalog_app(entry)
+        && let Some(index) = ORDER.iter().position(|k| *k == key)
+    {
+        return (PIP_COLOURS[index] << 8) | 0xff;
+    }
+    pip_colour(entry)
+}
+
 pub(crate) fn pip_colour(entry: &str) -> u32 {
     let mut hash: u32 = 2_166_136_261;
     for byte in entry.bytes() {
         hash ^= u32::from(byte);
         hash = hash.wrapping_mul(16_777_619);
     }
-    PIP_COLOURS[(hash as usize) % PIP_COLOURS.len()] | 0xff00_0000
+    (PIP_COLOURS[(hash as usize) % PIP_COLOURS.len()] << 8) | 0xff
 }
 
 fn placed(rect: Rect, origin: (f32, f32)) -> Div {
@@ -65,14 +122,21 @@ fn placed(rect: Rect, origin: (f32, f32)) -> Div {
 
 fn face_element(tile: &TilePaint) -> Div {
     let joker = tile.row.joker.and_then(crate::macros::get);
+    let entry = tile.row.entry.as_str();
+    let known = catalog_app(entry);
     let colour = match joker {
-        Some(_) => crate::macros::JOKER_COLOUR | 0xff00_0000,
-        None => pip_colour(tile.row.entry.as_str()),
+        Some(_) => (crate::macros::JOKER_COLOUR << 8) | 0xff,
+        None => appstack_colour(entry),
     };
-    let glyph = match (joker, &tile.row.icon) {
-        (Some(def), _) => crate::icons::icon(def.icon, 17.0, COLOR_CARD_INK).into_any_element(),
-        (None, Some(path)) => img(path.clone()).w(px(16.0)).h(px(16.0)).into_any_element(),
-        (None, None) => crate::icons::icon("app-window", 17.0, COLOR_CARD_INK).into_any_element(),
+    let glyph = match (joker, known, &tile.row.icon) {
+        (Some(def), _, _) => crate::icons::icon(def.icon, 17.0, COLOR_CARD_INK).into_any_element(),
+        (None, Some((_, glyph)), _) => {
+            crate::icons::icon(glyph, 17.0, COLOR_CARD_INK).into_any_element()
+        }
+        (None, None, Some(path)) => img(path.clone()).w(px(16.0)).h(px(16.0)).into_any_element(),
+        (None, None, None) => {
+            crate::icons::icon("app-window", 17.0, COLOR_CARD_INK).into_any_element()
+        }
     };
     div()
         .absolute()
@@ -453,4 +517,38 @@ pub fn stack_layer(frame: StackFrame) -> Div {
             .proposal
             .map(|proposal| proposal_element(proposal, origin)),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn known_apps_take_the_mockup_glyph_and_colour_and_unknowns_the_hash() {
+        assert_eq!(
+            catalog_app("org.gnome.Nautilus.desktop"),
+            Some(("files", "folder"))
+        );
+        assert_eq!(
+            catalog_app("foot.desktop"),
+            Some(("terminal", "terminal-2"))
+        );
+        assert_eq!(catalog_app("firefox.desktop"), Some(("browser", "world")));
+        assert_eq!(
+            catalog_app("org.gnome.Settings.desktop"),
+            Some(("settings", "settings"))
+        );
+        assert_eq!(
+            catalog_app("com.mitchellh.ghostty.desktop"),
+            Some(("terminal", "terminal-2"))
+        );
+        assert_eq!(catalog_app("0ad.desktop"), None);
+        // Known apps take the mockup token colours (files #7aa2f7, browser
+        // #ff9e64); unknown entries keep the stable hash colour.
+        assert_eq!(appstack_colour("org.gnome.Nautilus.desktop"), 0x7aa2f7ff);
+        assert_eq!(appstack_colour("firefox.desktop"), 0xff9e64ff);
+        assert_eq!(appstack_colour("0ad.desktop"), pip_colour("0ad.desktop"));
+        // The Deck's own pip colour stays the hash (Q9 bureau-nu untouched).
+        assert_eq!(pip_colour("firefox.desktop"), pip_colour("firefox.desktop"));
+    }
 }

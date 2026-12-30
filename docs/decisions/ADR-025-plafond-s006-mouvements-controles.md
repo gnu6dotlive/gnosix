@@ -399,3 +399,18 @@ produit.
   `docs/evidence/v009-ivory-shadows/`.
 - Restent V-008 (pastilles icône installée vs glyphes Tabler), V-009 (pas de
   shader GPU, couleurs hors tokens non auditées) et `held.window`.
+
+## Livraison 2026-12-30 — V-008 : glyphes Tabler, couleurs de jeton et alpha
+
+- `deck::stack_view::catalog_app` / `appstack_colour` : les applications
+  connues prennent le glyphe Tabler et la couleur de jeton de la maquette ;
+  les autres gardent l’icône installée et la couleur hachée (`pip_colour`).
+- Correction transversale d’alpha : `PIP_COLOURS[..] | 0xff00_0000`,
+  `JOKER_COLOUR | 0xff00_0000` et `entry.colour | 0xff00_0000` mettaient
+  l’alpha dans l’octet rouge ; remplacés par `(rgb << 8) | 0xff`
+  (`stack_view.rs`, `deck_dock.rs`, `deck_actions.rs`, `deck_flight.rs`).
+- Test `known_apps_take_the_mockup_glyph_and_colour_and_unknowns_the_hash`.
+- Q9 `applications` **pass** (`mae=0.014887`, `changed=0.044770`,
+  `luma=0.013936`, rail `0.007812`/`0.028935`/`0.007777`), `bureau-nu`
+  **pass** (`0.015348`/`0.042043`/`0.015255`) ; preuve
+  `docs/evidence/v008-appstack-glyphes/`.
