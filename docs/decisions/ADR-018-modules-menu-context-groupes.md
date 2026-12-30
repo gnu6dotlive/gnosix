@@ -74,7 +74,10 @@ en offre quatre formes — jetons, cartes, **Bouton + menu** (un seul jeton
 - Q9 v2 : trois paires dédiées `deck-menu`, `deck-contexte` et `deck-jetons`
   (menu explicite, contexte résolu au menu, contexte résolu aux jetons
   serrés + sillon) ; preuves sous `docs/evidence/q9-v2/`.
-- Limites : la dispersion `modSpread` ne suit pas encore la proximité du
-  pointeur ou du clavier (seules les surfaces ouvertes l’arment) ; le sillon
-  n’élargit pas le bord de la cache ; la fiche du menu liste des lignes
-  texte sans icônes.
+- Limites : la dispersion `modSpread` est un booléen sans ressort
+  d’approche (la maquette lisse `modSpread` vers 1) ; le sillon n’élargit
+  pas le bord de la cache. **Mise à jour 2026-12-30** : la dispersion suit
+  désormais la proximité du pointeur (MR !104) et le clavier du shell
+  lorsqu’il est posé sur un module du Deck par Tab (`DeckKeyTarget`,
+  `deck_keys_active`, `GNOS_UX_BAR_KEYS state=focus region=deck`) ; la fiche
+  du menu porte ses icônes.

@@ -1,0 +1,8 @@
+GNOS_UX_DECK deck=[266.9,945.0,390.1,87.0] control=[615.1,990.0,32.0,32.0] separators=1 cards=[{com.mitchellh.ghostty.desktop pinned=true windows=0 focused=false rect=[276.9,955.0,48.0,67.0]};{micro.desktop pinned=true windows=0 focused=false rect=[334.9,955.0,48.0,67.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=false rect=[392.9,955.0,48.0,67.0]};{mpv.desktop pinned=true windows=
+GNOS_UX_BAR_KEYS state=start module=Workspaces
+GNOS_UX_BAR_KEYS state=focus region=deck module=gnosix.dictation
+GNOS_UX_DECK deck=[246.0,945.0,432.0,87.0] control=[636.0,990.0,32.0,32.0] separators=1 cards=[{com.mitchellh.ghostty.desktop pinned=true windows=0 focused=false rect=[256.0,955.0,48.0,67.0]};{micro.desktop pinned=true windows=0 focused=false rect=[314.0,955.0,48.0,67.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=false rect=[372.0,955.0,48.0,67.0]};{mpv.desktop pinned=true windows=
+GNOS_UX_BAR_KEYS state=focus region=deck module=gnosix.settings
+GNOS_UX_BAR_KEYS state=focus region=bar module=Workspaces
+GNOS_UX_DECK deck=[266.9,945.0,390.1,87.0] control=[615.1,990.0,32.0,32.0] separators=1 cards=[{com.mitchellh.ghostty.desktop pinned=true windows=0 focused=false rect=[276.9,955.0,48.0,67.0]};{micro.desktop pinned=true windows=0 focused=false rect=[334.9,955.0,48.0,67.0]};{google-chrome-beta.desktop pinned=true windows=0 focused=false rect=[392.9,955.0,48.0,67.0]};{mpv.desktop pinned=true windows=
+GNOS_UX_BAR_KEYS state=stop reason=escape after_key_ms=1

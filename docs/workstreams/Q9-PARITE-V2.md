@@ -170,6 +170,21 @@ de repli). Paire `applications` recapturée **PASS** : pleine image
 `docs/evidence/q9-v2/applications/`. Les quatorze autres états restent
 passants.
 
+## V-006 : inclinaison de la carte tenue et dispersion clavier (2026-12-30)
+
+- **Carte tenue** : `DeckDrag::point` incline le fantôme (vitesse horizontale,
+  ±16°, lissage 0,7/0,3, nul en mouvement réduit) ; `deck_ghost_layer` peint
+  la carte tournée par canvas (face, pastille, bordure, ombre, coins) ;
+  capture imbriquée rafraîchie `docs/evidence/deck-held/01d-deck-held.png`.
+- **Clavier** : `bar_keys` ajoute la région Deck (`DeckKeyTarget`) — Tab
+  depuis la Bar, flèches sur les modules, Entrée/Espace active, Tab revient,
+  Échap rend le clavier ; `deck_keys_active()` arme `module_spread` et
+  l’anneau focalisé est peint. Vérifié en imbriqué : `DECK_KEYS_OK`,
+  écart des jetons 18,6 → 39,5 → 18,6 px, capture
+  `docs/evidence/deck-keys/01e-deck-keys.png`.
+- Gates : `gnos-ux-gpui --lib --features component-lab` **1109 passés,
+  1 ignoré** ; `fmt`, `i18n`, clippy et `cargo xtask ci` verts.
+
 ## Première paire réelle (2026-12-29)
 
 `python3 tools/q9_v2_capture.py` capture le bureau vide en 916×1042 :

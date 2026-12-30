@@ -42,6 +42,10 @@ const UNPIN_GAP: f32 = 16.0;
 const UNPIN_REACH: f32 = 16.0;
 /// Presence springs settle to this, in pixels of a card.
 const SETTLE_PX: f32 = 0.25;
+/// V-006: the carried card's lean (`prefs.tilt` in the mockup, its default).
+pub const TILT: f32 = 0.6;
+/// Maximum lean of a carried card, in degrees.
+pub const TILT_MAX: f32 = 16.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DragSource {
@@ -105,6 +109,11 @@ pub struct DeckDrag {
     /// How much of its slot a card being carried still holds.
     source_width: Follow,
     last_tick: Option<Instant>,
+    /// V-006: the carried card's lean in degrees, from its horizontal
+    /// speed (`moveClone`: 0.7 carry + 0.3 target, ±16°, straight under
+    /// reduced motion).
+    tilt: f32,
+    tilt_time: Option<Instant>,
 }
 
 impl DeckDrag {
@@ -134,6 +143,8 @@ impl DeckDrag {
             gaps: Vec::new(),
             source_width: Follow::at(current_look().card_w),
             last_tick: None,
+            tilt: 0.0,
+            tilt_time: None,
         }
     }
 
@@ -145,6 +156,33 @@ impl DeckDrag {
             self.size,
             self.height,
         )
+    }
+
+    /// The carried card's lean this frame, in degrees.
+    pub fn tilt(&self) -> f32 {
+        self.tilt
+    }
+
+    /// Move the pointer to `pointer` at `now` and update the lean. Returns
+    /// the new angle in degrees.
+    pub fn point(&mut self, pointer: (f32, f32), now: Instant, reduced: bool) -> f32 {
+        let previous = self.pointer;
+        let dt_ms = self
+            .tilt_time
+            .map_or(16.0, |last| {
+                now.saturating_duration_since(last).as_secs_f64() * 1000.0
+            })
+            .clamp(1.0, 100.0) as f32;
+        self.tilt_time = Some(now);
+        self.pointer = pointer;
+        let vx = (pointer.0 - previous.0) * 16.0 / dt_ms;
+        let want = if reduced {
+            0.0
+        } else {
+            (vx * TILT * 0.6).clamp(-TILT_MAX, TILT_MAX)
+        };
+        self.tilt = self.tilt * 0.7 + want * 0.3;
+        self.tilt
     }
 
     pub fn target(&self) -> DropTarget {

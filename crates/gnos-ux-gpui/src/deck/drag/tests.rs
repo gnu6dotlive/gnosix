@@ -295,3 +295,18 @@ fn the_ghost_keeps_the_cards_width_and_height() {
     assert_eq!((g.width, g.height), (48.0, 67.0));
     assert_eq!(drag.suit, "♣");
 }
+#[test]
+fn the_carried_card_leans_into_its_horizontal_speed() {
+    let mut carried = drag(DragSource::Card { pinned: true }, "a");
+    let t0 = Instant::now();
+    let angle = carried.point((40.0, 0.0), t0 + Duration::from_millis(16), false);
+    assert!(angle > 0.0 && angle <= crate::deck::drag::TILT_MAX);
+    let fast = carried.point((80.0, 0.0), t0 + Duration::from_millis(32), false);
+    assert!(fast > angle);
+    let back = carried.point((40.0, 0.0), t0 + Duration::from_millis(48), false);
+    assert!(back < fast);
+    // Reduced motion stays straight.
+    let mut still = drag(DragSource::Tile, "tile");
+    let angle = still.point((80.0, 0.0), t0 + Duration::from_millis(16), true);
+    assert_eq!(angle, 0.0);
+}

@@ -2793,8 +2793,12 @@ impl Render for SceneHost {
                         })
                     })
                 });
-                self.deck_look.module_spread =
-                    self.settings.is_open() || self.stack.is_visible() || near_modules;
+                // V-006: the keyboard standing on a Deck module token spreads
+                // them too (the mockup's `deckmodule` focus).
+                self.deck_look.module_spread = self.settings.is_open()
+                    || self.stack.is_visible()
+                    || near_modules
+                    || self.deck_keys_active();
                 let width = crate::deck::deck_width_spaced_with_look(
                     &self.deck_cards,
                     &spacing,
