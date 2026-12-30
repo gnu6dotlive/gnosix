@@ -1303,6 +1303,11 @@ pub struct SurfacePrefs {
     /// ADR-025: operator overrides of the declared motion contracts, keyed
     /// `from->to`; absent = declared defaults.
     pub motion: BTreeMap<String, MotionOverride>,
+    /// ADR-025: the shortcut registry edited on Contrôles; absent = the
+    /// declared default table (81 actions, 79 binds). The signed block of
+    /// `hyprland.conf` is not written from here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shortcuts: Option<crate::shortcuts::ShortcutRegistry>,
     /// Wave 3: the Bar's layout is locked (no drag, no Shift+arrows move).
     pub bar_layout_locked: bool,
     /// SET-03's former `advanced` map: accepted on read so an older
@@ -1352,6 +1357,7 @@ impl SurfacePrefs {
         deck_look: DeckLookPrefs::DEFAULT,
         motion_retile_ms: crate::motion_contracts::RETILE_DEFAULT_MS,
         motion: BTreeMap::new(),
+        shortcuts: None,
         bar_layout_locked: false,
         former_advanced: BTreeMap::new(),
     };
@@ -1384,8 +1390,256 @@ impl SurfacePrefs {
                 .motion_retile_ms
                 .is_multiple_of(crate::motion_contracts::RETILE_STEP_MS)
             && crate::motion_contracts::overrides_valid(&self.motion)
+            && self
+                .shortcuts
+                .as_ref()
+                .is_none_or(|r| crate::shortcuts::registry_errors(r).is_empty())
             && self.dictation_bubble <= 2
             && (8..=48).contains(&self.dictation_companion_gap_px)
+    }
+
+    /// ADR-025: the shortcut table in force: the stored registry when valid,
+    /// the declared defaults otherwise.
+    pub fn shortcut_registry(&self) -> crate::shortcuts::ShortcutRegistry {
+        self.shortcuts
+            .clone()
+            .unwrap_or_else(crate::shortcuts::default_registry)
+    }
+
+    /// Mutate the stored shortcut table; the result is kept only while it
+    /// still checks clean (`registry_errors`), so a refused edit changes
+    /// nothing and returns false.
+    fn edit_shortcuts(
+        &mut self,
+        f: impl FnOnce(&mut crate::shortcuts::ShortcutRegistry) -> bool,
+    ) -> bool {
+        let mut reg = self.shortcut_registry();
+        if !f(&mut reg) {
+            return false;
+        }
+        if !crate::shortcuts::registry_errors(&reg).is_empty() {
+            return false;
+        }
+        self.shortcuts = Some(reg);
+        true
+    }
+
+    /// Contrôles: back to the declared table.
+    pub fn reset_shortcuts(&mut self) {
+        self.shortcuts = None;
+    }
+
+    /// Contrôles: retire the shortcut at `index` (the action stays in the
+    /// table, unbound, as a free action).
+    pub fn unbind_shortcut(&mut self, index: usize) -> bool {
+        self.edit_shortcuts(|reg| {
+            if index >= reg.binds.len() {
+                return false;
+            }
+            reg.binds.remove(index);
+            true
+        })
+    }
+
+    /// Contrôles: record a new chord for the bind at `index`; refused when
+    /// the chord is already taken or the action unknown.
+    pub fn rebind_shortcut(
+        &mut self,
+        index: usize,
+        mods: &[crate::shortcuts::Mod],
+        key: &str,
+    ) -> bool {
+        if key.is_empty() {
+            return false;
+        }
+        self.edit_shortcuts(|reg| {
+            if index >= reg.binds.len() {
+                return false;
+            }
+            let array = reg
+                .binds
+                .iter()
+                .enumerate()
+                .filter(|(i, b)| {
+                    *i != index
+                        && crate::shortcuts::chord_key(&b.mods, &b.key)
+                            == crate::shortcuts::chord_key(mods, key)
+                })
+                .map(|(i, _)| i)
+                .next();
+            if array.is_some() {
+                return false;
+            }
+            reg.binds[index].mods = mods.to_vec();
+            reg.binds[index].key = key.to_owned();
+            true
+        })
+    }
+
+    /// Contrôles: bind a free action to `mods + key`; refused for an unknown
+    /// action, a macro step, or a chord already taken.
+    pub fn add_shortcut(
+        &mut self,
+        action: &str,
+        mods: &[crate::shortcuts::Mod],
+        key: &str,
+    ) -> bool {
+        if key.is_empty() {
+            return false;
+        }
+        self.edit_shortcuts(|reg| {
+            if !reg.actions.contains_key(action)
+                || crate::shortcuts::bind_for(reg, mods, key).is_some()
+            {
+                return false;
+            }
+            reg.binds.push(crate::shortcuts::bind(mods, key, action));
+            true
+        })
+    }
+
+    /// Contrôles: rename a macro or a command.
+    pub fn set_shortcut_name(&mut self, action: &str, name: &str) -> bool {
+        let name = name.trim();
+        if name.is_empty() {
+            return false;
+        }
+        self.edit_shortcuts(|reg| {
+            let Some(a) = reg.actions.get_mut(action) else {
+                return false;
+            };
+            if !matches!(
+                a.kind,
+                crate::shortcuts::ActionKind::Macro | crate::shortcuts::ActionKind::Command
+            ) {
+                return false;
+            }
+            a.name = name.to_owned();
+            true
+        })
+    }
+
+    /// Contrôles: set a command's shell line (one line; newlines become
+    /// spaces so the block stays one line per bind).
+    pub fn set_command_line(&mut self, action: &str, cmd: &str) -> bool {
+        let cmd = crate::shortcuts::one_line(cmd);
+        self.edit_shortcuts(|reg| {
+            let Some(a) = reg.actions.get_mut(action) else {
+                return false;
+            };
+            if a.kind != crate::shortcuts::ActionKind::Command {
+                return false;
+            }
+            a.cmd = cmd.clone();
+            true
+        })
+    }
+
+    /// Contrôles: append a step to a macro; refused for an unknown step, a
+    /// macro inside a macro, or a non-macro action.
+    pub fn add_macro_step(&mut self, macro_id: &str, step: &str) -> bool {
+        self.edit_shortcuts(|reg| {
+            let Some(kind) = reg.actions.get(step).map(|a| a.kind) else {
+                return false;
+            };
+            if kind == crate::shortcuts::ActionKind::Macro {
+                return false;
+            }
+            let Some(a) = reg.actions.get_mut(macro_id) else {
+                return false;
+            };
+            if a.kind != crate::shortcuts::ActionKind::Macro {
+                return false;
+            }
+            a.steps.push(step.to_owned());
+            true
+        })
+    }
+
+    /// Contrôles: remove one step of a macro by index.
+    pub fn remove_macro_step(&mut self, macro_id: &str, step_index: usize) -> bool {
+        self.edit_shortcuts(|reg| {
+            let Some(a) = reg.actions.get_mut(macro_id) else {
+                return false;
+            };
+            if a.kind != crate::shortcuts::ActionKind::Macro || step_index >= a.steps.len() {
+                return false;
+            }
+            a.steps.remove(step_index);
+            true
+        })
+    }
+
+    /// Contrôles: a new macro (`macro.custom`, `macro.custom.2`, …) with a
+    /// default name and no step yet; returns its id.
+    pub fn new_macro(&mut self) -> Option<String> {
+        let mut created = None;
+        let ok = self.edit_shortcuts(|reg| {
+            let mut n = 1u32;
+            let id = loop {
+                let candidate = if n == 1 {
+                    "macro.custom".to_owned()
+                } else {
+                    format!("macro.custom.{n}")
+                };
+                if !reg.actions.contains_key(&candidate) {
+                    break candidate;
+                }
+                n += 1;
+            };
+            reg.actions.insert(
+                id.clone(),
+                crate::shortcuts::Action::macro_("macros", "Nouvelle macro", "target", &[]),
+            );
+            created = Some(id);
+            true
+        });
+        if ok { created } else { None }
+    }
+
+    /// Contrôles: a new command (`cmd.custom`, `cmd.custom.2`, …) with an
+    /// empty line; returns its id.
+    pub fn new_command(&mut self) -> Option<String> {
+        let mut created = None;
+        let ok = self.edit_shortcuts(|reg| {
+            let mut n = 1u32;
+            let id = loop {
+                let candidate = if n == 1 {
+                    "cmd.custom".to_owned()
+                } else {
+                    format!("cmd.custom.{n}")
+                };
+                if !reg.actions.contains_key(&candidate) {
+                    break candidate;
+                }
+                n += 1;
+            };
+            reg.actions.insert(
+                id.clone(),
+                crate::shortcuts::Action::command("commands", "Nouvelle commande", ""),
+            );
+            created = Some(id);
+            true
+        });
+        if ok { created } else { None }
+    }
+
+    /// Contrôles: delete a macro or a command and every bind that called it.
+    pub fn delete_custom_action(&mut self, action: &str) -> bool {
+        self.edit_shortcuts(|reg| {
+            let Some(a) = reg.actions.get(action) else {
+                return false;
+            };
+            if !matches!(
+                a.kind,
+                crate::shortcuts::ActionKind::Macro | crate::shortcuts::ActionKind::Command
+            ) {
+                return false;
+            }
+            reg.actions.remove(action);
+            reg.binds.retain(|b| b.action != action);
+            true
+        })
     }
 
     pub fn osd_dwell(&self) -> Duration {
@@ -2285,5 +2539,110 @@ mod tests {
             p.step_motion_duration(0, -1);
         }
         assert_eq!(p.resolved_flights()[0].dur_ms, 60.0);
+    }
+
+    #[test]
+    fn the_shortcut_registry_persists_edits_and_round_trips_through_surfaces_json() {
+        let mut p = SurfacePrefs::default();
+        assert!(p.shortcuts.is_none());
+        assert_eq!(p.shortcut_registry().binds.len(), 79);
+        assert!(p.is_valid());
+        // Rename a macro, change a command line, unbind one shortcut.
+        assert!(p.set_shortcut_name("macro.morning", "Rituel"));
+        assert!(p.set_command_line("cmd.colorpick", "hyprpicker -a\n true "));
+        assert!(p.unbind_shortcut(0));
+        let id = p.new_command().expect("a new command");
+        assert_eq!(id, "cmd.custom");
+        assert!(p.set_command_line(&id, "notify-send ok"));
+        let macro_id = p.new_macro().expect("a new macro");
+        assert_eq!(macro_id, "macro.custom");
+        assert!(p.add_macro_step(&macro_id, "settings.open"));
+        assert!(!p.add_macro_step(&macro_id, "macro.morning"));
+        assert!(!p.add_macro_step(&macro_id, "ghost.action"));
+        assert!(p.is_valid());
+        let reg = p.shortcut_registry();
+        assert_eq!(reg.actions["macro.morning"].name, "Rituel");
+        assert_eq!(reg.actions["cmd.colorpick"].cmd, "hyprpicker -a  true");
+        assert_eq!(reg.binds.len(), 78);
+        assert_eq!(reg.actions["cmd.custom"].cmd, "notify-send ok");
+        assert_eq!(
+            reg.actions["macro.custom"].steps,
+            vec!["settings.open".to_owned()]
+        );
+        // Serialise → parse (the restart path) → same registry.
+        let text = serde_json::to_string(&p).unwrap();
+        let back = parse_surfaces(&text);
+        assert_eq!(back.shortcut_registry(), reg);
+        assert!(back.is_valid());
+        // A reset drops the stored table and returns to the declared defaults.
+        let mut r = back;
+        r.reset_shortcuts();
+        assert_eq!(r.shortcut_registry().binds.len(), 79);
+        assert!(r.shortcuts.is_none());
+    }
+
+    #[test]
+    fn a_shortcut_edit_is_refused_whole_when_it_would_break_the_registry() {
+        let mut p = SurfacePrefs::default();
+        // A chord already taken is refused: Super+Space is appstack.toggle.
+        assert!(!p.add_shortcut("settings.open", &[crate::shortcuts::Mod::Super], "Space"));
+        assert!(!p.rebind_shortcut(1, &[crate::shortcuts::Mod::Super], "Space"));
+        assert!(
+            p.shortcuts.is_none(),
+            "a refused edit leaves no partial state"
+        );
+        // A free chord is accepted.
+        assert!(p.rebind_shortcut(
+            1,
+            &[crate::shortcuts::Mod::Super, crate::shortcuts::Mod::Alt],
+            "comma"
+        ));
+        assert_eq!(
+            crate::shortcuts::bind_for(
+                &p.shortcut_registry(),
+                &[crate::shortcuts::Mod::Super, crate::shortcuts::Mod::Alt],
+                "comma"
+            )
+            .unwrap()
+            .action,
+            "settings.open"
+        );
+        // A stored registry with a duplicate chord is invalid: the field falls
+        // back to the default without losing the other preferences.
+        let mut bad = p.shortcut_registry();
+        let mut dup = bad.binds[1].clone();
+        dup.mods = vec![crate::shortcuts::Mod::Super];
+        dup.key = "Space".to_owned();
+        bad.binds.push(dup);
+        assert!(!crate::shortcuts::registry_errors(&bad).is_empty());
+        let json = serde_json::json!({
+            "osd_dwell_ms": 2500,
+            "shortcuts": bad,
+        });
+        let parsed = parse_surfaces(&json.to_string());
+        assert!(parsed.shortcuts.is_none(), "invalid shortcuts dropped");
+        assert_eq!(parsed.osd_dwell_ms, 2500, "other fields kept");
+        assert!(
+            parsed.is_valid(),
+            "the dropped field leaves a valid profile"
+        );
+        // Deleting a custom command removes its binds too.
+        let mut q = SurfacePrefs::default();
+        let id = q.new_command().unwrap();
+        assert!(q.add_shortcut(
+            &id,
+            &[crate::shortcuts::Mod::Super, crate::shortcuts::Mod::Alt],
+            "F8"
+        ));
+        assert!(q.delete_custom_action(&id));
+        assert!(!q.shortcut_registry().actions.contains_key(&id));
+        assert!(
+            crate::shortcuts::bind_for(
+                &q.shortcut_registry(),
+                &[crate::shortcuts::Mod::Super, crate::shortcuts::Mod::Alt],
+                "F8"
+            )
+            .is_none()
+        );
     }
 }
