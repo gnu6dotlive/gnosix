@@ -400,6 +400,12 @@ struct SceneHost {
     #[cfg(feature = "component-lab")]
     stash_reported: Option<String>,
     #[cfg(feature = "component-lab")]
+    stash_drawer: crate::product_stash::StashDrawer,
+    #[cfg(feature = "component-lab")]
+    stash_drawer_open: bool,
+    #[cfg(feature = "component-lab")]
+    stash_drawer_reported: Option<String>,
+    #[cfg(feature = "component-lab")]
     deck_press: Option<deck_actions::DeckPress>,
     /// DECK-MOD-01: the module whose card is pressed (it acts on a release
     /// over the same card).
@@ -1754,6 +1760,12 @@ connectivity={} checked={} overlay={} scene_output={}",
             deck_sheet_reported: None,
             #[cfg(feature = "component-lab")]
             stash_reported: None,
+            #[cfg(feature = "component-lab")]
+            stash_drawer: crate::product_stash::StashDrawer::default(),
+            #[cfg(feature = "component-lab")]
+            stash_drawer_open: false,
+            #[cfg(feature = "component-lab")]
+            stash_drawer_reported: None,
             #[cfg(feature = "component-lab")]
             deck_press: None,
             #[cfg(feature = "component-lab")]
@@ -3673,6 +3685,15 @@ impl Render for SceneHost {
                     origin: point(px(h.x), px(h.y)),
                     size: gpui::Size::new(px(h.width), px(h.height)),
                 });
+                if self.stash_drawer_open && self.deck_turn.is_none() {
+                    let count = self.product_runtime.stashed_applications().len();
+                    let drawer =
+                        crate::product_stash::drawer_rect(shape.base, shape.grows_up, count);
+                    input_regions.push(Bounds {
+                        origin: point(px(drawer.x), px(drawer.y)),
+                        size: gpui::Size::new(px(drawer.width), px(drawer.height)),
+                    });
+                }
             }
             window.set_input_region(Some(&input_regions));
 

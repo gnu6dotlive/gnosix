@@ -586,25 +586,64 @@ impl SceneHost {
         }
     }
 
+    /// ADR-012: the drawer's ordered entries, synced with the observed stash.
+    pub(super) fn sync_stash_entries(&mut self) -> Vec<crate::product_stash::StashEntry> {
+        self.stash_drawer
+            .sync(self.product_runtime.stashed_applications())
+    }
+
     /// Primary press. Returns whether the Deck took it.
     pub(super) fn deck_pointer_down(&mut self, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
         if self.bar_panel_open() {
             return false;
         }
-        // ADR-011/V-006: the stash handle sits just right of the Deck row; a
-        // press draws the last stashed window back.
-        if !self.settings.is_open()
-            && !self.stack.is_visible()
-            && self
+        // ADR-011/ADR-012/V-006: the stash handle toggles its drawer; a row
+        // of the drawer draws that window back; an outside press closes it.
+        if !self.settings.is_open() && !self.stack.is_visible() {
+            if self
                 .deck_shape
                 .as_ref()
                 .is_some_and(|shape| crate::product_stash::handle_rect(shape.base).contains(x, y))
-        {
-            let outcome = crate::product_stash::restore_latest();
-            println!("GNOS_UX_STASH state=restore outcome={outcome:?}");
-            self.refresh_product_runtime();
-            cx.notify();
-            return true;
+            {
+                self.stash_drawer_open = !self.stash_drawer_open;
+                println!(
+                    "GNOS_UX_STASH state=drawer open={} count={}",
+                    self.stash_drawer_open,
+                    self.product_runtime.stashed_applications().len()
+                );
+                self.refresh_product_runtime();
+                cx.notify();
+                return true;
+            }
+            if self.stash_drawer_open
+                && let Some(shape) = self.deck_shape.as_ref().cloned()
+            {
+                let entries = self.sync_stash_entries();
+                let drawer =
+                    crate::product_stash::drawer_rect(shape.base, shape.grows_up, entries.len());
+                if drawer.contains(x, y) {
+                    for (index, entry) in entries.iter().enumerate() {
+                        if crate::product_stash::drawer_row_rect(drawer, index).contains(x, y) {
+                            let outcome =
+                                crate::product_stash::restore_window(&entry.class, &entry.title);
+                            println!(
+                                "GNOS_UX_STASH state=restore entry={index} class={} title={:?} outcome={outcome:?}",
+                                entry.class, entry.title
+                            );
+                            self.stash_drawer_open = false;
+                            self.refresh_product_runtime();
+                            cx.notify();
+                            return true;
+                        }
+                    }
+                    return true;
+                }
+                self.stash_drawer_open = false;
+                println!("GNOS_UX_STASH state=drawer open=false reason=outside");
+                self.refresh_product_runtime();
+                cx.notify();
+                return true;
+            }
         }
         // SETTINGS-DECK-01 (P02): while the Deck's panel is out, its
         // buttons still choose (the gear, the magnifier when it is a card,
