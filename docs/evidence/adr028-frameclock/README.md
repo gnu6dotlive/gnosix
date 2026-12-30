@@ -38,10 +38,11 @@
 
 ## Tests
 
-- `gnos-ux-surface --lib frame_clock` : **9 passés** — Auto 75/165 Hz, plafond
+- `gnos-ux-surface --lib frame_clock` : **10 passés** — Auto 75/165 Hz, plafond
   borné par le moniteur, parsing/config par sortie, repos sans échéance,
   coalescence dirty, callbacks trop tôt + TimerClock, arrêt/parcage, détection
-  de feedback manquant, reconfiguration à chaud.
+  de feedback manquant, reconfiguration à chaud, ancrage sur timestamp de
+  présentation explicite.
 - `gnos-ux-gpui --lib` (features `component-lab,r12-production-client,
   r13-production-client,indicator-production-client`) : **1163 passés,
   1 ignoré**.
@@ -62,10 +63,19 @@
 
 ## Limites
 
-- `wp_presentation_feedback` n’est pas encore lié explicitement : le rythme
-  vient du frame callback `wl_surface.frame` du backend Wayland de GPUI (et du
-  watchdog `TimerClock` en repli). Le timestamp de présentation matériel
-  réel (`PRESENTED` + `seq`) reste à ajouter pour mesurer la latence de
-  présentation.
+- `wp_presentation_feedback` explicite : le backend Wayland de gpui-pre lie
+  `wp_presentation` (v1..2), demande un feedback avant chaque commit de
+  `draw()`, reçoit `wp_presentation_feedback.presented` (secondes 64 bits
+  éclatées hi/lo + nanosecondes, `refresh`, `seq`) et le convertit en
+  `gpui::PresentationFeedback` (âge de présentation conservé par rapport à
+  `CLOCK_MONOTONIC`). `PlatformWindow::take_presentation_feedback` /
+  `Window::take_presentation_feedback` l’exposent à la scène ; le callback
+  `on_next_frame` le consomme et `FrameClock::on_frame` est ancré sur le
+  timestamp de présentation (repli sur l’heure d’arrivée si absent ou trop
+  ancien). Reçu `GNOS_UX_PRESENTATION_FEEDBACK source=wp_presentation|frame_callback_fallback`.
+  Preuve imbriquée : `source=wp_presentation seq=0 age_us=20079` (le
+  compositeur imbriqué laisse `refresh=0`, donc `refresh_mhz=unknown`).
+- Les réglages de cadence restent un paramètre de configuration
+  (`cadence.conf`) ; aucun contrôle SUR-012 n’a été ajouté (ADR-028 §1).
 - Les réglages de cadence sont un paramètre de configuration
   (`cadence.conf`) ; aucun contrôle SUR-012 n’a été ajouté (ADR-028 §1).

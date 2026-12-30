@@ -724,6 +724,9 @@ struct SceneHost {
         gnos_ux_surface::frame_clock::CadencePolicy,
         u32,
     )>,
+    /// ADR-028: motion generation whose presentation-feedback source was
+    /// already logged (wp_presentation or frame-callback fallback).
+    frame_clock_feedback_reported: Option<u64>,
     /// One watchdog per motion episode.
     motion_generation: u64,
     /// `--scene-cycle`: the scene advances on the same FrameClock.
@@ -2060,6 +2063,7 @@ connectivity={} checked={} overlay={} scene_output={}",
             frame_clock_deferred: false,
             frame_clock_timer_mode: false,
             frame_clock_reported: None,
+            frame_clock_feedback_reported: None,
             motion_generation: 0,
             cycle_enabled,
             #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]

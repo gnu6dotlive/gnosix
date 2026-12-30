@@ -884,6 +884,17 @@ pub enum TextInputStateChange {
 }
 
 #[expect(missing_docs)]
+/// Explicit compositor presentation feedback (`wp_presentation_feedback`,
+/// ADR-028): when the last committed frame was presented, its refresh and
+/// sequence, ready for the output's `FrameClock`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PresentationFeedback {
+    pub presented_at: Instant,
+    /// Presentation refresh in millihertz (`0` from the compositor = unknown).
+    pub refresh_mhz: Option<u32>,
+    pub seq: u64,
+}
+
 pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn bounds(&self) -> Bounds<Pixels>;
     fn is_maximized(&self) -> bool;
@@ -967,6 +978,10 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn on_appearance_changed(&self, callback: Box<dyn FnMut()>);
     fn on_button_layout_changed(&self, _callback: Box<dyn FnMut()>) {}
     fn draw(&self, scene: &Scene);
+    /// Takes the last explicit `wp_presentation_feedback` event, if any.
+    fn take_presentation_feedback(&self) -> Option<PresentationFeedback> {
+        None
+    }
     fn schedule_frame(&self) {}
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas>;
     fn is_subpixel_rendering_supported(&self) -> bool;

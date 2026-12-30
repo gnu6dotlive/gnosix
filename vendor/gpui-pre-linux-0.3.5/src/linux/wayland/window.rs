@@ -4,6 +4,7 @@ use std::{
     ptr::NonNull,
     rc::Rc,
     sync::Arc,
+    time::{Duration, Instant},
 };
 
 use calloop::ping::Ping;
@@ -17,6 +18,7 @@ use wayland_client::{
     Proxy,
     protocol::{wl_callback, wl_output, wl_seat, wl_surface},
 };
+use wayland_protocols::wp::presentation_time::client::wp_presentation_feedback;
 use wayland_protocols::wp::viewporter::client::wp_viewport;
 use wayland_protocols::xdg::decoration::zv1::client::zxdg_toplevel_decoration_v1;
 use wayland_protocols::xdg::shell::client::xdg_popup;
@@ -133,6 +135,8 @@ pub struct WaylandWindowState {
     hovered: bool,
     redraw_requested: bool,
     presentation: PresentationState,
+    /// ADR-028: last explicit wp_presentation_feedback presented event.
+    last_presentation_feedback: Option<gpui::PresentationFeedback>,
     pending_frame_callback: Option<wl_callback::WlCallback>,
     in_progress_configure: Option<InProgressConfigure>,
     resize_throttle: bool,
@@ -671,6 +675,7 @@ impl WaylandWindowState {
             hovered: false,
             redraw_requested: false,
             presentation: PresentationState::Unpresented,
+            last_presentation_feedback: None,
             pending_frame_callback: None,
             in_progress_window_controls: None,
             window_controls: WindowControls::default(),
@@ -719,6 +724,44 @@ impl WaylandWindowState {
     }
 }
 
+/// ADR-028: `wp_presentation_feedback.presented` carries 64-bit seconds split
+/// in two 32-bit halves and nanoseconds; combine them in nanoseconds.
+fn presentation_timestamp_ns(tv_sec_hi: u32, tv_sec_lo: u32, tv_nsec: u32) -> u64 {
+    let seconds = ((tv_sec_hi as u64) << 32) | tv_sec_lo as u64;
+    seconds
+        .saturating_mul(1_000_000_000)
+        .saturating_add(tv_nsec as u64)
+}
+
+fn monotonic_now_ns() -> Option<u64> {
+    #[cfg(unix)]
+    {
+        let mut ts = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // SAFETY: clock_gettime writes into the provided timespec.
+        if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) } == 0 {
+            return Some(
+                (ts.tv_sec as u64)
+                    .saturating_mul(1_000_000_000)
+                    .saturating_add(ts.tv_nsec as u64),
+            );
+        }
+    }
+    None
+}
+
+/// Convert a compositor monotonic timestamp into an `Instant` close to the
+/// arrival time, keeping the presentation age (latency) intact.
+fn presented_instant(now: Instant, now_mono_ns: u64, presented_ns: u64) -> Instant {
+    let latency_ns = now_mono_ns
+        .saturating_sub(presented_ns)
+        .min(1_000_000_000);
+    now.checked_sub(Duration::from_nanos(latency_ns))
+        .unwrap_or(now)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PresentationState {
     Unpresented,
@@ -740,6 +783,31 @@ impl PresentationState {
             Self::Unpresented | Self::RetryBeforeFirstPresent => Self::RetryBeforeFirstPresent,
             Self::Presented | Self::RetryAfterPresent => Self::RetryAfterPresent,
         }
+    }
+}
+
+#[cfg(test)]
+mod presentation_feedback_tests {
+    use super::{presentation_timestamp_ns, presented_instant};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn wp_presentation_timestamp_combines_seconds_hi_lo_and_nanoseconds() {
+        assert_eq!(presentation_timestamp_ns(0, 12, 345), 12_000_000_345);
+        assert_eq!(
+            presentation_timestamp_ns(1, 0, 500),
+            4_294_967_296_500_000_500
+        );
+    }
+
+    #[test]
+    fn presentation_age_is_kept_when_mapping_to_instant() {
+        let now = Instant::now();
+        let presented = presented_instant(now, 10_000_000_000, 9_993_000_000);
+        let age = now.saturating_duration_since(presented);
+        assert!(age >= Duration::from_millis(6) && age <= Duration::from_millis(8));
+        // A future/malformed timestamp clamps to arrival time.
+        assert_eq!(presented_instant(now, 5, 10), now);
     }
 }
 
@@ -1040,6 +1108,33 @@ impl WaylandWindowStatePtr {
         }
 
         self.frame_loop.set(FrameLoop::Parked);
+    }
+
+    /// ADR-028: explicit `wp_presentation_feedback` event for this window's
+    /// last committed frame. Presented is stored for the output's FrameClock;
+    /// discarded frames are ignored.
+    pub fn presentation_feedback_event(&self, event: wp_presentation_feedback::Event) {
+        if let wp_presentation_feedback::Event::Presented {
+            tv_sec_hi,
+            tv_sec_lo,
+            tv_nsec,
+            refresh,
+            seq_hi,
+            seq_lo,
+            ..
+        } = event
+        {
+            let presented_ns = presentation_timestamp_ns(tv_sec_hi, tv_sec_lo, tv_nsec);
+            let now = Instant::now();
+            let presented_at = monotonic_now_ns()
+                .map(|mono| presented_instant(now, mono, presented_ns))
+                .unwrap_or(now);
+            self.state.borrow_mut().last_presentation_feedback = Some(gpui::PresentationFeedback {
+                presented_at,
+                refresh_mhz: (refresh > 0).then_some(refresh),
+                seq: ((seq_hi as u64) << 32) | seq_lo as u64,
+            });
+        }
     }
 
     pub fn frame_callback_fired(&self) {
@@ -1897,6 +1992,10 @@ impl PlatformWindow for WaylandWindow {
         self.borrow().appearance
     }
 
+    fn take_presentation_feedback(&self) -> Option<gpui::PresentationFeedback> {
+        self.borrow_mut().last_presentation_feedback.take()
+    }
+
     fn display(&self) -> Option<Rc<dyn PlatformDisplay>> {
         let state = self.borrow();
         state.display.as_ref().map(|(id, display)| {
@@ -2132,6 +2231,11 @@ impl PlatformWindow for WaylandWindow {
         if state.pending_frame_callback.is_none() {
             let callback = state.surface.frame(&state.globals.qh, state.surface.id());
             state.pending_frame_callback = Some(callback);
+        }
+        // ADR-028: ask for explicit presentation feedback for the frame this
+        // draw commits; the presented event lands in `last_presentation_feedback`.
+        if let Some(presentation) = state.globals.presentation.as_ref() {
+            let _ = presentation.feedback(&state.surface, &state.globals.qh, state.surface.id());
         }
         if state.renderer.draw(scene) {
             state.presentation = PresentationState::Presented;

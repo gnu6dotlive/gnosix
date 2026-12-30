@@ -2901,6 +2901,12 @@ impl Window {
         self.platform_window.set_document_path(path);
     }
 
+    /// Take the last explicit compositor presentation feedback
+    /// (`wp_presentation_feedback`), consumed once by the frame clock.
+    pub fn take_presentation_feedback(&self) -> Option<crate::PresentationFeedback> {
+        self.platform_window.take_presentation_feedback()
+    }
+
     /// Determine the display on which the window is visible.
     pub fn display(&self, cx: &App) -> Option<Rc<dyn PlatformDisplay>> {
         cx.platform
