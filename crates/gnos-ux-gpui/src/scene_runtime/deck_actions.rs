@@ -533,6 +533,9 @@ impl SceneHost {
             cx.notify();
             return;
         }
+        if target == DropTarget::Launch && !drag.key.starts_with("class:") {
+            self.start_launch_flight(&drag, pointer, cx);
+        }
         let op = match (target, drag.source) {
             (DropTarget::Cancel, _) => None,
             (DropTarget::Launch, _) => {

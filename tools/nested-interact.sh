@@ -758,6 +758,45 @@ PYD
   echo STASH_FLIGHT_OK
   exit 0
 fi
+# 0a4) ADR-025: a card dropped on the desktop launches under
+# held.card->desktop.window / appstack.card->desktop.window.
+if [ "${GNOS_INTERACT_STOP:-}" = "launch-flight" ]; then
+  DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r CX CY < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'cards=\[\{[^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "LAUNCH_FLIGHT_CARD=$CX,$CY"
+  move_host_abs $(( WX + CX )) $(( WY + CY )) || true
+  sleep 0.15
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x40 >/dev/null 2>&1
+  sleep 0.15
+  move_host_abs $(( WX + 150 )) $(( WY + 360 )) || true
+  if ! wait_log 'GNOS_UX_DECK_DRAG state=start source=card' 5; then
+    echo LAUNCH_FLIGHT_DRAG_FAILED >&2
+    grep -E 'GNOS_UX_DECK_DRAG|GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  sleep 0.15
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x80 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_FLIGHT state=start key=.* contract=held.card->desktop.window dur_ms=650 path=Arc turn=FlipY' 4; then
+    echo LAUNCH_FLIGHT_START_FAILED >&2
+    grep -E 'GNOS_UX_FLIGHT|GNOS_UX_DECK_DRAG' "$RUN/logs/scene.out" | tail -6 >&2
+    exit 1
+  fi
+  sleep 0.2
+  screenshot 01k-launch-flight.png
+  if ! wait_log 'GNOS_UX_FLIGHT state=settled key=.* contract=held.card->desktop.window' 3; then
+    echo LAUNCH_FLIGHT_SETTLE_FAILED >&2
+    grep 'GNOS_UX_FLIGHT' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  grep -E 'GNOS_UX_FLIGHT|GNOS_UX_DECK_LAUNCH' "$RUN/logs/scene.out" | tail -4
+  echo LAUNCH_FLIGHT_OK
+  exit 0
+fi
 # 0b) V-006: a held card keeps the Deck's form and face (capture mid-drag).
 if [ "${GNOS_INTERACT_STOP:-}" = "deck-held" ]; then
   DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)

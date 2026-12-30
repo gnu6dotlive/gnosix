@@ -1,0 +1,5 @@
+# launch-flight (override held.card->desktop.window dur=650ms path=arc turn=flipY) — 2026-12-30
+GNOS_UX_DECK_DRAG state=drop key=gparted.desktop target=launch
+GNOS_UX_FLIGHT state=start key=gparted.desktop contract=held.card->desktop.window dur_ms=650 path=Arc turn=FlipY arc=0.0
+GNOS_UX_DECK_LAUNCH entry=gparted.desktop via=drop outcome=SPAWN_FAILED detail=entry=gparted.desktop generation=fa4aafc43ef6407ef50573c60fe8792492b0a9b3a5f243d9a5d9d04cb7300ed6 outcome=SPAWN_FAILED execution_error=TransientUnitRejected("org.freedesktop.DBus.Error.Spawn.ChildExited: Process org.freedesktop.systemd1 exited with status 1")
+GNOS_UX_FLIGHT state=settled key=gparted.desktop contract=held.card->desktop.window p=1.000

@@ -2712,6 +2712,36 @@ mod tests {
             p.motion_for("appstack.card", "deck.*").unwrap().key(),
             "*->*"
         );
+        // A card or tile dropped on the desktop resolves its own launch
+        // contract and reads an override of it.
+        assert_eq!(
+            p.motion_for("held.card", "desktop.window").unwrap().key(),
+            "held.card->desktop.window"
+        );
+        assert_eq!(
+            p.motion_for("appstack.card", "desktop.window")
+                .unwrap()
+                .key(),
+            "appstack.card->desktop.window"
+        );
+        p.motion.insert(
+            "held.card->desktop.window".to_owned(),
+            crate::motion_contracts::MotionOverride {
+                dur_ms: Some(650.0),
+                path: Some(crate::motion_contracts::ContractPath::Arc),
+                turn: Some(crate::motion_contracts::ContractTurn::FlipY),
+                ..Default::default()
+            },
+        );
+        let launched = p.motion_for("held.card", "desktop.window").unwrap();
+        assert_eq!(
+            (launched.dur_ms, launched.path, launched.turn),
+            (
+                650.0,
+                crate::motion_contracts::ContractPath::Arc,
+                crate::motion_contracts::ContractTurn::FlipY
+            )
+        );
         assert!(p.set_motion_path(10, 1));
         assert!(p.step_motion_duration(10, 1));
         let tuned = p
