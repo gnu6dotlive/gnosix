@@ -816,6 +816,108 @@ PYD
   echo LAUNCH_FLIGHT_OK
   exit 0
 fi
+# 0a4z) ADR-027: scripted scene-level replay (works while the host bind is
+# active: no host mouse:272 event is needed; JSON helper lines go straight to
+# the nested scene socket). Tests arming -> grab -> flight -> drop (Deck or
+# armed discard). GNOS_INTERACT_STOP=window-card-scripted[-discard].
+if [ "${GNOS_INTERACT_STOP:-}" = "window-card-scripted" ] || [ "${GNOS_INTERACT_STOP:-}" = "window-card-scripted-discard" ]; then
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 1:1 1:0 >/dev/null 2>&1 || true
+  sleep 0.4
+  setsid weston-terminal >/dev/null 2>&1 &
+  for _ in $(seq 1 150); do
+    if nested_hypr clients -j 2>/dev/null | grep -q 'weston'; then break; fi
+    sleep 0.1
+  done
+  sleep 0.8
+  read -r WADDR WX0 WY0 WW WH < <(nested_hypr clients -j | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+w=next((x for x in d if "weston" in x.get("class","") or "terminal" in x.get("class","")), None)
+print(w["address"], w["at"][0], w["at"][1], w["size"][0], w["size"][1])' 2>/dev/null || true)
+  CX=$(( WX0 + WW / 2 )); CY=$(( WY0 + WH / 2 ))
+  DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r DX DY DW DH < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'deck=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x),int(y),int(w),int(h))
+PYD
+)
+  TARGET=deck
+  if [ "${GNOS_INTERACT_STOP:-}" = "window-card-scripted-discard" ]; then TARGET=discard; fi
+  echo "WINDOW_CARD_SCRIPTED target=$TARGET window=$WADDR rect=$WX0,$WY0 ${WW}x${WH} deck=$DX,$DY,$DW,$DH"
+  python3 - "$GNOSIX_WINDOW_CARD_SOCKET" "$RUN/logs/scene.out" "$TARGET" "$DX" "$DY" "$DW" "$DH" <<'PYC'
+import json,re,socket,subprocess,sys,time
+sock_path, log_path, target, dx, dy, dw, dh = sys.argv[1:]
+dx,dy,dw,dh = map(float, (dx,dy,dw,dh))
+clients = json.loads(subprocess.check_output(["hyprctl", "clients", "-j"]))
+w = next((x for x in clients if "weston" in x.get("class","") or "terminal" in x.get("class","")), None)
+cls, title, addr = w["class"], w.get("title","") or "term", w["address"]
+wx, wy = float(w["at"][0]), float(w["at"][1])
+ww, wh = float(w["size"][0]), float(w["size"][1])
+cx, cy = wx + ww/2, wy + wh/2
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sock_path)
+f = s.makefile("w")
+def send(ev):
+    f.write(json.dumps(ev) + "\n"); f.flush()
+send({"event":"press","x":cx,"y":cy,"class":cls,"title":title,"address":addr,"rect":[wx,wy,ww,wh]})
+time.sleep(1.05)
+# Modifiers released after the grab must not cancel the held card.
+send({"event":"mod_up"})
+time.sleep(0.35)
+if target == "discard":
+    text = open(log_path, errors="ignore").read()
+    m = list(re.finditer(r"GNOS_UX_WINDOW_CARD state=discard rect=\[([^\]]+)\] dwell_ms=(\d+)", text))[-1]
+    rx,ry,rw,rh = map(float, m.group(1).split(','))
+    dwell = int(m.group(2)) / 1000.0
+    tx, ty = rx + rw/2, ry + rh/2
+    send({"event":"move","x":tx,"y":ty})
+    time.sleep(dwell + 0.3)
+    send({"event":"move","x":tx+0.1,"y":ty+0.1})
+    time.sleep(0.1)
+else:
+    tx, ty = dx + dw/2, dy + dh/2
+    send({"event":"move","x":tx,"y":ty})
+    time.sleep(0.25)
+send({"event":"left_up"})
+time.sleep(0.4)
+PYC
+  if ! wait_log 'GNOS_UX_WINDOW_CARD state=armed' 5; then
+    echo WINDOW_CARD_SCRIPTED_NOT_ARMED >&2
+    grep -E 'GNOS_UX_WINDOW_CARD|GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -8 >&2
+    exit 1
+  fi
+  if ! wait_log 'GNOS_UX_WINDOW_CARD state=grab' 5; then
+    echo WINDOW_CARD_SCRIPTED_NOT_GRABBED >&2
+    grep -E 'GNOS_UX_WINDOW_CARD|GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -8 >&2
+    exit 1
+  fi
+  if ! wait_log 'GNOS_UX_WINDOW_CARD state=flight .*contract=desktop.window->held.card' 5; then
+    echo WINDOW_CARD_SCRIPTED_FLIGHT_MISSING >&2
+    grep -E 'GNOS_UX_WINDOW_CARD|GNOS_UX_FLIGHT' "$RUN/logs/scene.out" | tail -8 >&2
+    exit 1
+  fi
+  if grep -q 'GNOS_UX_WINDOW_CARD state=cancel' "$RUN/logs/scene.out"; then
+    echo WINDOW_CARD_SCRIPTED_CANCELLED >&2; exit 1
+  fi
+  if [ "$TARGET" = "discard" ]; then
+    if ! wait_log 'GNOS_UX_WINDOW_CARD state=drop target=discard armed=true' 5; then
+      echo WINDOW_CARD_SCRIPTED_DISCARD_FAILED >&2
+      grep -E 'GNOS_UX_WINDOW_CARD' "$RUN/logs/scene.out" | tail -10 >&2
+      exit 1
+    fi
+  else
+    if ! wait_log 'GNOS_UX_WINDOW_CARD state=drop target=deck' 5; then
+      echo WINDOW_CARD_SCRIPTED_DECK_FAILED >&2
+      grep -E 'GNOS_UX_WINDOW_CARD' "$RUN/logs/scene.out" | tail -10 >&2
+      exit 1
+    fi
+  fi
+  sleep 0.3
+  echo "WINDOW_CARD_SCRIPTED_OK target=$TARGET"
+  grep -E 'GNOS_UX_WINDOW_CARD' "$RUN/logs/scene.out" | tail -10
+  exit 0
+fi
+
 # 0a4a) ADR-027: SUPER+CTRL+hold on an open window arms the ring; once the
 # card is grabbed (window moved to special:stash), releasing SUPER and CTRL
 # keeps it grabbed while the left button stays down; releasing over the Deck
