@@ -63,6 +63,8 @@ pub enum SheetItem {
     },
     Pin,
     Unpin,
+    /// ADR-018: one module listed by the « Modules » menu token's sheet.
+    Module(crate::deck::modules::DeckModuleId),
 }
 
 impl SheetItem {
@@ -73,6 +75,11 @@ impl SheetItem {
             Self::Stash { .. } => t("Put in the stash"),
             Self::Pin => t("Pin to the Deck"),
             Self::Unpin => t("Unpin from the Deck"),
+            Self::Module(module) => match module {
+                crate::deck::modules::DeckModuleId::AppStack => t("Applications"),
+                crate::deck::modules::DeckModuleId::Settings => t("Settings"),
+                crate::deck::modules::DeckModuleId::Dictation => t("Dictation"),
+            },
         }
     }
 
@@ -84,6 +91,7 @@ impl SheetItem {
             Self::Stash { index } => format!("stash:{index}"),
             Self::Pin => "pin".to_owned(),
             Self::Unpin => "unpin".to_owned(),
+            Self::Module(module) => format!("module:{}", module.manifest_id()),
         }
     }
 
@@ -92,6 +100,7 @@ impl SheetItem {
             Self::Window { .. } => 0,
             Self::Action { .. } | Self::Stash { .. } => 1,
             Self::Pin | Self::Unpin => 2,
+            Self::Module(_) => 3,
         }
     }
 }

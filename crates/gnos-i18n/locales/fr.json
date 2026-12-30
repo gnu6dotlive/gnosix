@@ -595,7 +595,6 @@
   "Name height": "Hauteur du nom",
   "Name on hover": "Nom au survol",
   "Of a card’s shorter side; never under the minimum target.": "Du petit côté d’une carte ; jamais sous la cible minimale.",
-  "Round tokens, or cards the size of the hand's cards.": "Des jetons ronds, ou des cartes à la taille de la main.",
   "Row": "Rangée",
   "Tarot": "Tarot",
   "The fan tilts the hand only; the module cards and the cache stay straight.": "L’éventail n’incline que la main ; les cartes-modules et la cache restent droites.",
@@ -619,5 +618,17 @@
   "The speed of the wave and of the Bar’s reveal.": "La vitesse de la vague et de la sortie de la Bar.",
   "The wave": "La vague",
   "Windows leave it its band instead of passing under it.": "Les fenêtres lui laissent sa bande, au lieu de passer dessous.",
-  "cards": "cartes"
+  "cards": "cartes",
+  "A groove": "Un sillon",
+  "A space": "Un espace",
+  "Between the groups": "Entre les groupes",
+  "Between the hand, the module cards and the cache: a space, or a groove in the matter. Never a line.": "Entre la main, les cartes-modules et la cache : un espace, ou un sillon dans la matière. Jamais un trait.",
+  "Button + menu": "Bouton + menu",
+  "By room": "Selon la place",
+  "Groups": "Groupes",
+  "Menu threshold": "Seuil du menu",
+  "Round tokens, cards, or one token that lists them; “by room” picks tokens or the menu.": "Des jetons ronds, des cartes, un seul jeton qui les liste ; « selon la place » choisit jetons ou menu.",
+  "The share of the Deck the hand and the cache take before the modules move into the menu.": "La part du Deck que la main et la cache prennent avant que les modules passent dans le menu.",
+  "They overlap and spread when the pointer, the keyboard or an open surface approaches.": "Ils se chevauchent et s’écartent quand le pointeur, le clavier ou une surface ouverte les approche.",
+  "Tokens stacked at rest": "Jetons serrés au repos"
 }

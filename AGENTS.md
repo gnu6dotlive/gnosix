@@ -57,7 +57,7 @@ implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
 the inventory's ratchet (21 pages, 121 controls at most on the default facts
 measured by `settings_controls_hold_their_ratchet`); a new control takes
 another's place, or an ADR raises the ratchet and says why (gnosix.ds
-SUR-012; skwir ADR-072). Seventeen ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
+SUR-012; skwir ADR-072). Eighteen ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
 page, 20 pages — all 11 native controls have landed: the material spring,
 Congé, Arrondi, Marge autour des cartes, Retrait des cartes du bord, frame
 thickness and rounding, Coins du trou), ADR-002
@@ -100,4 +100,8 @@ shell-field member with topology tests for sheet, popouts and Settings; no
 Settings inventory change) and ADR-017
 (`docs/decisions/ADR-017-deck-look-controls.md`, the Deck look controls and
 the Agnosix Deck page layout: 12 surface controls, 113 to 121 on the default
-facts, dependent fan rows, `reserve_deck` edge zone).
+facts, dependent fan rows, `reserve_deck` edge zone) and ADR-018
+(`docs/decisions/ADR-018-modules-menu-context-groupes.md`, the modules'
+menu, context form, stacked tokens and group gaps; 21 pages / 123 controls
+on the default facts, the two added controls being tokens stacked at rest
+and between the groups).

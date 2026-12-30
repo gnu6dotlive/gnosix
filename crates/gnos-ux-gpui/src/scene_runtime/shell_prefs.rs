@@ -154,8 +154,12 @@ impl SceneHost {
             return 0.0;
         }
         let deck_left = self.deck_rest_left;
-        let deck_right =
-            deck_left + crate::deck::deck_width_spaced(&self.deck_cards, &self.deck_spacing());
+        let deck_right = deck_left
+            + crate::deck::deck_width_spaced_with_look(
+                &self.deck_cards,
+                &self.deck_spacing(),
+                &self.deck_look,
+            );
         let panel_right = viewport.0 - border;
         let panel_left = panel_right - crate::notification_toasts::PANEL_WIDTH;
         if deck_right <= panel_left || deck_left >= panel_right {

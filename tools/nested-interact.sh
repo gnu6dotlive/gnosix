@@ -345,6 +345,34 @@ for name,x,y,w,h in mods:
     print(f'{name} {float(x):.1f} {float(y):.1f} {float(w):.1f} {float(h):.1f}')
 PY
 cat "$RUN/logs/layout.txt"
+# 0a) ADR-018: the « Modules » menu token opens its sheet of pinned modules.
+if [ "${GNOS_INTERACT_STOP:-}" = "deck-menu" ]; then
+  DECK_MENU=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1 | grep -o 'menu=\[[^]]*\]' | head -1 | sed 's/menu=\[//;s/\]//')
+  if [ -z "$DECK_MENU" ]; then echo DECK_MENU_TOKEN_MISSING >&2; exit 1; fi
+  read -r MX MY < <(python3 - "$DECK_MENU" <<'PYD'
+import sys
+x,y,w,h=map(float,sys.argv[1].split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "DECK_MENU_TOKEN=$MX,$MY"
+  click_nested "$MX" "$MY" 0xC0
+  if ! wait_log 'GNOS_UX_DECK_SHEET state=open trigger=press key=modmenu items=\[module:gnosix.dictation;module:gnosix.settings' 5; then
+    echo DECK_MENU_SHEET_OPEN_FAILED >&2
+    grep -E 'GNOS_UX_DECK_SHEET|GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  sleep 1.4
+  screenshot 01c-deck-menu-sheet.png
+  # Clicking the menu token again closes the sheet.
+  click_nested "$MX" "$MY" 0xC0
+  if ! wait_log 'GNOS_UX_DECK_SHEET state=closed reason=press' 5; then
+    echo DECK_MENU_SHEET_CLOSE_FAILED >&2
+    exit 1
+  fi
+  echo DECK_MENU_OK
+  exit 0
+fi
 rect_center() {
   awk -v k="$1" '$1==k { printf "%d %d\n", $2+$4/2, $3+$5/2 }' "$RUN/logs/layout.txt"
 }

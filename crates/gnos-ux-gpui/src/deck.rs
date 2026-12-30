@@ -110,6 +110,17 @@ pub struct DeckLook {
     pub fan_lift: f32,
     pub card_tab: bool,
     pub tab_h: f32,
+    /// ADR-018: the modules are one « Modules » token opening their sheet.
+    pub module_menu: bool,
+    /// ADR-018: tokens overlap at rest (`tok_stack`).
+    pub tok_stack: bool,
+    /// ADR-018: `DeckGroups` gap between the groups.
+    pub deck_groups: crate::surface_prefs::DeckGroups,
+    /// The wide gaps of the groups (a space, or a groove in the matter).
+    pub group_space_gap: f32,
+    pub group_groove_gap: f32,
+    /// ADR-018: the tokens are spread while a surface is open.
+    pub module_spread: bool,
 }
 
 impl DeckLook {
@@ -125,6 +136,12 @@ impl DeckLook {
         fan_lift: 12.0,
         card_tab: true,
         tab_h: 26.0,
+        module_menu: false,
+        tok_stack: true,
+        deck_groups: crate::surface_prefs::DeckGroups::Space,
+        group_space_gap: GAP + 8.0,
+        group_groove_gap: 1.3 * 30.0 + 2.0 * 6.0,
+        module_spread: false,
     };
 }
 
@@ -148,10 +165,12 @@ pub fn look_for(prefs: &crate::surface_prefs::SurfacePrefs) -> DeckLook {
     let token = (size.min(card_h) * d.module_scale_bp as f32 / 100.0)
         .round()
         .max(TOKEN);
-    let (module_w, module_h, module_cards) = match d.module_form {
-        ModuleForm::Tokens => (token, token, false),
-        ModuleForm::Cards => (size, card_h, true),
+    let (module_w, module_h, module_cards, module_menu) = match d.module_form {
+        ModuleForm::Tokens | ModuleForm::Context => (token, token, false, false),
+        ModuleForm::Cards => (size, card_h, true, false),
+        ModuleForm::Menu => (token, token, false, true),
     };
+    let fillet = prefs.shape.joint_fillet_px as f32;
     DeckLook {
         card_w: size,
         card_h,
@@ -164,7 +183,35 @@ pub fn look_for(prefs: &crate::surface_prefs::SurfacePrefs) -> DeckLook {
         fan_lift: d.fan_lift_px as f32,
         card_tab: d.card_tab,
         tab_h: d.tab_height_px as f32,
+        module_menu,
+        tok_stack: d.tok_stack,
+        deck_groups: d.deck_groups,
+        group_space_gap: gap_for(prefs) + 8.0,
+        group_groove_gap: 1.3 * fillet + 2.0 * 6.0,
+        module_spread: false,
     }
+}
+
+/// The look for a known crowd (hand cards + stash) and Deck band length:
+/// `ModuleForm::Context` becomes the menu once the hand and the cache take
+/// more than `ctx_share_bp` of the band.
+#[cfg(feature = "component-lab")]
+pub fn look_for_context(
+    prefs: &crate::surface_prefs::SurfacePrefs,
+    crowd: usize,
+    band: f32,
+) -> DeckLook {
+    use crate::surface_prefs::ModuleForm;
+    let mut look = look_for(prefs);
+    if prefs.deck_look.module_form == ModuleForm::Context {
+        let pitch = prefs.deck_look.card_size_px as f32 + gap_for(prefs);
+        let menu = crowd as f32 * pitch > band * (prefs.deck_look.ctx_share_bp as f32 / 100.0);
+        look.module_menu = menu;
+        if menu {
+            look.module_cards = false;
+        }
+    }
+    look
 }
 
 /// The look in force (the operator's `surfaces.json` when the lab is built,
@@ -379,6 +426,8 @@ pub struct DeckLayout {
     pub separators: Vec<Rect>,
     /// DECK-MOD-01: the pinned modules' cards, in row order.
     pub modules: Vec<(modules::DeckModuleId, Rect)>,
+    /// ADR-018: the single « Modules » token when the modules are a menu.
+    pub menu: Option<Rect>,
     /// The AppStack module's card (the slot the search field takes).
     pub control: Rect,
 }
@@ -398,6 +447,8 @@ enum Slot {
     Separator,
     /// DECK-MOD-01: a module's card.
     Module(modules::DeckModuleId),
+    /// ADR-018: the single « Modules » token when the modules are a menu.
+    ModuleMenu,
 }
 
 /// How a drag reshapes the row (DECK-01D): a card being carried away keeps
@@ -426,7 +477,7 @@ impl DeckSpacing {
 }
 
 /// Slots in row order, each with its presence.
-fn slots(cards: &[DeckCard], spacing: &DeckSpacing) -> Vec<(Slot, f32)> {
+fn slots(cards: &[DeckCard], spacing: &DeckSpacing, look: &DeckLook) -> Vec<(Slot, f32)> {
     let mut out = Vec::new();
     let pinned = cards.iter().filter(|c| c.pinned).count();
     let gaps_at = |i: usize, out: &mut Vec<(Slot, f32)>| {
@@ -461,14 +512,51 @@ fn slots(cards: &[DeckCard], spacing: &DeckSpacing) -> Vec<(Slot, f32)> {
             default_row.order()
         }
     };
-    out.extend(row.iter().map(|module| (Slot::Module(*module), 1.0)));
+    if look.module_menu {
+        if !row.is_empty() {
+            out.push((Slot::ModuleMenu, 1.0));
+        }
+    } else {
+        out.extend(row.iter().map(|module| (Slot::Module(*module), 1.0)));
+    }
     out
+}
+
+/// The gap after a slot before the next one (ADR-018): overlapping tokens at
+/// rest, and the wider group gap around the separator for a groove.
+fn gap_between(a: Slot, b: Slot, look: &DeckLook) -> f32 {
+    let base = gap();
+    if look.deck_groups == crate::surface_prefs::DeckGroups::Groove
+        && (matches!(a, Slot::Separator) || matches!(b, Slot::Separator))
+    {
+        return ((look.group_groove_gap - SEPARATOR) / 2.0).max(0.0);
+    }
+    if look.tok_stack
+        && !look.module_cards
+        && !look.module_menu
+        && matches!(a, Slot::Module(_))
+        && matches!(b, Slot::Module(_))
+    {
+        if look.module_spread {
+            return base * 0.75;
+        }
+        return -look.module_w * 0.42;
+    }
+    base
+}
+
+fn gap_after(slots: &[Slot], index: usize, look: &DeckLook) -> f32 {
+    if let Some(next) = slots.get(index + 1) {
+        gap_between(slots[index], *next, look)
+    } else {
+        0.0
+    }
 }
 
 fn slot_width_for(slot: Slot, look: &DeckLook) -> f32 {
     match slot {
         Slot::Card(_) | Slot::Gap => look.card_w,
-        Slot::Module(_) => look.module_w,
+        Slot::Module(_) | Slot::ModuleMenu => look.module_w,
         Slot::Separator => SEPARATOR,
     }
 }
@@ -490,13 +578,13 @@ pub fn deck_width_spaced_with_look(
     spacing: &DeckSpacing,
     look: &DeckLook,
 ) -> f32 {
-    let slots = slots(cards, spacing);
-    let last = slots.len().saturating_sub(1);
+    let entries = slots(cards, spacing, look);
+    let width: Vec<Slot> = entries.iter().map(|(s, _)| *s).collect();
     2.0 * pad()
-        + slots
+        + entries
             .iter()
             .enumerate()
-            .map(|(i, (s, p))| (slot_width_for(*s, look) + if i < last { gap() } else { 0.0 }) * p)
+            .map(|(i, (s, p))| (slot_width_for(*s, look) + gap_after(&width, i, look)) * p)
             .sum::<f32>()
 }
 
@@ -518,7 +606,6 @@ pub fn deck_layout_spaced_with_look(
     look: &DeckLook,
 ) -> DeckLayout {
     let pad = pad();
-    let gap = gap();
     let mut layout = DeckLayout {
         deck: Rect::new(
             x,
@@ -529,11 +616,14 @@ pub fn deck_layout_spaced_with_look(
         cards: Vec::with_capacity(cards.len()),
         separators: Vec::new(),
         modules: Vec::new(),
+        menu: None,
         control: Rect::new(0.0, 0.0, 0.0, 0.0),
     };
     let mut at = x + pad;
     let top = y + pad;
-    for (slot, presence) in slots(cards, spacing) {
+    let entries = slots(cards, spacing, look);
+    let slot_kinds: Vec<Slot> = entries.iter().map(|(s, _)| *s).collect();
+    for (i, (slot, presence)) in entries.into_iter().enumerate() {
         let width = slot_width_for(slot, look);
         match slot {
             Slot::Card(_) => layout
@@ -562,8 +652,17 @@ pub fn deck_layout_spaced_with_look(
                 }
                 layout.modules.push((module, card));
             }
+            Slot::ModuleMenu => {
+                let card = Rect::new(
+                    at,
+                    top + look.card_h - look.module_h,
+                    look.module_w,
+                    look.module_h,
+                );
+                layout.menu = Some(card);
+            }
         }
-        at += (width + gap) * presence;
+        at += (width + gap_after(&slot_kinds, i, look)) * presence;
     }
     layout
 }

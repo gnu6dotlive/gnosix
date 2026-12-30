@@ -61,6 +61,9 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `deck-eventail` | carte à jouer 48×67, éventail arc 0.6 / rotation 9° / élévation 12 px | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `deck-tuiles` | tuile 48×48, modules en cartes, rangée | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `reglages-deck` | Réglages › Deck (contrôles d’apparence, ADR-017) | `tools/nested-interact.sh` (`09b-settings-deck.png`) | **pass** (2026-12-30) |
+| `deck-menu` | modules en « Bouton + menu », jetons serrés, espace | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
+| `deck-contexte` | « Selon la place » seuil 0,30 → menu | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
+| `deck-jetons` | « Selon la place » seuil 0,80 → jetons, serrés, sillon | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 
 Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
 passant est cité par chemin et sha256 dans le registre d’audit, ou copié sous
@@ -116,6 +119,33 @@ Non-régression : les onze autres états Q9 v2 restent passants
 `deck-eventail` 0.018113, `deck-tuiles` 0.004195). Limites : la forme des
 modules n’offre que Jetons/Cartes (menu, contexte, jetons serrés et groupes
 restent à porter).
+
+## Formes de modules, jetons serrés et groupes (2026-12-30, ADR-018)
+
+`ModuleForm` gagne **Bouton + menu** et **Selon la place**, `DeckLookPrefs`
+`tok_stack`, `ctx_share_bp` et `deck_groups` ; `look_for_context` résout le
+contexte contre la bande libre du Deck ; `gap_between` serre les jetons
+(`−42 %`) et élargit les groupes (sillon) ; la fiche du jeton Modules liste
+les modules (`GNOS_UX_DECK_SHEET key=modmenu`, arrêt `deck-menu` :
+`DECK_MENU_OK`). Le plafond SUR-012 passe à **21 pages / 123 contrôles** sur
+les faits par défaut (jetons serrés et groupes). Preuves
+`docs/evidence/q9-v2/{deck-menu,deck-contexte,deck-jetons}/`.
+
+| état | comparaison | mae | changed | luma | verdict |
+|---|---|---|---|---|---|
+| `deck-menu` | pleine image | **0.011729** | **0.029105** | **0.011478** | **pass** |
+| `deck-menu` | rail | **0.007193** | **0.028679** | **0.007153** | **pass** |
+| `deck-contexte` | pleine image | **0.011729** | **0.029105** | **0.011478** | **pass** |
+| `deck-contexte` | rail | **0.007193** | **0.028679** | **0.007153** | **pass** |
+| `deck-jetons` | pleine image | **0.019378** | **0.043370** | **0.019183** | **pass** |
+| `deck-jetons` | rail | **0.007193** | **0.028679** | **0.007153** | **pass** |
+
+Non-régression : les douze autres états Q9 v2 restent passants après
+recapture (dont `bureau-nu` luma 0.012983, `reglages` 0.0194, `reglages-deck`
+0.019011, `deck-formes` 0.0082, `deck-eventail` 0.0140, `deck-tuiles` 0.0042,
+`applications` 0.0187, `matiere` 0.0138, `ivoire` 0.0073). Limites : la
+dispersion ne suit pas encore la proximité du pointeur/clavier ; le sillon
+n’élargit pas le bord de la cache ; lignes de la fiche sans icônes.
 
 ## Première paire réelle (2026-12-29)
 

@@ -218,7 +218,7 @@ impl SceneHost {
         let mut dock = dock;
         let prefs = crate::surface_prefs::current();
         let deck_prefs = prefs.deck_look.clone();
-        let look = crate::deck::look_for(&prefs);
+        let look = self.deck_look;
         use crate::surface_prefs::{CardFace, CardForm, ModuleForm};
         let form = deck_prefs.card_form;
         let tile = form == CardForm::Tile;
@@ -698,6 +698,36 @@ impl SceneHost {
                 );
             }
         }
+        // ADR-018: the modules as one « Modules » token opening their sheet.
+        if let Some(rect) = shape.menu {
+            let scale = rect.width / look.module_w.max(1.0);
+            let hot = self.deck_menu_sheet_open();
+            let glyph = crate::icons::icon("category", 13.0 * scale, COLOR_CARD_INK);
+            dock = dock.child(
+                div()
+                    .absolute()
+                    .left(px(rect.x - origin.0))
+                    .top(px(rect.y - origin.1))
+                    .w(px(rect.width))
+                    .h(px(rect.height))
+                    .rounded(px(rect.width / 2.0))
+                    .bg(rgba(crate::reference_bar::COLOR_IVORY))
+                    .border_1()
+                    .border_color(if hot {
+                        crate::theme::rgba(COLOR_PRIMARY)
+                    } else {
+                        crate::theme::fixed(crate::theme::edge_warm())
+                    })
+                    .shadow(vec![
+                        gpui::BoxShadow::new(px(0.0), px(3.0 * scale), rgba(0x00000059).into())
+                            .blur_radius(px(10.0 * scale)),
+                    ])
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(glyph),
+            );
+        }
         // ADR-011/V-006: the stash handle just right of the Deck row: a
         // faint grip when empty, up to five coloured slices for the windows
         // put away (`+n` past them in the receipt).
@@ -963,8 +993,13 @@ impl SceneHost {
             .as_ref()
             .and_then(|(i, _)| self.deck_cards.get(*i).map(|c| c.key.clone()));
         let moved = self.deck_wave.pointer(rest_x);
+        // ADR-018: while the modules' menu sheet is out, the wave keeps its
+        // label on that sheet instead of a card under the pointer.
+        let menu_sheet = self.deck_menu_sheet_open();
         // « Nom au survol » off: the wave still follows the pointer, no tab.
-        let wave_card = if crate::deck::current_look().card_tab {
+        let wave_card = if menu_sheet {
+            Some((usize::MAX, gnos_i18n::t("Modules").to_owned()))
+        } else if crate::deck::current_look().card_tab {
             card
         } else {
             None
@@ -976,8 +1011,11 @@ impl SceneHost {
                 key.as_deref().unwrap_or("None"),
                 pointer.map_or("exit".to_owned(), |(x, y)| format!("{x:.1},{y:.1}"))
             );
-            // A turned Deck shows its label, not yet its sheet.
-            if !dragging && self.deck_turn.is_none() {
+            if menu_sheet {
+                // The menu sheet is closed by a press outside it, its token
+                // again, or Escape; not by the pointer leaving.
+            } else if !dragging && self.deck_turn.is_none() {
+                // A turned Deck shows its label, not yet its sheet.
                 self.deck_sheet_hover(key.as_deref(), cx);
             }
         }
@@ -1119,8 +1157,13 @@ impl SceneHost {
             modules: Some(self.deck_pins.modules.order().to_vec()),
             ..Default::default()
         };
-        let mut layout =
-            crate::deck::deck_layout_spaced(&self.deck_cards, &spacing, deck.left(), deck.top());
+        let mut layout = crate::deck::deck_layout_spaced_with_look(
+            &self.deck_cards,
+            &spacing,
+            deck.left(),
+            deck.top(),
+            &self.deck_look,
+        );
         // DECK-FORM-01D: a turned Deck reports where it stands, turned.
         if let Some(turn) = self.deck_turn {
             let m = |r: &mut blobin_ui_core::layout::Rect| *r = turn.rect(*r);
@@ -1128,6 +1171,9 @@ impl SceneHost {
             m(&mut layout.control);
             layout.cards.iter_mut().for_each(m);
             layout.modules.iter_mut().for_each(|(_, r)| m(r));
+            if let Some(menu) = layout.menu.as_mut() {
+                m(menu);
+            }
         }
         let r = |r: &blobin_ui_core::layout::Rect| {
             format!("[{:.1},{:.1},{:.1},{:.1}]", r.x, r.y, r.width, r.height)
@@ -1155,10 +1201,11 @@ impl SceneHost {
             .collect::<Vec<_>>()
             .join(";");
         let line = format!(
-            "GNOS_UX_DECK deck={} control={} separators={} cards=[{cards}] modules=[{modules}]{}",
+            "GNOS_UX_DECK deck={} control={} separators={} cards=[{cards}] modules=[{modules}] menu={}{}",
             r(&layout.deck),
             r(&layout.control),
             layout.separators.len(),
+            layout.menu.as_ref().map_or("None".to_owned(), &r),
             self.deck_turn
                 .map_or(String::new(), |t| format!(" turn={}", t.quarter))
         );

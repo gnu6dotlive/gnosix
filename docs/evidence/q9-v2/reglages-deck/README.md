@@ -20,10 +20,10 @@ l’écriture `"card_form": "tarot"` dans `surfaces.json` avant de sortir
 
 | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|
-| pleine image 916×1042 | **0.019338** | **0.068371** | **0.018694** | **pass** |
-| rail gauche 60×1042 | **0.007204** | **0.028519** | **0.007165** | **pass** |
-| page Réglages 388×736 | **0.015093** | **0.088739** | **0.015071** | **pass** |
-| nav + panneau 846×765 | **0.012266** | **0.066005** | **0.011618** | **pass** |
+| pleine image 916×1042 | **0.019562** | **0.064294** | **0.019011** | **pass** |
+| rail gauche 60×1042 | **0.007304** | **0.028631** | **0.007266** | **pass** |
+| page Réglages 388×736 | **0.011727** | **0.069546** | **0.011809** | **pass** |
+| nav + panneau 846×765 | **0.010780** | **0.057536** | **0.010178** | **pass** |
 
 Ce qui a été implémenté pour cette paire (ADR-017) :
 
