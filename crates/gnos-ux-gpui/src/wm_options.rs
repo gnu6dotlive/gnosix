@@ -410,32 +410,6 @@ impl WmOptions {
         }
     }
 
-    /// The Hyprland Lua table that puts every stored option in force.
-    pub fn lua_config(&self) -> String {
-        format!(
-            concat!(
-                "hl.config({{",
-                "general={{layout=\"{}\",gaps_in={},gaps_out={}}},",
-                "dwindle={{preserve_split={},smart_split={},force_split={}}},",
-                "master={{mfact={},orientation=\"{}\"}},",
-                "input={{follow_mouse={}}},",
-                "decoration={{dim_inactive={},dim_strength={}}}",
-                "}})"
-            ),
-            self.layout.label().to_lowercase(),
-            self.gaps_in,
-            self.gaps_out,
-            self.preserve_split,
-            self.smart_split,
-            self.force_split.value(),
-            float(self.mfact),
-            self.orientation.value(),
-            self.follow_mouse.value(),
-            self.dim_inactive,
-            float(self.dim_strength),
-        )
-    }
-
     /// The Lua read of one option, for an observation or a receipt.
     pub fn observe_lua(option: WmOption) -> String {
         format!(
@@ -443,6 +417,278 @@ impl WmOptions {
             option.hyprland_path()
         )
     }
+}
+
+pub const FRAME_ANGLE_MAX: u16 = 360;
+pub const FRAME_ANGLE_STEP: u16 = 5;
+
+/// ADR-007: the focus frame's colours are the product's tokens: the native
+/// form of the mockup's colour picker.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FrameColor {
+    #[default]
+    Primary,
+    Ink,
+    Tertiary,
+    Error,
+    SecondaryInk,
+    Outline,
+}
+
+impl FrameColor {
+    pub const ALL: [Self; 6] = [
+        Self::Primary,
+        Self::Ink,
+        Self::Tertiary,
+        Self::Error,
+        Self::SecondaryInk,
+        Self::Outline,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Primary => "Primary",            // i18n
+            Self::Ink => "Ink",                    // i18n
+            Self::Tertiary => "Tertiary",          // i18n
+            Self::Error => "Error",                // i18n
+            Self::SecondaryInk => "Secondary ink", // i18n
+            Self::Outline => "Outline",            // i18n
+        }
+    }
+
+    pub const fn hex(self) -> &'static str {
+        match self {
+            Self::Primary => "#ff6a00",
+            Self::Ink => "#f7f3ed",
+            Self::Tertiary => "#8da982",
+            Self::Error => "#f26367",
+            Self::SecondaryInk => "#a1a6ad",
+            Self::Outline => "#30373e",
+        }
+    }
+
+    fn next(self, dir: i8) -> Self {
+        let at = Self::ALL.iter().position(|c| *c == self).unwrap_or(0) as isize;
+        let n = Self::ALL.len() as isize;
+        Self::ALL[(at + isize::from(dir.signum())).rem_euclid(n) as usize]
+    }
+}
+
+/// ADR-007: the focus frame and the edge's resize switch (`general:col.*`,
+/// `general:resize_on_border`), on the Fenêtres page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FramePrefs {
+    pub resize_on_border: bool,
+    pub active_a: FrameColor,
+    pub active_b: FrameColor,
+    pub angle: u16,
+    pub inactive: FrameColor,
+}
+
+impl Default for FramePrefs {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+impl FramePrefs {
+    pub const DEFAULT: Self = Self {
+        resize_on_border: true,
+        active_a: FrameColor::Primary,
+        active_b: FrameColor::Primary,
+        angle: 45,
+        inactive: FrameColor::Outline,
+    };
+
+    pub fn is_valid(&self) -> bool {
+        self.angle <= FRAME_ANGLE_MAX
+    }
+
+    fn field_valid(&self, key: &str) -> bool {
+        match key {
+            "resize_on_border" | "active_a" | "active_b" | "inactive" => true,
+            "angle" => self.angle <= FRAME_ANGLE_MAX,
+            _ => false,
+        }
+    }
+
+    fn copy_field(&mut self, key: &str, from: &Self) {
+        match key {
+            "resize_on_border" => self.resize_on_border = from.resize_on_border,
+            "active_a" => self.active_a = from.active_a,
+            "active_b" => self.active_b = from.active_b,
+            "angle" => self.angle = from.angle,
+            "inactive" => self.inactive = from.inactive,
+            _ => {}
+        }
+    }
+
+    /// Parse one edited `frame` object field by field.
+    fn parse_object(value: serde_json::Value) -> Self {
+        let mut out = Self::default();
+        let serde_json::Value::Object(incoming) = value else {
+            return out;
+        };
+        let mut ordered: BTreeMap<String, serde_json::Value> = BTreeMap::new();
+        ordered.extend(incoming);
+        for (key, value) in ordered {
+            let mut one = serde_json::Map::new();
+            one.insert(key.clone(), value);
+            let Ok(parsed) = serde_json::from_value::<Self>(serde_json::Value::Object(one)) else {
+                continue;
+            };
+            if parsed.field_valid(&key) {
+                out.copy_field(&key, &parsed);
+            }
+        }
+        out
+    }
+
+    pub fn step(&mut self, field: FrameField, dir: i8) -> bool {
+        let before = *self;
+        match field {
+            FrameField::ResizeOnBorder => self.resize_on_border = !self.resize_on_border,
+            FrameField::ActiveA => self.active_a = self.active_a.next(dir),
+            FrameField::ActiveB => self.active_b = self.active_b.next(dir),
+            FrameField::Inactive => self.inactive = self.inactive.next(dir),
+            FrameField::Angle => {
+                let next =
+                    i32::from(self.angle) + i32::from(dir.signum()) * i32::from(FRAME_ANGLE_STEP);
+                self.angle = next.clamp(0, i32::from(FRAME_ANGLE_MAX)) as u16;
+            }
+        }
+        *self != before
+    }
+
+    pub fn display(&self, field: FrameField) -> String {
+        let colour = |c: FrameColor| format!("{} · {}", c.label(), c.hex());
+        match field {
+            FrameField::ResizeOnBorder => on_off(self.resize_on_border),
+            FrameField::ActiveA => colour(self.active_a),
+            FrameField::ActiveB => colour(self.active_b),
+            FrameField::Inactive => colour(self.inactive),
+            FrameField::Angle => format!("{}°", self.angle),
+        }
+    }
+}
+
+/// ADR-007: one control of the focus frame or the edge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameField {
+    ResizeOnBorder,
+    ActiveA,
+    ActiveB,
+    Angle,
+    Inactive,
+}
+
+impl FrameField {
+    pub const ALL: [Self; 5] = [
+        Self::ResizeOnBorder,
+        Self::ActiveA,
+        Self::ActiveB,
+        Self::Angle,
+        Self::Inactive,
+    ];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::ResizeOnBorder => "resize_on_border",
+            Self::ActiveA => "active_a",
+            Self::ActiveB => "active_b",
+            Self::Angle => "angle",
+            Self::Inactive => "inactive",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::ResizeOnBorder => "Resize at the edge", // i18n
+            Self::ActiveA => "Active, first colour",      // i18n
+            Self::ActiveB => "Active, second colour",     // i18n
+            Self::Angle => "Gradient angle",              // i18n
+            Self::Inactive => "Inactive",                 // i18n
+        }
+    }
+
+    pub fn is_stepper(self) -> bool {
+        matches!(self, Self::Angle)
+    }
+}
+
+/// ADR-006/ADR-007: what `wm.json` holds: the eleven window options flat,
+/// and the focus frame / edge preferences under `frame`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WmPrefs {
+    #[serde(flatten)]
+    pub options: WmOptions,
+    #[serde(default)]
+    pub frame: FramePrefs,
+}
+
+impl Default for WmPrefs {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+impl WmPrefs {
+    pub const DEFAULT: Self = Self {
+        options: WmOptions::DEFAULT,
+        frame: FramePrefs::DEFAULT,
+    };
+
+    pub fn is_valid(&self) -> bool {
+        self.options.is_valid() && self.frame.is_valid()
+    }
+
+    /// The Hyprland Lua table that puts every stored option, the resize
+    /// switch and the focus frame in force.
+    pub fn lua_config(&self) -> String {
+        let o = &self.options;
+        let f = &self.frame;
+        format!(
+            concat!(
+                "hl.config({{",
+                "general={{layout=\"{}\",gaps_in={},gaps_out={},resize_on_border={},",
+                "col={{active_border={{{}}},inactive_border=\"{}\"}}}},",
+                "dwindle={{preserve_split={},smart_split={},force_split={}}},",
+                "master={{mfact={},orientation=\"{}\"}},",
+                "input={{follow_mouse={}}},",
+                "decoration={{dim_inactive={},dim_strength={}}}",
+                "}})"
+            ),
+            o.layout.label().to_lowercase(),
+            o.gaps_in,
+            o.gaps_out,
+            f.resize_on_border,
+            active_border(f),
+            hypr_color(f.inactive),
+            o.preserve_split,
+            o.smart_split,
+            o.force_split.value(),
+            float(o.mfact),
+            o.orientation.value(),
+            o.follow_mouse.value(),
+            o.dim_inactive,
+            float(o.dim_strength),
+        )
+    }
+}
+
+fn hypr_color(colour: FrameColor) -> String {
+    format!("rgba({}ee)", colour.hex().trim_start_matches('#'))
+}
+
+fn active_border(frame: &FramePrefs) -> String {
+    format!(
+        "colors={{\"{}\",\"{}\"}},angle={}",
+        hypr_color(frame.active_a),
+        hypr_color(frame.active_b),
+        frame.angle
+    )
 }
 
 fn on_off(on: bool) -> String {
@@ -467,24 +713,33 @@ fn stepped_f32(value: f32, step: f32, min: f32, max: f32, dir: i8) -> f32 {
 
 /// What an edited `wm.json` still says, field by field: an unknown key, a
 /// wrong type or a value out of its domain loses only its own field.
-pub fn parse_wm(text: &str) -> WmOptions {
+pub fn parse_prefs(text: &str) -> WmPrefs {
     let Ok(serde_json::Value::Object(incoming)) = serde_json::from_str(text) else {
-        return WmOptions::default();
+        return WmPrefs::default();
     };
-    let mut out = WmOptions::default();
+    let mut out = WmPrefs::default();
     let mut ordered: BTreeMap<String, serde_json::Value> = BTreeMap::new();
     ordered.extend(incoming);
     for (key, value) in ordered {
+        if key == "frame" {
+            out.frame = FramePrefs::parse_object(value);
+            continue;
+        }
         let mut one = serde_json::Map::new();
         one.insert(key.clone(), value);
         let Ok(parsed) = serde_json::from_value::<WmOptions>(serde_json::Value::Object(one)) else {
             continue;
         };
         if parsed.field_valid(&key) {
-            out.copy_field(&key, &parsed);
+            out.options.copy_field(&key, &parsed);
         }
     }
     out
+}
+
+/// The options alone, as ADR-006 exposed them.
+pub fn parse_wm(text: &str) -> WmOptions {
+    parse_prefs(text).options
 }
 
 pub fn path() -> Option<std::path::PathBuf> {
@@ -495,25 +750,25 @@ pub fn path() -> Option<std::path::PathBuf> {
         .map(|c| c.join("gnosix").join("wm.json"))
 }
 
-fn read() -> WmOptions {
+fn read() -> WmPrefs {
     path()
         .and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|t| parse_wm(&t))
+        .map(|t| parse_prefs(&t))
         .unwrap_or_default()
 }
 
 struct Cache {
-    prefs: WmOptions,
+    prefs: WmPrefs,
     modified: Option<SystemTime>,
     checked: Option<Instant>,
 }
 
 static CACHE: RwLock<Option<Cache>> = RwLock::new(None);
 
-/// The window options now (the defaults in tests).
-pub fn current() -> WmOptions {
+/// The window preferences now (the defaults in tests).
+pub fn current() -> WmPrefs {
     if cfg!(test) {
-        return WmOptions::default();
+        return WmPrefs::default();
     }
     if let Ok(cache) = CACHE.read()
         && let Some(c) = cache.as_ref()
@@ -536,9 +791,9 @@ pub fn current() -> WmOptions {
     fresh
 }
 
-/// Store the options (atomically); invalid bounds are refused.
-pub fn save(options: &WmOptions) -> std::io::Result<()> {
-    if !options.is_valid() {
+/// Store the preferences (atomically); invalid values are refused.
+pub fn save(prefs: &WmPrefs) -> std::io::Result<()> {
+    if !prefs.is_valid() {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             "invalid window options",
@@ -549,7 +804,7 @@ pub fn save(options: &WmOptions) -> std::io::Result<()> {
     let dir = path.parent().expect("a file in a directory");
     std::fs::create_dir_all(dir)?;
     let tmp = dir.join(format!(".wm.json.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, serde_json::to_string_pretty(options)?)?;
+    std::fs::write(&tmp, serde_json::to_string_pretty(prefs)?)?;
     std::fs::rename(&tmp, &path)?;
     if let Ok(mut cache) = CACHE.write() {
         *cache = None;
@@ -557,11 +812,11 @@ pub fn save(options: &WmOptions) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Put the stored options in force in Hyprland (the compositor stays the
-/// engine; `hyprctl eval` runs the Lua table through the active instance).
-pub fn project(options: &WmOptions) -> Result<(), String> {
+/// Put the stored preferences in force in Hyprland (the compositor stays
+/// the engine; `hyprctl eval` runs the Lua table through the active instance).
+pub fn project(prefs: &WmPrefs) -> Result<(), String> {
     let out = std::process::Command::new("hyprctl")
-        .args(["eval", &options.lua_config()])
+        .args(["eval", &prefs.lua_config()])
         .output()
         .map_err(|e| e.to_string())?;
     if out.status.success() {
@@ -659,30 +914,92 @@ mod tests {
     }
 
     #[test]
-    fn the_lua_projection_names_every_option_at_its_hyprland_path() {
-        let mut o = WmOptions::default();
+    fn frame_defaults_step_within_their_domain_and_parse_field_by_field() {
+        let mut f = FramePrefs::default();
+        assert_eq!(f, FramePrefs::DEFAULT);
+        assert!(f.is_valid());
+        assert!(f.resize_on_border);
         assert_eq!(
-            o.lua_config(),
-            "hl.config({general={layout=\"dwindle\",gaps_in=5,gaps_out=10},\
+            (f.active_a, f.active_b, f.inactive),
+            (
+                FrameColor::Primary,
+                FrameColor::Primary,
+                FrameColor::Outline
+            )
+        );
+        assert_eq!(f.angle, 45);
+        assert!(f.step(FrameField::ResizeOnBorder, 1));
+        assert!(!f.resize_on_border);
+        assert!(f.step(FrameField::ActiveA, 1));
+        assert_eq!(f.active_a, FrameColor::Ink);
+        assert!(f.step(FrameField::ActiveA, -1));
+        assert_eq!(f.active_a, FrameColor::Primary);
+        assert!(f.step(FrameField::Inactive, 1));
+        assert_eq!(f.inactive, FrameColor::Primary);
+        assert!(f.step(FrameField::Angle, 1));
+        assert_eq!(f.angle, 50);
+        for _ in 0..100 {
+            f.step(FrameField::Angle, 1);
+        }
+        assert_eq!(f.angle, FRAME_ANGLE_MAX);
+        for _ in 0..100 {
+            f.step(FrameField::Angle, -1);
+        }
+        assert_eq!(f.angle, 0);
+        assert!(f.is_valid());
+        let parsed = parse_prefs(
+            r#"{"frame":{"resize_on_border":false,"active_a":"tertiary",
+                "active_b":"bogus","angle":999,"inactive":"error","extra":1}}"#,
+        );
+        assert!(!parsed.frame.resize_on_border);
+        assert_eq!(parsed.frame.active_a, FrameColor::Tertiary);
+        assert_eq!(
+            parsed.frame.active_b,
+            FrameColor::Primary,
+            "bad field keeps default"
+        );
+        assert_eq!(parsed.frame.angle, 45, "out of range keeps default");
+        assert_eq!(parsed.frame.inactive, FrameColor::Error);
+        // An older ADR-006 file without `frame` keeps the frame defaults and
+        // still reads its options.
+        let old = parse_prefs(r#"{"layout":"master","gapsIn":7}"#);
+        assert_eq!(old.options.layout, Layout::Master);
+        assert_eq!(old.options.gaps_in, 7);
+        assert_eq!(old.frame, FramePrefs::DEFAULT);
+    }
+
+    #[test]
+    fn the_lua_projection_names_every_option_at_its_hyprland_path() {
+        let mut p = WmPrefs::default();
+        assert_eq!(
+            p.lua_config(),
+            "hl.config({general={layout=\"dwindle\",gaps_in=5,gaps_out=10,resize_on_border=true,\
+             col={active_border={colors={\"rgba(ff6a00ee)\",\"rgba(ff6a00ee)\"},angle=45},inactive_border=\"rgba(30373eee)\"}},\
              dwindle={preserve_split=false,smart_split=false,force_split=0},\
              master={mfact=0.55,orientation=\"left\"},\
              input={follow_mouse=1},\
              decoration={dim_inactive=false,dim_strength=0.2}})"
         );
-        o.layout = Layout::Master;
-        o.gaps_in = 0;
-        o.gaps_out = 40;
-        o.preserve_split = true;
-        o.smart_split = true;
-        o.force_split = ForceSplit::Right;
-        o.mfact = MFACT_MAX;
-        o.orientation = Orientation::Center;
-        o.follow_mouse = FollowMouse::Separate;
-        o.dim_inactive = true;
-        o.dim_strength = DIM_STRENGTH_MAX;
+        p.options.layout = Layout::Master;
+        p.options.gaps_in = 0;
+        p.options.gaps_out = 40;
+        p.options.preserve_split = true;
+        p.options.smart_split = true;
+        p.options.force_split = ForceSplit::Right;
+        p.options.mfact = MFACT_MAX;
+        p.options.orientation = Orientation::Center;
+        p.options.follow_mouse = FollowMouse::Separate;
+        p.options.dim_inactive = true;
+        p.options.dim_strength = DIM_STRENGTH_MAX;
+        p.frame.resize_on_border = false;
+        p.frame.active_a = FrameColor::Ink;
+        p.frame.active_b = FrameColor::Error;
+        p.frame.angle = 0;
+        p.frame.inactive = FrameColor::Primary;
         assert_eq!(
-            o.lua_config(),
-            "hl.config({general={layout=\"master\",gaps_in=0,gaps_out=40},\
+            p.lua_config(),
+            "hl.config({general={layout=\"master\",gaps_in=0,gaps_out=40,resize_on_border=false,\
+             col={active_border={colors={\"rgba(f7f3edee)\",\"rgba(f26367ee)\"},angle=0},inactive_border=\"rgba(ff6a00ee)\"}},\
              dwindle={preserve_split=true,smart_split=true,force_split=2},\
              master={mfact=0.8,orientation=\"center\"},\
              input={follow_mouse=3},\
@@ -692,18 +1009,38 @@ mod tests {
         for option in WmOption::ALL {
             assert!(paths.insert(option.hyprland_path()));
             assert!(WmOptions::observe_lua(option).contains(option.hyprland_path()));
-            assert!(o.display(option).chars().count() >= 2);
+            assert!(p.options.display(option).chars().count() >= 2);
         }
         assert_eq!(paths.len(), WmOption::ALL.len());
+        for field in FrameField::ALL {
+            assert!(!p.frame.display(field).is_empty());
+            assert!(!field.slug().is_empty());
+        }
+        for colour in FrameColor::ALL {
+            assert!(colour.hex().starts_with('#'));
+            assert!(!colour.label().is_empty());
+        }
     }
 
     #[test]
     fn save_refuses_an_out_of_range_value() {
-        let o = WmOptions {
-            gaps_in: 21,
-            ..WmOptions::default()
+        let bad = WmPrefs {
+            options: WmOptions {
+                gaps_in: 21,
+                ..WmOptions::default()
+            },
+            ..WmPrefs::default()
         };
-        assert!(!o.is_valid());
-        assert!(save(&o).is_err());
+        assert!(!bad.is_valid());
+        assert!(save(&bad).is_err());
+        let bad_angle = WmPrefs {
+            frame: FramePrefs {
+                angle: FRAME_ANGLE_MAX + 1,
+                ..FramePrefs::default()
+            },
+            ..WmPrefs::default()
+        };
+        assert!(!bad_angle.is_valid());
+        assert!(save(&bad_angle).is_err());
     }
 }

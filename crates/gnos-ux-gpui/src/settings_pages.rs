@@ -381,6 +381,8 @@ pub enum LiveControl {
     ReducedMotion,
     /// ADR-006: one compositor window option, one step in a direction.
     Wm(crate::wm_options::WmOption, i8),
+    /// ADR-007: one focus-frame or edge control, one step in a direction.
+    WmFrame(crate::wm_options::FrameField, i8),
 }
 
 /// SETTINGS-02: the live facts the pages show beside the observed services.
@@ -437,9 +439,9 @@ pub struct LiveFacts {
     pub keyboard: crate::settings_keyboard::KeyboardFacts,
     /// ADR-003: the profile's durable reduced-motion preference.
     pub reduced_motion: crate::settings_motion::MotionFacts,
-    /// ADR-006: the compositor window options as stored.
+    /// ADR-006/ADR-007: the compositor window options and frame as stored.
     #[cfg(feature = "component-lab")]
-    pub wm: crate::wm_options::WmOptions,
+    pub wm: crate::wm_options::WmPrefs,
     /// Q4 (M6): the installed applications the AppStack can show, in the
     /// AppStack's order: entry id, visible name, and whether shown.
     #[cfg(feature = "component-lab")]
@@ -571,6 +573,11 @@ impl SettingsAction {
             Self::Live(LiveControl::Wm(option, dir)) => format!(
                 "wm_{}_{}",
                 option.slug(),
+                if dir < 0 { "down" } else { "up" }
+            ),
+            Self::Live(LiveControl::WmFrame(field, dir)) => format!(
+                "wm_frame_{}_{}",
+                field.slug(),
                 if dir < 0 { "down" } else { "up" }
             ),
             Self::Live(control) => format!("live_{control:?}").to_lowercase(),
@@ -2122,11 +2129,13 @@ fn plugin_lines(registry: &'static gnos_modules::Registry) -> Vec<SettingsLine> 
     lines
 }
 
-/// ADR-006 / S-006: Réglages › Fenêtres, the eleven typed Hyprland window
-/// options (layout, gaps, dwindle, master, input, decoration).
+/// ADR-006 / ADR-007 / S-006: Réglages › Fenêtres — the eleven typed
+/// Hyprland window options, the edge's resize switch and the focus frame.
 #[cfg(feature = "component-lab")]
-fn wm_lines(wm: &crate::wm_options::WmOptions) -> Vec<SettingsLine> {
-    use crate::wm_options::WmOption as O;
+fn wm_lines(wm: &crate::wm_options::WmPrefs) -> Vec<SettingsLine> {
+    use crate::wm_options::{FrameField as F, WmOption as O};
+    let options = &wm.options;
+    let frame = &wm.frame;
     let mut lines = vec![
         SettingsLine::Header(t("Windows").into()),
         SettingsLine::Caption(
@@ -2149,17 +2158,17 @@ fn wm_lines(wm: &crate::wm_options::WmOptions) -> Vec<SettingsLine> {
             }
         };
         let value = match option {
-            O::Layout => t(wm.layout.label()).to_owned(),
-            O::GapsIn => format!("{} px", wm.gaps_in),
-            O::GapsOut => format!("{} px", wm.gaps_out),
-            O::PreserveSplit => on_off(wm.preserve_split),
-            O::SmartSplit => on_off(wm.smart_split),
-            O::ForceSplit => t(wm.force_split.label()).to_owned(),
-            O::Mfact => format!("{:.2}", wm.mfact),
-            O::Orientation => t(wm.orientation.label()).to_owned(),
-            O::FollowMouse => t(wm.follow_mouse.label()).to_owned(),
-            O::DimInactive => on_off(wm.dim_inactive),
-            O::DimStrength => format!("{:.2}", wm.dim_strength),
+            O::Layout => t(options.layout.label()).to_owned(),
+            O::GapsIn => format!("{} px", options.gaps_in),
+            O::GapsOut => format!("{} px", options.gaps_out),
+            O::PreserveSplit => on_off(options.preserve_split),
+            O::SmartSplit => on_off(options.smart_split),
+            O::ForceSplit => t(options.force_split.label()).to_owned(),
+            O::Mfact => format!("{:.2}", options.mfact),
+            O::Orientation => t(options.orientation.label()).to_owned(),
+            O::FollowMouse => t(options.follow_mouse.label()).to_owned(),
+            O::DimInactive => on_off(options.dim_inactive),
+            O::DimStrength => format!("{:.2}", options.dim_strength),
         };
         if option.is_stepper() {
             lines.push(SettingsLine::Stepper {
@@ -2176,12 +2185,56 @@ fn wm_lines(wm: &crate::wm_options::WmOptions) -> Vec<SettingsLine> {
             });
         }
         if option == O::FollowMouse {
-            lines.push(SettingsLine::Caption(t(wm.follow_mouse.hint()).into()));
+            lines.push(SettingsLine::Caption(t(options.follow_mouse.hint()).into()));
         }
         if option == O::DimStrength {
             lines.push(SettingsLine::Caption(
                 t("The veil only applies while inactive windows are veiled.").into(),
             ));
+        }
+    }
+    // ADR-007: the mockup's « Bord » then « Cadre de focus ».
+    lines.push(SettingsLine::Header(t("Edge").into()));
+    lines.push(SettingsLine::Choice {
+        label: t(F::ResizeOnBorder.label()).to_owned(),
+        value: if frame.resize_on_border {
+            t("On")
+        } else {
+            t("Off")
+        }
+        .to_owned(),
+        action: SettingsAction::Live(LiveControl::WmFrame(F::ResizeOnBorder, 1)),
+    });
+    lines.push(SettingsLine::Caption(
+        t("From the keyboard: Super+Ctrl+arrows.").into(),
+    ));
+    lines.push(SettingsLine::Header(t("Focus frame").into()));
+    lines.push(SettingsLine::Caption(
+        t("The focus frame colours are written to Hyprland's active and inactive borders.").into(),
+    ));
+    let colour_value = |c: crate::wm_options::FrameColor| format!("{} · {}", t(c.label()), c.hex());
+    for field in [F::ActiveA, F::ActiveB, F::Angle, F::Inactive] {
+        let label = t(field.label()).to_owned();
+        let value = match field {
+            F::ActiveA => colour_value(frame.active_a),
+            F::ActiveB => colour_value(frame.active_b),
+            F::Inactive => colour_value(frame.inactive),
+            F::Angle => format!("{}°", frame.angle),
+            F::ResizeOnBorder => unreachable!(),
+        };
+        if field.is_stepper() {
+            lines.push(SettingsLine::Stepper {
+                label,
+                value,
+                down: SettingsAction::Live(LiveControl::WmFrame(field, -1)),
+                up: SettingsAction::Live(LiveControl::WmFrame(field, 1)),
+            });
+        } else {
+            lines.push(SettingsLine::Choice {
+                label,
+                value,
+                action: SettingsAction::Live(LiveControl::WmFrame(field, 1)),
+            });
         }
     }
     lines
@@ -2990,7 +3043,7 @@ mod tests {
         keyboard: crate::settings_keyboard::KeyboardFacts::NONE,
         reduced_motion: crate::settings_motion::MotionFacts::NONE,
         #[cfg(feature = "component-lab")]
-        wm: crate::wm_options::WmOptions::DEFAULT,
+        wm: crate::wm_options::WmPrefs::DEFAULT,
     };
 
     #[cfg(feature = "component-lab")]
@@ -3547,7 +3600,7 @@ mod tests {
     }
 
     #[test]
-    fn windows_page_shows_the_eleven_typed_wm_options() {
+    fn windows_page_shows_the_typed_wm_options_and_focus_frame() {
         assert_eq!(PageId::Windows.slug(), "windows");
         assert_eq!(PageId::Windows.title(), "Windows");
         #[cfg(feature = "component-lab")]
@@ -3569,7 +3622,10 @@ mod tests {
                     _ => None,
                 })
                 .collect();
-            assert_eq!(controls.len(), crate::wm_options::WmOption::ALL.len());
+            assert_eq!(
+                controls.len(),
+                crate::wm_options::WmOption::ALL.len() + crate::wm_options::FrameField::ALL.len()
+            );
             assert!(
                 controls
                     .iter()
@@ -3598,6 +3654,26 @@ mod tests {
                     _ => None,
                 })
                 .collect();
+            assert!(
+                controls
+                    .iter()
+                    .any(|(l, v, _)| *l == "Resize at the edge" && *v == "On")
+            );
+            assert!(
+                controls
+                    .iter()
+                    .any(|(l, v, _)| *l == "Active, first colour" && *v == "Primary · #ff6a00")
+            );
+            assert!(
+                controls
+                    .iter()
+                    .any(|(l, v, _)| *l == "Gradient angle" && *v == "45°")
+            );
+            assert!(
+                controls
+                    .iter()
+                    .any(|(l, v, _)| *l == "Inactive" && *v == "Outline · #30373e")
+            );
             for g in [
                 "Windows",
                 "Layout",
@@ -3605,6 +3681,8 @@ mod tests {
                 "Master",
                 "Input",
                 "Decoration",
+                "Edge",
+                "Focus frame",
             ] {
                 assert!(headers.contains(&g), "missing group {g}: {headers:?}");
             }
@@ -3628,16 +3706,17 @@ mod tests {
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
-    /// most 116 choice and stepper controls (90 on the default facts, 91
-    /// with the profile client, 105 with the shell's surfaces, 116 with the
-    /// eleven Fenêtres window options). Adding one takes another's place, or
-    /// an ADR raises the ratchet and says why (ADR-001: the Advanced page,
-    /// 11 of 11 native controls landed — material spring, Congé, Arrondi,
-    /// Marge autour des cartes, Retrait des cartes du bord, frame thickness
-    /// and rounding, Coins du trou; ADR-005: the 105 ceiling; ADR-002: the
-    /// Region choice; ADR-003: the Reduced motion choice of Appearance;
-    /// ADR-004: the AppStack behaviour on the Deck page, 94; ADR-006:
-    /// Fenêtres and its eleven typed window options, 21 pages and 116).
+    /// most 121 choice and stepper controls (90 on the default facts, 91
+    /// with the profile client, 105 with the shell's surfaces, 121 with the
+    /// Fenêtres window options, focus frame and edge switch). Adding one
+    /// takes another's place, or an ADR raises the ratchet and says why
+    /// (ADR-001: the Advanced page, 11 of 11 native controls landed —
+    /// material spring, Congé, Arrondi, Marge autour des cartes, Retrait des
+    /// cartes du bord, frame thickness and rounding, Coins du trou; ADR-005:
+    /// the 105 ceiling; ADR-002: the Region choice; ADR-003: the Reduced
+    /// motion choice of Appearance; ADR-004: the AppStack behaviour on the
+    /// Deck page, 94; ADR-006: Fenêtres and its eleven typed window options,
+    /// 21 pages and 116; ADR-007: the focus frame and the edge switch, 121).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -3660,7 +3739,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 116;
+    const SETTINGS_CONTROLS_RATCHET: usize = 121;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {
