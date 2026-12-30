@@ -177,3 +177,10 @@ livré ; la page Mouvements (overrides persistés, actions, Q9) puis
 Contrôles (registre de raccourcis, bloc signé, macros/commandes) suivent.
 `SETTINGS_CONTROLS_RATCHET` vaut 253 ; la page **Mouvements** est livrée
 (22 pages / 160 contrôles) le 2026-12-30 ; **Contrôles** reste à livrer.
+
+## Décision opérateur 2026-12-30 — bloc signé
+
+Le bloc signé est écrit dans le fichier dédié `~/.config/hypr/gnosix.conf`
+(inclus par `hyprland.conf`), sur action explicite uniquement, avec
+sauvegarde/rollback et refus d’écraser une retouche manuelle. Jamais
+d’écriture directe dans `hyprland.conf`.

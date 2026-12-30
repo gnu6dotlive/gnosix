@@ -165,3 +165,14 @@ qui nomme la décision utilisateur remplacée et son coût mesuré.
 - Reste : la page Contrôles (23e page, 93 contrôles, kinds `Shortcut` et
   `TextField`), ses actions `LiveControl`, le rendu/layout, le harnais
   imbriqué et Q9 `reglages-controles`.
+
+## Décision opérateur 2026-12-30 — écriture du bloc signé
+
+L’opérateur autorise l’écriture du bloc signé `# gnosix:begin … # gnosix:end`
+dans un **fichier dédié `~/.config/hypr/gnosix.conf`**, inclus par
+`hyprland.conf`, et jamais directement dans `hyprland.conf`. L’écriture n’a
+lieu que sur **action explicite** de l’opérateur, avec sauvegarde et
+rollback ; une retouche manuelle du fichier dédié est détectée par la
+signature et n’est jamais écrasée sans accord (import ou réécriture). La
+lecture de la dérive reste `hyprctl binds -j` ; le Super du labo reste hors
+produit.
