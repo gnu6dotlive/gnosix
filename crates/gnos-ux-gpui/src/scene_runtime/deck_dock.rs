@@ -285,7 +285,7 @@ impl SceneHost {
         use crate::deck::MAX_DOTS;
         use crate::reference_bar::{
             COLOR_CARD_INK, COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT,
-            COLOR_PRIMARY, COLOR_SURFACE_CONTAINER, COLOR_SURFACE_CONTAINER_HIGHEST,
+            COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST,
         };
         let Some(shape) = self.deck_shape.clone() else {
             return dock;
@@ -894,9 +894,10 @@ impl SceneHost {
             }));
         }
         dock = dock.child(handle_el);
-        // ADR-012/V-006: the stash drawer, attached to the handle: one row
-        // per stashed window in the order it was put away; a press on a row
-        // draws that window back.
+        // ADR-012/V-006: the stash drawer, attached to the handle, holds
+        // the put-away windows as titled cards with the Deck's form and face,
+        // in a wrapping grid in the order they were put away (ADR-020); a
+        // press on a card draws that window back.
         if self.stash_drawer_open
             && self.deck_turn.is_none()
             && !self.settings.is_open()
@@ -904,7 +905,15 @@ impl SceneHost {
         {
             let drawer =
                 crate::product_stash::drawer_rect(shape.base, shape.grows_up, stash_entries.len());
-            let row_items: Vec<gpui::AnyElement> = if stash_entries.is_empty() {
+            let face_h = crate::product_stash::drawer_face_height(form);
+            let card_h = crate::product_stash::drawer_card_height(face_h);
+            let mut drawer_icons: Vec<Option<std::path::PathBuf>> =
+                Vec::with_capacity(stash_entries.len());
+            for entry in &stash_entries {
+                drawer_icons.push(entry.icon.as_deref().and_then(|name| self.app_icon(name)));
+            }
+            let dragging = self.stash_drag.as_ref().filter(|drag| drag.moved);
+            let card_items: Vec<gpui::AnyElement> = if stash_entries.is_empty() {
                 vec![
                     div()
                         .flex()
@@ -912,56 +921,139 @@ impl SceneHost {
                         .justify_center()
                         .w(px(crate::product_stash::DRAWER_WIDTH
                             - 2.0 * crate::product_stash::DRAWER_PAD))
-                        .h(px(crate::product_stash::DRAWER_ROW))
+                        .h(px(30.0))
                         .text_size(px(12.5))
                         .text_color(rgba(COLOR_ON_SURFACE_VARIANT))
                         .child(gnos_i18n::t("The stash is empty"))
                         .into_any_element(),
                 ]
             } else {
-                let dragging = self.stash_drag.as_ref().filter(|drag| drag.moved);
                 stash_entries
                     .iter()
                     .enumerate()
                     .map(|(index, entry)| {
-                        div()
+                        let held = crate::deck::held_card(
+                            form,
+                            deck_prefs.card_face,
+                            crate::product_stash::DRAWER_FACE_W,
+                            face_h,
+                        );
+                        let badge = entry.badge();
+                        let red = entry.suit == "♦" || entry.suit == "♥";
+                        let idx_ink = suit_red(red, held.dark);
+                        let glyph_size = held.pip * 0.70;
+                        let glyph = match drawer_icons.get(index).and_then(|p| p.as_ref()) {
+                            Some(path) => gpui::img(path.clone())
+                                .w(px(glyph_size))
+                                .h(px(glyph_size))
+                                .rounded(px(4.0))
+                                .into_any_element(),
+                            None => div()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
+                                .text_size(px(12.0))
+                                .text_color(if held.tile {
+                                    crate::theme::fixed(entry.colour | 0xff00_0000)
+                                } else {
+                                    crate::theme::fixed(0x111418ff)
+                                })
+                                .child(badge.clone())
+                                .into_any_element(),
+                        };
+                        let mut pip = div()
+                            .w(px(held.pip))
+                            .h(px(held.pip))
                             .flex()
                             .items_center()
-                            .gap(px(8.0))
-                            .w(px(crate::product_stash::DRAWER_WIDTH
-                                - 2.0 * crate::product_stash::DRAWER_PAD))
-                            .h(px(crate::product_stash::DRAWER_ROW))
+                            .justify_center()
+                            .child(glyph);
+                        if !held.tile {
+                            pip = pip
+                                .rounded(px(held.pip * 0.30))
+                                .bg(crate::theme::fixed(entry.colour | 0xff00_0000));
+                        }
+                        let mut face = div()
+                            .relative()
+                            .flex_none()
+                            .w(px(crate::product_stash::DRAWER_FACE_W))
+                            .h(px(face_h))
+                            .rounded(px(held.radius))
+                            .bg(face_bg())
+                            .border_1()
+                            .border_color(face_border())
+                            .shadow(vec![
+                                gpui::BoxShadow::new(px(0.0), px(3.0), rgba(0x00000059).into())
+                                    .blur_radius(px(10.0)),
+                            ])
+                            .overflow_hidden()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(pip);
+                        if held.corners {
+                            let corner = |top_left: bool| {
+                                div()
+                                    .absolute()
+                                    .when(top_left, |d| d.left(px(3.0)).top(px(3.0)))
+                                    .when(!top_left, |d| d.right(px(3.0)).bottom(px(3.0)))
+                                    .flex()
+                                    .flex_col()
+                                    .items_center()
+                                    .child(
+                                        div()
+                                            .font_family(crate::product_fonts::PRODUCT_FONT_BOLD)
+                                            .text_size(px(10.0))
+                                            .line_height(px(10.0))
+                                            .text_color(idx_ink)
+                                            .child(badge.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+                                            .text_size(px(9.0))
+                                            .line_height(px(9.0))
+                                            .text_color(idx_ink)
+                                            .child(entry.suit),
+                                    )
+                            };
+                            face = face.child(corner(true));
+                            if form != CardForm::Tarot {
+                                face = face.child(corner(false));
+                            }
+                        }
+                        let title = div()
+                            .w(px(80.0))
+                            .h(px(crate::product_stash::DRAWER_TITLE_H))
+                            .overflow_hidden()
+                            .text_center()
+                            .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+                            .text_size(px(11.0))
+                            .line_height(px(14.0))
+                            .text_color(rgba(COLOR_ON_SURFACE))
+                            .child(entry.label().to_owned());
+                        div()
+                            .flex()
+                            .flex_none()
+                            .flex_col()
+                            .items_center()
+                            .gap(px(crate::product_stash::DRAWER_CARD_GAP))
+                            .w(px(crate::product_stash::DRAWER_CARD_W))
+                            .h(px(card_h))
+                            .p(px(crate::product_stash::DRAWER_CARD_PAD))
                             .rounded(px(crate::product_design::ProductRadius::control()))
-                            .bg(rgba(COLOR_SURFACE_CONTAINER))
-                            .px(px(8.0))
-                            .when(dragging.is_some_and(|drag| drag.from == index), |row| {
-                                row.opacity(0.4)
+                            .when(dragging.is_some_and(|drag| drag.from == index), |card| {
+                                card.opacity(0.4)
                             })
                             .when(
                                 dragging.is_some_and(|drag| {
                                     drag.target == index && drag.target != drag.from
                                 }),
-                                |row| row.border_2().border_color(rgba(COLOR_PRIMARY)),
+                                |card| card.border_2().border_color(rgba(COLOR_PRIMARY)),
                             )
-                            .child(
-                                div()
-                                    .w(px(8.0))
-                                    .h(px(8.0))
-                                    .rounded(px(2.0))
-                                    .bg(rgba(entry.colour | 0xff00_0000)),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .overflow_hidden()
-                                    .whitespace_nowrap()
-                                    .text_ellipsis()
-                                    .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
-                                    .text_size(px(12.5))
-                                    .text_color(rgba(COLOR_ON_SURFACE))
-                                    .child(entry.label().to_owned()),
-                            )
+                            .child(face)
+                            .child(title)
                             .into_any_element()
                     })
                     .collect()
@@ -975,17 +1067,18 @@ impl SceneHost {
                 .rounded(px(crate::panel_rail::radius()))
                 .p(px(crate::product_stash::DRAWER_PAD))
                 .flex()
-                .flex_col()
+                .flex_wrap()
+                .items_start()
                 .gap(px(crate::product_stash::DRAWER_GAP));
             // ADR-016: when the shell field paints this shape, the drawer only
-            // carries its rows; otherwise it keeps its own hull.
+            // carries its cards; otherwise it keeps its own hull.
             if !field_painted {
                 drawer_el = drawer_el
                     .border_1()
                     .border_color(rgba(COLOR_OUTLINE_VARIANT))
                     .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST));
             }
-            dock = dock.child(drawer_el.children(row_items));
+            dock = dock.child(drawer_el.children(card_items));
         }
         // Agnosix M6: the AppStack's search field is the floating panel's
         // own field (top of the panel); beside a turned Deck it is the
@@ -1066,16 +1159,16 @@ impl SceneHost {
                     drag.moved = true;
                 }
                 if let Some(shape) = self.deck_shape.as_ref() {
-                    let count = self.product_runtime.stashed_applications().len().max(1);
-                    let drawer =
-                        crate::product_stash::drawer_rect(shape.base, shape.grows_up, count);
-                    let stride =
-                        crate::product_stash::DRAWER_ROW + crate::product_stash::DRAWER_GAP;
-                    let relative =
-                        (y - drawer.y - crate::product_stash::DRAWER_PAD + stride / 2.0) / stride;
-                    drag.target = (relative.floor() as isize)
-                        .clamp(0, count.saturating_sub(1) as isize)
-                        as usize;
+                    let count = self.product_runtime.stashed_applications().len();
+                    if count > 0 {
+                        let face_h = crate::product_stash::drawer_face_height(
+                            crate::surface_prefs::current().deck_look.card_form,
+                        );
+                        let drawer =
+                            crate::product_stash::drawer_rect(shape.base, shape.grows_up, count);
+                        drag.target =
+                            crate::product_stash::drawer_target_index(drawer, count, face_h, x, y);
+                    }
                 }
                 cx.notify();
                 return;
@@ -1349,8 +1442,11 @@ impl SceneHost {
             self.stash_reported = Some(stash_line);
         }
         let drawer_line = if self.stash_drawer_open {
+            let face_h = crate::product_stash::drawer_face_height(
+                crate::surface_prefs::current().deck_look.card_form,
+            );
             let drawer = crate::product_stash::drawer_rect(base, grows_up, entries.len());
-            let rows = entries
+            let cards = entries
                 .iter()
                 .enumerate()
                 .map(|(index, entry)| {
@@ -1358,7 +1454,12 @@ impl SceneHost {
                         "{{{index} class={} title={:?} rect={}}}",
                         entry.class,
                         entry.title,
-                        r(&crate::product_stash::drawer_row_rect(drawer, index))
+                        r(&crate::product_stash::drawer_card_rect(
+                            drawer,
+                            index,
+                            entries.len(),
+                            face_h,
+                        ))
                     )
                 })
                 .collect::<Vec<_>>()
@@ -1370,7 +1471,7 @@ impl SceneHost {
                 && !self.settings.is_open()
                 && !self.stack.is_visible();
             format!(
-                "GNOS_UX_STASH_DRAWER state=open count={} rect={} rows=[{rows}] extrusion={}",
+                "GNOS_UX_STASH_DRAWER state=open count={} rect={} cards=[{cards}] extrusion={}",
                 entries.len(),
                 r(&drawer),
                 if field { "field" } else { "own" }

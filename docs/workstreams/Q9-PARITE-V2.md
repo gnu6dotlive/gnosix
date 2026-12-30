@@ -192,6 +192,22 @@ passants.
 - Gates : `gnos-ux-gpui --lib --features component-lab` **1110 passés,
   1 ignoré** ; `fmt`, `i18n`, clippy et `cargo xtask ci` verts.
 
+## V-006 : tiroir de cache en cartes (2026-12-30, ADR-020)
+
+Le tiroir de cache peint les fenêtres rangées en **cartes titrées** à la
+forme/face du Deck (grille 2 colonnes de 88 px, face 48 px à hauteur
+48/67/84 px selon tuile/carte/tarot, pastille colorée, coins initiale/suite,
+titre 2 lignes), à la place des rangées ; clic de restauration,
+réordonnancement et glisser hors tiroir conservés. Imbriqué complet :
+`STASH_OK stashed=special:stash restored=1 title2_restored=1 drawer=1
+reorder=1 remaining=special:stash;1`, `STASH_DRAG_OK card_to_stash=1
+row_to_desktop=1 remaining=special:stash`, `INTERACT_OK` ; captures
+`docs/evidence/stash-cards/14b-stash-drawer.png` et
+`14c-stash-reordered.png` ; reçu `GNOS_UX_STASH_DRAWER … cards=[…]`.
+Non-régression Q9 (tiroir fermé dans les états Q9) : `applications` PASS
+(`mae=0.0194`, `changed=0.0551`, `luma=0.0188`), `deck-jetons` PASS
+(`mae=0.0193`, `changed=0.0427`, `luma=0.0192`).
+
 ## Première paire réelle (2026-12-29)
 
 `python3 tools/q9_v2_capture.py` capture le bureau vide en 916×1042 :

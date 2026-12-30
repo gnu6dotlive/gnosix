@@ -27,7 +27,7 @@ attached surface outside the field.
    AppStack) and the Deck is fused (`DeckForm::Fused`, the default).
 2. **Painting follows the field.** `deck_dock` takes `field_painted` (true
    when the field carries this Deck); when true the drawer paints only its
-   rows and padding, without its own background or border. When the Deck is
+   cards and padding, without its own background or border. When the Deck is
    apart or the material has its own opacity, the previous own hull remains.
 3. **Observability.** `GNOS_UX_STASH_DRAWER …` now ends with
    `extrusion=field` (or `own`), so the nested harness records which path was

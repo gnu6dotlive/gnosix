@@ -1,0 +1,54 @@
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[707.4,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[697.9,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[689.7,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[684.0,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[680.2,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[677.5,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[676.0,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[674.9,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[674.3,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[673.9,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[673.6,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[673.4,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[673.3,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[673.2,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[673.1,955.0,32.0,67.0]
+GNOS_UX_STASH state=drawer open=true count=1
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[707.6,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=2 slices=2 rect=[677.5,955.0,32.0,67.0]
+GNOS_UX_STASH_DRAWER state=open count=2 rect=[509.5,814.0,200.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[517.5,822.0,88.0,107.0]};{1 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" rect=[613.5,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=observed count=2 slices=2 rect=[675.6,955.0,32.0,67.0]
+GNOS_UX_STASH_DRAWER state=open count=2 rect=[507.6,814.0,200.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[515.6,822.0,88.0,107.0]};{1 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" rect=[611.6,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=observed count=2 slices=2 rect=[674.5,955.0,32.0,67.0]
+GNOS_UX_STASH_DRAWER state=open count=2 rect=[506.5,814.0,200.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[514.5,822.0,88.0,107.0]};{1 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" rect=[610.5,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=observed count=2 slices=2 rect=[673.7,955.0,32.0,67.0]
+GNOS_UX_STASH_DRAWER state=open count=2 rect=[505.7,814.0,200.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[513.7,822.0,88.0,107.0]};{1 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" rect=[609.7,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=observed count=2 slices=2 rect=[673.4,955.0,32.0,67.0]
+GNOS_UX_STASH_DRAWER state=open count=2 rect=[505.4,814.0,200.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[513.4,822.0,88.0,107.0]};{1 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" rect=[609.4,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=observed count=2 slices=2 rect=[673.3,955.0,32.0,67.0]
+GNOS_UX_STASH_DRAWER state=open count=2 rect=[505.3,814.0,200.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[513.3,822.0,88.0,107.0]};{1 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" rect=[609.3,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=observed count=2 slices=2 rect=[673.2,955.0,32.0,67.0]
+GNOS_UX_STASH_DRAWER state=open count=2 rect=[505.2,814.0,200.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[513.2,822.0,88.0,107.0]};{1 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" rect=[609.2,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=observed count=2 slices=2 rect=[673.1,955.0,32.0,67.0]
+GNOS_UX_STASH_DRAWER state=open count=2 rect=[505.1,814.0,200.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[513.1,822.0,88.0,107.0]};{1 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" rect=[609.1,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=reorder from=0 to=1 order=[/tmp - fish;~/Projects/.worktrees/gnosix-p0 - fish]
+GNOS_UX_STASH_DRAWER state=open count=2 rect=[505.1,814.0,200.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" rect=[513.1,822.0,88.0,107.0]};{1 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[609.1,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=restore entry=0 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" outcome=Ok("restored:/tmp - fish")
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[707.6,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[710.3,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[718.9,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[725.6,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[730.4,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[733.7,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[735.8,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[737.3,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[738.2,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[738.9,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[739.3,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[739.6,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[707.6,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=2 slices=2 rect=[673.1,955.0,32.0,67.0]
+GNOS_UX_STASH state=drawer open=true count=2
+GNOS_UX_STASH_DRAWER state=open count=2 rect=[505.1,814.0,200.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[513.1,822.0,88.0,107.0]};{1 class=org.freedesktop.weston.wayland-terminal title="/tmp - fish" rect=[609.1,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=restore entry=0 via=drag class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" outcome=Ok("restored:~/Projects/.worktrees/gnosix-p0 - fish")
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[707.6,955.0,32.0,67.0]
