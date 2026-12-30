@@ -177,8 +177,15 @@ fn log_helper(line: &str) {
     }
 }
 
+static EVDEV_DIR_ARG: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
 fn spawn_evdev_readers(tx: mpsc::Sender<(u16, i32)>) {
-    let Ok(entries) = std::fs::read_dir("/dev/input") else {
+    let dir = EVDEV_DIR_ARG
+        .get()
+        .cloned()
+        .or_else(|| std::env::var_os("GNOSIX_WINDOW_CARD_EVDEV_DIR").map(std::path::PathBuf::from))
+        .unwrap_or_else(|| std::path::PathBuf::from("/dev/input"));
+    let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -242,6 +249,11 @@ fn main() {
         && let Some(path) = args.get(index + 1)
     {
         let _ = SOCKET_ARG.set(std::path::PathBuf::from(path));
+    }
+    if let Some(index) = args.iter().position(|arg| arg == "--evdev")
+        && let Some(path) = args.get(index + 1)
+    {
+        let _ = EVDEV_DIR_ARG.set(std::path::PathBuf::from(path));
     }
     if args.iter().any(|arg| arg == "clipboard") {
         clipboard_hook();
