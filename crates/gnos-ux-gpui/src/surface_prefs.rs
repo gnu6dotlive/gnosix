@@ -2733,6 +2733,30 @@ mod tests {
                 ..Default::default()
             },
         );
+        assert_eq!(
+            p.motion_for("deck.stash.card", "desktop.window")
+                .unwrap()
+                .key(),
+            "deck.stash.card->desktop.window"
+        );
+        p.motion.insert(
+            "deck.stash.card->desktop.window".to_owned(),
+            crate::motion_contracts::MotionOverride {
+                dur_ms: Some(680.0),
+                path: Some(crate::motion_contracts::ContractPath::Arc),
+                turn: Some(crate::motion_contracts::ContractTurn::Fold),
+                ..Default::default()
+            },
+        );
+        let restored = p.motion_for("deck.stash.card", "desktop.window").unwrap();
+        assert_eq!(
+            (restored.dur_ms, restored.path, restored.turn),
+            (
+                680.0,
+                crate::motion_contracts::ContractPath::Arc,
+                crate::motion_contracts::ContractTurn::Fold
+            )
+        );
         let launched = p.motion_for("held.card", "desktop.window").unwrap();
         assert_eq!(
             (launched.dur_ms, launched.path, launched.turn),

@@ -325,3 +325,25 @@ produit.
 - Limite : la cible est la zone de fenêtre ouverte au point de dépôt (le
   shell n’a pas la géométrie de tuilage Hyprland) ; le lancement réel dans
   le bac à sable isolé rend `SPAWN_FAILED` (pas de systemd utilisateur).
+
+## Livraison 2026-12-30 — vol natif `deck.stash.card -> desktop.window`
+
+- `SceneHost::start_stash_restore_flight` (`deck_flight.rs`) : la
+  restauration d’une fenêtre de la cache (clic sur la carte du tiroir ou
+  glisser hors du tiroir, dans `deck_pointer_up`) vole de la carte du tiroir
+  (`product_stash::drawer_card_rect`) vers sa case de bureau (moitié de
+  l’espace, centrée sur le dépôt ou au centre) sous le contrat exact
+  `deck.stash.card->desktop.window` (arc -40, pliée, 340 ms par défaut) ;
+  override Mouvements lu par `SurfacePrefs::motion_for`, mouvement réduit
+  respecté. Reçus `GNOS_UX_FLIGHT state=start/settled`.
+- Test `motion_overrides_persist_step_and_reset_through_the_surface_preferences`
+  étendu : `deck.stash.card->desktop.window` résolu et override `680 ms /
+  arc / fold` relu.
+- Preuve imbriquée `stash-restore-flight` (override `deck.stash.card->desktop.window`
+  dur=680 ms path=arc turn=fold) : `GNOS_UX_STASH state=restore … outcome=Ok`,
+  `GNOS_UX_FLIGHT state=start … dur_ms=680 path=Arc turn=Fold arc=-40.0`,
+  `GNOS_UX_FLIGHT state=settled … p=1.000`, `STASH_RESTORE_FLIGHT_OK`,
+  capture `docs/evidence/stash-restore-flight/01l-stash-restore-flight.png`.
+- Reste : `bar.ws` (dépôt sur une case d’espace de travail, qui demande le
+  ciblage des workspaces de la Bar et le déplacement de fenêtre Hyprland),
+  `held.window`, les résidus V-008/V-009.
