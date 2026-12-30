@@ -1,0 +1,59 @@
+// Q9 v2 web capture: serve the Agnosix mockup build, load a frozen scene state
+// through decklab.loadSceneState, and screenshot #holder at the state's output
+// size so it can be compared with the native capture of the same state.
+//
+//   node tools/q9_web_capture.cjs <desk-dir> <state.json> <out.png> <width> <height>
+//
+// Playwright and Chromium come from the desk QA environment, overridable via
+// Q9_PLAYWRIGHT and Q9_CHROME.
+const fs = require('fs');
+const path = require('path');
+const desk = process.argv[2];
+const statePath = process.argv[3];
+const outPath = process.argv[4];
+const width = Number(process.argv[5]);
+const height = Number(process.argv[6]);
+const pw = process.env.Q9_PLAYWRIGHT || '/usr/lib/node_modules/@playwright/cli/node_modules/playwright-core';
+const chrome = process.env.Q9_CHROME || path.join(process.env.HOME, '.cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-linux64/chrome-headless-shell');
+const { serveDist } = require(path.join(desk, 'qa/serve.cjs'));
+const { chromium } = require(pw);
+
+(async () => {
+  const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  const server = await serveDist();
+  const port = server.address().port;
+  const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
+  try {
+    // fit() scales outputs to (stage - 32): a viewport of W+32 x H+32 with
+    // the lab chrome hidden gives an exact 1:1 #holder of W x H.
+    const ctx = await browser.newContext({ viewport: { width: width + 32, height: height + 32 }, reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(`http://127.0.0.1:${port}/agnosix/maquette/`);
+    await page.waitForFunction(() => window.decklab && typeof window.decklab.loadSceneState === 'function', { timeout: 15000 });
+    await page.addStyleTag({ content: `
+      .top, #maquetteBanner, #side { display: none !important; }
+      .app { display: block !important; height: 100vh !important; }
+      .work { display: block !important; grid-template-columns: none !important; min-height: 0 !important; }
+      #stage { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; padding: 16px !important; display: block !important; overflow: hidden !important; }
+    `});
+    await page.waitForTimeout(900);
+    const res = await page.evaluate(s => window.decklab.loadSceneState(s), state);
+    if (!res.ok) {
+      console.error('STATE_REFUSED ' + JSON.stringify(res.errors));
+      process.exitCode = 2;
+      return;
+    }
+    await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+    await page.waitForTimeout(900);
+    await page.mouse.move(2, 2);
+    await page.waitForTimeout(300);
+    if (errors.length) console.error('PAGEERRORS ' + JSON.stringify(errors));
+    await page.locator('#holder').screenshot({ path: outPath });
+    console.log(`WEB_OK ${width}x${height} ${outPath}`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+})().catch(e => { console.error(e); process.exit(1); });
