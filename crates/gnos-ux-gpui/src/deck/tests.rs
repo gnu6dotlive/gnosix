@@ -228,3 +228,85 @@ fn running_cards_keep_their_first_observed_order_across_snapshots() {
     keep_observed_order(&mut fourth, &mut seen);
     assert_eq!(keys(&fourth), ["class:c", "class:b"]);
 }
+
+fn installed_with(
+    id: &str,
+    entries: &[(&str, &str, &str)],
+) -> Vec<ProductInstalledApplicationContent> {
+    let root =
+        std::env::temp_dir().join(format!("gnosix-deck-defaults-{id}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    for (file, name, categories) in entries {
+        std::fs::write(
+            root.join(file),
+            format!(
+                "[Desktop Entry]\nType=Application\nName={name}\nExec=/bin/true\nCategories={categories}\n"
+            ),
+        )
+        .unwrap();
+    }
+    let catalog = ApplicationCatalog::discover(
+        &ApplicationCatalogRoots::from_application_dirs(vec![root]),
+        &LocalePreferences::neutral(),
+        DesktopEnvironment::from_names(["GNOSIX".to_owned()]),
+    );
+    let mut runtime = ProductRuntime::default();
+    runtime.set_application_catalog(Arc::new(catalog));
+    runtime.installed_applications()
+}
+
+#[test]
+fn default_cards_follow_the_mockup_roles_in_order() {
+    let installed = installed_with(
+        "roles",
+        &[
+            ("browser.desktop", "Browser", "Network;WebBrowser;"),
+            ("chat.desktop", "Chat", "Network;Chat;InstantMessaging;"),
+            ("player.desktop", "Player", "AudioVideo;Player;"),
+            ("audio.desktop", "Audio", "AudioVideo;AudioPlayer;"),
+            ("editor.desktop", "Editor", "Utility;TextEditor;"),
+            ("files.desktop", "Files", "System;FileManager;"),
+            ("notes.desktop", "Notes", "Office;"),
+            ("terminal.desktop", "Terminal", "System;TerminalEmulator;"),
+        ],
+    );
+    assert_eq!(
+        default_pins(&installed),
+        [
+            "files.desktop",
+            "terminal.desktop",
+            "editor.desktop",
+            "browser.desktop",
+            "audio.desktop",
+            "chat.desktop"
+        ]
+    );
+}
+
+#[test]
+fn default_cards_fall_back_to_the_generic_player_and_never_repeat_an_app() {
+    let installed = installed_with(
+        "fallback",
+        &[
+            (
+                "all.desktop",
+                "All",
+                "TextEditor;WebBrowser;AudioVideo;Player;",
+            ),
+            ("chat.desktop", "Chat", "Network;Chat;"),
+        ],
+    );
+    assert_eq!(
+        default_pins(&installed),
+        ["all.desktop", "chat.desktop"],
+        "one app fills several roles once; Player covers music"
+    );
+    assert!(
+        default_pins(&installed_with(
+            "none",
+            &[("game.desktop", "Game", "Game;")]
+        ))
+        .is_empty()
+    );
+}

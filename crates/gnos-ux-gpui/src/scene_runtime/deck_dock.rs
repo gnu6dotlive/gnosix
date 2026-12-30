@@ -35,26 +35,29 @@ pub(super) const DECELERATION_SHARE: f32 = 0.12;
 /// DECK-01A: the pins store, read once at start on the native rail. A
 /// malformed file is reported and treated as no pins; it is never rewritten
 /// (DECK-01D: the second value says whether the store may be written).
+/// ADR-015: the third value is whether no pin preference exists yet (the
+/// store file is absent), so the default hand may fill the Deck.
 #[cfg(feature = "component-lab")]
-pub(super) fn load_deck_pins(native: bool) -> (crate::deck::DeckPins, bool) {
+pub(super) fn load_deck_pins(native: bool) -> (crate::deck::DeckPins, bool, bool) {
     if !native {
-        return (crate::deck::DeckPins::default(), false);
+        return (crate::deck::DeckPins::default(), false, false);
     }
     let Some(path) = crate::deck::DeckPins::default_path() else {
         println!("GNOS_UX_DECK_PINS status=no_state_dir count=0");
-        return (crate::deck::DeckPins::default(), false);
+        return (crate::deck::DeckPins::default(), false, true);
     };
+    let absent = !path.exists();
     match crate::deck::DeckPins::load(&path) {
         Ok(pins) => {
             println!(
                 "GNOS_UX_DECK_PINS status=loaded count={}",
                 pins.pinned.len()
             );
-            (pins, true)
+            (pins, true, absent)
         }
         Err(error) => {
             println!("GNOS_UX_DECK_PINS status=refused count=0 detail={error}");
-            (crate::deck::DeckPins::default(), false)
+            (crate::deck::DeckPins::default(), false, false)
         }
     }
 }
