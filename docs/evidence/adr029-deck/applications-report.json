@@ -1,0 +1,34 @@
+{
+  "schema": "gnosix.parity-report.v1",
+  "reference": {
+    "path": "/tmp/opencode/q9-adr029-applications/web.png",
+    "sha256": "6bd17afacddf17234badddcd54b29bd2e1894450b97c7832773c51b1190cad24",
+    "dimensions": [
+      916,
+      1042
+    ]
+  },
+  "candidate": {
+    "path": "/tmp/opencode/q9-adr029-applications/native.png",
+    "sha256": "b983e0a552f1c03c0d75cbfe468be1d293cbcd4e3d528b1321daa19ec1936f1d",
+    "dimensions": [
+      916,
+      1042
+    ]
+  },
+  "metrics": {
+    "mae": 0.015034,
+    "changed": 0.045075,
+    "luma": 0.014082,
+    "changed_pixels": 43023,
+    "pixels": 954472,
+    "max_channel_error": 0.9490196078431372
+  },
+  "thresholds": {
+    "mae": 0.035,
+    "changed": 0.2,
+    "luma": 0.02
+  },
+  "verdict": "pass",
+  "reasons": []
+}

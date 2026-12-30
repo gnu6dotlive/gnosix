@@ -163,6 +163,24 @@ impl StashDrawer {
         &self.order
     }
 
+    pub fn set_order(&mut self, order: Vec<String>) {
+        self.order = order;
+    }
+
+    /// ADR-029: merge observed stash keys into the shared global order:
+    /// stale keys leave, new keys append in observation order. Returns
+    /// whether the order changed.
+    pub fn merge_shared_order(&mut self, observed_keys: &[String]) -> bool {
+        let before = self.order.clone();
+        self.order.retain(|key| observed_keys.contains(key));
+        for key in observed_keys {
+            if !self.order.contains(key) {
+                self.order.push(key.clone());
+            }
+        }
+        self.order != before
+    }
+
     /// Move the entry at `from` to `to` (clamped); returns whether the order
     /// changed.
     pub fn move_entry(&mut self, from: usize, to: usize) -> bool {
@@ -305,6 +323,49 @@ pub fn slice_colour(class: &str) -> u32 {
         hash = hash.wrapping_mul(0x0100_0193);
     }
     STASH_COLOURS[hash as usize % STASH_COLOURS.len()]
+}
+
+/// ADR-029: the one cache order shared by every output and scene, in
+/// `$XDG_STATE_HOME/gnosix/stash-order` (fallback `~/.local/state`).
+pub fn stash_order_path() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("XDG_STATE_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/state"))
+        })?;
+    Some(base.join("gnosix").join("stash-order"))
+}
+
+/// Reads the shared cache order (one key per line; missing file = empty).
+pub fn load_stash_order() -> Vec<String> {
+    let Some(path) = stash_order_path() else {
+        return Vec::new();
+    };
+    std::fs::read_to_string(path)
+        .map(|text| {
+            text.lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Writes the shared cache order for every scene/output.
+pub fn save_stash_order(order: &[String]) {
+    let Some(path) = stash_order_path() else {
+        return;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let body = if order.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", order.join("\n"))
+    };
+    let _ = std::fs::write(path, body);
 }
 
 /// A Lua string literal for arbitrary text.
@@ -588,5 +649,68 @@ mod tests {
         assert!(lua.contains(r#"local title="a \"quoted\" \\ window";"#));
         assert!(lua.contains(r#"cw.name=="special:stash" and w.class==cls"#));
         assert!(lua.contains("window = target, follow = true"));
+    }
+
+    #[test]
+    fn one_global_cache_order_is_shared_between_monitors_and_scenes() {
+        let stashed = |keys: &[&str]| -> Vec<ProductApplicationContent> {
+            keys.iter()
+                .enumerate()
+                .map(|(i, class)| ProductApplicationContent {
+                    bounds: None,
+                    reference: gnos_ux_product_intent::ObservedSurfaceReference::new(
+                        gnosix_desktop_model::SurfaceId::from_bytes([i as u8 + 1; 16]),
+                        gnosix_desktop_model::DesktopContextGeneration(1),
+                    ),
+                    workspace: None,
+                    title: format!("{class} window"),
+                    class: (*class).to_owned(),
+                    initial_class: (*class).to_owned(),
+                    tags: Vec::new(),
+                    process_id: 100 + i as u32,
+                    xwayland: false,
+                    visibility: gnosix_desktop_model::SurfaceVisibility::Visible,
+                    focus: gnosix_desktop_model::SurfaceFocus::Unfocused,
+                })
+                .collect()
+        };
+        // Monitor/scene A sees A and B; its drawer order is A then B.
+        let mut shared = StashDrawer::default();
+        let entries_a = shared.sync(&stashed(&["A", "B"]));
+        assert_eq!(entries_a.len(), 2);
+        // Reorder on scene A: B then A — the shared order moves.
+        assert!(shared.move_entry(0, 1));
+        let saved = shared.order().to_vec();
+        assert_eq!(saved.len(), 2);
+        // Monitor/scene B loads the same global order and sees B then A.
+        let mut scene_b = StashDrawer::default();
+        scene_b.set_order(saved.clone());
+        let entries_b = scene_b.sync(&stashed(&["A", "B"]));
+        assert_eq!(entries_b[0].class, "B");
+        assert_eq!(entries_b[1].class, "A");
+        // A new stashed window appends after the shared order; a stale key
+        // leaves without disturbing the relative order.
+        let mut global = saved;
+        assert!(
+            global
+                .iter()
+                .any(|k| k == &scene_b.sync(&stashed(&["A", "B"]))[0].key)
+        );
+        let mut shared_b = StashDrawer::default();
+        shared_b.set_order(global);
+        let observed: Vec<String> = stashed(&["A", "B", "C"])
+            .iter()
+            .map(|w| {
+                w.reference
+                    .surface_id()
+                    .as_bytes()
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect()
+            })
+            .collect();
+        assert!(shared_b.merge_shared_order(&observed));
+        let entries = shared_b.sync(&stashed(&["A", "B", "C"]));
+        assert_eq!(entries.last().unwrap().class, "C");
     }
 }

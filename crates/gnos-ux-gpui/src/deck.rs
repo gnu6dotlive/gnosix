@@ -564,8 +564,10 @@ fn has_category(entry: &ProductInstalledApplicationContent, wanted: &[&str]) -> 
     })
 }
 
-/// The Deck's appcards: pins first (pin order), then running applications
-/// that are not pinned (first-observed order).
+/// ADR-029: the Deck's hand — pinned appcards in pin order (Jokers and
+/// modules included); open applications never create cards here, their
+/// windows join a pinned card when their class resolves to it and are
+/// previewed in the workspace manager otherwise.
 pub fn deck_cards(
     pins: &[String],
     installed: &[ProductInstalledApplicationContent],
@@ -613,44 +615,23 @@ pub fn deck_cards(
             cards.push(from_entry(entry, true));
         }
     }
+    // ADR-029: the Deck is the hand (pinned cards, Jokers, modules). Open
+    // applications live in the workspace manager, never as cards here; their
+    // windows only join a card already pinned (running mark / focus).
     for window in windows.iter().filter(|w| !ignored(w)) {
         let class = if window.class.is_empty() {
             &window.initial_class
         } else {
             &window.class
         };
-        let entry = resolve(class);
-        let key = entry
-            .as_ref()
-            .map_or_else(|| format!("class:{class}"), |e| e.as_str().to_owned());
-        let index = match cards.iter().position(|c| c.key == key) {
-            Some(index) => index,
-            None => {
-                let card = entry
-                    .as_ref()
-                    .and_then(|e| installed.iter().find(|i| i.reference.entry() == e))
-                    .map(|i| from_entry(i, false))
-                    .unwrap_or_else(|| DeckCard {
-                        key: key.clone(),
-                        entry: None,
-                        name: if class.is_empty() {
-                            window.title.clone()
-                        } else {
-                            class.clone()
-                        },
-                        icon: None,
-                        pinned: false,
-                        windows: Vec::new(),
-                        focused: false,
-                        suit: "♣",
-                    });
-                cards.push(card);
-                cards.len() - 1
-            }
+        let Some(entry) = resolve(class) else {
+            continue;
         };
-        let card = &mut cards[index];
-        card.focused |= is_focused(window);
-        card.windows.push(window.clone());
+        let key = entry.as_str();
+        if let Some(card) = cards.iter_mut().find(|c| c.key == key) {
+            card.focused |= is_focused(window);
+            card.windows.push(window.clone());
+        }
     }
     cards
 }
@@ -659,6 +640,8 @@ pub fn deck_cards(
 /// observed across snapshots: the compositor's list order is not observation
 /// order. `seen` is the caller's memory; keys no longer running leave it.
 pub fn keep_observed_order(cards: &mut [DeckCard], seen: &mut Vec<String>) {
+    // ADR-029: only pinned cards remain on the Deck; their order is the
+    // hand's order and is never re-sorted by window observation.
     let pinned = cards.iter().take_while(|c| c.pinned).count();
     let running: Vec<String> = cards[pinned..].iter().map(|c| c.key.clone()).collect();
     seen.retain(|key| running.contains(key));

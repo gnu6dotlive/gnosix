@@ -939,9 +939,19 @@ impl SceneHost {
     /// stash and enriched from the application catalogue (the icon and suit
     /// of the card's face when the window class resolves to an entry).
     pub(super) fn sync_stash_entries(&mut self) -> Vec<crate::product_stash::StashEntry> {
+        // ADR-029: one cache for all monitors/scenes — read the shared order
+        // before syncing, write it back when this scene changed it.
+        let shared = crate::product_stash::load_stash_order();
+        if self.stash_drawer.order() != shared.as_slice() {
+            self.stash_drawer.set_order(shared);
+        }
+        let before = self.stash_drawer.order().to_vec();
         let mut entries = self
             .stash_drawer
             .sync(self.product_runtime.stashed_applications());
+        if self.stash_drawer.order() != before.as_slice() {
+            crate::product_stash::save_stash_order(self.stash_drawer.order());
+        }
         let catalog = self.product_runtime.application_catalog();
         let installed = self.product_runtime.installed_applications();
         for entry in &mut entries {
@@ -1169,6 +1179,7 @@ impl SceneHost {
                 }
                 let (from, to) = (drag.from, drag.target);
                 if self.stash_drawer.move_entry(from, to) {
+                    crate::product_stash::save_stash_order(self.stash_drawer.order());
                     let order = self
                         .sync_stash_entries()
                         .iter()
