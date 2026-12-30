@@ -76,6 +76,25 @@ const { chromium } = require(pw);
         throw new Error('utilities: quick-settings envelope did not open');
       }
     }
+    if (action === 'reglages') {
+      const gear = page.locator('.deck [data-entity="card.main.module.settings"]').first();
+      const box = await gear.boundingBox();
+      if (!box) throw new Error('reglages: settings deck module not found');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(700);
+      if (await page.locator('.panel.settings').count() === 0) {
+        throw new Error('reglages: settings panel did not open');
+      }
+      const nav = page.locator('.panel.settings [data-page="appearance"]').first();
+      if (await nav.count() === 0) throw new Error('reglages: appearance nav not found');
+      await nav.click();
+      await page.waitForTimeout(600);
+      await page.mouse.move(16 + 700, 16 + 500);
+      await page.waitForTimeout(500);
+      if (await page.locator('.panel.settings .setpage[data-page="appearance"]').count() === 0) {
+        throw new Error('reglages: appearance page not shown');
+      }
+    }
     if (action === 'bar-menu' || action === 'bar-edition') {
       const clock = page.locator('.bar .module[data-module=clock]');
       const box = await clock.boundingBox();

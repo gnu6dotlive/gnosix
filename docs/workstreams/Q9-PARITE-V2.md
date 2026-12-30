@@ -53,7 +53,7 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `bar-menu` | menu contextuel ouvert sur l’horloge | `tools/nested-interact.sh` (`02-clock-menu.png`) | **pass** (2026-12-30) |
 | `bar-edition` | mode édition : anneaux, `+` par zone, « Terminer » | `tools/nested-interact.sh` (`04-edit-mode.png`, `06b-after-done.png`) | **pass** (2026-12-30) |
 | `utilities` | enveloppe quick-settings ouverte | `tools/nested-interact.sh` (`07-utilities.png`) | **pass** (2026-12-30) |
-| `reglages` | Réglages › Apparence | `tools/nested-interact.sh` (`09-settings.png`) | à apparier |
+| `reglages` | Réglages › Apparence | `tools/nested-interact.sh` (`09-settings.png`) | **pass** (2026-12-30) |
 
 Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
 passant est cité par chemin et sha256 dans le registre d’audit, ou copié sous
@@ -94,7 +94,7 @@ Agnosix et l’horloge du bureau sont alignées sur la maquette.
 | rail gauche 60×1042 | **0.010233** | **0.043426** | **0.008677** | **pass** |
 
 Preuve : [`../evidence/q9-v2/q9-pass/`](../evidence/q9-v2/q9-pass/README.md).
-Les états ouverts (`utilities`, `reglages`) restent à apparier.
+Les états ouverts (`utilities`, `reglages`) restent à apparier ; voir leurs sections ci-dessous.
 
 ## Paire `bar-menu` passante (2026-12-30, MR !94)
 
@@ -192,3 +192,35 @@ comptés dans les seuils pleine image, qui passent. **C-001 reste ouvert pour
 `mae=0.010868`, `luma=0.009302` ; `bar-edition` `mae=0.019301`,
 `changed=0.043246`, `luma=0.019069`, rail `mae=0.011618`, `luma=0.010060`.
 `tools/nested-interact.sh` complet rend `INTERACT_OK`.
+
+## État `reglages` passant (2026-12-30, MR !98)
+
+`python3 tools/q9_v2_capture.py --state reglages` ouvre Réglages depuis le
+jeton Settings du Deck (`GNOS_INTERACT_STOP=reglages`, `09-settings.png`) et
+Apparence côté maquette ; l’état web reçoit `reducedMotion: system`. Le
+panneau devient la carte flottante Agnosix (nav deux colonnes, carte page
+`surface-2` à coins 10, fond de matière `settings_slab` derrière le Deck) et
+la page Apparence reprend ses groupes, segments et curseurs ; le Deck prend
+le style 48×67 ivoire, les jetons ronds et la poignée 32×67.
+
+| comparaison | mae | changed | luma | verdict |
+|---|---|---|---|---|
+| pleine image 916×1042 | **0.018327** | **0.065850** | **0.017719** | **pass** |
+| rail gauche 60×1042 | **0.012828** | **0.046657** | **0.011288** | **pass** |
+| page Apparence 388×736 | **0.011949** | **0.073814** | **0.012016** | **pass** |
+| nav + panneau 846×765 | **0.010861** | **0.058854** | **0.010257** | **pass** |
+
+Écarts résiduels : pages labo Mouvements/Contrôles/Lab absentes de la nav
+native (S-006) ; indice français non traduit côté maquette ; composition de
+la main native contre fixture simulée + macro. Le rendu matériel des nouveaux
+champs lumière/grain/verre et le thème clair complet d’Ivory restent à faire.
+Preuve : [`../evidence/q9-v2/reglages/`](../evidence/q9-v2/reglages/README.md).
+
+**Non-régression après le restyle du Deck** : `bureau-nu` `mae=0.016965`,
+`changed=0.039965`, `luma=0.016768`, rail `0.010153`/`0.008597` ;
+`bar-menu` `mae=0.017169`, `changed=0.041813`, `luma=0.016961`, rail
+`0.010669`/`0.009101` ; `bar-edition` `mae=0.016989`, `changed=0.041009`,
+`luma=0.016793`, rail `0.011418`/`0.009858` ; `utilities` `mae=0.017523`,
+`changed=0.042582`, `luma=0.017331`, rail `0.010504`/`0.008928`.
+`tools/nested-interact.sh` complet rend `INTERACT_OK` (y compris la nav
+Réglages compacte sur l’output 698×573 du harnais).

@@ -506,6 +506,11 @@ PY
 )
 echo "SETTINGS_DECK=$DSX,$DSY"
 click_nested "$DSX" "$DSY" 0xC0
+if [ "${GNOS_INTERACT_STOP:-}" = "reglages" ]; then
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  wait_log 'GNOS_UX_UXE05_SETTINGS state=opened' 5 || { echo SETTINGS_CLICK_FAILED >&2; tail -20 "$RUN/logs/scene.out" >&2; exit 1; }
+  sleep 1.2
+fi
 sleep 0.8
 screenshot 09-settings.png
 if ! grep -q 'GNOS_UX_UXE05_SETTINGS state=opened' "$RUN/logs/scene.out"; then
@@ -513,6 +518,7 @@ if ! grep -q 'GNOS_UX_UXE05_SETTINGS state=opened' "$RUN/logs/scene.out"; then
   tail -20 "$RUN/logs/scene.out" >&2
   exit 1
 fi
+if [ "${GNOS_INTERACT_STOP:-}" = "reglages" ]; then echo REGLAGES_CAPTURE_OK; exit 0; fi
 # 5) Settings > Windows (ADR-006): reach the page from the nav column, step
 # the Gap between windows option, and read the value back from Hyprland.
 SET_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*open=true page=' "$RUN/logs/scene.out" | tail -1)

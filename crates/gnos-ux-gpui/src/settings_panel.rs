@@ -16,7 +16,6 @@ use blobin_ui_core::list::{CursorStep, Ends, ListCursor};
 use gnos_ux_surface::envelope::SurfaceEdge;
 use gnos_ux_surface::grammar::{
     ConnectiveHullGeometry, ExtrusionMotion, Follow, GeometryRect, TemporalResponseMode,
-    border_parent, fused_hull, revealed,
 };
 use std::time::Instant;
 
@@ -51,6 +50,11 @@ pub fn line_height(line: &SettingsLine) -> f32 {
         SettingsLine::UnderConstruction { .. } => 160.0,
         // MODS-01B: a name over a description line.
         SettingsLine::Module { .. } => 52.0,
+        // Agnosix M6 Appearance rows (measured exactly in the appearance layout).
+        SettingsLine::Group(_) => 16.0,
+        SettingsLine::Note(_) => 32.0,
+        SettingsLine::Segment { .. } => 80.0,
+        SettingsLine::Slider { .. } => 74.0,
     }
 }
 
@@ -155,6 +159,7 @@ fn line_buttons(line: &SettingsLine, rect: Rect) -> Vec<(Rect, SettingsAction)> 
             ));
             place.into_iter().chain(arrows).collect()
         }
+        SettingsLine::Segment { .. } | SettingsLine::Slider { .. } => Vec::new(),
         _ => Vec::new(),
     }
 }
@@ -177,6 +182,9 @@ pub struct SettingsFrame {
     pub clip_left: f32,
     pub clip_right: f32,
     pub title: Rect,
+    /// Agnosix M6: the nav heading "Settings" and the page surface card.
+    pub heading: Rect,
+    pub page_surface: Rect,
     pub close: Rect,
     pub nav: Vec<NavPaint>,
     /// The page control holding keyboard focus, when focus is in the page.
@@ -361,6 +369,8 @@ impl SettingsHost {
             .flat_map(|line| match line {
                 SettingsLine::Choice { action, .. } => vec![*action],
                 SettingsLine::Stepper { down, up, .. } => vec![*down, *up],
+                SettingsLine::Segment { options, .. } => options.iter().map(|o| o.action).collect(),
+                SettingsLine::Slider { down, up, .. } => vec![*down, *up],
                 _ => Vec::new(),
             })
             .collect()
@@ -395,7 +405,11 @@ impl SettingsHost {
 
     fn clamp_scroll(&mut self) {
         if let Some(g) = self.geometry {
-            let max = (self.content_height() - self.page_viewport(g)).max(0.0);
+            let max = if g.hosted.is_some() {
+                (self.content_height() - self.page_viewport(g)).max(0.0)
+            } else {
+                self.scroll_max_agnosix(g)
+            };
             self.scroll = self.scroll.clamp(0.0, max);
         }
     }
@@ -892,8 +906,6 @@ impl SettingsHost {
         if phase <= 0.0 {
             return None;
         }
-        let x = g.x();
-        let width = g.width();
         // Content slides down out of the top border, or up out of a bottom
         // Bar (T06).
         let (edge, anchor, clip_top, clip_bottom, panel_y, rest_y) = match g.stand {
@@ -914,27 +926,18 @@ impl SettingsHost {
                 g.top,
             ),
         };
-        let panel = Rect::new(x, panel_y, width, height);
-        let hull = GeometryRect::try_new(
-            x,
+        let _ = (
+            anchor,
+            clip_top,
+            clip_bottom,
+            panel_y,
             rest_y,
-            x + width,
-            rest_y + height,
-            crate::reference_bar::border_rounding().min(height / 2.0),
-        )
-        .ok()
-        .and_then(|child| revealed(child, edge, phase))
-        .and_then(|visible| {
-            let border = border_parent(
-                edge,
-                anchor,
-                0.0,
-                g.viewport.0,
-                crate::reference_bar::border_rounding(),
-            )?;
-            fused_hull(border, visible, edge)
-        });
-        Some(self.lay_out(g, panel, hull, clip_top, clip_bottom))
+            edge,
+            phase,
+            g.x(),
+            g.width(),
+        );
+        Some(self.lay_out_agnosix(g))
     }
 
     /// The panel's content laid out in `panel`, its own surface (edge) or
@@ -1059,6 +1062,8 @@ impl SettingsHost {
             clip_left: 0.0,
             clip_right: g.viewport.0,
             title,
+            heading: title,
+            page_surface: page_area,
             close,
             nav,
             page_area,
@@ -1069,6 +1074,384 @@ impl SettingsHost {
             nav_max,
         }
     }
+
+    /// The Agnosix panel's boxes for the current viewport.
+    fn agnosix_boxes(&self, g: Geometry) -> (Rect, Rect, Rect) {
+        let (vw, vh) = g.viewport;
+        let bar = if g.bar > 0.0 { g.bar } else { 60.0 };
+        let hole_w = (vw - 70.0 - 16.0 - 28.0).max(240.0);
+        let nav_cols: usize = if 2.0 * 191.0 + 16.0 + 16.0 + 160.0 <= hole_w {
+            2
+        } else {
+            1
+        };
+        let nav_w = nav_cols as f32 * 191.0 + (nav_cols.saturating_sub(1)) as f32 * 16.0;
+        let page_w = 520.0_f32.min((hole_w - nav_w - 16.0).max(160.0));
+        let height = 0.72 * (vh - 20.0);
+        let x = bar + 8.0 + 14.0;
+        let y = vh - 87.0 - 20.0 - height;
+        let surface = Rect::new(x + nav_w + 16.0, y, page_w, height);
+        let title = Rect::new(surface.x + 14.0, surface.y + 10.0, page_w - 28.0, 21.0);
+        (
+            surface,
+            title,
+            Rect::new(x, y, x + nav_w + 16.0 + page_w, y + height),
+        )
+    }
+
+    fn scroll_max_agnosix(&self, g: Geometry) -> f32 {
+        let (surface, title, _) = self.agnosix_boxes(g);
+        if self.page() == PageId::Appearance {
+            self.layout_appearance(surface, title).1
+        } else {
+            let page_area = Rect::new(
+                title.x,
+                title.y,
+                title.width,
+                (surface.y + surface.height - title.y).max(0.0),
+            );
+            let mut y = title.y + 21.0 + 24.0;
+            for line in &self.lines {
+                y += line_height(line) + LINE_GAP;
+            }
+            (y - (page_area.y + page_area.height)).max(0.0)
+        }
+    }
+
+    /// Agnosix M6: the Settings panel is the mockup's floating panel over the
+    /// desk: a two-column nav (398 px) and a rounded page card (up to 520 px,
+    /// here what the frame's room leaves), 14 px from the rail's inner side,
+    /// 20 px above the Deck's top (the cards stand 87 px above the output's
+    /// bottom with 67 px cards and 20 px bottom margin), its height 72 % of
+    /// the output less 20 px. It does not carry a shell hull.
+    fn lay_out_agnosix(&self, g: Geometry) -> SettingsFrame {
+        let (vw, vh) = g.viewport;
+        let bar = if g.bar > 0.0 { g.bar } else { 60.0 };
+        const PAD: f32 = 14.0;
+        const ROUND: f32 = 8.0;
+        const NAV_COL: f32 = 191.0;
+        const GAP: f32 = 16.0;
+        let hole_w = (vw - 70.0 - 2.0 * ROUND - 2.0 * PAD).max(240.0);
+        // The mockup's measurePanel: as many nav columns as fit beside a
+        // usable page (two on the 916-wide reference; one on a narrow output).
+        let nav_cols: usize = if 2.0 * NAV_COL + GAP + GAP + 160.0 <= hole_w {
+            2
+        } else {
+            1
+        };
+        let nav_w = nav_cols as f32 * NAV_COL + (nav_cols.saturating_sub(1)) as f32 * GAP;
+        let page_w = 520.0_f32.min((hole_w - nav_w - GAP).max(160.0));
+        let width = nav_w + GAP + page_w;
+        let height = 0.72 * (vh - 20.0);
+        let x = bar + ROUND + PAD;
+        let bottom = vh - 87.0 - 20.0;
+        let y = bottom - height;
+        let panel = Rect::new(x, y, width, height);
+        let heading = Rect::new(x + 10.0, y + 6.0, 140.0, 21.0);
+        let close = Rect::new(x + NAV_COL - 32.0, y, 32.0, 32.0);
+        let page_surface = Rect::new(x + nav_w + GAP, y, page_w, height);
+        let page_title = Rect::new(
+            page_surface.x + 14.0,
+            page_surface.y + 6.0 + 4.0,
+            page_surface.width - 28.0,
+            21.0,
+        );
+        // Navigation: categories in two balanced columns, the heading in the
+        // first; each category's heading sits 10 px in, its rows below.
+        let cats: Vec<Category> = {
+            let mut out: Vec<Category> = Vec::new();
+            for (_, category) in PAGES {
+                if out.last() != Some(&category) {
+                    out.push(category);
+                }
+            }
+            out
+        };
+        // The mockup's balanced columns: Appearance, Connectivity, Devices
+        // and System in the first; Shell and About in the second.
+        let split = if nav_cols == 2 {
+            cats.len().saturating_sub(2)
+        } else {
+            cats.len()
+        };
+        let mut columns = vec![cats[..split].to_vec()];
+        if nav_cols == 2 {
+            columns.push(cats[split..].to_vec());
+        }
+        let mut nav = Vec::new();
+        let mut col_x = [x, x + NAV_COL + GAP];
+        let mut col_y = [y + 32.0 + 10.0, y];
+        for (col, col_cats) in columns.iter().enumerate() {
+            for cat in col_cats {
+                nav.push(NavPaint {
+                    category: Some(*cat),
+                    page: None,
+                    rect: Rect::new(col_x[col] + 10.0, col_y[col], NAV_COL - 20.0, 16.0),
+                    current: false,
+                });
+                col_y[col] += 20.0;
+                for (index, (page, page_cat)) in PAGES.into_iter().enumerate() {
+                    if page_cat != *cat {
+                        continue;
+                    }
+                    nav.push(NavPaint {
+                        category: None,
+                        page: Some(page),
+                        rect: Rect::new(col_x[col], col_y[col], NAV_COL, 32.0),
+                        current: self.cursor.current() == Some(index),
+                    });
+                    col_y[col] += 32.0;
+                }
+                col_y[col] += 10.0;
+            }
+        }
+        let _ = &mut col_x;
+        let nav_area = Rect::new(x, y, nav_w, height);
+        let page_area = Rect::new(
+            page_title.x,
+            page_title.y,
+            page_title.width,
+            (page_surface.y + page_surface.height - page_title.y).max(0.0),
+        );
+        let (mut lines, scroll_max) = if self.page() == PageId::Appearance {
+            self.layout_appearance(page_surface, page_title)
+        } else {
+            (self.layout_generic_page(page_area, page_title), 0.0)
+        };
+        let scroll_max = if self.page() == PageId::Appearance {
+            scroll_max
+        } else {
+            self.scroll_max_agnosix(g)
+        };
+        let scroll = self.scroll.min(scroll_max.max(0.0));
+        let clip_top = page_surface.y;
+        let clip_bottom = page_surface.y + page_surface.height;
+        for line in &mut lines {
+            line.rect.y -= scroll;
+            for (b, _) in &mut line.buttons {
+                b.y -= scroll;
+            }
+        }
+        lines.retain(|l| l.rect.y + l.rect.height > clip_top && l.rect.y < clip_bottom);
+        let focused = self
+            .in_page
+            .then(|| self.control.current())
+            .flatten()
+            .and_then(|index| {
+                lines
+                    .iter()
+                    .flat_map(|l: &LinePaint| l.buttons.iter().copied())
+                    .nth(index)
+            });
+        let hovered = self
+            .pointer
+            .and_then(|p| Self::target_at(close, &nav, page_area, &lines, p));
+        let pressed = hovered.is_some()
+            && self
+                .press
+                .and_then(|p| Self::target_at(close, &nav, page_area, &lines, p))
+                == hovered;
+        SettingsFrame {
+            hovered,
+            pressed,
+            focused,
+            panel,
+            hull: None,
+            clip_top: 0.0,
+            clip_bottom: vh,
+            clip_left: 0.0,
+            clip_right: vw,
+            title: page_title,
+            heading,
+            page_surface,
+            close,
+            nav,
+            page_area,
+            lines,
+            page: self.page(),
+            nav_area,
+            nav_scroll: 0.0,
+            nav_max: 0.0,
+        }
+    }
+
+    fn layout_generic_page(&self, page_area: Rect, page_title: Rect) -> Vec<LinePaint> {
+        let mut y = page_title.y + 21.0 + 24.0;
+        let mut lines = Vec::new();
+        for line in &self.lines {
+            let h = line_height(line);
+            let rect = Rect::new(page_area.x, y, page_area.width, h);
+            lines.push(LinePaint {
+                line: line.clone(),
+                rect,
+                buttons: line_buttons(line, rect),
+            });
+            y += h + LINE_GAP;
+        }
+        lines
+    }
+
+    /// The mockup's Appearance page at its measured positions: a group
+    /// heading (16 px), a row (label + hint, then the segment or slider), a
+    /// note; the page scrolls inside its card.
+    fn layout_appearance(&self, surface: Rect, title: Rect) -> (Vec<LinePaint>, f32) {
+        let x = surface.x + 14.0;
+        let w = surface.width - 28.0;
+        let mut y = title.y + 21.0 + 10.0 + 2.0;
+        let mut lines = Vec::new();
+        let mut buttons = Vec::new();
+        let first_group = true;
+        for line in &self.lines {
+            let (h, gap_after, note) = appearance_metrics(line);
+            if matches!(line, SettingsLine::Group(_)) {
+                let _ = first_group;
+                y += 12.0;
+                let rect = Rect::new(x, y, w, h);
+                lines.push(LinePaint {
+                    line: line.clone(),
+                    rect,
+                    buttons: Vec::new(),
+                });
+                y += h + 4.0 + 2.0;
+                continue;
+            }
+            let rect = Rect::new(x, y, w, h);
+            let mut btns = Vec::new();
+            match line {
+                SettingsLine::Segment { options, hint, .. } => {
+                    let sl_h = if hint.is_some() {
+                        18.0 + 2.0 + hint_height(hint.as_deref().unwrap_or(""))
+                    } else {
+                        18.0
+                    };
+                    let seg_y = y + sl_h + 6.0;
+                    let total = segment_width(options);
+                    let mut ox = x + 3.0;
+                    for option in options {
+                        let ow = segment_option_width(&option.label);
+                        btns.push((Rect::new(ox, seg_y + 3.0, ow, 32.0), option.action));
+                        ox += ow;
+                    }
+                    let _ = total;
+                }
+                SettingsLine::Slider {
+                    compact,
+                    fraction,
+                    down,
+                    up,
+                    ..
+                } => {
+                    let (sx, sy) = if *compact {
+                        let max = w - 232.0;
+                        (x + max.max(0.0), y + 4.0)
+                    } else {
+                        let sl_h = if matches!(line, SettingsLine::Slider { hint: Some(_), .. }) {
+                            18.0 + 2.0
+                                + hint_height(match line {
+                                    SettingsLine::Slider { hint: Some(h), .. } => h.as_str(),
+                                    _ => "",
+                                })
+                        } else {
+                            18.0
+                        };
+                        (x, y + sl_h + 6.0)
+                    };
+                    let _ = fraction;
+                    let mid = sx + 80.0;
+                    btns.push((Rect::new(sx, sy, 80.0, 32.0), *down));
+                    btns.push((Rect::new(mid, sy, 80.0, 32.0), *up));
+                }
+                _ => {
+                    btns = line_buttons(line, rect);
+                }
+            }
+            buttons.extend(btns.iter().copied());
+            lines.push(LinePaint {
+                line: line.clone(),
+                rect,
+                buttons: btns,
+            });
+            y += h + gap_after;
+            let _ = note;
+        }
+        let max_scroll = (y - (surface.y + surface.height)).max(0.0);
+        (lines, max_scroll)
+    }
+}
+
+pub(crate) fn hint_height(hint: &str) -> f32 {
+    // `small` has max-width 260 px at 12.5 px: about 43 characters per line.
+    let mut lines = 1usize;
+    let mut used = 0usize;
+    for word in hint.split_whitespace() {
+        let len = word.chars().count() + 1;
+        if used > 0 && used + len > 47 {
+            lines += 1;
+            used = len;
+        } else {
+            used += len;
+        }
+    }
+    lines as f32 * 16.0
+}
+
+fn appearance_metrics(line: &SettingsLine) -> (f32, f32, bool) {
+    match line {
+        SettingsLine::Group(_) => (16.0, 2.0, false),
+        SettingsLine::Note(_) => (32.0, 10.0, true),
+        SettingsLine::Segment { hint, .. } => {
+            let sl = if hint.is_some() {
+                18.0 + 2.0 + hint_height(hint.as_deref().unwrap_or(""))
+            } else {
+                18.0
+            };
+            (sl + 6.0 + 38.0, 2.0, false)
+        }
+        SettingsLine::Slider {
+            label: _,
+            hint,
+            compact,
+            ..
+        } => {
+            if *compact {
+                (40.0, 2.0, false)
+            } else {
+                let sl = if hint.is_some() {
+                    18.0 + 2.0 + hint_height(hint.as_deref().unwrap_or(""))
+                } else {
+                    18.0
+                };
+                (sl + 6.0 + 32.0, 2.0, false)
+            }
+        }
+        _ => (line_height(line), LINE_GAP, false),
+    }
+}
+
+fn text_px_approx(text: &str, size: f32) -> f32 {
+    // Space Grotesk's average advance at 12.5 px is about 6.15 px; use the
+    // measured widths of the mockup's labels when they matter.
+    let units: f32 = text
+        .chars()
+        .map(|c| match c {
+            'i' | 'l' | 'j' | 't' | 'I' => 0.42,
+            ' ' => 0.30,
+            'm' | 'w' | 'M' | 'W' => 0.95,
+            _ => 0.60,
+        })
+        .sum();
+    units * size
+}
+
+fn segment_option_width(label: &str) -> f32 {
+    (text_px_approx(label, 12.5) + 24.0).ceil()
+}
+
+fn segment_width(options: &[crate::settings_pages::SegmentOption]) -> f32 {
+    6.0 + options
+        .iter()
+        .map(|o| segment_option_width(&o.label))
+        .sum::<f32>()
 }
 
 #[cfg(test)]
@@ -1201,13 +1584,16 @@ mod tests {
         let frame = host.frame().expect("open");
         assert_eq!(
             frame.panel.y + frame.panel.height,
-            740.0,
-            "stands on the Bar"
+            VIEWPORT.1 - 107.0,
+            "the Agnosix panel sits above the Deck"
         );
         assert!(frame.panel.y >= 80.0, "stays below the Dock");
-        assert_eq!((frame.clip_top, frame.clip_bottom), (0.0, 740.0));
-        assert!(frame.hull.is_some(), "fused to the Bar");
-        assert!(frame.title.y < frame.page_area.y, "title still on top");
+        assert_eq!((frame.clip_top, frame.clip_bottom), (0.0, VIEWPORT.1));
+        assert!(
+            frame.hull.is_none(),
+            "a floating card, not fused to the Bar"
+        );
+        assert!(frame.title.y <= frame.page_area.y, "title on the page");
     }
 
     #[test]
@@ -1218,10 +1604,11 @@ mod tests {
         assert!(host.open().opened);
         settle(&mut host);
         let frame = host.frame().expect("open");
-        assert_eq!(frame.panel.y, 60.0, "top on the Bar's inner edge");
-        assert_eq!(frame.clip_top, 60.0);
-        assert!(frame.hull.is_some(), "fused to the Bar");
-        assert_eq!(frame.panel.x, 10.0 + (1280.0 - 20.0 - MAX_WIDTH) / 2.0);
+        let height = 0.72 * (VIEWPORT.1 - 20.0);
+        assert_eq!(frame.panel.y, VIEWPORT.1 - 107.0 - height);
+        assert_eq!(frame.clip_top, 0.0);
+        assert!(frame.hull.is_none());
+        assert_eq!(frame.panel.x, 10.0 + 8.0 + 14.0);
     }
 
     #[test]
@@ -1230,17 +1617,18 @@ mod tests {
         assert!(host.open().opened);
         settle(&mut host);
         let frame = host.frame().expect("open");
-        assert_eq!(frame.panel.y, 10.0, "top on the inner edge");
-        assert_eq!(frame.panel.width, MAX_WIDTH);
-        assert_eq!(frame.panel.x, 60.0 + (1280.0 - 70.0 - MAX_WIDTH) / 2.0);
-        assert!(frame.hull.is_some(), "fused to the top border");
+        let height = 0.72 * (VIEWPORT.1 - 20.0);
+        assert_eq!(frame.panel.y, VIEWPORT.1 - 107.0 - height);
+        assert_eq!(frame.panel.width, 934.0);
+        assert_eq!(frame.panel.x, 60.0 + 8.0 + 14.0);
+        assert!(frame.hull.is_none(), "the floating Agnosix panel");
         assert_eq!(frame.page, PageId::Appearance);
         assert_eq!(
             frame.nav.iter().filter(|n| n.page.is_some()).count(),
             PAGES.len()
         );
         assert_eq!(frame.nav.iter().filter(|n| n.category.is_some()).count(), 6);
-        assert!(frame.panel.y + frame.panel.height <= 790.0 - 12.0);
+        assert!(frame.panel.y + frame.panel.height <= 790.0);
     }
 
     #[test]
@@ -1282,10 +1670,10 @@ mod tests {
         }
         settle(&mut host);
         let frame = host.frame().unwrap();
-        assert!(frame.nav_max > 0.0, "a short panel scrolls its navigation");
+        assert_eq!(frame.nav_max, 0.0, "the Agnosix nav is a two-column list");
         assert!(
             frame.nav.iter().any(|n| n.current),
-            "the current page is in view"
+            "the current page is marked"
         );
     }
 
@@ -1300,7 +1688,8 @@ mod tests {
             assert!(frames < 200);
         }
         assert!(frames > 5);
-        assert_eq!(host.frame().unwrap().panel.y, 10.0);
+        let height = 0.72 * (VIEWPORT.1 - 20.0);
+        assert_eq!(host.frame().unwrap().panel.y, VIEWPORT.1 - 107.0 - height);
     }
 
     #[test]
@@ -1397,7 +1786,10 @@ mod tests {
         let frame = host.frame().unwrap();
         let line = &frame.lines[0];
         assert!(line.buttons[0].0.width <= line.rect.width * 0.4 + 0.01);
-        assert!(frame.nav[1].rect.width <= frame.panel.width * 0.35 + 0.01);
+        assert!(
+            frame.nav_area.width <= frame.panel.width,
+            "the responsive nav fits the floating panel"
+        );
         assert!(frame.page_area.width > 150.0, "{}", frame.page_area.width);
     }
 

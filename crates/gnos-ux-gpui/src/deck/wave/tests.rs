@@ -1,7 +1,7 @@
 //! The wave's geometry and motion, without a scene.
 
 use super::*;
-use crate::deck::{DeckCard, deck_layout, deck_width};
+use crate::deck::{DeckCard, TOKEN, deck_layout, deck_width};
 use std::time::Duration;
 
 fn cards(pinned: usize, running: usize) -> Vec<DeckCard> {
@@ -78,7 +78,8 @@ fn the_card_under_the_pointer_peaks_and_stays_under_it() {
         assert!((card.y + card.height - (shape.base.y + HEIGHT - PAD)).abs() < 1e-3);
     }
     assert!((shape.bounds.y - (shape.base.y - 24.0)).abs() < 0.5);
-    assert!((card.y - PAD - shape.bounds.y).abs() < 0.5);
+    // The magnified playing card is 1.5 × 67 tall and bottom-aligned.
+    assert!((card.y + card.height - (shape.base.y + HEIGHT - PAD)).abs() < 1e-3);
     assert_eq!(shape.card_at(at, card.y + 2.0), Some(2));
     assert_eq!(shape.card_at(at, shape.bounds.y - 1.0), None);
 }
@@ -418,7 +419,7 @@ fn a_module_rides_the_wave_like_an_appcard_and_keeps_its_slot() {
     let pointer = mic.x + mic.width / 2.0 - rest.deck.x;
     let shape = deck_shape(&cards, 100.0, 700.0, true, SPAN, &wave(pointer, 1.0));
     let grown = shape.module(Dictation).unwrap();
-    assert!(grown.width > CARD, "the card under the pointer grows");
+    assert!(grown.width > TOKEN, "the token under the pointer grows");
     assert_eq!(grown.width, grown.height);
     // The cards stay in row order and never overlap: the microphone does
     // not slide over its neighbours.

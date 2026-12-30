@@ -99,9 +99,9 @@ impl SceneHost {
         affordance: Option<gpui::AnyElement>,
         field_painted: bool,
     ) -> gpui::Div {
-        use crate::deck::{ICON, MAX_DOTS};
+        use crate::deck::MAX_DOTS;
         use crate::reference_bar::{
-            COLOR_ON_PRIMARY, COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT,
+            COLOR_CARD_INK, COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT,
             COLOR_PRIMARY, COLOR_SURFACE_CONTAINER, COLOR_SURFACE_CONTAINER_HIGHEST,
         };
         let Some(shape) = self.deck_shape.clone() else {
@@ -119,22 +119,30 @@ impl SceneHost {
             if carried.as_deref() == Some(card.key.as_str()) {
                 continue;
             }
-            // PARITE-AGNOSIX: the appcard face is the mockup's ivory tile:
-            // a reduced icon pip above a short name, on the ivory card.
+            // Agnosix M6: the appcard face is the mockup's 48 × 67 ivory
+            // playing card: a 24 px pip at 22 px from the top, the name at
+            // 50 px in Space Grotesk 11 px, a 1 px ink-2 edge and a 0 3 10
+            // shadow (design 8v, cardForm playing).
+            let card_w = rect.width;
+            let card_h = rect.height;
             let icon = 24.0 * scale;
             let glyph = match card.icon.as_deref().and_then(|name| self.app_icon(name)) {
-                Some(path) => gpui::img(path).w(px(icon)).h(px(icon)).into_any_element(),
-                None => div()
+                Some(path) => gpui::img(path)
                     .w(px(icon))
                     .h(px(icon))
                     .rounded(px(4.0 * scale))
+                    .into_any_element(),
+                None => div()
+                    .w(px(icon))
+                    .h(px(icon))
+                    .rounded(px(7.0 * scale))
                     .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
                     .flex()
                     .items_center()
                     .justify_center()
                     .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                     .text_size(px(12.0 * scale))
-                    .text_color(rgba(COLOR_ON_SURFACE))
+                    .text_color(rgba(COLOR_CARD_INK))
                     .child(card.badge())
                     .into_any_element(),
             };
@@ -145,47 +153,56 @@ impl SceneHost {
             };
             let dots = (0..card.windows.len().min(MAX_DOTS))
                 .map(move |_| div().w(px(4.0)).h(px(4.0)).rounded_full().bg(rgba(dot)));
-            // The running dots sit on the card's border side.
             let dots = div()
                 .absolute()
                 .left(px(0.0))
-                .w(px(rect.width))
+                .w(px(card_w))
                 .flex()
                 .justify_center()
                 .gap(px(3.0))
                 .children(dots);
             let dots = if shape.grows_up {
-                dots.bottom(px(1.0))
+                dots.bottom(px(2.0 * scale))
             } else {
-                dots.top(px(1.0))
+                dots.top(px(2.0 * scale))
             };
-            // Presses on cards are routed by the scene (DECK-01D), so a
-            // press can become a click or a drag.
             let face = div()
                 .absolute()
                 .left(px(rect.x - origin.0))
                 .top(px(rect.y - origin.1))
-                .w(px(rect.width))
-                .h(px(rect.height))
-                .rounded(px(crate::product_design::ProductRadius::control() * scale))
+                .w(px(card_w))
+                .h(px(card_h))
+                .rounded(px(5.0 * scale))
                 .bg(rgba(crate::reference_bar::COLOR_IVORY))
                 .border_1()
                 .border_color(rgba(crate::reference_bar::COLOR_SECONDARY))
-                .flex()
-                .flex_col()
-                .items_center()
-                .justify_center()
-                .gap(px(1.0 * scale))
-                .child(glyph)
+                .shadow(vec![
+                    gpui::BoxShadow::new(px(0.0), px(3.0 * scale), rgba(0x00000059).into())
+                        .blur_radius(px(10.0 * scale)),
+                ])
                 .child(
                     div()
-                        .max_w(px((rect.width - 4.0).max(8.0)))
+                        .absolute()
+                        .left(px((card_w - icon) / 2.0))
+                        .top(px(22.0 * scale))
+                        .w(px(icon))
+                        .h(px(icon))
+                        .child(glyph),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(1.0))
+                        .top(px(50.0 * scale))
+                        .w(px((card_w - 2.0).max(8.0)))
+                        .flex()
+                        .justify_center()
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
-                        .text_size(px(8.0 * scale))
-                        .line_height(px(10.0 * scale))
+                        .text_size(px(11.0 * scale))
+                        .line_height(px(12.0 * scale))
                         .text_color(rgba(crate::reference_bar::COLOR_CARD_INK))
                         .child(card.name.clone()),
                 )
@@ -241,41 +258,30 @@ impl SceneHost {
                     .children(rows),
             );
         }
-        // DECK-MOD-01: the modules' cards, in the appcards' environment: the
-        // same tile, sized by the same wave. The AppStack's card gives way
-        // to the search field while the AppStack is out. HANDY-03: the
-        // microphone is painted by its own card, from the published state;
-        // the dictation element on it only extrudes the live surface.
-        // SETTINGS-DECK-01: only the AppStack's content turns its card
-        // into the field; with Settings shown the magnifier stays a card.
+        // DECK-MOD-01 / Agnosix M6: the modules are 32 px round ivory tokens
+        // at the row's bottom (the mockup's `moduleForm: tokens`): the same
+        // edge and shadow as the cards, a 13 px darker glyph.
         let stack_out = self.stack.is_visible()
             && self.stack.content() == crate::deck::stack::PanelContent::AppStack;
         let settings_open = self.settings.is_open();
         let dictation = self.dictation_face();
         for (module, rect) in &shape.modules {
             use crate::deck::modules::{DeckModuleId, DictationFace};
-            // Folded, the AppStack's card is the search field; beside a
-            // turned Deck it stays the button (DECK-FORM-01D).
             if *module == DeckModuleId::AppStack && stack_out && self.deck_turn.is_none() {
                 continue;
             }
-            let scale = rect.width / crate::deck::CARD;
-            let tile = ICON * scale;
-            let (glyph_color, tile_color) = match module {
-                DeckModuleId::Settings if settings_open => {
-                    (COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST)
-                }
+            let scale = rect.width / crate::deck::TOKEN;
+            let (glyph_color, opacity) = match module {
+                DeckModuleId::Settings if settings_open => (COLOR_PRIMARY, 1.0),
                 DeckModuleId::Dictation => match dictation {
-                    DictationFace::Recording => (COLOR_ON_PRIMARY, COLOR_PRIMARY),
-                    DictationFace::Transcribing => (COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST),
-                    DictationFace::Idle => (COLOR_ON_SURFACE, COLOR_SURFACE_CONTAINER_HIGHEST),
-                    DictationFace::Unavailable => {
-                        (COLOR_ON_SURFACE_VARIANT, COLOR_SURFACE_CONTAINER_HIGHEST)
-                    }
+                    DictationFace::Recording => (COLOR_PRIMARY, 1.0),
+                    DictationFace::Transcribing => (COLOR_PRIMARY, 1.0),
+                    DictationFace::Idle => (COLOR_CARD_INK, 1.0),
+                    DictationFace::Unavailable => (COLOR_CARD_INK, 0.55),
                 },
-                _ => (COLOR_ON_SURFACE, COLOR_SURFACE_CONTAINER_HIGHEST),
+                _ => (COLOR_CARD_INK, 1.0),
             };
-            let glyph = crate::icons::icon(module.icon(), 18.0 * scale, glyph_color);
+            let glyph = crate::icons::icon(module.icon(), 13.0 * scale, glyph_color);
             dock = dock.child(
                 div()
                     .absolute()
@@ -283,25 +289,19 @@ impl SceneHost {
                     .top(px(rect.y - origin.1))
                     .w(px(rect.width))
                     .h(px(rect.height))
+                    .rounded(px(16.0 * scale))
+                    .bg(rgba(crate::reference_bar::COLOR_IVORY))
+                    .border_1()
+                    .border_color(rgba(crate::reference_bar::COLOR_SECONDARY))
+                    .shadow(vec![
+                        gpui::BoxShadow::new(px(0.0), px(3.0 * scale), rgba(0x00000059).into())
+                            .blur_radius(px(10.0 * scale)),
+                    ])
+                    .opacity(opacity)
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(
-                        div()
-                            .w(px(tile))
-                            .h(px(tile))
-                            .rounded_full()
-                            .bg(rgba(tile_color))
-                            .when(
-                                *module == DeckModuleId::Dictation
-                                    && dictation == DictationFace::Unavailable,
-                                |tile| tile.opacity(0.55),
-                            )
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(glyph),
-                    ),
+                    .child(glyph),
             );
         }
         // ADR-011/V-006: the stash handle just right of the Deck row: a
@@ -320,28 +320,24 @@ impl SceneHost {
             .top(px(handle_rect.y - origin.1))
             .w(px(handle_rect.width))
             .h(px(handle_rect.height))
-            .rounded(px(9.0))
+            .rounded(px(5.0))
             .border_1()
-            .border_color(rgba(if stash_hot {
-                COLOR_PRIMARY
+            .border_color(if stash_hot {
+                rgba(COLOR_PRIMARY)
             } else {
-                COLOR_OUTLINE_VARIANT
-            }))
-            .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
+                crate::notification_view::with_alpha(COLOR_ON_SURFACE, 0x14)
+            })
+            .bg(crate::notification_view::with_alpha(
+                crate::reference_bar::COLOR_IVORY,
+                0x4d,
+            ))
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
-            .gap(px(3.0))
-            .opacity(if stash.count == 0 { 0.55 } else { 1.0 });
+            .gap(px(3.0));
         if stash.count == 0 {
-            handle_el = handle_el.children((0..3).map(|_| {
-                div()
-                    .w(px(3.0))
-                    .h(px(3.0))
-                    .rounded_full()
-                    .bg(rgba(COLOR_ON_SURFACE_VARIANT))
-            }));
+            // the empty handle is the faint card itself
         } else {
             handle_el = handle_el.children(stash.slices.iter().map(|colour| {
                 div()

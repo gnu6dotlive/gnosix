@@ -533,16 +533,33 @@ pub enum Tint {
     Warm,
     Violet,
     Black,
+    /// The mockup's light « Ivory » theme (Appearance › Tint).
+    Ivory,
 }
 
 impl Tint {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Neutral,
         Self::Slate,
         Self::Warm,
         Self::Violet,
         Self::Black,
+        Self::Ivory,
     ];
+
+    /// The three choices the Appearance page offers (Agnosix M6).
+    pub const APPEARANCE: [Self; 3] = [Self::Neutral, Self::Slate, Self::Ivory];
+
+    pub fn appearance_label(self) -> &'static str {
+        match self {
+            Self::Neutral => "Graphite",    // i18n
+            Self::Slate => "Product slate", // i18n
+            Self::Ivory => "Ivory",         // i18n
+            Self::Warm => "Warm",           // i18n
+            Self::Violet => "Violet",       // i18n
+            Self::Black => "Black",         // i18n
+        }
+    }
 
     pub fn label(self) -> &'static str {
         match self {
@@ -551,6 +568,7 @@ impl Tint {
             Self::Warm => "Warm",       // i18n
             Self::Violet => "Violet",   // i18n
             Self::Black => "Black",     // i18n
+            Self::Ivory => "Ivory",     // i18n
         }
     }
 
@@ -564,6 +582,7 @@ impl Tint {
             Self::Warm => ([0x18, 0x14, 0x12], [0x26, 0x20, 0x1d]),
             Self::Violet => ([0x16, 0x12, 0x1d], [0x23, 0x1e, 0x2d]),
             Self::Black => ([0x08, 0x08, 0x0a], [0x14, 0x14, 0x17]),
+            Self::Ivory => ([0xf7, 0xf3, 0xed], [0xe9, 0xe2, 0xd8]),
         }
     }
 
@@ -595,6 +614,18 @@ pub struct MaterialPrefs {
     /// SHELL-FIELD-01: the frame, the Bar and the revealed surfaces are
     /// painted as one shape.
     pub shell_field: bool,
+    /// Agnosix M6 Appearance: the wallpaper blur radius in pixels (0–48).
+    pub blur_radius_px: u32,
+    /// The material's edge light, in hundredths (0–100, shown 0.36).
+    pub edge_light_bp: u32,
+    /// The material's light, in percent (0–100, shown 0.00–1.00).
+    pub light_pct: u32,
+    /// The light's direction in degrees (0–360, step 15).
+    pub light_angle_deg: u32,
+    /// The material's grain, in hundredths (0–12, shown 0.00–0.12).
+    pub grain_bp: u32,
+    /// The material's glass thickness in pixels (0–24).
+    pub glass_px: u32,
 }
 
 /// SHELL-FIELD-01: how the blur behind the shell is bounded.
@@ -645,11 +676,23 @@ impl MaterialPrefs {
         blur_mask: BlurMask::Pixels,
         surface_opacity_pct: BTreeMap::new(),
         shell_field: true,
+        blur_radius_px: 22,
+        edge_light_bp: 36,
+        light_pct: 0,
+        light_angle_deg: 315,
+        grain_bp: 0,
+        glass_px: 0,
     };
 
     pub fn is_valid(&self) -> bool {
         (20..=100).contains(&self.shell_opacity_pct)
             && self.layer_opacity_pct <= 100
+            && self.blur_radius_px <= 48
+            && self.edge_light_bp <= 100
+            && self.light_pct <= 100
+            && self.light_angle_deg <= 360
+            && self.grain_bp <= 12
+            && self.glass_px <= 24
             && self.surface_opacity_pct.len() <= MATERIAL_SURFACES.len()
             && self.surface_opacity_pct.iter().all(|(k, v)| {
                 MATERIAL_SURFACES.iter().any(|(slug, _)| slug == k) && (20..=100).contains(v)
@@ -769,7 +812,7 @@ pub struct ShapePrefs {
     pub frame_thickness_px: u32,
     /// Arrondi du cadre, 8..=40, default 25 (`BORDER_ROUNDING`).
     pub frame_rounding_px: u32,
-    /// Marge autour des cartes, 4..=10, default 8 (`deck::GAP`).
+    /// Marge autour des cartes, 4..=10, default 10 (the mockup's Deck gap).
     pub deck_gap_px: u32,
     /// Retrait des cartes du bord, 4..=24, default 10 (`deck::PAD`).
     pub deck_pad_px: u32,
@@ -791,7 +834,7 @@ impl ShapePrefs {
         joint_fillet_px: 30,
         frame_thickness_px: 10,
         frame_rounding_px: 25,
-        deck_gap_px: 8,
+        deck_gap_px: 10,
         deck_pad_px: 10,
         hole_corner: HoleCorner::Circular,
         round_px: 10,
@@ -1588,7 +1631,8 @@ mod tests {
         m.step_surface("osd", 1);
         m.translucent = false;
         assert_eq!(m.surface_alpha("osd"), None, "opaque everywhere");
-        assert_eq!(Tint::Black.step(1), Tint::Neutral);
+        assert_eq!(Tint::Black.step(1), Tint::Ivory);
+        assert_eq!(Tint::Ivory.step(1), Tint::Neutral);
         let bad = MaterialPrefs {
             surface_opacity_pct: [("nowhere".to_owned(), 50)].into(),
             ..MaterialPrefs::default()
@@ -1634,7 +1678,7 @@ mod tests {
         assert_eq!(shape.joint_fillet_px, 30);
         assert_eq!(shape.frame_thickness_px, 10);
         assert_eq!(shape.frame_rounding_px, 25);
-        assert_eq!(shape.deck_gap_px, 8);
+        assert_eq!(shape.deck_gap_px, 10);
         assert_eq!(shape.deck_pad_px, 10);
         assert_eq!(shape.hole_corner, HoleCorner::Circular);
         assert_eq!(shape.round_px, 10);
@@ -1672,7 +1716,7 @@ mod tests {
         assert_eq!(shape.joint_fillet_px, 31);
         assert_eq!(shape.frame_thickness_px, 9);
         assert_eq!(shape.frame_rounding_px, 26);
-        assert_eq!(shape.deck_gap_px, 9);
+        assert_eq!(shape.deck_gap_px, 10);
         assert_eq!(shape.deck_pad_px, 9);
         for _ in 0..100 {
             shape.step_joint_fillet(-1);

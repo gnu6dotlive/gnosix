@@ -2766,7 +2766,8 @@ impl Render for SceneHost {
                     crate::rail_topology::Relocation::insets,
                 );
                 let free = viewport.width - inset_left - inset_right;
-                let left = inset_left + ((free - width) / 2.0).max(0.0);
+                let left = inset_left
+                    + ((free - width - crate::product_stash::HANDLE_RESERVE) / 2.0).max(0.0);
                 // DECK-FORM-01: one material with the frame rests on it.
                 let bottom = viewport.height - self.deck_edge_gap();
                 // DECK-FORM-01D: a Deck on a side edge stands upright there:
@@ -3919,15 +3920,9 @@ impl Render for SceneHost {
                     [
                         (self.notification_toasts.frame().map(|f| f.panel), "toasts"),
                         (self.notification_centre.frame().map(|f| f.panel), "centre"),
-                        // SETTINGS-DECK-01: hosted Settings is inside the
-                        // Deck's panel, not a field member of its own.
-                        (
-                            self.settings
-                                .frame()
-                                .filter(|_| !self.settings.is_hosted())
-                                .map(|f| f.panel),
-                            "settings",
-                        ),
+                        // Agnosix M6: Settings is a floating panel with its own
+                        // rounded page card, not a member of the shell field.
+                        (None::<blobin_ui_core::layout::Rect>, "settings"),
                     ]
                     .into_iter()
                     .filter(|(_, slug)| !own(slug))
@@ -5879,20 +5874,43 @@ impl Render for SceneHost {
             #[cfg(not(feature = "component-lab"))]
             let bar_menu_layer: Option<gpui::Div> = None;
             #[cfg(feature = "component-lab")]
-            let settings_layer = if self.review_native_rail {
-                self.settings
-                    .frame()
-                    .zip(surface_material("settings"))
-                    .map(|(frame, material)| {
-                        crate::settings_view::settings_layer(
+            let settings_parts = if self.review_native_rail {
+                self.settings.frame().zip(surface_material("settings")).map(
+                    |(frame, mut material)| {
+                        #[cfg(feature = "component-lab")]
+                        {
+                            let prefs = crate::surface_prefs::current();
+                            if prefs.material.translucent
+                                && let Some(alpha) = prefs.material.surface_alpha("settings")
+                            {
+                                material.a = alpha;
+                            } else if prefs.material.translucent {
+                                material.a = prefs.material.shell_opacity_pct as f32 / 100.0;
+                            }
+                        }
+                        let slab = crate::settings_view::settings_slab(
+                            (viewport.width, viewport.height),
+                            &frame,
+                            material,
+                        );
+                        let layer = crate::settings_view::settings_layer(
                             (viewport.width, viewport.height),
                             frame,
                             material,
-                        )
-                    })
+                        );
+                        (slab, layer)
+                    },
+                )
             } else {
                 None
             };
+            #[cfg(feature = "component-lab")]
+            let (settings_slab, settings_layer) = match settings_parts {
+                Some((slab, layer)) => (Some(slab), Some(layer)),
+                None => (None, None),
+            };
+            #[cfg(not(feature = "component-lab"))]
+            let settings_slab: Option<gpui::Div> = None;
             #[cfg(not(feature = "component-lab"))]
             let settings_layer: Option<gpui::Stateful<gpui::Div>> = None;
             // BAR-01C: the drawers and Settings, where the new side moves
@@ -6610,6 +6628,7 @@ impl Render for SceneHost {
                 .child(canvas)
                 // BAR-01B: the rail's content rides the travelling arms.
                 .when_some(bar_visible.then_some(bar), |root, bar| root.child(bar))
+                .when_some(settings_slab, |root, slab| root.child(slab))
                 .child(shared_content)
                 .when_some(dictation_el, |root, element| root.child(element))
                 // Transient popout above the Dock; below explicit menus/OSD.

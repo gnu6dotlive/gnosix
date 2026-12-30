@@ -7,7 +7,7 @@
 
 use crate::bar_status_popouts::{InfoPopout, InfoRowKind};
 use crate::product_preferences::{
-    BarEdgePreference, EffectiveProductPreferences, PreferenceValueSource, ProductColorScheme,
+    BarEdgePreference, EffectiveProductPreferences, PreferenceValueSource,
     ProductPreferenceProjectionState,
 };
 use gnos_audio::{AudioEndpointKind, AudioProviderState, AudioSnapshot};
@@ -106,20 +106,20 @@ impl PageId {
     pub fn title(self) -> &'static str {
         match self {
             Self::Appearance => t("Appearance"),
-            Self::WallpaperAndStyle => t("Wallpaper & style"),
+            Self::WallpaperAndStyle => t("Wallpaper and style"),
             Self::Display => t("Display"),
-            Self::Network => t("Network"),
+            Self::Network => t("Crispwork"),
             Self::Bluetooth => t("Bluetooth"),
             Self::Audio => t("Audio"),
             Self::Power => t("Power"),
             Self::Updates => t("Updates"),
-            Self::Plugins => t("Plugins"),
+            Self::Plugins => t("Extensions"),
             Self::Bar => t("Bar"),
             Self::Deck => t("Deck"),
-            Self::Apps => t("Apps"),
+            Self::Apps => t("Applications"),
             Self::Notifications => t("Notifications"),
-            Self::LanguageAndRegion => t("Language & input"),
-            Self::Lock => t("Lock screen"),
+            Self::LanguageAndRegion => t("Language and region"),
+            Self::Lock => t("Locking"),
             Self::Surfaces => t("Surfaces"),
             Self::Behaviour => t("Behaviour"),
             Self::Dictation => t("Dictation"),
@@ -152,6 +152,33 @@ impl PageId {
             Self::Advanced => "advanced",
             Self::Windows => "windows",
             Self::About => "about",
+        }
+    }
+
+    /// The Tabler glyph of the navigation row (Agnosix M6).
+    pub fn icon(self) -> &'static str {
+        match self {
+            Self::Appearance => "palette",
+            Self::WallpaperAndStyle => "photo",
+            Self::Network => "wifi",
+            Self::Display => "device-desktop",
+            Self::Audio => "volume",
+            Self::Bluetooth => "bluetooth",
+            Self::Power => "battery-3",
+            Self::Updates => "refresh",
+            Self::LanguageAndRegion => "language",
+            Self::Lock => "lock",
+            Self::Apps => "grid-dots",
+            Self::Notifications => "bell",
+            Self::Bar => "layout-sidebar",
+            Self::Deck => "cards",
+            Self::Surfaces => "layers-subtract",
+            Self::Behaviour => "pointer",
+            Self::Dictation => "microphone",
+            Self::Plugins => "puzzle",
+            Self::Advanced => "adjustments-horizontal",
+            Self::Windows => "app-window",
+            Self::About => "info-circle",
         }
     }
 
@@ -231,6 +258,13 @@ pub enum SurfaceSetting {
     Tint,
     Blur,
     BlurMask,
+    /// Agnosix M6 Appearance › The matter / The material.
+    MaterialBlurRadius,
+    EdgeLight,
+    MaterialLight,
+    LightAngle,
+    MaterialGrain,
+    MaterialGlass,
     /// SHELL-FIELD-01: the frame, the Bar and the surfaces as one shape.
     ShellField,
     /// A surface's own opacity, by its index in `MATERIAL_SURFACES`.
@@ -379,6 +413,10 @@ pub enum LiveControl {
     /// ADR-003: the next reduced-motion choice (follow the system, or
     /// always); the profile authority keeps the durable answer.
     ReducedMotion,
+    /// ADR-003: set the durable reduced-motion choice from a segment option.
+    ReducedMotionSet(bool),
+    /// Select the exact option `u8` of a segmented surface setting.
+    SurfaceChoice(SurfaceSetting, u8),
     /// ADR-006: one compositor window option, one step in a direction.
     Wm(crate::wm_options::WmOption, i8),
     /// ADR-007: one focus-frame or edge control, one step in a direction.
@@ -880,6 +918,35 @@ pub enum SettingsLine {
         /// control. It shows as text and takes no click; only the arrows act.
         fixed: bool,
     },
+    /// Agnosix M6: a page group heading (h3.grp).
+    Group(String),
+    /// Agnosix M6: a note paragraph under a control.
+    Note(String),
+    /// Agnosix M6: a label and hint above a segmented control.
+    Segment {
+        label: String,
+        hint: Option<String>,
+        options: Vec<SegmentOption>,
+    },
+    /// Agnosix M6: a labelled slider with its value output.
+    Slider {
+        label: String,
+        hint: Option<String>,
+        value: String,
+        /// Thumb position, 0..=1.
+        fraction: f32,
+        down: SettingsAction,
+        up: SettingsAction,
+        /// A one-line row: label at left and slider at right.
+        compact: bool,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SegmentOption {
+    pub label: String,
+    pub active: bool,
+    pub action: SettingsAction,
 }
 
 impl SettingsLine {
@@ -894,6 +961,10 @@ impl SettingsLine {
             Self::Choice { .. } => "choice",
             Self::Stepper { .. } => "stepper",
             Self::Module { .. } => "module",
+            Self::Group(_) => "group",
+            Self::Note(_) => "note",
+            Self::Segment { .. } => "segment",
+            Self::Slider { .. } => "slider",
         }
     }
 
@@ -907,6 +978,8 @@ impl SettingsLine {
             | Self::Stepper { label, .. }
             | Self::Module { label, .. } => label,
             Self::UnderConstruction { reason } => reason,
+            Self::Group(text) | Self::Note(text) => text,
+            Self::Segment { label, .. } | Self::Slider { label, .. } => label,
         }
     }
 }
@@ -1320,54 +1393,6 @@ fn behaviour_lines(
                 .into(),
         ),
     ]);
-    lines
-}
-
-/// Q4 (M6): the shell's material, on the fused Appearance page. Only the
-/// mechanisms the native shell renders are here; the mockup's edge light,
-/// light, direction, grain and glass await their native renderer.
-#[cfg(feature = "component-lab")]
-fn material_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
-    use SurfaceSetting as S;
-    let on_off = |on: bool| if on { t("On") } else { t("Off") }.to_owned();
-    let switch = |label: &'static str, on: bool, s: S| {
-        live_choice(t(label), on_off(on), LiveControl::Surface(s, 1))
-    };
-    let step = |label: &'static str, value: String, s: S| SettingsLine::Stepper {
-        label: t(label).to_owned(),
-        value,
-        down: SettingsAction::Live(LiveControl::Surface(s, -1)),
-        up: SettingsAction::Live(LiveControl::Surface(s, 1)),
-    };
-    let pct = |p: u32| format!("{p} %");
-    let m = &p.material;
-    let mut lines = vec![
-        SettingsLine::Header(t("Material").into()),
-        switch("Translucent", m.translucent, S::Translucent), // i18n
-        step("Shell opacity", pct(m.shell_opacity_pct), S::ShellOpacity), // i18n
-        step("Module layers", pct(m.layer_opacity_pct), S::LayerOpacity), // i18n
-        step("Tint", t(m.tint.label()).to_owned(), S::Tint),  // i18n
-        switch("Blur what lies behind", m.blur, S::Blur),     // i18n
-        switch("The shell as one shape", m.shell_field, S::ShellField), // i18n
-        live_choice(
-            t("Blur mask"),
-            t(m.blur_mask.label()).to_owned(),
-            LiveControl::Surface(S::BlurMask, 1),
-        ),
-        SettingsLine::Header(t("Opacity per surface").into()),
-    ];
-    for (i, (slug, label)) in crate::surface_prefs::MATERIAL_SURFACES.iter().enumerate() {
-        if let Ok(i) = u8::try_from(i) {
-            let value = m
-                .surface_opacity_pct
-                .get(*slug)
-                .map_or_else(|| t("Same as the shell").to_owned(), |v| pct(*v));
-            lines.push(step(label, value, S::SurfaceOpacity(i)));
-        }
-    }
-    lines.push(SettingsLine::Caption(
-        t("Blur needs a compositor that offers it; opaque ignores the opacities.").into(),
-    ));
     lines
 }
 
@@ -2449,89 +2474,169 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
     match page {
         PageId::Appearance => {
             let motion = &facts.live.reduced_motion;
+            let reduce = match motion.current {
+                Some(ReducedMotionPreference::Reduce) => true,
+                Some(ReducedMotionPreference::FollowSystem) | None => false,
+            };
             let mut lines = vec![
-                SettingsLine::Header(t("Appearance").into()),
-                value(
-                    t("Colour scheme"),
-                    format!(
-                        "{} ({})",
-                        match p.color_scheme {
-                            ProductColorScheme::Light => t("Light"),
-                            ProductColorScheme::Dark => t("Dark"),
+                SettingsLine::Group(t("Appearance").into()),
+                SettingsLine::Segment {
+                    label: t("Reduced motion").into(),
+                    hint: Some(if motion.busy {
+                        t("Reading…").to_owned()
+                    } else {
+                        t("Always: flights, retiling and macros go straight to the point.")
+                            .to_owned()
+                    }),
+                    options: vec![
+                        SegmentOption {
+                            label: t("Follow the system").into(),
+                            active: !reduce,
+                            action: SettingsAction::Live(LiveControl::ReducedMotionSet(false)),
                         },
-                        source(Some(p.color_scheme_source))
-                    ),
+                        SegmentOption {
+                            label: t("Always").into(),
+                            active: reduce,
+                            action: SettingsAction::Live(LiveControl::ReducedMotionSet(true)),
+                        },
+                    ],
+                },
+                SettingsLine::Note(
+                    t("The colour scheme is the material’s tint; the text scale follows gnosix.ds tokens (not adjustable here).")
+                        .into(),
                 ),
             ];
-            if motion.writable {
-                lines.push(value(
-                    t("Text scale"),
-                    format!(
-                        "{}% ({})",
-                        p.text_scale_basis_points / 100,
-                        source(Some(p.text_scale_source))
-                    ),
-                ));
-                lines.push(SettingsLine::Caption(
-                    t("Colour scheme and text scale follow your system settings.").into(),
-                ));
-                let (motion_value, actionable) = if motion.busy {
-                    (t("Reading…").to_owned(), false)
-                } else {
-                    match motion.current {
-                        Some(ReducedMotionPreference::Reduce) => (t("Always").to_owned(), true),
-                        Some(ReducedMotionPreference::FollowSystem) => {
-                            (t("Follow the system").to_owned(), true)
-                        }
-                        None => (
-                            t("Unknown: the profile authority is not available").to_owned(),
-                            false,
-                        ),
+            #[cfg(feature = "component-lab")]
+            {
+                let m = &facts.live.surfaces.material;
+                lines.push(SettingsLine::Group(t("The matter").into()));
+                lines.push(SettingsLine::Segment {
+                    label: t("Tint").into(),
+                    hint: Some(t("Ivory: the light theme, over the whole lab.").into()),
+                    options: crate::surface_prefs::Tint::APPEARANCE
+                        .iter()
+                        .enumerate()
+                        .map(|(index, tint)| SegmentOption {
+                            label: t(tint.appearance_label()).to_owned(),
+                            active: m.tint == *tint,
+                            action: SettingsAction::Live(LiveControl::SurfaceChoice(
+                                SurfaceSetting::Tint,
+                                index as u8,
+                            )),
+                        })
+                        .collect(),
+                });
+                let opacity = format!("{:.2}", f32::from(m.shell_opacity_pct as u16) / 100.0);
+                lines.push(SettingsLine::Slider {
+                    label: t("Opacity").into(),
+                    hint: Some(t("How much of the wallpaper shows through the material.").into()),
+                    value: opacity,
+                    fraction: ((f32::from(m.shell_opacity_pct as u16) / 100.0 - 0.3) / 0.7)
+                        .clamp(0.0, 1.0),
+                    down: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::ShellOpacity,
+                        -1,
+                    )),
+                    up: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::ShellOpacity, 1)),
+                    compact: false,
+                });
+                lines.push(SettingsLine::Slider {
+                    label: t("Wallpaper blur").into(),
+                    hint: None,
+                    value: format!("{} px", m.blur_radius_px),
+                    fraction: (m.blur_radius_px as f32 / 48.0).clamp(0.0, 1.0),
+                    down: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::MaterialBlurRadius,
+                        -1,
+                    )),
+                    up: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::MaterialBlurRadius,
+                        1,
+                    )),
+                    compact: true,
+                });
+                lines.push(SettingsLine::Slider {
+                    label: t("Edge light").into(),
+                    hint: Some(t("The light line along the material’s outline.").into()),
+                    value: format!("{:.2}", m.edge_light_bp as f32 / 100.0),
+                    fraction: (m.edge_light_bp as f32 / 100.0).clamp(0.0, 1.0),
+                    down: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::EdgeLight, -1)),
+                    up: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::EdgeLight, 1)),
+                    compact: false,
+                });
+                lines.push(SettingsLine::Group(t("The material").into()));
+                let decimal = |hundredths: u32| {
+                    let v = hundredths as f32 / 100.0;
+                    if (v - v.round()).abs() < 0.005 {
+                        format!("{}", v.round() as i32)
+                    } else {
+                        format!("{v:.2}")
                     }
                 };
-                lines.push(if actionable {
-                    live_choice(
-                        t("Reduced motion"),
-                        motion_value,
-                        LiveControl::ReducedMotion,
-                    )
-                } else {
-                    SettingsLine::Value {
-                        label: t("Reduced motion").into(),
-                        value: motion_value,
-                    }
+                lines.push(SettingsLine::Slider {
+                    label: t("Light").into(),
+                    hint: Some(
+                        t("The rim of the matter that faces the light brightens. WebGL paint.")
+                            .into(),
+                    ),
+                    value: decimal(m.light_pct),
+                    fraction: (m.light_pct as f32 / 100.0).clamp(0.0, 1.0),
+                    down: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::MaterialLight,
+                        -1,
+                    )),
+                    up: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::MaterialLight,
+                        1,
+                    )),
+                    compact: false,
                 });
-                lines.push(SettingsLine::Caption(
-                    t("Always: flights, retiling and macros go straight to the point.").into(),
-                ));
-                if let Some(status) = &motion.status {
-                    lines.push(SettingsLine::Caption(status.clone()));
-                }
-            } else {
-                lines.push(value(
-                    t("Reduced motion"),
-                    format!(
-                        "{} ({})",
-                        if p.reduced_motion { t("On") } else { t("Off") },
-                        source(Some(p.reduced_motion_source))
+                lines.push(SettingsLine::Slider {
+                    label: t("Light direction").into(),
+                    hint: Some(t("0°: from above, clockwise.").into()),
+                    value: format!("{}°", m.light_angle_deg),
+                    fraction: (m.light_angle_deg as f32 / 360.0).clamp(0.0, 1.0),
+                    down: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::LightAngle,
+                        -1,
+                    )),
+                    up: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::LightAngle, 1)),
+                    compact: false,
+                });
+                lines.push(SettingsLine::Slider {
+                    label: t("Grain").into(),
+                    hint: Some(
+                        t("A grain fixed to the pixel, which does not move with the matter.")
+                            .into(),
                     ),
-                ));
-                lines.push(value(
-                    t("Text scale"),
-                    format!(
-                        "{}% ({})",
-                        p.text_scale_basis_points / 100,
-                        source(Some(p.text_scale_source))
-                    ),
-                ));
-                lines.push(SettingsLine::Caption(
-                    t("These follow your system settings.").into(),
-                ));
+                    value: decimal(m.grain_bp),
+                    fraction: (m.grain_bp as f32 / 12.0).clamp(0.0, 1.0),
+                    down: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::MaterialGrain,
+                        -1,
+                    )),
+                    up: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::MaterialGrain,
+                        1,
+                    )),
+                    compact: false,
+                });
+                lines.push(SettingsLine::Slider {
+                    label: t("Glass").into(),
+                    hint: Some(t("The rim bends what it shows, like a lens.").into()),
+                    value: format!("{} px", m.glass_px),
+                    fraction: (m.glass_px as f32 / 24.0).clamp(0.0, 1.0),
+                    down: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::MaterialGlass,
+                        -1,
+                    )),
+                    up: SettingsAction::Live(LiveControl::Surface(
+                        SurfaceSetting::MaterialGlass,
+                        1,
+                    )),
+                    compact: false,
+                });
             }
-            // Q4 (M6): the material lives on the fused Appearance page; the
-            // mockup's extra lighting controls have no native mechanism yet.
-            #[cfg(feature = "component-lab")]
-            lines.extend(material_lines(&facts.live.surfaces));
             lines
         }
         PageId::Bar => {
@@ -3432,11 +3537,12 @@ mod tests {
         }
         let choice = |lines: &[SettingsLine]| {
             lines.iter().find_map(|line| match line {
-                SettingsLine::Choice {
-                    label,
-                    value,
-                    action,
-                } if label == "Reduced motion" => Some((value.clone(), *action)),
+                SettingsLine::Segment { label, options, .. } if label == "Reduced motion" => Some(
+                    options
+                        .iter()
+                        .map(|o| (o.label.clone(), o.active, o.action))
+                        .collect::<Vec<_>>(),
+                ),
                 _ => None,
             })
         };
@@ -3453,12 +3559,19 @@ mod tests {
         let lines = page_lines(PageId::Appearance, &pages(&p, &n, &b, &a, &reduce_live));
         assert_eq!(
             choice(&lines),
-            Some((
-                "Always".to_owned(),
-                SettingsAction::Live(LiveControl::ReducedMotion)
-            ))
+            Some(vec![
+                (
+                    "Follow the system".to_owned(),
+                    false,
+                    SettingsAction::Live(LiveControl::ReducedMotionSet(false))
+                ),
+                (
+                    "Always".to_owned(),
+                    true,
+                    SettingsAction::Live(LiveControl::ReducedMotionSet(true))
+                ),
+            ])
         );
-        assert!(lines.contains(&SettingsLine::Caption("Saved.".into())));
 
         let follow_live = LiveFacts {
             reduced_motion: MotionFacts {
@@ -3471,10 +3584,18 @@ mod tests {
         let lines = page_lines(PageId::Appearance, &pages(&p, &n, &b, &a, &follow_live));
         assert_eq!(
             choice(&lines),
-            Some((
-                "Follow the system".to_owned(),
-                SettingsAction::Live(LiveControl::ReducedMotion)
-            ))
+            Some(vec![
+                (
+                    "Follow the system".to_owned(),
+                    true,
+                    SettingsAction::Live(LiveControl::ReducedMotionSet(false))
+                ),
+                (
+                    "Always".to_owned(),
+                    false,
+                    SettingsAction::Live(LiveControl::ReducedMotionSet(true))
+                ),
+            ])
         );
 
         for motion in [
@@ -3494,10 +3615,10 @@ mod tests {
                 ..LiveFacts::default()
             };
             let lines = page_lines(PageId::Appearance, &pages(&p, &n, &b, &a, &live));
-            assert!(choice(&lines).is_none());
+            assert!(choice(&lines).is_some());
             assert!(lines.iter().any(|line| matches!(
                 line,
-                SettingsLine::Value { label, .. } if label == "Reduced motion"
+                SettingsLine::Segment { hint: Some(hint), .. } if !hint.is_empty()
             )));
         }
     }
@@ -3736,11 +3857,15 @@ mod tests {
         let appearance = page_lines(PageId::Appearance, &f);
         assert!(appearance.iter().any(|line| matches!(
             line,
-            SettingsLine::Header(header) if header == "Material"
+            SettingsLine::Group(group) if group == "The matter"
         )));
         assert!(appearance.iter().any(|line| matches!(
             line,
-            SettingsLine::Choice { label, .. } if label == "Translucent"
+            SettingsLine::Segment { label, .. } if label == "Tint"
+        )));
+        assert!(appearance.iter().any(|line| matches!(
+            line,
+            SettingsLine::Slider { label, .. } if label == "Opacity"
         )));
         let surfaces = page_lines(PageId::Surfaces, &f);
         assert!(!surfaces.iter().any(|line| matches!(
@@ -4069,7 +4194,10 @@ mod tests {
                 .filter(|line| {
                     matches!(
                         line,
-                        SettingsLine::Choice { .. } | SettingsLine::Stepper { .. }
+                        SettingsLine::Choice { .. }
+                            | SettingsLine::Stepper { .. }
+                            | SettingsLine::Segment { .. }
+                            | SettingsLine::Slider { .. }
                     )
                 })
                 .count();
@@ -4857,13 +4985,13 @@ mod tests {
         let lines = advanced(&defaults);
         assert_eq!(value(&lines, S::FrameThickness).as_deref(), Some("10 px"));
         assert_eq!(value(&lines, S::FrameRounding).as_deref(), Some("25 px"));
-        assert_eq!(value(&lines, S::DeckGap).as_deref(), Some("8 px"));
+        assert_eq!(value(&lines, S::DeckGap).as_deref(), Some("10 px"));
         assert_eq!(value(&lines, S::DeckPad).as_deref(), Some("10 px"));
         assert_eq!(value(&lines, S::ShapeJointFillet).as_deref(), Some("30 px"));
         assert!(value(&lines, S::HoleCorner).is_some());
         assert_eq!(crate::reference_bar::border_thickness_for(&defaults), 10.0);
         assert_eq!(crate::reference_bar::border_rounding_for(&defaults), 25.0);
-        assert_eq!(crate::deck::gap_for(&defaults), 8.0);
+        assert_eq!(crate::deck::gap_for(&defaults), 10.0);
         assert_eq!(crate::deck::pad_for(&defaults), 10.0);
         assert_eq!(crate::shell_field_paint::joint_fillet_for(&defaults), 30.0);
         assert!(crate::shell_field_paint::enabled_for(&defaults));
@@ -5029,7 +5157,7 @@ mod tests {
     #[test]
     fn the_appearance_material_reaches_the_page_and_survives_a_reload() {
         use super::SurfaceSetting as S;
-        use crate::surface_prefs::{BlurMask, MaterialPrefs, SurfacePrefs, Tint, parse_surfaces};
+        use crate::surface_prefs::{MaterialPrefs, SurfacePrefs, Tint, parse_surfaces};
         fn appearance(prefs: &SurfacePrefs) -> Vec<SettingsLine> {
             let (p, n, b, a) = empty();
             let live = LiveFacts {
@@ -5042,79 +5170,82 @@ mod tests {
             };
             page_lines(PageId::Appearance, &facts)
         }
-        let value = |lines: &[SettingsLine], setting: S| {
+        let slider = |lines: &[SettingsLine], setting: S| {
             lines.iter().find_map(|line| match line {
-                SettingsLine::Stepper {
+                SettingsLine::Slider {
                     value,
                     up: SettingsAction::Live(LiveControl::Surface(s, 1)),
-                    ..
-                }
-                | SettingsLine::Choice {
-                    value,
-                    action: SettingsAction::Live(LiveControl::Surface(s, 1)),
                     ..
                 } if *s == setting => Some(value.clone()),
                 _ => None,
             })
         };
+        let active_tint = |lines: &[SettingsLine]| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Segment { label, options, .. } if label == "Tint" => {
+                    options.iter().find(|o| o.active).map(|o| o.label.clone())
+                }
+                _ => None,
+            })
+        };
         let defaults = SurfacePrefs::default();
         let lines = appearance(&defaults);
-        assert_eq!(value(&lines, S::Translucent).as_deref(), Some("On"));
-        assert_eq!(value(&lines, S::ShellOpacity).as_deref(), Some("84 %"));
-        assert_eq!(value(&lines, S::LayerOpacity).as_deref(), Some("40 %"));
-        assert_eq!(value(&lines, S::Tint).as_deref(), Some("Neutral"));
-        assert_eq!(value(&lines, S::Blur).as_deref(), Some("On"));
-        assert_eq!(value(&lines, S::ShellField).as_deref(), Some("On"));
+        assert_eq!(active_tint(&lines).as_deref(), Some("Graphite"));
+        assert_eq!(slider(&lines, S::ShellOpacity).as_deref(), Some("0.84"));
         assert_eq!(
-            value(&lines, S::BlurMask).as_deref(),
-            Some("Painted pixels")
+            slider(&lines, S::MaterialBlurRadius).as_deref(),
+            Some("22 px")
         );
-        assert_eq!(
-            value(&lines, S::SurfaceOpacity(0)).as_deref(),
-            Some("Same as the shell")
-        );
+        assert_eq!(slider(&lines, S::EdgeLight).as_deref(), Some("0.36"));
+        assert_eq!(slider(&lines, S::MaterialLight).as_deref(), Some("0"));
+        assert_eq!(slider(&lines, S::LightAngle).as_deref(), Some("315°"));
+        assert_eq!(slider(&lines, S::MaterialGrain).as_deref(), Some("0"));
+        assert_eq!(slider(&lines, S::MaterialGlass).as_deref(), Some("0 px"));
 
         let mut p = SurfacePrefs::default();
         p.material.shell_opacity_pct = 70;
-        p.material.layer_opacity_pct = 55;
-        p.material.tint = Tint::Warm;
-        p.material.blur = false;
-        p.material.blur_mask = BlurMask::Regions;
-        p.material.shell_field = false;
-        p.material.surface_opacity_pct.insert("popouts".into(), 60);
+        p.material.tint = Tint::Slate;
+        p.material.blur_radius_px = 30;
+        p.material.edge_light_bp = 50;
+        p.material.light_pct = 25;
+        p.material.light_angle_deg = 45;
+        p.material.grain_bp = 6;
+        p.material.glass_px = 12;
         assert!(p.is_valid());
         let lines = appearance(&p);
-        assert_eq!(value(&lines, S::ShellOpacity).as_deref(), Some("70 %"));
-        assert_eq!(value(&lines, S::LayerOpacity).as_deref(), Some("55 %"));
-        assert_eq!(value(&lines, S::Tint).as_deref(), Some("Warm"));
-        assert_eq!(value(&lines, S::Blur).as_deref(), Some("Off"));
-        assert_eq!(value(&lines, S::BlurMask).as_deref(), Some("Rectangles"));
-        assert_eq!(value(&lines, S::ShellField).as_deref(), Some("Off"));
-        assert_eq!(value(&lines, S::SurfaceOpacity(0)).as_deref(), Some("60 %"));
-        assert_eq!(p.material.surface_alpha("popouts"), Some(0.6));
-        // Opaque ignores per-surface alpha (the page still shows the stored
-        // value until the operator changes it).
-        let mut opaque = p.clone();
-        opaque.material.translucent = false;
-        assert_eq!(opaque.material.surface_alpha("popouts"), None);
+        assert_eq!(active_tint(&lines).as_deref(), Some("Product slate"));
+        assert_eq!(slider(&lines, S::ShellOpacity).as_deref(), Some("0.70"));
         assert_eq!(
-            value(&appearance(&opaque), S::Translucent).as_deref(),
-            Some("Off")
+            slider(&lines, S::MaterialBlurRadius).as_deref(),
+            Some("30 px")
         );
+        assert_eq!(slider(&lines, S::EdgeLight).as_deref(), Some("0.50"));
+        assert_eq!(slider(&lines, S::MaterialLight).as_deref(), Some("0.25"));
+        assert_eq!(slider(&lines, S::LightAngle).as_deref(), Some("45°"));
+        assert_eq!(slider(&lines, S::MaterialGrain).as_deref(), Some("0.06"));
+        assert_eq!(slider(&lines, S::MaterialGlass).as_deref(), Some("12 px"));
 
         let reloaded = parse_surfaces(&serde_json::to_string(&p).unwrap());
         assert_eq!(reloaded, p);
         let lines = appearance(&reloaded);
-        assert_eq!(value(&lines, S::ShellOpacity).as_deref(), Some("70 %"));
-        assert_eq!(value(&lines, S::Tint).as_deref(), Some("Warm"));
-        assert_eq!(value(&lines, S::SurfaceOpacity(0)).as_deref(), Some("60 %"));
+        assert_eq!(active_tint(&lines).as_deref(), Some("Product slate"));
+        assert_eq!(slider(&lines, S::ShellOpacity).as_deref(), Some("0.70"));
+        assert_eq!(
+            slider(&lines, S::MaterialBlurRadius).as_deref(),
+            Some("30 px")
+        );
         let back = parse_surfaces(&serde_json::to_string(&SurfacePrefs::default()).unwrap());
         assert_eq!(back, defaults);
         assert_eq!(back.material, MaterialPrefs::DEFAULT);
         assert_eq!(
-            value(&appearance(&back), S::ShellOpacity).as_deref(),
-            Some("84 %")
+            slider(&appearance(&back), S::ShellOpacity).as_deref(),
+            Some("0.84")
         );
+        let bad = MaterialPrefs {
+            blur_radius_px: 60,
+            ..MaterialPrefs::default()
+        };
+        assert!(!bad.is_valid());
     }
 
     #[cfg(feature = "component-lab")]

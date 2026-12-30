@@ -90,9 +90,11 @@ impl SceneHost {
         control: crate::settings_pages::LiveControl,
         cx: &mut Context<Self>,
     ) {
-        if control != crate::settings_pages::LiveControl::ReducedMotion {
-            return;
-        }
+        let want_reduce = match control {
+            crate::settings_pages::LiveControl::ReducedMotion => None,
+            crate::settings_pages::LiveControl::ReducedMotionSet(reduce) => Some(reduce),
+            _ => return,
+        };
         let state = &mut self.utilities_state.motion;
         if state.busy {
             return;
@@ -103,9 +105,11 @@ impl SceneHost {
             cx.notify();
             return;
         };
-        let next = match snapshot.reduced_motion {
-            Some(ReducedMotionPreference::Reduce) => None,
-            _ => Some(ReducedMotionPreference::Reduce),
+        let next = match (want_reduce, snapshot.reduced_motion) {
+            (Some(false), _) => None,
+            (Some(true), _) => Some(ReducedMotionPreference::Reduce),
+            (None, Some(ReducedMotionPreference::Reduce)) => None,
+            (None, _) => Some(ReducedMotionPreference::Reduce),
         };
         let request = SetReducedMotionPreference {
             request_id: *uuid::Uuid::new_v4().as_bytes(),
