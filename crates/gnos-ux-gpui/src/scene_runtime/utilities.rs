@@ -1860,6 +1860,138 @@ impl SceneHost {
                 self.refresh_settings_lines(cx);
                 cx.notify();
             }
+            LiveControl::ShortcutUnbind(index) => {
+                let mut p = crate::surface_prefs::current();
+                let changed = p.unbind_shortcut(usize::from(index));
+                let outcome = if changed {
+                    crate::surface_prefs::save(&p).map_err(|e| e.to_string())
+                } else {
+                    Err("unknown shortcut".to_owned())
+                };
+                println!(
+                    "GNOS_UX_SHORTCUT action=unbind index={index} changed={changed} outcome={outcome:?}"
+                );
+                if changed {
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                }
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::ShortcutAddNext => {
+                let mut p = crate::surface_prefs::current();
+                let reg = p.shortcut_registry();
+                let free_action = reg
+                    .actions
+                    .iter()
+                    .find(|(id, a)| {
+                        a.kind != crate::shortcuts::ActionKind::Adopted
+                            && !reg.binds.iter().any(|b| &b.action == *id)
+                    })
+                    .map(|(id, _)| id.clone());
+                let free_chord = (5u8..=12).find_map(|n| {
+                    let key = format!("F{n}");
+                    crate::shortcuts::bind_for(&reg, &[crate::shortcuts::Mod::Super], &key)
+                        .is_none()
+                        .then_some(key)
+                });
+                let changed = match (free_action, free_chord) {
+                    (Some(action), Some(key)) => {
+                        p.add_shortcut(&action, &[crate::shortcuts::Mod::Super], &key)
+                    }
+                    _ => false,
+                };
+                let outcome = if changed {
+                    crate::surface_prefs::save(&p).map_err(|e| e.to_string())
+                } else {
+                    Err("no free action or chord".to_owned())
+                };
+                println!("GNOS_UX_SHORTCUT action=add_next changed={changed} outcome={outcome:?}");
+                if changed {
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                }
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::ShortcutJoker(index) => {
+                let mut p = crate::surface_prefs::current();
+                let reg = p.shortcut_registry();
+                let macro_id = reg
+                    .actions
+                    .iter()
+                    .filter(|(_, a)| a.kind == crate::shortcuts::ActionKind::Macro)
+                    .nth(usize::from(index))
+                    .map(|(id, _)| id.clone())
+                    .unwrap_or_default();
+                let changed = p.toggle_shortcut_joker(&macro_id);
+                let outcome = if changed {
+                    crate::surface_prefs::save(&p).map_err(|e| e.to_string())
+                } else {
+                    Err("unknown macro".to_owned())
+                };
+                println!(
+                    "GNOS_UX_SHORTCUT action=joker macro={macro_id} on={} changed={changed} outcome={outcome:?}",
+                    p.shortcut_joker(&macro_id)
+                );
+                if changed {
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                }
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::MacroStepAdd(index) => {
+                let mut p = crate::surface_prefs::current();
+                let reg = p.shortcut_registry();
+                let macro_id = reg
+                    .actions
+                    .iter()
+                    .filter(|(_, a)| a.kind == crate::shortcuts::ActionKind::Macro)
+                    .nth(usize::from(index))
+                    .map(|(id, _)| id.clone())
+                    .unwrap_or_default();
+                let used = reg
+                    .actions
+                    .get(&macro_id)
+                    .map(|a| a.steps.clone())
+                    .unwrap_or_default();
+                let step = reg
+                    .actions
+                    .iter()
+                    .find(|(id, a)| {
+                        !matches!(
+                            a.kind,
+                            crate::shortcuts::ActionKind::Macro
+                                | crate::shortcuts::ActionKind::Adopted
+                        ) && **id != macro_id
+                            && !used.contains(id)
+                    })
+                    .map(|(id, _)| id.clone());
+                let changed = step
+                    .as_deref()
+                    .is_some_and(|s| p.add_macro_step(&macro_id, s));
+                let outcome = if changed {
+                    crate::surface_prefs::save(&p).map_err(|e| e.to_string())
+                } else {
+                    Err("no free step".to_owned())
+                };
+                println!(
+                    "GNOS_UX_SHORTCUT action=macro_step macro={macro_id} step={:?} changed={changed} outcome={outcome:?}",
+                    step
+                );
+                if changed {
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                }
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::ShortcutsReset => {
+                let mut p = crate::surface_prefs::current();
+                p.reset_shortcuts();
+                let outcome = crate::surface_prefs::save(&p).map_err(|e| e.to_string());
+                println!("GNOS_UX_SHORTCUT action=reset outcome={outcome:?}");
+                crate::surface_prefs::SettingsChanged::announce(cx);
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
             LiveControl::MotionReset(index) => {
                 let mut p = crate::surface_prefs::current();
                 let changed = p.reset_motion(index);
