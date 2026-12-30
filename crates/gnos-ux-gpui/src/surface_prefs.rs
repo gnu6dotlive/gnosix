@@ -1112,6 +1112,8 @@ pub struct DeckLookPrefs {
     pub card_tab: bool,
     /// Its height, in pixels (18–40).
     pub tab_height_px: u32,
+    /// ADR-017: windows leave the Deck its band along its edge.
+    pub reserve_deck: bool,
 }
 
 impl Default for DeckLookPrefs {
@@ -1133,6 +1135,7 @@ impl DeckLookPrefs {
         module_scale_bp: 66,
         card_tab: true,
         tab_height_px: 26,
+        reserve_deck: false,
     };
 
     pub fn is_valid(&self) -> bool {
@@ -1571,10 +1574,11 @@ mod tests {
             module_scale_bp: 80,
             card_tab: false,
             tab_height_px: 32,
+            reserve_deck: true,
         };
         assert!(good.is_valid());
         let parsed: SurfacePrefs = serde_json::from_str(
-            r#"{"deck_look":{"card_form":"tarot","card_face":"dark","card_size_px":60,"composition":"fan","fan_arc_bp":80,"fan_rotation_deg":14,"fan_lift_px":20,"module_form":"cards","module_scale_bp":80,"card_tab":false,"tab_height_px":32}}"#,
+            r#"{"deck_look":{"card_form":"tarot","card_face":"dark","card_size_px":60,"composition":"fan","fan_arc_bp":80,"fan_rotation_deg":14,"fan_lift_px":20,"module_form":"cards","module_scale_bp":80,"card_tab":false,"tab_height_px":32,"reserve_deck":true}}"#,
         )
         .unwrap();
         assert_eq!(parsed.deck_look, good);

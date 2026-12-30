@@ -14,7 +14,7 @@ use crate::reference_bar::{
     COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY,
     COLOR_SURFACE_CONTAINER_HIGHEST,
 };
-use crate::settings_pages::SettingsLine;
+use crate::settings_pages::{PageId, SettingsLine};
 use crate::settings_panel::{LinePaint, SettingsFrame, Target};
 use crate::theme::rgba;
 use blobin_ui_core::layout::Rect;
@@ -83,6 +83,45 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
                         .items_center()
                         .justify_center()
                         .child(mono_line(&value, COLOR_PRIMARY, 13.0, 18.0)),
+                )
+        }
+        SettingsLine::Toggle { label, on, .. } => {
+            let (button, _) = paint.buttons[0];
+            let track = if on { 0x0d1013ff } else { 0x30373eff };
+            let thumb = if on { COLOR_PRIMARY } else { 0x717a83ff };
+            placed(rect, origin)
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(0.0))
+                        .top(px(0.0))
+                        .h(px(rect.height))
+                        .w(px(rect.width - button.width - 12.0))
+                        .flex()
+                        .items_center()
+                        .child(line(&label, COLOR_ON_SURFACE, 13.0, 18.0)),
+                )
+                .child(
+                    placed(button, (rect.x, rect.y)).child(
+                        div()
+                            .absolute()
+                            .left(px((button.width - 34.0) / 2.0))
+                            .top(px((button.height - 20.0) / 2.0))
+                            .w(px(34.0))
+                            .h(px(20.0))
+                            .rounded(px(6.0))
+                            .bg(rgba(track))
+                            .child(
+                                div()
+                                    .absolute()
+                                    .left(px(if on { 17.0 } else { 3.0 }))
+                                    .top(px(3.0))
+                                    .w(px(14.0))
+                                    .h(px(14.0))
+                                    .rounded_full()
+                                    .bg(rgba(thumb)),
+                            ),
+                    ),
                 )
         }
         SettingsLine::Stepper { label, value, .. } => {
@@ -389,6 +428,7 @@ pub fn settings_layer(
         .rounded(px(10.0))
         .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
         .overflow_hidden();
+    let deck_page = frame.page == PageId::Deck;
     let mut page_children: Vec<AnyElement> = Vec::new();
     page_children.push(
         placed(
@@ -422,58 +462,105 @@ pub fn settings_layer(
                 hint,
                 options,
             } => {
-                let sl_h = if hint.is_some() {
-                    18.0 + 2.0 + crate::settings_panel::hint_height(hint.as_deref().unwrap_or(""))
-                } else {
-                    18.0
-                };
-                page_children.push(
-                    placed(
-                        Rect::new(rect.x - surface.x, rect.y - surface.y, 360.0, 18.0),
-                        (0.0, 0.0),
-                    )
-                    .flex()
-                    .items_center()
-                    .child(text_line(
-                        label,
-                        COLOR_ON_SURFACE,
-                        14.0,
-                        18.0,
-                        crate::product_fonts::PRODUCT_FONT_REGULAR,
-                    ))
-                    .into_any_element(),
-                );
-                if let Some(hint) = hint {
+                if deck_page {
+                    let row = crate::settings_panel::deck_row(&paint.line, rect.width);
                     page_children.push(
                         placed(
                             Rect::new(
-                                rect.x - surface.x,
-                                rect.y - surface.y + 20.0,
+                                rect.x - surface.x + row.label_x,
+                                rect.y - surface.y + row.label_y,
                                 260.0,
-                                crate::settings_panel::hint_height(hint),
+                                18.0,
                             ),
                             (0.0, 0.0),
                         )
-                        .child(wrapped_line(
-                            hint,
-                            COLOR_ON_SURFACE_VARIANT,
-                            12.5,
-                            16.0,
-                            260.0,
+                        .flex()
+                        .items_center()
+                        .child(text_line(
+                            label,
+                            COLOR_ON_SURFACE,
+                            14.0,
+                            18.0,
+                            crate::product_fonts::PRODUCT_FONT_REGULAR,
                         ))
                         .into_any_element(),
                     );
-                }
-                for ctrl in segment_control(
-                    Rect::new(
-                        rect.x - surface.x,
-                        rect.y - surface.y + sl_h + 6.0,
-                        0.0,
-                        38.0,
-                    ),
-                    options,
-                ) {
-                    page_children.push(ctrl.into_any_element());
+                    if let (Some(hint), Some((hx, hy, hw, hh))) = (hint, row.hint) {
+                        page_children.push(
+                            placed(
+                                Rect::new(rect.x - surface.x + hx, rect.y - surface.y + hy, hw, hh),
+                                (0.0, 0.0),
+                            )
+                            .child(wrapped_line(hint, COLOR_ON_SURFACE_VARIANT, 12.5, 16.0, hw))
+                            .into_any_element(),
+                        );
+                    }
+                    for ctrl in segment_control(
+                        Rect::new(
+                            rect.x - surface.x + row.control_x,
+                            rect.y - surface.y + row.control_y,
+                            0.0,
+                            38.0,
+                        ),
+                        options,
+                    ) {
+                        page_children.push(ctrl.into_any_element());
+                    }
+                } else {
+                    let sl_h = if hint.is_some() {
+                        18.0 + 2.0
+                            + crate::settings_panel::hint_height(hint.as_deref().unwrap_or(""))
+                    } else {
+                        18.0
+                    };
+                    page_children.push(
+                        placed(
+                            Rect::new(rect.x - surface.x, rect.y - surface.y, 360.0, 18.0),
+                            (0.0, 0.0),
+                        )
+                        .flex()
+                        .items_center()
+                        .child(text_line(
+                            label,
+                            COLOR_ON_SURFACE,
+                            14.0,
+                            18.0,
+                            crate::product_fonts::PRODUCT_FONT_REGULAR,
+                        ))
+                        .into_any_element(),
+                    );
+                    if let Some(hint) = hint {
+                        page_children.push(
+                            placed(
+                                Rect::new(
+                                    rect.x - surface.x,
+                                    rect.y - surface.y + 20.0,
+                                    260.0,
+                                    crate::settings_panel::hint_height(hint),
+                                ),
+                                (0.0, 0.0),
+                            )
+                            .child(wrapped_line(
+                                hint,
+                                COLOR_ON_SURFACE_VARIANT,
+                                12.5,
+                                16.0,
+                                260.0,
+                            ))
+                            .into_any_element(),
+                        );
+                    }
+                    for ctrl in segment_control(
+                        Rect::new(
+                            rect.x - surface.x,
+                            rect.y - surface.y + sl_h + 6.0,
+                            0.0,
+                            38.0,
+                        ),
+                        options,
+                    ) {
+                        page_children.push(ctrl.into_any_element());
+                    }
                 }
             }
             SettingsLine::Slider {
@@ -485,10 +572,21 @@ pub fn settings_layer(
                 ..
             } => {
                 let compact = *compact;
-                let (label_x, label_y, ctrl_x, ctrl_y) = if compact {
+                let row =
+                    deck_page.then(|| crate::settings_panel::deck_row(&paint.line, rect.width));
+                let (label_x, label_y, label_w, ctrl_x, ctrl_y) = if let Some(row) = row {
+                    (
+                        rect.x - surface.x + row.label_x,
+                        rect.y - surface.y + row.label_y,
+                        200.0,
+                        rect.x - surface.x + row.control_x,
+                        rect.y - surface.y + row.control_y,
+                    )
+                } else if compact {
                     (
                         rect.x - surface.x,
                         rect.y - surface.y + 11.0,
+                        200.0,
                         rect.x - surface.x + (rect.width - 232.0).max(0.0),
                         rect.y - surface.y + 4.0,
                     )
@@ -502,12 +600,13 @@ pub fn settings_layer(
                     (
                         rect.x - surface.x,
                         rect.y - surface.y,
+                        200.0,
                         rect.x - surface.x,
                         rect.y - surface.y + sl_h + 6.0,
                     )
                 };
                 page_children.push(
-                    placed(Rect::new(label_x, label_y, 200.0, 18.0), (0.0, 0.0))
+                    placed(Rect::new(label_x, label_y, label_w, 18.0), (0.0, 0.0))
                         .flex()
                         .items_center()
                         .child(text_line(
@@ -520,31 +619,94 @@ pub fn settings_layer(
                         .into_any_element(),
                 );
                 if let Some(hint) = hint {
-                    let sl_h = 18.0 + 2.0 + crate::settings_panel::hint_height(hint);
-                    let _ = sl_h;
-                    page_children.push(
-                        placed(
-                            Rect::new(
-                                rect.x - surface.x,
-                                rect.y - surface.y + 20.0,
-                                260.0,
-                                crate::settings_panel::hint_height(hint),
-                            ),
-                            (0.0, 0.0),
-                        )
-                        .child(wrapped_line(
-                            hint,
-                            COLOR_ON_SURFACE_VARIANT,
-                            12.5,
-                            16.0,
+                    let (hx, hy, hw, hh) = row
+                        .and_then(|r| r.hint)
+                        .map(|(x, y, w, h)| (rect.x - surface.x + x, rect.y - surface.y + y, w, h))
+                        .unwrap_or((
+                            rect.x - surface.x,
+                            rect.y - surface.y + 20.0,
                             260.0,
-                        ))
-                        .into_any_element(),
+                            crate::settings_panel::hint_height(hint),
+                        ));
+                    page_children.push(
+                        placed(Rect::new(hx, hy, hw, hh), (0.0, 0.0))
+                            .child(wrapped_line(hint, COLOR_ON_SURFACE_VARIANT, 12.5, 16.0, hw))
+                            .into_any_element(),
                     );
                 }
                 for ctrl in slider_control(ctrl_x, ctrl_y, value, *fraction) {
                     page_children.push(ctrl.into_any_element());
                 }
+            }
+            SettingsLine::Toggle {
+                label, hint, on, ..
+            } => {
+                let row = crate::settings_panel::deck_row(&paint.line, rect.width);
+                page_children.push(
+                    placed(
+                        Rect::new(
+                            rect.x - surface.x + row.label_x,
+                            rect.y - surface.y + row.label_y,
+                            260.0,
+                            18.0,
+                        ),
+                        (0.0, 0.0),
+                    )
+                    .flex()
+                    .items_center()
+                    .child(text_line(
+                        label,
+                        COLOR_ON_SURFACE,
+                        14.0,
+                        18.0,
+                        crate::product_fonts::PRODUCT_FONT_REGULAR,
+                    ))
+                    .into_any_element(),
+                );
+                if let (Some(hint), Some((hx, hy, hw, hh))) = (hint, row.hint) {
+                    page_children.push(
+                        placed(
+                            Rect::new(rect.x - surface.x + hx, rect.y - surface.y + hy, hw, hh),
+                            (0.0, 0.0),
+                        )
+                        .child(wrapped_line(hint, COLOR_ON_SURFACE_VARIANT, 12.5, 16.0, hw))
+                        .into_any_element(),
+                    );
+                }
+                let track = if *on { 0x0d1013ff } else { 0x30373eff };
+                let thumb = if *on { COLOR_PRIMARY } else { 0x717a83ff };
+                page_children.push(
+                    placed(
+                        Rect::new(
+                            rect.x - surface.x + row.control_x,
+                            rect.y - surface.y + row.control_y,
+                            48.0,
+                            32.0,
+                        ),
+                        (0.0, 0.0),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(7.0))
+                            .top(px(6.0))
+                            .w(px(34.0))
+                            .h(px(20.0))
+                            .rounded(px(6.0))
+                            .bg(rgba(track))
+                            .child(
+                                div()
+                                    .absolute()
+                                    .left(px(if *on { 17.0 } else { 3.0 }))
+                                    .top(px(3.0))
+                                    .w(px(14.0))
+                                    .h(px(14.0))
+                                    .rounded_full()
+                                    .bg(rgba(thumb)),
+                            ),
+                    )
+                    .into_any_element(),
+                );
             }
             _ => {
                 page_children.push(line_element(paint, (surface.x, surface.y)).into_any_element());

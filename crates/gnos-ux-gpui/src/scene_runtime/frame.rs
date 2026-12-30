@@ -542,7 +542,26 @@ impl SceneHost {
         // FRAME-01: the frame is always reserved on every edge; a window
         // keeps clear of it with no extra gap by default.
         let frame = crate::reference_bar::border_thickness();
-        let zones = crate::edge_reservation::edge_zones(frame, 0.0, Some(index), zone as f32);
+        let deck = crate::surface_prefs::current()
+            .deck_look
+            .reserve_deck
+            .then(|| {
+                let edge = match self.deck_edge() {
+                    crate::rail_topology::RailSide::Top => 0,
+                    crate::rail_topology::RailSide::Right => 1,
+                    crate::rail_topology::RailSide::Bottom => 2,
+                    crate::rail_topology::RailSide::Left => 3,
+                };
+                (edge, self.deck_edge_gap() + crate::deck::height())
+            });
+        let zones = crate::edge_reservation::edge_zones_with_deck(
+            frame,
+            0.0,
+            Some(index),
+            zone as f32,
+            deck.map(|(edge, _)| edge),
+            deck.map_or(0.0, |(_, zone)| zone),
+        );
         let output = self
             .runtime_output
             .as_ref()

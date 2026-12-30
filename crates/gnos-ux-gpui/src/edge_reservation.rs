@@ -122,10 +122,26 @@ impl EdgeReservation {
 /// operator's extra space) everywhere, and the Bar's whole extent on its
 /// edge while it reserves.
 pub fn edge_zones(frame: f32, extra: f32, bar_edge: Option<usize>, bar_zone: f32) -> [f32; 4] {
+    edge_zones_with_deck(frame, extra, bar_edge, bar_zone, None, 0.0)
+}
+
+/// The same zones, plus ADR-017's `reserve_deck`: windows leave the Deck its
+/// band on the edge it stands on.
+pub fn edge_zones_with_deck(
+    frame: f32,
+    extra: f32,
+    bar_edge: Option<usize>,
+    bar_zone: f32,
+    deck_edge: Option<usize>,
+    deck_zone: f32,
+) -> [f32; 4] {
     let base = frame + extra;
     let mut zones = [base; 4];
     if let Some(i) = bar_edge {
         zones[i] = zones[i].max(bar_zone + extra);
+    }
+    if let Some(i) = deck_edge {
+        zones[i] = zones[i].max(deck_zone + extra);
     }
     zones
 }
@@ -146,6 +162,11 @@ mod tests {
         assert_eq!(
             edge_zones(10.0, 4.0, Some(0), 60.0),
             [64.0, 14.0, 14.0, 14.0]
+        );
+        // ADR-017 : un Deck qui réserve sa place tient sa bande sur son bord.
+        assert_eq!(
+            edge_zones_with_deck(10.0, 0.0, Some(3), 60.0, Some(2), 87.0),
+            [10.0, 10.0, 87.0, 60.0]
         );
     }
 }

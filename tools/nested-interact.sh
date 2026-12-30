@@ -561,6 +561,47 @@ if [ "${GNOS_INTERACT_STOP:-}" = "reglages" ]; then
 fi
 sleep 0.8
 screenshot 09-settings.png
+# 4b) ADR-017: the Deck page and one Deck look control (Card form -> Tarot).
+if [ "${GNOS_INTERACT_STOP:-}" = "reglages-deck" ]; then
+  SET_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*open=true page=' "$RUN/logs/scene.out" | tail -1)
+  read -r NDX NDY < <(python3 - "$SET_LINE" <<'PYD'
+import re,sys
+m=re.search(r'\{deck rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "SETTINGS_DECK_NAV=$NDX,$NDY"
+  click_nested "$NDX" "$NDY" 0xC0
+  if ! wait_log 'GNOS_UX_UXE05_SETTINGS .*open=true page=deck' 5; then
+    echo SETTINGS_DECK_NAV_FAILED >&2
+    grep 'GNOS_UX_UXE05_SETTINGS' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  sleep 1.2
+  screenshot 09b-settings-deck.png
+  DECK_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*open=true page=deck' "$RUN/logs/scene.out" | tail -1)
+  read -r CX CY < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'surface_deckcardform_2@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "DECK_CARD_FORM=$CX,$CY"
+  click_nested "$CX" "$CY" 0xC0
+  if ! wait_log 'GNOS_UX_SETTINGS_LIVE surface=DeckCardForm choice=2 outcome=Ok' 5; then
+    echo SETTINGS_DECK_FORM_FAILED >&2
+    grep -E 'GNOS_UX_SETTINGS_LIVE|GNOS_UX_UXE05_SETTINGS' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  if ! grep -q '"card_form": "tarot"' "$XDG_CONFIG_HOME/gnosix/surfaces.json"; then
+    echo SETTINGS_DECK_STORE_FAILED >&2
+    cat "$XDG_CONFIG_HOME/gnosix/surfaces.json" >&2 || true
+    exit 1
+  fi
+  echo REGLAGES_DECK_CAPTURE_OK
+  exit 0
+fi
 if ! grep -q 'GNOS_UX_UXE05_SETTINGS state=opened' "$RUN/logs/scene.out"; then
   echo SETTINGS_CLICK_FAILED >&2
   tail -20 "$RUN/logs/scene.out" >&2
