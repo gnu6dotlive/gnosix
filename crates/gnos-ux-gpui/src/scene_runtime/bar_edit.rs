@@ -341,11 +341,12 @@ impl SceneHost {
             return;
         };
         let hidden = hidden_modules(order);
-        match crate::scene_runtime::bar_menu::BarMenu::open_add(
+        match crate::scene_runtime::bar_menu::BarMenu::open_add_on(
             zone,
             (x, y),
             self.bar_viewport,
             &hidden,
+            self.rail_side(),
         ) {
             Some(menu) => {
                 println!(
