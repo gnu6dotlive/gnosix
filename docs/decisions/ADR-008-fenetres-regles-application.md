@@ -74,7 +74,8 @@ the old effect, and omitting a field keeps its old effect.
   `pyrogenesis`), turns it floating, widens it to 820 px and removes it,
   checking `wm.json` at each step and taking captures
   `12-settings-windows-rule.png` / `13-settings-windows-rules-removed.png`.
-- Remaining, recorded: a rule edited directly in `wm.json` while Gnosix was
-  not running can leave the previous named declaration in a still-running
-  Hyprland until its next config reload; arbitrary hex focus colours and the
-  Mouvements / Contrôles pages remain open under S-006.
+- ADR-010 supersedes the restart limitation recorded here: the last
+  projected rule names are persisted in the state file so a rule removed
+  while Gnosix was not running is neutralised on the next projection.
+  Arbitrary hex focus colours landed in ADR-009; the Mouvements / Contrôles
+  pages remain open under S-006.

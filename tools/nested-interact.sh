@@ -504,6 +504,11 @@ if ! grep -q '"width": 820' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
   cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
   exit 1
 fi
+if ! grep -q 'gnosix.wm.' "$XDG_STATE_HOME/gnosix/wm-projected.json"; then
+  echo SETTINGS_WM_RULE_PROJECTION_STATE_FAILED >&2
+  cat "$XDG_STATE_HOME/gnosix/wm-projected.json" >&2
+  exit 1
+fi
 screenshot 12-settings-windows-rule.png
 if ! scroll_page_to wm_rule_remove_0 -2; then
   echo SETTINGS_WM_RULE_REMOVE_NOT_VISIBLE >&2
@@ -524,6 +529,11 @@ fi
 if ! grep -q '"rules": \[\]' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
   echo SETTINGS_WM_RULE_REMOVE_STORE_FAILED >&2
   cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
+  exit 1
+fi
+if [ "$(tr -d ' \n' < "$XDG_STATE_HOME/gnosix/wm-projected.json")" != "[]" ]; then
+  echo SETTINGS_WM_RULE_PROJECTION_STATE_EMPTY_FAILED >&2
+  cat "$XDG_STATE_HOME/gnosix/wm-projected.json" >&2
   exit 1
 fi
 screenshot 13-settings-windows-rules-removed.png
