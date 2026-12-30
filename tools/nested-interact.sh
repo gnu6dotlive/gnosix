@@ -589,10 +589,13 @@ if [ "$STASH_WS" != "special:stash" ]; then
   echo STASH_HYPRLAND_MOVE_FAILED ws=$STASH_WS >&2
   exit 1
 fi
-# The Deck re-centres when the card leaves: nudge the pointer so the frame
-# loop advances, then wait until the handle rect stands still.
+# The Deck re-centres when the card leaves: park the pointer over the empty
+# desktop, nudge it so the frame loop advances, then wait until the handle
+# rect stands still.
+move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+sleep 0.2
 PREV_RECT=""; SAME=0
-for i in $(seq 1 120); do
+for i in $(seq 1 160); do
   CUR_RECT=$(grep 'GNOS_UX_STASH state=observed count=1' "$RUN/logs/scene.out" | tail -1 | sed 's/.*rect=//')
   if [ -n "$CUR_RECT" ] && [ "$CUR_RECT" = "$PREV_RECT" ]; then
     SAME=$((SAME + 1))
@@ -601,7 +604,7 @@ for i in $(seq 1 120); do
     SAME=0
   fi
   PREV_RECT="$CUR_RECT"
-  YDOTOOL_SOCKET="$YD_SOCK" ydotool mousemove -x $(( (i % 2) * 2 - 1 )) -y 0 >/dev/null 2>&1 || true
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool mousemove -x $(( (i % 2) * 8 - 4 )) -y 0 >/dev/null 2>&1 || true
   sleep 0.08
 done
 screenshot 14-stash-handle.png
@@ -614,7 +617,28 @@ PY2
 )
 echo "STASH_CLICK=$SHX,$SHY"
 click_nested "$SHX" "$SHY" 0xC0
-if ! wait_log 'GNOS_UX_STASH state=restore outcome=Ok\("restored:' 10; then
+if ! wait_log 'GNOS_UX_STASH state=drawer open=true' 10; then
+  echo STASH_DRAWER_FAILED >&2
+  grep -E 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -4 >&2
+  exit 1
+fi
+if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=1 .*rows=\[\{0 ' 10; then
+  echo STASH_DRAWER_ROWS_FAILED >&2
+  grep -E 'GNOS_UX_STASH_DRAWER' "$RUN/logs/scene.out" | tail -4 >&2
+  exit 1
+fi
+sleep 0.2
+screenshot 14b-stash-drawer.png
+DRAWER_LINE=$(grep 'GNOS_UX_STASH_DRAWER state=open count=1' "$RUN/logs/scene.out" | tail -1)
+read -r DRX DRY < <(python3 - "$DRAWER_LINE" <<'PY2'
+import re,sys
+m=re.search(r'\{0 [^{}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PY2
+)
+echo "STASH_ROW_CLICK=$DRX,$DRY"
+click_nested "$DRX" "$DRY" 0xC0
+if ! wait_log 'GNOS_UX_STASH state=restore entry=0 .*outcome=Ok\("restored:' 10; then
   echo STASH_RESTORE_FAILED >&2
   grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -4 >&2
   exit 1
@@ -629,7 +653,7 @@ if [ "$RESTORED_WS" != "1" ]; then
   echo STASH_RESTORE_WORKSPACE_FAILED ws=$RESTORED_WS >&2
   exit 1
 fi
-echo "STASH_OK stashed=special:stash restored=$RESTORED_WS handle=1"
+echo "STASH_OK stashed=special:stash restored=$RESTORED_WS handle=1 drawer=1"
 echo "INTERACT_OK"
 echo "== LOG RECEIPTS =="
 grep -E "GNOS_UX_BAR_MENU|GNOS_UX_BAR_EDIT|GNOS_UX_UTILITIES state=opened|GNOS_UX_ATTENTION surface=|GNOS_UX_UXE05_SETTINGS|GNOS_UX_HEALTH_RECEIPT .*phase=READY" "$RUN/logs/scene.out" | tail -60

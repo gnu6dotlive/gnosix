@@ -32,6 +32,110 @@ pub fn handle_rect(base: blobin_ui_core::layout::Rect) -> blobin_ui_core::layout
     )
 }
 
+pub const DRAWER_WIDTH: f32 = 220.0;
+pub const DRAWER_PAD: f32 = 8.0;
+pub const DRAWER_ROW: f32 = 30.0;
+pub const DRAWER_GAP: f32 = 4.0;
+
+/// One window in the stash drawer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StashEntry {
+    pub key: String,
+    pub class: String,
+    pub title: String,
+    pub colour: u32,
+}
+
+impl StashEntry {
+    /// What the row shows: the window title, or its class when untitled.
+    pub fn label(&self) -> &str {
+        if self.title.trim().is_empty() {
+            &self.class
+        } else {
+            &self.title
+        }
+    }
+}
+
+/// The drawer's order: the windows as they were put away. New observations
+/// append; a window that left the stash is dropped.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StashDrawer {
+    order: Vec<String>,
+}
+
+impl StashDrawer {
+    pub fn sync(&mut self, stashed: &[ProductApplicationContent]) -> Vec<StashEntry> {
+        let mut observed: Vec<StashEntry> = stashed
+            .iter()
+            .map(|window| {
+                let key = window
+                    .reference
+                    .surface_id()
+                    .as_bytes()
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>();
+                StashEntry {
+                    key,
+                    class: window.class.clone(),
+                    title: window.title.clone(),
+                    colour: slice_colour(&window.class),
+                }
+            })
+            .collect();
+        let keys: Vec<&str> = observed.iter().map(|entry| entry.key.as_str()).collect();
+        self.order.retain(|key| keys.contains(&key.as_str()));
+        for entry in &observed {
+            if !self.order.contains(&entry.key) {
+                self.order.push(entry.key.clone());
+            }
+        }
+        let mut ordered = Vec::with_capacity(observed.len());
+        for key in &self.order {
+            if let Some(index) = observed.iter().position(|entry| &entry.key == key) {
+                ordered.push(observed.remove(index));
+            }
+        }
+        ordered
+    }
+
+    pub fn order(&self) -> &[String] {
+        &self.order
+    }
+}
+
+/// The drawer's rectangle: above the Deck when it grows up, below it
+/// otherwise, its right edge aligned with the handle's.
+pub fn drawer_rect(
+    base: blobin_ui_core::layout::Rect,
+    grows_up: bool,
+    count: usize,
+) -> blobin_ui_core::layout::Rect {
+    let rows = count.max(1) as f32;
+    let height = rows * DRAWER_ROW + (rows - 1.0) * DRAWER_GAP + 2.0 * DRAWER_PAD;
+    let handle = handle_rect(base);
+    let x = (handle.x + handle.width - DRAWER_WIDTH).max(0.0);
+    let y = if grows_up {
+        (base.y - height - 8.0).max(0.0)
+    } else {
+        base.y + base.height + 8.0
+    };
+    blobin_ui_core::layout::Rect::new(x, y, DRAWER_WIDTH, height)
+}
+
+pub fn drawer_row_rect(
+    drawer: blobin_ui_core::layout::Rect,
+    index: usize,
+) -> blobin_ui_core::layout::Rect {
+    blobin_ui_core::layout::Rect::new(
+        drawer.x + DRAWER_PAD,
+        drawer.y + DRAWER_PAD + index as f32 * (DRAWER_ROW + DRAWER_GAP),
+        (drawer.width - 2.0 * DRAWER_PAD).max(0.0),
+        DRAWER_ROW,
+    )
+}
+
 /// What the handle shows: how many windows are put away and the last five
 /// slices' colours.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -42,14 +146,24 @@ pub struct StashHandle {
 
 /// Pure model of the handle out of the observed stash windows.
 pub fn handle_model(stashed: &[ProductApplicationContent]) -> StashHandle {
-    let start = stashed.len().saturating_sub(STASH_SLICES);
-    let slices = stashed[start..]
+    let entries: Vec<StashEntry> = stashed
         .iter()
-        .map(|window| slice_colour(&window.class))
+        .map(|window| StashEntry {
+            key: String::new(),
+            class: window.class.clone(),
+            title: window.title.clone(),
+            colour: slice_colour(&window.class),
+        })
         .collect();
+    handle_from_entries(&entries)
+}
+
+/// The handle out of the drawer's ordered entries (last five slices).
+pub fn handle_from_entries(entries: &[StashEntry]) -> StashHandle {
+    let start = entries.len().saturating_sub(STASH_SLICES);
     StashHandle {
-        count: stashed.len(),
-        slices,
+        count: entries.len(),
+        slices: entries[start..].iter().map(|entry| entry.colour).collect(),
     }
 }
 
@@ -123,6 +237,30 @@ pub fn restore_lua() -> String {
     )
 }
 
+/// The Lua that draws the stashed window matching `class` + `title` back to
+/// the active workspace and gives it the keyboard.
+pub fn restore_window_lua(class: &str, title: &str) -> String {
+    let class = lua_string(class);
+    let title = lua_string(title);
+    format!(
+        concat!(
+            "local cls={class}; local title={title}; local target=nil; ",
+            "for _,w in ipairs(hl.get_windows()) do ",
+            "local cw=w.workspace; ",
+            "if cw and cw.name==\"{stash}\" and w.class==cls and (w.title or \"\")==title then target=w; break end ",
+            "end; ",
+            "if not target then return \"missing\" end; ",
+            "local ws=hl.get_active_workspace(); ",
+            "local t=target.title or \"\"; ",
+            "hl.dispatch(hl.dsp.window.move({{ workspace = tostring(ws and ws.id or 1), window = target, follow = true }})); ",
+            "return \"restored:\"..t"
+        ),
+        class = class,
+        title = title,
+        stash = STASH_WORKSPACE,
+    )
+}
+
 fn run_lua(code: &str) -> Result<String, String> {
     let out = std::process::Command::new("hyprctl")
         .args(["repl", code])
@@ -149,6 +287,11 @@ pub fn stash_window(class: &str, title: &str) -> Result<String, String> {
 /// Draw the last stashed window back to the active workspace.
 pub fn restore_latest() -> Result<String, String> {
     run_lua(&restore_lua())
+}
+
+/// Draw the stashed window matching `class` + `title` back.
+pub fn restore_window(class: &str, title: &str) -> Result<String, String> {
+    run_lua(&restore_window_lua(class, title))
 }
 
 #[cfg(test)]
@@ -200,5 +343,66 @@ mod tests {
         assert!(restore.contains("window = target, follow = true"));
         // Backslashes survive into the Lua literal.
         assert!(stash_lua("a\\b", "t").contains(r#"local cls="a\\b";"#));
+    }
+    #[test]
+    fn the_drawer_keeps_stash_order_and_restores_one_entry() {
+        let window = |byte: u8, class: &str, title: &str| ProductApplicationContent {
+            reference: gnos_ux_product_intent::ObservedSurfaceReference::new(
+                gnosix_desktop_model::SurfaceId::from_bytes([byte; 16]),
+                gnosix_desktop_model::DesktopContextGeneration(1),
+            ),
+            workspace: None,
+            title: title.to_owned(),
+            class: class.to_owned(),
+            initial_class: class.to_owned(),
+            tags: Vec::new(),
+            process_id: 1,
+            xwayland: false,
+            visibility: gnosix_desktop_model::SurfaceVisibility::Visible,
+            focus: gnosix_desktop_model::SurfaceFocus::Unfocused,
+            bounds: None,
+        };
+        let a = window(1, "a", "Alpha");
+        let b = window(2, "b", "");
+        let c = window(3, "c", "Gamma");
+        let mut drawer = StashDrawer::default();
+        let first = drawer.sync(&[a.clone(), b.clone()]);
+        assert_eq!(
+            first.iter().map(StashEntry::label).collect::<Vec<_>>(),
+            ["Alpha", "b"]
+        );
+        // Observed in another order: the drawer keeps the order they entered.
+        let second = drawer.sync(&[b.clone(), a.clone()]);
+        assert_eq!(
+            second.iter().map(StashEntry::label).collect::<Vec<_>>(),
+            ["Alpha", "b"]
+        );
+        // A new window appends; one that left is dropped.
+        let third = drawer.sync(&[c.clone(), a.clone()]);
+        assert_eq!(
+            third.iter().map(StashEntry::label).collect::<Vec<_>>(),
+            ["Alpha", "Gamma"]
+        );
+        assert_eq!(drawer.order().len(), 2);
+        assert_eq!(third[0].colour, slice_colour("a"));
+
+        let base = blobin_ui_core::layout::Rect::new(393.0, 964.0, 180.0, 68.0);
+        let drawer_rect = drawer_rect(base, true, 2);
+        assert_eq!(drawer_rect.width, DRAWER_WIDTH);
+        assert!(drawer_rect.y + drawer_rect.height <= base.y);
+        assert_eq!(
+            drawer_rect.x + drawer_rect.width,
+            handle_rect(base).x + handle_rect(base).width
+        );
+        let row0 = drawer_row_rect(drawer_rect, 0);
+        let row1 = drawer_row_rect(drawer_rect, 1);
+        assert_eq!(row1.y - (row0.y + row0.height), DRAWER_GAP);
+        assert!(drawer_rect.contains(row0.x, row0.y));
+
+        let lua = restore_window_lua("term", "a \"quoted\" \\ window");
+        assert!(lua.contains(r#"local cls="term";"#));
+        assert!(lua.contains(r#"local title="a \"quoted\" \\ window";"#));
+        assert!(lua.contains(r#"cw.name=="special:stash" and w.class==cls"#));
+        assert!(lua.contains("window = target, follow = true"));
     }
 }
