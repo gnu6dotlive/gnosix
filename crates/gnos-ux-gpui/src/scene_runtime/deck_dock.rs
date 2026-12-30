@@ -97,6 +97,7 @@ impl SceneHost {
         dock: gpui::Div,
         origin: (f32, f32),
         affordance: Option<gpui::AnyElement>,
+        field_painted: bool,
     ) -> gpui::Div {
         use crate::deck::{ICON, MAX_DOTS};
         use crate::reference_bar::{
@@ -423,23 +424,26 @@ impl SceneHost {
                     })
                     .collect()
             };
-            dock = dock.child(
-                div()
-                    .absolute()
-                    .left(px(drawer.x - origin.0))
-                    .top(px(drawer.y - origin.1))
-                    .w(px(drawer.width))
-                    .h(px(drawer.height))
-                    .rounded(px(12.0))
+            let mut drawer_el = div()
+                .absolute()
+                .left(px(drawer.x - origin.0))
+                .top(px(drawer.y - origin.1))
+                .w(px(drawer.width))
+                .h(px(drawer.height))
+                .rounded(px(crate::panel_rail::radius()))
+                .p(px(crate::product_stash::DRAWER_PAD))
+                .flex()
+                .flex_col()
+                .gap(px(crate::product_stash::DRAWER_GAP));
+            // ADR-016: when the shell field paints this shape, the drawer only
+            // carries its rows; otherwise it keeps its own hull.
+            if !field_painted {
+                drawer_el = drawer_el
                     .border_1()
                     .border_color(rgba(COLOR_OUTLINE_VARIANT))
-                    .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
-                    .p(px(crate::product_stash::DRAWER_PAD))
-                    .flex()
-                    .flex_col()
-                    .gap(px(crate::product_stash::DRAWER_GAP))
-                    .children(row_items),
-            );
+                    .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST));
+            }
+            dock = dock.child(drawer_el.children(row_items));
         }
         // DECK-FORM-01D: beside a turned Deck the search field is the
         // panel's, on top of it.
@@ -774,10 +778,17 @@ impl SceneHost {
                 })
                 .collect::<Vec<_>>()
                 .join(";");
+            let field = self.review_native_rail
+                && self.deck_fused()
+                && crate::shell_field_paint::enabled()
+                && self.deck_turn.is_none()
+                && !self.settings.is_open()
+                && !self.stack.is_visible();
             format!(
-                "GNOS_UX_STASH_DRAWER state=open count={} rect={} rows=[{rows}]",
+                "GNOS_UX_STASH_DRAWER state=open count={} rect={} rows=[{rows}] extrusion={}",
                 entries.len(),
-                r(&drawer)
+                r(&drawer),
+                if field { "field" } else { "own" }
             )
         } else {
             "GNOS_UX_STASH_DRAWER state=closed".to_owned()

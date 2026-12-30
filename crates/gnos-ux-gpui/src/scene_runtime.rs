@@ -3971,6 +3971,24 @@ impl Render for SceneHost {
                             f.radius,
                         ));
                     }
+                    // ADR-016: the stash drawer joins the Deck and the shell
+                    // field while it is out, like an extrusion of the handle.
+                    if self.stash_drawer_open
+                        && self.deck_turn.is_none()
+                        && !self.settings.is_open()
+                        && !self.stack.is_visible()
+                    {
+                        let drawer = crate::product_stash::drawer_rect(
+                            shape.base,
+                            shape.grows_up,
+                            self.product_runtime.stashed_applications().len(),
+                        );
+                        members.push(crate::shell_field_paint::stash_drawer_member(
+                            drawer,
+                            shape.base,
+                            shape.grows_up,
+                        ));
+                    }
                 }
                 Some(
                     self.shell_field
@@ -3994,6 +4012,8 @@ impl Render for SceneHost {
                 && self.bar_edit_mode
                 && self.bar_edit_done_rect().is_some()
                 && material_prefs.surface_alpha("popouts").is_none();
+            #[cfg(all(feature = "component-lab", feature = "r13-production-client"))]
+            let drawer_field_painted = field_shape.is_some() && deck_fused;
             #[cfg(feature = "component-lab")]
             crate::shell_field_paint::set_field_colour(
                 field_shape
@@ -5065,6 +5085,7 @@ impl Render for SceneHost {
                             dock,
                             (layout.dock.left(), layout.dock.top()),
                             affordance.map(|a| a.into_any_element()),
+                            drawer_field_painted,
                         ),
                         None,
                     )

@@ -101,6 +101,31 @@ pub fn member_flush(
     )
 }
 
+/// ADR-016: the stash drawer, attached under the Deck's handle, reaches back
+/// into the Deck's base by its radius plus the gap between them, so the
+/// field joins it with the same fillet as every other extrusion.
+pub fn stash_drawer_member(
+    drawer: blobin_ui_core::layout::Rect,
+    base: blobin_ui_core::layout::Rect,
+    grows_up: bool,
+) -> FieldBox {
+    let radius = crate::panel_rail::radius();
+    let (l, t, r, b) = (
+        drawer.x,
+        drawer.y,
+        drawer.x + drawer.width,
+        drawer.y + drawer.height,
+    );
+    let (t, b) = if grows_up {
+        let bridge = (base.y - b).max(0.0) + radius;
+        (t, b + bridge)
+    } else {
+        let bridge = (t - (base.y + base.height)).max(0.0) + radius;
+        (t - bridge, b)
+    };
+    FieldBox::new(l, t, r, b, radius)
+}
+
 /// DECK-FORM-01: a Deck of one material with the frame, as field members:
 /// its base, flush with the frame (the field fills the joint with the
 /// fillet), and its hump while the wave is up, a rounded box over the grown
@@ -463,5 +488,166 @@ mod tests {
             });
             assert!(covered, "grows_up={grows_up} turned={turned}");
         }
+    }
+
+    #[test]
+    fn a_stash_drawer_reaches_back_into_the_deck() {
+        use blobin_ui_core::layout::Rect;
+        let base = Rect::new(280.0, 722.0, 340.0, 68.0);
+        for grows_up in [true, false] {
+            let drawer = crate::product_stash::drawer_rect(base, grows_up, 2);
+            let m = stash_drawer_member(drawer, base, grows_up);
+            assert_eq!((m.left, m.right), (drawer.x, drawer.x + drawer.width));
+            if grows_up {
+                assert!(m.bottom > base.y, "reaches into the Deck base");
+                assert_eq!(m.top, drawer.y);
+            } else {
+                assert!(m.top < base.y + base.height, "reaches into the Deck base");
+                assert_eq!(m.bottom, drawer.y + drawer.height);
+            }
+        }
+    }
+
+    #[test]
+    fn a_fused_deck_and_its_stash_drawer_are_one_field_piece() {
+        use crate::product_shell_material::Rect;
+        let hole = Rect {
+            x0: 10.0,
+            y0: 10.0,
+            x1: 890.0,
+            y1: 790.0,
+        };
+        let shape = crate::deck::wave::deck_shape(
+            &[],
+            300.0,
+            790.0 - crate::deck::HEIGHT,
+            true,
+            (16.0, 884.0),
+            &crate::deck::wave::WaveInput::default(),
+        );
+        let drawer = crate::product_stash::drawer_rect(shape.base, true, 2);
+        let mut members = deck_members(&shape, false, hole);
+        members.push(stash_drawer_member(drawer, shape.base, true));
+        let field = ShellField {
+            output: (900.0, 800.0),
+            hollow: FieldBox::new(10.0, 10.0, 890.0, 790.0, 25.0),
+            members,
+            blend: 30.0,
+            corner: gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
+        };
+        assert_eq!(
+            field.topology(4.0),
+            gnos_ux_surface::grammar::shell_field::FieldTopology {
+                components: 1,
+                holes: 1,
+            },
+            "the drawer extrudes from the Deck and the frame as one material"
+        );
+        assert_eq!(field.contour(4.0).len(), 1);
+    }
+
+    #[test]
+    fn a_deck_action_sheet_is_one_field_piece_with_the_frame() {
+        use crate::deck::wave::{TabInput, WaveInput, deck_shape};
+        let input = WaveInput {
+            pointer: 20.0,
+            amount: 1.0,
+            tab: Some(TabInput {
+                center: 640.0,
+                width: 300.0,
+                extrusion: 180.0,
+                height: 180.0,
+                across: false,
+            }),
+            ..WaveInput::default()
+        };
+        let hole = crate::product_shell_material::Rect {
+            x0: 10.0,
+            y0: 10.0,
+            x1: 1270.0,
+            y1: 790.0,
+        };
+        let shape = deck_shape(
+            &[],
+            500.0,
+            790.0 - crate::deck::HEIGHT,
+            true,
+            (16.0, 1264.0),
+            &input,
+        );
+        let field = ShellField {
+            output: (1280.0, 800.0),
+            hollow: FieldBox::new(10.0, 10.0, 1270.0, 790.0, 25.0),
+            members: deck_members(&shape, false, hole),
+            blend: 30.0,
+            corner: gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
+        };
+        assert_eq!(
+            field.topology(4.0),
+            gnos_ux_surface::grammar::shell_field::FieldTopology {
+                components: 1,
+                holes: 1,
+            },
+            "the action sheet is part of the shell's one piece"
+        );
+        assert_eq!(field.contour(4.0).len(), 1);
+    }
+
+    #[test]
+    fn a_bar_popout_joins_the_frame_as_one_field_piece() {
+        let frame = PopoutFrame {
+            rect: GeometryRect::try_new(60.0, 300.0, 400.0, 520.0, 10.0).unwrap(),
+            visible: GeometryRect::try_new(60.0, 300.0, 400.0, 520.0, 10.0).unwrap(),
+            openness: 1.0,
+            hull: None,
+            side: RailSide::Left,
+        };
+        let field = ShellField {
+            output: (900.0, 800.0),
+            hollow: FieldBox::new(60.0, 10.0, 890.0, 790.0, 25.0),
+            members: vec![member(&frame)],
+            blend: 30.0,
+            corner: gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
+        };
+        assert_eq!(
+            field.topology(4.0),
+            gnos_ux_surface::grammar::shell_field::FieldTopology {
+                components: 1,
+                holes: 1,
+            }
+        );
+        assert_eq!(field.contour(4.0).len(), 1);
+    }
+
+    #[test]
+    fn a_settings_drawer_flush_with_the_frame_joins_it_and_an_inset_one_does_not() {
+        let hole = crate::product_shell_material::Rect {
+            x0: 60.0,
+            y0: 10.0,
+            x1: 890.0,
+            y1: 790.0,
+        };
+        let field = |rect: (f32, f32, f32, f32)| ShellField {
+            output: (900.0, 800.0),
+            hollow: FieldBox::new(60.0, 10.0, 890.0, 790.0, 25.0),
+            members: vec![member_flush(rect, hole)],
+            blend: 30.0,
+            corner: gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
+        };
+        let flushed = field((500.0, 200.0, 890.0, 700.0));
+        assert_eq!(
+            flushed.topology(4.0),
+            gnos_ux_surface::grammar::shell_field::FieldTopology {
+                components: 1,
+                holes: 1,
+            }
+        );
+        assert_eq!(flushed.contour(4.0).len(), 1);
+        let inset = field((500.0, 200.0, 860.0, 700.0));
+        assert_eq!(
+            inset.topology(4.0).components,
+            2,
+            "a surface that leaves the frame's edge paints disowned"
+        );
     }
 }

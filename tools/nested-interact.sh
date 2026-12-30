@@ -589,6 +589,7 @@ if ! wait_log 'GNOS_UX_DECK_SHEET state=settled .*stash:0' 10; then
   grep 'GNOS_UX_DECK_SHEET' "$RUN/logs/scene.out" | tail -3 >&2
   exit 1
 fi
+screenshot 14a-deck-sheet.png
 SHEET_LINE=$(grep 'GNOS_UX_DECK_SHEET state=settled .*stash:0' "$RUN/logs/scene.out" | tail -1)
 read -r SSX SSY < <(python3 - "$SHEET_LINE" <<'PY2'
 import re,sys
