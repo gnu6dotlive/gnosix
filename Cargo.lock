@@ -2164,6 +2164,7 @@ version = "0.1.0"
 dependencies = [
  "ashpd",
  "blobin-ui-core",
+ "bytemuck",
  "chrono",
  "futures",
  "gnos-audio",
@@ -2198,6 +2199,7 @@ dependencies = [
  "in-gnu-os-settings-core",
  "in-gnu-os-settings-read-model",
  "in-gnu6-core",
+ "pollster 0.4.0",
  "serde",
  "serde_json",
  "sha2",
@@ -2205,6 +2207,7 @@ dependencies = [
  "tokio",
  "ttf-parser",
  "uuid",
+ "wgpu 30.0.1",
  "zbus",
 ]
 

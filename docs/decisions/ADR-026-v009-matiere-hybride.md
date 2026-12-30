@@ -49,3 +49,23 @@ produit à des régressions de rendu et de machine sans gain de parité mesuré.
 - Les paires Q9 `matiere`/`ivoire` restent la référence de parité ; un futur
   chemin GPU devra produire les mêmes pixels ou être comparé au CPU avec les
   mêmes seuils.
+
+## Livraison 2026-12-30 — voie GPU optionnelle
+
+- `shell_field_paint/material_gpu.rs` + `material_gpu.wgsl` : compute shader
+  wgpu/WGSL (capacité explicite `GNOSIX_MATERIAL_GPU=1`, jamais par défaut) ;
+  même loi matière que `material_pixel` (lueur, teinte/opacité, lumière de
+  bord, verre, grain PCG, contour, photo lissée) ; géométrie (distance signée
+  et normale au bord) préparée par le CPU, stockée en storage buffer ; sortie
+  relue et convertie en BGRA droit comme le CPU. Absence d’adaptateur ou
+  erreur → `GNOS_UX_MATERIAL_GPU state=fallback`, l’image CPU est peinte.
+- `material_image_over` garde l’image CPU par défaut ; la clé de cache
+  inclut le mode GPU (`gpu=true|false`).
+- Tests `gpu_material_matches_the_cpu_law_or_falls_back` (écart max ≤ 4/255,
+  moyenne ≤ 0,6/255 ; repli si pas d’adaptateur) et
+  `gpu_material_is_explicit_opt_in_never_the_default`.
+- Q9 recapturés : `matiere` GPU `0.009920`/`0.031096`/`0.009650` **pass**,
+  `ivoire` GPU `0.006972`/`0.029511`/`0.006621` **pass**, `matiere` CPU
+  défaut `0.010149`/`0.031380`/`0.009877` **pass** ; reçus
+  `GNOS_UX_MATERIAL_GPU state=used path=shader` ; preuve
+  `docs/evidence/v009-material-gpu/`.

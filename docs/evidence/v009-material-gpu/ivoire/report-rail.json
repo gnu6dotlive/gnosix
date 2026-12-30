@@ -1,0 +1,40 @@
+{
+  "schema": "gnosix.parity-report.v1",
+  "reference": {
+    "path": "/tmp/opencode/q9-gpu-ivoire/web.png",
+    "sha256": "77b9f26dcb4a01760336af1c4f37084a4c91c8b6d6a0947d853d1eb980284a0a",
+    "dimensions": [
+      916,
+      1042
+    ]
+  },
+  "candidate": {
+    "path": "/tmp/opencode/q9-gpu-ivoire/native.png",
+    "sha256": "8de69fe83b372653941e45e951b02792508c195ae870f9a980c6bc8ee09b9284",
+    "dimensions": [
+      916,
+      1042
+    ]
+  },
+  "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 60,
+    "height": 1042
+  },
+  "metrics": {
+    "mae": 0.008387,
+    "changed": 0.026759,
+    "luma": 0.008376,
+    "changed_pixels": 1673,
+    "pixels": 62520,
+    "max_channel_error": 0.9058823529411765
+  },
+  "thresholds": {
+    "mae": 0.035,
+    "changed": 0.2,
+    "luma": 0.02
+  },
+  "verdict": "pass",
+  "reasons": []
+}
