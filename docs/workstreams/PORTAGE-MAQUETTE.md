@@ -129,7 +129,7 @@ QUALIFIED.
 | Extensions (Modules, Mods) | M6 | `Plugins` | product: modules booted from manifests, mods listed never run | — | SOURCE-QUALIFIED | = |
 | À propos (observed services) | M6 (partial: no service is queried) | `About` | product: about page | — | QUALIFIED | = |
 | Dictée | M6 | `Dictation` | product: dictation forms, publisher | — | — | web → natif (lab page in the web, shell page in the native) |
-| Fenêtres, Mouvements, Contrôles (lab/proposal) | `src/render/settings.js` (lab pages) | absent | product: the wm options, motion contracts, shortcut table | — | — | web → natif (align the native to the mockup's windows/motion/controls) |
+| Fenêtres, Mouvements, Contrôles (lab/proposal) | `src/render/settings.js` (lab pages) | `wm_options.rs` / page Fenêtres portée (ADR-006–010) ; `motion_contracts.rs` (ADR-025, registre pur livré 2026-12-30 : 14 contrats, 12 vols, overrides, reduced, retuile) ; pages Mouvements et Contrôles à livrer | product: the wm options, motion contracts, shortcut table ; ADR-025 accepté : 23 pages / 253 contrôles (Mouvements 37 puis Contrôles 93), Labo hors shell | — | — | web → natif (Fenêtres porté ; Mouvements : registre livré, page ensuite ; Contrôles à porter) |
 | Catégorie Appareils (Q13) | M6: `Appareils` (Affichage, Audio, Bluetooth, Alimentation) | categories: Appearance, Connectivity, System, Shell, About | product: category structure | — | QUALIFIED (Settings) | web → natif |
 | Comportement de l'AppStack (Deck, Q4) | M6 | `deck` page `appstack_lines` + `SurfacePrefs.appstack` (ADR-004, 2026-12-28) | product: moved into Deck | — | — | web → natif (ADR-004) |
 

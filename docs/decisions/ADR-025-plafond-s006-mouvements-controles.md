@@ -1,0 +1,80 @@
+# ADR-025 — Plafond SUR-012 pour S-006 : Mouvements et Contrôles
+
+- **Status:** accepted (2026-12-30, décision de l’opérateur : option
+  recommandée « 23 pages / 253 contrôles — Mouvements puis Contrôles »).
+- **Changes:** SUR-012 — le plafond passe de **21 pages / 123 contrôles** à
+  **23 pages / 253 contrôles** sur les faits par défaut. Les pages seront
+  ajoutées dans l’ordre **Mouvements** puis **Contrôles** ; la page Labo
+  n’entre pas dans le produit.
+- **Mesure :** `docs/workstreams/S-006-MESURE-SUR-012.md`.
+
+## Context
+
+S-006 laisse deux pages produit de la maquette hors du natif : Mouvements
+(`page === 'motion'`) et Contrôles (`page === 'controls'`). La maquette
+compte 23 pages produit : `navPages(pages, lab=false)` retire `lab`, et
+`labPage` précise que la page du labo « n’existera pas dans le shell ».
+Le natif compte aujourd’hui 21 pages et exactement 123 contrôles comptés sur
+les faits par défaut (marge 0). Chaque page nouvelle exige un ADR SUR-012
+qui nomme la décision utilisateur remplacée et son coût mesuré.
+
+## Decision
+
+1. **Plafond : 23 pages / 253 contrôles** sur les faits par défaut.
+   Décomposition :
+   - **Mouvements** : 12 contrats de vol × 3 contrôles (Durée 60–1200 ms pas
+     10 ; Trajet Droit/En arc ; Bascule Aucune/Retournée/Basculée/Pliée) + 1
+     retuilage au lancement (0–200 ms pas 10) = **37 contrôles** (13
+     `Slider`, 24 `Segment`) → 22 pages / 160 contrôles.
+   - **Contrôles** : **93 contrôles** comptés — 79 raccourcis (`Shortcut`,
+     nouveau kind compté), 2 bascules « Joker dans le Deck » (`Toggle`),
+     3 sélecteurs d’action (`Choice` : 2 ajouts d’étape, 1 nouveau
+     raccourci), 9 champs texte (`TextField`, nouveau kind compté : 2 noms de
+     macros, 2 noms de commandes, 2 lignes de commandes, 3 replis de
+     lanceurs). Les boutons d’action (Jouer, Exécuter, Supprimer, Nouvelle
+     macro/commande, Importer, Réécrire, Rétablir, filtre de recherche) ne
+     sont pas comptés, comme sur les pages existantes. → 23 pages / 253
+     contrôles.
+   - **Labo** : pas de page produit, pas de contrôle de plus ; le labo natif
+     reste `component-lab` (la maquette retire `lab` hors labo).
+2. **Mouvements d’abord.** La page ne peut exposer que des valeurs
+   consommées par le moteur : le registre pur `motion_contracts` (port de
+   `src/motion/motion.js`) est livré avant la page — `PLACES`,
+   `LAYOUT_PLACES`, `checkContract`, `defineContract` (refus d’un doublon ou
+   d’un contrat cassé, aucune opacité/fondu), `resolveContract` (le plus
+   spécifique gagne ; overrides par clé appliqués puis revalidés, un
+   override invalide est refusé en entier), `reducedContract` (`snap` → aucun
+   vol ; `short` → durée /3, minimum 60 ms, sans bascule ni arc) et
+   `retileDuration` (fin du retuilage 40 ms avant l’atterrissage). Les
+   overrides seront persistés dans les préférences de surfaces et lus par
+   les chemins de mouvement natifs correspondants ; les contrats sans
+   équivalent natif restent en lecture explicite tant que le moteur ne les
+   porte pas.
+3. **Contrôles ensuite.** La page suppose le registre typé de raccourcis
+   (81 actions, 79 liaisons, 2 macros, 2 commandes, 3 lanceurs par défaut),
+   la validation (action connue, pas de combinaison double, pas de macro
+   imbriquée), le bloc signé `# gnosix:begin rev=N sha256=…` dans
+   `hyprland.conf` avec dérive lue par `hyprctl binds -j`
+   (`owned/adopted/external/conflict/missing`, import/rewrite d’une retouche
+   manuelle jamais écrasée sans accord) et la table des macros éditée,
+   partagée avec l’autorité V-008. La mutation de `hyprland.conf` est une
+   configuration persistante de l’hôte : elle reste soumise à l’autorisation
+   de l’opérateur et l’ADR devra préciser le fichier/bloc géré avant de
+   l’écrire. Le Super du labo reste hors produit.
+4. **Comptage.** `settings_controls_hold_their_ratchet` passe à 253 et
+   comptera les new kinds `Shortcut` et `TextField` avec les kinds existants
+   (`Choice`, `Toggle`, `Stepper`, `Segment`, `Slider`). `PAGES` passera à
+   22 à la livraison de Mouvements, puis 23 à celle de Contrôles.
+
+## Consequences
+
+- Le module `motion_contracts.rs` et ses tests d’invariants sont livrés en
+  premier ; la page Mouvements (persistance des overrides, actions, lignes
+  Slider/Segment, i18n, Q9 `reglages-mouvements`) et la page Contrôles
+  suivent dans cet ordre, sans autre élargissement du plafond.
+- Aucun contrôle n’est ajouté sur les pages existantes ; la page Labo reste
+  hors produit.
+- `AGENTS.md`, le commentaire du ratchet et les documents de travail
+  nomment ADR-025 ; la vérification reste bornée par
+  `settings_controls_hold_their_ratchet` et les paires Q9 des nouvelles
+  pages.

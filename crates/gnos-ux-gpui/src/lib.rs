@@ -18,6 +18,8 @@ pub mod lab_topology_compare;
 pub mod lab_topology_view;
 pub mod lifecycle;
 pub mod macros;
+/// S-006 / ADR-025: declared motion contracts and their overrides.
+pub mod motion_contracts;
 mod motion_preference;
 /// APPSTACK-UX-02 / SETTINGS-UX-01: the Deck panel's rail geometry.
 pub mod panel_rail;
