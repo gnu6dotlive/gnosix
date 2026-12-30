@@ -92,3 +92,5 @@ Chaque correction doit refermer un finding avec : test hermétique, capture
 native imbriquée, télémétrie, et si possible comparaison web/natif. Un finding
 ne se ferme pas parce qu'un gate vert existe : il se ferme quand le gate
 mesure l'invariant nommé.
+
+**Revue exhaustive et décisions 2026-12-30** — matrice complète dans `docs/workstreams/AUDIT-PORTAGE-UIUX.md` (surfaces, 14 contrats de vol, retuilage, V-008/V-009, preuves Q9). **ADR-026** : décision opérateur V-009 « hybride » — image CPU en cache par défaut (référence Q9 `matiere`/`ivoire`), shader GPU optionnel en labour derrière capacité explicite avec repli CPU, sans contrôle SUR-012 ; V-009 clos sur le défaut. **V-008 marques AppStack** : `stack_view::mark_specs` extrait les marques armée (`cards` sur primaire) et ouverte (`app-window` sur `surface-2`, anneau `edge` #454c54) et `tile_element` les peint ; test `appstack_marks_follow_the_mockup_armed_and_open_marks`. `held.window` (3 contrats) : déclaré dans `motion.js` sans aucun appel dans `desk/src/render/*`, aucun chemin maquette à brancher ; retuilage des fenêtres Hyprland hors shell natif (OPEN documenté).

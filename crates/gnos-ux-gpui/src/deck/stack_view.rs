@@ -37,7 +37,6 @@ const FACE_RADIUS: f32 = 5.0;
 const FACE_TOP: f32 = 6.0;
 const PIP_RADIUS: f32 = 7.2;
 const MARK_SIZE: f32 = 18.0;
-const MARK_INSET: f32 = 6.0;
 
 /// The pip colours of the mockup's applications, in its order.
 const PIP_COLOURS: [u32; 13] = [
@@ -213,50 +212,63 @@ fn name_element(tile: &TilePaint, origin: (f32, f32)) -> Div {
         )
 }
 
+/// V-008: the marks of an AppStack tile, as the mockup draws them: the
+/// armed mark (`cards` on primary) and the open mark (`app-window` on
+/// surface-2 with the edge ring), right to left with a 2 px gap.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct MarkSpec {
+    pub glyph: &'static str,
+    pub background: u32,
+    pub ink: u32,
+    pub outline: Option<u32>,
+    pub right: u32,
+}
+
+pub(crate) fn mark_specs(pinned: bool, running: bool) -> Vec<MarkSpec> {
+    let mut marks = Vec::new();
+    if pinned {
+        marks.push(MarkSpec {
+            glyph: "cards",
+            background: COLOR_PRIMARY,
+            ink: COLOR_ON_PRIMARY,
+            outline: None,
+            right: 6,
+        });
+    }
+    if running {
+        marks.push(MarkSpec {
+            glyph: "app-window",
+            background: COLOR_SURFACE_CONTAINER_HIGHEST,
+            ink: COLOR_ON_SURFACE,
+            outline: Some(0x454c54ff),
+            right: 6 + if pinned { 20 } else { 0 },
+        });
+    }
+    marks
+}
+
 fn tile_element(tile: TilePaint, origin: (f32, f32)) -> Div {
     let mut element = placed(tile.rect, origin)
         .rounded(px(CONTROL_RADIUS))
         .child(face_element(&tile))
         .child(name_element(&tile, (tile.rect.x, tile.rect.y)));
-    if tile.row.pinned {
-        element = element.child(
-            div()
-                .absolute()
-                .right(px(MARK_INSET))
-                .top(px(2.0))
-                .w(px(MARK_SIZE))
-                .h(px(MARK_SIZE))
-                .rounded_full()
-                .bg(rgba(COLOR_PRIMARY))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(crate::icons::icon("cards", 12.0, COLOR_ON_PRIMARY)),
-        );
-    }
-    if tile.row.running {
-        let right = MARK_INSET
-            + if tile.row.pinned {
-                MARK_SIZE + 2.0
-            } else {
-                0.0
-            };
-        element = element.child(
-            div()
-                .absolute()
-                .right(px(right))
-                .top(px(2.0))
-                .w(px(MARK_SIZE))
-                .h(px(MARK_SIZE))
-                .rounded_full()
-                .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
-                .border_1()
-                .border_color(rgba(COLOR_WELL_EDGE))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(crate::icons::icon("app-window", 12.0, COLOR_ON_SURFACE)),
-        );
+    for mark in mark_specs(tile.row.pinned, tile.row.running) {
+        let mut chip = div()
+            .absolute()
+            .right(px(mark.right as f32))
+            .top(px(2.0))
+            .w(px(MARK_SIZE))
+            .h(px(MARK_SIZE))
+            .rounded_full()
+            .bg(rgba(mark.background))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(crate::icons::icon(mark.glyph, 12.0, mark.ink));
+        if let Some(outline) = mark.outline {
+            chip = chip.border_1().border_color(rgba(outline));
+        }
+        element = element.child(chip);
     }
     if tile.hovered && !tile.focused {
         element = element.border_b_1().border_color(rgba(COLOR_EDGE_LIGHT));
@@ -550,5 +562,28 @@ mod tests {
         assert_eq!(appstack_colour("0ad.desktop"), pip_colour("0ad.desktop"));
         // The Deck's own pip colour stays the hash (Q9 bureau-nu untouched).
         assert_eq!(pip_colour("firefox.desktop"), pip_colour("firefox.desktop"));
+    }
+
+    #[test]
+    fn appstack_marks_follow_the_mockup_armed_and_open_marks() {
+        assert!(mark_specs(false, false).is_empty());
+        let armed = mark_specs(true, false);
+        assert_eq!(armed.len(), 1);
+        assert_eq!(armed[0].glyph, "cards");
+        assert_eq!(armed[0].background, COLOR_PRIMARY);
+        assert_eq!(armed[0].ink, COLOR_ON_PRIMARY);
+        assert_eq!((armed[0].outline, armed[0].right), (None, 6));
+        let open = mark_specs(false, true);
+        assert_eq!(open.len(), 1);
+        assert_eq!(open[0].glyph, "app-window");
+        assert_eq!(open[0].background, COLOR_SURFACE_CONTAINER_HIGHEST);
+        assert_eq!(open[0].ink, COLOR_ON_SURFACE);
+        assert_eq!(open[0].outline, Some(0x454c54ff));
+        assert_eq!(open[0].right, 6);
+        let both = mark_specs(true, true);
+        assert_eq!(both.len(), 2);
+        assert_eq!(both[0].glyph, "cards");
+        assert_eq!(both[1].glyph, "app-window");
+        assert_eq!(both[1].right, 26);
     }
 }
