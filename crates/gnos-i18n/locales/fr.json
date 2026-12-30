@@ -687,5 +687,7 @@
   "conflicts": "conflits",
   "Simulate a hand edit": "Simuler une retouche",
   "Write the block to gnosix.conf": "Écrire le bloc dans gnosix.conf",
-  "Roll back gnosix.conf": "Restaurer gnosix.conf"
+  "Roll back gnosix.conf": "Restaurer gnosix.conf",
+  "Launch": "Lancer",
+  "start": "démarrage"
 }

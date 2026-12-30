@@ -262,3 +262,22 @@ produit.
   sauvegarde refusée). Q9 `reglages-controles` reste **pass** pleine image
   (`mae=0.020419`, `changed=0.086844`, `luma=0.019175`), rail pass ; crop
   page encore fail (`luma≈0.028`).
+
+## Livraison 2026-12-30 — Q9 Contrôles entièrement passant et bouton de retouche actif
+
+- Page Contrôles alignée : titre « The signed block » en `Group`, carte du
+  bloc à 54 px dans une ligne de 68 px, polices/tailles de la maquette
+  (titre du bloc 14 px gras, sha et horodatage 12.5 px mono), pastilles
+  d’état réduites à leur contenu (14 px), padding des cartes d’écart
+  compensant la bordure (9/9 px), reçus à 20 px, deux espaceurs de 6 px
+  avant « Reçus » et « La table », reçu horodaté `· start`, libellé de
+  lanceur « Launch Terminal » traduit (`Launch`), chips de comptage 10 px.
+- **Q9 v2 `reglages-controles` : les 4 comparaisons passent** — pleine image
+  `mae=0.016036`/`changed=0.060317`/`luma=0.015352`, page 388×736
+  `0.015797`/`0.077102`/`0.015478`, nav+panneau `0.011394`/`0.058164`/
+  `0.010603`, rail `0.007552`/`0.029063`/`0.007514`.
+- **« Simuler une retouche » actif** (`LiveControl::ShortcutsSimulateHandEdit`,
+  bouton `alt`) : ajoute `# hand edit` dans le bloc signé de `gnosix.conf`
+  (signature cassée, carte « Edited by hand ») ; l’écriture suivante est
+  refusée (`blocked=true`) sans toucher au fichier ni à la sauvegarde —
+  vérifié dans `the_signed_block_writes_backs_up_refuses_hand_edits_and_rolls_back`.

@@ -2114,6 +2114,16 @@ impl SceneHost {
                 self.refresh_settings_lines(cx);
                 cx.notify();
             }
+            LiveControl::ShortcutsSimulateHandEdit => {
+                let mut p = crate::surface_prefs::current();
+                let edited = p.simulate_shortcut_hand_edit();
+                let saved = crate::surface_prefs::save(&p).map_err(|e| e.to_string());
+                println!(
+                    "GNOS_UX_SHORTCUT_BLOCK op=simulate_hand_edit edited={edited} outcome={saved:?}"
+                );
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
             LiveControl::ShortcutsRollback => {
                 let mut p = crate::surface_prefs::current();
                 let restored = p.rollback_shortcuts_block("");

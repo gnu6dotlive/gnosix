@@ -62,7 +62,7 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `deck-tuiles` | tuile 48×48, modules en cartes, rangée | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `reglages-deck` | Réglages › Deck (contrôles d’apparence, ADR-017) | `tools/nested-interact.sh` (`09b-settings-deck.png`) | **pass** (2026-12-30) |
 | `reglages-mouvements` | Réglages › Mouvements (37 contrôles, ADR-025) | `tools/nested-interact.sh` (`09c-settings-motion.png`) | **pass** (pleine image 0.0179 ; 2026-12-30) |
-| `reglages-controles` | Réglages › Contrôles (93 contrôles, ADR-025) | `tools/nested-interact.sh` (`09d-settings-controls.png`) | **pass** (pleine image 0.0192 ; nav/rail pass ; page crop fail ; 2026-12-30) |
+| `reglages-controles` | Réglages › Contrôles (93 contrôles, ADR-025) | `tools/nested-interact.sh` (`09d-settings-controls.png`) | **pass** (pleine image 0.0154 ; page crop 0.0155 ; nav 0.0106 ; rail pass ; 2026-12-30) |
 | `deck-menu` | modules en « Bouton + menu », jetons serrés, espace | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `deck-contexte` | « Selon la place » seuil 0,30 → menu | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `deck-jetons` | « Selon la place » seuil 0,80 → jetons, serrés, sillon | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |

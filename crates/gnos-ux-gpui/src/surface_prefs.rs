@@ -1768,6 +1768,37 @@ impl SurfacePrefs {
         }
     }
 
+    /// ADR-025: simulate a hand edit inside the dedicated `gnosix.conf`'s
+    /// signed block (breaks the signature without touching any other line);
+    /// if there is no block yet, write it first. The next write must refuse.
+    pub fn simulate_shortcut_hand_edit(&mut self) -> bool {
+        let Some(dir) = shortcuts_host_dir() else {
+            return false;
+        };
+        self.simulate_shortcut_hand_edit_in(&dir)
+    }
+
+    fn simulate_shortcut_hand_edit_in(&mut self, dir: &std::path::Path) -> bool {
+        let path = dir.join("gnosix.conf");
+        let mut conf = std::fs::read_to_string(&path).unwrap_or_default();
+        if !crate::shortcuts::read_block(&conf).found {
+            let out = self.write_shortcuts_block_in(dir, "simulate", "");
+            if !out.written && out.blocked {
+                return false;
+            }
+            conf = std::fs::read_to_string(&path).unwrap_or_default();
+        }
+        let blk = crate::shortcuts::read_block(&conf);
+        if !blk.found || !blk.intact {
+            return false;
+        }
+        let edited = conf.replacen("# gnosix:end", "# hand edit\n# gnosix:end", 1);
+        if edited == conf {
+            return false;
+        }
+        std::fs::write(&path, edited).is_ok()
+    }
+
     /// ADR-025: restore the backup of the dedicated `gnosix.conf` over the
     /// current file and drop the backup (one rollback per write).
     pub fn rollback_shortcuts_block(&mut self, at: &str) -> bool {
@@ -2879,6 +2910,23 @@ mod tests {
             first
         );
         assert_eq!(p.shortcut_receipts().len(), 2);
+        // Simulate a hand edit: the signature breaks and the next write is
+        // refused, leaving the file as the hand left it.
+        std::fs::write(dir.join("gnosix.conf"), &second).unwrap();
+        assert!(p.simulate_shortcut_hand_edit_in(&dir));
+        let hand = std::fs::read_to_string(dir.join("gnosix.conf")).unwrap();
+        let blk = crate::shortcuts::read_block(&hand);
+        assert!(blk.found && !blk.intact);
+        let out = p.write_shortcuts_block_in(&dir, "after simulate", "12:00:035");
+        assert!(out.blocked && !out.written, "{out:?}");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("gnosix.conf")).unwrap(),
+            hand
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("gnosix.conf.bak")).unwrap(),
+            first
+        );
         // Rollback restores the backup over the file and drops it.
         assert!(p.rollback_shortcuts_block_in(&dir, "12:00:04"));
         assert_eq!(
