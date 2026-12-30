@@ -300,6 +300,7 @@ pub struct InProgressOutput {
     position: Option<Point<DevicePixels>>,
     size: Option<Size<DevicePixels>>,
     subpixel: Option<wl_output::Subpixel>,
+    refresh_rate_mhz: Option<u32>,
 }
 
 impl InProgressOutput {
@@ -310,6 +311,7 @@ impl InProgressOutput {
             position: Some(output.bounds.origin),
             size: Some(output.bounds.size),
             subpixel: output.subpixel,
+            refresh_rate_mhz: output.refresh_rate_mhz,
         }
     }
 
@@ -321,6 +323,7 @@ impl InProgressOutput {
                 scale,
                 bounds: Bounds::new(position, size),
                 subpixel: self.subpixel,
+                refresh_rate_mhz: self.refresh_rate_mhz,
             })
         } else {
             None
@@ -334,6 +337,8 @@ pub struct Output {
     pub scale: i32,
     pub bounds: Bounds<DevicePixels>,
     pub subpixel: Option<wl_output::Subpixel>,
+    /// Current mode refresh rate in millihertz (ADR-028).
+    pub refresh_rate_mhz: Option<u32>,
 }
 
 pub(crate) struct WaylandClientState {
@@ -1126,6 +1131,7 @@ impl LinuxClient for WaylandClient {
                     id: id.clone(),
                     name: output.name.clone(),
                     bounds: output.bounds.to_pixels(output.scale as f32),
+                    refresh_rate_mhz: output.refresh_rate_mhz,
                 }) as Rc<dyn PlatformDisplay>
             })
             .collect()
@@ -1142,6 +1148,7 @@ impl LinuxClient for WaylandClient {
                         id: object_id.clone(),
                         name: output.name.clone(),
                         bounds: output.bounds.to_pixels(output.scale as f32),
+                        refresh_rate_mhz: output.refresh_rate_mhz,
                     }) as Rc<dyn PlatformDisplay>
                 })
             })
@@ -1771,12 +1778,20 @@ impl Dispatch<wl_output::WlOutput, ()> for WaylandClientStatePtr {
                     in_progress_output.subpixel = Some(subpixel);
                 }
             }
-            wl_output::Event::Mode { width, height, .. } => {
-                state
+            wl_output::Event::Mode {
+                width,
+                height,
+                refresh,
+                ..
+            } => {
+                let in_progress_output = state
                     .in_progress_outputs
                     .get_mut(&output_id)
-                    .expect("seeded output")
-                    .size = Some(size(DevicePixels(width), DevicePixels(height)));
+                    .expect("seeded output");
+                in_progress_output.size = Some(size(DevicePixels(width), DevicePixels(height)));
+                // ADR-028: keep the current mode's refresh (mHz) for the
+                // per-output FrameClock. A zero refresh is unreported.
+                in_progress_output.refresh_rate_mhz = (refresh > 0).then_some(refresh as u32);
             }
             wl_output::Event::Done => {
                 let complete = state

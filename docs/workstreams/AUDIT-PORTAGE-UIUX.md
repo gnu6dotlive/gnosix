@@ -73,3 +73,13 @@ visibles dans le gestionnaire d’espaces (aperçus WS-03/WS-04) et rejoignent
 seulement leur carte épinglée. L’ordre de la cache est désormais global
 (`$XDG_STATE_HOME/gnosix/stash-order`), partagé entre moniteurs et scènes.
 Q9 `bureau-nu`/`applications` restent passants.
+
+## ADR-028 livré 2026-12-30 (FrameClock par sortie)
+
+`gnos-ux-surface::frame_clock` porte un `FrameClock` par sortie (Auto = mode
+du moniteur 75/165 Hz, plafond `CapHz` configurable par sortie dans
+`cadence.conf`, dirty-only, 0 tick au repos, `TimerClock` de repli). Le vendor
+`gpui-pre` expose `wl_output.mode.refresh` et le nom du connecteur. La scène
+n’a plus de boucle 4 ms ni de boucle 16 ms : `render()` chaîne
+`window.on_next_frame` et le `FrameClock` rythme Dictée, vols, retuilage et
+retile. Preuve : `docs/evidence/adr028-frameclock/`.

@@ -1,5 +1,6 @@
 pub mod compositor;
 pub mod envelope;
+pub mod frame_clock;
 pub mod grammar;
 pub mod pointer_regions;
 pub mod scene;

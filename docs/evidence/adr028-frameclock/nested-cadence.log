@@ -1,0 +1,4 @@
+GNOS_UX_FRAMECLOCK output=WAYLAND-1 native_hz=unknown target_hz=60 policy=auto mode=timer_fallback source=wayland
+GNOS_UX_FRAMECLOCK output=WAYLAND-1 native_hz=60 target_hz=60 policy=auto mode=presentation source=wayland
+GNOS_UX_FLIGHT state=start key=gparted.desktop contract=held.card->deck.* dur_ms=240 path=Straight turn=None arc=0.0
+GNOS_UX_FLIGHT state=settled key=gparted.desktop contract=held.card->deck.* p=1.000

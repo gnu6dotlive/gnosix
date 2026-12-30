@@ -178,8 +178,20 @@ impl SceneHost {
         }
     }
 
+    /// ADR-028: arm the shared motion driver. There is no timer loop: motion
+    /// advances on the output's presented frames (render() chains
+    /// `window.on_next_frame` while the driver is active), at the cadence of
+    /// the output's FrameClock, and nothing is scheduled at rest.
     pub(super) fn start_motion_driver(&mut self, cx: &mut Context<Self>) {
-        if !self.product_mode || !self.motion_driver.arm(self.effective_reduced_motion()) {
+        if !self.product_mode || self.effective_reduced_motion() {
+            return;
+        }
+        if !self.motion_driver.active {
+            // Reload the per-output cadence parameters only when a new motion
+            // episode starts: no file read at rest.
+            self.cadence_config = gnos_ux_surface::frame_clock::load_cadence_config();
+        }
+        if !self.motion_driver.arm(self.effective_reduced_motion()) {
             return;
         }
         let first_bar_transition_driver = self.bar_transition_driver_started.is_none()
@@ -209,31 +221,192 @@ impl SceneHost {
                 }
             }
         }
-        // LIVE-02: the motion steps on fixed 4 ms deadlines (250 a second),
-        // so every frame of any output up to 240 Hz shows a fresh step. The
-        // former timer slept 16 ms after each step: ~60 steps a second, less
-        // the step's own time. (Frame callbacks were tried: the 165 Hz output
-        // then delivered one every 42 ms.) Notifications between two frames
-        // coalesce, so a faster step adds no render.
-        cx.spawn(async move |this, cx| {
-            let mut deadline = Instant::now();
-            loop {
-                deadline += MOTION_STEP;
-                let now = Instant::now();
-                if deadline > now {
-                    cx.background_executor().timer(deadline - now).await;
+        let now = Instant::now();
+        self.motion_generation = self.motion_generation.wrapping_add(1);
+        let generation = self.motion_generation;
+        self.frame_clock_deferred = false;
+        self.frame_clock_timer_mode = false;
+        self.frame_clock_callback_at = Some(now);
+        let _ = self.frame_clock.begin(now);
+        self.spawn_motion_watchdog(generation, cx);
+        cx.notify();
+    }
+
+    /// Read the output's mode and configured policy into its FrameClock and
+    /// log the cadence once per (output, mode, policy, target) combination.
+    pub(super) fn sync_frame_clock(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let display = window.display(cx);
+        let name = display
+            .as_ref()
+            .and_then(|display| display.name())
+            .or_else(|| {
+                self.runtime_output
+                    .as_ref()
+                    .map(|output| output.as_str().to_owned())
+            });
+        let native_mhz = display
+            .as_ref()
+            .and_then(|display| display.refresh_rate_mhz());
+        let policy = match &name {
+            Some(name) => self.cadence_config.policy_for(name),
+            None => self.cadence_config.policy_for("default"),
+        };
+        self.frame_clock.configure(policy, native_mhz);
+        let key = (name, native_mhz, policy, self.frame_clock.target_mhz());
+        if self.frame_clock_reported.as_ref() != Some(&key) {
+            let output = key.0.as_deref().unwrap_or_else(|| {
+                self.runtime_output
+                    .as_ref()
+                    .map_or("UNKNOWN", RuntimeId::as_str)
+            });
+            println!(
+                "GNOS_UX_FRAMECLOCK output={} native_hz={} target_hz={:.0} policy={} mode={} source=wayland",
+                output,
+                native_mhz.map_or("unknown".to_owned(), |mhz| format!(
+                    "{:.0}",
+                    mhz as f32 / 1000.0
+                )),
+                self.frame_clock.target_hz(),
+                policy.label(),
+                if native_mhz.is_some() {
+                    "presentation"
                 } else {
-                    // Behind (a long step or a busy thread): never burst.
-                    deadline = now;
-                }
-                let Ok(continue_motion) = this.update(cx, |view, cx| {
-                    let continue_motion = view.motion_frame();
+                    "timer_fallback"
+                },
+            );
+            self.frame_clock_reported = Some(key);
+        }
+    }
+
+    /// Chain the next motion step on the next presented frame. The callback is
+    /// registered by render() so it exists only while motion is active and
+    /// not deferred by the configured cadence cap.
+    pub(super) fn schedule_motion_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.motion_driver.active || self.frame_clock_deferred {
+            return;
+        }
+        let entity = cx.weak_entity();
+        window.on_next_frame(move |_, cx| {
+            let _ = entity.update(cx, |view, cx| {
+                view.on_motion_frame_presented(cx);
+            });
+        });
+    }
+
+    /// A presented frame arrived from the compositor's frame loop.
+    pub(super) fn on_motion_frame_presented(&mut self, cx: &mut Context<Self>) {
+        if !self.motion_driver.active {
+            return;
+        }
+        let now = Instant::now();
+        self.frame_clock_callback_at = Some(now);
+        self.frame_clock_timer_mode = false;
+        match self.frame_clock.on_frame(now) {
+            gnos_ux_surface::frame_clock::FrameStep::Idle => {}
+            gnos_ux_surface::frame_clock::FrameStep::TooEarly { wait } => {
+                // The compositor presented faster than the configured cap:
+                // defer the step to the clock's deadline (dirty-only, no
+                // wasted render frames).
+                self.frame_clock_deferred = true;
+                self.spawn_motion_wait(wait, cx);
+            }
+            gnos_ux_surface::frame_clock::FrameStep::Advance { .. } => {
+                self.frame_clock_deferred = false;
+                let continue_motion = self.motion_frame_at(now);
+                if continue_motion {
                     cx.notify();
-                    continue_motion
-                }) else {
-                    break;
+                }
+            }
+        }
+    }
+
+    /// The timer fallback (or a capped deadline) fired.
+    pub(super) fn on_motion_timer_fire(&mut self, cx: &mut Context<Self>) {
+        if !self.motion_driver.active {
+            return;
+        }
+        let now = Instant::now();
+        match self.frame_clock.on_timer(now) {
+            gnos_ux_surface::frame_clock::FrameStep::Idle => {}
+            gnos_ux_surface::frame_clock::FrameStep::TooEarly { wait } => {
+                self.frame_clock_deferred = true;
+                self.spawn_motion_wait(wait, cx);
+            }
+            gnos_ux_surface::frame_clock::FrameStep::Advance { .. } => {
+                self.frame_clock_deferred = false;
+                self.frame_clock_callback_at = Some(now);
+                let continue_motion = self.motion_frame_at(now);
+                if continue_motion {
+                    cx.notify();
+                }
+            }
+        }
+    }
+
+    fn spawn_motion_wait(&mut self, wait: Duration, cx: &mut Context<Self>) {
+        let generation = self.motion_generation;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            let _ = this.update(cx, |view, cx| {
+                if view.motion_generation == generation {
+                    view.on_motion_timer_fire(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// TimerClock fallback behind the same FrameClock: if presentation
+    /// callbacks stop arriving for three target intervals, the watchdog
+    /// advances motion on the target interval itself. It exits as soon as
+    /// the motion episode settles (zero tick at rest).
+    fn spawn_motion_watchdog(&mut self, generation: u64, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                let (alive, interval, stale, timer_mode) = match this.update(cx, |view, _| {
+                    let interval = view.frame_clock.target_interval();
+                    let stale = view
+                        .frame_clock_callback_at
+                        .is_none_or(|at| at.elapsed() > interval.saturating_mul(3));
+                    (
+                        view.motion_generation == generation && view.motion_driver.active,
+                        interval,
+                        stale,
+                        view.frame_clock_timer_mode,
+                    )
+                }) {
+                    Ok(state) => state,
+                    Err(_) => break,
                 };
-                if !continue_motion {
+                if !alive {
+                    break;
+                }
+                let sleep = if stale || timer_mode {
+                    interval
+                } else {
+                    interval.saturating_mul(3).max(Duration::from_millis(40))
+                };
+                cx.background_executor().timer(sleep).await;
+                let alive = this
+                    .update(cx, |view, cx| {
+                        if view.motion_generation != generation || !view.motion_driver.active {
+                            return false;
+                        }
+                        let interval = view.frame_clock.target_interval();
+                        let stale = view
+                            .frame_clock_callback_at
+                            .is_none_or(|at| at.elapsed() > interval.saturating_mul(3));
+                        if stale && !view.frame_clock_timer_mode {
+                            view.frame_clock_timer_mode = true;
+                        }
+                        if view.frame_clock_timer_mode {
+                            view.frame_clock_deferred = false;
+                            view.on_motion_timer_fire(cx);
+                        }
+                        view.motion_driver.active
+                    })
+                    .unwrap_or(false);
+                if !alive {
                     break;
                 }
             }
@@ -241,12 +414,12 @@ impl SceneHost {
         .detach();
     }
 
-    /// LIVE-02: one motion step; returns whether anything still moves.
-    pub(super) fn motion_frame(&mut self) -> bool {
+    /// ADR-028: one motion step at a presentation timestamp; returns whether
+    /// anything still moves.
+    pub(super) fn motion_frame_at(&mut self, now: Instant) -> bool {
         if !self.motion_driver.active {
             return false;
         }
-        let now = Instant::now();
         if let Some(perf) = &self.perf_counters {
             perf.timer_ticks.fetch_add(1, Ordering::Relaxed);
             if self.bar_transition_qualification.is_some() && !self.effective_reduced_motion() {
@@ -280,6 +453,11 @@ impl SceneHost {
                 perf.motion_notifies.fetch_add(1, Ordering::Relaxed);
             }
         } else {
+            // Motion settled: park the clock (zero schedule until re-armed).
+            self.frame_clock.stop();
+            self.frame_clock_callback_at = None;
+            self.frame_clock_deferred = false;
+            self.frame_clock_timer_mode = false;
             self.log_frame_stats();
             self.log_bar_transition_trace();
         }
@@ -287,6 +465,9 @@ impl SceneHost {
     }
 
     pub(super) fn advance_product_motion(&mut self) -> bool {
+        if self.cycle_enabled {
+            self.advance_scene();
+        }
         #[cfg(feature = "r12-production-client")]
         if self.consume_profile_edge() {
             return true;
@@ -349,6 +530,10 @@ impl SceneHost {
                 || !self
                     .appstack_motion
                     .is_settled_for(self.product_panel.is_appstack()));
-        solver_moving || surfaces_moving
+        #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+        let dictation_moving = self.dictation_frames_wanted;
+        #[cfg(not(all(feature = "component-lab", feature = "indicator-production-client")))]
+        let dictation_moving = false;
+        solver_moving || surfaces_moving || dictation_moving
     }
 }
