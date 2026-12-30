@@ -45,6 +45,8 @@ pub enum PageId {
     Dictation,
     /// ADR-001: the shell's advanced values, by group.
     Advanced,
+    /// ADR-006: the compositor's window options.
+    Windows,
     About,
 }
 
@@ -76,7 +78,7 @@ impl Category {
 /// Catalogue order, grouped like the reference's navigation pane (R01); Q13
 /// (Agnosix M6) adds the Devices category and moves apps, notifications and
 /// language to System, as the ported mockup lists them.
-pub const PAGES: [(PageId, Category); 20] = [
+pub const PAGES: [(PageId, Category); 21] = [
     (PageId::Appearance, Category::Appearance),
     (PageId::WallpaperAndStyle, Category::Appearance),
     (PageId::Network, Category::Connectivity),
@@ -96,6 +98,7 @@ pub const PAGES: [(PageId, Category); 20] = [
     (PageId::Dictation, Category::Shell),
     (PageId::Plugins, Category::Shell),
     (PageId::Advanced, Category::Shell),
+    (PageId::Windows, Category::Shell),
     (PageId::About, Category::About),
 ];
 
@@ -121,6 +124,7 @@ impl PageId {
             Self::Behaviour => t("Behaviour"),
             Self::Dictation => t("Dictation"),
             Self::Advanced => t("Advanced"),
+            Self::Windows => t("Windows"),
             Self::About => t("About"),
         }
     }
@@ -146,6 +150,7 @@ impl PageId {
             Self::Behaviour => "behaviour",
             Self::Dictation => "dictation",
             Self::Advanced => "advanced",
+            Self::Windows => "windows",
             Self::About => "about",
         }
     }
@@ -165,6 +170,8 @@ impl PageId {
             Self::Dictation => Some(t("This build has no surface settings yet.")),
             #[cfg(not(feature = "component-lab"))]
             Self::Advanced => Some(t("This build has no surface settings yet.")),
+            #[cfg(not(feature = "component-lab"))]
+            Self::Windows => Some(t("This build has no window settings yet.")),
             _ => None,
         }
     }
@@ -372,6 +379,8 @@ pub enum LiveControl {
     /// ADR-003: the next reduced-motion choice (follow the system, or
     /// always); the profile authority keeps the durable answer.
     ReducedMotion,
+    /// ADR-006: one compositor window option, one step in a direction.
+    Wm(crate::wm_options::WmOption, i8),
 }
 
 /// SETTINGS-02: the live facts the pages show beside the observed services.
@@ -428,6 +437,9 @@ pub struct LiveFacts {
     pub keyboard: crate::settings_keyboard::KeyboardFacts,
     /// ADR-003: the profile's durable reduced-motion preference.
     pub reduced_motion: crate::settings_motion::MotionFacts,
+    /// ADR-006: the compositor window options as stored.
+    #[cfg(feature = "component-lab")]
+    pub wm: crate::wm_options::WmOptions,
     /// Q4 (M6): the installed applications the AppStack can show, in the
     /// AppStack's order: entry id, visible name, and whether shown.
     #[cfg(feature = "component-lab")]
@@ -555,6 +567,11 @@ impl SettingsAction {
                 "module_{}_{}",
                 module_slug(m),
                 if d < 0 { "earlier" } else { "later" }
+            ),
+            Self::Live(LiveControl::Wm(option, dir)) => format!(
+                "wm_{}_{}",
+                option.slug(),
+                if dir < 0 { "down" } else { "up" }
             ),
             Self::Live(control) => format!("live_{control:?}").to_lowercase(),
             Self::DeckModulePin(m) => format!("deck_module_pin_{}", m.manifest_id()),
@@ -2105,6 +2122,71 @@ fn plugin_lines(registry: &'static gnos_modules::Registry) -> Vec<SettingsLine> 
     lines
 }
 
+/// ADR-006 / S-006: Réglages › Fenêtres, the eleven typed Hyprland window
+/// options (layout, gaps, dwindle, master, input, decoration).
+#[cfg(feature = "component-lab")]
+fn wm_lines(wm: &crate::wm_options::WmOptions) -> Vec<SettingsLine> {
+    use crate::wm_options::WmOption as O;
+    let mut lines = vec![
+        SettingsLine::Header(t("Windows").into()),
+        SettingsLine::Caption(
+            t("These options are kept by Gnosix and applied to Hyprland's window layout.").into(),
+        ),
+    ];
+    let mut group: Option<String> = None;
+    for option in O::ALL {
+        let current = t(option.group()).to_owned();
+        if group.as_deref() != Some(current.as_str()) {
+            lines.push(SettingsLine::Header(current.clone()));
+            group = Some(current);
+        }
+        let label = t(option.label()).to_owned();
+        let on_off = |on: bool| {
+            if on {
+                t("On").to_owned()
+            } else {
+                t("Off").to_owned()
+            }
+        };
+        let value = match option {
+            O::Layout => t(wm.layout.label()).to_owned(),
+            O::GapsIn => format!("{} px", wm.gaps_in),
+            O::GapsOut => format!("{} px", wm.gaps_out),
+            O::PreserveSplit => on_off(wm.preserve_split),
+            O::SmartSplit => on_off(wm.smart_split),
+            O::ForceSplit => t(wm.force_split.label()).to_owned(),
+            O::Mfact => format!("{:.2}", wm.mfact),
+            O::Orientation => t(wm.orientation.label()).to_owned(),
+            O::FollowMouse => t(wm.follow_mouse.label()).to_owned(),
+            O::DimInactive => on_off(wm.dim_inactive),
+            O::DimStrength => format!("{:.2}", wm.dim_strength),
+        };
+        if option.is_stepper() {
+            lines.push(SettingsLine::Stepper {
+                label,
+                value,
+                down: SettingsAction::Live(LiveControl::Wm(option, -1)),
+                up: SettingsAction::Live(LiveControl::Wm(option, 1)),
+            });
+        } else {
+            lines.push(SettingsLine::Choice {
+                label,
+                value,
+                action: SettingsAction::Live(LiveControl::Wm(option, 1)),
+            });
+        }
+        if option == O::FollowMouse {
+            lines.push(SettingsLine::Caption(t(wm.follow_mouse.hint()).into()));
+        }
+        if option == O::DimStrength {
+            lines.push(SettingsLine::Caption(
+                t("The veil only applies while inactive windows are veiled.").into(),
+            ));
+        }
+    }
+    lines
+}
+
 pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> {
     if let Some(reason) = page.missing_power() {
         return vec![SettingsLine::UnderConstruction {
@@ -2396,6 +2478,10 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         PageId::Advanced => advanced_lines(&facts.live.surfaces),
         #[cfg(not(feature = "component-lab"))]
         PageId::Advanced => unreachable!("answered by missing_power"),
+        #[cfg(feature = "component-lab")]
+        PageId::Windows => wm_lines(&facts.live.wm),
+        #[cfg(not(feature = "component-lab"))]
+        PageId::Windows => unreachable!("answered by missing_power"),
         PageId::About => vec![
             SettingsLine::Header(t("Gnosix").into()),
             value(
@@ -2903,6 +2989,8 @@ mod tests {
         prompt: None,
         keyboard: crate::settings_keyboard::KeyboardFacts::NONE,
         reduced_motion: crate::settings_motion::MotionFacts::NONE,
+        #[cfg(feature = "component-lab")]
+        wm: crate::wm_options::WmOptions::DEFAULT,
     };
 
     #[cfg(feature = "component-lab")]
@@ -3225,12 +3313,12 @@ mod tests {
             }
         }
         // Updates only: Plugins lists the booted modules (MODS-01); a build
-        // without the shell's surfaces has no Surfaces, Behaviour or
-        // Dictation page.
+        // without the shell's surfaces has no Surfaces, Behaviour, Dictation
+        // or Windows page.
         let expected = if cfg!(feature = "component-lab") {
             1
         } else {
-            5
+            6
         };
         assert_eq!(construction, expected);
         let plugins = page_lines(PageId::Plugins, &f);
@@ -3411,7 +3499,7 @@ mod tests {
 
     #[test]
     fn settings_pages_name_the_advanced_page_and_its_controls() {
-        assert_eq!(PAGES.len(), 20);
+        assert_eq!(PAGES.len(), 21);
         let advanced: Vec<_> = PAGES
             .iter()
             .filter(|(page, _)| *page == PageId::Advanced)
@@ -3458,17 +3546,98 @@ mod tests {
         assert!(PageId::Advanced.missing_power().is_some());
     }
 
+    #[test]
+    fn windows_page_shows_the_eleven_typed_wm_options() {
+        assert_eq!(PageId::Windows.slug(), "windows");
+        assert_eq!(PageId::Windows.title(), "Windows");
+        #[cfg(feature = "component-lab")]
+        {
+            let (p, n, b, a) = empty();
+            let f = facts(&p, &n, &b, &a);
+            let lines = page_lines(PageId::Windows, &f);
+            let controls: Vec<_> = lines
+                .iter()
+                .filter_map(|line| match line {
+                    SettingsLine::Choice {
+                        label,
+                        value,
+                        action,
+                    } => Some((label.as_str(), value.as_str(), *action)),
+                    SettingsLine::Stepper { label, value, .. } => {
+                        Some((label.as_str(), value.as_str(), SettingsAction::CycleEdge))
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(controls.len(), crate::wm_options::WmOption::ALL.len());
+            assert!(
+                controls
+                    .iter()
+                    .any(|(l, v, _)| *l == "Layout" && *v == "Dwindle")
+            );
+            assert!(
+                controls
+                    .iter()
+                    .any(|(l, v, _)| *l == "Gap between windows" && *v == "5 px")
+            );
+            assert!(
+                controls
+                    .iter()
+                    .any(|(l, v, _)| *l == "Screen margin" && *v == "10 px")
+            );
+            assert!(
+                controls
+                    .iter()
+                    .any(|(l, _, _)| *l == "Keyboard and pointer")
+            );
+            assert!(controls.iter().any(|(l, _, _)| *l == "Veil strength"));
+            let headers: Vec<_> = lines
+                .iter()
+                .filter_map(|line| match line {
+                    SettingsLine::Header(h) => Some(h.as_str()),
+                    _ => None,
+                })
+                .collect();
+            for g in [
+                "Windows",
+                "Layout",
+                "Dwindle",
+                "Master",
+                "Input",
+                "Decoration",
+            ] {
+                assert!(headers.contains(&g), "missing group {g}: {headers:?}");
+            }
+            let stepper = lines.iter().find_map(|line| match line {
+                SettingsLine::Stepper { label, up, .. } if label == "Gap between windows" => {
+                    Some(*up)
+                }
+                _ => None,
+            });
+            assert_eq!(
+                stepper,
+                Some(SettingsAction::Live(LiveControl::Wm(
+                    crate::wm_options::WmOption::GapsIn,
+                    1
+                )))
+            );
+        }
+        #[cfg(not(feature = "component-lab"))]
+        assert!(PageId::Windows.missing_power().is_some());
+    }
+
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
-    /// most 105 choice and stepper controls (90 on the default facts, 91
-    /// with the profile client, 105 with the shell's surfaces). Adding one
-    /// takes another's place, or an ADR raises the ratchet and says why
-    /// (ADR-001: the Advanced page, 11 of 11 native controls landed —
-    /// material spring, Congé, Arrondi, Marge autour des cartes, Retrait des
-    /// cartes du bord, frame thickness and rounding, Coins du trou; ADR-005:
-    /// the 105 ceiling; ADR-002: the Region choice; ADR-003: the Reduced
-    /// motion choice of Appearance; ADR-004: the AppStack behaviour on the
-    /// Deck page, 94).
+    /// most 116 choice and stepper controls (90 on the default facts, 91
+    /// with the profile client, 105 with the shell's surfaces, 116 with the
+    /// eleven Fenêtres window options). Adding one takes another's place, or
+    /// an ADR raises the ratchet and says why (ADR-001: the Advanced page,
+    /// 11 of 11 native controls landed — material spring, Congé, Arrondi,
+    /// Marge autour des cartes, Retrait des cartes du bord, frame thickness
+    /// and rounding, Coins du trou; ADR-005: the 105 ceiling; ADR-002: the
+    /// Region choice; ADR-003: the Reduced motion choice of Appearance;
+    /// ADR-004: the AppStack behaviour on the Deck page, 94; ADR-006:
+    /// Fenêtres and its eleven typed window options, 21 pages and 116).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -3491,7 +3660,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 105;
+    const SETTINGS_CONTROLS_RATCHET: usize = 116;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {

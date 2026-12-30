@@ -342,6 +342,51 @@ if ! grep -q 'GNOS_UX_UXE05_SETTINGS state=opened' "$RUN/logs/scene.out"; then
   tail -20 "$RUN/logs/scene.out" >&2
   exit 1
 fi
+# 5) Settings > Windows (ADR-006): reach the page from the nav column, step
+# the Gap between windows option, and read the value back from Hyprland.
+SET_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*open=true page=' "$RUN/logs/scene.out" | tail -1)
+read -r BX BY < <(python3 - "$SET_LINE" <<'PY2'
+import re,sys
+m=re.search(r'\{bar rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$BX" "$BY" 0xC0
+for _ in $(seq 1 7); do
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 108:1 108:0 >/dev/null 2>&1
+  sleep 0.18
+done
+if ! wait_log 'GNOS_UX_UXE05_SETTINGS .*page=windows' 10; then
+  echo SETTINGS_WINDOWS_NAV_FAILED >&2
+  grep 'GNOS_UX_UXE05_SETTINGS' "$RUN/logs/scene.out" | tail -3 >&2
+  exit 1
+fi
+screenshot 10-settings-windows.png
+WIN_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | tail -1)
+read -r WX2 WY2 < <(python3 - "$WIN_LINE" <<'PY2'
+import re,sys
+m=re.search(r'wm_gaps_in_up@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$WX2" "$WY2" 0xC0
+if ! wait_log 'GNOS_UX_WM_SETTING option=gaps_in .*outcome=Ok' 10; then
+  echo SETTINGS_WM_STEP_FAILED >&2
+  grep -E 'GNOS_UX_WM_SETTING|GNOS_UX_SETTINGS_LIVE' "$RUN/logs/scene.out" | tail -3 >&2
+  exit 1
+fi
+readback=$(nested_hypr repl 'local v=hl.get_config("general:gaps_in"); if type(v)=="table" then v=v.top or v[1] else v=v end; return tostring(v)' 2>/dev/null | tr -d ' ')
+echo "WM_GAPS_IN_READBACK=$readback"
+if [ "$readback" != "6" ]; then
+  echo SETTINGS_WM_PROJECTION_FAILED >&2
+  exit 1
+fi
+if ! grep -q '"gapsIn": 6' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
+  echo SETTINGS_WM_STORE_FAILED >&2
+  cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
+  exit 1
+fi
+echo "WM_SETTINGS_OK gaps_in=$readback store=$(tr -d ' \n' < "$XDG_CONFIG_HOME/gnosix/wm.json" | cut -c1-80)"
 echo "INTERACT_OK"
 echo "== LOG RECEIPTS =="
 grep -E "GNOS_UX_BAR_MENU|GNOS_UX_BAR_EDIT|GNOS_UX_UTILITIES state=opened|GNOS_UX_ATTENTION surface=|GNOS_UX_UXE05_SETTINGS|GNOS_UX_HEALTH_RECEIPT .*phase=READY" "$RUN/logs/scene.out" | tail -60

@@ -317,6 +317,7 @@ pub mod utilities_panel;
 pub mod utilities_view;
 #[cfg(feature = "component-lab")]
 pub mod wallpaper;
+pub mod wm_options;
 pub mod workspace_panel;
 #[cfg(feature = "component-lab")]
 pub mod workspace_view;
