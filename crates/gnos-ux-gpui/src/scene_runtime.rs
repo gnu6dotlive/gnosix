@@ -332,6 +332,10 @@ struct SceneHost {
     /// layer).
     #[cfg(feature = "component-lab")]
     desktop_state: desktop::DesktopState,
+    /// V-009: the prepared picture wallpaper decoded for the material law,
+    /// cached by (prepared path, output size) until the picture changes.
+    #[cfg(feature = "component-lab")]
+    wallpaper_material: Option<(String, Arc<image::RgbaImage>)>,
     /// UXE-02: notification toasts on the native rail.
     #[cfg(feature = "component-lab")]
     notification_toasts: crate::notification_toasts::ToastHost,
@@ -1753,6 +1757,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             swallow_click: false,
             #[cfg(feature = "component-lab")]
             desktop_state: Default::default(),
+            #[cfg(feature = "component-lab")]
+            wallpaper_material: None,
             #[cfg(feature = "component-lab")]
             notification_toasts: crate::notification_toasts::ToastHost::new(),
             #[cfg(feature = "component-lab")]
@@ -4034,15 +4040,26 @@ impl Render for SceneHost {
             // Agnosix M6 material: the mockup's WebGL law rendered from the
             // shell field and the operator's stored preferences (tint, opacity,
             // blur, edge light, light and direction, grain, glass), cached by
-            // the field shape and look. Only on the default analytic ground;
-            // a picture wallpaper keeps the translucent compositor path.
+            // the field shape and look. V-009: the same law runs over a
+            // picture wallpaper too, reading the prepared picture at the
+            // output's size (or the analytic `lueur` ground when none).
             #[cfg(feature = "component-lab")]
-            let material_image = if field_shape.is_some() && self.uses_default_wallpaper() {
+            let material_image = if field_shape.is_some() {
                 let prefs = crate::surface_prefs::current();
-                self.shell_field.material_image(
-                    &prefs.material,
-                    prefs.material.tint == crate::surface_prefs::Tint::Ivory,
-                )
+                let ivory = prefs.material.tint == crate::surface_prefs::Tint::Ivory;
+                if self.uses_default_wallpaper() {
+                    self.shell_field.material_image(&prefs.material, ivory)
+                } else {
+                    match self.wallpaper_material_photo((viewport.width, viewport.height)) {
+                        Some((key, photo)) => self.shell_field.material_image_photo(
+                            &prefs.material,
+                            ivory,
+                            &key,
+                            &photo,
+                        ),
+                        None => None,
+                    }
+                }
             } else {
                 None
             };

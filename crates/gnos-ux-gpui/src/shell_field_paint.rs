@@ -331,19 +331,50 @@ impl ShellFieldCache {
         prefs: &MaterialPrefs,
         ivory: bool,
     ) -> Option<Arc<RenderImage>> {
+        self.material_image_over(prefs, ivory, None)
+    }
+
+    /// V-009: the same material law over a prepared picture wallpaper
+    /// (`photo` at the output's size, with its cache key): the picture is
+    /// blurred and seen through the tint, its rim bends with the glass, the
+    /// light and grain apply and the edge line is drawn; the hollow stays
+    /// transparent so the desktop's picture shows through its window.
+    pub fn material_image_photo(
+        &mut self,
+        prefs: &MaterialPrefs,
+        ivory: bool,
+        source_key: &str,
+        photo: &image::RgbaImage,
+    ) -> Option<Arc<RenderImage>> {
+        self.material_image_over(prefs, ivory, Some((source_key, photo)))
+    }
+
+    fn material_image_over(
+        &mut self,
+        prefs: &MaterialPrefs,
+        ivory: bool,
+        photo: Option<(&str, &image::RgbaImage)>,
+    ) -> Option<Arc<RenderImage>> {
         let field = self.field.as_ref()?;
-        let key = format!(
-            "{}|{:?}|{ivory}",
-            self.key.as_deref().unwrap_or_default(),
-            prefs
-        );
+        let key = match photo {
+            Some((source, _)) => format!(
+                "{}|{:?}|{ivory}|photo:{source}",
+                self.key.as_deref().unwrap_or_default(),
+                prefs
+            ),
+            None => format!(
+                "{}|{:?}|{ivory}",
+                self.key.as_deref().unwrap_or_default(),
+                prefs
+            ),
+        };
         if let Some((cached, image)) = &self.material
             && cached == &key
         {
             return Some(image.clone());
         }
         let image = Arc::new(RenderImage::new(vec![image::Frame::new(
-            render_material_rgba(field, prefs, ivory),
+            render_material_rgba(field, prefs, ivory, photo.map(|(_, p)| p)),
         )]));
         self.material = Some((key, image.clone()));
         Some(image)
@@ -505,7 +536,13 @@ fn wallpaper_at(q: (f32, f32), w: f32, h: f32, look: &MaterialLook) -> [f32; 3] 
 
 /// One pixel of the matter, premultiplied RGBA, exactly as the shader writes
 /// it (before conversion to BGRA bytes).
-fn material_pixel(field: &ShellField, look: &MaterialLook, qx: f32, qy: f32) -> [f32; 4] {
+fn material_pixel(
+    field: &ShellField,
+    look: &MaterialLook,
+    qx: f32,
+    qy: f32,
+    photo: Option<&image::RgbaImage>,
+) -> [f32; 4] {
     let w = 1.0_f32;
     let f = -field.distance(qx, qy);
     let cover = clamp01(0.5 + f / w);
@@ -527,7 +564,21 @@ fn material_pixel(field: &ShellField, look: &MaterialLook, qx: f32, qy: f32) -> 
         let gr = rim * rim * look.glass;
         let q = (qx + n.0 * gr, qy + n.1 * gr);
         let (ow, oh) = field.output;
-        let mut rgb = saturate3(wallpaper_at(q, ow, oh, look));
+        let ground = match photo {
+            Some(picture) => {
+                let (pw, ph) = picture.dimensions();
+                let sx = (q.0.floor() as i64).clamp(0, i64::from(pw.max(1)) - 1) as u32;
+                let sy = (q.1.floor() as i64).clamp(0, i64::from(ph.max(1)) - 1) as u32;
+                let p = picture.get_pixel(sx, sy);
+                [
+                    f32::from(p[0]) / 255.0,
+                    f32::from(p[1]) / 255.0,
+                    f32::from(p[2]) / 255.0,
+                ]
+            }
+            None => wallpaper_at(q, ow, oh, look),
+        };
+        let mut rgb = saturate3(ground);
         rgb = [
             look.tint[0] * look.opacity + rgb[0] * (1.0 - look.opacity),
             look.tint[1] * look.opacity + rgb[1] * (1.0 - look.opacity),
@@ -558,20 +609,111 @@ fn material_pixel(field: &ShellField, look: &MaterialLook, qx: f32, qy: f32) -> 
     out
 }
 
+/// A separable box blur of a picture, radius in pixels (clamped to 48, as
+/// the material's own blur preference): what the matter shows of a photo
+/// wallpaper (`matBlur`, CSS `.matter .wp { filter: blur(...) }`).
+fn blurred_photo(photo: &image::RgbaImage, radius: f32) -> image::RgbaImage {
+    let r = radius.clamp(0.0, 48.0).round() as usize;
+    if r == 0 {
+        return photo.clone();
+    }
+    let (w, h) = photo.dimensions();
+    if w == 0 || h == 0 {
+        return photo.clone();
+    }
+    let (w, h) = (w as usize, h as usize);
+    let mut scratch = vec![0.0_f32; w * h * 3];
+    let mut current = vec![0.0_f32; w * h * 3];
+    for y in 0..h {
+        for x in 0..w {
+            let p = photo.get_pixel(x as u32, y as u32);
+            let i = (y * w + x) * 3;
+            current[i] = f32::from(p[0]) / 255.0;
+            current[i + 1] = f32::from(p[1]) / 255.0;
+            current[i + 2] = f32::from(p[2]) / 255.0;
+        }
+    }
+    let pass = |src: &[f32], dst: &mut [f32], horizontal: bool| {
+        let line = if horizontal { h } else { w };
+        let len = if horizontal { w } else { h };
+        for l in 0..line {
+            let mut sums = [0.0_f64; 3];
+            let at = |k: usize, sums: &mut [f64; 3], add: bool| {
+                let (x, y) = if horizontal { (k, l) } else { (l, k) };
+                let i = (y * w + x) * 3;
+                for c in 0..3 {
+                    if add {
+                        sums[c] += f64::from(src[i + c]);
+                    } else {
+                        sums[c] -= f64::from(src[i + c]);
+                    }
+                }
+            };
+            for k in 0..=r.min(len - 1) {
+                at(k, &mut sums, true);
+            }
+            for k in 0..len {
+                let (x, y) = if horizontal { (k, l) } else { (l, k) };
+                let i = (y * w + x) * 3;
+                let span = (r.min(k) + r.min(len - 1 - k) + 1) as f64;
+                for c in 0..3 {
+                    dst[i + c] = (sums[c] / span) as f32;
+                }
+                // Sliding window: remove the element that left, add the one
+                // that entered (clamping keeps edge pixels solid).
+                let old_left = k.saturating_sub(r);
+                let new_left = (k + 1).saturating_sub(r);
+                if new_left > old_left {
+                    at(old_left, &mut sums, false);
+                }
+                let old_right = (k + r).min(len - 1);
+                let new_right = (k + 1 + r).min(len - 1);
+                if new_right > old_right {
+                    at(new_right, &mut sums, true);
+                }
+            }
+        }
+    };
+    pass(&current, &mut scratch, true);
+    pass(&scratch, &mut current, false);
+    let mut out = image::RgbaImage::new(w as u32, h as u32);
+    for y in 0..h {
+        for x in 0..w {
+            let i = (y * w + x) * 3;
+            let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+            out.put_pixel(
+                x as u32,
+                y as u32,
+                image::Rgba([q(current[i]), q(current[i + 1]), q(current[i + 2]), 255]),
+            );
+        }
+    }
+    out
+}
+
 fn render_material_rgba(
     field: &ShellField,
     prefs: &MaterialPrefs,
     ivory: bool,
+    photo: Option<&image::RgbaImage>,
 ) -> image::RgbaImage {
     let (w, h) = (field.output.0.max(1.0), field.output.1.max(1.0));
     let (iw, ih) = (w.round() as u32, h.round() as u32);
     let look = MaterialLook::derive(prefs, ivory);
+    let blurred;
+    let photo = match photo {
+        Some(picture) => {
+            blurred = blurred_photo(picture, look.blur);
+            Some(&blurred)
+        }
+        None => None,
+    };
     let mut bytes = Vec::with_capacity(iw as usize * ih as usize * 4);
     for iy in 0..ih {
         for ix in 0..iw {
             let qx = ix as f32 + 0.5;
             let qy = iy as f32 + 0.5;
-            let p = material_pixel(field, &look, qx, qy);
+            let p = material_pixel(field, &look, qx, qy, photo);
             let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
             // GPUI's image atlas wants straight BGRA: undo the shader's
             // premultiplication before storing.
@@ -952,9 +1094,9 @@ mod tests {
     fn the_material_is_transparent_in_the_hole_and_opaque_on_the_shell() {
         let field = field();
         let look = MaterialLook::derive(&MaterialPrefs::DEFAULT, false);
-        let hole = material_pixel(&field, &look, 60.5, 40.5);
+        let hole = material_pixel(&field, &look, 60.5, 40.5, None);
         assert_eq!(hole, [0.0, 0.0, 0.0, 0.0]);
-        let shell = material_pixel(&field, &look, 8.5, 40.5);
+        let shell = material_pixel(&field, &look, 8.5, 40.5, None);
         assert!((shell[3] - 1.0).abs() < 1e-4);
         assert!(shell[0] > 0.0 && shell[0] < 0.5);
     }
@@ -980,8 +1122,14 @@ mod tests {
         // At the boundary the edge line carries the ink alpha; higher edge
         // light gives a stronger line, and Ivory uses dark ink.
         let field = field();
-        let a0 = material_pixel(&field, &MaterialLook::derive(&default, false), 20.5, 40.5);
-        let a1 = material_pixel(&field, &look, 20.5, 40.5);
+        let a0 = material_pixel(
+            &field,
+            &MaterialLook::derive(&default, false),
+            20.5,
+            40.5,
+            None,
+        );
+        let a1 = material_pixel(&field, &look, 20.5, 40.5, None);
         assert!(a1[3] > a0[3], "edge light raised alpha");
         assert!(a1[0] < a0[0], "Ivory ink is darker than the dark theme's");
     }
@@ -1010,8 +1158,8 @@ mod tests {
             },
             false,
         );
-        let lit = material_pixel(&field, &from_left, 140.5, 50.5);
-        let unlit = material_pixel(&field, &from_right, 140.5, 50.5);
+        let lit = material_pixel(&field, &from_left, 140.5, 50.5, None);
+        let unlit = material_pixel(&field, &from_right, 140.5, 50.5, None);
         assert!(lit[0] > unlit[0] + 0.02, "{lit:?} vs {unlit:?}");
         // Glass shifts what the rim shows, but leaves the deep matter alone.
         // Keep the default translucency so the wallpaper shows through the
@@ -1026,14 +1174,14 @@ mod tests {
             false,
         );
         let flat = MaterialLook::derive(&translucent, false);
-        let rim_glass = material_pixel(&field, &glass, 140.5, 50.5);
-        let rim_flat = material_pixel(&field, &flat, 140.5, 50.5);
+        let rim_glass = material_pixel(&field, &glass, 140.5, 50.5, None);
+        let rim_flat = material_pixel(&field, &flat, 140.5, 50.5, None);
         assert!(
             (rim_glass[0] - rim_flat[0]).abs() > 1e-4,
             "glass bends the rim"
         );
-        let deep_glass = material_pixel(&field, &glass, 30.5, 50.5);
-        let deep_flat = material_pixel(&field, &flat, 30.5, 50.5);
+        let deep_glass = material_pixel(&field, &glass, 30.5, 50.5, None);
+        let deep_flat = material_pixel(&field, &flat, 30.5, 50.5, None);
         assert_eq!(deep_glass, deep_flat);
     }
 
@@ -1048,10 +1196,10 @@ mod tests {
         grainy.grain_bp = 6;
         let flat = MaterialLook::derive(&prefs, false);
         let loud = MaterialLook::derive(&grainy, false);
-        let base = material_pixel(&field, &flat, 30.5, 50.5);
+        let base = material_pixel(&field, &flat, 30.5, 50.5, None);
         let mut changed = false;
         for x in 25..40 {
-            let p = material_pixel(&field, &loud, x as f32 + 0.5, 50.5);
+            let p = material_pixel(&field, &loud, x as f32 + 0.5, 50.5, None);
             assert!((p[0] - base[0]).abs() <= 0.06 + 1e-3);
             if (p[0] - base[0]).abs() > 1e-4 {
                 changed = true;
@@ -1074,11 +1222,68 @@ mod tests {
                 0xe6 as f32 / 255.0
             ]
         );
-        let dark_px = material_pixel(&field, &dark, 30.5, 50.5);
-        let light_px = material_pixel(&field, &light, 30.5, 50.5);
+        let dark_px = material_pixel(&field, &dark, 30.5, 50.5, None);
+        let light_px = material_pixel(&field, &light, 30.5, 50.5, None);
         assert!(
             light_px[0] > dark_px[0] + 0.3,
             "Ivory matter is light: {light_px:?} vs {dark_px:?}"
         );
+    }
+
+    #[test]
+    fn a_photo_wallpaper_takes_the_same_material_law() {
+        let field = wide_field();
+        let photo = image::RgbaImage::from_fn(200, 100, |x, y| {
+            image::Rgba([(x * 2) as u8, (y * 2) as u8, 180, 255])
+        });
+        let mut prefs = MaterialPrefs::DEFAULT;
+        prefs.edge_light_bp = 0;
+        prefs.shell_opacity_pct = 84;
+        let look = MaterialLook::derive(&prefs, false);
+        let shell = material_pixel(&field, &look, 30.5, 50.5, Some(&photo));
+        let procedural = material_pixel(&field, &look, 30.5, 50.5, None);
+        assert_ne!(
+            shell, procedural,
+            "the picture replaces the procedural ground"
+        );
+        assert!((shell[3] - 1.0).abs() < 1e-4);
+        // The hollow stays transparent even over a picture.
+        assert_eq!(
+            material_pixel(&field, &look, 60.5, 40.5, Some(&photo)),
+            [0.0, 0.0, 0.0, 0.0]
+        );
+        // Fully opaque matter hides the picture under its tint.
+        let opaque = MaterialPrefs {
+            shell_opacity_pct: 100,
+            light_pct: 0,
+            glass_px: 0,
+            grain_bp: 0,
+            edge_light_bp: 0,
+            blur_radius_px: 0,
+            ..prefs.clone()
+        };
+        let opaque_look = MaterialLook::derive(&opaque, false);
+        let hidden = material_pixel(&field, &opaque_look, 30.5, 50.5, Some(&photo));
+        for c in 0..3 {
+            assert!((hidden[c] - opaque_look.tint[c]).abs() < 1e-4);
+        }
+        // Light, glass and grain still act on the picture.
+        let mut lit = opaque.clone();
+        lit.shell_opacity_pct = 50;
+        lit.light_pct = 100;
+        lit.glass_px = 12;
+        lit.grain_bp = 6;
+        let lit_look = MaterialLook::derive(&lit, false);
+        let rim = material_pixel(&field, &lit_look, 140.5, 50.5, Some(&photo));
+        let mut flat = lit.clone();
+        flat.light_pct = 0;
+        flat.glass_px = 0;
+        let flat_look = MaterialLook::derive(&flat, false);
+        let flat_rim = material_pixel(&field, &flat_look, 140.5, 50.5, Some(&photo));
+        assert_ne!(rim, flat_rim);
+        let blurred = blurred_photo(&photo, 8.0);
+        assert_eq!(blurred.dimensions(), (200, 100));
+        // Blurred edges soften the first pixels toward their neighbours.
+        assert!(blurred.get_pixel(0, 0)[1] > photo.get_pixel(0, 0)[1]);
     }
 }

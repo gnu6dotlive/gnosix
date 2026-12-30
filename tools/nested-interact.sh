@@ -159,6 +159,13 @@ PY
 fi
 # Q9 applications: keep the reference fixture's 12 apps (two rows) by hiding
 # the others in the isolated test config; hidden_apps is a native preference.
+if [ -n "${GNOS_INTERACT_WALLPAPER:-}" ]; then
+  mkdir -p "$XDG_CONFIG_HOME/gnosix"
+  python3 - "$XDG_CONFIG_HOME/gnosix/wallpaper.json" "$GNOS_INTERACT_WALLPAPER" <<'PY'
+import json, sys
+open(sys.argv[1], 'w').write(json.dumps({"enabled": True, "picture": sys.argv[2], "fit": "cover"}) + "\n")
+PY
+fi
 if [ -n "${GNOS_INTERACT_KEEP_APPS:-}" ]; then
   mkdir -p "$XDG_CONFIG_HOME/gnosix"
   python3 - "$XDG_CONFIG_HOME/gnosix/surfaces.json" "$GNOS_INTERACT_KEEP_APPS" <<'PY'
@@ -349,6 +356,19 @@ for name,x,y,w,h in mods:
     print(f'{name} {float(x):.1f} {float(y):.1f} {float(w):.1f} {float(h):.1f}')
 PY
 cat "$RUN/logs/layout.txt"
+# 0x) V-009: the material law over a picture wallpaper.
+if [ "${GNOS_INTERACT_STOP:-}" = "matiere-photo" ]; then
+  if ! wait_log 'GNOS_UX_WALLPAPER .*outcome=ready' 15; then
+    echo MATIERE_PHOTO_WALLPAPER_FAILED >&2
+    grep 'GNOS_UX_WALLPAPER' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  sleep 1.4
+  screenshot 01f-matiere-photo.png
+  echo MATIERE_PHOTO_OK
+  exit 0
+fi
 # 0y) V-008: a Joker card of the default hand plays its macro (run with an
 # empty application catalog so no launch step starts an external app).
 if [ "${GNOS_INTERACT_STOP:-}" = "joker-run" ]; then
