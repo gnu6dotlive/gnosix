@@ -56,3 +56,11 @@ limite documentée. Aucune ligne n’est réputée portée sans preuve nommée.
    `reglages-controles`, `applications`, `matiere`, `ivoire`) ; `bureau-nu`
    est archivé dans `docs/evidence/q9-v2/q9-pass/`. Les états `deck-*` ont
    leurs preuves sous `docs/evidence/q9-v2/deck-*`.
+
+## Décision 2026-12-30 — geste fenêtre → carte (ADR-027)
+
+L’opérateur tranche : bind souris Hyprland `SUPER+CTRL` + helper pour armer
+le holdclick sur une fenêtre ouverte ; une fois la carte prise (anneau
+complet, `desktop.window -> held.card`), SUPER et CTRL peuvent être relâchés
+tant que le clic reste enfoncé — la carte reste grabée par le curseur.
+Implémentation à venir (bind + helper + machine d’état + tests imbriqués).
