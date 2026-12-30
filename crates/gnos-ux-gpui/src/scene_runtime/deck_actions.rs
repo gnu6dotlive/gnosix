@@ -159,13 +159,66 @@ impl SceneHost {
     }
 
     pub(super) fn close_deck_sheet(&mut self, reason: &str, cx: &mut Context<Self>) -> bool {
+        let was_menu = self.deck_sheet.card() == Some("modmenu");
         if !self.deck_sheet.close() {
             return false;
         }
         self.deck_wave.set_sheet(None);
+        if was_menu {
+            self.deck_wave.hover(None);
+        }
         self.report_deck_sheet_closed(reason);
         self.deck_sheet_moved(cx);
         true
+    }
+
+    /// ADR-018: whether the modules' menu sheet is open.
+    pub(super) fn deck_menu_sheet_open(&self) -> bool {
+        self.deck_sheet.is_open() && self.deck_sheet.card() == Some("modmenu")
+    }
+
+    /// ADR-018: open the modules' menu sheet (one row per pinned module).
+    fn open_deck_menu_sheet(&mut self, trigger: &str, cx: &mut Context<Self>) {
+        let items: Vec<SheetItem> = self
+            .deck_pins
+            .modules
+            .order()
+            .iter()
+            .copied()
+            .map(SheetItem::Module)
+            .collect();
+        if items.is_empty() {
+            return;
+        }
+        if !self.deck_sheet.toggle("modmenu") {
+            return;
+        }
+        let label = gnos_i18n::t("Modules").to_owned();
+        self.deck_wave.hover(Some((usize::MAX, label)));
+        self.deck_wave
+            .set_sheet(Some(crate::deck::sheet::sheet_height(&items)));
+        println!(
+            "GNOS_UX_DECK_SHEET state=open trigger={trigger} key=modmenu items=[{}]",
+            items
+                .iter()
+                .map(SheetItem::receipt)
+                .collect::<Vec<_>>()
+                .join(";")
+        );
+        self.deck_sheet_items = items;
+        self.deck_sheet_reported = None;
+        self.deck_sheet_moved(cx);
+    }
+
+    /// ADR-018: a press on the « Modules » token opens or closes its sheet.
+    fn toggle_deck_menu_sheet(&mut self, cx: &mut Context<Self>) {
+        if self.deck_menu_sheet_open() {
+            self.close_deck_sheet("press", cx);
+        } else {
+            self.close_deck_sheet("press", cx);
+            self.open_deck_menu_sheet("press", cx);
+        }
+        cx.notify();
     }
 
     /// The sheet's target changed: the wave retracts or extrudes it.
@@ -762,6 +815,14 @@ impl SceneHost {
             }
             return false;
         }
+        if self
+            .deck_shape
+            .as_ref()
+            .is_some_and(|shape| shape.menu_at(x, y))
+        {
+            self.toggle_deck_menu_sheet(cx);
+            return true;
+        }
         if self.deck_sheet.is_open() {
             let in_sheet = self
                 .deck_shape
@@ -773,6 +834,10 @@ impl SceneHost {
                     .deck_sheet_rows()
                     .and_then(|(rows, _, clip)| row_at(&rows, clip, x, y));
                 self.deck_sheet.press(row);
+                return true;
+            }
+            if self.deck_menu_sheet_open() {
+                self.close_deck_sheet("press", cx);
                 return true;
             }
         }
@@ -965,6 +1030,15 @@ impl SceneHost {
         };
         self.close_deck_sheet("item", cx);
         self.refresh_product_runtime();
+        if let SheetItem::Module(module) = &item {
+            println!(
+                "GNOS_UX_DECK_SHEET_ACTION key={key} item={} action=module outcome=Ok",
+                item.receipt()
+            );
+            self.deck_module_activate(*module, window, cx);
+            cx.notify();
+            return;
+        }
         let Some(card) = self.deck_cards.iter().find(|c| c.key == key).cloned() else {
             return;
         };
@@ -1052,6 +1126,7 @@ impl SceneHost {
                 self.drop_on_pins(&key, DropTarget::Insert(shown), "pin", cx);
             }
             SheetItem::Unpin => self.drop_on_pins(&key, DropTarget::Remove, "unpin", cx),
+            SheetItem::Module(_) => {}
         }
         cx.notify();
     }

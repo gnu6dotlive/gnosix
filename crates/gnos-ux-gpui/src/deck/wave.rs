@@ -207,6 +207,8 @@ pub struct DeckShape {
     pub separators: Vec<Rect>,
     /// DECK-MOD-01: the modules' cards as the wave sizes them, in row order.
     pub modules: Vec<(super::modules::DeckModuleId, Rect)>,
+    /// ADR-018: the single « Modules » token when the modules are a menu.
+    pub menu: Option<Rect>,
     /// The AppStack module's card (the stretched search field while the
     /// AppStack is out).
     pub control: Rect,
@@ -292,10 +294,31 @@ impl DeckShape {
         if !self.bounds.contains(x, y) {
             return None;
         }
+        // Last drawn first: overlapped tokens (ADR-018 `tok_stack`) answer
+        // with the one on top.
         self.modules
             .iter()
+            .rev()
             .find(|(_, r)| x >= r.x - super::gap() / 2.0 && x < r.x + r.width + super::gap() / 2.0)
             .map(|(module, _)| *module)
+    }
+
+    /// ADR-018: whether the single « Modules » token holds the point.
+    pub fn menu_at(&self, x: f32, y: f32) -> bool {
+        if let (Some(turn), Some(local)) = (self.turn, &self.local) {
+            let (x, y) = turn.unmap(x, y);
+            return local.menu_at(x, y);
+        }
+        self.menu.is_some_and(|r| {
+            self.bounds.contains(x, y)
+                && x >= r.x - super::gap() / 2.0
+                && x < r.x + r.width + super::gap() / 2.0
+        })
+    }
+
+    /// ADR-018: the centre the menu sheet's tab aims for.
+    pub fn menu_tab_target(&self) -> Option<f32> {
+        self.menu.map(|r| r.x + r.width / 2.0)
     }
 
     /// A module's card this frame, when it is pinned.
@@ -330,6 +353,9 @@ impl DeckShape {
         r(&mut out.control);
         r(&mut out.bounds);
         out.modules.iter_mut().for_each(|(_, rect)| r(rect));
+        if let Some(rect) = &mut out.menu {
+            r(rect);
+        }
         out.cards.iter_mut().for_each(r);
         out.separators.iter_mut().for_each(r);
         out.gaps.iter_mut().for_each(r);
@@ -375,6 +401,9 @@ impl DeckShape {
         mv(&mut self.control);
         mv(&mut self.bounds);
         self.modules.iter_mut().for_each(|(_, rect)| mv(rect));
+        if let Some(rect) = &mut self.menu {
+            mv(rect);
+        }
         self.cards.iter_mut().for_each(mv);
         self.separators.iter_mut().for_each(mv);
         self.gaps.iter_mut().for_each(mv);
@@ -468,31 +497,37 @@ pub fn deck_shape_spaced_with_look(
     look: &DeckLook,
 ) -> DeckShape {
     let pad = super::pad();
-    let gap = super::gap();
     let height = look.card_h + 2.0 * pad;
     let tab_h = look.tab_h;
     let amount = wave.amount.clamp(0.0, 1.0);
     let tuning = wave.tuning;
-    let slots = slots(cards, spacing);
-    let presence: Vec<f32> = slots.iter().map(|(_, p)| *p).collect();
-    let slots: Vec<Slot> = slots.into_iter().map(|(s, _)| s).collect();
+    let entries = slots(cards, spacing, look);
+    let presence: Vec<f32> = entries.iter().map(|(_, p)| *p).collect();
+    let slots: Vec<Slot> = entries.into_iter().map(|(s, _)| s).collect();
+    let gap_after: Vec<f32> = (0..slots.len())
+        .map(|i| {
+            slots
+                .get(i + 1)
+                .map_or(0.0, |next| super::gap_between(slots[i], *next, look))
+        })
+        .collect();
     // Rest starts and the widths that stand, then the grown widths and
     // starts.
     let mut rest = Vec::with_capacity(slots.len());
     let mut at = super::pad();
-    for (slot, p) in slots.iter().zip(&presence) {
+    for (i, (slot, p)) in slots.iter().zip(&presence).enumerate() {
         let w = slot_width_for(*slot, look) * p;
         rest.push((at, w));
-        at += w + gap * p;
+        at += w + gap_after[i] * p;
     }
-    let rest_width = at - gap + pad;
+    let rest_width = at + pad;
     let scales_at = |amount: f32| -> Vec<f32> {
         slots
             .iter()
             .zip(&rest)
             .map(|(slot, (x, w))| match slot {
                 // DECK-MOD-01: a module's card rides the wave like an appcard.
-                Slot::Card(_) | Slot::Gap | Slot::Module(_) => {
+                Slot::Card(_) | Slot::Gap | Slot::Module(_) | Slot::ModuleMenu => {
                     let reach = tuning.reach_for(look);
                     1.0 + (tuning.magnify - 1.0)
                         * amount
@@ -522,11 +557,11 @@ pub fn deck_shape_spaced_with_look(
     };
     let mut grown = Vec::with_capacity(slots.len());
     let mut at = super::pad();
-    for (((_, w), s), p) in rest.iter().zip(&scales).zip(&presence) {
+    for (i, (((_, w), s), p)) in rest.iter().zip(&scales).zip(&presence).enumerate() {
         grown.push(at);
-        at += w * s + gap * p;
+        at += w * s + gap_after[i] * p;
     }
-    let width = at - gap + pad;
+    let width = at + pad;
     // Rest x to unshifted grown x, piecewise linear.
     let forward = |x: f32| -> f32 {
         let mut previous_end = (pad, pad);
@@ -572,6 +607,7 @@ pub fn deck_shape_spaced_with_look(
     let mut gaps = Vec::new();
     let mut separators = Vec::new();
     let mut control = Rect::new(0.0, 0.0, 0.0, 0.0);
+    let mut menu = None;
     let mut modules = Vec::new();
     let hand_total = slots
         .iter()
@@ -639,6 +675,16 @@ pub fn deck_shape_spaced_with_look(
                     control = card;
                 }
                 modules.push((*module, card));
+            }
+            Slot::ModuleMenu => {
+                let width = look.module_w * scales[i] * presence[i];
+                let module_height = look.module_h * scales[i] * presence[i];
+                menu = Some(flip_rect(Rect::new(
+                    x,
+                    bottom - pad - module_height,
+                    width,
+                    module_height,
+                )));
             }
         }
     }
@@ -782,6 +828,7 @@ pub fn deck_shape_spaced_with_look(
         rotations,
         separators,
         modules,
+        menu,
         control,
         outline,
         bounds,
@@ -832,7 +879,10 @@ impl DeckWave {
         self.pointer = rest_x;
         match rest_x {
             Some(x) => self.anchor = x,
-            None => self.sheet = None,
+            // ADR-018: the modules' menu sheet is opened by a press and
+            // stays while the pointer is away.
+            None if self.hovered != Some(usize::MAX) => self.sheet = None,
+            None => {}
         }
         changed
     }
@@ -945,7 +995,7 @@ impl DeckWave {
     }
 
     fn tab_extrusion_target(&self) -> f32 {
-        if self.pointer.is_some() && self.hovered.is_some() {
+        if (self.pointer.is_some() || self.hovered == Some(usize::MAX)) && self.hovered.is_some() {
             self.sheet.or(self.across).unwrap_or(Self::tab_h())
         } else {
             0.0

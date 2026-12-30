@@ -1069,20 +1069,54 @@ pub enum ModuleForm {
     #[default]
     Tokens,
     Cards,
+    /// One « Modules » token that lists the modules in its sheet.
+    Menu,
+    /// Tokens while the hand leaves room, the menu once the hand and the
+    /// cache take more than `DeckLookPrefs::ctx_share_bp` of the Deck band.
+    Context,
 }
 
 impl ModuleForm {
-    pub const ALL: [Self; 2] = [Self::Tokens, Self::Cards];
+    pub const ALL: [Self; 4] = [Self::Tokens, Self::Cards, Self::Menu, Self::Context];
 
     pub fn slug(self) -> &'static str {
         match self {
             Self::Tokens => "tokens",
             Self::Cards => "cards",
+            Self::Menu => "menu",
+            Self::Context => "context",
         }
     }
 
     pub fn step(self, dir: i8) -> Self {
         let at = Self::ALL.iter().position(|f| *f == self).unwrap_or(0) as isize;
+        let n = Self::ALL.len() as isize;
+        Self::ALL[(at + isize::from(dir.signum())).rem_euclid(n) as usize]
+    }
+}
+
+/// Agnosix M6 (Deck › Groupes): what separates the hand, the modules and the
+/// cache: a wider space, or a groove in the matter.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeckGroups {
+    #[default]
+    Space,
+    Groove,
+}
+
+impl DeckGroups {
+    pub const ALL: [Self; 2] = [Self::Space, Self::Groove];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Space => "space",
+            Self::Groove => "groove",
+        }
+    }
+
+    pub fn step(self, dir: i8) -> Self {
+        let at = Self::ALL.iter().position(|g| *g == self).unwrap_or(0) as isize;
         let n = Self::ALL.len() as isize;
         Self::ALL[(at + isize::from(dir.signum())).rem_euclid(n) as usize]
     }
@@ -1114,6 +1148,13 @@ pub struct DeckLookPrefs {
     pub tab_height_px: u32,
     /// ADR-017: windows leave the Deck its band along its edge.
     pub reserve_deck: bool,
+    /// Tokens lie overlapped at rest until the pointer approaches them.
+    pub tok_stack: bool,
+    /// `ModuleForm::Context`: the share of the Deck band, in hundredths,
+    /// the hand and the cache may take before the modules become the menu.
+    pub ctx_share_bp: u32,
+    /// What separates the Deck's groups.
+    pub deck_groups: DeckGroups,
 }
 
 impl Default for DeckLookPrefs {
@@ -1136,6 +1177,9 @@ impl DeckLookPrefs {
         card_tab: true,
         tab_height_px: 26,
         reserve_deck: false,
+        tok_stack: true,
+        ctx_share_bp: 55,
+        deck_groups: DeckGroups::Space,
     };
 
     pub fn is_valid(&self) -> bool {
@@ -1145,6 +1189,7 @@ impl DeckLookPrefs {
             && self.fan_lift_px <= 30
             && (40..=100).contains(&self.module_scale_bp)
             && (18..=40).contains(&self.tab_height_px)
+            && (30..=90).contains(&self.ctx_share_bp)
     }
 
     pub fn is_default(&self) -> bool {
@@ -1555,12 +1600,16 @@ mod tests {
         assert_eq!(d.module_form, ModuleForm::Tokens);
         assert_eq!(d.module_scale_bp, 66);
         assert!(d.card_tab && d.tab_height_px == 26);
+        assert!(d.tok_stack && d.ctx_share_bp == 55 && d.deck_groups == DeckGroups::Space);
         assert!(d.is_valid() && d.is_default());
         let mut bad = d.clone();
         bad.card_size_px = 35;
         assert!(!bad.is_valid());
         let mut bad = d.clone();
         bad.tab_height_px = 41;
+        assert!(!bad.is_valid());
+        let mut bad = d.clone();
+        bad.ctx_share_bp = 29;
         assert!(!bad.is_valid());
         let good = DeckLookPrefs {
             card_form: CardForm::Tarot,
@@ -1575,10 +1624,13 @@ mod tests {
             card_tab: false,
             tab_height_px: 32,
             reserve_deck: true,
+            tok_stack: false,
+            ctx_share_bp: 70,
+            deck_groups: DeckGroups::Groove,
         };
         assert!(good.is_valid());
         let parsed: SurfacePrefs = serde_json::from_str(
-            r#"{"deck_look":{"card_form":"tarot","card_face":"dark","card_size_px":60,"composition":"fan","fan_arc_bp":80,"fan_rotation_deg":14,"fan_lift_px":20,"module_form":"cards","module_scale_bp":80,"card_tab":false,"tab_height_px":32,"reserve_deck":true}}"#,
+            r#"{"deck_look":{"card_form":"tarot","card_face":"dark","card_size_px":60,"composition":"fan","fan_arc_bp":80,"fan_rotation_deg":14,"fan_lift_px":20,"module_form":"cards","module_scale_bp":80,"card_tab":false,"tab_height_px":32,"reserve_deck":true,"tok_stack":false,"ctx_share_bp":70,"deck_groups":"groove"}}"#,
         )
         .unwrap();
         assert_eq!(parsed.deck_look, good);

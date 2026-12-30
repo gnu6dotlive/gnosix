@@ -122,16 +122,21 @@ fn the_layout_separates_pins_from_running_and_ends_with_the_modules() {
     assert_eq!(layout.cards[0].x, 100.0 + PAD);
     assert!(layout.separators[0].x > layout.cards[0].x + CARD);
     assert!(layout.cards[1].x > layout.separators[0].x);
-    // DECK-MOD-01: the default row of modules follows the appcards, each a
-    // card of the appcards' own size, one gap apart.
+    // DECK-MOD-01 / ADR-018: the default row of modules follows the
+    // appcards, each a token of the appcards' size, overlapped by 42 % at
+    // rest (`tok_stack`).
     let order: Vec<_> = layout.modules.iter().map(|(m, _)| *m).collect();
     assert_eq!(order, vec![Dictation, Settings, AppStack]);
-    let mut previous_end = layout.separators[1].x + SEPARATOR;
+    let overlap = -TOKEN * 0.42;
+    let mut previous_end = layout.separators[1].x + SEPARATOR + GAP;
     let module_y = layout.cards[0].y + CARD_HEIGHT - TOKEN;
-    for (_, card) in &layout.modules {
+    for (index, (_, card)) in layout.modules.iter().enumerate() {
         assert_eq!((card.width, card.height), (TOKEN, TOKEN));
         assert_eq!(card.y, module_y, "tokens sit at the row's bottom");
-        assert_eq!(card.x, previous_end + GAP);
+        if index > 0 {
+            previous_end += overlap;
+        }
+        assert!((card.x - previous_end).abs() < 1e-3);
         previous_end = card.x + TOKEN;
     }
     assert_eq!(layout.module(AppStack), Some(layout.control));
@@ -144,7 +149,7 @@ fn the_layout_separates_pins_from_running_and_ends_with_the_modules() {
     // No cards: the modules alone, no separator.
     let alone = deck_layout(&[], 0.0, 0.0);
     assert!(alone.separators.is_empty());
-    assert_eq!(alone.deck.width, 2.0 * PAD + 3.0 * TOKEN + 2.0 * GAP);
+    assert_eq!(alone.deck.width, 2.0 * PAD + 3.0 * TOKEN + 2.0 * overlap);
 }
 
 #[test]
@@ -160,7 +165,7 @@ fn the_row_follows_the_pinned_modules_and_their_order() {
     assert_eq!(order, vec![AppStack, Settings]);
     assert_eq!(layout.module(Dictation), None);
     assert_eq!(layout.control.x, PAD, "the AppStack's card comes first");
-    assert_eq!(layout.deck.width, 2.0 * PAD + 2.0 * TOKEN + GAP);
+    assert_eq!(layout.deck.width, 2.0 * PAD + 2.0 * TOKEN - TOKEN * 0.42);
 }
 
 #[test]
@@ -431,4 +436,90 @@ fn suits_follow_the_four_mockup_categories() {
     assert_eq!(cat("Development"), "♠");
     assert_eq!(cat("AudioVideo"), "♥");
     assert_eq!(cat("Office"), "♣");
+}
+
+#[test]
+fn module_forms_menu_and_context_choose_the_token_row() {
+    use crate::surface_prefs::{DeckGroups, ModuleForm, SurfacePrefs};
+    let mut prefs = SurfacePrefs::default();
+    let look = look_for(&prefs);
+    assert!(!look.module_menu && !look.module_cards);
+    assert!(look.tok_stack);
+    assert_eq!(look.deck_groups, DeckGroups::Space);
+
+    prefs.deck_look.module_form = ModuleForm::Menu;
+    let look = look_for(&prefs);
+    assert!(look.module_menu && !look.module_cards);
+    assert_eq!((look.module_w, look.module_h), (32.0, 32.0));
+    let spacing = DeckSpacing {
+        modules: Some(vec![
+            modules::DeckModuleId::Dictation,
+            modules::DeckModuleId::Settings,
+            modules::DeckModuleId::AppStack,
+        ]),
+        ..DeckSpacing::default()
+    };
+    let layout = deck_layout_spaced_with_look(&[], &spacing, 0.0, 0.0, &look);
+    assert!(layout.modules.is_empty());
+    let menu = layout.menu.expect("one Modules token");
+    assert_eq!((menu.width, menu.height), (32.0, 32.0));
+    assert_eq!(menu.x, PAD);
+    assert_eq!(layout.deck.width, 2.0 * PAD + 32.0);
+
+    prefs.deck_look.module_form = ModuleForm::Context;
+    prefs.deck_look.ctx_share_bp = 55;
+    let menu = look_for_context(&prefs, 5, 300.0);
+    assert!(menu.module_menu, "the hand takes 290 px of the 300 px band");
+    let tokens = look_for_context(&prefs, 2, 300.0);
+    assert!(!tokens.module_menu && !tokens.module_cards);
+    prefs.deck_look.ctx_share_bp = 30;
+    let tokens = look_for_context(&prefs, 1, 300.0);
+    assert!(!tokens.module_menu, "1 card is under 30 % of the band");
+}
+
+#[test]
+fn token_stacking_and_group_gaps_follow_the_look() {
+    use crate::surface_prefs::{DeckGroups, ModuleForm, SurfacePrefs};
+    let mut prefs = SurfacePrefs::default();
+    let cards = vec![DeckCard {
+        key: "a.desktop".to_owned(),
+        entry: None,
+        name: "A".to_owned(),
+        icon: None,
+        pinned: true,
+        windows: Vec::new(),
+        focused: false,
+        suit: "♣",
+    }];
+    let spacing = DeckSpacing {
+        modules: Some(vec![
+            modules::DeckModuleId::Settings,
+            modules::DeckModuleId::AppStack,
+        ]),
+        ..DeckSpacing::default()
+    };
+    let spaced = look_for(&SurfacePrefs::default());
+    let layout = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 0.0, &spaced);
+    assert_eq!(layout.modules.len(), 2);
+    let gap_between = layout.modules[1].1.x - (layout.modules[0].1.x + TOKEN);
+    assert!((gap_between + TOKEN * 0.42).abs() < 1e-3);
+
+    prefs.deck_look.tok_stack = false;
+    let unstacked = look_for(&prefs);
+    let layout = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 0.0, &unstacked);
+    let gap = layout.modules[1].1.x - (layout.modules[0].1.x + TOKEN);
+    assert!((gap - GAP).abs() < 1e-3);
+
+    prefs.deck_look.module_form = ModuleForm::Tokens;
+    prefs.deck_look.deck_groups = DeckGroups::Space;
+    let space = look_for(&prefs);
+    let l_space = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 0.0, &space);
+    prefs.deck_look.deck_groups = DeckGroups::Groove;
+    let groove = look_for(&prefs);
+    let l_groove = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 0.0, &groove);
+    assert!(
+        l_groove.modules[0].1.x > l_space.modules[0].1.x + 5.0,
+        "the groove widens the gap between the hand and the modules"
+    );
+    assert!(groove.group_groove_gap > groove.group_space_gap);
 }

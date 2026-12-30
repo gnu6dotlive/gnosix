@@ -430,8 +430,16 @@ fn a_module_rides_the_wave_like_an_appcard_and_keeps_its_slot() {
     assert_eq!(order, vec![Dictation, Settings, AppStack]);
     let last = shape.cards.last().unwrap();
     let mut previous_end = last.x + last.width;
-    for (_, card) in &shape.modules {
-        assert!(card.x >= previous_end + GAP - 1e-3);
+    for (index, (_, card)) in shape.modules.iter().enumerate() {
+        if index == 0 {
+            assert!(card.x >= previous_end + GAP - 1e-3);
+        } else {
+            assert!(
+                card.x > previous_end - TOKEN,
+                "tokens overlap at most one step"
+            );
+        }
+        assert!(card.x >= previous_end - card.width);
         previous_end = card.x + card.width;
     }
     assert_eq!(shape.module(AppStack), Some(shape.control));
@@ -651,4 +659,38 @@ fn the_label_tab_height_follows_the_look() {
     );
     let tab = shape.tab.expect("a label tab");
     assert_eq!(tab.text_box.height, 32.0);
+}
+
+#[test]
+fn a_modules_menu_token_takes_the_modules_slot_and_hits() {
+    use crate::surface_prefs::{ModuleForm, SurfacePrefs};
+    let cards = plain_cards(2);
+    let mut prefs = SurfacePrefs::default();
+    prefs.deck_look.module_form = ModuleForm::Menu;
+    let look = crate::deck::look_for(&prefs);
+    let spacing = DeckSpacing {
+        modules: Some(vec![
+            crate::deck::modules::DeckModuleId::Settings,
+            crate::deck::modules::DeckModuleId::AppStack,
+        ]),
+        ..DeckSpacing::default()
+    };
+    let rest = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 900.0, &look);
+    let shape = deck_shape_spaced_with_look(
+        &cards,
+        &spacing,
+        0.0,
+        900.0,
+        true,
+        SPAN,
+        &wave(rest.deck.width / 2.0, 0.0),
+        &look,
+    );
+    assert!(shape.modules.is_empty());
+    let menu = shape.menu.expect("menu token");
+    assert_eq!((menu.width, menu.height), (32.0, 32.0));
+    assert_eq!(shape.menu_tab_target(), Some(menu.x + 16.0));
+    assert!(shape.menu_at(menu.x + 8.0, menu.y + 8.0));
+    assert_eq!(shape.module_at(menu.x + 8.0, menu.y + 8.0), None);
+    assert_eq!(rest.menu, Some(menu));
 }

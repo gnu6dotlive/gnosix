@@ -178,3 +178,15 @@ fn a_secondary_click_toggles_and_rows_activate_on_release() {
     assert!(sheet.toggle("b"));
     assert_eq!(sheet.card(), Some("b"));
 }
+
+#[test]
+fn the_modules_menu_sheet_lists_one_row_per_module() {
+    use crate::deck::modules::DeckModuleId as M;
+    assert_eq!(SheetItem::Module(M::Dictation).text(), "Dictation");
+    assert_eq!(SheetItem::Module(M::Settings).text(), "Settings");
+    assert_eq!(SheetItem::Module(M::AppStack).text(), "Applications");
+    assert_eq!(
+        SheetItem::Module(M::AppStack).receipt(),
+        "module:gnosix.appstack"
+    );
+}

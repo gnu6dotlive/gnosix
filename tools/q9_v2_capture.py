@@ -124,7 +124,7 @@ def main() -> int:
     ap.add_argument("--state-template", type=Path,
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
-    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "reglages-deck", "applications", "matiere", "ivoire", "deck-formes", "deck-eventail", "deck-tuiles"), default="bureau-nu",
+    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "reglages-deck", "applications", "matiere", "ivoire", "deck-formes", "deck-eventail", "deck-tuiles", "deck-menu", "deck-contexte", "deck-jetons"), default="bureau-nu",
                     help="frozen Q9 v2 state to pair (default: bureau-nu)")
     args = ap.parse_args()
     # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
@@ -179,6 +179,21 @@ def main() -> int:
                 "cardForm": "tile", "cardFace": "ivory", "cardSize": 48,
                 "composition": "row", "moduleForm": "cards",
             },
+            "deck-menu": {
+                "cardForm": "playing", "cardFace": "ivory", "cardSize": 48,
+                "composition": "row", "moduleForm": "menu", "tokStack": True,
+                "deckGroups": "space",
+            },
+            "deck-contexte": {
+                "cardForm": "playing", "cardFace": "ivory", "cardSize": 48,
+                "composition": "row", "moduleForm": "context", "ctxShare": 0.3,
+                "tokStack": True, "deckGroups": "space",
+            },
+            "deck-jetons": {
+                "cardForm": "playing", "cardFace": "ivory", "cardSize": 48,
+                "composition": "row", "moduleForm": "context", "ctxShare": 0.8,
+                "tokStack": True, "deckGroups": "groove",
+            },
         }
         NATIVE_SURFACES = {
             "matiere": {
@@ -212,6 +227,30 @@ def main() -> int:
                     "card_form": "tile", "card_face": "ivory",
                     "card_size_px": 48, "composition": "row",
                     "module_form": "cards",
+                }
+            },
+            "deck-menu": {
+                "deck_look": {
+                    "card_form": "playing", "card_face": "ivory",
+                    "card_size_px": 48, "composition": "row",
+                    "module_form": "menu", "tok_stack": True,
+                    "deck_groups": "space",
+                }
+            },
+            "deck-contexte": {
+                "deck_look": {
+                    "card_form": "playing", "card_face": "ivory",
+                    "card_size_px": 48, "composition": "row",
+                    "module_form": "context", "ctx_share_bp": 30,
+                    "tok_stack": True, "deck_groups": "space",
+                }
+            },
+            "deck-jetons": {
+                "deck_look": {
+                    "card_form": "playing", "card_face": "ivory",
+                    "card_size_px": 48, "composition": "row",
+                    "module_form": "context", "ctx_share_bp": 80,
+                    "tok_stack": True, "deck_groups": "groove",
                 }
             },
         }
@@ -298,6 +337,9 @@ def main() -> int:
         "deck-formes": "bureau-deck-formes",
         "deck-eventail": "bureau-deck-eventail",
         "deck-tuiles": "bureau-deck-tuiles",
+        "deck-menu": "bureau-deck-menu",
+        "deck-contexte": "bureau-deck-contexte",
+        "deck-jetons": "bureau-deck-jetons",
     }[args.state]
     state["lang"] = "en"
     state["time"] = frozen_time

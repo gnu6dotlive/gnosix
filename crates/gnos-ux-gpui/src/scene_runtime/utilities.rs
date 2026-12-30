@@ -2145,6 +2145,12 @@ impl SceneHost {
                     }
                     S::DeckCardTab => p.deck_look.card_tab = !p.deck_look.card_tab,
                     S::DeckReserve => p.deck_look.reserve_deck = !p.deck_look.reserve_deck,
+                    S::DeckTokStack => p.deck_look.tok_stack = !p.deck_look.tok_stack,
+                    S::DeckCtxShare => {
+                        let step = i32::from(dir.signum()) * 5;
+                        let now = p.deck_look.ctx_share_bp as i32;
+                        p.deck_look.ctx_share_bp = (now + step).clamp(30, 90) as u32;
+                    }
                     S::DeckTabHeight => {
                         let step = i32::from(dir.signum());
                         let now = p.deck_look.tab_height_px as i32;
@@ -2170,7 +2176,11 @@ impl SceneHost {
                         let now = p.deck_look.fan_lift_px as i32;
                         p.deck_look.fan_lift_px = (now + step).clamp(0, 30) as u32;
                     }
-                    S::DeckCardForm | S::DeckCardFace | S::DeckModuleForm | S::DeckComposition => {}
+                    S::DeckCardForm
+                    | S::DeckCardFace
+                    | S::DeckModuleForm
+                    | S::DeckComposition
+                    | S::DeckGroups => {}
                 }
                 let outcome = crate::surface_prefs::save(&p).map_err(|e| e.to_string());
                 println!("GNOS_UX_SETTINGS_LIVE surface={setting:?} dir={dir} outcome={outcome:?}");
@@ -2219,6 +2229,14 @@ impl SceneHost {
                             crate::surface_prefs::DeckComposition::ALL.get(usize::from(choice))
                         {
                             p.deck_look.composition = *composition;
+                        }
+                        true
+                    }
+                    S::DeckGroups => {
+                        if let Some(groups) =
+                            crate::surface_prefs::DeckGroups::ALL.get(usize::from(choice))
+                        {
+                            p.deck_look.deck_groups = *groups;
                         }
                         true
                     }

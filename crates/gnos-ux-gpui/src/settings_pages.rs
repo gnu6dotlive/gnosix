@@ -328,6 +328,9 @@ pub enum SurfaceSetting {
     DeckFanRotation,
     DeckFanLift,
     DeckReserve,
+    DeckTokStack,
+    DeckCtxShare,
+    DeckGroups,
     FrameThickness,
     FrameRounding,
     HoleCorner,
@@ -1729,7 +1732,7 @@ fn deck_look_lines(
     lines.push(SettingsLine::Group(t("Modules").into()));
     lines.push(segment(
         t("Module form"),
-        t("Round tokens, or cards the size of the hand's cards."),
+        t("Round tokens, cards, or one token that lists them; “by room” picks tokens or the menu."),
         ModuleForm::ALL
             .iter()
             .enumerate()
@@ -1737,6 +1740,8 @@ fn deck_look_lines(
                 let label = match form {
                     ModuleForm::Tokens => t("Tokens"),
                     ModuleForm::Cards => t("Cards"),
+                    ModuleForm::Menu => t("Button + menu"),
+                    ModuleForm::Context => t("By room"),
                 };
                 option(
                     label.to_owned(),
@@ -1746,7 +1751,7 @@ fn deck_look_lines(
             })
             .collect(),
     ));
-    if d.module_form == ModuleForm::Tokens {
+    if d.module_form != ModuleForm::Cards {
         lines.push(slider(
             t("Token size"),
             Some(t(
@@ -1755,6 +1760,26 @@ fn deck_look_lines(
             format!("{:.2}×", d.module_scale_bp as f32 / 100.0),
             (d.module_scale_bp.saturating_sub(40) as f32) / 60.0,
             S::DeckModuleScale,
+        ));
+        lines.push(SettingsLine::Toggle {
+            label: t("Tokens stacked at rest").into(),
+            hint: Some(
+                t("They overlap and spread when the pointer, the keyboard or an open surface approaches.")
+                    .into(),
+            ),
+            on: d.tok_stack,
+            action: SettingsAction::Live(LiveControl::Surface(S::DeckTokStack, 1)),
+        });
+    }
+    if d.module_form == ModuleForm::Context {
+        lines.push(slider(
+            t("Menu threshold"),
+            Some(
+                t("The share of the Deck the hand and the cache take before the modules move into the menu."),
+            ),
+            format!("{:.2}", d.ctx_share_bp as f32 / 100.0),
+            (d.ctx_share_bp.saturating_sub(30) as f32) / 60.0,
+            S::DeckCtxShare,
         ));
     }
     lines.push(SettingsLine::Group(t("Composition").into()));
@@ -1801,6 +1826,39 @@ fn deck_look_lines(
         ));
     }
     lines
+}
+
+/// ADR-018: what separates the Deck's groups (one segment).
+#[cfg(feature = "component-lab")]
+fn deck_groups_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
+    use crate::surface_prefs::DeckGroups;
+    let d = &p.deck_look;
+    vec![
+        SettingsLine::Group(t("Groups").into()),
+        SettingsLine::Segment {
+            label: t("Between the groups").into(),
+            hint: Some(
+                t("Between the hand, the module cards and the cache: a space, or a groove in the matter. Never a line.")
+                    .into(),
+            ),
+            options: DeckGroups::ALL
+                .iter()
+                .enumerate()
+                .map(|(i, group)| SegmentOption {
+                    label: match group {
+                        DeckGroups::Space => t("A space"),
+                        DeckGroups::Groove => t("A groove"),
+                    }
+                    .to_owned(),
+                    active: d.deck_groups == *group,
+                    action: SettingsAction::Live(LiveControl::SurfaceChoice(
+                        SurfaceSetting::DeckGroups,
+                        i as u8,
+                    )),
+                })
+                .collect(),
+        },
+    ]
 }
 
 /// Q4 (M6): the AppStack's behaviour on the Deck page, as the mockup puts
@@ -3014,6 +3072,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                 ));
                 lines.extend(deck_look_lines(surfaces, &p.bar_overrides, controls));
                 lines.extend(deck_wave_lines(&p.bar_overrides, controls));
+                lines.extend(deck_groups_lines(surfaces));
                 if let Some((modules, store_writable)) = facts.deck_modules {
                     lines.extend(deck_module_lines(modules, store_writable));
                 }
@@ -4518,7 +4577,8 @@ mod tests {
     /// ADR-009: the three colour rows open a text prompt for a token or
     /// `#rrggbb`, so the count stays 121; ADR-017: the Deck look controls,
     /// 113 to 121 on the default facts, with the three fan sliders only in
-    /// the Fan composition).
+    /// the Fan composition; ADR-018: stacked tokens and the group gap,
+    /// 121 to 123 on the default facts).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -4545,7 +4605,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 121;
+    const SETTINGS_CONTROLS_RATCHET: usize = 123;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {
@@ -5821,7 +5881,7 @@ mod tests {
         let modules = segment("Module form").expect("Module form segment");
         assert_eq!(
             modules.iter().map(|o| o.label.as_str()).collect::<Vec<_>>(),
-            ["Tokens", "Cards"]
+            ["Tokens", "Cards", "Button + menu", "By room"]
         );
         assert_eq!(
             modules[1].action,
@@ -5830,6 +5890,37 @@ mod tests {
                 1
             ))
         );
+        assert_eq!(
+            modules[2].action,
+            SettingsAction::Live(LiveControl::SurfaceChoice(
+                SurfaceSetting::DeckModuleForm,
+                2
+            ))
+        );
+        assert_eq!(
+            modules[3].action,
+            SettingsAction::Live(LiveControl::SurfaceChoice(
+                SurfaceSetting::DeckModuleForm,
+                3
+            ))
+        );
+        let groups = segment("Between the groups").expect("groups segment");
+        assert_eq!(
+            groups.iter().map(|o| o.label.as_str()).collect::<Vec<_>>(),
+            ["A space", "A groove"]
+        );
+        assert_eq!(
+            groups[1].action,
+            SettingsAction::Live(LiveControl::SurfaceChoice(SurfaceSetting::DeckGroups, 1))
+        );
+        assert_eq!(
+            toggle("Tokens stacked at rest"),
+            Some((
+                true,
+                SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckTokStack, 1))
+            ))
+        );
+        assert!(slider("Menu threshold").is_none());
         let composition = segment("Composition of the hand").expect("Composition segment");
         assert_eq!(
             composition
@@ -5901,6 +5992,7 @@ mod tests {
         assert!(!has("Card face"));
         assert!(!has("Name height"));
         assert!(!has("Token size"));
+        assert!(!has("Tokens stacked at rest"));
         let values: Vec<(&str, String)> = lines
             .iter()
             .filter_map(|line| match line {
@@ -5911,5 +6003,67 @@ mod tests {
         assert!(values.contains(&("Fan arc", "0.80".to_owned())));
         assert!(values.contains(&("Maximum rotation", "14°".to_owned())));
         assert!(values.contains(&("Centre lift", "20 px".to_owned())));
+
+        // By room shows its threshold; strokes without stacking stay off.
+        drop(custom);
+        live.surfaces.deck_look.module_form = crate::surface_prefs::ModuleForm::Context;
+        live.surfaces.deck_look.tok_stack = false;
+        live.surfaces.deck_look.deck_groups = crate::surface_prefs::DeckGroups::Groove;
+        let custom = SettingsFacts {
+            preferences: base.preferences,
+            network: base.network,
+            bluetooth: base.bluetooth,
+            power: base.power,
+            audio: base.audio,
+            profile_writes: base.profile_writes,
+            profile_status: base.profile_status,
+            profile_ready: base.profile_ready,
+            live: &live,
+            deck_modules: base.deck_modules,
+        };
+        let lines = page_lines(PageId::Deck, &custom);
+        let threshold = lines
+            .iter()
+            .find_map(|line| match line {
+                SettingsLine::Slider {
+                    label,
+                    value,
+                    fraction,
+                    down,
+                    up,
+                    ..
+                } if label == "Menu threshold" => Some((value.clone(), *fraction, *down, *up)),
+                _ => None,
+            })
+            .expect("Menu threshold slider");
+        assert_eq!(threshold.0, "0.55");
+        assert!((threshold.1 - 25.0 / 60.0).abs() < 1e-5);
+        assert_eq!(
+            threshold.2,
+            SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckCtxShare, -1))
+        );
+        assert_eq!(
+            threshold.3,
+            SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckCtxShare, 1))
+        );
+        assert!(lines.iter().any(|line| matches!(
+            line,
+            SettingsLine::Toggle {
+                label,
+                on: false,
+                action: SettingsAction::Live(LiveControl::Surface(
+                    SurfaceSetting::DeckTokStack,
+                    1
+                )),
+                ..
+            } if label == "Tokens stacked at rest"
+        )));
+        let groove = lines.iter().find_map(|line| match line {
+            SettingsLine::Segment { label, options, .. } if label == "Between the groups" => {
+                options.iter().find(|o| o.active).map(|o| o.label.clone())
+            }
+            _ => None,
+        });
+        assert_eq!(groove.as_deref(), Some("A groove"));
     }
 }

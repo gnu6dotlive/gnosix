@@ -1,0 +1,40 @@
+{
+  "schema": "gnosix.parity-report.v1",
+  "reference": {
+    "path": "/tmp/opencode/q9-final4-deck-jetons/web.png",
+    "sha256": "5ec1a73c2e51c64dcec7c57deee8a727d076393e8a26a0d866c72cceeb96becd",
+    "dimensions": [
+      916,
+      1042
+    ]
+  },
+  "candidate": {
+    "path": "/tmp/opencode/q9-final4-deck-jetons/native.png",
+    "sha256": "2bdd413d3c92f440a444be41710217b2c5e0d7f8698497fe3c7c179a0ecd31a6",
+    "dimensions": [
+      916,
+      1042
+    ]
+  },
+  "crop": {
+    "x": 0,
+    "y": 0,
+    "width": 60,
+    "height": 1042
+  },
+  "metrics": {
+    "mae": 0.007193,
+    "changed": 0.028679,
+    "luma": 0.007153,
+    "changed_pixels": 1793,
+    "pixels": 62520,
+    "max_channel_error": 0.8941176470588236
+  },
+  "thresholds": {
+    "mae": 0.035,
+    "changed": 0.2,
+    "luma": 0.02
+  },
+  "verdict": "pass",
+  "reasons": []
+}

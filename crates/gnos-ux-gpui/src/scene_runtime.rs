@@ -366,6 +366,9 @@ struct SceneHost {
     /// stepped since the last receipt and the last settled receipt.
     #[cfg(feature = "component-lab")]
     deck_wave: crate::deck::wave::DeckWave,
+    /// ADR-018: the Deck look this frame, with ModuleForm::Context resolved
+    /// against the hand size and the Deck's free band.
+    deck_look: crate::deck::DeckLook,
     #[cfg(feature = "component-lab")]
     deck_shape: Option<crate::deck::wave::DeckShape>,
     /// DECK-FORM-01D: a Deck on a side edge (true: the left one) and its
@@ -1910,6 +1913,7 @@ connectivity={} checked={} overlay={} scene_output={}",
             deck_seen: Vec::new(),
             #[cfg(feature = "component-lab")]
             deck_wave: Default::default(),
+            deck_look: crate::deck::DeckLook::DEFAULT,
             #[cfg(feature = "component-lab")]
             deck_shape: None,
             #[cfg(feature = "component-lab")]
@@ -2764,7 +2768,6 @@ impl Render for SceneHost {
                 // DECK-01D: a drag reshapes the row (a slot closing, a gap
                 // opening) and the Deck's width with it.
                 let spacing = self.deck_spacing();
-                let width = crate::deck::deck_width_spaced(&self.deck_cards, &spacing);
                 // BAR-01C: during a travel the Deck's span eases from the
                 // source side's insets to the target side's, so it never
                 // recentres with a jump.
@@ -2773,6 +2776,19 @@ impl Render for SceneHost {
                     crate::rail_topology::Relocation::insets,
                 );
                 let free = viewport.width - inset_left - inset_right;
+                self.deck_look = crate::deck::look_for_context(
+                    &crate::surface_prefs::current(),
+                    self.deck_cards.len() + 1,
+                    free,
+                );
+                // ADR-018 (the mockup's `modSpread`): a surface in use
+                // spreads the stacked tokens.
+                self.deck_look.module_spread = self.settings.is_open() || self.stack.is_visible();
+                let width = crate::deck::deck_width_spaced_with_look(
+                    &self.deck_cards,
+                    &spacing,
+                    &self.deck_look,
+                );
                 let left = inset_left
                     + ((free - width - crate::product_stash::HANDLE_RESERVE) / 2.0).max(0.0);
                 // DECK-FORM-01: one material with the frame rests on it.
@@ -2788,7 +2804,7 @@ impl Render for SceneHost {
                 // Dock envelope takes the widened base.
                 self.deck_rest_left = left;
                 let deck_height = crate::deck::height();
-                let shape = crate::deck::wave::deck_shape_spaced(
+                let shape = crate::deck::wave::deck_shape_spaced_with_look(
                     &self.deck_cards,
                     &spacing,
                     left,
@@ -2796,6 +2812,7 @@ impl Render for SceneHost {
                     true,
                     (inset_left + 16.0, viewport.width - inset_right - 16.0),
                     &self.deck_wave.input(),
+                    &self.deck_look,
                 );
                 if let Ok(deck) = GeometryRect::try_new(
                     shape.base.x,
@@ -2923,8 +2940,12 @@ impl Render for SceneHost {
                     crate::rail_topology::Relocation::insets,
                 );
                 let spacing = self.deck_spacing();
-                let rest_width = crate::deck::deck_width_spaced(&self.deck_cards, &spacing);
-                let provisional = crate::deck::wave::deck_shape_spaced(
+                let rest_width = crate::deck::deck_width_spaced_with_look(
+                    &self.deck_cards,
+                    &spacing,
+                    &self.deck_look,
+                );
+                let provisional = crate::deck::wave::deck_shape_spaced_with_look(
                     &self.deck_cards,
                     &spacing,
                     self.deck_rest_left,
@@ -2932,6 +2953,7 @@ impl Render for SceneHost {
                     true,
                     (inset_left + 16.0, viewport.width - inset_right - 16.0),
                     &self.deck_wave.input(),
+                    &self.deck_look,
                 );
                 let shift = layout.dock.left() - provisional.base.x;
                 self.deck_rest_left += shift;
@@ -2940,7 +2962,7 @@ impl Render for SceneHost {
                     viewport.width - inset_right - 16.0 + shift,
                 );
                 let build = |wave: &crate::deck::wave::DeckWave| {
-                    crate::deck::wave::deck_shape_spaced(
+                    crate::deck::wave::deck_shape_spaced_with_look(
                         &self.deck_cards,
                         &spacing,
                         self.deck_rest_left,
@@ -2948,13 +2970,18 @@ impl Render for SceneHost {
                         !dock_on_top,
                         span,
                         &wave.input(),
+                        &self.deck_look,
                     )
                 };
                 let mut shape = build(&self.deck_wave);
                 // The tab aims at the card it labels; a tab that starts (or
                 // snaps) this frame is placed before the shape is final.
                 if let Some(card) = self.deck_wave.hovered()
-                    && let Some(center) = shape.tab_target(card)
+                    && let Some(center) = if card == usize::MAX {
+                        shape.menu_tab_target()
+                    } else {
+                        shape.tab_target(card)
+                    }
                     && let Some(label) = self.deck_wave.label()
                 {
                     let label_width = deck_label_width(window, label);
@@ -3002,11 +3029,12 @@ impl Render for SceneHost {
                 if self.deck_wave.sheet_shown().is_none() && !self.deck_sheet.is_open() {
                     self.deck_sheet_items.clear();
                 }
-                let rest_layout = crate::deck::deck_layout_spaced(
+                let rest_layout = crate::deck::deck_layout_spaced_with_look(
                     &self.deck_cards,
                     &spacing,
                     self.deck_rest_left,
                     layout.dock.top(),
+                    &self.deck_look,
                 );
                 let (_, inset_top, _, inset_bottom) = self.rail_side().insets4();
                 // DECK-FORM-01D: beside a turned Deck the panel opens
