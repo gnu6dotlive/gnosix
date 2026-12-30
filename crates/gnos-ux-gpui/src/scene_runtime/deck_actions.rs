@@ -591,7 +591,25 @@ impl SceneHost {
                 // V-008 (K6/O8): a Joker dropped on the desktop plays its
                 // macro (the mockup's `launchAt` / `dropStackCard`).
                 if let Some(macro_id) = crate::macros::joker_macro(&drag.key) {
-                    self.run_macro(macro_id, window, cx);
+                    // V-008: the drop place decides: the macro's workspace
+                    // step is skipped and its first window opens on the
+                    // workspace under the drop (or the active one).
+                    let ws = self
+                        .bar_popout
+                        .workspace_rect_at(pointer.0, pointer.1)
+                        .map(|(index, _)| index)
+                        .or_else(|| {
+                            let targets = self.product_runtime.workspace_manager_targets();
+                            targets
+                                .iter()
+                                .position(|w| self.product_runtime.workspace_manager_is_active(w))
+                        });
+                    self.run_macro(
+                        macro_id,
+                        Some(super::macros_host::MacroPlace { ws }),
+                        window,
+                        cx,
+                    );
                 } else {
                     self.launch_entry_key(&drag.key, cx);
                 }

@@ -1,0 +1,7 @@
+# V-008 macro dropped at a place (2026-12-30)
+GNOS_UX_MACRO_PLACE id=macro.focus-mode ws=Some(0) activated=true
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=0 action=wm.ws.3 outcome=Ok detail=place_decides elapsed_ms=0
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=1 action=launch.terminal outcome=Skipped detail=launch_SPAWN_FAILED elapsed_ms=203
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=2 action=launch.browser outcome=Skipped detail=launch_SPAWN_FAILED elapsed_ms=365
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=3 action=notifications.dnd outcome=Skipped detail=dnd_unavailable elapsed_ms=525
+GNOS_UX_MACRO state=run id=macro.focus-mode name="Focus mode" steps=4 ran=1 skipped=3 gap_ms=160

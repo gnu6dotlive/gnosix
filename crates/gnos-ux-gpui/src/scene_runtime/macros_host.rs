@@ -9,6 +9,14 @@ use super::*;
 use crate::macros::{DefaultRoleKind, MacroDef, MacroStep};
 use std::time::{Duration, Instant};
 
+/// V-008: where a macro was dropped (its first window opens there; a
+/// workspace step is skipped, the place decides).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct MacroPlace {
+    /// Index in `workspace_manager_targets()` of the place's workspace.
+    pub ws: Option<usize>,
+}
+
 /// V-008 (ADR-021): the mockup plays a macro's steps 160 ms apart, and
 /// back-to-back under reduced motion (`runMacro` in `src/render/main.js`).
 pub(crate) fn macro_step_gap(reduced: bool) -> Duration {
@@ -29,6 +37,7 @@ impl SceneHost {
     pub(super) fn run_macro(
         &mut self,
         macro_id: &str,
+        place: Option<MacroPlace>,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
@@ -38,6 +47,13 @@ impl SceneHost {
             );
             return false;
         };
+        if let Some(place) = place {
+            let activated = place.ws.is_some_and(|index| self.rail_workspace(index, cx));
+            println!(
+                "GNOS_UX_MACRO_PLACE id={macro_id} ws={:?} activated={activated}",
+                place.ws
+            );
+        }
         let gap = macro_step_gap(self.effective_reduced_motion());
         let started = Instant::now();
         let mut ran = 0_usize;
@@ -46,7 +62,7 @@ impl SceneHost {
             self.finish_macro(def, ran, skipped, gap, cx);
             return true;
         };
-        if self.play_macro_step(def, 0, first, started, cx) {
+        if self.play_macro_step(def, 0, first, started, place, cx) {
             ran += 1;
         } else {
             skipped += 1;
@@ -57,7 +73,7 @@ impl SceneHost {
         }
         if gap.is_zero() {
             for (offset, action) in rest.iter().enumerate() {
-                if self.play_macro_step(def, offset + 1, action, started, cx) {
+                if self.play_macro_step(def, offset + 1, action, started, place, cx) {
                     ran += 1;
                 } else {
                     skipped += 1;
@@ -75,7 +91,7 @@ impl SceneHost {
                 cx.background_executor().timer(gap).await;
                 let Some(played) = this
                     .update(cx, |view, cx| {
-                        view.play_macro_step_by_id(macro_id, index, action, started, cx)
+                        view.play_macro_step_by_id(macro_id, index, action, started, place, cx)
                     })
                     .ok()
                 else {
@@ -104,12 +120,13 @@ impl SceneHost {
         index: usize,
         action: &str,
         started: Instant,
+        place: Option<MacroPlace>,
         cx: &mut Context<Self>,
     ) -> bool {
         let Some(def) = crate::macros::get(macro_id) else {
             return false;
         };
-        self.play_macro_step(def, index, action, started, cx)
+        self.play_macro_step(def, index, action, started, place, cx)
     }
 
     #[cfg(feature = "component-lab")]
@@ -119,9 +136,11 @@ impl SceneHost {
         index: usize,
         action: &str,
         started: Instant,
+        place: Option<MacroPlace>,
         cx: &mut Context<Self>,
     ) -> bool {
         let result = match crate::macros::parse_step(action) {
+            Some(MacroStep::Workspace(_)) if place.is_some() => Ok("place_decides".to_owned()),
             Some(MacroStep::Workspace(number)) => self.macro_workspace(number, cx),
             Some(MacroStep::Launch(role)) => self.macro_launch(role, cx),
             Some(MacroStep::DoNotDisturb) => self.macro_do_not_disturb(true, cx),
