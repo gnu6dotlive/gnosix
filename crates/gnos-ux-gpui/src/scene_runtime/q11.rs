@@ -12,6 +12,56 @@ use crate::polkit_prompt::{PolkitPrompt, PolkitRequest, PolkitResult};
 use crate::product_scene::ProductApplicationContent;
 use gpui::{InteractiveElement, MouseButton, ParentElement, Styled, px};
 
+/// Start the continuous Wayland clipboard watcher once per process:
+/// `wl-paste --watch` feeds every selection change to
+/// `gnosix-window-card-helper clipboard`, which writes a `clipboard` JSON
+/// line on the shell socket. A stale watcher from a previous process is
+/// killed through the PID file in the runtime directory.
+pub(super) fn ensure_clipboard_watcher() {
+    static STARTED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    STARTED.get_or_init(|| {
+        let base = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
+        let dir = base.join("gnosix");
+        let _ = std::fs::create_dir_all(&dir);
+        let pid_path = dir.join("clipboard-watch.pid");
+        if let Ok(pid) = std::fs::read_to_string(&pid_path) {
+            let pid = pid.trim();
+            if !pid.is_empty() && pid.chars().all(|c| c.is_ascii_digit()) {
+                let _ = std::process::Command::new("kill")
+                    .arg(pid)
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status();
+            }
+        }
+        let helper = std::env::current_exe()
+            .ok()
+            .and_then(|exe| {
+                exe.parent()
+                    .map(|dir| dir.join("gnosix-window-card-helper"))
+            })
+            .filter(|path| path.exists())
+            .unwrap_or_else(|| std::path::PathBuf::from("gnosix-window-card-helper"));
+        if let Ok(child) = std::process::Command::new("wl-paste")
+            .args(["--no-newline", "--type", "text", "--watch"])
+            .arg(&helper)
+            .arg("clipboard")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+        {
+            let _ = std::fs::write(&pid_path, format!("{}\n", child.id()));
+            println!(
+                "GNOS_UX_Q11 surface=clipboard authority=wl-paste-watch state=started pid={}",
+                child.id()
+            );
+        }
+    });
+}
+
 #[derive(Clone, Debug)]
 enum Q11Click {
     Overview(crate::overview_surface::OverviewItem),
@@ -305,6 +355,8 @@ impl SceneHost {
             }
             Q11Click::CaptureCancel => {
                 self.q11_capture.close();
+                self.q11_zone_start = None;
+                self.q11_zone_end = None;
                 println!("GNOS_UX_Q11 surface=capture state=closed reason=button");
             }
             Q11Click::ClipboardEntry(index) => {
@@ -326,6 +378,93 @@ impl SceneHost {
             }
         }
         cx.notify();
+    }
+
+    pub(super) fn on_clipboard_wire_text(&mut self, text: String, cx: &mut Context<Self>) {
+        if self
+            .q11_clipboard
+            .entries()
+            .first()
+            .is_some_and(|entry| entry.text == text)
+        {
+            return;
+        }
+        self.q11_clipboard.record("system", &text);
+        println!(
+            "GNOS_UX_Q11 surface=clipboard action=observed characters={} entries={}",
+            text.chars().count(),
+            self.q11_clipboard.entries().len()
+        );
+        cx.notify();
+    }
+
+    fn q11_zone_start_at(&mut self, x: f32, y: f32, cx: &mut Context<Self>) {
+        self.q11_zone_start = Some((x, y));
+        self.q11_zone_end = Some((x, y));
+        cx.notify();
+    }
+
+    fn q11_zone_move_to(&mut self, x: f32, y: f32, cx: &mut Context<Self>) {
+        if self.q11_zone_start.is_some() {
+            self.q11_zone_end = Some((x, y));
+            cx.notify();
+        }
+    }
+
+    fn q11_zone_finish(&mut self, x: f32, y: f32, cx: &mut Context<Self>) {
+        let Some(start) = self.q11_zone_start.take() else {
+            return;
+        };
+        self.q11_zone_end = None;
+        let receipt = self.q11_capture.finish_zone(start, (x, y));
+        match receipt {
+            CaptureReceipt::ZoneTaken { rect } => {
+                println!(
+                    "GNOS_UX_Q11 surface=capture state=zone_taken rect={}x{}+{}+{} authority=grim",
+                    rect.2, rect.3, rect.0, rect.1
+                );
+                Self::q11_zone_grim(rect);
+            }
+            CaptureReceipt::ZoneCancelled => {
+                println!("GNOS_UX_Q11 surface=capture state=zone_cancelled");
+            }
+            other => println!("GNOS_UX_Q11 surface=capture receipt={other:?}"),
+        }
+        cx.notify();
+    }
+
+    /// Real capture of the drawn zone with grim (`grim -g "x,y WxH"`) into
+    /// `$XDG_PICTURES_DIR/capture.png` (fallback `~/Pictures/capture.png`).
+    fn q11_zone_grim(rect: (i32, i32, i32, i32)) {
+        std::thread::spawn(move || {
+            let dir = std::env::var_os("XDG_PICTURES_DIR")
+                .map(std::path::PathBuf::from)
+                .or_else(|| {
+                    std::env::var_os("HOME")
+                        .map(|home| std::path::PathBuf::from(home).join("Pictures"))
+                })
+                .unwrap_or_else(|| std::path::PathBuf::from("/tmp/opencode"));
+            let _ = std::fs::create_dir_all(&dir);
+            let path = dir.join("capture.png");
+            let geometry = format!("{},{} {}x{}", rect.0, rect.1, rect.2, rect.3);
+            match std::process::Command::new("grim")
+                .args(["-g", &geometry])
+                .arg(&path)
+                .output()
+            {
+                Ok(output) if output.status.success() => println!(
+                    "GNOS_UX_Q11 surface=capture state=zone_saved path={}",
+                    path.display()
+                ),
+                Ok(output) => println!(
+                    "GNOS_UX_Q11 surface=capture state=zone_failed detail={}",
+                    String::from_utf8_lossy(&output.stderr).trim()
+                ),
+                Err(error) => {
+                    println!("GNOS_UX_Q11 surface=capture state=zone_failed detail={error}")
+                }
+            }
+        });
     }
 
     pub(super) fn q11_modal_open(&self) -> bool {
@@ -548,6 +687,8 @@ impl SceneHost {
             match key {
                 "escape" => {
                     self.q11_capture.close();
+                    self.q11_zone_start = None;
+                    self.q11_zone_end = None;
                     println!("GNOS_UX_Q11 surface=capture state=closed reason=escape");
                 }
                 "w" if self.q11_capture.stage() == CaptureStage::Choose => {
@@ -690,6 +831,64 @@ impl SceneHost {
             };
             el.into_any_element()
         };
+        if self.q11_capture.stage() == CaptureStage::ZoneSelect {
+            let viewport_size = viewport;
+            let selection = self.q11_zone_start.zip(self.q11_zone_end).map(|(a, b)| {
+                let x = a.0.min(b.0).max(0.0);
+                let y = a.1.min(b.1).max(0.0);
+                let w = (a.0 - b.0).abs().min(viewport_size.0 - x);
+                let h = (a.1 - b.1).abs().min(viewport_size.1 - y);
+                (x, y, w, h)
+            });
+            let mut overlay = div()
+                .absolute()
+                .left(px(0.0))
+                .top(px(0.0))
+                .w(px(viewport.0))
+                .h(px(viewport.1))
+                .bg(rgba(0x11141855))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                        this.q11_zone_start_at(
+                            f32::from(event.position.x),
+                            f32::from(event.position.y),
+                            cx,
+                        );
+                    }),
+                )
+                .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
+                    this.q11_zone_move_to(
+                        f32::from(event.position.x),
+                        f32::from(event.position.y),
+                        cx,
+                    );
+                }))
+                .on_mouse_up(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &gpui::MouseUpEvent, _, cx| {
+                        this.q11_zone_finish(
+                            f32::from(event.position.x),
+                            f32::from(event.position.y),
+                            cx,
+                        );
+                    }),
+                );
+            if let Some((x, y, w, h)) = selection {
+                overlay = overlay.child(
+                    div()
+                        .absolute()
+                        .left(px(x))
+                        .top(px(y))
+                        .w(px(w))
+                        .h(px(h))
+                        .border_2()
+                        .border_color(rgba(0xff6a00ff))
+                        .bg(rgba(0xff6a0022)),
+                );
+            }
+            return Some(overlay);
+        }
         if self.q11_polkit.is_some() {
             let (app, action, id, message, cooling, dots) = {
                 let prompt = self.q11_polkit.as_ref()?;

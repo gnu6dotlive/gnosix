@@ -84,3 +84,18 @@ emplacement libre (sinon moindre recouvrement) par rapport aux composants du
 shell (Deck, cache, AppStack, Réglages, etc.), avec reçu
 `GNOS_UX_SHELL_SPACE surface=tray_menu`. Test
 `a_tray_menu_slides_along_the_rail_to_clear_a_shell_component`.
+
+## Veilleur presse-papiers continu + rectangle de zone natif
+
+- **Veilleur presse-papiers** : au démarrage, la scène lance une fois
+  `wl-paste --no-newline --type text --watch <gnosix-window-card-helper> clipboard`
+  (PID suivi dans `$XDG_RUNTIME_DIR/gnosix/clipboard-watch.pid`, ancien PID
+  tué au redémarrage). Le helper lit stdin et envoie
+  `{"event":"clipboard","text":…}` sur le socket shell ; la scène enregistre
+  chaque changement dans l’historique (app `system`) sans polling.
+  `parse_clipboard_wire` testé (événements clipboard uniquement).
+- **Rectangle de zone natif** : en capture de zone, la surface Q11 passe en
+  sélection plein écran ; pointer down/move/up dessinent le rectangle
+  (`q11_zone_start/end`), `finish_zone` applique le seuil 8×8 px puis capture
+  réellement la zone avec `grim -g "x,y WxH"` vers `$XDG_PICTURES_DIR/capture.png`
+  (repli `~/Pictures`) ; reçus `state=zone_taken` / `zone_saved` / `zone_failed`.

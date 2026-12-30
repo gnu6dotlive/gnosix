@@ -207,7 +207,26 @@ fn send(stream: &mut UnixStream, value: serde_json::Value) -> bool {
     }
 }
 
+fn clipboard_hook() {
+    let mut text = String::new();
+    if std::io::Read::read_to_string(&mut std::io::stdin(), &mut text).is_err() {
+        return;
+    }
+    if text.is_empty() {
+        return;
+    }
+    let Ok(mut stream) = UnixStream::connect(shell_socket_path()) else {
+        return;
+    };
+    let _ = send(&mut stream, json!({"event": "clipboard", "text": text}));
+}
+
 fn main() {
+    let args = std::env::args().collect::<Vec<_>>();
+    if args.iter().any(|arg| arg == "clipboard") {
+        clipboard_hook();
+        return;
+    }
     let Some((x, y)) = cursor_position() else {
         log_helper("cursor=unavailable");
         return;

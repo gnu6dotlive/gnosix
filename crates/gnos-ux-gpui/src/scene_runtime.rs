@@ -701,6 +701,8 @@ struct SceneHost {
     q11_polkit: Option<crate::polkit_prompt::PolkitPrompt>,
     q11_polkit_input: String,
     q11_capture: crate::capture_share::CaptureShare,
+    q11_zone_start: Option<(f32, f32)>,
+    q11_zone_end: Option<(f32, f32)>,
     q11_clipboard: crate::clipboard_history::ClipboardHistory,
     q11_clipboard_open: bool,
     /// ADR-028: the output's one FrameClock (Auto = monitor mode or a
@@ -843,10 +845,15 @@ impl SceneHost {
         #[cfg(feature = "component-lab")]
         register_stash_scene(cx.weak_entity());
         if let Some(mut receiver) = crate::window_card_host::ensure_window_card_server() {
+            crate::scene_runtime::q11::ensure_clipboard_watcher();
             cx.spawn(async move |this, cx| {
                 while let Some(line) = receiver.next().await {
                     let _ = this.update(cx, |view, cx| {
-                        view.on_window_card_line(&line, cx);
+                        if let Some(text) = crate::clipboard_history::parse_clipboard_wire(&line) {
+                            view.on_clipboard_wire_text(text, cx);
+                        } else {
+                            view.on_window_card_line(&line, cx);
+                        }
                     });
                 }
             })
@@ -2028,6 +2035,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             q11_polkit: None,
             q11_polkit_input: String::new(),
             q11_capture: crate::capture_share::CaptureShare::new(),
+            q11_zone_start: None,
+            q11_zone_end: None,
             q11_clipboard: crate::clipboard_history::ClipboardHistory::sample(),
             q11_clipboard_open: false,
             frame_clock: gnos_ux_surface::frame_clock::FrameClock::default(),
