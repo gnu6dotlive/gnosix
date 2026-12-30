@@ -113,3 +113,21 @@ revient. Une fermeture (bouton, Échap) ou `CancelAuthentication` renvoie
 l’erreur `org.freedesktop.PolicyKit1.Error.Cancelled`. Reçus
 `GNOS_UX_POLKIT_AGENT state=registered|register_failed|unavailable` et
 `GNOS_UX_Q11 surface=polkit authority=dbus`.
+
+## ScreenCast portail + PipeWire (`screencast.rs`)
+
+`crate::screencast::start` ouvre une vraie session
+`org.freedesktop.portal.ScreenCast` (source Monitor pour sortie/zone, Window
+pour fenêtre, curseur Embedded, persistance DoNot), attend le consentement du
+portail (`Start`), récupère le nœud PipeWire (`pipe_wire_node_id`) et le fd
+`OpenPipeWireRemote`, puis lance `gst-launch-1.0 -q` avec
+`pipewiresrc fd=… path=<node>` :
+- partage vidéo : `videoconvert ! videorate ! vp8enc ! webmmux ! filesink`
+  vers `$XDG_VIDEOS_DIR/gnosix-capture-<epoch>.webm` (repli `~/Videos`) ;
+- partage simple : consommation des images vers `fakesink` pour garder le flux
+  vivant tant que l’indicateur est affiché.
+Arrêter le partage (bouton, `x`/`stop`, Échap, fermeture) tue le consommateur
+GStreamer et ferme la session portail. Reçus `GNOS_UX_Q11 surface=screencast
+state=stream|pipewire_live|ended|stopped|failed`. Tests :
+`video_pipeline_records_to_webm_and_plain_pipeline_consumes_to_fakesink`,
+`portal_sources_map_output_and_window`.
