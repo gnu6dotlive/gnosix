@@ -2199,6 +2199,7 @@ dependencies = [
  "in-gnu6-core",
  "serde",
  "serde_json",
+ "sha2",
  "signal-hook",
  "tokio",
  "ttf-parser",
