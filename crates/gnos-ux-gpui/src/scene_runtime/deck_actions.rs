@@ -242,7 +242,8 @@ impl SceneHost {
             self.deck_sheet.close();
             return;
         }
-        self.deck_wave.set_sheet(Some(sheet_height(&items)));
+        let fitted = self.fit_deck_sheet_height(sheet_height(&items));
+        self.deck_wave.set_sheet(Some(fitted));
         println!(
             "GNOS_UX_DECK_SHEET state=open trigger={trigger} key={key} items=[{}]",
             items
@@ -293,8 +294,8 @@ impl SceneHost {
         }
         let label = gnos_i18n::t("Modules").to_owned();
         self.deck_wave.hover(Some((usize::MAX, label)));
-        self.deck_wave
-            .set_sheet(Some(crate::deck::sheet::sheet_height(&items)));
+        let fitted = self.fit_deck_sheet_height(crate::deck::sheet::sheet_height(&items));
+        self.deck_wave.set_sheet(Some(fitted));
         println!(
             "GNOS_UX_DECK_SHEET state=open trigger={trigger} key=modmenu items=[{}]",
             items

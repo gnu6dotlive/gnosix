@@ -162,32 +162,26 @@ pub(super) fn load_deck_pins(native: bool) -> (crate::deck::DeckPins, bool, bool
 }
 
 impl SceneHost {
-    /// ADR-018/V-006: whether the stacked tokens want to be spread: a
-    /// surface in use, the pointer near their row, or the keyboard on a
-    /// Deck module (the mockup's `used || near || kbOn`).
-    pub(super) fn module_spread_target(&self) -> bool {
+    /// ADR-018/V-006: how far the stacked tokens want to be spread (0..1):
+    /// a surface in use or the keyboard on a Deck module gives 1; otherwise
+    /// the pointer's distance to the modules row opens them progressively
+    /// (full within the 24 px band, smooth falloff over 96 px).
+    pub(super) fn module_spread_target(&self) -> f32 {
         if self.settings.is_open() || self.stack.is_visible() || self.deck_keys_active() {
-            return true;
+            return 1.0;
         }
-        self.deck_last_pointer.is_some_and(|(px, py)| {
-            self.deck_shape.as_ref().is_some_and(|shape| {
-                shape.modules.iter().any(|(_, r)| {
-                    px >= r.x - 24.0
-                        && px <= r.x + r.width + 24.0
-                        && py >= r.y - 24.0
-                        && py <= r.y + r.height + 24.0
-                })
-            })
-        })
+        let Some(pointer) = self.deck_last_pointer else {
+            return 0.0;
+        };
+        let Some(shape) = self.deck_shape.as_ref() else {
+            return 0.0;
+        };
+        crate::deck::pointer_spread_amount(pointer, &shape.modules)
     }
 
     /// V-006: whether the spread still has to move toward its target.
     pub(super) fn deck_spread_needs_driver(&self) -> bool {
-        let target = if self.module_spread_target() {
-            1.0
-        } else {
-            0.0
-        };
+        let target = self.module_spread_target();
         self.deck_spread_moving || (self.deck_spread - target).abs() > 0.0005
     }
 
@@ -195,11 +189,7 @@ impl SceneHost {
     /// (`approach(..., 70 / tempo, reduced)` in the mockup); true while it
     /// still moves.
     pub(super) fn tick_deck_spread(&mut self, now: Instant, reduced: bool) -> bool {
-        let target = if self.module_spread_target() {
-            1.0
-        } else {
-            0.0
-        };
+        let target = self.module_spread_target();
         let previous = self.deck_spread;
         let was_moving = self.deck_spread_moving;
         if reduced {

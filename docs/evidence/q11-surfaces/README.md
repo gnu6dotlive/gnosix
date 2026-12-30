@@ -1,0 +1,58 @@
+# Surfaces Q11 + finitions shell (2026-12-30)
+
+## Surfaces Q11 (modèles purs + couches natives cliquables/clavier)
+- **Vue d’ensemble / sélecteur de fenêtres** (`overview_surface.rs`, `scene_runtime/q11.rs`) :
+  espaces et fenêtres, sélection active, cycle/historique, activation espace/fenêtre
+  par le `ProductController` (autorité R13 existante) ; Super+A / Super+W,
+  flèches, Entrée, Échap, clic sur lignes.
+- **Presse-papiers** (`clipboard_history.rs`) : historique 3 max/app, activation,
+  tout effacer ; autorité réelle `wl-copy`/`wl-paste` (`system_clipboard_set/get/clear`),
+  panneau cliquable (Super+V) et reçu `GNOS_UX_Q11 surface=clipboard`.
+- **Invite polkit** (`polkit_prompt.rs`) : 3 essais, refroidissement 15 s,
+  annuler/Échap ; authentification réelle par `libpam` (service `gnosix-lock`,
+  utilisateur courant) via ABI C directe, mode labo `ardoise` conservé pour
+  le déclencheur labo ; reçus `GNOS_UX_Q11 surface=polkit`.
+- **Capture/partage** (`capture_share.rs`) : source zone/fenêtre/sortie, partage,
+  option vidéo, consentement portail, indicateur + horloge d’enregistrement ;
+  capture réelle par le portail xdg (`ashpd::desktop::screenshot`, cible
+  Area/Window/Screen) sur un thread hors UI, reçu `authority=xdg-portal` ;
+  le flux vidéo partagé (ScreenCast/PipeWire) reste modélisé (pas de pipe
+  vidéo), le consentement et l’indicateur sont réels.
+- Toutes les surfaces ont un **input region plein viewport** quand une modale
+  Q11 est ouverte et des lignes/actions cliquables (`Q11Click`), en plus du
+  clavier.
+- Tests : overview 3, polkit 2, capture 3, clipboard 2 (10 nouveaux).
+
+## Négociation d’espace / upgrade visuel (lot précédent validé ici)
+- `shell_space::negotiate` (6 tests) : menu contextuel Bar glissé le long du
+  rail hors Deck/cache/AppStack/etc., fiches Deck ajustées à la place
+  disponible (`fit_sheet_height`).
+- Réglages : pont nav ↔ carte de page (`nav_join_for`, `.nv.joins`) ;
+  `reglages-deck` **0.016047/0.071868/0.015434 pass**.
+- Deck : dispersion progressive des jetons selon la distance du pointeur
+  (`pointer_spread_amount`, smoothstep 96 px).
+
+## Q9 non-régression (même binaire release)
+
+| état | mae | changed | luma | verdict |
+|---|---|---|---|---|
+| `bureau-nu` | 0.016389 | 0.044558 | 0.016306 | pass |
+| `applications` | 0.014889 | 0.044752 | 0.013938 | pass |
+| `bar-menu` | 0.015941 | 0.045262 | 0.015857 | pass |
+| `deck-menu` | 0.015144 | 0.040114 | 0.015026 | pass |
+| `reglages-deck` | 0.016047 | 0.071868 | 0.015434 | pass |
+
+Gates : `gnos-ux-gpui --lib` **1190 passés, 1 ignoré**, fmt, i18n
+**720/720**, clippy `-D warnings` lib + helper, `cargo xtask ci` **44/44**.
+
+## Limites restantes
+- Polkit : l’agent D-Bus `org.freedesktop.PolicyKit1.Agent` (réception des
+  demandes d’applications tierces) n’est pas encore enregistré ; la
+  vérification PAM réelle et le prompt natif sont branchés.
+- Presse-papiers : lecture/écriture réelles `wl-clipboard`, mais pas encore de
+  veilleur automatique des copies des autres applications (historique seedé +
+  synchro à l’ouverture).
+- Partage : capture écran réelle via portail ; ScreenCast/PipeWire vidéo non
+  branché (modèle/indicateur seulement).
+- Interaction zone de capture : le portail xdg interactif fait la sélection
+  réelle (Area) ; le rectangle dessiné dans la surface native reste modélisé.

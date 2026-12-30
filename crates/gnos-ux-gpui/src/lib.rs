@@ -2,6 +2,8 @@
 
 #[cfg(feature = "component-lab")]
 pub mod attention;
+pub mod capture_share;
+pub mod clipboard_history;
 pub mod cursor;
 /// DICTATION-UX-02: where the dictation bubble stands.
 pub mod dictation_bubble;
@@ -21,8 +23,10 @@ pub mod macros;
 /// S-006 / ADR-025: declared motion contracts and their overrides.
 pub mod motion_contracts;
 mod motion_preference;
+pub mod overview_surface;
 /// APPSTACK-UX-02 / SETTINGS-UX-01: the Deck panel's rail geometry.
 pub mod panel_rail;
+pub mod polkit_prompt;
 pub mod product_anchor;
 pub mod product_application_search;
 pub mod product_appstack;
@@ -97,6 +101,7 @@ pub mod reference_status_fixture;
 #[cfg(feature = "component-lab")]
 pub mod reference_tray_fixture;
 pub mod scene_runtime;
+pub mod shell_space;
 pub mod shortcuts;
 pub mod theme;
 pub mod window_card_gesture;

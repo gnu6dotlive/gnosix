@@ -105,3 +105,33 @@ bureau (restauration), clic droit cache, Échap annule. Preuve imbriquée
 `bureau-nu`/`applications` pass dans `docs/evidence/adr027-window-card/`.
 Limites : cibles AppStack/Bar/défausse et vol de saisie non routés ; bind Lua
 hôte non édité (bloc gnosix.conf comme ADR-025).
+
+## Négociation d’espace des extrusions + join Réglages — 2026-12-30
+
+`shell_space::negotiate` (pur) fait glisser le menu contextuel de la Bar le
+long de son rail pour éviter le Deck/la cache/AppStack/Réglages/WS/etc.
+(`Preferred`/`Slide`/`MinimalOverlap`, reçu `GNOS_UX_SHELL_SPACE
+surface=bar_menu`) ; la hauteur des fiches du Deck est négociée avec la place
+entre le Deck et le bord/la Bar opposés (`fit_sheet_height`, reçu
+`surface=deck_sheet strategy=fit`). Réglages gagne le pont de navigation de la
+maquette (`.nv.joins` + `::before`) : la rangée courante dans la dernière
+colonne ouvre sur la carte de page (`nav_join_for`, coins droits carrés,
+pont 16 px). Q9 : `reglages-deck` amélioré `0.019745 → 0.016107`, `bar-menu`
+0.014679, `deck-menu` 0.016835, `bureau-nu` 0.016744, `applications` 0.015041
+tous pass ; tests `shell_space` 6 + join Réglages ; suite 1179 passés.
+Preuve : `docs/evidence/ui-shell-space/`.
+
+## Surfaces Q11 + finitions shell — 2026-12-30
+
+Vue d’ensemble / sélecteur (`overview_surface.rs`), presse-papiers
+(`clipboard_history.rs` + `wl-copy`/`wl-paste`), invite polkit
+(`polkit_prompt.rs` + PAM réel `libpam`), capture/partage
+(`capture_share.rs` + capture réelle portail xdg `ashpd::desktop::screenshot`)
+et panneau natif cliquable/clavier `scene_runtime/q11.rs`. Menus contextuels
+Bar négociés dans l’espace (`shell_space::negotiate`), fiches Deck ajustées,
+pont nav Réglages (`nav_join_for`), dispersion pointeur des jetons.
+Q9 pass : `bureau-nu` 0.016389, `applications` 0.014889, `bar-menu`
+0.015941, `deck-menu` 0.015144, `reglages-deck` 0.016047 ; tests 1190
+passés, 1 ignoré ; preuve `docs/evidence/q11-surfaces/`. Limites : agent D-Bus
+polkit, veilleur presse-papiers, ScreenCast vidéo et rectangle de zone natif
+restent à brancher.

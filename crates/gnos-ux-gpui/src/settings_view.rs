@@ -1032,6 +1032,7 @@ pub fn settings_layer(
         .items_center()
         .justify_center()
         .child(crate::icons::icon("x", 18.0, COLOR_ON_SURFACE));
+    let nav_join = frame.nav_join;
     let nav = frame.nav.into_iter().map(|item| {
         if let Some(category) = item.category {
             return placed(item.rect, (0.0, 0.0))
@@ -1078,6 +1079,37 @@ pub fn settings_layer(
         .border_2()
         .border_color(rgba(COLOR_PRIMARY))
     });
+    // Mockup `.nv.joins` + panel `::before`: the current nav row opens into
+    // the page card across the gap, with its right corners squared.
+    let join_bridge = nav_join.map(|join| {
+        let r = join.rect;
+        let fill = rgba(COLOR_SURFACE_CONTAINER_HIGHEST);
+        div()
+            .absolute()
+            .left(px(r.x))
+            .top(px(r.y))
+            .w(px(r.width))
+            .h(px(r.height))
+            .bg(fill)
+            .child(
+                div()
+                    .absolute()
+                    .left(px(-join.radius))
+                    .top(px(0.0))
+                    .w(px(join.radius))
+                    .h(px(join.radius))
+                    .bg(fill),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left(px(-join.radius))
+                    .top(px(r.height - join.radius))
+                    .w(px(join.radius))
+                    .h(px(join.radius))
+                    .bg(fill),
+            )
+    });
     let state = match frame.hovered {
         Some(Target::Button(r, _)) => Some(placed(r, (0.0, 0.0)).rounded(px(6.0)).bg(with_alpha(
             COLOR_ON_SURFACE,
@@ -1116,6 +1148,7 @@ pub fn settings_layer(
         .child(heading)
         .child(close)
         .children(nav)
+        .children(join_bridge)
         .children(state)
         .children(focus_ring)
 }

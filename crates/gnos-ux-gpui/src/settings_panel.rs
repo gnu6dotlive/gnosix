@@ -112,6 +112,34 @@ fn nav_width(panel_width: f32) -> f32 {
 }
 pub const STEP_SIZE: f32 = 28.0;
 
+/// Visual join bridge between the current navigation row and the page card
+/// when the row touches the page's side (the mockup's `.nv.joins` + panel
+/// `::before` fillet piece).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NavJoin {
+    /// The gap between the row's right edge and the page card's left edge.
+    pub rect: Rect,
+    pub radius: f32,
+}
+
+/// The join bridge for a navigable current row: only when its right edge is
+/// on the page's side and it stands vertically inside the page card.
+pub fn nav_join_for(nav: &[NavPaint], page_surface: Rect, gap: f32) -> Option<NavJoin> {
+    let current = nav
+        .iter()
+        .find(|item| item.current && item.page.is_some())?;
+    let row = current.rect;
+    let right = row.x + row.width;
+    let touches = (page_surface.x - gap - right).abs() < 1.0;
+    let vertical = row.y >= page_surface.y - 0.5
+        && row.y + row.height <= page_surface.y + page_surface.height + 0.5;
+    let bridge = page_surface.x - right;
+    (touches && vertical && bridge > 0.5).then_some(NavJoin {
+        rect: Rect::new(right, row.y, bridge, row.height),
+        radius: 6.0,
+    })
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct NavPaint {
     pub category: Option<Category>,
@@ -274,6 +302,9 @@ pub struct SettingsFrame {
     pub heading: Rect,
     pub page_surface: Rect,
     pub close: Rect,
+    /// The mockup's join bridge: the current nav row opens onto the page
+    /// card when it touches the page's side.
+    pub nav_join: Option<NavJoin>,
     pub nav: Vec<NavPaint>,
     /// The page control holding keyboard focus, when focus is in the page.
     pub focused: Option<(Rect, SettingsAction)>,
@@ -1165,6 +1196,7 @@ impl SettingsHost {
             heading: title,
             page_surface: page_area,
             close,
+            nav_join: None,
             nav,
             page_area,
             lines,
@@ -1361,6 +1393,7 @@ impl SettingsHost {
                 .press
                 .and_then(|p| Self::target_at(close, &nav, page_area, &lines, p))
                 == hovered;
+        let nav_join = nav_join_for(&nav, page_surface, GAP);
         SettingsFrame {
             hovered,
             pressed,
@@ -1375,6 +1408,7 @@ impl SettingsHost {
             heading,
             page_surface,
             close,
+            nav_join,
             nav,
             page_area,
             lines,
@@ -2301,5 +2335,51 @@ mod tests {
         let row = deck_row(&toggle, 360.0);
         assert!(row.beside);
         assert_eq!(row.control_x, 360.0 - 48.0);
+    }
+    #[test]
+    fn the_current_nav_row_joins_the_page_card_when_it_touches_it() {
+        let page = Rect::new(560.0, 100.0, 300.0, 600.0);
+        let gap = 16.0;
+        let nav = vec![
+            NavPaint {
+                category: None,
+                page: Some(PageId::Appearance),
+                rect: Rect::new(60.0, 120.0, 191.0, 32.0),
+                current: false,
+            },
+            NavPaint {
+                category: None,
+                page: Some(PageId::Deck),
+                rect: Rect::new(60.0, 160.0, 191.0, 32.0),
+                current: true,
+            },
+            NavPaint {
+                category: None,
+                page: Some(PageId::Controls),
+                rect: Rect::new(267.0, 120.0, 191.0, 32.0),
+                current: false,
+            },
+            NavPaint {
+                category: None,
+                page: Some(PageId::About),
+                rect: Rect::new(267.0, 160.0, 191.0, 32.0),
+                current: false,
+            },
+        ];
+        // The current row in the first column does not touch the page card.
+        assert!(nav_join_for(&nav, page, gap).is_none());
+        // In the last column its right edge is 16 px from the page card:
+        // the bridge spans exactly that gap at the row's height.
+        let mut last_column = nav.clone();
+        last_column[1].rect.x = 321.0; // right = 512, page.x - 16 = 544? fix below
+        last_column[1].rect.x = 560.0 - gap - 191.0;
+        let join = nav_join_for(&last_column, page, gap).expect("join bridge");
+        assert_eq!(join.rect.x, 560.0 - gap);
+        assert_eq!(join.rect.width, gap);
+        assert_eq!(join.rect.y, last_column[1].rect.y);
+        assert_eq!(join.rect.height, last_column[1].rect.height);
+        // Scrolled out of the page card's vertical span, no bridge.
+        last_column[1].rect.y = 700.0;
+        assert!(nav_join_for(&last_column, page, gap).is_none());
     }
 }
