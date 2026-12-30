@@ -116,6 +116,10 @@ for _ in $(seq 1 50); do
   grep -q '"namespace": "gnos.ux:scene"' "$RUN/logs/layers.json" && break
   sleep 0.1
 done
+# A capture taken the instant the layer appears sees the compositor's
+# fade-in (roughly 60 % brightness on the wallpaper). Let the first frames
+# settle before measuring the resting scene.
+sleep 1.2
 if command -v grim >/dev/null; then
   grim "$RUN/scene.png" 2>"$RUN/logs/grim.err" || true
 fi

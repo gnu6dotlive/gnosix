@@ -15,9 +15,9 @@ use crate::reference_bar::{COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_PRI
 use gpui::prelude::*;
 use gpui::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, InteractiveElement, IntoElement,
-    ParentElement, Render, Styled, Subscription, Window, div, fill, linear_color_stop,
-    linear_gradient, point, px, rgba, size,
+    ParentElement, Render, RenderImage, Styled, Subscription, Window, div, point, px, rgba, size,
 };
+use std::sync::Arc;
 
 pub const DESKTOP_NAMESPACE: &str = "gnosix-desktop";
 
@@ -151,6 +151,8 @@ impl DesktopModel {
 pub struct DesktopLayer {
     model: Entity<DesktopModel>,
     _observe: Subscription,
+    /// PARITE-AGNOSIX: the default `lueur` ground, rasterised once per size.
+    fallback: Option<((u32, u32), Arc<RenderImage>)>,
 }
 
 impl DesktopLayer {
@@ -159,6 +161,7 @@ impl DesktopLayer {
         Self {
             model,
             _observe: observe,
+            fallback: None,
         }
     }
 
@@ -555,72 +558,154 @@ impl Render for DesktopLayer {
             // region is the modules only). Cover, not fill: while the surface
             // takes its final size, a picture prepared for the previous one is
             // cropped a little rather than stretched.
-            Some(path) => base.child({
-                use gpui::StyledImage as _;
+            Some(path) => base.child(
                 gpui::img(path)
                     .absolute()
                     .top_0()
                     .left_0()
                     .size_full()
-                    .object_fit(gpui::ObjectFit::Cover)
-            }),
+                    .object_fit(gpui::ObjectFit::Cover),
+            ),
             // PARITE-AGNOSIX: the mockup's default ground when no picture is
-            // chosen: warm pools over a dark ground, with its dot weave.
-            None => base.child(agnosix_wallpaper()),
+            // chosen: its radial pools, ground gradient and dot weave, exact.
+            None => {
+                let (w, h) = (
+                    viewport.0.round().max(1.0) as u32,
+                    viewport.1.round().max(1.0) as u32,
+                );
+                if self
+                    .fallback
+                    .as_ref()
+                    .is_none_or(|((fw, fh), _)| (*fw, *fh) != (w, h))
+                {
+                    let pixels = agnosix_wallpaper_image(w, h);
+                    let image = Arc::new(RenderImage::new(vec![image::Frame::new(pixels)]));
+                    if let Some((_, old)) = self.fallback.replace(((w, h), image)) {
+                        cx.drop_image(old, None);
+                    }
+                }
+                let image = self
+                    .fallback
+                    .as_ref()
+                    .expect("fallback image was just prepared")
+                    .1
+                    .clone();
+                base.child(gpui::img(image).absolute().top_0().left_0().size_full())
+            }
         };
         base.child(root.absolute().top_0().left_0())
     }
 }
 
-/// The Agnosix default desktop ground: the warm `wp-*` pools and `wp-dot`
-/// weave from `gnu6/desk` `src/render/tokens.js`. Painted behind the desktop
-/// modules, never taking input itself.
-fn agnosix_wallpaper() -> impl IntoElement {
-    gpui::canvas(
-        |_, _, _| (),
-        |bounds, _, window, _| {
-            let ground = linear_gradient(
-                135.0,
-                linear_color_stop(rgba(0x3d2e1cff), 0.0),
-                linear_color_stop(rgba(0x1b150eff), 1.0),
-            );
-            window.paint_quad(fill(bounds, ground));
-            let warm = linear_gradient(
-                35.0,
-                linear_color_stop(rgba(0x8a6a3ecc), 0.0),
-                linear_color_stop(rgba(0x2a201600), 1.0),
-            );
-            window.paint_quad(fill(bounds, warm));
-            let pool = linear_gradient(
-                310.0,
-                linear_color_stop(rgba(0xb08a5500), 0.0),
-                linear_color_stop(rgba(0xb08a5588), 1.0),
-            );
-            window.paint_quad(fill(bounds, pool));
-            let x0 = f32::from(bounds.origin.x);
-            let y0 = f32::from(bounds.origin.y);
-            let right = x0 + f32::from(bounds.size.width);
-            let bottom = y0 + f32::from(bounds.size.height);
-            let step = 26.0_f32;
-            let dot = 1.6_f32;
-            let mut y = y0 + 10.0;
-            while y < bottom {
-                let mut x = x0 + 10.0;
-                while x < right {
-                    window.paint_quad(fill(
-                        Bounds::new(point(px(x), px(y)), size(px(dot), px(dot))),
-                        rgba(0x0000002e),
-                    ));
-                    x += step;
-                }
-                y += step;
-            }
+/// The Agnosix default desktop ground: the `lueur` wallpaper of `gnu6/desk`
+/// `index.html` (`radial-gradient(60% 70% at 18% 30%, …)`, the 160° ground
+/// gradient, and the 22×26 dot weave at `rgba(0,0,0,.18)`). Rasterised once
+/// per output size into BGRA, as GPUI's `RenderImage` expects.
+fn agnosix_wallpaper_image(width: u32, height: u32) -> image::RgbaImage {
+    let (wf, hf) = (width.max(1) as f32, height.max(1) as f32);
+    let mut bytes = Vec::with_capacity(width as usize * height as usize * 4);
+    for y in 0..height {
+        for x in 0..width {
+            let [r, g, b] = agnosix_wallpaper_rgb(x as f32 + 0.5, y as f32 + 0.5, wf, hf);
+            bytes.extend_from_slice(&[b, g, r, 255]);
+        }
+    }
+    image::RgbaImage::from_raw(width, height, bytes)
+        .expect("the wallpaper buffer has exactly width × height × 4 bytes")
+}
+
+/// One pixel of the `lueur` ground, composited in the wallpaper's CSS order
+/// (the first radial gradient list entry is on top): ground gradient, wp-3
+/// pool, wp-2 pool, wp-1 pool, then the dot weave.
+fn agnosix_wallpaper_rgb(x: f32, y: f32, width: f32, height: f32) -> [u8; 3] {
+    let wp1 = [0x8a as f32, 0x6a as f32, 0x3e as f32];
+    let wp2 = [0x5b as f32, 0x44 as f32, 0x26 as f32];
+    let wp3 = [0xb0 as f32, 0x8a as f32, 0x55 as f32];
+    let wp4 = [0x3d as f32, 0x2e as f32, 0x1c as f32];
+    let wp5 = [0x2a as f32, 0x20 as f32, 0x16 as f32];
+    let wp6 = [0x1b as f32, 0x15 as f32, 0x0e as f32];
+    let lerp = |a: [f32; 3], b: [f32; 3], t: f32| -> [f32; 3] {
+        [
+            a[0] + (b[0] - a[0]) * t,
+            a[1] + (b[1] - a[1]) * t,
+            a[2] + (b[2] - a[2]) * t,
+        ]
+    };
+    let over = |dst: [f32; 3], src: [f32; 3], alpha: f32| -> [f32; 3] {
+        [
+            dst[0] * (1.0 - alpha) + src[0] * alpha,
+            dst[1] * (1.0 - alpha) + src[1] * alpha,
+            dst[2] * (1.0 - alpha) + src[2] * alpha,
+        ]
+    };
+    // linear-gradient(160deg, wp-4, wp-5 60%, wp-6): CSS angles run clockwise
+    // from up, so 160° points down and a little right.
+    let theta = 160.0_f32.to_radians();
+    let (dx, dy) = (theta.sin(), -theta.cos());
+    let line = (width * dx).abs() + (height * dy).abs();
+    let t = (((x - width / 2.0) * dx + (y - height / 2.0) * dy) / line + 0.5).clamp(0.0, 1.0);
+    let mut rgb = if t <= 0.6 {
+        lerp(wp4, wp5, t / 0.6)
+    } else {
+        lerp(wp5, wp6, (t - 0.6) / 0.4)
+    };
+    // radial-gradient(Rx Ry at Cx Cy, colour 0, transparent stop).
+    struct Pool {
+        cx: f32,
+        cy: f32,
+        rx: f32,
+        ry: f32,
+        stop: f32,
+        colour: [f32; 3],
+    }
+    let pools = [
+        Pool {
+            cx: 0.55,
+            cy: 0.20,
+            rx: 0.40,
+            ry: 0.40,
+            stop: 0.70,
+            colour: wp3,
         },
-    )
-    .absolute()
-    .left(px(0.0))
-    .top(px(0.0))
-    .size_full()
+        Pool {
+            cx: 0.80,
+            cy: 0.70,
+            rx: 0.50,
+            ry: 0.60,
+            stop: 0.65,
+            colour: wp2,
+        },
+        Pool {
+            cx: 0.18,
+            cy: 0.30,
+            rx: 0.60,
+            ry: 0.70,
+            stop: 0.60,
+            colour: wp1,
+        },
+    ];
+    for pool in pools {
+        let nx = (x - pool.cx * width) / (pool.rx * width);
+        let ny = (y - pool.cy * height) / (pool.ry * height);
+        let distance = (nx * nx + ny * ny).sqrt();
+        let alpha = (1.0 - distance / pool.stop).clamp(0.0, 1.0);
+        if alpha > 0.0 {
+            rgb = over(rgb, pool.colour, alpha);
+        }
+    }
+    // The dot weave: radial-gradient(rgba(0,0,0,.18) 1.4px, transparent
+    // 1.6px), background-size: 22px 26px; at 1× the tile paints a 2×4 px
+    // dot (ellipse rx 1, ry 2 around the 11,13 tile centre).
+    let tx = (x.rem_euclid(22.0) - 11.0) / 1.0;
+    let ty = (y.rem_euclid(26.0) - 13.0) / 2.0;
+    if tx * tx + ty * ty <= 1.0 {
+        rgb = over(rgb, [0.0, 0.0, 0.0], 0.18);
+    }
+    [
+        rgb[0].round().clamp(0.0, 255.0) as u8,
+        rgb[1].round().clamp(0.0, 255.0) as u8,
+        rgb[2].round().clamp(0.0, 255.0) as u8,
+    ]
 }
 
 /// Open the desktop surface for one output and return its model.
@@ -661,4 +746,42 @@ pub fn open_desktop_layer(
     .ok()?;
     println!("GNOS_UX_DESKTOP state=opened namespace={DESKTOP_NAMESPACE}");
     Some(model)
+}
+
+#[cfg(test)]
+mod wallpaper_tests {
+    use super::*;
+
+    #[test]
+    fn the_default_ground_matches_the_mockup_pools_and_dot_weave() {
+        // Samples from the maquette's `lueur` background at 916×1042.
+        for (x, y, expected) in [
+            (200.5, 150.5, [106u8, 81, 48]),
+            (450.5, 50.5, [106, 83, 51]),
+            (100.5, 500.5, [96, 73, 44]),
+            (800.5, 500.5, [62, 46, 28]),
+            (800.5, 800.5, [75, 56, 32]),
+        ] {
+            let got = agnosix_wallpaper_rgb(x, y, 916.0, 1042.0);
+            for c in 0..3 {
+                assert!(
+                    (i32::from(got[c]) - i32::from(expected[c])).abs() <= 2,
+                    "({x},{y}) channel {c}: {got:?} vs {expected:?}"
+                );
+            }
+        }
+        // A dot cell (x 10..11 mod 22, y 11..14 mod 26) is darker than its
+        // neighbour outside the dot.
+        let dot = agnosix_wallpaper_rgb(120.5, 141.5, 916.0, 1042.0);
+        let plain = agnosix_wallpaper_rgb(124.5, 141.5, 916.0, 1042.0);
+        assert!(dot[0] + dot[1] + dot[2] < plain[0] + plain[1] + plain[2]);
+    }
+
+    #[test]
+    fn the_wallpaper_image_is_bgra_of_the_requested_size() {
+        let image = agnosix_wallpaper_image(22, 26);
+        assert_eq!(image.dimensions(), (22, 26));
+        let [r, g, b] = agnosix_wallpaper_rgb(0.5, 0.5, 22.0, 26.0);
+        assert_eq!(&image.as_raw()[..4], &[b, g, r, 255]);
+    }
 }
