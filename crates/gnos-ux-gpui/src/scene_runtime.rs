@@ -384,6 +384,12 @@ struct SceneHost {
     /// drag and the last pointer over the scene.
     #[cfg(feature = "component-lab")]
     deck_pins_writable: bool,
+    /// ADR-015 (V-006): whether no explicit pin preference exists yet, so
+    /// the default hand fills the Deck; and the last default receipt.
+    #[cfg(feature = "component-lab")]
+    deck_defaults_allowed: bool,
+    #[cfg(feature = "component-lab")]
+    deck_defaults_reported: Option<String>,
     /// DECK-01F (B10): whether the pins of `deck.json` were offered to the
     /// profile once, and pins sent to the profile that it has not reflected
     /// yet (shown meanwhile, so nothing snaps back).
@@ -1750,6 +1756,10 @@ connectivity={} checked={} overlay={} scene_output={}",
             deck_pins: deck_pins.0,
             #[cfg(feature = "component-lab")]
             deck_pins_writable: deck_pins.1,
+            #[cfg(feature = "component-lab")]
+            deck_defaults_allowed: deck_pins.2,
+            #[cfg(feature = "component-lab")]
+            deck_defaults_reported: None,
             #[cfg(all(feature = "component-lab", feature = "r12-production-client"))]
             deck_pins_imported: false,
             #[cfg(all(feature = "component-lab", feature = "r12-production-client"))]
@@ -2709,8 +2719,29 @@ impl Render for SceneHost {
             if self.review_native_rail {
                 let runtime = &self.product_runtime;
                 let installed = runtime.installed_applications();
+                let default_pins = if self.deck_defaults_allowed && self.deck_pins.pinned.is_empty()
+                {
+                    crate::deck::default_pins(&installed)
+                } else {
+                    Vec::new()
+                };
+                if !default_pins.is_empty() {
+                    let reported = default_pins.join(";");
+                    if self.deck_defaults_reported.as_deref() != Some(reported.as_str()) {
+                        println!(
+                            "GNOS_UX_DECK_PINS status=default source=catalog count={} pins=[{reported}]",
+                            default_pins.len()
+                        );
+                        self.deck_defaults_reported = Some(reported);
+                    }
+                }
+                let pins: &[String] = if default_pins.is_empty() {
+                    &self.deck_pins.pinned
+                } else {
+                    &default_pins
+                };
                 let cards = crate::deck::deck_cards(
-                    &self.deck_pins.pinned,
+                    pins,
                     &installed,
                     runtime.application_targets(),
                     |class| {

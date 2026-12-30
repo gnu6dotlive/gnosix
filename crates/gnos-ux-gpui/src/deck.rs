@@ -130,6 +130,46 @@ fn ignored(window: &ProductApplicationContent) -> bool {
         .any(|tag| crate::reference_bar::WORKSPACE_IGNORED_TAGS.contains(&tag.as_str()))
 }
 
+/// ADR-015 (V-006): the default hand when no pin preference exists.
+///
+/// The mockup's product hand is six application cards (Files, Terminal,
+/// Editor, Browser, Music, Chat). The native shell has no site pages: it
+/// fills each role from the installed catalogue by desktop categories, in
+/// the catalogue's id order, without repeating an application. A fresh
+/// profile therefore starts with a useful Deck instead of only its modules;
+/// any explicit pin list (including the empty one) replaces it.
+pub fn default_pins(installed: &[ProductInstalledApplicationContent]) -> Vec<String> {
+    const ROLES: [fn(&ProductInstalledApplicationContent) -> bool; 6] = [
+        |entry| has_category(entry, &["FileManager"]),
+        |entry| has_category(entry, &["TerminalEmulator"]),
+        |entry| has_category(entry, &["TextEditor", "IDE"]),
+        |entry| has_category(entry, &["WebBrowser"]),
+        |entry| has_category(entry, &["AudioPlayer", "Player"]),
+        |entry| has_category(entry, &["Chat", "InstantMessaging"]),
+    ];
+    let mut pins: Vec<String> = Vec::new();
+    for role in ROLES {
+        let Some(entry) = installed.iter().find(|entry| {
+            role(entry)
+                && !pins
+                    .iter()
+                    .any(|pin| pin == entry.reference.entry().as_str())
+        }) else {
+            continue;
+        };
+        pins.push(entry.reference.entry().as_str().to_owned());
+    }
+    pins
+}
+
+fn has_category(entry: &ProductInstalledApplicationContent, wanted: &[&str]) -> bool {
+    entry.categories.iter().any(|category| {
+        wanted
+            .iter()
+            .any(|want| category.eq_ignore_ascii_case(want))
+    })
+}
+
 /// The Deck's appcards: pins first (pin order), then running applications
 /// that are not pinned (first-observed order).
 pub fn deck_cards(

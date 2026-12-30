@@ -457,12 +457,25 @@ impl SceneHost {
     /// `gnosix.deck.v1`). A store that was refused at start is never
     /// rewritten; a failed write keeps the pins as they were.
     fn save_deck_pins(&mut self, pins: Vec<String>, op: &str, key: &str, cx: &mut Context<Self>) {
+        // ADR-015: while the default hand is shown, its visible cards are
+        // the baseline; the first edit turns them into an explicit list.
+        let defaults_active = self.deck_defaults_allowed && self.deck_pins.pinned.is_empty();
+        let current: Vec<String> = if defaults_active {
+            self.deck_cards
+                .iter()
+                .filter(|card| card.pinned)
+                .map(|card| card.key.clone())
+                .collect()
+        } else {
+            self.deck_pins.pinned.clone()
+        };
         #[cfg(feature = "r12-production-client")]
-        if pins != self.deck_pins.pinned && self.deck_pins_profiled(cx) {
+        if pins != current && self.deck_pins_profiled(cx) {
             let outcome = self.write_deck_pins(&pins, cx);
             if outcome == "SENT" {
                 self.deck_pins_pending = Some((pins.clone(), Instant::now()));
                 self.deck_pins.pinned = pins;
+                self.deck_defaults_allowed = false;
             }
             println!(
                 "GNOS_UX_DECK_PIN op={op} key={key} outcome={outcome} store=profile pins=[{}]",
@@ -472,7 +485,7 @@ impl SceneHost {
         }
         #[cfg(not(feature = "r12-production-client"))]
         let _ = &cx;
-        let outcome = if pins == self.deck_pins.pinned {
+        let outcome = if pins == current {
             "UNCHANGED".to_owned()
         } else if !self.deck_pins_writable {
             "REFUSED detail=store_unreadable".to_owned()
@@ -484,6 +497,7 @@ impl SceneHost {
             match next.save(&path) {
                 Ok(()) => {
                     self.deck_pins = next;
+                    self.deck_defaults_allowed = false;
                     "SAVED".to_owned()
                 }
                 Err(error) => format!("FAILED detail={error}"),
@@ -521,9 +535,21 @@ impl SceneHost {
             Err(error) => return format!("REFUSED detail=store_{error}"),
         };
         stored.modules = modules.clone();
+        // ADR-015: if the default hand fills the Deck, record what is shown
+        // with the modules so a restart does not lose the cards.
+        if self.deck_defaults_allowed && self.deck_pins.pinned.is_empty() {
+            stored.pinned = self
+                .deck_cards
+                .iter()
+                .filter(|card| card.pinned)
+                .map(|card| card.key.clone())
+                .collect();
+        }
         match stored.save(&path) {
             Ok(()) => {
+                self.deck_pins.pinned = stored.pinned;
                 self.deck_pins.modules = modules;
+                self.deck_defaults_allowed = false;
                 self.deck_module_press = None;
                 self.start_motion_driver(cx);
                 cx.notify();
@@ -1290,6 +1316,9 @@ impl SceneHost {
         match profile {
             Some(ids) => {
                 self.deck_pins_imported = true;
+                // ADR-015: an explicit profile list (even empty) replaces the
+                // default hand.
+                self.deck_defaults_allowed = false;
                 if ids != self.deck_pins.pinned {
                     println!(
                         "GNOS_UX_DECK_PINS status=profile count={} pins=[{}]",
@@ -1320,6 +1349,7 @@ impl SceneHost {
                 if outcome == "SENT" {
                     self.deck_pins_pending = Some((ids.clone(), Instant::now()));
                     self.deck_pins.pinned = ids.clone();
+                    self.deck_defaults_allowed = false;
                 }
                 println!(
                     "GNOS_UX_DECK_PINS status=importing source=deck.json count={} dropped={dropped} outcome={outcome}",
