@@ -505,7 +505,7 @@ fn token_stacking_and_group_gaps_follow_the_look() {
     assert!((gap_between + TOKEN * 0.42).abs() < 1e-3);
 
     let mut spread = spaced;
-    spread.module_spread = true;
+    spread.module_spread = 1.0;
     let layout = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 0.0, &spread);
     let gap = layout.modules[1].1.x - (layout.modules[0].1.x + TOKEN);
     assert!(
@@ -551,4 +551,59 @@ fn the_held_card_keeps_the_decks_form_and_face() {
     let tarot = held_card(CardForm::Tarot, CardFace::Dark, 48.0, 84.0);
     assert_eq!(tarot.pip_lift, 8.0);
     assert!(tarot.dark && tarot.corners && !tarot.tile);
+}
+
+#[test]
+fn the_spread_approaches_exponentially_and_blends_the_token_gap() {
+    use crate::deck::{SPREAD_TAU_MS, spread_approach};
+    use crate::surface_prefs::SurfacePrefs;
+    // One time constant leaves ~e^-1 of the distance.
+    let one = spread_approach(0.0, 1.0, SPREAD_TAU_MS / 1000.0, 1.0, false);
+    assert!((one - (1.0 - (-1.0_f32).exp())).abs() < 1e-5, "{one}");
+    // Frame-rate independent: two half steps equal one whole step.
+    let half = SPREAD_TAU_MS / 2000.0;
+    let a = spread_approach(
+        spread_approach(0.2, 1.0, half, 1.0, false),
+        1.0,
+        half,
+        1.0,
+        false,
+    );
+    let b = spread_approach(0.2, 1.0, 2.0 * half, 1.0, false);
+    assert!((a - b).abs() < 1e-5, "{a} vs {b}");
+    // Faster tempo approaches sooner; reduced motion snaps at once.
+    let fast = spread_approach(0.0, 1.0, 0.07, 2.0, false);
+    let slow = spread_approach(0.0, 1.0, 0.07, 1.0, false);
+    assert!(fast > slow);
+    assert_eq!(spread_approach(0.0, 1.0, 0.0, 1.0, true), 1.0);
+    // The token gap follows the same blend.
+    let cards = vec![DeckCard {
+        key: "a.desktop".to_owned(),
+        entry: None,
+        name: "A".to_owned(),
+        icon: None,
+        pinned: true,
+        windows: Vec::new(),
+        focused: false,
+        suit: "♣",
+    }];
+    let spacing = DeckSpacing {
+        modules: Some(vec![
+            modules::DeckModuleId::Settings,
+            modules::DeckModuleId::AppStack,
+        ]),
+        ..DeckSpacing::default()
+    };
+    let rest = look_for(&SurfacePrefs::default());
+    let rest_layout = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 0.0, &rest);
+    let rest_gap = rest_layout.modules[1].1.x - (rest_layout.modules[0].1.x + TOKEN);
+    let mut half = rest;
+    half.module_spread = 0.5;
+    let half_layout = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 0.0, &half);
+    let half_gap = half_layout.modules[1].1.x - (half_layout.modules[0].1.x + TOKEN);
+    let open = GAP * 0.75;
+    assert!(
+        (half_gap - (rest_gap + open) / 2.0).abs() < 1e-3,
+        "{half_gap}"
+    );
 }

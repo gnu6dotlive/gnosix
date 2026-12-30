@@ -371,6 +371,16 @@ struct SceneHost {
     deck_look: crate::deck::DeckLook,
     #[cfg(feature = "component-lab")]
     deck_shape: Option<crate::deck::wave::DeckShape>,
+    /// V-006: the tokens' spread (0 at rest, 1 spread) approaching its
+    /// target as the mockup's `modSpread` does, its last step and counters.
+    #[cfg(feature = "component-lab")]
+    deck_spread: f32,
+    #[cfg(feature = "component-lab")]
+    deck_spread_at: Option<Instant>,
+    #[cfg(feature = "component-lab")]
+    deck_spread_moving: bool,
+    #[cfg(feature = "component-lab")]
+    deck_spread_frames: u32,
     /// DECK-FORM-01D: a Deck on a side edge (true: the left one) and its
     /// turn this frame; `None` on the top and bottom edges.
     #[cfg(feature = "component-lab")]
@@ -1917,6 +1927,14 @@ connectivity={} checked={} overlay={} scene_output={}",
             #[cfg(feature = "component-lab")]
             deck_shape: None,
             #[cfg(feature = "component-lab")]
+            deck_spread: 0.0,
+            #[cfg(feature = "component-lab")]
+            deck_spread_at: None,
+            #[cfg(feature = "component-lab")]
+            deck_spread_moving: false,
+            #[cfg(feature = "component-lab")]
+            deck_spread_frames: 0,
+            #[cfg(feature = "component-lab")]
             deck_side: None,
             #[cfg(feature = "component-lab")]
             deck_turn: None,
@@ -2781,24 +2799,19 @@ impl Render for SceneHost {
                     self.deck_cards.len() + 1,
                     free,
                 );
-                // ADR-018 (the mockup's `modSpread`): a surface in use or a
-                // pointer near the token group spreads the stacked tokens.
-                let near_modules = self.deck_last_pointer.is_some_and(|(px, py)| {
-                    self.deck_shape.as_ref().is_some_and(|shape| {
-                        shape.modules.iter().any(|(_, r)| {
-                            px >= r.x - 24.0
-                                && px <= r.x + r.width + 24.0
-                                && py >= r.y - 24.0
-                                && py <= r.y + r.height + 24.0
-                        })
-                    })
-                });
-                // V-006: the keyboard standing on a Deck module token spreads
-                // them too (the mockup's `deckmodule` focus).
-                self.deck_look.module_spread = self.settings.is_open()
-                    || self.stack.is_visible()
-                    || near_modules
-                    || self.deck_keys_active();
+                // ADR-018/V-006 (the mockup's `modSpread`): a surface in
+                // use, a pointer near the token group or the keyboard on a
+                // Deck module spreads them through the approach spring.
+                if self.effective_reduced_motion() {
+                    self.deck_spread = if self.module_spread_target() {
+                        1.0
+                    } else {
+                        0.0
+                    };
+                } else if self.deck_spread_needs_driver() {
+                    self.start_motion_driver(cx);
+                }
+                self.deck_look.module_spread = self.deck_spread;
                 let width = crate::deck::deck_width_spaced_with_look(
                     &self.deck_cards,
                     &spacing,

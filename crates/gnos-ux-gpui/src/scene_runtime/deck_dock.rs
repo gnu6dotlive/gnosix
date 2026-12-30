@@ -162,6 +162,87 @@ pub(super) fn load_deck_pins(native: bool) -> (crate::deck::DeckPins, bool, bool
 }
 
 impl SceneHost {
+    /// ADR-018/V-006: whether the stacked tokens want to be spread: a
+    /// surface in use, the pointer near their row, or the keyboard on a
+    /// Deck module (the mockup's `used || near || kbOn`).
+    pub(super) fn module_spread_target(&self) -> bool {
+        if self.settings.is_open() || self.stack.is_visible() || self.deck_keys_active() {
+            return true;
+        }
+        self.deck_last_pointer.is_some_and(|(px, py)| {
+            self.deck_shape.as_ref().is_some_and(|shape| {
+                shape.modules.iter().any(|(_, r)| {
+                    px >= r.x - 24.0
+                        && px <= r.x + r.width + 24.0
+                        && py >= r.y - 24.0
+                        && py <= r.y + r.height + 24.0
+                })
+            })
+        })
+    }
+
+    /// V-006: whether the spread still has to move toward its target.
+    pub(super) fn deck_spread_needs_driver(&self) -> bool {
+        let target = if self.module_spread_target() {
+            1.0
+        } else {
+            0.0
+        };
+        self.deck_spread_moving || (self.deck_spread - target).abs() > 0.0005
+    }
+
+    /// V-006: advance the tokens' spread exponentially toward its target
+    /// (`approach(..., 70 / tempo, reduced)` in the mockup); true while it
+    /// still moves.
+    pub(super) fn tick_deck_spread(&mut self, now: Instant, reduced: bool) -> bool {
+        let target = if self.module_spread_target() {
+            1.0
+        } else {
+            0.0
+        };
+        let previous = self.deck_spread;
+        let was_moving = self.deck_spread_moving;
+        if reduced {
+            let changed = (previous - target).abs() > 0.0005;
+            self.deck_spread = target;
+            self.deck_spread_at = None;
+            if changed || was_moving {
+                println!(
+                    "GNOS_UX_DECK_SPREAD state=settled value={:.3} frames=0",
+                    self.deck_spread
+                );
+            }
+            self.deck_spread_moving = false;
+            self.deck_spread_frames = 0;
+            return false;
+        }
+        let dt = self
+            .deck_spread_at
+            .map_or(1.0 / 60.0, |last| {
+                now.saturating_duration_since(last).as_secs_f32()
+            })
+            .clamp(1.0e-4, 0.1);
+        self.deck_spread_at = Some(now);
+        let next = crate::deck::spread_approach(previous, target, dt, self.motion_tempo(), false);
+        let moving = (next - target).abs() > 0.0005;
+        self.deck_spread = if moving { next } else { target };
+        if moving {
+            self.deck_spread_frames += 1;
+            self.deck_spread_moving = true;
+        } else {
+            if was_moving {
+                println!(
+                    "GNOS_UX_DECK_SPREAD state=settled value={:.3} frames={}",
+                    self.deck_spread, self.deck_spread_frames
+                );
+            }
+            self.deck_spread_moving = false;
+            self.deck_spread_frames = 0;
+            self.deck_spread_at = None;
+        }
+        moving
+    }
+
     /// DECK-01B: advances the magnification wave (DECK-01D: and a drag's
     /// gaps); true while either moves.
     pub(super) fn tick_deck(&mut self) -> bool {
@@ -178,7 +259,8 @@ impl SceneHost {
                 .as_mut()
                 .is_some_and(|drag| drag.tick(now, reduced));
             let hide = self.tick_deck_hide();
-            return wave || drag || hide;
+            let spread = self.tick_deck_spread(now, reduced);
+            return wave || drag || hide || spread;
         }
         false
     }
