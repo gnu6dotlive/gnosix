@@ -76,8 +76,8 @@ const { chromium } = require(pw);
         throw new Error('utilities: quick-settings envelope did not open');
       }
     }
-    if (action === 'reglages' || action === 'reglages-deck' || action === 'reglages-mouvements') {
-      const pageName = action === 'reglages-deck' ? 'deck' : action === 'reglages-mouvements' ? 'motion' : 'appearance';
+    if (action === 'reglages' || action === 'reglages-deck' || action === 'reglages-mouvements' || action === 'reglages-controles') {
+      const pageName = action === 'reglages-deck' ? 'deck' : action === 'reglages-mouvements' ? 'motion' : action === 'reglages-controles' ? 'controls' : 'appearance';
       const gear = page.locator('.deck [data-entity="card.main.module.settings"]').first();
       const box = await gear.boundingBox();
       if (!box) throw new Error('reglages: settings deck module not found');
@@ -95,14 +95,16 @@ const { chromium } = require(pw);
       if (await page.locator(`.panel.settings .setpage[data-page="${pageName}"]`).count() === 0) {
         throw new Error(`reglages: ${pageName} page not shown`);
       }
-      if (action === 'reglages-mouvements') {
-        // ADR-025: Mouvements is a product Settings page in gnosix. The
-        // mockup still prints its former lab-only note and lab badges over
-        // every LAB_PAGES entry; hide that stale notice and those badges so
-        // the pair compares the product page both sides actually own.
+      if (action === 'reglages-mouvements' || action === 'reglages-controles') {
+        // ADR-025: Mouvements and Contrôles are product Settings pages in
+        // gnosix. The mockup still prints its former lab-only notes and lab
+        // badges over LAB_PAGES entries; hide that stale chrome so the pair
+        // compares the product pages both sides actually own.
+        const pageId = action === 'reglages-mouvements' ? 'motion' : 'controls';
         await page.addStyleTag({ content: `
-          .panel.settings .setpage[data-page="motion"] > p.note:first-of-type { display: none !important; }
+          .panel.settings .setpage[data-page="${pageId}"] > p.note { display: none !important; }
           .panel.settings .nv .lab { display: none !important; }
+          .panel.settings .setpage[data-page="${pageId}"] .lab { display: none !important; }
         `});
         await page.waitForTimeout(150);
       }

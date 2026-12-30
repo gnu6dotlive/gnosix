@@ -1562,6 +1562,21 @@ impl SurfacePrefs {
         })
     }
 
+    /// Contrôles: set a launcher's fallback shell command.
+    pub fn set_launcher_command(&mut self, action: &str, cmd: &str) -> bool {
+        let cmd = crate::shortcuts::one_line(cmd);
+        self.edit_shortcuts(|reg| {
+            let Some(a) = reg.actions.get_mut(action) else {
+                return false;
+            };
+            if a.kind != crate::shortcuts::ActionKind::Launch {
+                return false;
+            }
+            a.cmd = cmd.clone();
+            true
+        })
+    }
+
     /// Contrôles: append a step to a macro; refused for an unknown step, a
     /// macro inside a macro, or a non-macro action.
     pub fn add_macro_step(&mut self, macro_id: &str, step: &str) -> bool {
@@ -2584,6 +2599,12 @@ mod tests {
         let macro_id = p.new_macro().expect("a new macro");
         assert_eq!(macro_id, "macro.custom");
         assert!(p.add_macro_step(&macro_id, "settings.open"));
+        assert!(p.set_launcher_command("launch.files", "skwir --new"));
+        assert!(!p.set_launcher_command("bogus", "x"));
+        assert_eq!(
+            p.shortcut_registry().actions["launch.files"].cmd,
+            "skwir --new"
+        );
         assert!(!p.add_macro_step(&macro_id, "macro.morning"));
         assert!(!p.add_macro_step(&macro_id, "ghost.action"));
         assert!(p.is_valid());

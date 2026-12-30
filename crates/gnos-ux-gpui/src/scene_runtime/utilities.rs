@@ -104,6 +104,8 @@ pub(super) struct UtilitiesState {
     pub(super) prompt: Option<WifiPrompt>,
     /// ADR-009: the focus-frame colour being typed as a token or `#rrggbb`.
     pub(super) wm_colour_prompt: Option<(crate::wm_options::FrameField, String)>,
+    /// ADR-025: the Contrôles text field being typed.
+    pub(super) shortcut_text_prompt: Option<(crate::settings_pages::ShortcutTextField, String)>,
     pub(super) reported: Option<String>,
     /// GNOSIX-INPUT-02: the keyboard layout as Settings last read it.
     #[cfg(feature = "r12-production-client")]
@@ -1040,6 +1042,7 @@ impl SceneHost {
             wm: crate::wm_options::current(),
             wm_apps: crate::settings_pages::wm_apps(&self.product_runtime),
             wm_colour_prompt: self.utilities_state.wm_colour_prompt.clone(),
+            shortcut_text_prompt: self.utilities_state.shortcut_text_prompt.clone(),
             thumbnail_apps: self.thumbnail_apps(),
             appstack_apps: {
                 let hidden = &crate::surface_prefs::current().appstack.hidden_apps;
@@ -1140,6 +1143,112 @@ impl SceneHost {
 
     /// SETTINGS-02C: a key while a passphrase is being typed. Returns
     /// whether the prompt took it.
+    /// ADR-025: typing on Contrôles — Backspace, Enter commits, Escape
+    /// cancels, every other printable key appends (96 chars max).
+    pub(super) fn settings_shortcut_text_key(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.utilities_state.shortcut_text_prompt.is_none() {
+            return false;
+        }
+        let keystroke = &event.keystroke;
+        match keystroke.key.as_str() {
+            "escape" => {
+                if let Some((slot, _)) = self.utilities_state.shortcut_text_prompt.take() {
+                    println!("GNOS_UX_SHORTCUT_TEXT op=cancelled field={}", slot.slug());
+                }
+            }
+            "backspace" => {
+                if let Some((_, text)) = self.utilities_state.shortcut_text_prompt.as_mut() {
+                    text.pop();
+                }
+            }
+            "enter" => {
+                let Some((slot, typed)) = self.utilities_state.shortcut_text_prompt.take() else {
+                    return true;
+                };
+                let mut prefs = crate::surface_prefs::current();
+                let reg = prefs.shortcut_registry();
+                let macro_id = reg
+                    .actions
+                    .iter()
+                    .filter(|(_, a)| a.kind == crate::shortcuts::ActionKind::Macro)
+                    .nth(usize::from(match slot {
+                        crate::settings_pages::ShortcutTextField::MacroName(i) => i,
+                        _ => 0,
+                    }))
+                    .map(|(id, _)| id.clone())
+                    .unwrap_or_default();
+                let command_id = reg
+                    .actions
+                    .iter()
+                    .filter(|(_, a)| a.kind == crate::shortcuts::ActionKind::Command)
+                    .nth(usize::from(match slot {
+                        crate::settings_pages::ShortcutTextField::CommandName(i)
+                        | crate::settings_pages::ShortcutTextField::CommandLine(i) => i,
+                        _ => 0,
+                    }))
+                    .map(|(id, _)| id.clone())
+                    .unwrap_or_default();
+                let launcher_id = reg
+                    .actions
+                    .iter()
+                    .filter(|(_, a)| a.kind == crate::shortcuts::ActionKind::Launch)
+                    .nth(usize::from(match slot {
+                        crate::settings_pages::ShortcutTextField::LauncherCmd(i) => i,
+                        _ => 0,
+                    }))
+                    .map(|(id, _)| id.clone())
+                    .unwrap_or_default();
+                let changed = match slot {
+                    crate::settings_pages::ShortcutTextField::MacroName(_) => {
+                        prefs.set_shortcut_name(&macro_id, &typed)
+                    }
+                    crate::settings_pages::ShortcutTextField::CommandName(_) => {
+                        prefs.set_shortcut_name(&command_id, &typed)
+                    }
+                    crate::settings_pages::ShortcutTextField::CommandLine(_) => {
+                        prefs.set_command_line(&command_id, &typed)
+                    }
+                    crate::settings_pages::ShortcutTextField::LauncherCmd(_) => {
+                        prefs.set_launcher_command(&launcher_id, &typed)
+                    }
+                };
+                if !changed {
+                    println!(
+                        "GNOS_UX_SHORTCUT_TEXT op=refused field={} value={typed:?}",
+                        slot.slug()
+                    );
+                    self.utilities_state.shortcut_text_prompt = Some((slot, typed));
+                } else {
+                    let outcome = crate::surface_prefs::save(&prefs).map_err(|e| e.to_string());
+                    println!(
+                        "GNOS_UX_SHORTCUT_TEXT op=commit field={} value={typed:?} changed={changed} outcome={outcome:?}",
+                        slot.slug()
+                    );
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                }
+            }
+            _ => {
+                if !keystroke.modifiers.control
+                    && !keystroke.modifiers.alt
+                    && !keystroke.modifiers.platform
+                    && let Some(ch) = keystroke.key_char.as_deref()
+                    && ch.chars().all(|c| !c.is_control())
+                    && let Some((_, text)) = self.utilities_state.shortcut_text_prompt.as_mut()
+                    && text.chars().count() < 96
+                {
+                    text.push_str(ch);
+                }
+            }
+        }
+        self.refresh_settings_lines(cx);
+        cx.notify();
+        true
+    }
+
     /// ADR-009: typing a focus-frame colour (token or `#rrggbb`).
     pub(super) fn settings_colour_key(
         &mut self,
@@ -1980,6 +2089,12 @@ impl SceneHost {
                 if changed {
                     crate::surface_prefs::SettingsChanged::announce(cx);
                 }
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::ShortcutText(slot) => {
+                self.utilities_state.shortcut_text_prompt = Some((slot, String::new()));
+                println!("GNOS_UX_SHORTCUT_TEXT op=prompt field={}", slot.slug());
                 self.refresh_settings_lines(cx);
                 cx.notify();
             }

@@ -7282,6 +7282,12 @@ impl Render for SceneHost {
                                 cx.stop_propagation();
                                 return;
                             }
+                            // ADR-025: a Contrôles text field being typed.
+                            #[cfg(feature = "component-lab")]
+                            if this.settings_shortcut_text_key(event, cx) {
+                                cx.stop_propagation();
+                                return;
+                            }
                             // ADR-009: a focus-frame colour being typed.
                             #[cfg(feature = "component-lab")]
                             if this.settings_colour_key(event, cx) {
