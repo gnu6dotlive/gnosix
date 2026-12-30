@@ -133,7 +133,8 @@ pub fn bind_for<'a>(reg: &'a ShortcutRegistry, mods: &[Mod], key: &str) -> Optio
     reg.binds.iter().find(|b| chord_key(&b.mods, &b.key) == k)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ActionKind {
     Dispatch,
     Shell,
@@ -143,10 +144,10 @@ pub enum ActionKind {
     Adopted,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Action {
     pub kind: ActionKind,
-    pub group: &'static str,
+    pub group: String,
     pub dispatcher: String,
     pub arg: String,
     pub app: String,
@@ -157,10 +158,10 @@ pub struct Action {
 }
 
 impl Action {
-    pub fn dispatch(group: &'static str, dispatcher: &str, arg: &str) -> Self {
+    pub fn dispatch(group: &str, dispatcher: &str, arg: &str) -> Self {
         Self {
             kind: ActionKind::Dispatch,
-            group,
+            group: group.to_owned(),
             dispatcher: dispatcher.to_owned(),
             arg: arg.to_owned(),
             app: String::new(),
@@ -171,10 +172,10 @@ impl Action {
         }
     }
 
-    pub fn shell(group: &'static str) -> Self {
+    pub fn shell(group: &str) -> Self {
         Self {
             kind: ActionKind::Shell,
-            group,
+            group: group.to_owned(),
             dispatcher: String::new(),
             arg: String::new(),
             app: String::new(),
@@ -185,10 +186,10 @@ impl Action {
         }
     }
 
-    pub fn launch(group: &'static str, app: &str, cmd: &str) -> Self {
+    pub fn launch(group: &str, app: &str, cmd: &str) -> Self {
         Self {
             kind: ActionKind::Launch,
-            group,
+            group: group.to_owned(),
             dispatcher: String::new(),
             arg: String::new(),
             app: app.to_owned(),
@@ -199,10 +200,10 @@ impl Action {
         }
     }
 
-    pub fn command(group: &'static str, name: &str, cmd: &str) -> Self {
+    pub fn command(group: &str, name: &str, cmd: &str) -> Self {
         Self {
             kind: ActionKind::Command,
-            group,
+            group: group.to_owned(),
             dispatcher: String::new(),
             arg: String::new(),
             app: String::new(),
@@ -213,10 +214,10 @@ impl Action {
         }
     }
 
-    pub fn macro_(group: &'static str, name: &str, icon: &str, steps: &[&str]) -> Self {
+    pub fn macro_(group: &str, name: &str, icon: &str, steps: &[&str]) -> Self {
         Self {
             kind: ActionKind::Macro,
-            group,
+            group: group.to_owned(),
             dispatcher: String::new(),
             arg: String::new(),
             app: String::new(),
@@ -230,7 +231,7 @@ impl Action {
     pub fn adopted(dispatcher: &str, arg: &str) -> Self {
         Self {
             kind: ActionKind::Adopted,
-            group: "adopted",
+            group: "adopted".to_owned(),
             dispatcher: dispatcher.to_owned(),
             arg: arg.to_owned(),
             app: String::new(),
@@ -248,13 +249,14 @@ pub struct RawBind {
     pub arg: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum BindOrigin {
     Owned,
     Adopted,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bind {
     pub mods: Vec<Mod>,
     pub key: String,
@@ -273,11 +275,18 @@ pub fn bind(mods: &[Mod], key: &str, action: &str) -> Bind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ShortcutRegistry {
     pub rev: u32,
     pub actions: BTreeMap<String, Action>,
     pub binds: Vec<Bind>,
+}
+
+impl Default for ShortcutRegistry {
+    fn default() -> Self {
+        default_registry()
+    }
 }
 
 /// A bind Hyprland reports (`hyprctl binds -j` or one parsed line).
@@ -907,9 +916,6 @@ pub fn registry_errors(reg: &ShortcutRegistry) -> Vec<String> {
         seen.insert(k);
     }
     for (id, a) in &reg.actions {
-        if a.kind == ActionKind::Command && a.cmd.is_empty() {
-            e.push(format!("{id}: a command without its line"));
-        }
         if a.kind != ActionKind::Macro {
             continue;
         }

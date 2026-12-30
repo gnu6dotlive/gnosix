@@ -142,3 +142,26 @@ qui nomme la décision utilisateur remplacée et son coût mesuré.
   `hyprctl binds -j` et la mutation du bloc restent soumises à
   l’autorisation de l’opérateur (fichier/bloc géré à préciser) ; le Super du
   labo reste hors produit.
+
+## Livraison 2026-12-30 — persistance du registre de raccourcis
+
+- `shortcuts.rs` : `ActionKind`, `Action`, `BindOrigin`, `Bind` et
+  `ShortcutRegistry` sérialisables (serde, défauts du registre) ; `registry_errors`
+  aligné sur la maquette (une commande peut avoir une ligne vide).
+- `SurfacePrefs.shortcuts: Option<ShortcutRegistry>` (`surfaces.json`, absent =
+  table déclarée de 81 actions / 79 liaisons) ; `is_valid` vérifie
+  `registry_errors` et une table invalide est ignorée champ par champ sans
+  perdre les autres réglages.
+- Mutations bornées `SurfacePrefs` : `shortcut_registry`, `reset_shortcuts`,
+  `unbind_shortcut`, `rebind_shortcut`, `add_shortcut`, `set_shortcut_name`,
+  `set_command_line`, `add_macro_step`, `remove_macro_step`, `new_macro`,
+  `new_command`, `delete_custom_action` ; chaque édition est refusée en bloc
+  si le registre résultant ne passe plus `registry_errors` (combinaison double,
+  macro imbriquée, action inconnue).
+- Tests : 2 tests `surface_prefs` (aller-retour JSON, édition refusée en bloc,
+  repli sur défauts) + 9 tests `shortcuts` ; aucune lecture/écriture de
+  `hyprland.conf` ni de `hyprctl binds -j` (mutation hôte toujours soumise à
+  autorisation opérateur).
+- Reste : la page Contrôles (23e page, 93 contrôles, kinds `Shortcut` et
+  `TextField`), ses actions `LiveControl`, le rendu/layout, le harnais
+  imbriqué et Q9 `reglages-controles`.
