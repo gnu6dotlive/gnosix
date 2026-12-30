@@ -347,3 +347,24 @@ produit.
 - Reste : `bar.ws` (dépôt sur une case d’espace de travail, qui demande le
   ciblage des workspaces de la Bar et le déplacement de fenêtre Hyprland),
   `held.window`, les résidus V-008/V-009.
+
+## Livraison 2026-12-30 — vol natif `held.card -> bar.ws`
+
+- `BarPointerRouter::workspace_rect_at` / `BarPopoutHost::workspace_rect_at`
+  résolvent la case d’espace de la Bar sous le pointeur et son rectangle
+  (Left/Right/Top/Bottom).
+- `deck_drop` intercepte le dépôt d’une carte à fenêtres sur une case :
+  `SceneHost::start_bar_ws_flight` fait voler la carte vers la case sous
+  `held.card->bar.ws` (override Mouvements lu, mouvement réduit respecté),
+  puis `ProductController::move_application` demande le déplacement de la
+  fenêtre vers l’espace observé (`workspace_manager_targets`). Reçus
+  `GNOS_UX_FLIGHT` et `GNOS_UX_BAR_WS action=move ws=… outcome=…`.
+- Test `motion_overrides_persist_step_and_reset_through_the_surface_preferences`
+  étendu (`held.card->bar.ws`, override 520 ms / arc relu).
+- Preuve imbriquée `bar-ws-flight` : `GNOS_UX_FLIGHT state=start … contract=
+  held.card->bar.ws dur_ms=520 path=Arc turn=None arc=30.0`,
+  `GNOS_UX_BAR_WS action=move … ws=0 pid=171406 outcome=ClientTransport`,
+  `GNOS_UX_FLIGHT state=settled … p=1.000`, `BAR_WS_FLIGHT_OK`, capture
+  `docs/evidence/bar-ws-flight/01m-bar-ws-flight.png`. Dans le bac à sable
+  isolé le service d’activation n’est pas actif (`ClientTransport`).
+- Reste : `held.window` et les résidus V-008/V-009.

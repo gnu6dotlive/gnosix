@@ -2757,6 +2757,23 @@ mod tests {
                 crate::motion_contracts::ContractTurn::Fold
             )
         );
+        assert_eq!(
+            p.motion_for("held.card", "bar.ws").unwrap().key(),
+            "held.card->bar.ws"
+        );
+        p.motion.insert(
+            "held.card->bar.ws".to_owned(),
+            crate::motion_contracts::MotionOverride {
+                dur_ms: Some(520.0),
+                path: Some(crate::motion_contracts::ContractPath::Arc),
+                ..Default::default()
+            },
+        );
+        let to_bar = p.motion_for("held.card", "bar.ws").unwrap();
+        assert_eq!(
+            (to_bar.dur_ms, to_bar.path),
+            (520.0, crate::motion_contracts::ContractPath::Arc)
+        );
         let launched = p.motion_for("held.card", "desktop.window").unwrap();
         assert_eq!(
             (launched.dur_ms, launched.path, launched.turn),

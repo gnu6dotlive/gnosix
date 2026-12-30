@@ -869,6 +869,57 @@ PYD
   echo STASH_RESTORE_FLIGHT_OK
   exit 0
 fi
+# 0a6) ADR-025: a running window card dropped on a Bar workspace cell flies
+# under held.card->bar.ws and asks to move its window to that workspace.
+if [ "${GNOS_INTERACT_STOP:-}" = "bar-ws-flight" ]; then
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 1:1 1:0 >/dev/null 2>&1 || true
+  sleep 0.4
+  setsid weston-terminal >/dev/null 2>&1 &
+  if ! wait_log 'GNOS_UX_DECK .*class:org\.freedesktop\.weston\.wayland-terminal' 15; then
+    echo BAR_WS_WINDOW_MISSING >&2
+    exit 1
+  fi
+  sleep 0.6
+  DECK_LINE=$(grep 'GNOS_UX_DECK deck=.*class:org.freedesktop.weston.wayland-terminal' "$RUN/logs/scene.out" | tail -1)
+  read -r TCX TCY < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'\{class:org\.freedesktop\.weston\.wayland-terminal[^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  read -r WX0 WY0 < <(awk '$1=="Workspaces" { printf "%d %d\n", $2+$4/2, $3+$5/2 }' "$RUN/logs/layout.txt")
+  echo "BAR_WS_CARD=$TCX,$TCY CELL=$WX0,$WY0"
+  move_host_abs $(( WX + TCX )) $(( WY + TCY )) || true
+  sleep 0.2
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x40 >/dev/null 2>&1
+  sleep 0.2
+  move_host_abs $(( WX + WX0 )) $(( WY + WY0 )) || true
+  if ! wait_log 'GNOS_UX_DECK_DRAG state=start source=card' 5; then
+    echo BAR_WS_DRAG_FAILED >&2
+    grep -E 'GNOS_UX_DECK_DRAG|GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  sleep 0.2
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x80 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_FLIGHT state=start key=.* contract=held.card->bar.ws dur_ms=520 path=Arc turn=None' 5; then
+    echo BAR_WS_FLIGHT_START_FAILED >&2
+    grep -E 'GNOS_UX_FLIGHT|GNOS_UX_DECK_DRAG|GNOS_UX_BAR_WS' "$RUN/logs/scene.out" | tail -6 >&2
+    exit 1
+  fi
+  sleep 0.2
+  screenshot 01m-bar-ws-flight.png
+  if ! wait_log 'GNOS_UX_FLIGHT state=settled key=.* contract=held.card->bar.ws' 3; then
+    echo BAR_WS_FLIGHT_SETTLE_FAILED >&2
+    exit 1
+  fi
+  if ! wait_log 'GNOS_UX_BAR_WS action=move' 3; then
+    echo BAR_WS_MOVE_MISSING >&2
+    exit 1
+  fi
+  grep -E 'GNOS_UX_FLIGHT|GNOS_UX_BAR_WS' "$RUN/logs/scene.out" | tail -5
+  echo BAR_WS_FLIGHT_OK
+  exit 0
+fi
 # 0b) V-006: a held card keeps the Deck's form and face (capture mid-drag).
 if [ "${GNOS_INTERACT_STOP:-}" = "deck-held" ]; then
   DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)

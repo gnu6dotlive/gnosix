@@ -395,6 +395,23 @@ impl BarPointerRouter {
         })
     }
 
+    /// The workspace cell under `(x, y)` in Bar space, with its rectangle.
+    pub fn workspace_rect_at(&self, x: f32, y: f32) -> Option<(usize, (f32, f32, f32, f32))> {
+        for (id, target) in &self.targets {
+            let BarTarget::Workspace(index) = target else {
+                continue;
+            };
+            let Some(node) = self.layout.get(*id) else {
+                continue;
+            };
+            let r = node.rect;
+            if x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height {
+                return Some((*index, (r.x, r.y, r.width, r.height)));
+            }
+        }
+        None
+    }
+
     /// Bar-space rectangle `(top, bottom)` of the first node routed as `target`.
     pub fn vertical_extent(&self, target: BarTarget) -> Option<(f32, f32)> {
         let (id, _) = self.targets.iter().find(|(_, t)| **t == target)?;

@@ -457,6 +457,33 @@ impl BarPopoutHost {
         self.side.to_rail(x, y, self.viewport)
     }
 
+    /// ADR-025: the Bar workspace cell under an output point, with its
+    /// rectangle in output coordinates (for a card dropped on a workspace).
+    pub fn workspace_rect_at(
+        &self,
+        x: f32,
+        y: f32,
+    ) -> Option<(usize, blobin_ui_core::layout::Rect)> {
+        let (across, along) = self.to_rail(x, y);
+        let (index, (rx, ry, rw, rh)) = self.router.as_ref()?.workspace_rect_at(across, along)?;
+        let (vw, vh) = self.viewport;
+        let rect = match self.side {
+            crate::rail_topology::RailSide::Left => {
+                blobin_ui_core::layout::Rect::new(rx, ry, rw, rh)
+            }
+            crate::rail_topology::RailSide::Right => {
+                blobin_ui_core::layout::Rect::new(vw - rx - rw, ry, rw, rh)
+            }
+            crate::rail_topology::RailSide::Top => {
+                blobin_ui_core::layout::Rect::new(ry, rx, rh, rw)
+            }
+            crate::rail_topology::RailSide::Bottom => {
+                blobin_ui_core::layout::Rect::new(ry, vh - rx - rw, rh, rw)
+            }
+        };
+        Some((index, rect))
+    }
+
     /// CURSOR-01: what the pointer is over on the popout (`None`: off it):
     /// an audio control or "Open settings" it can press. The read-only
     /// switches do not react, so they keep the arrow. On the dashboard,

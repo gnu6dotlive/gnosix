@@ -1,0 +1,4 @@
+# bar-ws-flight (override held.card->bar.ws dur=520ms path=arc) — 2026-12-30
+GNOS_UX_FLIGHT state=start key=class:org.freedesktop.weston.wayland-terminal contract=held.card->bar.ws dur_ms=520 path=Arc turn=None arc=30.0
+GNOS_UX_BAR_WS action=move key=class:org.freedesktop.weston.wayland-terminal ws=0 pid=171406 outcome=ClientTransport
+GNOS_UX_FLIGHT state=settled key=class:org.freedesktop.weston.wayland-terminal contract=held.card->bar.ws p=1.000
