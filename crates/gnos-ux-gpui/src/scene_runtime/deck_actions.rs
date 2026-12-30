@@ -15,6 +15,102 @@ use crate::deck::{DeckSpacing, current_look};
 use crate::theme::rgba;
 use blobin_ui_core::layout::Rect;
 
+/// V-006: a rounded rectangle rotated `angle` radians about `(cx, cy)`,
+/// for the leaning held card's canvas face (same path law as the fan).
+fn add_held_round_rect(
+    builder: &mut gpui::PathBuilder,
+    cx: f32,
+    cy: f32,
+    w: f32,
+    h: f32,
+    radius: f32,
+    angle: f32,
+) {
+    let hw = w / 2.0;
+    let hh = h / 2.0;
+    let r = radius.clamp(0.0, hw.min(hh));
+    let k = 0.552_284_8 * r;
+    let (sin, cos) = angle.sin_cos();
+    let at = |x: f32, y: f32| {
+        gpui::point(
+            gpui::px(cx + x * cos - y * sin),
+            gpui::px(cy + x * sin + y * cos),
+        )
+    };
+    builder.move_to(at(-hw + r, -hh));
+    builder.line_to(at(hw - r, -hh));
+    builder.cubic_bezier_to(at(hw, -hh + r), at(hw - r + k, -hh), at(hw, -hh + r - k));
+    builder.line_to(at(hw, hh - r));
+    builder.cubic_bezier_to(at(hw - r, hh), at(hw, hh - r + k), at(hw - r + k, hh));
+    builder.line_to(at(-hw + r, hh));
+    builder.cubic_bezier_to(at(-hw, hh - r), at(-hw + r - k, hh), at(-hw, hh - r + k));
+    builder.line_to(at(-hw, -hh + r));
+    builder.cubic_bezier_to(at(-hw + r, -hh), at(-hw, -hh + r - k), at(-hw + r - k, -hh));
+    builder.close();
+}
+
+/// V-006: the leaning held card painted by canvas (face, pip, ring).
+struct TiltedHeld {
+    cx: f32,
+    cy: f32,
+    w: f32,
+    h: f32,
+    radius: f32,
+    angle: f32,
+    fill: gpui::Rgba,
+    border: gpui::Rgba,
+    border_w: f32,
+    pip: Option<(f32, f32, f32, f32, gpui::Rgba)>,
+}
+
+impl TiltedHeld {
+    fn paint(&self, window: &mut gpui::Window, offset: (f32, f32)) {
+        let cx = self.cx + offset.0;
+        let cy = self.cy + offset.1;
+        // Soft held shadow: two wider dark passes under the face.
+        for (spread, alpha) in [(6.0, 0x1f), (2.0, 0x2e)] {
+            let mut shadow = gpui::PathBuilder::fill();
+            add_held_round_rect(
+                &mut shadow,
+                cx,
+                cy + 8.0,
+                self.w + spread,
+                self.h + spread,
+                self.radius + spread / 2.0,
+                self.angle,
+            );
+            if let Ok(path) = shadow.build() {
+                window.paint_path(path, gpui::rgba(alpha << 24));
+            }
+        }
+        let mut fill = gpui::PathBuilder::fill();
+        add_held_round_rect(&mut fill, cx, cy, self.w, self.h, self.radius, self.angle);
+        if let Ok(path) = fill.build() {
+            window.paint_path(path, self.fill);
+        }
+        let mut border = gpui::PathBuilder::stroke(gpui::px(self.border_w));
+        add_held_round_rect(&mut border, cx, cy, self.w, self.h, self.radius, self.angle);
+        if let Ok(path) = border.build() {
+            window.paint_path(path, self.border);
+        }
+        if let Some((px_cx, px_cy, pw, ph, colour)) = self.pip {
+            let mut pip = gpui::PathBuilder::fill();
+            add_held_round_rect(
+                &mut pip,
+                px_cx + offset.0,
+                px_cy + offset.1,
+                pw,
+                ph,
+                pw * 0.30,
+                self.angle,
+            );
+            if let Ok(path) = pip.build() {
+                window.paint_path(path, colour);
+            }
+        }
+    }
+}
+
 /// A primary press on an appcard, waiting to become a click or a drag.
 #[derive(Clone, Debug)]
 pub(super) struct DeckPress {
@@ -213,7 +309,7 @@ impl SceneHost {
     }
 
     /// ADR-018: a press on the « Modules » token opens or closes its sheet.
-    fn toggle_deck_menu_sheet(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn toggle_deck_menu_sheet(&mut self, cx: &mut Context<Self>) {
         if self.deck_menu_sheet_open() {
             self.close_deck_sheet("press", cx);
         } else {
@@ -374,8 +470,9 @@ impl SceneHost {
         let Some(mut drag) = self.deck_drag.take() else {
             return;
         };
+        let reduced = self.effective_reduced_motion();
         if let Some(pointer) = pointer {
-            drag.pointer = pointer;
+            drag.point(pointer, Instant::now(), reduced);
         }
         if let Some(shape) = &self.deck_shape {
             // DECK-FORM-01D: a turned Deck is asked unturned.
@@ -1222,7 +1319,8 @@ impl SceneHost {
 
     /// The ghost a drag carries: the app's icon on a card, ringed in primary
     /// over a landing place, in error with a minus badge where it would be
-    /// unpinned.
+    /// unpinned. V-006: it keeps the Deck's form and face and leans into its
+    /// horizontal speed (`DeckDrag::tilt`).
     pub(super) fn deck_ghost_layer(&self) -> Option<gpui::Div> {
         use crate::reference_bar::{
             COLOR_ERROR, COLOR_ON_SURFACE, COLOR_PRIMARY, COLOR_SURFACE_CONTAINER,
@@ -1270,121 +1368,242 @@ impl SceneHost {
             .map(|c| c.to_uppercase().to_string())
             .unwrap_or_default();
         let glyph_size = held.pip * 0.70;
-        let glyph = match &drag.icon {
-            Some(path) => gpui::img(path.clone())
-                .w(px(glyph_size))
-                .h(px(glyph_size))
-                .rounded(px(4.0))
-                .into_any_element(),
-            None => div()
-                .size(px(glyph_size))
-                .rounded(px(if held.tile { 6.0 } else { 7.0 }))
-                .bg(if held.tile {
-                    crate::theme::fixed(0x252b31ff)
-                } else {
-                    crate::theme::fixed(0x111418ff)
-                })
+        let make_glyph = || -> gpui::AnyElement {
+            match &drag.icon {
+                Some(path) => gpui::img(path.clone())
+                    .w(px(glyph_size))
+                    .h(px(glyph_size))
+                    .rounded(px(4.0))
+                    .into_any_element(),
+                None => div()
+                    .size(px(glyph_size))
+                    .rounded(px(if held.tile { 6.0 } else { 7.0 }))
+                    .bg(if held.tile {
+                        crate::theme::fixed(0x252b31ff)
+                    } else {
+                        crate::theme::fixed(0x111418ff)
+                    })
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
+                    .text_size(px(if held.tile { 14.0 } else { 12.0 }))
+                    .text_color(if held.tile {
+                        crate::theme::fixed(0xf7f3edff)
+                    } else {
+                        crate::theme::fixed(0x111418ff)
+                    })
+                    .child(initial.clone())
+                    .into_any_element(),
+            }
+        };
+        let pip_colour = crate::theme::fixed(crate::deck::stack_view::pip_colour(&drag.key));
+        let target = drag.target();
+        let (ring, ring_w) = match target {
+            DropTarget::Insert(_) | DropTarget::Stash | DropTarget::Launch => {
+                (rgba(COLOR_PRIMARY), 2.0)
+            }
+            DropTarget::Remove => (rgba(COLOR_ERROR), 2.0),
+            DropTarget::Cancel => (face_border(), 1.0),
+        };
+        let angle = drag.tilt().to_radians();
+        let rotated = angle.abs() > 0.001;
+        let minus_badge = |left: f32, top: f32| {
+            div()
+                .absolute()
+                .left(px(left))
+                .top(px(top))
+                .size(px(18.0))
+                .rounded_full()
+                .bg(rgba(COLOR_ERROR))
                 .flex()
                 .items_center()
                 .justify_center()
                 .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
-                .text_size(px(if held.tile { 14.0 } else { 12.0 }))
-                .text_color(if held.tile {
-                    crate::theme::fixed(0xf7f3edff)
-                } else {
-                    crate::theme::fixed(0x111418ff)
-                })
-                .child(initial.clone())
-                .into_any_element(),
+                .text_size(px(14.0))
+                .text_color(rgba(0xffffffff))
+                .child("\u{2212}")
         };
-        let pip_colour = crate::theme::fixed(crate::deck::stack_view::pip_colour(&drag.key));
-        let pip_el = div()
-            .absolute()
-            .left(px((ghost.width - held.pip) / 2.0))
-            .top(px((ghost.height - held.pip) / 2.0 - held.pip_lift))
-            .w(px(held.pip))
-            .h(px(held.pip))
-            .when(!held.tile, |d| {
-                d.rounded(px(held.pip * 0.30)).bg(pip_colour)
-            })
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(glyph);
-        let mut card = div()
-            .absolute()
-            .left(px(ghost.x))
-            .top(px(ghost.y))
-            .w(px(ghost.width))
-            .h(px(ghost.height))
-            .rounded(px(held.radius))
-            .bg(face_bg())
-            .border_1()
-            .border_color(face_border())
-            .shadow(vec![
-                gpui::BoxShadow::new(px(0.0), px(8.0), rgba(0x00000073).into())
-                    .blur_radius(px(20.0)),
-            ])
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(pip_el);
-        if held.corners {
-            let corner = |top_left: bool| {
-                div()
-                    .absolute()
-                    .when(top_left, |d| d.left(px(3.0)).top(px(3.0)))
-                    .when(!top_left, |d| d.right(px(3.0)).bottom(px(3.0)))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .child(
-                        div()
-                            .font_family(crate::product_fonts::PRODUCT_FONT_BOLD)
-                            .text_size(px(10.0))
-                            .line_height(px(10.0))
-                            .text_color(idx_ink)
-                            .child(initial.clone()),
-                    )
-                    .child(
-                        div()
-                            .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
-                            .text_size(px(9.0))
-                            .line_height(px(9.0))
-                            .text_color(idx_ink)
-                            .child(drag.suit),
-                    )
+        let card = if rotated {
+            let cx = ghost.x + ghost.width / 2.0;
+            let cy = ghost.y + ghost.height / 2.0;
+            let (sin, cos) = angle.sin_cos();
+            let pip_centre = (cx + held.pip_lift * sin, cy - held.pip_lift * cos);
+            let spec = TiltedHeld {
+                cx,
+                cy,
+                w: ghost.width,
+                h: ghost.height,
+                radius: held.radius,
+                angle,
+                fill: face_bg(),
+                border: ring,
+                border_w: ring_w,
+                pip: (!held.tile).then_some((
+                    pip_centre.0,
+                    pip_centre.1,
+                    held.pip,
+                    held.pip,
+                    pip_colour,
+                )),
             };
-            card = card.child(corner(true));
-            if form != CardForm::Tarot {
-                card = card.child(corner(false));
-            }
-        }
-        match drag.target() {
-            DropTarget::Insert(_) | DropTarget::Stash => {
-                card = card.border_2().border_color(rgba(COLOR_PRIMARY))
-            }
-            DropTarget::Remove => {
-                card = card.border_2().border_color(rgba(COLOR_ERROR)).child(
+            let layer = gpui::canvas(
+                |_, _, _| (),
+                move |bounds, (), window, _| {
+                    spec.paint(
+                        window,
+                        (f32::from(bounds.origin.x), f32::from(bounds.origin.y)),
+                    );
+                },
+            )
+            .absolute()
+            .left(px(0.0))
+            .top(px(0.0))
+            .size_full();
+            let mut card = div()
+                .absolute()
+                .left(px(0.0))
+                .top(px(0.0))
+                .size_full()
+                .child(layer)
+                .child(
                     div()
                         .absolute()
-                        .top(px(-6.0))
-                        .right(px(-6.0))
-                        .size(px(18.0))
-                        .rounded_full()
-                        .bg(rgba(COLOR_ERROR))
+                        .left(px(pip_centre.0 - glyph_size / 2.0))
+                        .top(px(pip_centre.1 - glyph_size / 2.0))
+                        .w(px(glyph_size))
+                        .h(px(glyph_size))
                         .flex()
                         .items_center()
                         .justify_center()
-                        .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
-                        .text_size(px(14.0))
-                        .text_color(rgba(0xffffffff))
-                        .child("\u{2212}"),
+                        .child(make_glyph()),
                 );
+            if held.corners {
+                let corner_at = |lx: f32, ly: f32| {
+                    let sx = cx + lx * cos - ly * sin;
+                    let sy = cy + lx * sin + ly * cos;
+                    div()
+                        .absolute()
+                        .left(px(sx - 8.0))
+                        .top(px(sy - 11.0))
+                        .w(px(16.0))
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .child(
+                            div()
+                                .font_family(crate::product_fonts::PRODUCT_FONT_BOLD)
+                                .text_size(px(10.0))
+                                .line_height(px(10.0))
+                                .text_color(idx_ink)
+                                .child(initial.clone()),
+                        )
+                        .child(
+                            div()
+                                .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+                                .text_size(px(9.0))
+                                .line_height(px(9.0))
+                                .text_color(idx_ink)
+                                .child(drag.suit),
+                        )
+                };
+                card = card.child(corner_at(
+                    -ghost.width / 2.0 + 14.0,
+                    -ghost.height / 2.0 + 15.0,
+                ));
+                if form != CardForm::Tarot {
+                    card = card.child(corner_at(
+                        ghost.width / 2.0 - 14.0,
+                        ghost.height / 2.0 - 15.0,
+                    ));
+                }
             }
-            DropTarget::Launch => card = card.border_2().border_color(rgba(COLOR_PRIMARY)),
-            DropTarget::Cancel => {}
-        }
+            if matches!(target, DropTarget::Remove) {
+                let lx = ghost.width / 2.0 - 2.0;
+                let ly = -ghost.height / 2.0 + 2.0;
+                let sx = cx + lx * cos - ly * sin;
+                let sy = cy + lx * sin + ly * cos;
+                card = card.child(minus_badge(sx - 9.0, sy - 9.0));
+            }
+            card
+        } else {
+            let pip_el = div()
+                .absolute()
+                .left(px((ghost.width - held.pip) / 2.0))
+                .top(px((ghost.height - held.pip) / 2.0 - held.pip_lift))
+                .w(px(held.pip))
+                .h(px(held.pip))
+                .when(!held.tile, |d| {
+                    d.rounded(px(held.pip * 0.30)).bg(pip_colour)
+                })
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(make_glyph());
+            let mut card = div()
+                .absolute()
+                .left(px(ghost.x))
+                .top(px(ghost.y))
+                .w(px(ghost.width))
+                .h(px(ghost.height))
+                .rounded(px(held.radius))
+                .bg(face_bg())
+                .border_1()
+                .border_color(face_border())
+                .shadow(vec![
+                    gpui::BoxShadow::new(px(0.0), px(8.0), rgba(0x00000073).into())
+                        .blur_radius(px(20.0)),
+                ])
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(pip_el);
+            if held.corners {
+                let corner = |top_left: bool| {
+                    div()
+                        .absolute()
+                        .when(top_left, |d| d.left(px(3.0)).top(px(3.0)))
+                        .when(!top_left, |d| d.right(px(3.0)).bottom(px(3.0)))
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .child(
+                            div()
+                                .font_family(crate::product_fonts::PRODUCT_FONT_BOLD)
+                                .text_size(px(10.0))
+                                .line_height(px(10.0))
+                                .text_color(idx_ink)
+                                .child(initial.clone()),
+                        )
+                        .child(
+                            div()
+                                .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+                                .text_size(px(9.0))
+                                .line_height(px(9.0))
+                                .text_color(idx_ink)
+                                .child(drag.suit),
+                        )
+                };
+                card = card.child(corner(true));
+                if form != CardForm::Tarot {
+                    card = card.child(corner(false));
+                }
+            }
+            match target {
+                DropTarget::Insert(_) | DropTarget::Stash => {
+                    card = card.border_2().border_color(rgba(COLOR_PRIMARY))
+                }
+                DropTarget::Remove => {
+                    card = card
+                        .border_2()
+                        .border_color(rgba(COLOR_ERROR))
+                        .child(minus_badge(ghost.width - 12.0, -6.0));
+                }
+                DropTarget::Launch => card = card.border_2().border_color(rgba(COLOR_PRIMARY)),
+                DropTarget::Cancel => {}
+            }
+            card
+        };
         // DECK-04: while a pinned card is carried, the unpin target stands
         // beyond the Deck; it fills in error when the drop would land on it.
         let unpin = (drag.source == DragSource::Card { pinned: true })

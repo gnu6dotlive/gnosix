@@ -698,6 +698,30 @@ impl SceneHost {
                 );
             }
         }
+        // V-006: the keyboard's deck focus ring (Tab from the Bar), on the
+        // module token the keyboard stands on.
+        let key_module = self.deck_key_focus_module();
+        let key_menu = self.deck_key_focus_menu();
+        if let Some((_, rect)) = key_module
+            .and_then(|focused| shape.modules.iter().find(|(module, _)| *module == focused))
+        {
+            let radius = if module_cards {
+                radius_base * (rect.width / module_base)
+            } else {
+                rect.width / 2.0
+            };
+            dock = dock.child(
+                div()
+                    .absolute()
+                    .left(px(rect.x - origin.0 - 3.0))
+                    .top(px(rect.y - origin.1 - 3.0))
+                    .w(px(rect.width + 6.0))
+                    .h(px(rect.height + 6.0))
+                    .rounded(px(radius + 3.0))
+                    .border_2()
+                    .border_color(rgba(COLOR_PRIMARY)),
+            );
+        }
         // ADR-018: the modules as one « Modules » token opening their sheet.
         if let Some(rect) = shape.menu {
             let scale = rect.width / look.module_w.max(1.0);
@@ -713,7 +737,7 @@ impl SceneHost {
                     .rounded(px(rect.width / 2.0))
                     .bg(rgba(crate::reference_bar::COLOR_IVORY))
                     .border_1()
-                    .border_color(if hot {
+                    .border_color(if hot || key_menu {
                         crate::theme::rgba(COLOR_PRIMARY)
                     } else {
                         crate::theme::fixed(crate::theme::edge_warm())
@@ -727,6 +751,19 @@ impl SceneHost {
                     .justify_center()
                     .child(glyph),
             );
+            if key_menu {
+                dock = dock.child(
+                    div()
+                        .absolute()
+                        .left(px(rect.x - origin.0 - 3.0))
+                        .top(px(rect.y - origin.1 - 3.0))
+                        .w(px(rect.width + 6.0))
+                        .h(px(rect.height + 6.0))
+                        .rounded(px(rect.width / 2.0 + 3.0))
+                        .border_2()
+                        .border_color(rgba(COLOR_PRIMARY)),
+                );
+            }
         }
         // ADR-011/V-006: the stash handle just right of the Deck row: a
         // faint grip when empty, up to five coloured slices for the windows

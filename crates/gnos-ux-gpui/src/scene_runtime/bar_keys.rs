@@ -20,6 +20,7 @@
 use super::*;
 use crate::bar_pointer_routing::BarPointerIntent;
 use crate::bar_strip::{ModulePlacement, moved};
+use crate::deck::modules::DeckModuleId;
 use crate::reference_bar::{BarModuleOrder, IdleBarEntry};
 use crate::theme::rgba;
 use blobin_ui_core::layout::Rect;
@@ -95,6 +96,24 @@ fn focused_output() -> Option<String> {
         .map(str::to_owned)
 }
 
+/// V-006: what the keyboard stands on when Tab has moved it from the
+/// Bar to the Deck region (the mockup's `deckmodule` focus).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DeckKeyTarget {
+    Module(DeckModuleId),
+    /// ADR-018: the single « Modules » token that stands for the row.
+    Menu,
+}
+
+impl DeckKeyTarget {
+    pub(super) fn receipt(self) -> &'static str {
+        match self {
+            Self::Module(module) => module.manifest_id(),
+            Self::Menu => "modmenu",
+        }
+    }
+}
+
 /// The Bar being driven from the keyboard.
 #[derive(Clone, Debug)]
 pub(super) struct BarKeys {
@@ -103,6 +122,9 @@ pub(super) struct BarKeys {
     pub last_key: Instant,
     /// When this drive began: its idle wakes end with it.
     pub since: Instant,
+    /// V-006: the Deck module the keyboard moved onto, when it is in the
+    /// Deck region rather than on the Bar.
+    pub deck: Option<DeckKeyTarget>,
 }
 
 /// How long the keyboard may still go without a key.
@@ -166,6 +188,45 @@ impl SceneHost {
         modules
     }
 
+    /// V-006: the Deck targets the keyboard can stand on, in painted row
+    /// order (modules, or the single menu token when the row is a menu).
+    fn deck_key_targets(&self) -> Vec<DeckKeyTarget> {
+        let Some(shape) = self.deck_shape.as_ref() else {
+            return Vec::new();
+        };
+        let modules: Vec<DeckKeyTarget> = shape
+            .modules
+            .iter()
+            .map(|(module, _)| DeckKeyTarget::Module(*module))
+            .collect();
+        if modules.is_empty() && shape.menu.is_some() {
+            vec![DeckKeyTarget::Menu]
+        } else {
+            modules
+        }
+    }
+
+    /// V-006: whether the keyboard is on a Deck module token (arms the
+    /// tokens' spread, as the mockup's `deckmodule` focus does).
+    pub(super) fn deck_keys_active(&self) -> bool {
+        self.bar_keys
+            .as_ref()
+            .is_some_and(|keys| keys.deck.is_some())
+    }
+
+    /// V-006: the Deck module the keyboard is on, if any.
+    pub(super) fn deck_key_focus_module(&self) -> Option<DeckModuleId> {
+        match self.bar_keys.as_ref().and_then(|keys| keys.deck) {
+            Some(DeckKeyTarget::Module(module)) => Some(module),
+            _ => None,
+        }
+    }
+
+    /// V-006: whether the keyboard is on the single « Modules » token.
+    pub(super) fn deck_key_focus_menu(&self) -> bool {
+        self.bar_keys.as_ref().and_then(|keys| keys.deck) == Some(DeckKeyTarget::Menu)
+    }
+
     /// The signal reached this process: take the keyboard if this output is
     /// the focused one, or give it back if the Bar is already driven.
     pub(super) fn bar_keys_signal(&mut self, output: Option<&str>, cx: &mut Context<Self>) {
@@ -210,6 +271,7 @@ impl SceneHost {
                     entry: first,
                     last_key: now,
                     since: now,
+                    deck: None,
                 });
                 println!("GNOS_UX_BAR_KEYS state=start module={first:?}");
                 self.schedule_bar_keys_idle(cx);
@@ -279,6 +341,10 @@ impl SceneHost {
         };
         keys.last_key = Instant::now();
         let entry = keys.entry;
+        let deck = keys.deck;
+        if let Some(target) = deck {
+            return self.bar_keys_deck_key(target, event, window, cx);
+        }
         let shift = event.keystroke.modifiers.shift;
         let modules = self.bar_keys_modules();
         // The Bar lost its modules while driven (it travelled, or the
@@ -338,7 +404,87 @@ impl SceneHost {
                 }
                 self.bar_keys_want = Some(BarKeysWant::Give(BarKeysStop::Used));
             }
+            ("tab", None) => {
+                // V-006: Tab moves the shell keyboard from the Bar to the
+                // Deck region (the mockup's `deckmodule` focus); the deck
+                // module tokens spread while it stands there.
+                if let Some(target) = self.deck_key_targets().first().copied() {
+                    if let Some(keys) = self.bar_keys.as_mut() {
+                        keys.deck = Some(target);
+                    }
+                    println!(
+                        "GNOS_UX_BAR_KEYS state=focus region=deck module={}",
+                        target.receipt()
+                    );
+                }
+            }
             ("escape", None) => {
+                self.bar_keys_want = Some(BarKeysWant::Give(BarKeysStop::Escape));
+            }
+            _ => {}
+        }
+        cx.notify();
+        true
+    }
+
+    /// V-006: a key while the keyboard stands on a Deck module token.
+    /// Arrows move along the row, Enter/Space uses the module, Tab returns
+    /// to the Bar, Escape gives the keyboard back.
+    fn bar_keys_deck_key(
+        &mut self,
+        target: DeckKeyTarget,
+        event: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let key = event.keystroke.key.as_str();
+        match key {
+            "tab" => {
+                if let Some(keys) = self.bar_keys.as_mut() {
+                    keys.deck = None;
+                }
+                let entry = self.bar_keys.as_ref().map(|keys| keys.entry);
+                println!(
+                    "GNOS_UX_BAR_KEYS state=focus region=bar module={}",
+                    entry.map_or("None".to_owned(), |e| format!("{e:?}"))
+                );
+            }
+            "left" | "up" => {
+                let targets = self.deck_key_targets();
+                if let Some(keys) = self.bar_keys.as_mut()
+                    && let Some(next) = deck_focus_step(&targets, target, -1)
+                {
+                    keys.deck = Some(next);
+                    println!(
+                        "GNOS_UX_BAR_KEYS state=focus region=deck module={}",
+                        next.receipt()
+                    );
+                }
+            }
+            "right" | "down" => {
+                let targets = self.deck_key_targets();
+                if let Some(keys) = self.bar_keys.as_mut()
+                    && let Some(next) = deck_focus_step(&targets, target, 1)
+                {
+                    keys.deck = Some(next);
+                    println!(
+                        "GNOS_UX_BAR_KEYS state=focus region=deck module={}",
+                        next.receipt()
+                    );
+                }
+            }
+            "enter" | "space" => {
+                println!(
+                    "GNOS_UX_BAR_KEYS state=use region=deck module={}",
+                    target.receipt()
+                );
+                match target {
+                    DeckKeyTarget::Module(module) => self.deck_module_activate(module, window, cx),
+                    DeckKeyTarget::Menu => self.toggle_deck_menu_sheet(cx),
+                }
+                self.bar_keys_want = Some(BarKeysWant::Give(BarKeysStop::Used));
+            }
+            "escape" => {
                 self.bar_keys_want = Some(BarKeysWant::Give(BarKeysStop::Escape));
             }
             _ => {}
@@ -459,6 +605,20 @@ fn centre(r: Rect) -> (f32, f32) {
     (r.x + r.width / 2.0, r.y + r.height / 2.0)
 }
 
+/// V-006: the Deck target an arrow lands on, held at the row's ends.
+fn deck_focus_step(
+    targets: &[DeckKeyTarget],
+    current: DeckKeyTarget,
+    dir: isize,
+) -> Option<DeckKeyTarget> {
+    if targets.is_empty() {
+        return None;
+    }
+    let at = targets.iter().position(|t| *t == current).unwrap_or(0) as isize;
+    let last = targets.len().saturating_sub(1) as isize;
+    targets.get((at + dir).clamp(0, last) as usize).copied()
+}
+
 /// The module an arrow lands on: one step along the Bar, held at its ends.
 /// A module no longer on the Bar counts as the first. `modules` is not empty.
 fn focus_step(modules: &[ModulePlacement], entry: IdleBarEntry, dir: isize) -> IdleBarEntry {
@@ -534,6 +694,27 @@ mod tests {
         let one = placed(&[E::Clock]);
         assert_eq!(focus_step(&one, E::Clock, 1), E::Clock);
         assert_eq!(focus_step(&one, E::Clock, -1), E::Clock);
+    }
+
+    #[test]
+    fn deck_focus_steps_along_the_row_and_holds_at_its_ends() {
+        use crate::deck::modules::DeckModuleId::{AppStack, Dictation, Settings};
+        use DeckKeyTarget::*;
+        let targets = [Module(Dictation), Module(Settings), Module(AppStack)];
+        assert_eq!(
+            deck_focus_step(&targets, Module(Dictation), 1),
+            Some(Module(Settings))
+        );
+        assert_eq!(
+            deck_focus_step(&targets, Module(Dictation), -1),
+            Some(Module(Dictation))
+        );
+        assert_eq!(
+            deck_focus_step(&targets, Module(AppStack), 1),
+            Some(Module(AppStack))
+        );
+        assert_eq!(deck_focus_step(&[Menu], Menu, 1), Some(Menu));
+        assert_eq!(deck_focus_step(&[], Menu, 1), None);
     }
 
     #[test]
@@ -912,5 +1093,31 @@ mod tests {
         assert_eq!(idle_left(Duration::from_secs(12)), Duration::from_secs(18));
         assert_eq!(idle_left(IDLE), Duration::ZERO);
         assert_eq!(idle_left(IDLE + Duration::from_secs(5)), Duration::ZERO);
+    }
+
+    #[test]
+    fn the_keyboard_on_a_deck_module_arms_the_spread_and_tab_returns_to_the_bar() {
+        use crate::deck::modules::DeckModuleId::Settings;
+        let scene = Scene::new(&[E::Logo, E::Clock]);
+        scene.with(|host, _, _| {
+            assert!(!host.deck_keys_active());
+            assert_eq!(host.deck_key_focus_module(), None);
+            // Stand the keyboard on a Deck module without a painted Deck:
+            // the focus state alone arms the spread flags.
+            host.bar_keys = Some(BarKeys {
+                entry: E::Logo,
+                last_key: Instant::now(),
+                since: Instant::now(),
+                deck: Some(DeckKeyTarget::Module(Settings)),
+            });
+            assert!(host.deck_keys_active());
+            assert_eq!(host.deck_key_focus_module(), Some(Settings));
+        });
+        // Tab returns the keyboard to the Bar; the deck focus is gone.
+        assert!(scene.key("tab"));
+        scene.with(|host, _, _| {
+            assert!(!host.deck_keys_active());
+            assert_eq!(host.bar_keys.as_ref().and_then(|k| k.deck), None);
+        });
     }
 }

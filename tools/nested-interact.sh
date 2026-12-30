@@ -345,6 +345,83 @@ for name,x,y,w,h in mods:
     print(f'{name} {float(x):.1f} {float(y):.1f} {float(w):.1f} {float(h):.1f}')
 PY
 cat "$RUN/logs/layout.txt"
+# 0z) V-006: the keyboard standing on a Deck module token spreads the tokens
+# (the mockup's `deckmodule` focus), and Tab returns to the Bar.
+deck_pitch() {
+  python3 - "$RUN/logs/scene.out" <<'PYD'
+import re,sys
+mods=[]
+for line in open(sys.argv[1]).read().splitlines():
+    if line.startswith('GNOS_UX_DECK '):
+        part=line.split('modules=[',1)[1].split('] menu=',1)[0]
+        mods=[float(m.group(1)) for m in re.finditer(r'rect=\[([\d.-]+)', part)]
+print(f'{mods[1]-mods[0]:.1f}' if len(mods)>=2 else '')
+PYD
+}
+if [ "${GNOS_INTERACT_STOP:-}" = "deck-keys" ]; then
+  REST_PITCH=$(deck_pitch)
+  echo "DECK_KEYS_REST_PITCH=$REST_PITCH"
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  sleep 0.3
+  kill -USR1 "$SCENE_PID"
+  if ! wait_log 'GNOS_UX_BAR_KEYS state=start' 5; then
+    echo DECK_KEYS_SIGNAL_FAILED >&2
+    grep -E 'GNOS_UX_BAR_KEYS' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  sleep 0.3
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 15:1 15:0 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_BAR_KEYS state=focus region=deck module=' 5; then
+    echo DECK_KEYS_TAB_FAILED >&2
+    grep -E 'GNOS_UX_BAR_KEYS' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  SPREAD_PITCH=""
+  for _ in $(seq 1 40); do
+    SPREAD_PITCH=$(deck_pitch)
+    if [ -n "$SPREAD_PITCH" ] && python3 -c "import sys; sys.exit(0 if float('$SPREAD_PITCH') > float('$REST_PITCH') + 8 else 1)"; then break; fi
+    sleep 0.1
+  done
+  echo "DECK_KEYS_SPREAD_PITCH=$SPREAD_PITCH"
+  if [ -z "$SPREAD_PITCH" ] || ! python3 -c "import sys; sys.exit(0 if float('$SPREAD_PITCH') > float('$REST_PITCH') + 8 else 1)"; then
+    echo DECK_KEYS_SPREAD_FAILED >&2
+    grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  sleep 0.4
+  screenshot 01e-deck-keys.png
+  # Right arrow moves to the next Deck module.
+  FIRST_FOCUS=$(grep 'GNOS_UX_BAR_KEYS state=focus region=deck' "$RUN/logs/scene.out" | tail -1)
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 106:1 106:0 >/dev/null 2>&1
+  sleep 0.3
+  SECOND_FOCUS=$(grep 'GNOS_UX_BAR_KEYS state=focus region=deck' "$RUN/logs/scene.out" | tail -1)
+  if [ "$FIRST_FOCUS" = "$SECOND_FOCUS" ]; then
+    echo DECK_KEYS_ARROW_FAILED >&2; exit 1
+  fi
+  # Tab returns to the Bar and the tokens close up again.
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 15:1 15:0 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_BAR_KEYS state=focus region=bar' 5; then
+    echo DECK_KEYS_BACK_FAILED >&2; exit 1
+  fi
+  BACK_PITCH=""
+  for _ in $(seq 1 40); do
+    BACK_PITCH=$(deck_pitch)
+    if [ -n "$BACK_PITCH" ] && python3 -c "import sys; sys.exit(0 if float('$BACK_PITCH') < float('$SPREAD_PITCH') - 8 else 1)"; then break; fi
+    sleep 0.1
+  done
+  echo "DECK_KEYS_BACK_PITCH=$BACK_PITCH"
+  if [ -z "$BACK_PITCH" ] || ! python3 -c "import sys; sys.exit(0 if float('$BACK_PITCH') < float('$SPREAD_PITCH') - 8 else 1)"; then
+    echo DECK_KEYS_CLOSE_FAILED >&2
+    grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 1:1 1:0 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_BAR_KEYS state=stop' 5; then
+    echo DECK_KEYS_STOP_FAILED >&2; exit 1
+  fi
+  echo DECK_KEYS_OK
+  exit 0
+fi
 # 0a) ADR-018: the « Modules » menu token opens its sheet of pinned modules.
 if [ "${GNOS_INTERACT_STOP:-}" = "deck-menu" ]; then
   DECK_MENU=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1 | grep -o 'menu=\[[^]]*\]' | head -1 | sed 's/menu=\[//;s/\]//')
