@@ -93,3 +93,15 @@ liste tous les autres espaces (y compris les autres spéciaux) et toutes les
 fenêtres ouvertes non ignorées, le Deck restant la main épinglée. Preuve
 imbriquée `STASH_DRAWER_OK` et Q9 `bureau-nu`/`applications` pass dans
 `docs/evidence/adr029-cache-globale/`.
+
+## ADR-027 livré 2026-12-30 (geste fenêtre → carte)
+
+Bind souris Hyprland `SUPER+CTRL + mouse:272` (bloc signé gnosix.conf +
+Lua du harnais), helper evdev/IPC `gnosix-window-card-helper`, état partagé
+`GlobalWindowCard` branché sur `WindowCardGesture`, anneau d’armement et carte
+tenue peints au curseur, grab vers `special:stash`, dépôt Deck (cache) ou
+bureau (restauration), clic droit cache, Échap annule. Preuve imbriquée
+`WINDOW_CARD_OK` (modificateurs relâchés après grab sans annulation) et Q9
+`bureau-nu`/`applications` pass dans `docs/evidence/adr027-window-card/`.
+Limites : cibles AppStack/Bar/défausse et vol de saisie non routés ; bind Lua
+hôte non édité (bloc gnosix.conf comme ADR-025).

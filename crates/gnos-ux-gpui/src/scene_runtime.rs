@@ -106,6 +106,7 @@ mod keyboard_settings;
 // ADR-003: reduced motion in Settings.
 #[cfg(all(feature = "component-lab", feature = "r12-production-client"))]
 mod motion_settings;
+mod window_card;
 #[cfg(feature = "component-lab")]
 mod workspaces;
 // ARCH-01A: parts of the scene, each in its module; their free items are
@@ -830,6 +831,16 @@ impl SceneHost {
     ) -> Self {
         #[cfg(feature = "component-lab")]
         register_stash_scene(cx.weak_entity());
+        if let Some(mut receiver) = crate::window_card_host::ensure_window_card_server() {
+            cx.spawn(async move |this, cx| {
+                while let Some(line) = receiver.next().await {
+                    let _ = this.update(cx, |view, cx| {
+                        view.on_window_card_line(&line, cx);
+                    });
+                }
+            })
+            .detach();
+        }
         let args = env::args().collect::<Vec<_>>();
         let cycle_enabled = args.iter().any(|arg| arg == "--scene-cycle");
         let product_mode = args.iter().any(|arg| arg == "--product-scene");
@@ -2316,6 +2327,10 @@ impl Render for SceneHost {
         // ADR-028: follow this output's mode and configured cap, and chain
         // the next motion step on the presented frame while motion is active.
         self.sync_frame_clock(window, cx);
+        if crate::window_card_host::shared_window_card().is_active() {
+            self.tick_window_card(cx);
+            self.start_motion_driver(cx);
+        }
         self.schedule_motion_frame(window, cx);
         let viewport =
             viewport_from_size(window.viewport_size()).unwrap_or_else(SurfaceViewport::unit);
@@ -5961,6 +5976,8 @@ impl Render for SceneHost {
             };
             #[cfg(not(feature = "component-lab"))]
             let deck_flight_layer: Option<gpui::Div> = None;
+            // ADR-027: the arming ring / held window card, above the Deck.
+            let window_card_layer = self.window_card_layer((viewport.width, viewport.height));
             // BAR-02B: the ring on the module the keyboard is on.
             #[cfg(feature = "component-lab")]
             let bar_keys_layer = if self.review_native_rail {
@@ -6762,6 +6779,7 @@ impl Render for SceneHost {
                 .when_some(stack_layer, |root, layer| root.child(layer))
                 .when_some(ghost_layer, |root, layer| root.child(layer))
                 .when_some(deck_flight_layer, |root, layer| root.child(layer))
+                .when_some(window_card_layer, |root, layer| root.child(layer))
                 .when_some(bar_keys_layer, |root, layer| root.child(layer))
                 .when_some(bar_edit_layer, |root, layer| root.child(layer))
                 .when_some(bar_menu_layer, |root, layer| root.child(layer))

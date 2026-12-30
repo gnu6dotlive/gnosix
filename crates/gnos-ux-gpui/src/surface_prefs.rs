@@ -1731,7 +1731,8 @@ impl SurfacePrefs {
             return crate::shortcuts::BlockWriteOutcome::blocked("malformed block");
         }
         let mut reg = self.shortcut_registry();
-        let outcome = crate::shortcuts::sync_block(&mut reg, &existing, &[]);
+        let config = crate::shortcuts::window_card_config();
+        let outcome = crate::shortcuts::sync_block(&mut reg, &existing, &config);
         if outcome.blocked {
             return crate::shortcuts::BlockWriteOutcome::blocked("hand edit");
         }

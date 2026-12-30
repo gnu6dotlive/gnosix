@@ -13,6 +13,8 @@ if [ -z "${GNOS_NESTED_PRIVATE_BUS:-}" ] && command -v dbus-run-session >/dev/nu
   exec dbus-run-session -- "$0" "$@"
 fi
 SCENE="${1:?scene binary}"
+# ADR-027: the window→card helper ships beside the scene binary.
+export PATH="$(dirname "$SCENE"):$PATH"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_ROOT="${GNOS_NESTED_OUT:-$ROOT/.ci-cache/nested}"
 mkdir -p "$OUT_ROOT"
@@ -227,6 +229,8 @@ hl.config({
     },
 })
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+-- ADR-027: SUPER+CTRL+hold on an open window arms the window→card gesture.
+hl.bind("SUPER + CTRL + mouse:272", function() hl.exec_cmd("gnosix-window-card-helper hold") end, { mouse = true })
 CONF
 # Parent state before nested
 parent_hypr clients -j > "$RUN/logs/parent-clients-before.json" 2>/dev/null || echo '[]' > "$RUN/logs/parent-clients-before.json"
@@ -801,6 +805,109 @@ PYD
   fi
   grep -E 'GNOS_UX_FLIGHT|GNOS_UX_DECK_LAUNCH' "$RUN/logs/scene.out" | tail -4
   echo LAUNCH_FLIGHT_OK
+  exit 0
+fi
+# 0a4a) ADR-027: SUPER+CTRL+hold on an open window arms the ring; once the
+# card is grabbed (window moved to special:stash), releasing SUPER and CTRL
+# keeps it grabbed while the left button stays down; releasing over the Deck
+# leaves it in the one cache.
+if [ "${GNOS_INTERACT_STOP:-}" = "window-card" ]; then
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 1:1 1:0 >/dev/null 2>&1 || true
+  sleep 0.4
+  setsid weston-terminal >/dev/null 2>&1 &
+  SID=""
+  for _ in $(seq 1 150); do
+    SID=$(nested_hypr clients -j 2>/dev/null | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: d=[]
+print(next((c.get("stableId","") for c in d if "weston" in c.get("class","") or "terminal" in c.get("class","")), ""))' 2>/dev/null || true)
+    [ -n "$SID" ] && break
+    sleep 0.1
+  done
+  sleep 0.8
+  read -r WCX WCY < <(nested_hypr clients -j 2>/dev/null | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+w=next((x for x in d if "weston" in x.get("class","") or "terminal" in x.get("class","")), None)
+if w: print(int(w["at"][0]+w["size"][0]/2), int(w["at"][1]+w["size"][1]/2))
+else: print(320, 240)')
+  # Move the nested pointer onto the window (host sweep + nested closure).
+  origin=$(parent_hypr clients -j 2>/dev/null | python3 -c 'import json,sys; a=sys.argv[1]; d=json.load(sys.stdin); w=next((x for x in d if x["address"]==a),None); print(w["at"][0], w["at"][1]) if w else None' "$WADDR" 2>/dev/null || true)
+  if [ -n "$origin" ] && [ "$origin" != "None" ]; then read -r WX WY <<<"$origin"; fi
+  move_host_abs $(( WX + WCX )) $(( WY + WCY )) || true
+  for _ in $(seq 1 40); do
+    pos=$(nested_hypr cursorpos 2>/dev/null | tr -d ' ') || break
+    cx="${pos%,*}"; cy="${pos#*,}"
+    dx=$(( WCX - cx )); dy=$(( WCY - cy ))
+    if [ "${dx#-}" -le 1 ] && [ "${dy#-}" -le 1 ]; then break; fi
+    sx=$dx; sy=$dy
+    [ "$sx" -gt 24 ] && sx=24; [ "$sx" -lt -24 ] && sx=-24
+    [ "$sy" -gt 24 ] && sy=24; [ "$sy" -lt -24 ] && sy=-24
+    yd mousemove -x "$sx" -y "$sy" >/dev/null 2>&1 || break
+    sleep 0.04
+  done
+  sleep 0.2
+  # SUPER+CTRL then left button down; hold past the ring (650 ms).
+  yd key 125:1 >/dev/null 2>&1; sleep 0.06
+  yd key 29:1 >/dev/null 2>&1; sleep 0.06
+  yd key 272:1 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_WINDOW_CARD state=armed' 5; then
+    echo WINDOW_CARD_NOT_ARMED >&2
+    grep -E 'GNOS_UX_WINDOW_CARD|GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -6 >&2
+    tail -5 "$XDG_RUNTIME_DIR/gnosix/window-card-helper.log" >&2 2>/dev/null || true
+    yd key 272:0 >/dev/null 2>&1; yd key 29:0 >/dev/null 2>&1; yd key 125:0 >/dev/null 2>&1
+    exit 1
+  fi
+  if ! wait_log 'GNOS_UX_WINDOW_CARD state=grab' 5; then
+    echo WINDOW_CARD_NOT_GRABBED >&2
+    grep -E 'GNOS_UX_WINDOW_CARD|GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -6 >&2
+    yd key 272:0 >/dev/null 2>&1; yd key 29:0 >/dev/null 2>&1; yd key 125:0 >/dev/null 2>&1
+    exit 1
+  fi
+  if ! wait_log 'GNOS_UX_STASH state=observed count=1' 5; then
+    echo WINDOW_CARD_NOT_STASHED >&2
+    yd key 272:0 >/dev/null 2>&1; yd key 29:0 >/dev/null 2>&1; yd key 125:0 >/dev/null 2>&1
+    exit 1
+  fi
+  # Release SUPER and CTRL while the left button stays down: the card must
+  # stay grabbed (no cancel, no drop).
+  yd key 29:0 >/dev/null 2>&1; sleep 0.05
+  yd key 125:0 >/dev/null 2>&1; sleep 0.3
+  if grep -q 'GNOS_UX_WINDOW_CARD state=cancel' "$RUN/logs/scene.out"; then
+    echo WINDOW_CARD_CANCELLED_ON_MOD_RELEASE >&2
+    yd key 272:0 >/dev/null 2>&1
+    exit 1
+  fi
+  # Move onto the Deck/cache area and release: it stays cached.
+  STASH_LINE=$(grep 'GNOS_UX_STASH state=observed count=1' "$RUN/logs/scene.out" | tail -1)
+  read -r SHX SHY < <(python3 - "$STASH_LINE" <<'PYD'
+import re,sys
+m=re.search(r'rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  move_host_abs $(( WX + SHX )) $(( WY + SHY )) || true
+  for _ in $(seq 1 40); do
+    pos=$(nested_hypr cursorpos 2>/dev/null | tr -d ' ') || break
+    cx="${pos%,*}"; cy="${pos#*,}"
+    dx=$(( SHX - cx )); dy=$(( SHY - cy ))
+    if [ "${dx#-}" -le 1 ] && [ "${dy#-}" -le 1 ]; then break; fi
+    sx=$dx; sy=$dy
+    [ "$sx" -gt 24 ] && sx=24; [ "$sx" -lt -24 ] && sx=-24
+    [ "$sy" -gt 24 ] && sy=24; [ "$sy" -lt -24 ] && sy=-24
+    yd mousemove -x "$sx" -y "$sy" >/dev/null 2>&1 || break
+    sleep 0.04
+  done
+  sleep 0.25
+  yd key 272:0 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_WINDOW_CARD state=drop target=deck' 5; then
+    echo WINDOW_CARD_DROP_FAILED >&2
+    grep -E 'GNOS_UX_WINDOW_CARD|GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -8 >&2
+    exit 1
+  fi
+  sleep 0.3
+  screenshot 01h-window-card-drop.png
+  grep -E 'GNOS_UX_WINDOW_CARD|GNOS_UX_STASH state=observed' "$RUN/logs/scene.out" | tail -6
+  echo WINDOW_CARD_OK
   exit 0
 fi
 # 0a4b) ADR-029: the one global cache state (open + order) shared by all

@@ -40,3 +40,20 @@
   armer, relâchement des modificateurs toléré après la prise, annulation avant
   la fin, dépôt/cache) et preuve imbriquée.
 - Aucune page/contrôle SUR-012 ajouté.
+
+## Livraison 2026-12-30
+
+- **Bind** : `shortcuts::WINDOW_CARD_BIND` dans le bloc signé `gnosix.conf`
+  (`bind = SUPER CTRL, mouse:272, exec, gnosix-window-card-helper hold`),
+  hors table SUR-012 (79 binds / 81 actions inchangés, `classify` l’ignore).
+- **Helper** `gnosix-window-card-helper` : résout fenêtre sous curseur
+  (`j/clients`) et transmet press/move/left_up/right_click/escape + mod_up
+  (evdev) sur `$XDG_RUNTIME_DIR/gnosix/window-card.sock`.
+- **Shell** : `GlobalWindowCard` + `WindowCardGesture` partagés, anneau
+  d’armement et carte tenue peints au curseur, grab = `stash_window` vers
+  `special:stash`, dépôt Deck/cache ou bureau (`restore_window`), clic droit
+  cache, Échap annule/restaure ; reçus `GNOS_UX_WINDOW_CARD`.
+- Preuves : `docs/evidence/adr027-window-card/` (nested `WINDOW_CARD_OK` avec
+  relâchement SUPER/CTRL après grab, Q9 bureau-nu/applications pass).
+- Reste : cibles AppStack/Bar/défausse, vol de saisie, et bind actif dans la
+  config Lua hôte (hors bloc gnosix.conf).

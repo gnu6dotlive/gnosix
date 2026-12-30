@@ -1,0 +1,27 @@
+=== helper ===
+press x=369 y=322 target=none
+press x=375 y=562 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish"
+mod_up code=29
+mod_up code=125
+left_up
+=== scene ===
+GNOS_UX_STASH state=observed count=0 slices=0 rect=[611.1,1014.0,32.0,67.0]
+GNOS_UX_STASH_DRAWER state=closed
+GNOS_UX_STASH state=observed count=0 slices=0 rect=[622.1,1039.0,32.0,67.0]
+GNOS_UX_WINDOW_CARD state=armed class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" x=375 y=562 hold_ms=650
+GNOS_UX_WINDOW_CARD state=grab class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" outcome=Ok("stashed")
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[622.1,1039.0,32.0,67.0]
+GNOS_UX_WINDOW_CARD state=drop target=deck class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" outcome=cached
+=== nested result ===
+Clock 10.0 884.0 40.0 40.0
+StatusIcons 10.0 930.0 40.0 94.0
+Notifications 10.0 1030.0 40.0 40.0
+Power 10.0 1076.0 40.0 40.0
+GNOS_UX_STASH state=observed count=0 slices=0 rect=[611.1,1014.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=0 slices=0 rect=[622.1,1039.0,32.0,67.0]
+GNOS_UX_WINDOW_CARD state=armed class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" x=375 y=562 hold_ms=650
+GNOS_UX_WINDOW_CARD state=grab class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" outcome=Ok("stashed")
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[622.1,1039.0,32.0,67.0]
+GNOS_UX_WINDOW_CARD state=drop target=deck class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" outcome=cached
+WINDOW_CARD_OK
+/bin/sh: line 1: kill: (662957) - No such process

@@ -100,6 +100,7 @@ pub mod scene_runtime;
 pub mod shortcuts;
 pub mod theme;
 pub mod window_card_gesture;
+pub mod window_card_host;
 
 use crate::theme::rgba;
 use gnos_ux_surface::SurfaceRole;
