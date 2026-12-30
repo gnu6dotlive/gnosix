@@ -10,7 +10,9 @@
 
 use std::collections::BTreeMap;
 
-pub const CLOCK_SIZE: (f32, f32) = (180.0, 68.0);
+/// The clock's default box: wide enough for the 12 h form with its meridiem
+/// (« 10:20 pm ») as for the 24 h form, so neither is truncated.
+pub const CLOCK_SIZE: (f32, f32) = (220.0, 68.0);
 pub const VISUALISER_HEIGHT: f32 = 120.0;
 /// The dictation element's own size: the mic patch, without the surface it
 /// grows into.
@@ -389,6 +391,10 @@ mod tests {
             default_place(ModuleKind::Clock, (916.0, 1042.0)),
             (916.0, 1042.0),
         );
-        assert_eq!((x, y, w, h), (916.0 - 180.0 - 28.0, 20.0, 180.0, 68.0));
+        assert_eq!(
+            (x, y, w, h),
+            (916.0 - CLOCK_SIZE.0 - 28.0, 20.0, CLOCK_SIZE.0, 68.0)
+        );
+        assert!(CLOCK_SIZE.0 >= 220.0, "fits « 10:20 pm » without ellipsis");
     }
 }
