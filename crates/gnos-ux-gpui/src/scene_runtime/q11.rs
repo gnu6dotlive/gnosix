@@ -313,16 +313,22 @@ impl SceneHost {
             CaptureSource::Output => AvailableTargets::Screen,
         };
         std::thread::spawn(move || {
-            let result = pollster::block_on(async {
-                let request = Screenshot::request()
-                    .interactive(true)
-                    .modal(true)
-                    .target(target)
-                    .send()
-                    .await?;
-                let response = request.response()?;
-                Ok::<String, ashpd::Error>(response.uri().as_str().to_owned())
-            });
+            let result = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(ashpd::Error::from)
+                .and_then(|runtime| {
+                    runtime.block_on(async {
+                        let request = Screenshot::request()
+                            .interactive(true)
+                            .modal(true)
+                            .target(target)
+                            .send()
+                            .await?;
+                        let response = request.response()?;
+                        Ok::<String, ashpd::Error>(response.uri().as_str().to_owned())
+                    })
+                });
             match result {
                 Ok(uri) => println!(
                     "GNOS_UX_Q11 surface=capture authority=xdg-portal source={source:?} outcome=ok uri={uri}"

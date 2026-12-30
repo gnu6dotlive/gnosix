@@ -52,6 +52,25 @@ impl SceneHost {
         if let Some(frame) = self.bar_popout.frame() {
             out.push(visible(&frame));
         }
+        // FOCUS-01D panels: the quick-settings envelope, the session drawer,
+        // the volume/brightness OSD and the notification centre are shell
+        // components too; contextual menus give way to them as well.
+        for frame in [
+            self.utilities.frame(),
+            self.session.frame(),
+            self.bar_osd.frame(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            out.push(visible(&frame));
+        }
+        if let Some(frame) = self.notification_centre.frame() {
+            let p = frame.panel;
+            out.push(blobin_ui_core::layout::Rect::new(
+                p.x, p.y, p.width, p.height,
+            ));
+        }
         if include_tray && let Some(frame) = self.tray_menu.frame() {
             out.push(visible(&frame));
         }

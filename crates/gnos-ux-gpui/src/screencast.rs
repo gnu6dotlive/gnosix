@@ -88,7 +88,14 @@ fn current(generation: u64) -> bool {
 fn run(source: ShareSource, video: bool, generation: u64) -> Result<(), String> {
     let output = videos_path();
     let pipeline_output = output.clone();
-    let gst = pollster::block_on(async move {
+    // zbus picks its tokio backend when a tokio runtime is active on this
+    // thread; the portal Request/Response signals need that runtime to be
+    // driven while `block_on` waits (pollster alone stalled CreateSession).
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("portal runtime: {error}"))?;
+    let gst = runtime.block_on(async move {
         let proxy = Screencast::new()
             .await
             .map_err(|error| format!("portal screencast: {error}"))?;
@@ -161,7 +168,7 @@ fn run(source: ShareSource, video: bool, generation: u64) -> Result<(), String> 
         // Keep the portal session alive for as long as the consumer runs.
         Ok::<_, String>((child, session, node_id))
     })?;
-    let (mut child, _session, node_id) = gst;
+    let (mut child, session, node_id) = gst;
     let pid = child.id();
     if !current(generation) {
         // SAFETY: kill(2) only takes the pid and signal number.
@@ -176,6 +183,9 @@ fn run(source: ShareSource, video: bool, generation: u64) -> Result<(), String> 
     );
     let status = child.wait();
     let _ = STREAM_PID.compare_exchange(pid as i32, 0, Ordering::SeqCst, Ordering::SeqCst);
+    // Closing the session and the runtime releases the portal cast.
+    let _ = runtime.block_on(session.close());
+    drop(runtime);
     println!("GNOS_UX_Q11 surface=screencast state=ended node={node_id} status={status:?}");
     Ok(())
 }

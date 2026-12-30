@@ -131,3 +131,17 @@ GStreamer et ferme la session portail. Reçus `GNOS_UX_Q11 surface=screencast
 state=stream|pipewire_live|ended|stopped|failed`. Tests :
 `video_pipeline_records_to_webm_and_plain_pipeline_consumes_to_fakesink`,
 `portal_sources_map_output_and_window`.
+
+## ScreenCast — runtime tokio du portail (2026-12-30)
+
+`Screencast::new` + `CreateSession` exigent un runtime tokio actif sur le
+thread : `pollster::block_on` seul bloquait `CreateSession` (signaux
+Request/Response non pompés). `screencast.rs` et la capture `q11` construisent
+désormais un `tokio::runtime::Builder::new_current_thread().enable_all()` et
+bloquent dessus ; la session portail est fermée avant de lâcher le runtime.
+
+Sonde réelle : `CreateSession` répond, `SelectSources` atteint le portail
+Hyprland qui ouvre le sélecteur « Select what to share »
+(`hyprland-share-picker`) ; la sélection demande une interaction utilisateur,
+donc le flux PipeWire complet n’est pas automatisable sans consentement.
+Le sélecteur ouvert par la sonde a été refermé.
