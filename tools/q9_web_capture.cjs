@@ -50,6 +50,32 @@ const { chromium } = require(pw);
     await page.waitForTimeout(900);
     await page.mouse.move(2, 2);
     await page.waitForTimeout(300);
+    if (action === 'utilities') {
+      // Same observed state as the native capture: the mockup's quick-settings
+      // module carries simulated values, so the pair would compare different
+      // data (volume, brightness, SSID) instead of rendering.
+      if (process.env.Q9_QUICK_STATE) {
+        const patch = JSON.parse(process.env.Q9_QUICK_STATE);
+        await page.evaluate(patch => {
+          const entities = window.decklab.store.scene.entities;
+          const entity = Object.values(entities).find(e => e.module === 'quick-settings'
+            && e.state && Object.prototype.hasOwnProperty.call(e.state, 'volume'));
+          if (!entity) throw new Error('utilities: quick-settings entity not found');
+          window.decklab.store.dispatch({ type: 'entity.set', id: entity.id, patch: { state: { ...entity.state, ...patch } } });
+        }, patch);
+        await page.waitForTimeout(150);
+      }
+      const quick = page.locator('.bar .module[data-module=quick-settings]');
+      const box = await quick.boundingBox();
+      if (!box) throw new Error('utilities: quick-settings module not found');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(400);
+      await page.mouse.move(16 + 700, 16 + 500);
+      await page.waitForTimeout(500);
+      if (await page.locator('.envelope').count() === 0) {
+        throw new Error('utilities: quick-settings envelope did not open');
+      }
+    }
     if (action === 'bar-menu' || action === 'bar-edition') {
       const clock = page.locator('.bar .module[data-module=clock]');
       const box = await clock.boundingBox();

@@ -1,16 +1,17 @@
 //! SURF-01B (U01–U03): the Utilities panel, out of the Bar's status icons.
 //!
-//! A click on the status icons extrudes the panel from the Bar, like a
-//! popout, on whichever edge the Bar stands. It holds the quick toggles (Wi-Fi,
-//! Bluetooth, microphone, Do not disturb, Keep awake) and one brightness
-//! slider per display. It is pure: the scene gives it the observed state
-//! (`UtilitiesModel`) and turns its effects into the typed powers.
+//! A click on the status icons extrudes the panel from the Bar as the
+//! maquette's quick-settings envelope: seven 32 px lines (Do not disturb;
+//! Wi-Fi, Bluetooth and Sound split into a heading and a switch; Power;
+//! Volume and Brightness with -5/+5 steps). Each heading unfolds its list in
+//! place (networks, paired devices, microphone, power state and Keep awake).
+//! It is pure: the scene gives it the observed state (`UtilitiesModel`) and
+//! turns its effects into the typed powers.
 //!
-//! - A toggle shows the observed state only: on, off, or unavailable (no
+//! - A switch shows the observed state only: on, off, or unavailable (no
 //!   provider). While a request is out it shows "pending"; a refusal shows
 //!   its reason until the next request.
-//! - A slider shows the observed level; dragging it previews, releasing it
-//!   asks once.
+//! - Volume and Brightness show the observed level; each step asks for ±5.
 //! - A press outside closes the panel, as does Escape.
 
 use crate::bar_audio_popout::popout_top;
@@ -20,23 +21,6 @@ use crate::rail_topology::RailSide;
 use gnos_i18n::t;
 use gnos_ux_surface::grammar::{ExtrusionMotion, GeometryRect, TemporalResponseMode, revealed};
 use std::time::Instant;
-
-pub const PANEL_WIDTH: f32 = 336.0;
-const PAD: f32 = 14.0;
-const HEADER: f32 = 20.0;
-const GAP: f32 = 10.0;
-const TOGGLE: f32 = 56.0;
-const TOGGLE_HEIGHT: f32 = 66.0;
-const TOGGLE_GAP: f32 = 6.0;
-const ROW: f32 = 40.0;
-const STATUS_ROW: f32 = 22.0;
-const WIFI_ROW: f32 = 28.0;
-const MUTE_ROW: f32 = 32.0;
-const LABEL_WIDTH: f32 = 104.0;
-/// How fast the shown height follows the content (per second; about
-/// 250 ms to settle), and when it counts as arrived.
-const HEIGHT_RATE: f32 = 18.0;
-const HEIGHT_EPSILON: f32 = 0.25;
 
 /// A surface of `width` x `height` extruded from the Bar beside one of its
 /// modules (`anchor`: the module's centre along the Bar), `openness` of the
@@ -236,53 +220,48 @@ pub struct UtilitiesOutcome {
     pub effects: Vec<UtilitiesEffect>,
 }
 
-/// One painted part, in panel coordinates.
+/// One painted part, in panel coordinates (relative to the hull's top-left;
+/// the content stands PAD inside it).
 #[derive(Clone, Debug, PartialEq)]
 pub enum UtilitiesRow {
-    Header {
-        text: &'static str,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
-    },
+    /// A full-row or half-row switch: icon, label, switch track.
     Toggle {
         state: ToggleState,
+        label: String,
+        icon: &'static str,
         x: f32,
         y: f32,
         width: f32,
         height: f32,
     },
-    Label {
-        text: String,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
-    },
-    Slider {
-        index: usize,
-        percent: Option<u8>,
-        preview: Option<u8>,
-        pending: bool,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
-    },
-    /// Q3: the default output's volume slider (same gesture as a brightness
-    /// slider).
-    Volume {
-        percent: Option<u8>,
-        preview: Option<u8>,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
-    },
-    /// Q3: the mute switch of the default output.
+    /// The default output's mute switch (the Sound section's right half).
     Mute {
         on: Option<bool>,
+        label: String,
+        icon: &'static str,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+    /// A section heading that unfolds its detail in place.
+    Section {
+        kind: SectionKind,
+        label: String,
+        icon: &'static str,
+        expanded: bool,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+    /// Volume or Brightness: icon, label, minus, value, plus.
+    Step {
+        level: LevelKind,
+        label: String,
+        icon: &'static str,
+        percent: Option<u8>,
+        pending: bool,
         x: f32,
         y: f32,
         width: f32,
@@ -318,45 +297,24 @@ pub enum UtilitiesRow {
     },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SectionKind {
+    Wifi,
+    Bluetooth,
+    Sound,
+    Power,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LevelKind {
+    Volume,
+    Brightness,
+}
+
 impl UtilitiesRow {
     pub fn rect(&self) -> (f32, f32, f32, f32) {
         match self {
-            Self::Header {
-                x,
-                y,
-                width,
-                height,
-                ..
-            }
-            | Self::Toggle {
-                x,
-                y,
-                width,
-                height,
-                ..
-            }
-            | Self::Label {
-                x,
-                y,
-                width,
-                height,
-                ..
-            }
-            | Self::Slider {
-                x,
-                y,
-                width,
-                height,
-                ..
-            }
-            | Self::Caption {
-                x,
-                y,
-                width,
-                height,
-                ..
-            }
-            | Self::Volume {
+            Self::Toggle {
                 x,
                 y,
                 width,
@@ -364,6 +322,27 @@ impl UtilitiesRow {
                 ..
             }
             | Self::Mute {
+                x,
+                y,
+                width,
+                height,
+                ..
+            }
+            | Self::Section {
+                x,
+                y,
+                width,
+                height,
+                ..
+            }
+            | Self::Step {
+                x,
+                y,
+                width,
+                height,
+                ..
+            }
+            | Self::Caption {
                 x,
                 y,
                 width,
@@ -393,22 +372,53 @@ impl UtilitiesRow {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Press {
     Toggle(ToggleKind),
-    Slider(usize),
-    Volume,
     Mute,
+    Section(SectionKind),
+    StepMinus(LevelKind),
+    StepPlus(LevelKind),
     Wifi(usize, bool),
     Bluetooth(usize),
 }
 
-fn volume_percent(x: f32, width: f32, lx: f32) -> u8 {
-    if width <= 0.0 {
-        return 0;
+/// The step row's minus and plus button rectangles, relative to the row.
+const STEP_MINUS_X: f32 = 179.0;
+const STEP_PLUS_X: f32 = 271.0;
+const STEP_BUTTON: f32 = 32.0;
+const STEP_DELTA: i16 = 5;
+
+fn step_button_at(row: &UtilitiesRow, lx: f32, ly: f32) -> Option<bool> {
+    // `Some(true)` is plus, `Some(false)` minus.
+    let (x, y, w, h) = row.rect();
+    if ly < y || ly >= y + h {
+        return None;
     }
-    (((lx - x) / width).clamp(0.0, 1.0) * 100.0).round() as u8
+    let rel = lx - x;
+    if (STEP_MINUS_X..STEP_MINUS_X + STEP_BUTTON).contains(&rel) {
+        Some(false)
+    } else if (STEP_PLUS_X..STEP_PLUS_X + STEP_BUTTON).contains(&rel) {
+        Some(true)
+    } else {
+        let _ = w;
+        None
+    }
 }
+
+pub const CONTENT_WIDTH: f32 = 303.0;
+/// The hull is the content plus the maquette's ENVELOPE_PAD on both sides.
+pub const PANEL_WIDTH: f32 = CONTENT_WIDTH + 2.0 * ENVELOPE_PAD;
+const ENVELOPE_PAD: f32 = 12.0;
+const ROW_H: f32 = 32.0;
+const ROW_GAP: f32 = 2.0;
+const SECTION_W: f32 = 150.5;
+const LIST_ROW_H: f32 = 30.0;
+const CAPTION_H: f32 = 24.0;
+/// How fast the shown height follows the content (per second; about
+/// 250 ms to settle), and when it counts as arrived.
+const HEIGHT_RATE: f32 = 18.0;
+const HEIGHT_EPSILON: f32 = 0.25;
 
 pub struct UtilitiesPanel {
     open: bool,
@@ -421,10 +431,8 @@ pub struct UtilitiesPanel {
     viewport: (f32, f32),
     model: UtilitiesModel,
     press: Option<Press>,
-    preview: Option<(usize, u8)>,
-    volume_preview: Option<u8>,
-    /// The height shown: it follows the content's height (rows arrive
-    /// once the displays are detected) instead of jumping to it.
+    section: Option<SectionKind>,
+    /// The content height shown: it follows the rows without jumping.
     shown_height: Option<f32>,
     last_tick: Option<Instant>,
 }
@@ -446,8 +454,7 @@ impl UtilitiesPanel {
             viewport: (0.0, 0.0),
             model: UtilitiesModel::default(),
             press: None,
-            preview: None,
-            volume_preview: None,
+            section: None,
             shown_height: None,
             last_tick: None,
         }
@@ -474,28 +481,10 @@ impl UtilitiesPanel {
         changed
     }
 
-    /// The observed state. A preview ends once the level it asked for (or
-    /// any new level) is observed.
+    /// The observed state.
     pub fn set_model(&mut self, model: UtilitiesModel) -> bool {
         if model == self.model {
             return false;
-        }
-        if let Some((index, _)) = self.preview
-            && self.press.is_none()
-            && model.brightness.get(index).map(|r| (r.percent, r.pending))
-                != self
-                    .model
-                    .brightness
-                    .get(index)
-                    .map(|r| (r.percent, r.pending))
-        {
-            self.preview = None;
-        }
-        if self.volume_preview.is_some()
-            && !matches!(self.press, Some(Press::Volume))
-            && model.volume != self.model.volume
-        {
-            self.volume_preview = None;
         }
         self.model = model;
         true
@@ -506,6 +495,7 @@ impl UtilitiesPanel {
             self.close()
         } else {
             self.open = true;
+            self.section = None;
             self.motion.set_open(true);
             true
         }
@@ -517,8 +507,7 @@ impl UtilitiesPanel {
         }
         self.open = false;
         self.press = None;
-        self.preview = None;
-        self.volume_preview = None;
+        self.section = None;
         self.motion.set_open(false);
         true
     }
@@ -567,206 +556,376 @@ impl UtilitiesPanel {
         moving
     }
 
+    /// The content height (the maquette's quick-settings envelope rows).
     fn height(&self) -> f32 {
-        let rows = self.model.brightness.len().max(1) as f32;
-        PAD + HEADER
-            + GAP
-            + TOGGLE_HEIGHT
-            + GAP
-            + (self.model.status.len() + self.model.details.len()) as f32 * STATUS_ROW
-            + HEADER
-            + GAP / 2.0
-            + rows * ROW
-            + GAP / 2.0
-            + HEADER
-            + GAP / 2.0
-            + ROW
-            + MUTE_ROW
-            + if self.model.wifi.is_empty() {
-                0.0
-            } else {
-                HEADER + GAP / 2.0 + self.model.wifi.len() as f32 * WIFI_ROW
-            }
-            + if self.model.bluetooth_devices.is_empty() {
-                0.0
-            } else {
-                HEADER + GAP / 2.0 + self.model.bluetooth_devices.len() as f32 * WIFI_ROW
-            }
-            + if self.model.prompt.is_some() {
-                STATUS_ROW
-            } else {
-                0.0
-            }
-            + PAD
+        self.layout().1
     }
 
-    /// The parts, laid out in panel coordinates.
-    pub fn rows(&self) -> Vec<UtilitiesRow> {
-        let inner = PANEL_WIDTH - 2.0 * PAD;
+    fn toggle_state(&self, kind: ToggleKind) -> ToggleState {
+        self.model
+            .toggles
+            .iter()
+            .find(|t| t.kind == kind)
+            .cloned()
+            .unwrap_or(ToggleState {
+                kind,
+                on: None,
+                pending: false,
+                note: None,
+            })
+    }
+
+    fn wifi_ssid(&self) -> Option<String> {
+        self.model
+            .wifi
+            .iter()
+            .find(|c| c.active)
+            .map(|c| {
+                c.label
+                    .split("  ")
+                    .next()
+                    .unwrap_or(c.label.as_str())
+                    .to_owned()
+            })
+            .or_else(|| {
+                self.model.status.iter().find_map(|line| {
+                    line.strip_prefix("Wi-Fi: ").and_then(|ssid| {
+                        (ssid != "not connected" && ssid != "off").then(|| ssid.to_owned())
+                    })
+                })
+            })
+    }
+
+    fn power_caption(&self) -> Option<String> {
+        self.model
+            .status
+            .iter()
+            .find(|line| line.contains("Power") || line.contains("Battery"))
+            .cloned()
+    }
+
+    /// The rows and the content height, in panel (hull) coordinates.
+    fn layout(&self) -> (Vec<UtilitiesRow>, f32) {
         let mut rows = Vec::new();
-        let mut y = PAD;
-        rows.push(UtilitiesRow::Header {
-            text: t("Quick toggles"),
-            x: PAD,
+        let mut y = ENVELOPE_PAD;
+        let x = ENVELOPE_PAD;
+        let w = CONTENT_WIDTH;
+        let dnd = self.toggle_state(ToggleKind::DoNotDisturb);
+        rows.push(UtilitiesRow::Toggle {
+            label: t("Do not disturb").to_owned(),
+            icon: "moon",
+            state: dnd,
+            x,
             y,
-            width: inner,
-            height: HEADER,
+            width: w,
+            height: ROW_H,
         });
-        y += HEADER + GAP;
-        let n = self.model.toggles.len().max(1) as f32;
-        let pitch = (inner - TOGGLE * n) / (n - 1.0).max(1.0);
-        let pitch = pitch.max(TOGGLE_GAP);
-        for (i, state) in self.model.toggles.iter().enumerate() {
-            rows.push(UtilitiesRow::Toggle {
-                state: state.clone(),
-                x: PAD + i as f32 * (TOGGLE + pitch),
-                y,
-                width: TOGGLE,
-                height: TOGGLE_HEIGHT,
-            });
-        }
-        y += TOGGLE_HEIGHT + GAP;
-        for text in self.model.status.iter().chain(&self.model.details) {
-            rows.push(UtilitiesRow::Caption {
-                text: text.clone(),
-                x: PAD,
-                y,
-                width: inner,
-                height: STATUS_ROW,
-            });
-            y += STATUS_ROW;
-        }
-        rows.push(UtilitiesRow::Header {
-            text: t("Brightness"),
-            x: PAD,
-            y,
-            width: inner,
-            height: HEADER,
+        y += ROW_H + ROW_GAP;
+
+        let wifi = self.toggle_state(ToggleKind::Wifi);
+        let wifi_on = wifi.on == Some(true);
+        let wifi_icon = if wifi_on { "wifi" } else { "wifi-off" };
+        let wifi_label = match self.wifi_ssid() {
+            Some(ssid) => format!("Wi-Fi · {ssid}"),
+            None => "Wi-Fi".to_owned(),
+        };
+        let wifi_section_y = y;
+        rows.push(UtilitiesRow::Section {
+            kind: SectionKind::Wifi,
+            label: wifi_label,
+            icon: wifi_icon,
+            expanded: self.section == Some(SectionKind::Wifi),
+            x,
+            y: wifi_section_y,
+            width: SECTION_W,
+            height: ROW_H,
         });
-        y += HEADER + GAP / 2.0;
-        if self.model.brightness.is_empty() {
-            rows.push(UtilitiesRow::Caption {
-                text: if self.model.detecting {
-                    t("Looking for displays…").to_owned()
-                } else {
-                    t("No display reports its brightness").to_owned()
-                },
-                x: PAD,
-                y,
-                width: inner,
-                height: ROW,
-            });
-        }
-        for (index, row) in self.model.brightness.iter().enumerate() {
-            rows.push(UtilitiesRow::Label {
-                text: row.label.clone(),
-                x: PAD,
-                y,
-                width: LABEL_WIDTH,
-                height: ROW,
-            });
-            rows.push(UtilitiesRow::Slider {
-                index,
-                percent: row.percent,
-                preview: self.preview.filter(|(i, _)| *i == index).map(|(_, p)| p),
-                pending: row.pending,
-                x: PAD + LABEL_WIDTH + 8.0,
-                y,
-                width: inner - LABEL_WIDTH - 8.0,
-                height: ROW,
-            });
-            y += ROW;
-        }
-        y += GAP / 2.0;
-        rows.push(UtilitiesRow::Header {
-            text: t("Volume"),
-            x: PAD,
-            y,
-            width: inner,
-            height: HEADER,
+        rows.push(UtilitiesRow::Toggle {
+            label: "Wi-Fi".to_owned(),
+            icon: wifi_icon,
+            state: wifi.clone(),
+            x: x + SECTION_W + ROW_GAP,
+            y: wifi_section_y,
+            width: SECTION_W,
+            height: ROW_H,
         });
-        y += HEADER + GAP / 2.0;
-        rows.push(UtilitiesRow::Volume {
-            percent: self.model.volume,
-            preview: self.volume_preview,
-            x: PAD,
-            y,
-            width: inner,
-            height: ROW,
-        });
-        y += ROW;
-        rows.push(UtilitiesRow::Mute {
-            on: self.model.muted,
-            x: PAD,
-            y,
-            width: inner,
-            height: MUTE_ROW,
-        });
-        y += MUTE_ROW;
-        if !self.model.wifi.is_empty() {
-            rows.push(UtilitiesRow::Header {
-                text: t("Wi-Fi networks"),
-                x: PAD,
-                y,
-                width: inner,
-                height: HEADER,
-            });
-            y += HEADER + GAP / 2.0;
+        y += ROW_H + ROW_GAP;
+        if self.section == Some(SectionKind::Wifi) {
+            if !wifi_on {
+                rows.push(UtilitiesRow::Caption {
+                    text: t("Wi-Fi off").to_owned(),
+                    x,
+                    y,
+                    width: w,
+                    height: CAPTION_H,
+                });
+                y += CAPTION_H + ROW_GAP;
+            }
             for (index, choice) in self.model.wifi.iter().enumerate() {
                 rows.push(UtilitiesRow::Wifi {
                     index,
                     label: choice.label.clone(),
                     active: choice.active,
                     needs_password: choice.needs_password,
-                    x: PAD,
+                    x,
                     y,
-                    width: inner,
-                    height: WIFI_ROW,
+                    width: w,
+                    height: LIST_ROW_H,
                 });
-                y += WIFI_ROW;
+                y += LIST_ROW_H + ROW_GAP;
+            }
+            if let Some(prompt) = &self.model.prompt {
+                rows.push(UtilitiesRow::Caption {
+                    text: prompt.clone(),
+                    x,
+                    y,
+                    width: w,
+                    height: CAPTION_H,
+                });
+                y += CAPTION_H + ROW_GAP;
             }
         }
-        if !self.model.bluetooth_devices.is_empty() {
-            rows.push(UtilitiesRow::Header {
-                text: t("Bluetooth devices"),
-                x: PAD,
-                y,
-                width: inner,
-                height: HEADER,
-            });
-            y += HEADER + GAP / 2.0;
-            for (index, choice) in self.model.bluetooth_devices.iter().enumerate() {
+
+        let bt = self.toggle_state(ToggleKind::Bluetooth);
+        let bt_on = bt.on == Some(true);
+        let bt_icon = if bt_on { "bluetooth" } else { "bluetooth-off" };
+        let bt_y = y;
+        rows.push(UtilitiesRow::Section {
+            kind: SectionKind::Bluetooth,
+            label: "Bluetooth".to_owned(),
+            icon: bt_icon,
+            expanded: self.section == Some(SectionKind::Bluetooth),
+            x,
+            y: bt_y,
+            width: SECTION_W,
+            height: ROW_H,
+        });
+        rows.push(UtilitiesRow::Toggle {
+            label: "Bluetooth".to_owned(),
+            icon: bt_icon,
+            state: bt.clone(),
+            x: x + SECTION_W + ROW_GAP,
+            y: bt_y,
+            width: SECTION_W,
+            height: ROW_H,
+        });
+        y += ROW_H + ROW_GAP;
+        if self.section == Some(SectionKind::Bluetooth) {
+            if !bt_on {
+                rows.push(UtilitiesRow::Caption {
+                    text: t("Bluetooth off").to_owned(),
+                    x,
+                    y,
+                    width: w,
+                    height: CAPTION_H,
+                });
+                y += CAPTION_H + ROW_GAP;
+            }
+            for (index, device) in self.model.bluetooth_devices.iter().enumerate() {
                 rows.push(UtilitiesRow::Bluetooth {
                     index,
-                    label: choice.label.clone(),
-                    connected: choice.connected,
-                    x: PAD,
+                    label: device.label.clone(),
+                    connected: device.connected,
+                    x,
                     y,
-                    width: inner,
-                    height: WIFI_ROW,
+                    width: w,
+                    height: LIST_ROW_H,
                 });
-                y += WIFI_ROW;
+                y += LIST_ROW_H + ROW_GAP;
             }
         }
-        if let Some(text) = &self.model.prompt {
-            rows.push(UtilitiesRow::Caption {
-                text: text.clone(),
-                x: PAD,
+
+        let muted = self.model.muted;
+        let sound_icon = if muted == Some(true) {
+            "volume-3"
+        } else {
+            "volume"
+        };
+        let sound_y = y;
+        rows.push(UtilitiesRow::Section {
+            kind: SectionKind::Sound,
+            label: t("Sound").to_owned(),
+            icon: sound_icon,
+            expanded: self.section == Some(SectionKind::Sound),
+            x,
+            y: sound_y,
+            width: SECTION_W,
+            height: ROW_H,
+        });
+        rows.push(UtilitiesRow::Mute {
+            on: muted,
+            label: t("Muted").to_owned(),
+            icon: sound_icon,
+            x: x + SECTION_W + ROW_GAP,
+            y: sound_y,
+            width: SECTION_W,
+            height: ROW_H,
+        });
+        y += ROW_H + ROW_GAP;
+        if self.section == Some(SectionKind::Sound) {
+            let mic = self.toggle_state(ToggleKind::Microphone);
+            rows.push(UtilitiesRow::Toggle {
+                label: t("Microphone").to_owned(),
+                icon: "microphone",
+                state: mic,
+                x,
                 y,
-                width: inner,
-                height: STATUS_ROW,
+                width: w,
+                height: ROW_H,
             });
+            y += ROW_H + ROW_GAP;
         }
-        rows
+
+        let power_y = y;
+        rows.push(UtilitiesRow::Section {
+            kind: SectionKind::Power,
+            label: t("Power").to_owned(),
+            icon: "plug",
+            expanded: self.section == Some(SectionKind::Power),
+            x,
+            y: power_y,
+            width: w,
+            height: ROW_H,
+        });
+        y += ROW_H + ROW_GAP;
+        if self.section == Some(SectionKind::Power) {
+            if let Some(caption) = self.power_caption() {
+                rows.push(UtilitiesRow::Caption {
+                    text: caption,
+                    x,
+                    y,
+                    width: w,
+                    height: CAPTION_H,
+                });
+                y += CAPTION_H + ROW_GAP;
+            }
+            let awake = self.toggle_state(ToggleKind::KeepAwake);
+            rows.push(UtilitiesRow::Toggle {
+                label: t("Keep awake").to_owned(),
+                icon: "moon",
+                state: awake,
+                x,
+                y,
+                width: w,
+                height: ROW_H,
+            });
+            y += ROW_H + ROW_GAP;
+        }
+
+        let volume = self.model.volume;
+        rows.push(UtilitiesRow::Step {
+            level: LevelKind::Volume,
+            label: t("Volume").to_owned(),
+            icon: "volume",
+            percent: volume,
+            pending: false,
+            x,
+            y,
+            width: w,
+            height: ROW_H,
+        });
+        y += ROW_H + ROW_GAP;
+
+        let brightness = self.model.brightness.first();
+        rows.push(UtilitiesRow::Step {
+            level: LevelKind::Brightness,
+            label: t("Brightness").to_owned(),
+            icon: "sun",
+            percent: brightness.and_then(|b| b.percent),
+            pending: brightness.is_some_and(|b| b.pending)
+                || (self.model.brightness.is_empty() && self.model.detecting),
+            x,
+            y,
+            width: w,
+            height: ROW_H,
+        });
+        y += ROW_H + ROW_GAP;
+
+        let content_height = (y - ROW_GAP - ENVELOPE_PAD).max(0.0);
+        (rows, content_height)
+    }
+
+    /// The parts, laid out in panel coordinates.
+    pub fn rows(&self) -> Vec<UtilitiesRow> {
+        self.layout().0
+    }
+
+    fn row_at(&self, lx: f32, ly: f32) -> Option<UtilitiesRow> {
+        self.rows().into_iter().find(|r| r.contains(lx, ly))
+    }
+
+    /// The hull rect of the maquette's quick-settings envelope: PAD around
+    /// the content, attached to the rail and kept inside the rail's span
+    /// (snapping flush to a corner within 40 px, like `envelopeSpan`).
+    fn beside_envelope(
+        side: RailSide,
+        viewport: (f32, f32),
+        anchor: f32,
+        width: f32,
+        height: f32,
+        openness: f32,
+    ) -> Option<PopoutFrame> {
+        const CORNER: f32 = 18.0;
+        const SHOULDER: f32 = 24.0;
+        const SNAP: f32 = 40.0;
+        let (vw, vh) = viewport;
+        let rail = crate::rail_topology::rail_width();
+        let span = |len: f32, along_len: f32| -> (f32, f32) {
+            let half = along_len / 2.0;
+            let lo = CORNER + SHOULDER + half;
+            let hi = len - CORNER - SHOULDER - half;
+            if lo > hi {
+                return (0.0, (len - 8.0).min(along_len));
+            }
+            if anchor - half < CORNER + SNAP {
+                return (0.0, along_len);
+            }
+            if anchor + half > len - CORNER - SNAP {
+                return (len - along_len, len);
+            }
+            let c = anchor.clamp(lo, hi);
+            (c - half, c + half)
+        };
+        let (x, y) = if side.is_horizontal() {
+            let (a, _) = span((vw - 10.0).max(1.0), width);
+            let y = match side {
+                RailSide::Top => rail,
+                _ => vh - rail - height,
+            };
+            (a, y)
+        } else {
+            let (a, _) = span((vh - 10.0).max(1.0), height);
+            let x = match side {
+                RailSide::Left => rail,
+                _ => vw - rail - width,
+            };
+            (x, a)
+        };
+        let rect = GeometryRect::try_new(x, y, x + width, y + height, 0.0).ok()?;
+        let rounded = GeometryRect::try_new(
+            x,
+            y,
+            x + width,
+            y + height,
+            crate::reference_bar::border_rounding().min(height / 2.0),
+        )
+        .ok()?;
+        let visible = revealed(rounded, side.edge(), openness)?;
+        Some(PopoutFrame {
+            rect,
+            visible,
+            openness,
+            hull: crate::bar_popout_host::popout_hull(visible, viewport, side),
+            side,
+        })
     }
 
     pub fn frame(&self) -> Option<PopoutFrame> {
         let anchor = self.anchor?;
-        let h = self.shown_height.unwrap_or_else(|| self.height());
-        // FOCUS-01D: it stands back into the Bar by what a surface standing
-        // with it occupies of its depth (make room).
+        let content_h = self.shown_height.unwrap_or_else(|| self.height());
+        let hull_h = content_h + 2.0 * ENVELOPE_PAD;
         let depth = if self.side.is_horizontal() {
-            h
+            hull_h
         } else {
             PANEL_WIDTH
         };
@@ -775,7 +934,14 @@ impl UtilitiesPanel {
         if openness <= 0.0 {
             return None;
         }
-        beside_module(self.side, self.viewport, anchor, PANEL_WIDTH, h, openness)
+        Self::beside_envelope(
+            self.side,
+            self.viewport,
+            anchor,
+            PANEL_WIDTH,
+            hull_h,
+            openness,
+        )
     }
 
     /// FOCUS-01D: the body it has fully out, and the edge it comes out of.
@@ -786,8 +952,9 @@ impl UtilitiesPanel {
         gnos_ux_surface::envelope::SurfaceEdge,
     )> {
         let anchor = self.anchor?;
-        let h = self.shown_height.unwrap_or_else(|| self.height());
-        let full = beside_module(self.side, self.viewport, anchor, PANEL_WIDTH, h, 1.0)?;
+        let hull_h = self.shown_height.unwrap_or_else(|| self.height()) + 2.0 * ENVELOPE_PAD;
+        let full =
+            Self::beside_envelope(self.side, self.viewport, anchor, PANEL_WIDTH, hull_h, 1.0)?;
         Some((full.rect, self.side.edge()))
     }
 
@@ -800,17 +967,24 @@ impl UtilitiesPanel {
     }
 
     /// CURSOR-01: what the pointer is over on the panel (`None`: off it): a
-    /// switch or a slider it can press.
+    /// switch, a section or a step button it can press.
     pub fn affordance_at(&self, x: f32, y: f32) -> Option<crate::cursor::Affordance> {
         let (lx, ly) = self.local(x, y)?;
-        let on = self.rows().into_iter().find(|r| r.contains(lx, ly));
+        let on = self.row_at(lx, ly);
         Some(match on {
             Some(UtilitiesRow::Toggle { state, .. }) if state.on.is_none() => {
                 crate::cursor::Affordance::Disabled
             }
-            Some(UtilitiesRow::Toggle { .. } | UtilitiesRow::Slider { .. }) => {
-                crate::cursor::Affordance::Press
-            }
+            Some(UtilitiesRow::Mute { on: None, .. }) => crate::cursor::Affordance::Disabled,
+            Some(UtilitiesRow::Step { percent: None, .. }) => crate::cursor::Affordance::Disabled,
+            Some(
+                UtilitiesRow::Toggle { .. }
+                | UtilitiesRow::Mute { .. }
+                | UtilitiesRow::Section { .. }
+                | UtilitiesRow::Wifi { active: false, .. }
+                | UtilitiesRow::Bluetooth { .. },
+            ) => crate::cursor::Affordance::Press,
+            Some(UtilitiesRow::Step { .. }) => crate::cursor::Affordance::Press,
             _ => crate::cursor::Affordance::Inert,
         })
     }
@@ -828,15 +1002,6 @@ impl UtilitiesPanel {
             .then(|| (x - frame.rect.left(), y - frame.rect.top()))
     }
 
-    fn slider_percent(&self, index: usize, lx: f32) -> Option<u8> {
-        self.rows().into_iter().find_map(|r| match r {
-            UtilitiesRow::Slider {
-                index: i, x, width, ..
-            } if i == index => Some((((lx - x) / width).clamp(0.0, 1.0) * 100.0).round() as u8),
-            _ => None,
-        })
-    }
-
     /// A primary press. Outside the panel (and not on the status icons,
     /// which the scene routes first) it closes it.
     pub fn pointer_down(&mut self, x: f32, y: f32) -> UtilitiesOutcome {
@@ -849,73 +1014,58 @@ impl UtilitiesPanel {
             return outcome;
         };
         outcome.consumed = true;
-        for row in self.rows() {
-            if !row.contains(lx, ly) {
-                continue;
-            }
-            match row {
-                UtilitiesRow::Toggle { state, .. } => self.press = Some(Press::Toggle(state.kind)),
-                UtilitiesRow::Slider { index, .. } => {
-                    self.press = Some(Press::Slider(index));
-                    if let Some(p) = self.slider_percent(index, lx) {
-                        self.preview = Some((index, p));
-                        outcome.changed = true;
-                    }
+        let Some(row) = self.row_at(lx, ly) else {
+            return outcome;
+        };
+        match row {
+            UtilitiesRow::Toggle { state, .. } => {
+                if state.on.is_some() {
+                    self.press = Some(Press::Toggle(state.kind));
                 }
-                UtilitiesRow::Volume { x, width, .. } => {
-                    self.press = Some(Press::Volume);
-                    let p = volume_percent(x, width, lx);
-                    self.volume_preview = Some(p);
+            }
+            UtilitiesRow::Mute { on, .. } => {
+                if on.is_some() {
+                    self.press = Some(Press::Mute);
+                }
+            }
+            UtilitiesRow::Section { kind, .. } => {
+                self.press = Some(Press::Section(kind));
+            }
+            UtilitiesRow::Step { level, percent, .. } => {
+                if percent.is_some()
+                    && let Some(plus) = step_button_at(&row, lx, ly)
+                {
+                    self.press = Some(if plus {
+                        Press::StepPlus(level)
+                    } else {
+                        Press::StepMinus(level)
+                    });
+                }
+            }
+            UtilitiesRow::Wifi {
+                index,
+                active,
+                needs_password,
+                ..
+            } => {
+                if !active {
+                    self.press = Some(Press::Wifi(index, needs_password));
                     outcome.changed = true;
                 }
-                UtilitiesRow::Mute { on, .. } => {
-                    if on.is_some() {
-                        self.press = Some(Press::Mute);
-                    }
-                }
-                UtilitiesRow::Wifi {
-                    index,
-                    active,
-                    needs_password,
-                    ..
-                } => {
-                    if !active {
-                        self.press = Some(Press::Wifi(index, needs_password));
-                        outcome.changed = true;
-                    }
-                }
-                UtilitiesRow::Bluetooth { index, .. } => {
-                    self.press = Some(Press::Bluetooth(index));
-                }
-                _ => {}
             }
+            UtilitiesRow::Bluetooth { index, .. } => {
+                self.press = Some(Press::Bluetooth(index));
+            }
+            UtilitiesRow::Caption { .. } => {}
         }
         outcome
     }
 
     pub fn pointer_moved(&mut self, x: f32, y: f32) -> UtilitiesOutcome {
         let mut outcome = UtilitiesOutcome::default();
-        if let Some(Press::Slider(index)) = self.press
-            && let Some(frame) = self.frame()
-            && let Some(p) = self.slider_percent(index, x - frame.rect.left())
-        {
-            outcome.consumed = true;
-            if self.preview != Some((index, p)) {
-                self.preview = Some((index, p));
-                outcome.changed = true;
-            }
-        } else if let Some(Press::Volume) = self.press {
-            let lx = x - self.frame().map_or(0.0, |f| f.rect.left());
-            let p = volume_percent(PAD, PANEL_WIDTH - 2.0 * PAD, lx);
-            outcome.consumed = true;
-            if self.volume_preview != Some(p) {
-                self.volume_preview = Some(p);
-                outcome.changed = true;
-            }
-        } else if self.local(x, y).is_some() {
+        if self.local(x, y).is_some() {
             outcome.consumed = true;
         }
-        let _ = y;
         outcome
     }
 
@@ -926,85 +1076,103 @@ impl UtilitiesPanel {
             return outcome;
         };
         outcome.consumed = true;
-        match press {
-            Press::Toggle(kind) => {
-                let here = self
-                    .local(x, y)
-                    .and_then(|(lx, ly)| self.rows().into_iter().find(|r| r.contains(lx, ly)));
-                if let Some(UtilitiesRow::Toggle { state, .. }) = here
-                    && state.kind == kind
-                    && !state.pending
-                    && let Some(on) = state.on
-                {
+        let here = self
+            .local(x, y)
+            .and_then(|(lx, ly)| self.row_at(lx, ly).map(|row| (row, lx, ly)));
+        match (press, here) {
+            (Press::Toggle(kind), Some((UtilitiesRow::Toggle { state, .. }, _, _)))
+                if state.kind == kind && !state.pending =>
+            {
+                if let Some(on) = state.on {
                     outcome
                         .effects
                         .push(UtilitiesEffect::Toggle { kind, enable: !on });
                 }
             }
-            Press::Slider(index) => {
-                if let Some((i, percent)) = self.preview
-                    && i == index
+            (Press::Mute, Some((UtilitiesRow::Mute { on: Some(on), .. }, _, _))) => {
+                outcome.effects.push(UtilitiesEffect::Mute { enable: !on });
+            }
+            (Press::Section(kind), Some((UtilitiesRow::Section { kind: hit, .. }, _, _)))
+                if hit == kind =>
+            {
+                self.section = if self.section == Some(kind) {
+                    None
+                } else {
+                    Some(kind)
+                };
+                outcome.changed = true;
+            }
+            (
+                Press::StepMinus(level),
+                Some((
+                    row @ UtilitiesRow::Step {
+                        level: hit,
+                        percent: Some(_),
+                        ..
+                    },
+                    lx,
+                    ly,
+                )),
+            )
+            | (
+                Press::StepPlus(level),
+                Some((
+                    row @ UtilitiesRow::Step {
+                        level: hit,
+                        percent: Some(_),
+                        ..
+                    },
+                    lx,
+                    ly,
+                )),
+            ) if hit == level => {
+                let plus = matches!(press, Press::StepPlus(_));
+                if step_button_at(&row, lx, ly) == Some(plus)
+                    && let UtilitiesRow::Step {
+                        percent: Some(observed),
+                        ..
+                    } = row
                 {
-                    let observed = self.model.brightness.get(index).and_then(|r| r.percent);
-                    if observed != Some(percent) {
-                        outcome
-                            .effects
-                            .push(UtilitiesEffect::Brightness { index, percent });
-                    } else {
-                        self.preview = None;
-                    }
-                    outcome.changed = true;
-                }
-            }
-            Press::Volume => {
-                if let Some(percent) = self.volume_preview {
-                    if self.model.volume != Some(percent) {
-                        outcome.effects.push(UtilitiesEffect::Volume { percent });
-                    } else {
-                        self.volume_preview = None;
-                    }
-                    outcome.changed = true;
-                }
-            }
-            Press::Mute => {
-                let here = self
-                    .local(x, y)
-                    .and_then(|(lx, ly)| self.rows().into_iter().find(|r| r.contains(lx, ly)));
-                if let Some(UtilitiesRow::Mute { on: Some(on), .. }) = here {
-                    outcome.effects.push(UtilitiesEffect::Mute { enable: !on });
-                }
-            }
-            Press::Bluetooth(index) => {
-                let here = self
-                    .local(x, y)
-                    .and_then(|(lx, ly)| self.rows().into_iter().find(|r| r.contains(lx, ly)));
-                if let Some(UtilitiesRow::Bluetooth { index: hit, .. }) = here
-                    && hit == index
-                {
-                    outcome
-                        .effects
-                        .push(UtilitiesEffect::BluetoothDevice(index as u8));
-                }
-            }
-            Press::Wifi(index, needs_password) => {
-                let here = self
-                    .local(x, y)
-                    .and_then(|(lx, ly)| self.rows().into_iter().find(|r| r.contains(lx, ly)));
-                if let Some(UtilitiesRow::Wifi {
-                    index: hit,
-                    active: false,
-                    ..
-                }) = here
-                    && hit == index
-                {
-                    let effect = if needs_password {
-                        UtilitiesEffect::WifiPassword(index as u8)
-                    } else {
-                        UtilitiesEffect::WifiConnect(index as u8)
+                    let delta = if plus { STEP_DELTA } else { -STEP_DELTA };
+                    let (min, max) = match level {
+                        LevelKind::Volume => (0, 100),
+                        LevelKind::Brightness => (5, 100),
+                    };
+                    let percent = (i16::from(observed) + delta).clamp(min, max) as u8;
+                    let effect = match level {
+                        LevelKind::Volume => UtilitiesEffect::Volume { percent },
+                        LevelKind::Brightness => UtilitiesEffect::Brightness { index: 0, percent },
                     };
                     outcome.effects.push(effect);
                 }
             }
+            (Press::Bluetooth(index), Some((UtilitiesRow::Bluetooth { index: hit, .. }, _, _)))
+                if hit == index =>
+            {
+                outcome
+                    .effects
+                    .push(UtilitiesEffect::BluetoothDevice(index as u8));
+            }
+            (
+                Press::Wifi(index, needs_password),
+                Some((
+                    UtilitiesRow::Wifi {
+                        index: hit,
+                        active: false,
+                        ..
+                    },
+                    _,
+                    _,
+                )),
+            ) if hit == index => {
+                let effect = if needs_password {
+                    UtilitiesEffect::WifiPassword(index as u8)
+                } else {
+                    UtilitiesEffect::WifiConnect(index as u8)
+                };
+                outcome.effects.push(effect);
+            }
+            _ => {}
         }
         outcome
     }
@@ -1018,7 +1186,9 @@ impl UtilitiesPanel {
 mod tests {
     use super::*;
 
-    fn model(brightness: usize) -> UtilitiesModel {
+    const VIEWPORT: (f32, f32) = (1280.0, 800.0);
+
+    fn model() -> UtilitiesModel {
         UtilitiesModel {
             toggles: ToggleKind::ALL
                 .iter()
@@ -1033,28 +1203,33 @@ mod tests {
                     note: None,
                 })
                 .collect(),
-            brightness: (0..brightness)
-                .map(|i| BrightnessRow {
-                    label: format!("Display {i}"),
-                    percent: Some(80),
-                    pending: false,
-                })
-                .collect(),
-            volume: Some(50),
+            brightness: vec![BrightnessRow {
+                label: "Display 0".to_owned(),
+                percent: Some(70),
+                pending: false,
+            }],
+            volume: Some(62),
             muted: Some(false),
-            status: Vec::new(),
+            status: vec!["Power profile: performance".to_owned()],
             details: Vec::new(),
-            wifi: Vec::new(),
-            bluetooth_devices: Vec::new(),
+            wifi: vec![WifiChoice {
+                label: "gnu6-lab  67 %".to_owned(),
+                active: true,
+                needs_password: false,
+            }],
+            bluetooth_devices: vec![BluetoothChoice {
+                label: "Keyboard K850".to_owned(),
+                connected: true,
+            }],
             prompt: None,
             detecting: false,
         }
     }
 
-    fn open_panel(side: RailSide, brightness: usize) -> UtilitiesPanel {
+    fn open_panel() -> UtilitiesPanel {
         let mut p = UtilitiesPanel::new();
-        p.place(side, (1280.0, 800.0), Some(700.0));
-        p.set_model(model(brightness));
+        p.place(RailSide::Left, VIEWPORT, Some(700.0));
+        p.set_model(model());
         p.toggle_open();
         p.tick(Instant::now(), true);
         p
@@ -1067,319 +1242,279 @@ mod tests {
         (f.rect.left() + x + w / 2.0, f.rect.top() + y + h / 2.0)
     }
 
+    fn click(p: &mut UtilitiesPanel, x: f32, y: f32) -> UtilitiesOutcome {
+        p.pointer_down(x, y);
+        p.pointer_up(x, y)
+    }
+
     #[test]
-    fn it_extrudes_from_the_rail_beside_the_status_icons_on_any_side() {
+    fn the_envelope_is_the_maquettes_303_by_236_beside_the_status_icons() {
+        let mut p = open_panel();
+        let frame = p.frame().expect("open frame");
+        // Hull = content + 12 px pad; snapped flush to the bottom corner:
+        // x 60..387, y 530..790 on 1280x800.
+        assert_eq!(frame.side, RailSide::Left);
+        assert_eq!((frame.rect.left(), frame.rect.top()), (60.0, 530.0));
+        assert_eq!((frame.rect.width(), frame.rect.height()), (327.0, 260.0));
+        let rows = p.rows();
+        // 7 lines of 32 px separated by 2 px; the Wi-Fi, Bluetooth and Sound
+        // lines are split into a heading and a switch (10 rows).
+        assert_eq!(rows.len(), 10);
+        assert_eq!(rows[0].rect(), (12.0, 12.0, 303.0, 32.0));
+        assert_eq!(rows[1].rect(), (12.0, 46.0, 150.5, 32.0));
+        assert_eq!(rows[2].rect(), (164.5, 46.0, 150.5, 32.0));
+        assert_eq!(rows[9].rect(), (12.0, 216.0, 303.0, 32.0));
+        assert_eq!(p.height(), 236.0);
+        // Closing removes it; reduced motion snaps.
+        p.close();
+        p.tick(Instant::now(), true);
+        assert!(p.frame().is_none());
+        p.toggle_open();
+        p.tick(Instant::now(), true);
+        assert!(p.frame().is_some());
+    }
+
+    #[test]
+    fn it_extrudes_on_any_rail_side_inside_the_viewport() {
         for side in [
-            RailSide::Left,
-            RailSide::Right,
             RailSide::Top,
             RailSide::Bottom,
+            RailSide::Left,
+            RailSide::Right,
         ] {
-            let p = open_panel(side, 2);
-            let f = p.frame().unwrap();
-            assert_eq!(f.openness, 1.0);
-            assert!(f.hull.is_some(), "{side:?}: joined to the rail");
-            let rail = crate::rail_topology::rail_width();
-            match side {
-                RailSide::Left => assert_eq!(f.rect.left(), rail),
-                RailSide::Right => assert_eq!(f.rect.right(), 1280.0 - rail),
-                RailSide::Top => assert_eq!(f.rect.top(), rail),
-                RailSide::Bottom => assert_eq!(f.rect.bottom(), 800.0 - rail),
-            }
-            // Inside the output.
-            assert!(f.rect.left() >= 0.0 && f.rect.right() <= 1280.0);
-            assert!(f.rect.top() >= 0.0 && f.rect.bottom() <= 800.0);
+            let mut p = UtilitiesPanel::new();
+            p.place(side, VIEWPORT, Some(400.0));
+            p.set_model(model());
+            p.toggle_open();
+            p.tick(Instant::now(), true);
+            let f = p.frame().expect("frame on every side");
+            assert!(f.rect.left() >= 0.0 && f.rect.top() >= 0.0);
+            assert!(f.rect.right() <= VIEWPORT.0 && f.rect.bottom() <= VIEWPORT.1);
+            assert_eq!(f.rect.width(), PANEL_WIDTH);
+            assert_eq!(f.rect.height(), 260.0);
         }
     }
 
     #[test]
-    fn the_panel_grows_to_rows_that_arrive_without_a_jump() {
-        let mut p = UtilitiesPanel::new();
-        p.place(RailSide::Left, (1280.0, 800.0), Some(700.0));
-        p.set_model(model(0));
-        p.toggle_open();
-        let mut now = Instant::now();
-        for _ in 0..120 {
-            now += std::time::Duration::from_millis(16);
-            p.tick(now, false);
-        }
-        let before = p.frame().unwrap().rect.height();
-        // The displays are detected: three slider rows arrive.
-        p.set_model(model(3));
-        let target = p.height();
-        assert_eq!(target, before + 2.0 * ROW);
-        let mut last = before;
-        let mut frames = 0;
-        while p.needs_frame() {
-            now += std::time::Duration::from_millis(16);
-            p.tick(now, false);
-            let h = p.frame().unwrap().rect.height();
-            assert!(
-                h >= last && h - last < 0.3 * (target - before),
-                "step {last} -> {h}"
-            );
-            last = h;
-            frames += 1;
-            assert!(frames < 60, "settles within a second");
-        }
-        assert_eq!(last, target);
-        // Reduced motion: at once.
-        p.set_model(model(1));
-        p.tick(now + std::time::Duration::from_millis(16), true);
-        assert_eq!(p.frame().unwrap().rect.height(), p.height());
+    fn sections_unfold_in_place_and_grow_the_envelope() {
+        let mut p = open_panel();
+        let (x, y) = centre(&p, |r| {
+            matches!(
+                r,
+                UtilitiesRow::Section {
+                    kind: SectionKind::Wifi,
+                    ..
+                }
+            )
+        });
+        let before = p.height();
+        let out = click(&mut p, x, y);
+        assert!(out.changed && out.consumed);
+        assert!(p.height() > before, "the Wi-Fi list unfolds under its row");
+        assert!(
+            p.rows()
+                .iter()
+                .any(|r| matches!(r, UtilitiesRow::Wifi { .. }))
+        );
+        assert!(p.rows().iter().any(|r| matches!(
+            r,
+            UtilitiesRow::Section {
+                kind: SectionKind::Wifi,
+                expanded: true,
+                ..
+            }
+        )));
+        let out = click(&mut p, x, y);
+        assert!(out.changed);
+        assert_eq!(p.height(), before);
+        assert!(
+            !p.rows()
+                .iter()
+                .any(|r| matches!(r, UtilitiesRow::Wifi { .. }))
+        );
     }
 
     #[test]
     fn toggles_ask_for_the_other_state_and_never_when_pending_or_unavailable() {
-        let mut p = open_panel(RailSide::Left, 1);
-        let at = |kind| move |r: &UtilitiesRow| matches!(r, UtilitiesRow::Toggle { state, .. } if state.kind == kind);
-        let (x, y) = centre(&p, at(ToggleKind::Wifi));
-        assert!(p.pointer_down(x, y).consumed);
-        let out = p.pointer_up(x, y);
+        let mut p = open_panel();
+        let (x, y) = centre(
+            &p,
+            |r| matches!(r, UtilitiesRow::Toggle { state, .. } if state.kind == ToggleKind::DoNotDisturb),
+        );
+        let out = click(&mut p, x, y);
         assert_eq!(
             out.effects,
             vec![UtilitiesEffect::Toggle {
-                kind: ToggleKind::Wifi,
+                kind: ToggleKind::DoNotDisturb,
                 enable: false
             }]
         );
-        for kind in [ToggleKind::Bluetooth, ToggleKind::KeepAwake] {
-            let (x, y) = centre(&p, at(kind));
-            p.pointer_down(x, y);
-            assert!(p.pointer_up(x, y).effects.is_empty(), "{kind:?}");
-        }
-        // A press that leaves the toggle before release asks nothing.
-        let (x, y) = centre(&p, at(ToggleKind::Microphone));
-        p.pointer_down(x, y);
-        assert!(p.pointer_up(x + 200.0, y + 200.0).effects.is_empty());
-    }
-
-    #[test]
-    fn a_slider_previews_while_dragged_and_asks_once_on_release() {
-        let mut p = open_panel(RailSide::Left, 2);
-        let pick = |r: &UtilitiesRow| matches!(r, UtilitiesRow::Slider { index: 1, .. });
-        let (x, y) = centre(&p, pick);
-        p.pointer_down(x, y);
-        let f = p.frame().unwrap();
-        let slider = p.rows().into_iter().find(|r| pick(r)).unwrap();
-        let (sx, _, sw, _) = slider.rect();
-        let target = f.rect.left() + sx + sw * 0.3;
-        assert!(p.pointer_moved(target, y).changed);
-        let preview = p.rows().into_iter().find_map(|r| match r {
-            UtilitiesRow::Slider {
-                index: 1, preview, ..
-            } => preview,
-            _ => None,
-        });
-        assert_eq!(preview, Some(30));
-        let out = p.pointer_up(target, y);
-        assert_eq!(
-            out.effects,
-            vec![UtilitiesEffect::Brightness {
-                index: 1,
-                percent: 30
-            }]
+        // Bluetooth is unavailable (on: None): no effect.
+        let (x, y) = centre(
+            &p,
+            |r| matches!(r, UtilitiesRow::Toggle { state, .. } if state.kind == ToggleKind::Bluetooth),
         );
-        // The observed level ends the preview.
-        let mut m = model(2);
-        m.brightness[1].percent = Some(30);
-        p.set_model(m);
-        assert!(p.rows().iter().all(|r| !matches!(
-            r,
-            UtilitiesRow::Slider {
-                preview: Some(_),
-                ..
-            }
-        )));
-    }
-
-    #[test]
-    fn bluetooth_rows_click_to_connect_or_disconnect() {
-        let mut p = open_panel(RailSide::Left, 1);
-        let mut m = p.model().clone();
-        m.bluetooth_devices = vec![
-            BluetoothChoice {
-                label: "Casque Ardoise".into(),
-                connected: true,
-            },
-            BluetoothChoice {
-                label: "Enceinte salon".into(),
-                connected: false,
-            },
-        ];
-        p.set_model(m);
-        p.tick(Instant::now(), true);
-        for index in [0_usize, 1_usize] {
-            let (x, y) = centre(
-                &p,
-                |r| matches!(r, UtilitiesRow::Bluetooth { index: i, .. } if *i == index),
-            );
-            assert!(p.pointer_down(x, y).consumed);
-            assert_eq!(
-                p.pointer_up(x, y).effects,
-                [UtilitiesEffect::BluetoothDevice(index as u8)]
-            );
-        }
+        let out = click(&mut p, x, y);
+        assert!(out.effects.is_empty());
+        // Keep awake is pending: no effect.
+        p.section = Some(SectionKind::Power);
+        let (x, y) = centre(
+            &p,
+            |r| matches!(r, UtilitiesRow::Toggle { state, .. } if state.kind == ToggleKind::KeepAwake),
+        );
+        let out = click(&mut p, x, y);
+        assert!(out.effects.is_empty());
     }
 
     #[test]
     fn the_mute_switch_toggles_the_output() {
-        let mut p = open_panel(RailSide::Left, 1);
+        let mut p = open_panel();
         let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Mute { .. }));
-        assert!(p.pointer_down(x, y).consumed);
+        let out = click(&mut p, x, y);
+        assert_eq!(out.effects, vec![UtilitiesEffect::Mute { enable: true }]);
+    }
+
+    #[test]
+    fn volume_and_brightness_step_by_five_and_clamp() {
+        let mut p = open_panel();
+        let f = p.frame().unwrap();
+        let step_row = p
+            .rows()
+            .into_iter()
+            .find(|r| {
+                matches!(
+                    r,
+                    UtilitiesRow::Step {
+                        level: LevelKind::Volume,
+                        ..
+                    }
+                )
+            })
+            .unwrap();
+        let (rx, ry, _, _) = step_row.rect();
+        let y = f.rect.top() + ry + 16.0;
+        let minus = f.rect.left() + rx + STEP_MINUS_X + 16.0;
+        let plus = f.rect.left() + rx + STEP_PLUS_X + 16.0;
         assert_eq!(
-            p.pointer_up(x, y).effects,
-            [UtilitiesEffect::Mute { enable: true }]
+            click(&mut p, minus, y).effects,
+            vec![UtilitiesEffect::Volume { percent: 57 }]
         );
-        let mut m = p.model().clone();
-        m.muted = Some(true);
-        p.set_model(m);
-        let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Mute { .. }));
-        p.pointer_down(x, y);
         assert_eq!(
-            p.pointer_up(x, y).effects,
-            [UtilitiesEffect::Mute { enable: false }]
+            click(&mut p, plus, y).effects,
+            vec![UtilitiesEffect::Volume { percent: 67 }]
         );
-        // No observed output: the switch is inert.
-        let mut m = p.model().clone();
-        m.muted = None;
-        p.set_model(m);
-        let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Mute { .. }));
-        assert!(p.pointer_up(x, y).effects.is_empty());
+        // Brightness steps the first display (observed 70 here).
+        let (bx, by) = centre(&p, |r| {
+            matches!(
+                r,
+                UtilitiesRow::Step {
+                    level: LevelKind::Brightness,
+                    ..
+                }
+            )
+        });
+        let row = p
+            .rows()
+            .into_iter()
+            .find(|r| {
+                matches!(
+                    r,
+                    UtilitiesRow::Step {
+                        level: LevelKind::Brightness,
+                        ..
+                    }
+                )
+            })
+            .unwrap();
+        let (rx, ry, _, _) = row.rect();
+        let _ = (bx, by);
+        let plus = f.rect.left() + rx + STEP_PLUS_X + 16.0;
+        let y = f.rect.top() + ry + 16.0;
+        assert_eq!(
+            click(&mut p, plus, y).effects,
+            vec![UtilitiesEffect::Brightness {
+                index: 0,
+                percent: 75
+            }]
+        );
+    }
+
+    #[test]
+    fn bluetooth_rows_click_to_connect_or_disconnect() {
+        let mut p = open_panel();
+        p.model
+            .toggles
+            .iter_mut()
+            .find(|t| t.kind == ToggleKind::Bluetooth)
+            .unwrap()
+            .on = Some(true);
+        p.section = Some(SectionKind::Bluetooth);
+        let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Bluetooth { .. }));
+        let out = click(&mut p, x, y);
+        assert_eq!(out.effects, vec![UtilitiesEffect::BluetoothDevice(0)]);
     }
 
     #[test]
     fn wifi_rows_click_for_connect_or_passphrase_and_the_prompt_shows() {
-        let mut p = open_panel(RailSide::Left, 1);
-        let mut m = p.model().clone();
-        m.wifi = vec![
-            WifiChoice {
-                label: "gnu6-lab  80 %".into(),
-                active: false,
-                needs_password: true,
-            },
-            WifiChoice {
-                label: "gnu6-invite  60 %".into(),
-                active: false,
-                needs_password: false,
-            },
-            WifiChoice {
-                label: "connected  90 %".into(),
-                active: true,
-                needs_password: false,
-            },
-        ];
-        m.prompt = Some("Password for gnu6-lab: ••|".into());
-        p.set_model(m);
-        p.tick(Instant::now(), true);
-        let click = |p: &mut UtilitiesPanel, index: usize| {
-            let (x, y) = centre(
-                p,
-                |r| matches!(r, UtilitiesRow::Wifi { index: i, .. } if *i == index),
-            );
-            assert!(p.pointer_down(x, y).consumed);
-            p.pointer_up(x, y).effects
-        };
-        assert_eq!(click(&mut p, 0), [UtilitiesEffect::WifiPassword(0)]);
-        assert_eq!(click(&mut p, 1), [UtilitiesEffect::WifiConnect(1)]);
-        assert!(
-            click(&mut p, 2).is_empty(),
-            "the active network does not reconnect"
+        let mut p = open_panel();
+        p.section = Some(SectionKind::Wifi);
+        // The active network is inert.
+        let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Wifi { active: true, .. }));
+        assert!(click(&mut p, x, y).effects.is_empty());
+        p.model.wifi.push(WifiChoice {
+            label: "Cafe".to_owned(),
+            active: false,
+            needs_password: true,
+        });
+        let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Wifi { index: 1, .. }));
+        assert_eq!(
+            click(&mut p, x, y).effects,
+            vec![UtilitiesEffect::WifiPassword(1)]
         );
-        assert!(p.rows().iter().any(|r| matches!(
-            r,
-            UtilitiesRow::Caption { text, .. } if text == "Password for gnu6-lab: ••|"
-        )));
+        p.model.prompt = Some("Password: ••••".to_owned());
+        assert!(
+            p.rows().iter().any(
+                |r| matches!(r, UtilitiesRow::Caption { text, .. } if text.contains("Password"))
+            )
+        );
     }
 
     #[test]
-    fn observed_status_lines_grow_the_panel_under_the_toggles() {
-        let mut p = open_panel(RailSide::Left, 1);
-        let before = p.frame().unwrap().rect.height();
-        let mut m = p.model().clone();
-        m.status = vec![
-            "Wi-Fi: gnu6-lab".into(),
-            "Bluetooth: off".into(),
-            "Remaining: 82% · Charging".into(),
-        ];
-        m.details = vec!["· gnu6-lab (Connecté)".into()];
-        assert!(p.set_model(m));
-        p.tick(Instant::now(), true);
-        let rows = p.rows();
-        let captions: Vec<&str> = rows
-            .iter()
-            .filter_map(|r| match r {
-                UtilitiesRow::Caption { text, .. } => Some(text.as_str()),
-                _ => None,
-            })
-            .collect();
-        assert!(captions.contains(&"Wi-Fi: gnu6-lab"));
-        assert!(captions.contains(&"Bluetooth: off"));
-        assert!(captions.contains(&"Remaining: 82% · Charging"));
-        assert!(captions.contains(&"· gnu6-lab (Connecté)"));
-        let after = p.frame().unwrap().rect.height();
-        assert!((after - before - 4.0 * STATUS_ROW).abs() < 0.5);
-    }
-
-    #[test]
-    fn the_volume_slider_previews_and_asks_once_on_release() {
-        let mut p = open_panel(RailSide::Left, 1);
-        let (x, y) = centre(&p, |r| matches!(r, UtilitiesRow::Volume { .. }));
-        assert!(p.pointer_down(x, y).consumed);
-        let inner = PANEL_WIDTH - 2.0 * PAD;
-        let frame = p.frame().unwrap();
-        let at = frame.rect.left() + PAD + inner * 0.8;
-        assert!(p.pointer_moved(at, y).changed);
-        assert!(p.rows().iter().any(|r| matches!(
-            r,
-            UtilitiesRow::Volume {
-                preview: Some(80),
-                ..
-            }
-        )));
-        let up = p.pointer_up(at, y);
-        assert_eq!(up.effects, [UtilitiesEffect::Volume { percent: 80 }]);
-        // The observed value is unchanged: the preview stays until it is.
-        assert!(p.rows().iter().any(|r| matches!(
-            r,
-            UtilitiesRow::Volume {
-                preview: Some(80),
-                ..
-            }
-        )));
-        let mut observed = p.model().clone();
-        observed.volume = Some(80);
-        p.set_model(observed);
-        assert!(p.rows().iter().any(|r| matches!(
-            r,
-            UtilitiesRow::Volume {
-                percent: Some(80),
-                preview: None,
-                ..
-            }
-        )));
+    fn power_and_sound_sections_expose_keep_awake_and_microphone() {
+        let mut p = open_panel();
+        p.section = Some(SectionKind::Power);
+        assert!(p.rows().iter().any(|r| matches!(r, UtilitiesRow::Toggle { state, .. } if state.kind == ToggleKind::KeepAwake)));
+        assert!(
+            p.rows()
+                .iter()
+                .any(|r| matches!(r, UtilitiesRow::Caption { text, .. } if text.contains("Power")))
+        );
+        p.section = Some(SectionKind::Sound);
+        let (x, y) = centre(
+            &p,
+            |r| matches!(r, UtilitiesRow::Toggle { state, .. } if state.kind == ToggleKind::Microphone),
+        );
+        let out = click(&mut p, x, y);
+        assert_eq!(
+            out.effects,
+            vec![UtilitiesEffect::Toggle {
+                kind: ToggleKind::Microphone,
+                enable: false
+            }]
+        );
     }
 
     #[test]
     fn a_press_outside_or_escape_closes_it() {
-        let mut p = open_panel(RailSide::Left, 1);
-        let out = p.pointer_down(1200.0, 100.0);
-        assert!(!out.consumed && out.changed);
+        let mut p = open_panel();
+        let out = p.pointer_down(900.0, 300.0);
+        assert!(out.changed);
         assert!(!p.is_open());
-        let mut p = open_panel(RailSide::Left, 1);
+        p.toggle_open();
+        p.tick(Instant::now(), true);
+        assert!(p.is_open());
         assert!(p.escape());
         assert!(!p.is_open());
-        assert!(
-            p.rows()
-                .iter()
-                .any(|r| matches!(r, UtilitiesRow::Slider { .. }))
-        );
-        let empty = open_panel(RailSide::Left, 0);
-        assert!(
-            empty
-                .rows()
-                .iter()
-                .any(|r| matches!(r, UtilitiesRow::Caption { .. }))
-        );
+        assert!(!p.escape());
     }
 }

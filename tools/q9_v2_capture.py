@@ -17,6 +17,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -83,6 +84,37 @@ def resize_nested_host(proc: subprocess.Popen, env: dict, size: tuple[int, int],
     return False
 
 
+def quick_state_from_native(out: Path) -> dict:
+    """The observed quick-settings state the native scene rendered, so the
+    mockup capture shares its inputs (volume, brightness, mute, Wi-Fi off)
+    instead of comparing its simulated fixture values. A connected SSID is
+    left as the fixture's `gnu6-lab`: the native label ellipsizes long names
+    while the mockup lets them overflow (mockup defect, not replicated)."""
+    logs = sorted((out / "native-run").glob("interact-*/logs/scene.out"),
+                  key=lambda p: p.stat().st_mtime)
+    if not logs:
+        return {}
+    text = logs[-1].read_text(errors="replace")
+    state: dict = {}
+    lines = [line for line in text.splitlines()
+             if line.startswith("GNOS_UX_UTILITIES state=") and "open=true" in line]
+    if lines:
+        line = lines[-1]
+        wifi = re.search(r"toggles=\[\{wifi on=(\w+)", line)
+        if wifi and wifi.group(1) == "false":
+            state["wifi"] = None
+        m = re.search(r"brightness=\[\{[^ ]* percent=(\d+)", line)
+        if m:
+            state["brightness"] = int(m.group(1))
+    audio = re.findall(r"GNOS_UX_AUDIO_RECEIPT .*?output=ready level=([0-9.]+) muted=(true|false)",
+                       text)
+    if audio:
+        level, muted = audio[-1]
+        state["volume"] = int(round(float(level) * 100))
+        state["muted"] = muted == "true"
+    return state
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=ROOT / ".ci-cache/parity-q9-v2/first-pair")
@@ -92,7 +124,7 @@ def main() -> int:
     ap.add_argument("--state-template", type=Path,
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
-    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition"), default="bureau-nu",
+    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities"), default="bureau-nu",
                     help="frozen Q9 v2 state to pair (default: bureau-nu)")
     args = ap.parse_args()
     # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
@@ -128,7 +160,7 @@ def main() -> int:
         # descriptors and would otherwise hold a pipe open after the script exits.
         smoke_out = out / "native-smoke.stdout.log"
         smoke_err = out / "native-smoke.stderr.log"
-        if args.state in ("bar-menu", "bar-edition"):
+        if args.state in ("bar-menu", "bar-edition", "utilities"):
             env["GNOS_INTERACT_SIZE"] = "916x1042"
             env["GNOS_INTERACT_STOP"] = args.state
             with smoke_out.open("w") as stdout, smoke_err.open("w") as stderr:
@@ -140,7 +172,11 @@ def main() -> int:
             if proc.returncode != 0:
                 print(smoke_err.read_text()[-1000:], file=sys.stderr)
                 return 1
-            shot_name = "02-clock-menu.png" if args.state == "bar-menu" else "04-edit-mode.png"
+            shot_name = {
+                "bar-menu": "02-clock-menu.png",
+                "bar-edition": "04-edit-mode.png",
+                "utilities": "07-utilities.png",
+            }[args.state]
             shots = sorted((out / "native-run").glob(f"interact-*/{shot_name}"),
                            key=lambda p: p.stat().st_mtime)
             if not shots:
@@ -177,6 +213,7 @@ def main() -> int:
         "bureau-nu": "bureau-nu",
         "bar-menu": "bureau-bar-menu",
         "bar-edition": "bureau-bar-edition",
+        "utilities": "bureau-utilities",
     }[args.state]
     state["lang"] = "en"
     state["time"] = frozen_time
@@ -194,7 +231,14 @@ def main() -> int:
                 str(out / "state.json"), str(web), str(width), str(height)]
     if args.state != "bureau-nu":
         web_args.append(args.state)
-    proc = subprocess.run(web_args, capture_output=True, text=True, timeout=120)
+    web_env = dict(os.environ)
+    if args.state == "utilities":
+        quick_state = quick_state_from_native(out)
+        (out / "quick-state.json").write_text(json.dumps(quick_state, ensure_ascii=False, indent=2) + "\n")
+        print(f"Q9_QUICK_STATE {json.dumps(quick_state, ensure_ascii=False)}")
+        if quick_state:
+            web_env["Q9_QUICK_STATE"] = json.dumps(quick_state, ensure_ascii=False)
+    proc = subprocess.run(web_args, capture_output=True, text=True, timeout=120, env=web_env)
     print(proc.stdout.strip())
     if proc.returncode != 0:
         print(proc.stderr[-1200:], file=sys.stderr)
@@ -212,6 +256,15 @@ def main() -> int:
         menu = evaluate(measure(web, native, crop=(0, 0, menu_w, height)), thresholds)
         menu["crop"] = {"x": 0, "y": 0, "width": menu_w, "height": height}
         (out / report_name).write_text(json.dumps(menu, indent=2) + "\n")
+    if args.state == "utilities":
+        # The lower panel rows sit under the Deck in both captures; this crop
+        # compares the envelope above the Deck, the full report covers the rest.
+        panel_w = min(width, 440)
+        panel_h = min(height, 212)
+        panel_y = max(0, height - 302)
+        panel = evaluate(measure(web, native, crop=(0, panel_y, panel_w, panel_h)), thresholds)
+        panel["crop"] = {"x": 0, "y": panel_y, "width": panel_w, "height": panel_h}
+        (out / "report-panel.json").write_text(json.dumps(panel, indent=2) + "\n")
     for name, rep in (("full", full), ("rail", rail)):
         if "metrics" in rep:
             m = rep["metrics"]
