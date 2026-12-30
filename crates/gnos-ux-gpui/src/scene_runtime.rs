@@ -3839,6 +3839,18 @@ impl Render for SceneHost {
                 let edges =
                     |r: blobin_ui_core::layout::Rect| (r.x, r.y, r.x + r.width, r.y + r.height);
                 let mut members = members;
+                // BAR-01K: the context menu is a member of the same shell
+                // field, joined to the rail by the fillet as it extrudes.
+                if let Some(menu) = self.bar_menu.as_ref()
+                    && !own("popouts")
+                {
+                    let progress = if self.effective_reduced_motion() {
+                        1.0
+                    } else {
+                        self.bar_overlay_reveal.value.clamp(0.0, 1.0)
+                    };
+                    members.push(menu.field_member(progress));
+                }
                 members.extend(
                     [
                         (self.notification_toasts.frame().map(|f| f.panel), "toasts"),
@@ -3894,6 +3906,10 @@ impl Render for SceneHost {
             } else {
                 None
             };
+            #[cfg(feature = "component-lab")]
+            let menu_field_painted = field_shape.is_some()
+                && self.bar_menu.is_some()
+                && material_prefs.surface_alpha("popouts").is_none();
             #[cfg(feature = "component-lab")]
             crate::shell_field_paint::set_field_colour(
                 field_shape
@@ -5745,7 +5761,7 @@ impl Render for SceneHost {
             let bar_edit_layer: Option<gpui::Div> = None;
             #[cfg(feature = "component-lab")]
             let bar_menu_layer = if self.review_native_rail {
-                self.bar_menu_layer()
+                self.bar_menu_layer(menu_field_painted)
             } else {
                 None
             };
