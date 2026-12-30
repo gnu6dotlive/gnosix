@@ -1643,10 +1643,6 @@ fn motion_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
         up: SettingsAction::Live(LiveControl::Surface(S::MotionRetile, 1)),
         compact: false,
     }];
-    lines.push(SettingsLine::Note(
-        t("Each motion of an object between two shell places is a contract declared by its two ends. It keeps its form: never a fade. What is tuned here lies over the declared contract.")
-            .into(),
-    ));
     for (index, base) in flights.iter().enumerate() {
         let Ok(index_u8) = u8::try_from(index) else {
             break;
