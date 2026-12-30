@@ -26,6 +26,7 @@ mod motion_preference;
 pub mod overview_surface;
 /// APPSTACK-UX-02 / SETTINGS-UX-01: the Deck panel's rail geometry.
 pub mod panel_rail;
+pub mod polkit_agent;
 pub mod polkit_prompt;
 pub mod product_anchor;
 pub mod product_application_search;
