@@ -443,16 +443,28 @@ impl SceneHost {
         cx: &mut Context<Self>,
     ) {
         let pointer = self.deck_last_pointer.unwrap_or((0.0, 0.0));
+        // V-008 (K6/O8): a Joker tile is carried by its joker key, so its
+        // ghost paints the Joker face and a drop on the desktop plays the
+        // macro; an application tile keeps its catalog entry.
+        let key = row
+            .joker
+            .map(crate::macros::joker_key)
+            .unwrap_or_else(|| row.entry.as_str().to_owned());
+        let suit = if row.joker.is_some() {
+            "★"
+        } else {
+            crate::deck::suit_for_categories(&row.categories)
+        };
         let drag = DeckDrag::new(
             DragSource::Tile,
-            row.entry.as_str().to_owned(),
+            key,
             row.name.clone(),
             row.icon.clone(),
             pointer,
             (current_look().card_w / 2.0, current_look().card_w / 2.0),
             current_look().card_w,
             current_look().card_h,
-            crate::deck::suit_for_categories(&row.categories),
+            suit,
         );
         self.begin_deck_drag(drag, "tile", cx);
     }
@@ -501,7 +513,7 @@ impl SceneHost {
     }
 
     /// The release of a drag: pin, move, unpin or nothing.
-    fn deck_drop(&mut self, pointer: (f32, f32), cx: &mut Context<Self>) {
+    fn deck_drop(&mut self, pointer: (f32, f32), window: &mut Window, cx: &mut Context<Self>) {
         self.deck_drag_moved(Some(pointer), cx);
         let Some(drag) = self.deck_drag.take() else {
             return;
@@ -521,7 +533,13 @@ impl SceneHost {
         let op = match (target, drag.source) {
             (DropTarget::Cancel, _) => None,
             (DropTarget::Launch, _) => {
-                self.launch_entry_key(&drag.key, cx);
+                // V-008 (K6/O8): a Joker dropped on the desktop plays its
+                // macro (the mockup's `launchAt` / `dropStackCard`).
+                if let Some(macro_id) = crate::macros::joker_macro(&drag.key) {
+                    self.run_macro(macro_id, window, cx);
+                } else {
+                    self.launch_entry_key(&drag.key, cx);
+                }
                 None
             }
             (DropTarget::Remove, _) => Some("unpin"),
@@ -1063,7 +1081,7 @@ impl SceneHost {
             return true;
         }
         if self.deck_drag.is_some() {
-            self.deck_drop((x, y), cx);
+            self.deck_drop((x, y), window, cx);
             return true;
         }
         if self.deck_sheet.pressing() {

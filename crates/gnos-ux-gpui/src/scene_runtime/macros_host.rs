@@ -6,11 +6,25 @@
 //! `GNOS_UX_MACRO state=run …` and one `GNOS_UX_MACRO_STEP` per action.
 
 use super::*;
-use crate::macros::{DefaultRoleKind, MacroStep};
+use crate::macros::{DefaultRoleKind, MacroDef, MacroStep};
+use std::time::{Duration, Instant};
+
+/// V-008 (ADR-021): the mockup plays a macro's steps 160 ms apart, and
+/// back-to-back under reduced motion (`runMacro` in `src/render/main.js`).
+pub(crate) fn macro_step_gap(reduced: bool) -> Duration {
+    if reduced {
+        Duration::ZERO
+    } else {
+        Duration::from_millis(160)
+    }
+}
 
 impl SceneHost {
     /// Run the macro `macro_id` of the table. Returns whether the macro
-    /// exists and was played.
+    /// exists and was played. Steps play in order, 160 ms apart (immediate
+    /// under reduced motion); a silent step keeps the sequence going. Each
+    /// step is logged with its elapsed time from the macro's start, and the
+    /// final receipt sums what ran and what was skipped.
     #[cfg(feature = "component-lab")]
     pub(super) fn run_macro(
         &mut self,
@@ -24,37 +38,131 @@ impl SceneHost {
             );
             return false;
         };
+        let gap = macro_step_gap(self.effective_reduced_motion());
+        let started = Instant::now();
         let mut ran = 0_usize;
         let mut skipped = 0_usize;
-        for (index, action) in def.actions.iter().enumerate() {
-            let result = match crate::macros::parse_step(action) {
-                Some(MacroStep::Workspace(number)) => self.macro_workspace(number, cx),
-                Some(MacroStep::Launch(role)) => self.macro_launch(role, cx),
-                Some(MacroStep::DoNotDisturb) => self.macro_do_not_disturb(true, cx),
-                None => Err("not_in_table".to_owned()),
-            };
-            match result {
-                Ok(detail) => {
+        let Some((first, rest)) = def.actions.split_first() else {
+            self.finish_macro(def, ran, skipped, gap, cx);
+            return true;
+        };
+        if self.play_macro_step(def, 0, first, started, cx) {
+            ran += 1;
+        } else {
+            skipped += 1;
+        }
+        if rest.is_empty() {
+            self.finish_macro(def, ran, skipped, gap, cx);
+            return true;
+        }
+        if gap.is_zero() {
+            for (offset, action) in rest.iter().enumerate() {
+                if self.play_macro_step(def, offset + 1, action, started, cx) {
                     ran += 1;
-                    println!(
-                        "GNOS_UX_MACRO_STEP id={macro_id} index={index} action={action} outcome=Ok detail={detail}"
-                    );
-                }
-                Err(detail) => {
+                } else {
                     skipped += 1;
-                    println!(
-                        "GNOS_UX_MACRO_STEP id={macro_id} index={index} action={action} outcome=Skipped detail={detail}"
-                    );
                 }
             }
+            self.finish_macro(def, ran, skipped, gap, cx);
+            return true;
         }
+        let actions = def.actions;
+        let macro_id = def.id;
+        cx.spawn(async move |this, cx| {
+            let mut ran = ran;
+            let mut skipped = skipped;
+            for (index, action) in actions.iter().enumerate().skip(1) {
+                cx.background_executor().timer(gap).await;
+                let Some(played) = this
+                    .update(cx, |view, cx| {
+                        view.play_macro_step_by_id(macro_id, index, action, started, cx)
+                    })
+                    .ok()
+                else {
+                    return;
+                };
+                if played {
+                    ran += 1;
+                } else {
+                    skipped += 1;
+                }
+            }
+            let _ = this.update(cx, |view, cx| {
+                if let Some(def) = crate::macros::get(macro_id) {
+                    view.finish_macro(def, ran, skipped, gap, cx);
+                }
+            });
+        })
+        .detach();
+        true
+    }
+
+    #[cfg(feature = "component-lab")]
+    fn play_macro_step_by_id(
+        &mut self,
+        macro_id: &str,
+        index: usize,
+        action: &str,
+        started: Instant,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(def) = crate::macros::get(macro_id) else {
+            return false;
+        };
+        self.play_macro_step(def, index, action, started, cx)
+    }
+
+    #[cfg(feature = "component-lab")]
+    fn play_macro_step(
+        &mut self,
+        def: &MacroDef,
+        index: usize,
+        action: &str,
+        started: Instant,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let result = match crate::macros::parse_step(action) {
+            Some(MacroStep::Workspace(number)) => self.macro_workspace(number, cx),
+            Some(MacroStep::Launch(role)) => self.macro_launch(role, cx),
+            Some(MacroStep::DoNotDisturb) => self.macro_do_not_disturb(true, cx),
+            None => Err("not_in_table".to_owned()),
+        };
+        let elapsed_ms = started.elapsed().as_millis();
+        match result {
+            Ok(detail) => {
+                println!(
+                    "GNOS_UX_MACRO_STEP id={} index={index} action={action} outcome=Ok detail={detail} elapsed_ms={elapsed_ms}",
+                    def.id
+                );
+                true
+            }
+            Err(detail) => {
+                println!(
+                    "GNOS_UX_MACRO_STEP id={} index={index} action={action} outcome=Skipped detail={detail} elapsed_ms={elapsed_ms}",
+                    def.id
+                );
+                false
+            }
+        }
+    }
+
+    #[cfg(feature = "component-lab")]
+    fn finish_macro(
+        &self,
+        def: &MacroDef,
+        ran: usize,
+        skipped: usize,
+        gap: Duration,
+        cx: &mut Context<Self>,
+    ) {
         println!(
-            "GNOS_UX_MACRO state=run id={macro_id} name={:?} steps={} ran={ran} skipped={skipped}",
+            "GNOS_UX_MACRO state=run id={} name={:?} steps={} ran={ran} skipped={skipped} gap_ms={}",
+            def.id,
             crate::macros::display_name(def),
-            def.actions.len()
+            def.actions.len(),
+            gap.as_millis()
         );
         cx.notify();
-        true
     }
 
     /// A `wm.ws.<n>` step: the observed workspace whose label names `n`.
@@ -145,6 +253,15 @@ fn workspace_number(label: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::workspace_number;
+
+    #[test]
+    fn macro_steps_are_160_ms_apart_and_immediate_under_reduced_motion() {
+        assert_eq!(
+            super::macro_step_gap(false),
+            std::time::Duration::from_millis(160)
+        );
+        assert_eq!(super::macro_step_gap(true), std::time::Duration::ZERO);
+    }
 
     #[test]
     fn workspace_labels_yield_their_number() {

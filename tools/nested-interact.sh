@@ -409,7 +409,101 @@ PYD
     exit 1
   fi
   grep 'GNOS_UX_MACRO_STEP id=macro.focus-mode' "$RUN/logs/scene.out" | tail -4
+  STEP_TIMES=$(grep 'GNOS_UX_MACRO_STEP id=macro.focus-mode' "$RUN/logs/scene.out" | tail -4 | sed -n 's/.*elapsed_ms=//p' | paste -sd, -)
+  if ! python3 - "$STEP_TIMES" <<'PYD'
+import sys
+v = [int(x) for x in sys.argv[1].split(',') if x]
+if len(v) != 4:
+    raise SystemExit(1)
+gaps = [b - a for a, b in zip(v, v[1:])]
+assert all(110 <= g <= 400 for g in gaps), gaps
+assert v[-1] >= 330, v
+PYD
+  then
+    echo JOKER_GAP_FAILED >&2
+    echo "JOKER_GAP=$STEP_TIMES" >&2
+    exit 1
+  fi
+  echo "JOKER_GAP=$STEP_TIMES"
   echo JOKER_RUN_OK
+  exit 0
+fi
+# 0y2) V-008: a Joker tile pulled out of the AppStack onto the desktop
+# plays its macro (K6/O8): the AppStack retracts with the ghost, the drop
+# on the desktop runs the macro and the AppStack stays closed.
+if [ "${GNOS_INTERACT_STOP:-}" = "joker-drag" ]; then
+  DECK=$(grep '^GNOS_UX_DECK deck=' "$RUN/logs/scene.out" | tail -1)
+  read -r ASX ASY < <(python3 - "$DECK" <<'PYD'
+import re,sys
+m=re.search(r'gnosix\.appstack rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "JOKER_DRAG_DECK=$ASX,$ASY"
+  move_host_abs $(( WX + ASX )) $(( WY + ASY )) || true
+  sleep 0.5
+  DECK=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r ASX ASY < <(python3 - "$DECK" <<'PYD'
+import re,sys
+m=re.search(r'gnosix\.appstack rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  click_nested "$ASX" "$ASY" 0xC0
+  if ! wait_log 'GNOS_UX_APPSTACK state=opened' 5; then
+    echo JOKER_DRAG_OPEN_FAILED >&2
+    grep '^GNOS_UX_APPSTACK ' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  APP_LINE=""
+  for _ in $(seq 1 50); do
+    APP_LINE=$(grep '^GNOS_UX_APPSTACK ' "$RUN/logs/scene.out" | grep 'rail=\[' | tail -1 || true)
+    [ -n "$APP_LINE" ] && break
+    sleep 0.1
+  done
+  read -r JRX JRY < <(python3 - "$APP_LINE" <<'PYD'
+import re,sys
+m=re.search(r'\{jokers rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "JOKER_DRAG_RAIL=$JRX,$JRY"
+  click_nested "$JRX" "$JRY" 0xC0
+  if ! wait_log 'GNOS_UX_APPSTACK state=.*scope=jokers.*tiles=\[.*joker-macro-focus-mode' 5; then
+    echo JOKER_DRAG_TAB_FAILED >&2
+    grep '^GNOS_UX_APPSTACK ' "$RUN/logs/scene.out" | tail -3 | cut -c1-400 >&2
+    exit 1
+  fi
+  JOKER_TILE_LINE=$(grep '^GNOS_UX_APPSTACK state=.*scope=jokers.*entry=joker-macro-focus-mode' "$RUN/logs/scene.out" | tail -1)
+  read -r TX TY < <(python3 - "$JOKER_TILE_LINE" <<'PYD'
+import re,sys
+m=re.search(r'entry=joker-macro-focus-mode[^{}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "JOKER_TILE=$TX,$TY"
+  move_host_abs $(( WX + TX )) $(( WY + TY )) || true
+  sleep 0.25
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x40 >/dev/null 2>&1
+  sleep 0.15
+  move_host_abs $(( WX + 600 )) $(( WY + 320 )) || true
+  sleep 0.4
+  screenshot 01h-joker-drag.png
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x80 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_MACRO state=run id=macro.focus-mode' 5; then
+    echo JOKER_DRAG_RUN_FAILED >&2
+    grep -E 'GNOS_UX_DECK_DRAG|GNOS_UX_MACRO|GNOS_UX_APPSTACK' "$RUN/logs/scene.out" | tail -8 >&2
+    exit 1
+  fi
+  if ! grep -q 'GNOS_UX_DECK_DRAG state=start source=tile key=joker:macro\.focus-mode' "$RUN/logs/scene.out" \
+     || ! grep -q 'GNOS_UX_DECK_DRAG state=drop key=joker:macro\.focus-mode target=launch' "$RUN/logs/scene.out"; then
+    echo JOKER_DRAG_RECEIPT_FAILED >&2
+    grep 'GNOS_UX_DECK_DRAG' "$RUN/logs/scene.out" | tail -6 >&2
+    exit 1
+  fi
+  grep 'GNOS_UX_DECK_DRAG' "$RUN/logs/scene.out" | tail -4
+  grep 'GNOS_UX_MACRO_STEP id=macro.focus-mode' "$RUN/logs/scene.out" | tail -4
+  echo JOKER_DRAG_OK
   exit 0
 fi
 # 0z) V-006: the keyboard standing on a Deck module token spreads the tokens

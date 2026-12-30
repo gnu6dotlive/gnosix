@@ -1524,7 +1524,6 @@ impl StackHost {
             let press = *press;
             if press.moved
                 && let Some(row) = press.tile.and_then(|i| self.tile_row(i)).cloned()
-                && row.joker.is_none()
             {
                 let mut closed = self.close();
                 closed.drag = Some(row);

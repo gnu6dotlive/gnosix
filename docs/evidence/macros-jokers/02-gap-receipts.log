@@ -1,0 +1,6 @@
+# macro timing (joker-run, 2026-12-30)
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=0 action=wm.ws.3 outcome=Skipped detail=no_workspace_3 elapsed_ms=0
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=1 action=launch.terminal outcome=Skipped detail=no_application_for_terminal elapsed_ms=184
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=2 action=launch.browser outcome=Skipped detail=no_application_for_browser elapsed_ms=364
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=3 action=notifications.dnd outcome=Skipped detail=dnd_unavailable elapsed_ms=524
+GNOS_UX_MACRO state=run id=macro.focus-mode name="Focus mode" steps=4 ran=0 skipped=4 gap_ms=160
