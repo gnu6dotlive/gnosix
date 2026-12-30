@@ -96,3 +96,23 @@ qui nomme la décision utilisateur remplacée et son coût mesuré.
   table des macros/commandes) et le branchement des overrides sur les vols
   natifs lorsque le moteur de vols sera porté (les contrats sont résolus et
   persistés ; les animations de vol natives n'existent pas encore).
+
+## Livraison 2026-12-30 — premier chemin de vol natif branché
+
+- `motion_contracts.rs` porte le solveur de vol (`Pose`, `Flight`,
+  `FlightPose`, `ease`, `face_at`, `Flight::pose_at`) : centres, ease, arc
+  perpendiculaire, w/h/rot, phase de bascule à `turnAt`, face/turn ; 7 tests.
+- `scene_runtime/deck_flight.rs` branche les overrides sur un chemin natif
+  réel : un dépôt sur le Deck (`DropTarget::Insert`) fait voler la carte
+  depuis le fantôme tenu jusqu’à sa case sous le contrat résolu
+  `held.card->deck.*` (carte) ou `* -> *` (tuile AppStack), avec la durée,
+  le trajet et la bascule réglés dans Mouvements ; mouvement réduit :
+  `snap` saute, `short` raccourcit. Reçus `GNOS_UX_FLIGHT state=start/settled`.
+- Imbriqué `deck-flight` avec override `dur=800 ms, path=arc, turn=flipY` :
+  `GNOS_UX_FLIGHT state=start … contract=held.card->deck.* dur_ms=800
+  path=Arc turn=FlipY` puis `settled … p=1.000`, `DECK_FLIGHT_OK`, capture
+  `docs/evidence/deck-flight/01i-deck-flight.png`.
+- Restent à brancher : les autres contrats de vol natifs (`desktop.window ↔
+  deck.stash.card`, `held.window`, `held.card -> desktop.window/bar.ws`,
+  `appstack.card -> desktop.window`, `deck.* -> desktop.window`) et le
+  retuilage (pas de retuilage de fenêtres natif) ; la page Contrôles.

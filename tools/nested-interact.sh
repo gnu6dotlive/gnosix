@@ -633,6 +633,45 @@ PYD
   echo DECK_MENU_OK
   exit 0
 fi
+# 0a2) ADR-025: a Deck card dropped on the Deck lands on a flight under the
+# resolved held.card->deck.* contract (duration/path/turn from Mouvements).
+if [ "${GNOS_INTERACT_STOP:-}" = "deck-flight" ]; then
+  DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r CX CY < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'cards=\[\{[^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "DECK_FLIGHT_CARD=$CX,$CY"
+  move_host_abs $(( WX + CX )) $(( WY + CY )) || true
+  sleep 0.15
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x40 >/dev/null 2>&1
+  sleep 0.15
+  move_host_abs $(( WX + CX + 150 )) $(( WY + CY )) || true
+  if ! wait_log 'GNOS_UX_DECK_DRAG state=start source=card' 5; then
+    echo DECK_FLIGHT_DRAG_FAILED >&2
+    grep -E 'GNOS_UX_DECK_DRAG|GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  sleep 0.15
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x80 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_FLIGHT state=start key=.* contract=held.card->deck.* dur_ms=800 path=Arc turn=FlipY' 3; then
+    echo DECK_FLIGHT_START_FAILED >&2
+    grep -E 'GNOS_UX_FLIGHT|GNOS_UX_DECK_DRAG' "$RUN/logs/scene.out" | tail -6 >&2
+    exit 1
+  fi
+  sleep 0.25
+  screenshot 01i-deck-flight.png
+  if ! wait_log 'GNOS_UX_FLIGHT state=settled key=.* contract=held.card->deck.*' 3; then
+    echo DECK_FLIGHT_SETTLE_FAILED >&2
+    grep 'GNOS_UX_FLIGHT' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  grep 'GNOS_UX_FLIGHT' "$RUN/logs/scene.out" | tail -2
+  echo DECK_FLIGHT_OK
+  exit 0
+fi
 # 0b) V-006: a held card keeps the Deck's form and face (capture mid-drag).
 if [ "${GNOS_INTERACT_STOP:-}" = "deck-held" ]; then
   DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)

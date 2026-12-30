@@ -60,11 +60,13 @@ derniers pixels de la page défilante).
   `motion_overrides_persist_step_and_reset_through_the_surface_preferences`,
   et les 6 tests `motion_contracts` (défauts, validation, résolution,
   overrides, mouvement réduit, retuilage).
-- **Limite documentée** : les overrides sont persistés et résolus par le
-  registre ; les chemins de vols natifs (desktop.window ↔ deck.stash.card,
-  held.*, appstack.card, bar.ws) restent à brancher quand le moteur de vols
-  sera porté — la page Mouvements est en place, le branchement visuel des
-  contrats natifs est le prochain incrément.
+- **Premier vol natif branché** (2026-12-30, même ADR-025) : le dépôt d’une
+  carte sur le Deck vole sous le contrat résolu `held.card->deck.*` (ou
+  `* -> *` pour une tuile), avec durée/trajet/bascule lus dans
+  `SurfacePrefs.motion` (`GNOS_UX_FLIGHT`, preuve
+  `docs/evidence/deck-flight/01i-deck-flight.png`). Les autres contrats de
+  vol (desktop.window ↔ deck.stash.card, held.window, appstack.card → window,
+  bar.ws) et le retuilage restent à brancher.
 
 **Non-régression (même binaire) :**
 

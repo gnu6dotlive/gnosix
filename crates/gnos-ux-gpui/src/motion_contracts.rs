@@ -475,6 +475,146 @@ pub fn reduced_contract(c: &MotionContract) -> Option<MotionContract> {
     }
 }
 
+/// A rectangle in the shell, with an optional rotation in radians: the pose
+/// a flight starts from or lands on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pose {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub rot: f32,
+}
+
+/// One object in flight under a declared contract.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Flight {
+    pub contract: MotionContract,
+    pub from: Pose,
+    pub to: Pose,
+    pub phi0: f32,
+    pub phi1: f32,
+}
+
+/// The pose of a flight at phase `p` (0..=1): rect, rotation, face phase,
+/// visible face and turn, exactly as the mockup's `stepFlight`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FlightPose {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub rot: f32,
+    pub phi: f32,
+    pub face: u8,
+    pub turn: f32,
+    pub p: f32,
+    pub done: bool,
+}
+
+impl Flight {
+    pub fn new(contract: MotionContract, from: Pose, to: Pose) -> Self {
+        let phi0 = 0.0_f32;
+        let phi1 = if contract.turn == ContractTurn::None {
+            if phi0 < 90.0 { 0.0 } else { 180.0 }
+        } else if phi0 < 90.0 {
+            180.0
+        } else {
+            0.0
+        };
+        Self {
+            contract,
+            from,
+            to,
+            phi0,
+            phi1,
+        }
+    }
+
+    /// The flight's pose at progress `p` in 0..=1.
+    pub fn pose_at(&self, p: f32) -> FlightPose {
+        let p = p.clamp(0.0, 1.0);
+        let e = ease(self.contract.ease, p);
+        let mix = |a: f32, b: f32| a + (b - a) * e;
+        let (fx, fy) = (
+            self.from.x + self.from.w / 2.0,
+            self.from.y + self.from.h / 2.0,
+        );
+        let (tx, ty) = (self.to.x + self.to.w / 2.0, self.to.y + self.to.h / 2.0);
+        let (mut cx, mut cy) = (mix(fx, tx), mix(fy, ty));
+        if self.contract.path == ContractPath::Arc && self.contract.arc != 0.0 {
+            let dx = tx - fx;
+            let dy = ty - fy;
+            let len = (dx * dx + dy * dy).sqrt();
+            let len = if len > 0.0 { len } else { 1.0 };
+            let bow = (std::f32::consts::PI * e).sin() * self.contract.arc;
+            cx += (-dy / len) * bow;
+            cy += (dx / len) * bow;
+        }
+        let w = mix(self.from.w, self.to.w);
+        let h = mix(self.from.h, self.to.h);
+        let rot = mix(self.from.rot, self.to.rot);
+        // The phase follows the contract's turnAt when it is a whole turn,
+        // linearly otherwise.
+        let turn_at = self.contract.turn_at.clamp(1.0e-4, 1.0 - 1.0e-4);
+        let phi = if self.phi0 == 0.0 && self.phi1 == 180.0 {
+            if e < turn_at {
+                90.0 * e / turn_at
+            } else {
+                90.0 + 90.0 * (e - turn_at) / (1.0 - turn_at)
+            }
+        } else if self.phi0 == 180.0 && self.phi1 == 0.0 {
+            if e < 1.0 - turn_at {
+                180.0 - 90.0 * e / (1.0 - turn_at)
+            } else {
+                90.0 - 90.0 * (e - (1.0 - turn_at)) / turn_at
+            }
+        } else {
+            mix(self.phi0, self.phi1)
+        };
+        let (face, turn) = face_at(phi);
+        FlightPose {
+            x: cx - w / 2.0,
+            y: cy - h / 2.0,
+            w,
+            h,
+            rot,
+            phi,
+            face,
+            turn,
+            p,
+            done: p >= 1.0,
+        }
+    }
+}
+
+/// The contract's easing curve at `p` in 0..=1.
+pub fn ease(ease: ContractEase, p: f32) -> f32 {
+    let p = p.clamp(0.0, 1.0);
+    match ease {
+        ContractEase::Linear => p,
+        ContractEase::Standard => {
+            if p < 0.5 {
+                4.0 * p * p * p
+            } else {
+                1.0 - (-2.0 * p + 2.0).powi(3) / 2.0
+            }
+        }
+        ContractEase::Out => 1.0 - (1.0 - p).powi(3),
+        ContractEase::In => p * p * p,
+    }
+}
+
+/// The face at phase `phi` (0° first face up, 180° second face up, edge-on
+/// at 90°): the face index and its visible turn angle (-90..90).
+pub fn face_at(phi: f32) -> (u8, f32) {
+    if phi < 90.0 {
+        (0, phi)
+    } else {
+        (1, phi - 180.0)
+    }
+}
+
 /// How long the retile of a launch lasts: the setting (or the layout
 /// contract's), never longer than the landing's flight less the margin, so
 /// the windows already there have arrived before the card lands. 0 is a
@@ -667,5 +807,73 @@ mod tests {
             },
         );
         assert!(!overrides_valid(&overrides));
+    }
+
+    #[test]
+    fn a_flight_interpolates_its_rect_along_its_path_and_turn() {
+        let reg = MotionRegistry::defaults();
+        let straight = MotionContract {
+            ease: ContractEase::Standard,
+            ..reg
+                .resolve("held.card", "deck.hand.card", &BTreeMap::new())
+                .unwrap()
+        };
+        let from = Pose {
+            x: 0.0,
+            y: 0.0,
+            w: 40.0,
+            h: 60.0,
+            rot: 0.0,
+        };
+        let to = Pose {
+            x: 200.0,
+            y: 100.0,
+            w: 80.0,
+            h: 40.0,
+            rot: 0.5,
+        };
+        let flight = Flight::new(straight.clone(), from, to);
+        let a = flight.pose_at(0.0);
+        assert_eq!((a.x, a.y, a.w, a.h, a.rot), (0.0, 0.0, 40.0, 60.0, 0.0));
+        assert_eq!(a.face, 0);
+        assert_eq!(a.turn, 0.0);
+        assert!(!a.done);
+        assert!(flight.pose_at(1.0).done);
+        let mid = flight.pose_at(0.5);
+        // Standard ease at 0.5 is 0.5; the centre moves from (20, 30) to
+        // (240, 120), so to (130, 75).
+        assert!((mid.x + mid.w / 2.0 - 130.0).abs() < 1e-3);
+        assert!((mid.y + mid.h / 2.0 - 75.0).abs() < 1e-3);
+
+        // Arc bows perpendicular to the straight line by sin(pi*e) * arc.
+        let arc = MotionContract {
+            path: ContractPath::Arc,
+            arc: 40.0,
+            ease: ContractEase::Linear,
+            ..straight.clone()
+        };
+        let bowed = Flight::new(arc, from, to).pose_at(0.5);
+        let len = 220.0f32.hypot(90.0);
+        assert!((bowed.x + bowed.w / 2.0 - (130.0 - 90.0 / len * 40.0)).abs() < 1e-3);
+        assert!((bowed.y + bowed.h / 2.0 - (75.0 + 220.0 / len * 40.0)).abs() < 1e-3);
+
+        // A whole turn flips the face at turnAt; at the end the card lies flat.
+        let flipped = MotionContract {
+            turn: ContractTurn::FlipY,
+            turn_at: 0.45,
+            ease: ContractEase::Linear,
+            ..straight
+        };
+        let flight = Flight::new(flipped, from, to);
+        assert_eq!(flight.pose_at(0.0).face, 0);
+        assert_eq!(flight.pose_at(0.44).face, 0);
+        assert_eq!(flight.pose_at(0.46).face, 1);
+        assert!(flight.pose_at(1.0).phi == 180.0);
+        assert_eq!(flight.pose_at(1.0).face, 1);
+        let (face, turn) = face_at(90.0);
+        assert_eq!(face, 1);
+        assert_eq!(turn, -90.0);
+        assert_eq!(ease(ContractEase::In, 0.5), 0.125);
+        assert_eq!(ease(ContractEase::Out, 0.5), 0.875);
     }
 }

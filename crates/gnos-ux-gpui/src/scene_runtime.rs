@@ -78,6 +78,8 @@ mod dashboard;
 #[cfg(feature = "component-lab")]
 mod deck_actions;
 #[cfg(feature = "component-lab")]
+mod deck_flight;
+#[cfg(feature = "component-lab")]
 mod deck_form;
 #[cfg(feature = "component-lab")]
 mod deck_reveal;
@@ -447,6 +449,9 @@ struct SceneHost {
     deck_drag: Option<crate::deck::drag::DeckDrag>,
     #[cfg(feature = "component-lab")]
     deck_last_pointer: Option<(f32, f32)>,
+    /// ADR-025: the landing flight of a card dropped on the Deck.
+    #[cfg(feature = "component-lab")]
+    deck_flight: Option<deck_flight::DeckFlight>,
     /// BAR-04B: how far the Deck has slid out (0 shown, 1 hidden), where it
     /// is going, what waits for its delay, and the pointer it answers.
     #[cfg(feature = "component-lab")]
@@ -1811,6 +1816,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             deck_drag: None,
             #[cfg(feature = "component-lab")]
             deck_last_pointer: None,
+            #[cfg(feature = "component-lab")]
+            deck_flight: None,
             #[cfg(feature = "component-lab")]
             deck_hide: 0.0,
             #[cfg(feature = "component-lab")]
@@ -5949,6 +5956,14 @@ impl Render for SceneHost {
             };
             #[cfg(not(feature = "component-lab"))]
             let ghost_layer: Option<gpui::Div> = None;
+            #[cfg(feature = "component-lab")]
+            let deck_flight_layer = if self.review_native_rail {
+                self.deck_flight_layer()
+            } else {
+                None
+            };
+            #[cfg(not(feature = "component-lab"))]
+            let deck_flight_layer: Option<gpui::Div> = None;
             // BAR-02B: the ring on the module the keyboard is on.
             #[cfg(feature = "component-lab")]
             let bar_keys_layer = if self.review_native_rail {
@@ -6748,6 +6763,7 @@ impl Render for SceneHost {
                 .when_some(centre_layer, |root, layer| root.child(layer))
                 .when_some(stack_layer, |root, layer| root.child(layer))
                 .when_some(ghost_layer, |root, layer| root.child(layer))
+                .when_some(deck_flight_layer, |root, layer| root.child(layer))
                 .when_some(bar_keys_layer, |root, layer| root.child(layer))
                 .when_some(bar_edit_layer, |root, layer| root.child(layer))
                 .when_some(bar_menu_layer, |root, layer| root.child(layer))
