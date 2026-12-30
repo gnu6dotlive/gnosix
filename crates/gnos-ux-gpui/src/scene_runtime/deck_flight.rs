@@ -570,7 +570,7 @@ impl SceneHost {
                 .into_any_element()
         };
         let pip_colour = crate::theme::fixed(if joker.is_some() {
-            crate::macros::JOKER_COLOUR | 0xff00_0000
+            (crate::macros::JOKER_COLOUR << 8) | 0xff
         } else {
             crate::deck::stack_view::pip_colour(&active.key)
         });

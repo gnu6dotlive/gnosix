@@ -513,7 +513,7 @@ impl SceneHost {
                 },
             };
             let pip_colour = if joker.is_some() {
-                crate::macros::JOKER_COLOUR | 0xff00_0000
+                (crate::macros::JOKER_COLOUR << 8) | 0xff
             } else {
                 crate::deck::stack_view::pip_colour(&card.key)
             };
@@ -907,7 +907,7 @@ impl SceneHost {
                     .w(px(10.0))
                     .h(px(3.0))
                     .rounded(px(2.0))
-                    .bg(rgba(*colour | 0xff00_0000))
+                    .bg(rgba((*colour << 8) | 0xff))
             }));
         }
         dock = dock.child(handle_el);
@@ -972,7 +972,7 @@ impl SceneHost {
                                 .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                                 .text_size(px(12.0))
                                 .text_color(if held.tile {
-                                    crate::theme::fixed(entry.colour | 0xff00_0000)
+                                    crate::theme::fixed((entry.colour << 8) | 0xff)
                                 } else {
                                     crate::theme::fixed(0x111418ff)
                                 })
@@ -989,7 +989,7 @@ impl SceneHost {
                         if !held.tile {
                             pip = pip
                                 .rounded(px(held.pip * 0.30))
-                                .bg(crate::theme::fixed(entry.colour | 0xff00_0000));
+                                .bg(crate::theme::fixed((entry.colour << 8) | 0xff));
                         }
                         let mut face = div()
                             .relative()
