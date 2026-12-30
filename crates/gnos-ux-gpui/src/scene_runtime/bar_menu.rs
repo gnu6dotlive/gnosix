@@ -579,13 +579,35 @@ impl BarMenu {
         }
     }
 
+    /// The menu's footprint as a member of the shell field: the panel shape
+    /// (rounded control radius) with its rail-facing side reaching into the
+    /// frame so the signed-distance field joins it with a fillet. Progress
+    /// follows the extrusion reveal so the field grows out of the rail.
+    pub(super) fn field_member(
+        &self,
+        progress: f32,
+    ) -> gnos_ux_surface::grammar::shell_field::FieldBox {
+        let (dx, dy) = self.reveal_offset(progress);
+        let x = self.rect.x + dx;
+        let y = self.rect.y + dy;
+        let radius = crate::panel_rail::radius();
+        let (l, t, r, b) = (x, y, x + self.rect.width, y + self.rect.height);
+        let (l, t, r, b) = match self.side {
+            RailSide::Left => (l - radius, t, r, b),
+            RailSide::Right => (l, t, r + radius, b),
+            RailSide::Top => (l, t - radius, r, b),
+            RailSide::Bottom => (l, t, r, b + radius),
+        };
+        gnos_ux_surface::grammar::shell_field::FieldBox::new(l, t, r, b, radius)
+    }
+
     /// The panel painted over the scene, `reveal` in `[0, 1]` being the
     /// extrusion's spring progress (`1` is the settled canonical panel).
     /// Styling, radius, text and accessibility come from the product
     /// primitives (M-005): the rows publish their selected state through
     /// `control_accessibility` and share `ProductPalette` with the rest of
     /// the shell.
-    pub(super) fn layer_with_reveal(&self, reveal: f32) -> gpui::Div {
+    pub(super) fn layer_with_reveal(&self, reveal: f32, field_painted: bool) -> gpui::Div {
         use crate::product_design::{
             ProductControlFocus, ProductControlState, ProductDesignContext, ProductPalette,
             ProductRadius, ProductTextStyle, control_accessibility, text,
@@ -600,15 +622,19 @@ impl BarMenu {
         let context = ProductDesignContext::default();
         let bridge = join_bridge(self.rect, self.side);
         let fill = ProductPalette::panel_solid();
-        let panel = div()
+        let mut panel = div()
             .size_full()
             .flex()
             .flex_col()
             .p(px(PAD))
-            .rounded(px(ProductRadius::control()))
-            .bg(fill)
-            .border_1()
-            .border_color(ProductPalette::border())
+            .rounded(px(ProductRadius::control()));
+        if !field_painted {
+            panel = panel
+                .bg(fill)
+                .border_1()
+                .border_color(ProductPalette::border());
+        }
+        let panel = panel
             .child(
                 div()
                     .h(px(HEADER))
@@ -649,15 +675,18 @@ impl BarMenu {
                     &ProductControlFocus::inert(),
                 )
             }));
-        div()
+        let root = div()
             .absolute()
             .left(px(self.rect.x + dx))
             .top(px(self.rect.y + dy))
             .w(px(self.rect.width))
             .h(px(self.rect.height))
             .opacity(progress)
-            .child(panel)
-            .child(
+            .child(panel);
+        if field_painted {
+            root
+        } else {
+            root.child(
                 div()
                     .absolute()
                     .left(px(bridge.x - self.rect.x))
@@ -666,6 +695,7 @@ impl BarMenu {
                     .h(px(bridge.height))
                     .bg(fill),
             )
+        }
     }
 }
 
@@ -926,10 +956,10 @@ impl SceneHost {
     }
 
     /// The menu's layer for the next frame, extruded by the spring reveal.
-    pub(super) fn bar_menu_layer(&self) -> Option<gpui::Div> {
+    pub(super) fn bar_menu_layer(&self, field_painted: bool) -> Option<gpui::Div> {
         self.bar_menu
             .as_ref()
-            .map(|menu| menu.layer_with_reveal(self.bar_overlay_reveal.value))
+            .map(|menu| menu.layer_with_reveal(self.bar_overlay_reveal.value, field_painted))
     }
 
     /// Advance the menu's extrusion on the shared motion clock (ADR-001
@@ -1367,6 +1397,60 @@ mod tests {
                 item.label,
                 item.icon
             );
+        }
+    }
+    #[test]
+    fn the_menu_member_reaches_into_the_rail_and_follows_the_extrusion() {
+        let viewport = (916.0, 1042.0);
+        for side in [
+            RailSide::Left,
+            RailSide::Right,
+            RailSide::Top,
+            RailSide::Bottom,
+        ] {
+            let menu = BarMenu::open_on(
+                Some(E::Clock),
+                (30.0, 500.0),
+                viewport,
+                Some(&order()),
+                false,
+                false,
+                side,
+            );
+            let radius = crate::panel_rail::radius();
+            let member = menu.field_member(1.0);
+            assert_eq!(
+                member.left,
+                menu.rect.x - if side == RailSide::Left { radius } else { 0.0 }
+            );
+            assert_eq!(
+                member.right,
+                menu.rect.x + menu.rect.width + if side == RailSide::Right { radius } else { 0.0 }
+            );
+            assert_eq!(
+                member.top,
+                menu.rect.y - if side == RailSide::Top { radius } else { 0.0 }
+            );
+            assert_eq!(
+                member.bottom,
+                menu.rect.y
+                    + menu.rect.height
+                    + if side == RailSide::Bottom {
+                        radius
+                    } else {
+                        0.0
+                    }
+            );
+            assert_eq!(member.radius, radius);
+            // At reveal 0 the member sits inside the rail (shifted by the
+            // extrusion travel) so the field contour grows outwards.
+            let start = menu.field_member(0.0);
+            match side {
+                RailSide::Left => assert!(start.right < member.right),
+                RailSide::Right => assert!(start.left > member.left),
+                RailSide::Top => assert!(start.bottom < member.bottom),
+                RailSide::Bottom => assert!(start.top > member.top),
+            }
         }
     }
 }
