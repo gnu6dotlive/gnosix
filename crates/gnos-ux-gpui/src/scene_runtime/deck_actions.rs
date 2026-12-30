@@ -939,19 +939,13 @@ impl SceneHost {
     /// stash and enriched from the application catalogue (the icon and suit
     /// of the card's face when the window class resolves to an entry).
     pub(super) fn sync_stash_entries(&mut self) -> Vec<crate::product_stash::StashEntry> {
-        // ADR-029: one cache for all monitors/scenes — read the shared order
-        // before syncing, write it back when this scene changed it.
-        let shared = crate::product_stash::load_stash_order();
-        if self.stash_drawer.order() != shared.as_slice() {
-            self.stash_drawer.set_order(shared);
-        }
-        let before = self.stash_drawer.order().to_vec();
-        let mut entries = self
-            .stash_drawer
-            .sync(self.product_runtime.stashed_applications());
-        if self.stash_drawer.order() != before.as_slice() {
-            crate::product_stash::save_stash_order(self.stash_drawer.order());
-        }
+        // ADR-029: one cache state (open + order) shared by all monitors and
+        // scenes — the global handle owns the order and the drawer flag.
+        let stashed = self.product_runtime.stashed_applications();
+        let keys = crate::product_stash::stash_keys(stashed);
+        self.global_stash.merge_observed(&keys);
+        let order = self.global_stash.order();
+        let mut entries = crate::product_stash::entries_in_order(stashed, &order);
         let catalog = self.product_runtime.application_catalog();
         let installed = self.product_runtime.installed_applications();
         for entry in &mut entries {
@@ -978,17 +972,18 @@ impl SceneHost {
                 .as_ref()
                 .is_some_and(|shape| crate::product_stash::handle_rect(shape.base).contains(x, y))
             {
-                self.stash_drawer_open = !self.stash_drawer_open;
+                let open = self.global_stash.toggle_open();
+                notify_stash_scenes(cx);
                 println!(
                     "GNOS_UX_STASH state=drawer open={} count={}",
-                    self.stash_drawer_open,
+                    open,
                     self.product_runtime.stashed_applications().len()
                 );
                 self.refresh_product_runtime();
                 cx.notify();
                 return true;
             }
-            if self.stash_drawer_open
+            if self.global_stash.is_open()
                 && let Some(shape) = self.deck_shape.as_ref().cloned()
             {
                 let entries = self.sync_stash_entries();
@@ -1019,7 +1014,8 @@ impl SceneHost {
                     }
                     return true;
                 }
-                self.stash_drawer_open = false;
+                self.global_stash.set_open(false);
+                notify_stash_scenes(cx);
                 println!("GNOS_UX_STASH state=drawer open=false reason=outside");
                 self.refresh_product_runtime();
                 cx.notify();
@@ -1172,14 +1168,15 @@ impl SceneHost {
                             self.start_stash_restore_flight(entry, rect, Some((x, y)), cx);
                         }
                     }
-                    self.stash_drawer_open = false;
+                    self.global_stash.set_open(false);
+                    notify_stash_scenes(cx);
                     self.refresh_product_runtime();
                     cx.notify();
                     return true;
                 }
                 let (from, to) = (drag.from, drag.target);
-                if self.stash_drawer.move_entry(from, to) {
-                    crate::product_stash::save_stash_order(self.stash_drawer.order());
+                if self.global_stash.move_entry(from, to) {
+                    notify_stash_scenes(cx);
                     let order = self
                         .sync_stash_entries()
                         .iter()
@@ -1215,7 +1212,8 @@ impl SceneHost {
                         self.start_stash_restore_flight(entry, rect, None, cx);
                     }
                 }
-                self.stash_drawer_open = false;
+                self.global_stash.set_open(false);
+                notify_stash_scenes(cx);
                 self.refresh_product_runtime();
                 cx.notify();
             }

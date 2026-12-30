@@ -803,6 +803,58 @@ PYD
   echo LAUNCH_FLIGHT_OK
   exit 0
 fi
+# 0a4b) ADR-029: the one global cache state (open + order) shared by all
+# outputs/scenes, persisted in $XDG_STATE_HOME/gnosix/stash-state.
+if [ "${GNOS_INTERACT_STOP:-}" = "stash-drawer" ]; then
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 1:1 1:0 >/dev/null 2>&1 || true
+  sleep 0.4
+  setsid weston-terminal >/dev/null 2>&1 &
+  SID=""
+  for _ in $(seq 1 150); do
+    SID=$(nested_hypr clients -j 2>/dev/null | python3 -c 'import json,sys
+try: d=json.load(sys.stdin)
+except Exception: d=[]
+print(next((c.get("stableId","") for c in d if "weston" in c.get("class","") or "terminal" in c.get("class","")), ""))' 2>/dev/null || true)
+    [ -n "$SID" ] && break
+    sleep 0.1
+  done
+  sleep 0.8
+  for _ in $(seq 1 30); do
+    grep -q 'GNOS_UX_STASH state=observed count=1' "$RUN/logs/scene.out" && break
+    nested_hypr repl "return tostring(hl.dispatch(hl.dsp.window.move({ workspace = \"special:stash\", window = \"stableid:$SID\", follow = false })))" >/dev/null 2>&1 || true
+    sleep 0.3
+  done
+  if ! wait_log 'GNOS_UX_STASH state=observed count=1' 15; then
+    echo STASH_DRAWER_NOT_STASHED >&2
+    grep -E 'GNOS_UX_STASH|GNOS_UX_PRODUCT_CONTENT' "$RUN/logs/scene.out" | tail -5 >&2
+    exit 1
+  fi
+  stabilize_stash 1 || true
+  STASH_LINE=$(grep 'GNOS_UX_STASH state=observed count=1' "$RUN/logs/scene.out" | tail -1)
+  read -r SHX SHY < <(python3 - "$STASH_LINE" <<'PYD'
+import re,sys
+m=re.search(r'rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  click_nested "$SHX" "$SHY" 0xC0
+  if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=1 .*cards=\[\{0 ' 10; then
+    echo STASH_DRAWER_NOT_OPEN >&2
+    exit 1
+  fi
+  STATE_FILE="$XDG_STATE_HOME/gnosix/stash-state"
+  grep -q '^open=true$' "$STATE_FILE" || { echo STASH_DRAWER_STATE_NOT_OPEN >&2; cat "$STATE_FILE" >&2; exit 1; }
+  grep -q '^order=' "$STATE_FILE" || { echo STASH_DRAWER_STATE_NO_ORDER >&2; cat "$STATE_FILE" >&2; exit 1; }
+  click_nested "$SHX" "$SHY" 0xC0
+  if ! wait_log 'GNOS_UX_STASH_DRAWER state=closed' 10; then
+    echo STASH_DRAWER_NOT_CLOSED >&2
+    exit 1
+  fi
+  grep -q '^open=false$' "$STATE_FILE" || { echo STASH_DRAWER_STATE_NOT_CLOSED >&2; cat "$STATE_FILE" >&2; exit 1; }
+  echo "STASH_DRAWER_STATE=$(tr '\n' ';' < "$STATE_FILE")"
+  echo STASH_DRAWER_OK
+  exit 0
+fi
 # 0a5) ADR-025: a window restored from the stash drawer flies under
 # deck.stash.card->desktop.window (override from Mouvements).
 if [ "${GNOS_INTERACT_STOP:-}" = "stash-restore-flight" ]; then

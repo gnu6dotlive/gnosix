@@ -135,10 +135,13 @@ impl ProductSemanticState {
             reference: ObservedWorkspaceReference::new(workspace.workspace_id, view.generation),
             label: workspace.name.as_str().to_owned(),
         });
+        // ADR-029: the workspace manager holds every open workspace and
+        // window preview, except the one cache (`special:stash`) which is
+        // the global drawer's own.
         let workspace_manager_targets = view
             .workspaces
             .iter()
-            .filter(|workspace| !workspace.name.as_str().starts_with("special:"))
+            .filter(|workspace| workspace.name.as_str() != crate::product_stash::STASH_WORKSPACE)
             .map(|workspace| ProductWorkspaceContent {
                 reference: ObservedWorkspaceReference::new(workspace.workspace_id, view.generation),
                 label: workspace.name.as_str().to_owned(),
@@ -153,11 +156,13 @@ impl ProductSemanticState {
                 label: workspace.name.as_str().to_owned(),
             })
             .collect();
-        let special_workspace = |id: gnosix_desktop_model::WorkspaceId| {
-            view.workspaces.iter().any(|workspace| {
-                workspace.workspace_id == id && workspace.name.as_str().starts_with("special:")
-            })
-        };
+        // ADR-029: one cache only, the `special:stash` workspace; other
+        // special workspaces keep their open windows in the workspace manager.
+        let stash_workspace = view
+            .workspaces
+            .iter()
+            .find(|workspace| workspace.name.as_str() == crate::product_stash::STASH_WORKSPACE)
+            .map(|workspace| workspace.workspace_id);
         let mut applications = Vec::new();
         let mut stashed_applications = Vec::new();
         for surface in view
@@ -183,7 +188,7 @@ impl ProductSemanticState {
                 visibility: surface.visibility,
                 focus: surface.focus,
             };
-            if surface.workspace_id.is_some_and(special_workspace) {
+            if surface.workspace_id.is_some() && surface.workspace_id == stash_workspace {
                 stashed_applications.push(content);
             } else {
                 applications.push(content);
@@ -1403,6 +1408,113 @@ mod tests {
             focus: SurfaceFocus::Focused,
         });
         view
+    }
+
+    fn app_surface(
+        view: &DesktopOutputProjection,
+        byte: u8,
+        class: &str,
+        workspace_id: WorkspaceId,
+        tags: &[&str],
+    ) -> SurfaceState {
+        SurfaceState {
+            surface_id: SurfaceId::from_bytes([byte; 16]),
+            role: DesktopSurfaceRole::Application,
+            output_hub_id: Some(view.output.output_hub_id),
+            workspace_id: Some(workspace_id),
+            bounds: LogicalRect::new(
+                LogicalPoint::new(20, 20),
+                LogicalSize::new(800, 600).unwrap(),
+            ),
+            application: Some(ApplicationSurfaceDescriptors {
+                class: class.to_owned(),
+                initial_class: class.to_owned(),
+                title: format!("{class} window"),
+                initial_title: format!("{class} window"),
+                tags: tags.iter().map(|tag| (*tag).to_owned()).collect(),
+                process_id: 42 + u32::from(byte),
+                xwayland: false,
+            }),
+            visibility: SurfaceVisibility::Visible,
+            focus: SurfaceFocus::Unfocused,
+        }
+    }
+
+    #[test]
+    fn every_open_window_preview_belongs_to_the_workspace_manager_except_the_one_cache() {
+        let output = RuntimeId::new("DP-1");
+        let mut view = projection("Code");
+        let hub = view.output.output_hub_id;
+        let code = view.workspaces[0].workspace_id;
+        let stash = WorkspaceId::from_bytes([20; 16]);
+        let scratch = WorkspaceId::from_bytes([21; 16]);
+        view.workspaces.push(WorkspaceState {
+            workspace_id: stash,
+            name: WorkspaceName::new(crate::product_stash::STASH_WORKSPACE).unwrap(),
+            output_hub_id: Some(hub),
+            visibility: WorkspaceVisibility::Visible,
+            focus: WorkspaceFocus::Unfocused,
+        });
+        view.workspaces.push(WorkspaceState {
+            workspace_id: scratch,
+            name: WorkspaceName::new("special:scratch").unwrap(),
+            output_hub_id: Some(hub),
+            visibility: WorkspaceVisibility::Visible,
+            focus: WorkspaceFocus::Unfocused,
+        });
+        view.surfaces = vec![
+            app_surface(&view, 1, "code", code, &[]),
+            app_surface(&view, 2, "stashed", stash, &[]),
+            app_surface(&view, 3, "scratch", scratch, &[]),
+            app_surface(&view, 4, "popup", code, &["xwl_popup"]),
+        ];
+        let state = ProductSemanticState::from_projection(&output, Some(&view));
+        let ProductSemanticState::Current(content) = state else {
+            panic!("current");
+        };
+        // The cache is exactly `special:stash` — no other special workspace.
+        let stashed: Vec<&str> = content
+            .stashed_applications
+            .iter()
+            .map(|app| app.class.as_str())
+            .collect();
+        assert_eq!(stashed, ["stashed"]);
+        // Every open workspace except the cache is a workspace-manager target.
+        let targets: Vec<&str> = content
+            .workspace_manager_targets
+            .iter()
+            .map(|target| target.label.as_str())
+            .collect();
+        assert_eq!(targets, ["Code", "special:scratch"]);
+        // Every open (mapped, non-shell-popup) window is an application
+        // attached to one of those targets, so the workspace manager lists
+        // its preview; no open window falls outside it.
+        let target_ids: Vec<_> = content
+            .workspace_manager_targets
+            .iter()
+            .map(|target| target.reference.workspace_id())
+            .collect();
+        let open: Vec<_> = content
+            .applications
+            .iter()
+            .filter(|app| !crate::reference_bar::workspace_window_is_ignored(app))
+            .collect();
+        assert_eq!(
+            open.iter()
+                .map(|app| app.class.as_str())
+                .collect::<Vec<_>>(),
+            ["code", "scratch"]
+        );
+        for app in &open {
+            let workspace = app.workspace.expect("window workspace").workspace_id();
+            assert!(
+                target_ids.contains(&workspace),
+                "{:?} not previewed",
+                app.class
+            );
+        }
+        // The ignored popup stays out of the workspace manager previews.
+        assert!(content.applications.iter().any(|app| app.class == "popup"));
     }
 
     #[test]
