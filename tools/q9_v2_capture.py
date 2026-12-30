@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,6 +44,43 @@ def empty_layout(template: dict) -> dict:
     return layout
 
 
+def resize_nested_host(proc: subprocess.Popen, env: dict, size: tuple[int, int],
+                       timeout: float) -> bool:
+    """Give the nested Hyprland host window the reference output size.
+
+    The nested compositor's output is the size of its host window. When the
+    host is Hyprland, the window is class `aquamarine`; resize it through the
+    host's Lua window dispatcher before the scene settles. Without a reachable
+    host Hyprland the capture falls back to the advertised window size.
+    """
+    w, h = size
+    deadline = time.monotonic() + timeout
+    lua = (
+        'for _,w in ipairs(hl.get_windows()) do '
+        'if w.class=="aquamarine" then '
+        f'return tostring(hl.dispatch(hl.dsp.window.resize({{ window = w, x = {w}, y = {h} }}))) '
+        'end end return "absent"'
+    )
+    while time.monotonic() < deadline and proc.poll() is None:
+        try:
+            found = subprocess.run(["hyprctl", "clients", "-j"], capture_output=True,
+                                   text=True, timeout=1, env=env)
+            windows = json.loads(found.stdout) if found.returncode == 0 else []
+        except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+            time.sleep(0.05)
+            continue
+        if any(window.get("class") == "aquamarine" for window in windows):
+            try:
+                out = subprocess.run(["hyprctl", "repl", lua], capture_output=True,
+                                     text=True, timeout=2, env=env)
+            except (OSError, subprocess.SubprocessError):
+                return False
+            if out.returncode == 0 and "true" in out.stdout.lower():
+                return True
+        time.sleep(0.03)
+    return False
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=ROOT / ".ci-cache/parity-q9-v2/first-pair")
@@ -60,21 +98,35 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     native = out / "native.png"
     web = out / "web.png"
+    template = json.loads(args.state_template.read_text())
     if args.native:
         native.write_bytes(args.native.read_bytes())
     else:
         env = dict(os.environ)
+        # The frozen state's `en` is en-GB on the web (24 h clock, weekday
+        # day month); give the native capture the same region's LC_TIME so
+        # the clock and date choices compare like for like.
+        env["LC_TIME"] = "en_GB.UTF-8"
         env["GNOS_NESTED_OUT"] = str(out / "native-run")
         # File redirection, not pipes: dbus-daemon/portal children inherit the
         # descriptors and would otherwise hold a pipe open after the script exits.
         smoke_out = out / "native-smoke.stdout.log"
         smoke_err = out / "native-smoke.stderr.log"
         with smoke_out.open("w") as stdout, smoke_err.open("w") as stderr:
-            proc = subprocess.run([str(ROOT / "tools/nested-smoke.sh"), str(args.scene)],
-                                  stdout=stdout, stderr=stderr, env=env, timeout=120)
+            smoke = subprocess.Popen(
+                [str(ROOT / "tools/nested-smoke.sh"), str(args.scene)],
+                stdout=stdout, stderr=stderr, env=env)
+            resized = resize_nested_host(smoke, env, (916, 1042), timeout=15.0)
+            if resized:
+                print("NESTED_RESIZE 916x1042")
+            try:
+                returncode = smoke.wait(timeout=120)
+            except subprocess.TimeoutExpired:
+                smoke.kill()
+                returncode = smoke.wait()
         stdout_text = smoke_out.read_text()
         print(stdout_text[-500:])
-        if proc.returncode != 0:
+        if returncode != 0:
             print(smoke_err.read_text()[-1000:], file=sys.stderr)
             return 1
         run = next((line.split("RUN=", 1)[1].strip() for line in stdout_text.splitlines() if "RUN=" in line), None)
@@ -84,7 +136,6 @@ def main() -> int:
         native.write_bytes((Path(run) / "scene.png").read_bytes())
     from tools.parity_diff import read_png
     width, height, _ = read_png(native)
-    template = json.loads(args.state_template.read_text())
     state = dict(template)
     state["name"] = "bureau-nu"
     state["lang"] = "en"

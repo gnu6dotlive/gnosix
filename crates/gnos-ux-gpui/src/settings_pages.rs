@@ -543,7 +543,13 @@ pub fn default_module_layout() -> BarModuleLayout {
     BarModuleLayout::from_groups([
         &[M::Logo, M::Workspaces],
         &[M::ActiveWindow],
-        &[M::Tray, M::Clock, M::StatusIcons, M::Power],
+        &[
+            M::Tray,
+            M::Clock,
+            M::StatusIcons,
+            M::Notifications,
+            M::Power,
+        ],
     ])
     .expect("the default layout lists each module once")
 }
@@ -5054,7 +5060,7 @@ mod tests {
         let defaults = SurfacePrefs::default();
         let lines = appearance(&defaults);
         assert_eq!(value(&lines, S::Translucent).as_deref(), Some("On"));
-        assert_eq!(value(&lines, S::ShellOpacity).as_deref(), Some("85 %"));
+        assert_eq!(value(&lines, S::ShellOpacity).as_deref(), Some("84 %"));
         assert_eq!(value(&lines, S::LayerOpacity).as_deref(), Some("40 %"));
         assert_eq!(value(&lines, S::Tint).as_deref(), Some("Neutral"));
         assert_eq!(value(&lines, S::Blur).as_deref(), Some("On"));
@@ -5107,7 +5113,7 @@ mod tests {
         assert_eq!(back.material, MaterialPrefs::DEFAULT);
         assert_eq!(
             value(&appearance(&back), S::ShellOpacity).as_deref(),
-            Some("85 %")
+            Some("84 %")
         );
     }
 

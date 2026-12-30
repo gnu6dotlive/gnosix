@@ -33,6 +33,24 @@ pub fn module_gap() -> f32 {
     MEDIUM_SPACING * crate::rail_topology::metrics().gap_scale
 }
 pub const LARGE_VERTICAL_PADDING: f32 = 16.0;
+/// The Agnosix Bar's vertical inset and module gap (`gnu6/desk` `.bar`:
+/// `padding: 10px 0; gap: 6px`).
+pub const AGNOSIX_BAR_PADDING: f32 = 10.0;
+pub const AGNOSIX_BAR_GAP: f32 = 6.0;
+
+pub fn bar_padding(style: BarFaceStyle) -> f32 {
+    match style {
+        BarFaceStyle::Agnosix => AGNOSIX_BAR_PADDING,
+        BarFaceStyle::Reference => LARGE_VERTICAL_PADDING,
+    }
+}
+
+pub fn bar_gap(style: BarFaceStyle) -> f32 {
+    match style {
+        BarFaceStyle::Agnosix => AGNOSIX_BAR_GAP,
+        BarFaceStyle::Reference => module_gap(),
+    }
+}
 pub const EXTRA_SMALL_SPACING: f32 = 4.0;
 pub const WORKSPACE_INDICATOR_SIZE: f32 = 32.0;
 pub const WORKSPACE_WINDOW_LAYOUT_HEIGHT: f32 = 24.0;
@@ -1012,6 +1030,9 @@ pub fn agnosix_clock_module_height(clock: &ClockPresentation) -> f32 {
 /// The Agnosix quick-settings face: four 16 px icons stacked with 6 px gaps
 /// and 6 px vertical padding (4*16 + 3*6 + 2*6 = 94).
 pub const AGNOSIX_STATUS_FACE: f32 = 94.0;
+/// The mockup's `.bar .module` minimum box (40 px) for the square modules
+/// (tray handle, bell, session, overflow) in the Agnosix face.
+pub const AGNOSIX_MODULE_HEIGHT: f32 = 40.0;
 pub const AGNOSIX_STATUS_GLYPH: f32 = 16.0;
 pub const AGNOSIX_STATUS_GAP: f32 = 6.0;
 
@@ -1196,6 +1217,23 @@ impl Default for BarModuleOrder {
 }
 
 impl BarModuleOrder {
+    /// The Agnosix Bar's default order: the reference groups plus the
+    /// Notifications bell before the session button.
+    pub fn agnosix_default() -> Self {
+        use IdleBarEntry as E;
+        Self([
+            vec![E::Logo, E::Workspaces],
+            vec![E::ActiveWindow],
+            vec![
+                E::Tray,
+                E::Clock,
+                E::StatusIcons,
+                E::Notifications,
+                E::Power,
+            ],
+        ])
+    }
+
     /// The entries in Bar order with the two spacers (`IDLE_BAR_ENTRIES`
     /// for the default).
     pub fn entries(&self) -> Vec<IdleBarEntry> {
@@ -1498,10 +1536,12 @@ impl BarPresentation {
         });
 
         // BAR-01D: the profile's module groups and order; a module in no
-        // group is absent.
-        if let Some(modules) = shell.modules {
-            presentation.order = BarModuleOrder::from_profile(&modules);
-        }
+        // group is absent. Without a stored layout, the Agnosix face keeps
+        // the mockup's own Bar (with the Notifications bell).
+        presentation.order = match shell.modules {
+            Some(modules) => BarModuleOrder::from_profile(&modules),
+            None => BarModuleOrder::agnosix_default(),
+        };
 
         presentation
     }
@@ -1902,10 +1942,14 @@ pub fn reference_module_layout(presentation: &BarPresentation) -> ModuleLayout {
                 }
                 IdleBarEntry::Spacer => Some(0.0),
                 IdleBarEntry::ActiveWindow => presentation.active_window.as_ref().map(|_| 0.0),
-                IdleBarEntry::Tray => presentation
-                    .tray
-                    .as_ref()
-                    .map(|slots| tray_module_height(slots.len())),
+                IdleBarEntry::Tray => presentation.tray.as_ref().map(|slots| {
+                    let height = tray_module_height(slots.len());
+                    if presentation.face_style == BarFaceStyle::Agnosix {
+                        height.max(AGNOSIX_MODULE_HEIGHT)
+                    } else {
+                        height
+                    }
+                }),
                 IdleBarEntry::Clock => presentation.clock.as_ref().map(|clock| match presentation
                     .face_style
                 {
@@ -1921,14 +1965,27 @@ pub fn reference_module_layout(presentation: &BarPresentation) -> ModuleLayout {
                             BarFaceStyle::Reference => status_module_height(status),
                         })
                 }
-                IdleBarEntry::Power => presentation
-                    .power_icon
-                    .as_ref()
-                    .map(|_| POWER_MODULE_HEIGHT),
+                IdleBarEntry::Power => presentation.power_icon.as_ref().map(|_| {
+                    if presentation.face_style == BarFaceStyle::Agnosix {
+                        AGNOSIX_MODULE_HEIGHT
+                    } else {
+                        POWER_MODULE_HEIGHT
+                    }
+                }),
                 IdleBarEntry::Notifications
                 | IdleBarEntry::Settings
-                | IdleBarEntry::Applications => Some(POWER_MODULE_HEIGHT),
-                IdleBarEntry::Overflow => presentation.overflow.then_some(POWER_MODULE_HEIGHT),
+                | IdleBarEntry::Applications => Some(match presentation.face_style {
+                    BarFaceStyle::Agnosix => AGNOSIX_MODULE_HEIGHT,
+                    BarFaceStyle::Reference => POWER_MODULE_HEIGHT,
+                }),
+                IdleBarEntry::Overflow => {
+                    presentation
+                        .overflow
+                        .then_some(match presentation.face_style {
+                            BarFaceStyle::Agnosix => AGNOSIX_MODULE_HEIGHT,
+                            BarFaceStyle::Reference => POWER_MODULE_HEIGHT,
+                        })
+                }
             };
         if let Some(height) = height {
             entries.push((*entry, height));
@@ -1949,7 +2006,12 @@ pub fn reference_module_layout(presentation: &BarPresentation) -> ModuleLayout {
 
 pub fn reference_active_window_max_height(presentation: &BarPresentation, bar_height: f32) -> f32 {
     let layout = reference_module_layout(presentation);
-    active_window_max_height(bar_height, &layout.other_module_heights, layout.child_count)
+    let spacing = bar_gap(presentation.face_style) * layout.child_count.saturating_sub(1) as f32;
+    (bar_height
+        - layout.other_module_heights.iter().sum::<f32>()
+        - spacing
+        - bar_padding(presentation.face_style) * 2.0)
+        .trunc()
 }
 
 /// Round to a whole pixel, exact halves going down: `10.5 -> 10`, `10.51 -> 11`.
@@ -1983,7 +2045,9 @@ pub fn active_window_top(
         .iter()
         .map(|(entry, height)| snapped(*entry, *height))
         .sum();
-    let gaps = module_gap() * layout.entries.len().saturating_sub(1) as f32;
+    let padding = bar_padding(presentation.face_style);
+    let gap = bar_gap(presentation.face_style);
+    let gaps = gap * layout.entries.len().saturating_sub(1) as f32;
     let spacers = layout
         .entries
         .iter()
@@ -1992,9 +2056,9 @@ pub fn active_window_top(
     if spacers == 0 {
         return None;
     }
-    let free = (bar_height - 2.0 * LARGE_VERTICAL_PADDING - fixed - gaps).max(0.0);
+    let free = (bar_height - 2.0 * padding - fixed - gaps).max(0.0);
     let spacer = free / spacers as f32;
-    let mut y = LARGE_VERTICAL_PADDING;
+    let mut y = padding;
     for (entry, height) in &layout.entries {
         if *entry == IdleBarEntry::ActiveWindow {
             return Some(layout_round_half_down(y));
@@ -2003,7 +2067,7 @@ pub fn active_window_top(
             spacer
         } else {
             snapped(*entry, *height)
-        } + MEDIUM_SPACING;
+        } + gap;
     }
     None
 }
@@ -2055,13 +2119,29 @@ pub fn plan_active_window(
                 role: window.icon.role(),
                 inverted: window.config.inverted,
                 bar_height,
+                vertical_padding: bar_padding(presentation.face_style),
+                module_gap: bar_gap(presentation.face_style),
                 other_module_heights: &layout.other_module_heights,
                 bar_child_count: layout.child_count,
             },
             now_ms,
             reduced_motion,
         )
-        .map(Some)
+        .map(|mut plan| {
+            if presentation.face_style == BarFaceStyle::Agnosix {
+                use crate::reference_active_window::{
+                    AGNOSIX_AW_GAP, AGNOSIX_AW_ICON, AGNOSIX_AW_PAD, agnosix_title_width,
+                };
+                let title_width = agnosix_title_width(wts, &plan.frame.current_title().text);
+                plan.icon_width = AGNOSIX_AW_ICON;
+                plan.icon_height = AGNOSIX_AW_ICON;
+                plan.icon_baseline = AGNOSIX_AW_ICON;
+                plan.implicit_width = AGNOSIX_AW_ICON;
+                plan.implicit_height =
+                    2.0 * AGNOSIX_AW_PAD + AGNOSIX_AW_ICON + AGNOSIX_AW_GAP + title_width;
+            }
+            Some(plan)
+        })
 }
 
 /// Controlled ActiveWindow qualification cases for the isolated lab. Each is a
@@ -2544,6 +2624,8 @@ fn agnosix_clock_face(clock: &ClockPresentation, horizontal: bool) -> Div {
             .flex()
             .items_center()
             .justify_center()
+            .relative()
+            .top(px(-2.0))
             .child(column)
     }
 }
@@ -2733,7 +2815,7 @@ fn status_visual_element(item: &StatusVisual) -> Div {
 fn active_window_element(
     plan: &crate::reference_active_window::ActiveWindowPlan,
     style: BarFaceStyle,
-) -> impl gpui::IntoElement {
+) -> AnyElement {
     use crate::product_icon::icon_paths;
     use crate::reference_active_window::title_paths;
 
@@ -2741,6 +2823,74 @@ fn active_window_element(
         BarFaceStyle::Agnosix => COLOR_ON_SURFACE,
         BarFaceStyle::Reference => COLOR_PRIMARY,
     };
+    if style == BarFaceStyle::Agnosix {
+        use crate::reference_active_window::{
+            AGNOSIX_AW_GAP, AGNOSIX_AW_ICON, AGNOSIX_AW_PAD, AGNOSIX_TITLE_LINE_HEIGHT,
+            agnosix_title_paths,
+        };
+        let mut module = div()
+            .relative()
+            .w(px(plan.implicit_width))
+            .h(px(plan.implicit_height));
+        let icon_left = ((plan.implicit_width - AGNOSIX_AW_ICON) / 2.0).round();
+        if let Some(role) = plan.role {
+            module = module.child(
+                canvas(
+                    move |bounds, _, _| bounds,
+                    move |bounds, _, window, _| {
+                        let origin = (f32::from(bounds.left()), f32::from(bounds.top()));
+                        for path in icon_paths(role, origin, AGNOSIX_AW_ICON) {
+                            window.paint_path(path, rgba(ink));
+                        }
+                    },
+                )
+                .absolute()
+                .left(px(icon_left))
+                .top(px(AGNOSIX_AW_PAD))
+                .w(px(AGNOSIX_AW_ICON))
+                .h(px(AGNOSIX_AW_ICON)),
+            );
+        } else {
+            module = module.child(
+                div()
+                    .absolute()
+                    .left(px(icon_left))
+                    .top(px(AGNOSIX_AW_PAD))
+                    .w(px(AGNOSIX_AW_ICON))
+                    .h(px(AGNOSIX_AW_ICON))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(crate::icons::icon("app-window", 18.0, ink)),
+            );
+        }
+        let title_top = AGNOSIX_AW_PAD + AGNOSIX_AW_ICON + AGNOSIX_AW_GAP;
+        let title_left = ((plan.implicit_width - AGNOSIX_TITLE_LINE_HEIGHT) / 2.0).max(0.0);
+        for (title, opacity) in plan.frame.slots.iter().cloned() {
+            if title.text.is_empty() || opacity <= 0.0 {
+                continue;
+            }
+            let color = gpui::Hsla::from(rgba(ink)).opacity(opacity);
+            let text = title.text.clone();
+            module = module.child(
+                canvas(
+                    move |bounds, _, _| bounds,
+                    move |bounds, _, window, _| {
+                        let origin = (f32::from(bounds.left()), f32::from(bounds.top()));
+                        for path in agnosix_title_paths(&text, origin) {
+                            window.paint_path(path, color);
+                        }
+                    },
+                )
+                .absolute()
+                .left(px(title_left))
+                .top(px(title_top))
+                .w(px(AGNOSIX_TITLE_LINE_HEIGHT))
+                .h(px((plan.implicit_height - title_top).max(0.0))),
+            );
+        }
+        return module.into_any_element();
+    }
     let inverted = plan.frame.inverted;
     let icon_left = ((plan.implicit_width - plan.icon_width) / 2.0).round();
     let title_top = plan.icon_height + ACTIVE_WINDOW_TITLE_TOP_MARGIN;
@@ -2809,7 +2959,7 @@ fn active_window_element(
             .h(px((plan.implicit_height - title_top).max(0.0))),
         );
     }
-    module
+    module.into_any_element()
 }
 
 /// Wrap the module under the pointer in the Agnosix hover state layer
@@ -2850,12 +3000,12 @@ pub fn idle_bar_fixture_content(
         div()
             .w(px(crate::rail_topology::rail_width()))
             .h_full()
-            .pt(px(LARGE_VERTICAL_PADDING))
-            .pb(px(LARGE_VERTICAL_PADDING))
+            .pt(px(bar_padding(presentation.face_style)))
+            .pb(px(bar_padding(presentation.face_style)))
             .flex()
             .flex_col()
             .items_center()
-            .gap(px(module_gap())),
+            .gap(px(bar_gap(presentation.face_style))),
         idle_bar_column_modules(
             presentation,
             active_window_plan,
@@ -3085,9 +3235,23 @@ pub fn idle_bar_column_modules(
     });
 
     let tray = presentation.tray.as_ref().map(|slots| {
+        let agnosix = presentation.face_style == BarFaceStyle::Agnosix;
+        if agnosix && slots.is_empty() {
+            return div()
+                .w(px(BAR_INNER_WIDTH))
+                .h(px(AGNOSIX_MODULE_HEIGHT))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(crate::icons::icon("more_horiz", 22.0, COLOR_ON_SURFACE));
+        }
         div()
             .w(px(BAR_INNER_WIDTH))
-            .h(px(tray_module_height(slots.len())))
+            .h(px(if agnosix {
+                tray_module_height(slots.len()).max(AGNOSIX_MODULE_HEIGHT)
+            } else {
+                tray_module_height(slots.len())
+            }))
             .py(px(TRAY_PADDING))
             .flex()
             .flex_col()
@@ -3142,22 +3306,29 @@ pub fn idle_bar_column_modules(
     });
 
     // The Session button carries the Gnosix cube.
+    let token_height = match presentation.face_style {
+        BarFaceStyle::Agnosix => AGNOSIX_MODULE_HEIGHT,
+        BarFaceStyle::Reference => POWER_MODULE_HEIGHT,
+    };
     let power = presentation.power_icon.as_ref().map(|_| {
         crate::identity::session_mark(18.0)
             .font_weight(FontWeight::BOLD)
+            .when(presentation.face_style == BarFaceStyle::Agnosix, |mark| {
+                mark.relative().top(px(-1.0))
+            })
             .w(px(BAR_INNER_WIDTH))
-            .h(px(POWER_MODULE_HEIGHT))
+            .h(px(token_height))
     });
     let overflow = presentation.overflow.then(|| {
         crate::icons::icon("more_horiz", 18.0, COLOR_ON_SURFACE)
             .w(px(BAR_INNER_WIDTH))
-            .h(px(POWER_MODULE_HEIGHT))
+            .h(px(token_height))
     });
 
     let token = |name: &'static str| {
         div()
             .w(px(BAR_INNER_WIDTH))
-            .h(px(POWER_MODULE_HEIGHT))
+            .h(px(token_height))
             .flex()
             .items_center()
             .justify_center()
@@ -5650,6 +5821,46 @@ mod tests {
             128.0 + MEDIUM_SPACING
         );
     }
+    #[test]
+    fn the_agnosix_bar_face_uses_the_mockup_metrics() {
+        use in_gnu_os_settings_read_model::BarModule;
+        let mut p = BarPresentation::captured_oracle_2026_10_07();
+        p.face_style = BarFaceStyle::Agnosix;
+        p.order = BarModuleOrder::agnosix_default();
+        p.tray = Some(Vec::new());
+        p.overflow = false;
+        assert_eq!(bar_padding(p.face_style), 10.0);
+        assert_eq!(bar_gap(p.face_style), 6.0);
+        let layout = reference_module_layout(&p);
+        let height = |m: BarModule| {
+            let entry = match m {
+                BarModule::Tray => IdleBarEntry::Tray,
+                BarModule::Clock => IdleBarEntry::Clock,
+                BarModule::StatusIcons => IdleBarEntry::StatusIcons,
+                BarModule::Notifications => IdleBarEntry::Notifications,
+                BarModule::Power => IdleBarEntry::Power,
+                _ => unreachable!(),
+            };
+            layout
+                .entries
+                .iter()
+                .find(|(e, _)| *e == entry)
+                .map(|(_, h)| *h)
+        };
+        assert_eq!(height(BarModule::Tray), Some(40.0));
+        assert_eq!(height(BarModule::Clock), Some(40.0));
+        assert_eq!(height(BarModule::StatusIcons), Some(94.0));
+        assert_eq!(height(BarModule::Notifications), Some(40.0));
+        assert_eq!(height(BarModule::Power), Some(40.0));
+        assert!(p.order.entries().contains(&IdleBarEntry::Notifications));
+        assert!(
+            !BarModuleOrder::default()
+                .entries()
+                .contains(&IdleBarEntry::Notifications),
+            "the Caelestia reference order stays unchanged"
+        );
+    }
+
     #[test]
     fn the_agnosix_workspaces_face_marks_active_and_used_dots_in_five_slots() {
         let mut workspaces = BarPresentation::captured_oracle_2026_10_07().workspaces;

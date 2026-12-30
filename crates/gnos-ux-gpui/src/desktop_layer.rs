@@ -206,8 +206,8 @@ fn clock(time: &str, date: Option<&str>, rect: (f32, f32, f32, f32)) -> gpui::Di
     let scale = prefs.clock_scale_pct as f32 / 100.0;
     let show_date = prefs.clock_date;
     // The mockup's desktop clock (`render/desk-layer.js` `.dtclock`):
-    // right-aligned at the top right, 2.6rem Semibold, a 12.5px date line
-    // 4px under it, both at 86 % opacity.
+    // right-aligned at the top right, 2.6rem Semibold over a 14px root
+    // (36.4 px), a 12.5px date line 4px under it, both at 86 % opacity.
     div()
         .absolute()
         .left(px(x))
@@ -222,8 +222,10 @@ fn clock(time: &str, date: Option<&str>, rect: (f32, f32, f32, f32)) -> gpui::Di
         .opacity(0.86)
         // SET-02D: the operator's size, and the date line or not.
         .child(
-            line(time, COLOR_ON_SURFACE, 42.0 * scale, 42.0 * scale)
-                .font_family(PRODUCT_FONT_SEMIBOLD),
+            line(time, COLOR_ON_SURFACE, 36.8 * scale, 36.8 * scale)
+                .font_family(PRODUCT_FONT_SEMIBOLD)
+                .relative()
+                .top(px(-1.5 * scale)),
         )
         .children(
             date.filter(|_| show_date)

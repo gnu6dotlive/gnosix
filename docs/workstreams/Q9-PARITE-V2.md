@@ -79,3 +79,20 @@ taille égale 676×1005 (la taille du Hyprland imbriqué dépend de la fenêtre
 hôte) : `mae` 0.0901 → 0.0900, `changed` 0.7671 → 0.7663 entre `parite30` et
 le candidat avec l’horloge du bureau alignée sur `.dtclock` ; verdict
 toujours **fail**. Détail et images : `docs/evidence/q9-v2/clock-parity/`.
+
+## Paire `bureau-nu` passante (2026-12-29, MR !93)
+
+La capture native est fixée à **916×1042** (redimensionnement de la fenêtre
+hôte `aquamarine` du Hyprland imbriqué via `hl.dsp.window.resize`), avec
+`LC_TIME=en_GB.UTF-8` pour la langue `en` de l’état figé et 1,2 s de
+stabilisation avant `grim`. La matière du shell, la géométrie de la Bar
+Agnosix et l’horloge du bureau sont alignées sur la maquette.
+
+| comparaison | mae | changed | luma | verdict |
+|---|---|---|---|---|
+| pleine image 916×1042 | **0.020046** | **0.052008** | **0.019857** | **pass** |
+| rail gauche 60×1042 | **0.010233** | **0.043426** | **0.008677** | **pass** |
+
+Preuve : [`../evidence/q9-v2/q9-pass/`](../evidence/q9-v2/q9-pass/README.md).
+Les états ouverts (`bar-menu`, `bar-edition`, `utilities`, `reglages`) restent
+à apparier.
