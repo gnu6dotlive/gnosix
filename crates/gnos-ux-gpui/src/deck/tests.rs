@@ -311,3 +311,124 @@ fn default_cards_fall_back_to_the_generic_player_and_never_repeat_an_app() {
         .is_empty()
     );
 }
+
+#[test]
+fn deck_look_maps_card_forms_sizes_module_cards_and_fan() {
+    use crate::surface_prefs::{CardForm, DeckLookPrefs, ModuleForm, SurfacePrefs};
+    let mut prefs = SurfacePrefs::default();
+    let look = look_for(&prefs);
+    assert_eq!((look.card_w, look.card_h), (48.0, 67.0));
+    assert_eq!(
+        (look.module_w, look.module_h, look.module_cards),
+        (32.0, 32.0, false)
+    );
+    assert!(!look.fan);
+    assert!((look.fan_arc - 0.6).abs() < 1e-6);
+    assert_eq!((look.fan_rot, look.fan_lift), (9.0, 12.0));
+    assert!(look.card_tab);
+    assert_eq!(look.tab_h, 26.0);
+
+    prefs.deck_look = DeckLookPrefs {
+        card_form: CardForm::Tile,
+        card_size_px: 60,
+        ..prefs.deck_look.clone()
+    };
+    let tile = look_for(&prefs);
+    assert_eq!((tile.card_w, tile.card_h), (60.0, 60.0));
+    assert_eq!((tile.module_w, tile.module_h), (40.0, 40.0));
+    assert!(!tile.module_cards);
+
+    prefs.deck_look = DeckLookPrefs {
+        card_form: CardForm::Tarot,
+        card_face: crate::surface_prefs::CardFace::Dark,
+        card_size_px: 58,
+        composition: crate::surface_prefs::DeckComposition::Fan,
+        module_form: ModuleForm::Cards,
+        module_scale_bp: 80,
+        card_tab: false,
+        tab_height_px: 32,
+        ..prefs.deck_look.clone()
+    };
+    let tarot = look_for(&prefs);
+    assert_eq!((tarot.card_w, tarot.card_h), (58.0, 102.0));
+    assert!(tarot.module_cards);
+    assert_eq!((tarot.module_w, tarot.module_h), (58.0, 102.0));
+    assert!(tarot.fan);
+    assert!(!tarot.card_tab);
+    assert_eq!(tarot.tab_h, 32.0);
+
+    prefs.deck_look = DeckLookPrefs {
+        card_form: CardForm::Playing,
+        card_size_px: 36,
+        module_form: ModuleForm::Tokens,
+        ..prefs.deck_look.clone()
+    };
+    let small = look_for(&prefs);
+    assert_eq!((small.card_w, small.card_h), (36.0, 50.0));
+    assert_eq!(
+        small.module_w, 32.0,
+        "tokens never go under the 32 px target"
+    );
+}
+
+#[test]
+fn deck_layout_uses_the_look_for_cards_and_module_cards() {
+    use crate::surface_prefs::{CardForm, DeckLookPrefs, ModuleForm, SurfacePrefs};
+    let cards = vec![
+        DeckCard {
+            key: "a.desktop".to_owned(),
+            entry: None,
+            name: "A".to_owned(),
+            icon: None,
+            pinned: true,
+            windows: Vec::new(),
+            focused: false,
+            suit: "♣",
+        },
+        DeckCard {
+            key: "b.desktop".to_owned(),
+            entry: None,
+            name: "B".to_owned(),
+            icon: None,
+            pinned: true,
+            windows: Vec::new(),
+            focused: false,
+            suit: "♦",
+        },
+    ];
+    let mut prefs = SurfacePrefs::default();
+    prefs.deck_look = DeckLookPrefs {
+        card_form: CardForm::Tarot,
+        card_size_px: 48,
+        module_form: ModuleForm::Cards,
+        ..prefs.deck_look.clone()
+    };
+    let look = look_for(&prefs);
+    let spacing = DeckSpacing {
+        modules: Some(vec![
+            modules::DeckModuleId::Dictation,
+            modules::DeckModuleId::AppStack,
+        ]),
+        ..DeckSpacing::default()
+    };
+    let layout = deck_layout_spaced_with_look(&cards, &spacing, 10.0, 20.0, &look);
+    for card in &layout.cards {
+        assert_eq!((card.width, card.height), (48.0, 84.0));
+    }
+    assert_eq!(layout.deck.height, 84.0 + 2.0 * pad());
+    let dictation = layout.module(modules::DeckModuleId::Dictation).unwrap();
+    let appstack = layout.module(modules::DeckModuleId::AppStack).unwrap();
+    assert_eq!((dictation.width, dictation.height), (48.0, 84.0));
+    assert_eq!((appstack.width, appstack.height), (48.0, 84.0));
+    assert_eq!(dictation.y, 20.0 + pad());
+    assert_eq!(layout.control, appstack);
+}
+
+#[test]
+fn suits_follow_the_four_mockup_categories() {
+    let cat = |c: &str| suit_for_categories(&[c.to_owned()]);
+    assert_eq!(cat("Network"), "♦");
+    assert_eq!(cat("Development"), "♠");
+    assert_eq!(cat("AudioVideo"), "♥");
+    assert_eq!(cat("Office"), "♣");
+}

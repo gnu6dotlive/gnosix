@@ -41,6 +41,7 @@ fn card(entry: bool, pinned: bool, windows: Vec<ProductApplicationContent>) -> D
         pinned,
         windows,
         focused: false,
+        suit: "♣",
     }
 }
 

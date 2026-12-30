@@ -124,7 +124,7 @@ def main() -> int:
     ap.add_argument("--state-template", type=Path,
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
-    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "applications", "matiere", "ivoire"), default="bureau-nu",
+    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "applications", "matiere", "ivoire", "deck-formes", "deck-eventail", "deck-tuiles"), default="bureau-nu",
                     help="frozen Q9 v2 state to pair (default: bureau-nu)")
     args = ap.parse_args()
     # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
@@ -167,6 +167,18 @@ def main() -> int:
                 "matGrain": 0.06, "matGlass": 12,
             },
             "ivoire": {"matTint": "ivory"},
+            "deck-formes": {
+                "cardForm": "tarot", "cardFace": "dark", "cardSize": 48,
+                "composition": "row", "moduleForm": "cards",
+            },
+            "deck-eventail": {
+                "composition": "fan", "fanArc": 0.6, "fanRot": 9,
+                "fanLift": 12, "cardForm": "playing", "cardFace": "ivory",
+            },
+            "deck-tuiles": {
+                "cardForm": "tile", "cardFace": "ivory", "cardSize": 48,
+                "composition": "row", "moduleForm": "cards",
+            },
         }
         NATIVE_SURFACES = {
             "matiere": {
@@ -180,6 +192,28 @@ def main() -> int:
                 }
             },
             "ivoire": {"material": {"tint": "ivory"}},
+            "deck-formes": {
+                "deck_look": {
+                    "card_form": "tarot", "card_face": "dark",
+                    "card_size_px": 48, "composition": "row",
+                    "module_form": "cards",
+                }
+            },
+            "deck-eventail": {
+                "deck_look": {
+                    "card_form": "playing", "card_face": "ivory",
+                    "card_size_px": 48, "composition": "fan",
+                    "fan_arc_bp": 60, "fan_rotation_deg": 9,
+                    "fan_lift_px": 12,
+                }
+            },
+            "deck-tuiles": {
+                "deck_look": {
+                    "card_form": "tile", "card_face": "ivory",
+                    "card_size_px": 48, "composition": "row",
+                    "module_form": "cards",
+                }
+            },
         }
         if args.state in NATIVE_SURFACES:
             env["GNOS_NESTED_SURFACES_JSON"] = json.dumps(NATIVE_SURFACES[args.state])
@@ -259,6 +293,9 @@ def main() -> int:
         "applications": "bureau-applications",
         "matiere": "bureau-matiere",
         "ivoire": "bureau-ivoire",
+        "deck-formes": "bureau-deck-formes",
+        "deck-eventail": "bureau-deck-eventail",
+        "deck-tuiles": "bureau-deck-tuiles",
     }[args.state]
     state["lang"] = "en"
     state["time"] = frozen_time

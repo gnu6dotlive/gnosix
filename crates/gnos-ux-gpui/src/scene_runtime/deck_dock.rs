@@ -3,12 +3,111 @@
 
 use super::*;
 
+/// Agnosix M6: a rounded rectangle rotated `angle` radians clockwise about
+/// `(cx, cy)`, appended to a GPUI path builder (the fan's cards have no DOM
+/// rotation; their faces and pips are painted in a canvas under the labels).
+#[cfg(all(feature = "component-lab", feature = "r13-production-client"))]
+fn add_rotated_round_rect(
+    builder: &mut gpui::PathBuilder,
+    cx: f32,
+    cy: f32,
+    w: f32,
+    h: f32,
+    radius: f32,
+    angle: f32,
+) {
+    let hw = w / 2.0;
+    let hh = h / 2.0;
+    let r = radius.clamp(0.0, hw.min(hh));
+    let k = 0.552_284_8 * r;
+    let (sin, cos) = angle.sin_cos();
+    let at = |x: f32, y: f32| {
+        gpui::point(
+            gpui::px(cx + x * cos - y * sin),
+            gpui::px(cy + x * sin + y * cos),
+        )
+    };
+    builder.move_to(at(-hw + r, -hh));
+    builder.line_to(at(hw - r, -hh));
+    builder.cubic_bezier_to(at(hw, -hh + r), at(hw - r + k, -hh), at(hw, -hh + r - k));
+    builder.line_to(at(hw, hh - r));
+    builder.cubic_bezier_to(at(hw - r, hh), at(hw, hh - r + k), at(hw - r + k, hh));
+    builder.line_to(at(-hw + r, hh));
+    builder.cubic_bezier_to(at(-hw, hh - r), at(-hw + r - k, hh), at(-hw, hh - r + k));
+    builder.line_to(at(-hw, -hh + r));
+    builder.cubic_bezier_to(at(-hw + r, -hh), at(-hw, -hh + r - k), at(-hw + r - k, -hh));
+    builder.close();
+}
+
+/// One fan card's rotated face and pip, painted behind its upright labels.
+#[cfg(all(feature = "component-lab", feature = "r13-production-client"))]
+#[derive(Clone, Copy)]
+struct FanBackdrop {
+    cx: f32,
+    cy: f32,
+    w: f32,
+    h: f32,
+    radius: f32,
+    angle: f32,
+    fill: gpui::Rgba,
+    border: gpui::Rgba,
+    pip: Option<(f32, f32, f32, f32, f32, gpui::Rgba)>,
+}
+
+#[cfg(all(feature = "component-lab", feature = "r13-production-client"))]
+impl FanBackdrop {
+    fn paint(&self, window: &mut gpui::Window, offset: (f32, f32)) {
+        let cx = self.cx + offset.0;
+        let cy = self.cy + offset.1;
+        // A rounded shadow under the face, then the face and its edge.
+        let mut shadow = gpui::PathBuilder::fill();
+        add_rotated_round_rect(
+            &mut shadow,
+            cx,
+            cy + 3.0,
+            self.w + 3.0,
+            self.h + 3.0,
+            self.radius + 1.5,
+            self.angle,
+        );
+        if let Ok(path) = shadow.build() {
+            window.paint_path(path, gpui::rgba(0x00000026));
+        }
+        let mut fill = gpui::PathBuilder::fill();
+        add_rotated_round_rect(&mut fill, cx, cy, self.w, self.h, self.radius, self.angle);
+        if let Ok(path) = fill.build() {
+            window.paint_path(path, self.fill);
+        }
+        let mut border = gpui::PathBuilder::stroke(gpui::px(1.0));
+        add_rotated_round_rect(&mut border, cx, cy, self.w, self.h, self.radius, self.angle);
+        if let Ok(path) = border.build() {
+            window.paint_path(path, self.border);
+        }
+        if let Some((px_cx, px_cy, pw, ph, pr, color)) = self.pip {
+            let mut pip = gpui::PathBuilder::fill();
+            add_rotated_round_rect(
+                &mut pip,
+                px_cx + offset.0,
+                px_cy + offset.1,
+                pw,
+                ph,
+                pr,
+                self.angle,
+            );
+            if let Ok(path) = pip.build() {
+                window.paint_path(path, color);
+            }
+        }
+    }
+}
+
 /// DECK-01B: the label tab's width: the shaped name plus its padding, never
 /// narrower than a card.
 #[cfg(feature = "component-lab")]
 pub(super) fn deck_label_width(window: &Window, label: &str) -> f32 {
     use crate::deck::wave::{LABEL_PAD, LABEL_PX};
-    (deck_text_width(window, label, LABEL_PX) + 2.0 * LABEL_PAD).max(crate::deck::CARD)
+    (deck_text_width(window, label, LABEL_PX) + 2.0 * LABEL_PAD)
+        .max(crate::deck::current_look().card_w)
 }
 
 /// The shaped width of one line of text at `size`.
@@ -117,98 +216,315 @@ impl SceneHost {
             .filter(|drag| matches!(drag.source, crate::deck::drag::DragSource::Card { .. }))
             .map(|drag| drag.key.clone());
         let mut dock = dock;
-        for (card, (rect, scale)) in cards.iter().zip(shape.cards.iter().zip(&shape.scales)) {
+        let prefs = crate::surface_prefs::current();
+        let deck_prefs = prefs.deck_look.clone();
+        let look = crate::deck::look_for(&prefs);
+        use crate::surface_prefs::{CardFace, CardForm, ModuleForm};
+        let form = deck_prefs.card_form;
+        let tile = form == CardForm::Tile;
+        let dark = tile || deck_prefs.card_face == CardFace::Dark;
+        let radius_base = if tile { 12.0 } else { 5.0 };
+        let face_bg = || {
+            if dark {
+                crate::theme::fixed(0x252b31ff)
+            } else {
+                crate::theme::fixed(0xf7f3edff)
+            }
+        };
+        let face_border = || {
+            if dark {
+                crate::theme::fixed(0x454c54ff)
+            } else {
+                crate::theme::fixed(crate::theme::edge_warm())
+            }
+        };
+        let face_ink = || {
+            if dark {
+                crate::theme::fixed(0xf7f3edff)
+            } else {
+                crate::theme::fixed(0x111418ff)
+            }
+        };
+        let suit_red = |red: bool, dark_face: bool| {
+            if !red {
+                face_ink()
+            } else if dark_face {
+                crate::theme::fixed(0xffb4abff)
+            } else {
+                crate::theme::fixed(0xb3261eff)
+            }
+        };
+        let card_name = |name: &str, unit: f32, card_w: f32, ink: gpui::Rgba| -> gpui::Div {
+            if form == CardForm::Tarot {
+                div()
+                    .absolute()
+                    .left(px(2.0 * unit))
+                    .bottom(px(5.0 * unit))
+                    .w(px((card_w - 4.0 * unit).max(4.0)))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .child(div().w_full().h(px(1.0)).bg(ink))
+                    .child(
+                        div()
+                            .mt(px(2.0 * unit))
+                            .w_full()
+                            .flex()
+                            .justify_center()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .font_family(crate::product_fonts::PRODUCT_FONT_SEMIBOLD)
+                            .text_size(px(8.0 * unit))
+                            .line_height(px(10.0 * unit))
+                            .text_color(ink)
+                            .child(name.to_uppercase()),
+                    )
+            } else {
+                div()
+                    .absolute()
+                    .left(px(1.0))
+                    .bottom(px(4.0 * unit))
+                    .w(px((card_w - 2.0).max(8.0)))
+                    .flex()
+                    .justify_center()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+                    .text_size(px(11.0 * unit))
+                    .line_height(px(12.0 * unit))
+                    .text_color(ink)
+                    .child(name.to_owned())
+            }
+        };
+        // Agnosix M6: a fanned hand's cards are turned about their centres;
+        // GPUI lays out axis-aligned boxes, so the rotated faces, edges and
+        // pip plates are painted in one canvas under the upright labels.
+        let fan_backdrops: Vec<FanBackdrop> = cards
+            .iter()
+            .zip(shape.cards.iter().zip(&shape.scales))
+            .enumerate()
+            .filter_map(|(i, (card, (rect, scale)))| {
+                if carried.as_deref() == Some(card.key.as_str()) {
+                    return None;
+                }
+                let angle = shape.rotations.get(i).copied().unwrap_or(0.0);
+                if angle.abs() <= 0.001 {
+                    return None;
+                }
+                let unit = *scale;
+                let card_w = rect.width;
+                let card_h = rect.height;
+                let pip_base = if tile {
+                    (look.card_w - 2.0) * 0.64
+                } else {
+                    (look.card_w - 2.0) * 0.52
+                };
+                let pip = pip_base * unit;
+                let cx = rect.x - origin.0 + card_w / 2.0;
+                let cy = rect.y - origin.1 + card_h / 2.0;
+                let pip = if tile {
+                    None
+                } else {
+                    let offset = if form == CardForm::Tarot {
+                        -8.0 * unit
+                    } else {
+                        0.0
+                    };
+                    Some((
+                        cx,
+                        cy + offset,
+                        pip,
+                        pip,
+                        pip * 0.30,
+                        crate::theme::fixed(crate::deck::stack_view::pip_colour(&card.key)),
+                    ))
+                };
+                Some(FanBackdrop {
+                    cx,
+                    cy,
+                    w: card_w,
+                    h: card_h,
+                    radius: radius_base * unit,
+                    angle,
+                    fill: face_bg(),
+                    border: face_border(),
+                    pip,
+                })
+            })
+            .collect();
+        if !fan_backdrops.is_empty() {
+            let layer = gpui::canvas(
+                |_, _, _| (),
+                move |bounds, (), window, _| {
+                    let offset = (f32::from(bounds.origin.x), f32::from(bounds.origin.y));
+                    for backdrop in &fan_backdrops {
+                        backdrop.paint(window, offset);
+                    }
+                },
+            )
+            .absolute()
+            .left(px(0.0))
+            .top(px(0.0))
+            .w(px(shape.base.width))
+            .h(px(shape.base.height));
+            dock = dock.child(layer);
+        }
+        for (i, (card, (rect, scale))) in cards
+            .iter()
+            .zip(shape.cards.iter().zip(&shape.scales))
+            .enumerate()
+        {
             if carried.as_deref() == Some(card.key.as_str()) {
                 continue;
             }
-            // Agnosix M6: the appcard face is the mockup's 48 × 67 ivory
-            // playing card: a 24 px pip at 22 px from the top, the name at
-            // 50 px in Space Grotesk 11 px, a 1 px ink-2 edge and a 0 3 10
-            // shadow (design 8v, cardForm playing).
+            let rotated = shape.rotations.get(i).copied().unwrap_or(0.0).abs() > 0.001;
+            let unit = *scale;
             let card_w = rect.width;
             let card_h = rect.height;
-            let icon = 24.0 * scale;
+            let ink = face_ink();
+            let pip_base = if tile {
+                (look.card_w - 2.0) * 0.64
+            } else {
+                (look.card_w - 2.0) * 0.52
+            };
+            let pip = pip_base * unit;
             let glyph = match card.icon.as_deref().and_then(|name| self.app_icon(name)) {
                 Some(path) => gpui::img(path)
-                    .w(px(icon))
-                    .h(px(icon))
-                    .rounded(px(4.0 * scale))
+                    .w(px(pip * 0.70))
+                    .h(px(pip * 0.70))
+                    .rounded(px(4.0 * unit))
                     .into_any_element(),
                 None => div()
-                    .w(px(icon))
-                    .h(px(icon))
-                    .rounded(px(7.0 * scale))
-                    .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
+                    .size(px(pip * 0.70))
+                    .rounded(px(if tile { 6.0 * unit } else { 7.0 * unit }))
+                    .bg(if tile {
+                        crate::theme::fixed(0x252b31ff)
+                    } else {
+                        crate::theme::fixed(0x111418ff)
+                    })
                     .flex()
                     .items_center()
                     .justify_center()
                     .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
-                    .text_size(px(12.0 * scale))
-                    .text_color(rgba(COLOR_CARD_INK))
+                    .text_size(px((if tile { 14.0 } else { 12.0 }) * unit))
+                    .text_color(if tile {
+                        crate::theme::fixed(0xf7f3edff)
+                    } else {
+                        crate::theme::fixed(0x111418ff)
+                    })
                     .child(card.badge())
                     .into_any_element(),
             };
-            let dot = if card.focused {
-                COLOR_PRIMARY
+            let pip_colour = crate::deck::stack_view::pip_colour(&card.key);
+            let pip_el = if tile {
+                div()
+                    .absolute()
+                    .left(px((card_w - pip) / 2.0))
+                    .top(px((card_h - pip) / 2.0))
+                    .w(px(pip))
+                    .h(px(pip))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(glyph)
             } else {
-                COLOR_ON_SURFACE_VARIANT
+                div()
+                    .absolute()
+                    .left(px((card_w - pip) / 2.0))
+                    .top(px(if form == CardForm::Tarot {
+                        (card_h - pip) / 2.0 - 8.0 * unit
+                    } else {
+                        (card_h - pip) / 2.0
+                    }))
+                    .w(px(pip))
+                    .h(px(pip))
+                    .rounded(px(pip * 0.30))
+                    .when(!rotated, |d| d.bg(crate::theme::fixed(pip_colour)))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(glyph)
             };
-            let dots = (0..card.windows.len().min(MAX_DOTS))
-                .map(move |_| div().w(px(4.0)).h(px(4.0)).rounded_full().bg(rgba(dot)));
-            let dots = div()
-                .absolute()
-                .left(px(0.0))
-                .w(px(card_w))
-                .flex()
-                .justify_center()
-                .gap(px(3.0))
-                .children(dots);
-            let dots = if shape.grows_up {
-                dots.bottom(px(2.0 * scale))
-            } else {
-                dots.top(px(2.0 * scale))
-            };
-            let face = div()
+            let mut face = div()
                 .absolute()
                 .left(px(rect.x - origin.0))
                 .top(px(rect.y - origin.1))
                 .w(px(card_w))
                 .h(px(card_h))
-                .rounded(px(5.0 * scale))
-                .bg(rgba(crate::reference_bar::COLOR_IVORY))
-                .border_1()
-                .border_color(rgba(crate::reference_bar::COLOR_SECONDARY))
-                .shadow(vec![
-                    gpui::BoxShadow::new(px(0.0), px(3.0 * scale), rgba(0x00000059).into())
-                        .blur_radius(px(10.0 * scale)),
-                ])
-                .child(
-                    div()
-                        .absolute()
-                        .left(px((card_w - icon) / 2.0))
-                        .top(px(22.0 * scale))
-                        .w(px(icon))
-                        .h(px(icon))
-                        .child(glyph),
-                )
-                .child(
-                    div()
-                        .absolute()
-                        .left(px(1.0))
-                        .top(px(50.0 * scale))
-                        .w(px((card_w - 2.0).max(8.0)))
-                        .flex()
-                        .justify_center()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
-                        .text_size(px(11.0 * scale))
-                        .line_height(px(12.0 * scale))
-                        .text_color(rgba(crate::reference_bar::COLOR_CARD_INK))
-                        .child(card.name.clone()),
-                )
-                .child(dots);
+                .rounded(px(radius_base * unit))
+                .when(!rotated, |d| {
+                    d.bg(face_bg())
+                        .border_1()
+                        .border_color(face_border())
+                        .shadow(vec![
+                            gpui::BoxShadow::new(px(0.0), px(3.0 * unit), rgba(0x00000059).into())
+                                .blur_radius(px(10.0 * unit)),
+                        ])
+                })
+                .child(pip_el);
+            if !tile {
+                let red = card.suit == "♦" || card.suit == "♥";
+                let idx_ink = suit_red(red, dark);
+                let initial = card
+                    .name
+                    .chars()
+                    .find(|c| c.is_alphanumeric())
+                    .map(|c| c.to_uppercase().to_string())
+                    .unwrap_or_default();
+                face = face
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(3.0 * unit))
+                            .top(px(3.0 * unit))
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .child(
+                                div()
+                                    .font_family(crate::product_fonts::PRODUCT_FONT_BOLD)
+                                    .text_size(px(10.0 * unit))
+                                    .line_height(px(10.0 * unit))
+                                    .text_color(idx_ink)
+                                    .child(initial),
+                            )
+                            .child(
+                                div()
+                                    .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+                                    .text_size(px(9.0 * unit))
+                                    .line_height(px(9.0 * unit))
+                                    .text_color(idx_ink)
+                                    .child(card.suit),
+                            ),
+                    )
+                    .child(card_name(&card.name, unit, card_w, ink));
+            }
+            // Running indicator: at most three dots under the face.
+            if !card.windows.is_empty() {
+                let dot = if card.focused {
+                    crate::theme::rgba(COLOR_PRIMARY)
+                } else {
+                    crate::theme::rgba(COLOR_ON_SURFACE_VARIANT)
+                };
+                let dots = (0..card.windows.len().min(MAX_DOTS))
+                    .map(move |_| div().w(px(4.0)).h(px(4.0)).rounded_full().bg(dot));
+                let mut dots = div()
+                    .absolute()
+                    .left(px(0.0))
+                    .w(px(card_w))
+                    .flex()
+                    .justify_center()
+                    .gap(px(3.0))
+                    .children(dots);
+                dots = if shape.grows_up && form != CardForm::Tarot {
+                    dots.bottom(px(2.0 * unit))
+                } else {
+                    dots.top(px(2.0 * unit))
+                };
+                face = face.child(dots);
+            }
             dock = dock.child(face);
         }
         for rect in &shape.separators {
@@ -267,9 +583,15 @@ impl SceneHost {
             && self.stack.content() == crate::deck::stack::PanelContent::AppStack;
         let settings_open = self.settings.is_open();
         let dictation = self.dictation_face();
+        let module_cards = deck_prefs.module_form == ModuleForm::Cards;
+        let module_base = if module_cards {
+            look.card_w
+        } else {
+            look.module_w
+        };
         for (module, rect) in &shape.modules {
             use crate::deck::modules::{DeckModuleId, DictationFace};
-            let scale = rect.width / crate::deck::TOKEN;
+            let scale = rect.width / module_base;
             let (glyph_color, opacity) = match module {
                 DeckModuleId::Settings if settings_open => (COLOR_PRIMARY, 1.0),
                 DeckModuleId::Dictation => match dictation {
@@ -280,28 +602,101 @@ impl SceneHost {
                 },
                 _ => (COLOR_CARD_INK, 1.0),
             };
-            let glyph = crate::icons::icon(module.icon(), 13.0 * scale, glyph_color);
-            dock = dock.child(
-                div()
+            if module_cards {
+                let pip_base = if tile {
+                    (look.card_w - 2.0) * 0.64
+                } else {
+                    (look.card_w - 2.0) * 0.52
+                };
+                let pip = pip_base * scale;
+                let module_colour = match module {
+                    DeckModuleId::Dictation => 0xa1a6adff,
+                    DeckModuleId::Settings => 0xe0af68ff,
+                    DeckModuleId::AppStack => 0xff8e40ff,
+                };
+                let glyph_tint = if tile { module_colour } else { 0x111418ff };
+                let glyph = crate::icons::icon(module.icon(), pip * 0.70, glyph_tint);
+                let pip_el = if tile {
+                    div()
+                        .absolute()
+                        .left(px((rect.width - pip) / 2.0))
+                        .top(px((rect.height - pip) / 2.0))
+                        .w(px(pip))
+                        .h(px(pip))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(glyph)
+                } else {
+                    div()
+                        .absolute()
+                        .left(px((rect.width - pip) / 2.0))
+                        .top(px(if form == CardForm::Tarot {
+                            (rect.height - pip) / 2.0 - 8.0 * scale
+                        } else {
+                            (rect.height - pip) / 2.0
+                        }))
+                        .w(px(pip))
+                        .h(px(pip))
+                        .rounded(px(pip * 0.30))
+                        .bg(crate::theme::fixed(module_colour))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(glyph)
+                };
+                let label = match module {
+                    DeckModuleId::Dictation => Some(gnos_i18n::t("Dictation").to_owned()),
+                    DeckModuleId::Settings => Some(gnos_i18n::t("Settings").to_owned()),
+                    DeckModuleId::AppStack => Some(gnos_i18n::t("Applications").to_owned()),
+                };
+                let mut card = div()
                     .absolute()
                     .left(px(rect.x - origin.0))
                     .top(px(rect.y - origin.1))
                     .w(px(rect.width))
                     .h(px(rect.height))
-                    .rounded(px(16.0 * scale))
-                    .bg(rgba(crate::reference_bar::COLOR_IVORY))
+                    .rounded(px(radius_base * scale))
+                    .bg(face_bg())
                     .border_1()
-                    .border_color(rgba(crate::reference_bar::COLOR_SECONDARY))
+                    .border_color(face_border())
                     .shadow(vec![
                         gpui::BoxShadow::new(px(0.0), px(3.0 * scale), rgba(0x00000059).into())
                             .blur_radius(px(10.0 * scale)),
                     ])
                     .opacity(opacity)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(glyph),
-            );
+                    .child(pip_el);
+                if !tile && let Some(label) = label {
+                    card = card.child(card_name(&label, scale, rect.width, face_ink()));
+                }
+                if settings_open && *module == DeckModuleId::Settings {
+                    card = card.border_color(crate::theme::rgba(COLOR_PRIMARY));
+                }
+                dock = dock.child(card);
+            } else {
+                let glyph = crate::icons::icon(module.icon(), 13.0 * scale, glyph_color);
+                dock = dock.child(
+                    div()
+                        .absolute()
+                        .left(px(rect.x - origin.0))
+                        .top(px(rect.y - origin.1))
+                        .w(px(rect.width))
+                        .h(px(rect.height))
+                        .rounded(px(rect.width / 2.0))
+                        .bg(rgba(crate::reference_bar::COLOR_IVORY))
+                        .border_1()
+                        .border_color(crate::theme::fixed(crate::theme::edge_warm()))
+                        .shadow(vec![
+                            gpui::BoxShadow::new(px(0.0), px(3.0 * scale), rgba(0x00000059).into())
+                                .blur_radius(px(10.0 * scale)),
+                        ])
+                        .opacity(opacity)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(glyph),
+                );
+            }
         }
         // ADR-011/V-006: the stash handle just right of the Deck row: a
         // faint grip when empty, up to five coloured slices for the windows
@@ -319,17 +714,20 @@ impl SceneHost {
             .top(px(handle_rect.y - origin.1))
             .w(px(handle_rect.width))
             .h(px(handle_rect.height))
-            .rounded(px(5.0))
+            .rounded(px(radius_base))
             .border_1()
             .border_color(if stash_hot {
                 rgba(COLOR_PRIMARY)
+            } else if dark {
+                crate::theme::fixed(0x454c54ff)
             } else {
-                crate::notification_view::with_alpha(COLOR_ON_SURFACE, 0x14)
+                crate::theme::fixed(crate::theme::edge_warm())
             })
-            .bg(crate::notification_view::with_alpha(
-                crate::reference_bar::COLOR_IVORY,
-                0x4d,
-            ))
+            .bg(if dark {
+                crate::theme::fixed(0x252b31ff)
+            } else {
+                crate::theme::fixed(0xf7f3edff)
+            })
             .flex()
             .flex_col()
             .items_center()
@@ -565,7 +963,13 @@ impl SceneHost {
             .as_ref()
             .and_then(|(i, _)| self.deck_cards.get(*i).map(|c| c.key.clone()));
         let moved = self.deck_wave.pointer(rest_x);
-        let hovered = self.deck_wave.hover(card);
+        // « Nom au survol » off: the wave still follows the pointer, no tab.
+        let wave_card = if crate::deck::current_look().card_tab {
+            card
+        } else {
+            None
+        };
+        let hovered = self.deck_wave.hover(wave_card);
         if hovered {
             println!(
                 "GNOS_UX_DECK_HOVER card={} pointer={}",

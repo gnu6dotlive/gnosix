@@ -45,7 +45,7 @@ impl DeckModuleId {
         match self {
             Self::Dictation => "microphone",
             Self::Settings => "settings",
-            Self::AppStack => "search",
+            Self::AppStack => "apps",
         }
     }
 

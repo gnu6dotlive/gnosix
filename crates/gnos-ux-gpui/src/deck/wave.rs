@@ -17,7 +17,7 @@
 //! Everything here is pure geometry over rest coordinates; `DeckWave` holds
 //! the animated amounts and the scene feeds it pointer positions.
 
-use super::{CARD, DeckCard, DeckSpacing, Slot, slot_width, slots};
+use super::{CARD, DeckCard, DeckLook, DeckSpacing, Slot, current_look, slot_width_for, slots};
 #[cfg(test)]
 use super::{GAP, HEIGHT, PAD};
 use blobin_ui_core::layout::Rect;
@@ -92,17 +92,32 @@ impl WaveTuning {
         self.reach_slots * (CARD + super::gap())
     }
 
+    /// The reach for a look's card width (Agnosix M6: the wave follows the
+    /// card size).
+    pub fn reach_for(&self, look: &DeckLook) -> f32 {
+        self.reach_slots * (look.card_w + super::gap())
+    }
+
     /// How far the hump rises at full magnification.
     pub fn lift(&self) -> f32 {
         CARD * (self.magnify - 1.0)
     }
 
+    /// The lift for a look's card width.
+    pub fn lift_for(&self, look: &DeckLook) -> f32 {
+        look.card_w * (self.magnify - 1.0)
+    }
+
     /// Cosine falloff: 1 at the pointer, 0 from the reach on, flat at both
     /// ends.
     pub fn bell(&self, distance: f32) -> f32 {
+        self.bell_at(distance, self.reach())
+    }
+
+    /// The bell over an explicit reach.
+    pub fn bell_at(&self, distance: f32, reach: f32) -> f32 {
         let d = distance.abs();
-        let reach = self.reach();
-        if d >= reach {
+        if reach <= 0.0 || d >= reach {
             0.0
         } else {
             0.5 * (1.0 + (std::f32::consts::PI * d / reach).cos())
@@ -186,6 +201,9 @@ pub struct DeckShape {
     pub base: Rect,
     pub cards: Vec<Rect>,
     pub scales: Vec<f32>,
+    /// Agnosix M6: each appcard's clockwise rotation in radians (the fan's
+    /// arc; zero in a row).
+    pub rotations: Vec<f32>,
     pub separators: Vec<Rect>,
     /// DECK-MOD-01: the modules' cards as the wave sizes them, in row order.
     pub modules: Vec<(super::modules::DeckModuleId, Rect)>,
@@ -431,6 +449,28 @@ pub fn deck_shape_spaced(
     span: (f32, f32),
     wave: &WaveInput,
 ) -> DeckShape {
+    let look = current_look();
+    deck_shape_spaced_with_look(
+        cards, spacing, rest_left, base_top, grows_up, span, wave, &look,
+    )
+}
+
+/// `deck_shape_spaced` for an explicit look (pure, for tests and Q9).
+#[allow(clippy::too_many_arguments)]
+pub fn deck_shape_spaced_with_look(
+    cards: &[DeckCard],
+    spacing: &DeckSpacing,
+    rest_left: f32,
+    base_top: f32,
+    grows_up: bool,
+    span: (f32, f32),
+    wave: &WaveInput,
+    look: &DeckLook,
+) -> DeckShape {
+    let pad = super::pad();
+    let gap = super::gap();
+    let height = look.card_h + 2.0 * pad;
+    let tab_h = look.tab_h;
     let amount = wave.amount.clamp(0.0, 1.0);
     let tuning = wave.tuning;
     let slots = slots(cards, spacing);
@@ -441,11 +481,11 @@ pub fn deck_shape_spaced(
     let mut rest = Vec::with_capacity(slots.len());
     let mut at = super::pad();
     for (slot, p) in slots.iter().zip(&presence) {
-        let w = slot_width(*slot) * p;
+        let w = slot_width_for(*slot, look) * p;
         rest.push((at, w));
-        at += w + super::gap() * p;
+        at += w + gap * p;
     }
-    let rest_width = at - super::gap() + super::pad();
+    let rest_width = at - gap + pad;
     let scales_at = |amount: f32| -> Vec<f32> {
         slots
             .iter()
@@ -453,7 +493,10 @@ pub fn deck_shape_spaced(
             .map(|(slot, (x, w))| match slot {
                 // DECK-MOD-01: a module's card rides the wave like an appcard.
                 Slot::Card(_) | Slot::Gap | Slot::Module(_) => {
-                    1.0 + (tuning.magnify - 1.0) * amount * tuning.bell(x + w / 2.0 - wave.pointer)
+                    let reach = tuning.reach_for(look);
+                    1.0 + (tuning.magnify - 1.0)
+                        * amount
+                        * tuning.bell_at(x + w / 2.0 - wave.pointer, reach)
                 }
                 _ => 1.0,
             })
@@ -481,12 +524,12 @@ pub fn deck_shape_spaced(
     let mut at = super::pad();
     for (((_, w), s), p) in rest.iter().zip(&scales).zip(&presence) {
         grown.push(at);
-        at += w * s + super::gap() * p;
+        at += w * s + gap * p;
     }
-    let width = at - super::gap() + super::pad();
+    let width = at - gap + pad;
     // Rest x to unshifted grown x, piecewise linear.
     let forward = |x: f32| -> f32 {
-        let mut previous_end = (super::pad(), super::pad());
+        let mut previous_end = (pad, pad);
         for (i, (r0, w)) in rest.iter().enumerate() {
             if x < *r0 {
                 return previous_end.1 + (x - previous_end.0);
@@ -511,8 +554,8 @@ pub fn deck_shape_spaced(
     if left < span.0 {
         left = span.0;
     }
-    let base = Rect::new(left, base_top, width, super::height());
-    let (top, bottom) = (base_top, base_top + super::height());
+    let base = Rect::new(left, base_top, width, height);
+    let (top, bottom) = (base_top, base_top + height);
     // Mirror for a Deck hanging from the top border.
     let flip = |y: f32| if grows_up { y } else { top + bottom - y };
     let flip_rect = |r: Rect| {
@@ -525,43 +568,73 @@ pub fn deck_shape_spaced(
 
     let mut shape_cards = Vec::new();
     let mut card_scales = Vec::new();
+    let mut rotations = Vec::new();
     let mut gaps = Vec::new();
     let mut separators = Vec::new();
     let mut control = Rect::new(0.0, 0.0, 0.0, 0.0);
     let mut modules = Vec::new();
+    let hand_total = slots
+        .iter()
+        .filter(|slot| matches!(slot, Slot::Card(_)))
+        .count();
+    let hand_mid = hand_total.saturating_sub(1) as f32 / 2.0;
+    let mut hand_seen = 0usize;
     for (i, slot) in slots.iter().enumerate() {
         let x = left + grown[i];
         match slot {
             Slot::Card(_) => {
-                let width = CARD * scales[i] * presence[i];
-                let height = super::CARD_HEIGHT * scales[i] * presence[i];
-                shape_cards.push(flip_rect(Rect::new(
-                    x,
-                    bottom - super::pad() - height,
-                    width,
-                    height,
-                )));
+                let width = look.card_w * scales[i] * presence[i];
+                let card_height = look.card_h * scales[i] * presence[i];
+                let (angle, lift) = if look.fan {
+                    let t = if hand_mid > 0.0 {
+                        (hand_seen as f32 - hand_mid) / hand_mid
+                    } else {
+                        0.0
+                    };
+                    (
+                        (look.fan_rot * look.fan_arc * t).to_radians(),
+                        look.fan_lift * look.fan_arc * (1.0 - t * t),
+                    )
+                } else {
+                    (0.0, 0.0)
+                };
+                hand_seen += 1;
+                let mut rect =
+                    flip_rect(Rect::new(x, bottom - pad - card_height, width, card_height));
+                if grows_up {
+                    rect.y -= lift;
+                } else {
+                    rect.y += lift;
+                }
+                shape_cards.push(rect);
                 card_scales.push(scales[i]);
+                rotations.push(angle);
             }
             Slot::Gap => {
-                let width = CARD * scales[i] * presence[i];
-                let height = super::CARD_HEIGHT * scales[i] * presence[i];
+                let width = look.card_w * scales[i] * presence[i];
+                let card_height = look.card_h * scales[i] * presence[i];
                 gaps.push(flip_rect(Rect::new(
                     x,
-                    bottom - super::pad() - height,
+                    bottom - pad - card_height,
                     width,
-                    height,
+                    card_height,
                 )));
             }
             Slot::Separator => separators.push(Rect::new(
                 x,
-                top + super::pad() + super::CARD_HEIGHT * 0.2,
+                top + pad + look.card_h * 0.2,
                 super::SEPARATOR,
-                super::CARD_HEIGHT * 0.6,
+                look.card_h * 0.6,
             )),
             Slot::Module(module) => {
-                let size = super::TOKEN * scales[i] * presence[i];
-                let card = flip_rect(Rect::new(x, bottom - super::pad() - size, size, size));
+                let width = look.module_w * scales[i] * presence[i];
+                let module_height = look.module_h * scales[i] * presence[i];
+                let card = flip_rect(Rect::new(
+                    x,
+                    bottom - pad - module_height,
+                    width,
+                    module_height,
+                ));
                 if *module == super::modules::DeckModuleId::AppStack {
                     control = card;
                 }
@@ -576,13 +649,17 @@ pub fn deck_shape_spaced(
     while x < rest_width {
         bell_profile.push((
             left + forward(x),
-            tuning.lift() * amount * tuning.bell(x - wave.pointer),
+            tuning.lift_for(look)
+                * amount
+                * tuning.bell_at(x - wave.pointer, tuning.reach_for(look)),
         ));
         x += STEP;
     }
     bell_profile.push((
         left + width,
-        tuning.lift() * amount * tuning.bell(rest_width - wave.pointer),
+        tuning.lift_for(look)
+            * amount
+            * tuning.bell_at(rest_width - wave.pointer, tuning.reach_for(look)),
     ));
     let rise_at = |profile: &[(f32, f32)], at: f32| -> f32 {
         match profile.iter().position(|(px, _)| *px >= at) {
@@ -603,25 +680,19 @@ pub fn deck_shape_spaced(
     let tab = wave.tab.filter(|t| t.extrusion > 0.0 && t.width > 0.0);
     let peak = tab.map_or(0.0, |t| rise_at(&bell_profile, t.center));
     let profile = match tab {
-        Some(t) => tab_profile(
-            &bell_profile,
-            t,
-            peak + t.extrusion,
-            super::height() / 2.0,
-            &tuning,
-        ),
+        Some(t) => tab_profile(&bell_profile, t, peak + t.extrusion, height / 2.0, &tuning),
         None => bell_profile.clone(),
     };
     let tab_shape = tab.map(|t| {
         let crest = rise_at(&profile, t.center);
-        let body_height = (t.height - TAB).max(0.0);
+        let body_height = (t.height - tab_h).max(0.0);
         // A sheet hanging from the top carries its name on the Deck's side,
         // its rows beyond it; both still ride the crest.
         let near = !grows_up;
         let (name_y, body_y) = if near {
             (top - crest + body_height, top - crest)
         } else {
-            (top - crest, top - crest + TAB)
+            (top - crest, top - crest + tab_h)
         };
         let (text_box, body) = if t.across {
             let text = Rect::new(t.center - t.width / 2.0, top - crest, t.width, t.height);
@@ -630,7 +701,7 @@ pub fn deck_shape_spaced(
                 Rect::new(text.x, top - crest + t.height, t.width, 0.0),
             )
         } else {
-            let text = Rect::new(t.center - t.width / 2.0, name_y, t.width, TAB);
+            let text = Rect::new(t.center - t.width / 2.0, name_y, t.width, tab_h);
             (text, Rect::new(text.x, body_y, t.width, body_height))
         };
         let clip = Rect::new(text_box.x, top - crest, t.width, (crest - peak).max(0.0));
@@ -642,7 +713,7 @@ pub fn deck_shape_spaced(
     });
 
     // Outline, clockwise, built for a rising Deck and mirrored.
-    let r = super::height() / 2.0;
+    let r = height / 2.0;
     let (l, rt) = (left, left + width);
     let hl = rise_at(&profile, l + r);
     let hr = rise_at(&profile, rt - r);
@@ -682,11 +753,33 @@ pub fn deck_shape_spaced(
     // differ, the arcs alone still bound it; the profile's highest point
     // bounds the shape.
     let crest = profile.iter().map(|(_, h)| *h).fold(hl.max(hr), f32::max);
-    let bounds = flip_rect(Rect::new(l, top - crest, width, super::height() + crest));
+    let mut bounds = flip_rect(Rect::new(l, top - crest, width, height + crest));
+    // Agnosix M6: a fanned card protrudes past its upright box by its
+    // rotation; the shape's bounds take the turned corners.
+    for (card, angle) in shape_cards.iter().zip(&rotations) {
+        if angle.abs() <= f32::EPSILON {
+            continue;
+        }
+        let (sin, cos) = angle.sin_cos();
+        let (sin, cos) = (sin.abs(), cos.abs());
+        let rx = card.width / 2.0 * cos + card.height / 2.0 * sin;
+        let ry = card.width / 2.0 * sin + card.height / 2.0 * cos;
+        let cx = card.x + card.width / 2.0;
+        let cy = card.y + card.height / 2.0;
+        let (x0, y0, x1, y1) = (cx - rx, cy - ry, cx + rx, cy + ry);
+        let right = bounds.x + bounds.width;
+        let bottom = bounds.y + bounds.height;
+        let nx0 = bounds.x.min(x0);
+        let ny0 = bounds.y.min(y0);
+        let nx1 = right.max(x1);
+        let ny1 = bottom.max(y1);
+        bounds = Rect::new(nx0, ny0, nx1 - nx0, ny1 - ny0);
+    }
     DeckShape {
         base,
         cards: shape_cards,
         scales: card_scales,
+        rotations,
         separators,
         modules,
         control,
@@ -727,6 +820,11 @@ pub struct DeckWave {
 }
 
 impl DeckWave {
+    /// The label tab's height in force (`deck_look.tab_height_px`).
+    fn tab_h() -> f32 {
+        super::current_look().tab_h
+    }
+
     /// The pointer moved over the Deck (`Some` rest x) or off it. Returns
     /// whether anything the shape depends on changed.
     pub fn pointer(&mut self, rest_x: Option<f32>) -> bool {
@@ -773,7 +871,9 @@ impl DeckWave {
     /// Grow the hovered card's tab into an action sheet of this height
     /// (`Some`), or retract it to the label. Returns whether it changed.
     pub fn set_sheet(&mut self, height: Option<f32>) -> bool {
-        let height = height.filter(|h| h.is_finite()).map(|h| h.max(TAB));
+        let height = height
+            .filter(|h| h.is_finite())
+            .map(|h| h.max(Self::tab_h()));
         if height == self.sheet {
             return false;
         }
@@ -816,7 +916,7 @@ impl DeckWave {
 
     pub fn input(&self) -> WaveInput {
         let extrusion = self.tab_extrusion.value.max(0.0);
-        let height = self.sheet_shown.or(self.across).unwrap_or(TAB);
+        let height = self.sheet_shown.or(self.across).unwrap_or(Self::tab_h());
         WaveInput {
             pointer: self.anchor,
             amount: (self.lift.value / AMOUNT_PX).clamp(0.0, 1.0),
@@ -846,7 +946,7 @@ impl DeckWave {
 
     fn tab_extrusion_target(&self) -> f32 {
         if self.pointer.is_some() && self.hovered.is_some() {
-            self.sheet.or(self.across).unwrap_or(TAB)
+            self.sheet.or(self.across).unwrap_or(Self::tab_h())
         } else {
             0.0
         }
@@ -888,7 +988,7 @@ impl DeckWave {
             self.tab_width
                 .step_at_tempo(width, tempo, dt, mode, SETTLE_PX);
         }
-        if self.sheet.is_none() && self.tab_extrusion.value <= TAB + SETTLE_PX {
+        if self.sheet.is_none() && self.tab_extrusion.value <= Self::tab_h() + SETTLE_PX {
             self.sheet_shown = None;
         }
         if self.tab_extrusion.value <= 0.0 && self.hovered.is_none() {

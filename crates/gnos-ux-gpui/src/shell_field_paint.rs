@@ -218,7 +218,7 @@ pub fn deck_members(
             .modules
             .iter()
             .map(|(_, c)| c)
-            .filter(|c| c.width > crate::deck::CARD * 1.01);
+            .filter(|c| c.width > crate::deck::current_look().card_w * 1.01);
         let (lo, hi) = shape
             .cards
             .iter()

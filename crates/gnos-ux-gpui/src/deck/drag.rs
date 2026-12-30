@@ -25,7 +25,7 @@
 //! that are not installed now (they keep their place).
 
 use super::wave::DeckShape;
-use super::{CARD, DeckCard, DeckSpacing};
+use super::{DeckCard, DeckSpacing, current_look};
 use blobin_ui_core::layout::Rect;
 use gnos_ux_surface::grammar::{Follow, TemporalResponseMode};
 use std::path::PathBuf;
@@ -124,7 +124,7 @@ impl DeckDrag {
             size,
             target: DropTarget::Cancel,
             gaps: Vec::new(),
-            source_width: Follow::at(CARD),
+            source_width: Follow::at(current_look().card_w),
             last_tick: None,
         }
     }
@@ -178,7 +178,7 @@ impl DeckDrag {
         let source = self.source_index(cards);
         let mut presence = vec![1.0; cards.len()];
         if let Some(i) = source {
-            presence[i] = (self.source_width.value / CARD).clamp(0.0, 1.0);
+            presence[i] = (self.source_width.value / current_look().card_w).clamp(0.0, 1.0);
         }
         let pinned = cards.iter().filter(|c| c.pinned).count();
         let others: Vec<usize> = (0..pinned).filter(|i| Some(*i) != source).collect();
@@ -188,7 +188,10 @@ impl DeckDrag {
             .filter(|g| g.width.value > 0.0)
             .map(|g| {
                 let before = others.get(g.at).copied().unwrap_or(pinned);
-                (before, (g.width.value / CARD).clamp(0.0, 1.0))
+                (
+                    before,
+                    (g.width.value / current_look().card_w).clamp(0.0, 1.0),
+                )
             })
             .collect();
         DeckSpacing {
@@ -212,7 +215,7 @@ impl DeckDrag {
         source_moving
             || self.gaps.iter().any(|g| {
                 !g.width
-                    .is_settled(if g.open { CARD } else { 0.0 }, SETTLE_PX)
+                    .is_settled(if g.open { current_look().card_w } else { 0.0 }, SETTLE_PX)
             })
     }
 
@@ -233,7 +236,7 @@ impl DeckDrag {
         let target = self.source_target();
         self.source_width.step(target, dt, mode, SETTLE_PX);
         for gap in &mut self.gaps {
-            let target = if gap.open { CARD } else { 0.0 };
+            let target = if gap.open { current_look().card_w } else { 0.0 };
             gap.width.step(target, dt, mode, SETTLE_PX);
         }
         self.gaps
@@ -327,7 +330,10 @@ pub fn drop_target(
             .iter()
             .chain(&shape.gaps)
             .map(|r| r.x + r.width + super::gap() / 2.0)
-            .fold(shape.base.x + super::pad() + CARD / 2.0, f32::max);
+            .fold(
+                shape.base.x + super::pad() + current_look().card_w / 2.0,
+                f32::max,
+            );
         if pointer.0 > end {
             return DropTarget::Cancel;
         }

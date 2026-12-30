@@ -982,6 +982,173 @@ impl MaterialSpringPrefs {
     }
 }
 
+/// Agnosix M6 (Deck › Cartes and Composition): the card's form.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CardForm {
+    Tile,
+    #[default]
+    Playing,
+    Tarot,
+}
+
+impl CardForm {
+    pub const ALL: [Self; 3] = [Self::Tile, Self::Playing, Self::Tarot];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Tile => "tile",
+            Self::Playing => "playing",
+            Self::Tarot => "tarot",
+        }
+    }
+
+    pub fn step(self, dir: i8) -> Self {
+        let at = Self::ALL.iter().position(|f| *f == self).unwrap_or(0) as isize;
+        let n = Self::ALL.len() as isize;
+        Self::ALL[(at + isize::from(dir.signum())).rem_euclid(n) as usize]
+    }
+}
+
+/// Agnosix M6: the card's face (the tile form has no face).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CardFace {
+    #[default]
+    Ivory,
+    Dark,
+}
+
+impl CardFace {
+    pub const ALL: [Self; 2] = [Self::Ivory, Self::Dark];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Ivory => "ivory",
+            Self::Dark => "dark",
+        }
+    }
+
+    pub fn step(self, dir: i8) -> Self {
+        let at = Self::ALL.iter().position(|f| *f == self).unwrap_or(0) as isize;
+        let n = Self::ALL.len() as isize;
+        Self::ALL[(at + isize::from(dir.signum())).rem_euclid(n) as usize]
+    }
+}
+
+/// Agnosix M6: the hand's composition (a row, or the fan).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeckComposition {
+    #[default]
+    Row,
+    Fan,
+}
+
+impl DeckComposition {
+    pub const ALL: [Self; 2] = [Self::Row, Self::Fan];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Row => "row",
+            Self::Fan => "fan",
+        }
+    }
+
+    pub fn step(self, dir: i8) -> Self {
+        let at = Self::ALL.iter().position(|f| *f == self).unwrap_or(0) as isize;
+        let n = Self::ALL.len() as isize;
+        Self::ALL[(at + isize::from(dir.signum())).rem_euclid(n) as usize]
+    }
+}
+
+/// Agnosix M6: the modules' form in the Deck row.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModuleForm {
+    #[default]
+    Tokens,
+    Cards,
+}
+
+impl ModuleForm {
+    pub const ALL: [Self; 2] = [Self::Tokens, Self::Cards];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Tokens => "tokens",
+            Self::Cards => "cards",
+        }
+    }
+
+    pub fn step(self, dir: i8) -> Self {
+        let at = Self::ALL.iter().position(|f| *f == self).unwrap_or(0) as isize;
+        let n = Self::ALL.len() as isize;
+        Self::ALL[(at + isize::from(dir.signum())).rem_euclid(n) as usize]
+    }
+}
+
+/// Agnosix M6 (Deck › Cartes, Composition, Modules): the stored Deck look
+/// beyond the wave's profile controls: card form/face/size, fan parameters,
+/// the modules' form and the hover name tab.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct DeckLookPrefs {
+    pub card_form: CardForm,
+    pub card_face: CardFace,
+    pub card_size_px: u32,
+    pub composition: DeckComposition,
+    /// The fan's arc, in hundredths (0–100, shown 0.00–1.00).
+    pub fan_arc_bp: u32,
+    /// The fan's maximum rotation at the ends, in degrees (0–20).
+    pub fan_rotation_deg: u32,
+    /// The fan's centre lift, in pixels (0–30).
+    pub fan_lift_px: u32,
+    pub module_form: ModuleForm,
+    /// A module token's side as a share of the card's smaller side, in
+    /// hundredths (40–100; the 32 px minimum target still applies).
+    pub module_scale_bp: u32,
+    /// The hover name tab over a card.
+    pub card_tab: bool,
+    /// Its height, in pixels (18–40).
+    pub tab_height_px: u32,
+}
+
+impl Default for DeckLookPrefs {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+impl DeckLookPrefs {
+    pub const DEFAULT: Self = Self {
+        card_form: CardForm::Playing,
+        card_face: CardFace::Ivory,
+        card_size_px: 48,
+        composition: DeckComposition::Row,
+        fan_arc_bp: 60,
+        fan_rotation_deg: 9,
+        fan_lift_px: 12,
+        module_form: ModuleForm::Tokens,
+        module_scale_bp: 66,
+        card_tab: true,
+        tab_height_px: 26,
+    };
+
+    pub fn is_valid(&self) -> bool {
+        (36..=72).contains(&self.card_size_px)
+            && self.fan_arc_bp <= 100
+            && self.fan_rotation_deg <= 20
+            && self.fan_lift_px <= 30
+            && (40..=100).contains(&self.module_scale_bp)
+            && (18..=40).contains(&self.tab_height_px)
+    }
+
+    pub fn is_default(&self) -> bool {
+        self == &Self::DEFAULT
+    }
+}
+
 /// Q4 (M6): the AppStack's behaviour, set from the Deck page. The defaults
 /// are what the mockup and the native shell did before they were choices.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1078,6 +1245,8 @@ pub struct SurfacePrefs {
     pub material_spring: MaterialSpringPrefs,
     /// Q4 (M6): the AppStack's behaviour, set from the Deck page.
     pub appstack: AppStackPrefs,
+    /// Agnosix M6: the Deck's card forms, composition and modules.
+    pub deck_look: DeckLookPrefs,
     /// Wave 3: the Bar's layout is locked (no drag, no Shift+arrows move).
     pub bar_layout_locked: bool,
     /// SET-03's former `advanced` map: accepted on read so an older
@@ -1124,6 +1293,7 @@ impl SurfacePrefs {
         shape: ShapePrefs::DEFAULT,
         material_spring: MaterialSpringPrefs::DEFAULT,
         appstack: AppStackPrefs::DEFAULT,
+        deck_look: DeckLookPrefs::DEFAULT,
         bar_layout_locked: false,
         former_advanced: BTreeMap::new(),
     };
@@ -1150,6 +1320,7 @@ impl SurfacePrefs {
             && self.shape.is_valid()
             && self.material_spring.is_valid()
             && self.appstack.is_valid()
+            && self.deck_look.is_valid()
             && self.dictation_bubble <= 2
             && (8..=48).contains(&self.dictation_companion_gap_px)
     }
@@ -1366,6 +1537,52 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn the_deck_look_defaults_match_the_mockup_and_rejects_out_of_range_values() {
+        let d = DeckLookPrefs::DEFAULT;
+        assert_eq!(d.card_form, CardForm::Playing);
+        assert_eq!(d.card_face, CardFace::Ivory);
+        assert_eq!(d.card_size_px, 48);
+        assert_eq!(d.composition, DeckComposition::Row);
+        assert_eq!(
+            (d.fan_arc_bp, d.fan_rotation_deg, d.fan_lift_px),
+            (60, 9, 12)
+        );
+        assert_eq!(d.module_form, ModuleForm::Tokens);
+        assert_eq!(d.module_scale_bp, 66);
+        assert!(d.card_tab && d.tab_height_px == 26);
+        assert!(d.is_valid() && d.is_default());
+        let mut bad = d.clone();
+        bad.card_size_px = 35;
+        assert!(!bad.is_valid());
+        let mut bad = d.clone();
+        bad.tab_height_px = 41;
+        assert!(!bad.is_valid());
+        let good = DeckLookPrefs {
+            card_form: CardForm::Tarot,
+            card_face: CardFace::Dark,
+            card_size_px: 60,
+            composition: DeckComposition::Fan,
+            fan_arc_bp: 80,
+            fan_rotation_deg: 14,
+            fan_lift_px: 20,
+            module_form: ModuleForm::Cards,
+            module_scale_bp: 80,
+            card_tab: false,
+            tab_height_px: 32,
+        };
+        assert!(good.is_valid());
+        let parsed: SurfacePrefs = serde_json::from_str(
+            r#"{"deck_look":{"card_form":"tarot","card_face":"dark","card_size_px":60,"composition":"fan","fan_arc_bp":80,"fan_rotation_deg":14,"fan_lift_px":20,"module_form":"cards","module_scale_bp":80,"card_tab":false,"tab_height_px":32}}"#,
+        )
+        .unwrap();
+        assert_eq!(parsed.deck_look, good);
+        let partial: SurfacePrefs =
+            serde_json::from_str(r#"{"deck_look":{"card_form":"tile"}}"#).unwrap();
+        assert_eq!(partial.deck_look.card_form, CardForm::Tile);
+        assert_eq!(partial.deck_look.card_size_px, 48);
+    }
 
     #[test]
     fn a_surface_setting_survives_a_save_reload_and_an_invalid_value_leaves_the_default() {

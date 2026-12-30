@@ -86,6 +86,12 @@ pub fn rgba(hex: u32) -> gpui::Rgba {
     gpui::rgba(resolve(hex))
 }
 
+/// A fixed colour that does not follow the theme (the card faces, the
+/// tiles, the app colours: `TOKENS.ivory` and `card-ink` stay in Ivory).
+pub fn fixed(hex: u32) -> gpui::Rgba {
+    gpui::rgba(hex)
+}
+
 /// The `lueur` wallpaper palette of the active theme: six pool/ramp colours
 /// and the dot rgba, from `tokens.js` (`TOKENS` and `IVORY`).
 pub fn wallpaper_colours() -> ([[u8; 3]; 6], [u8; 4]) {

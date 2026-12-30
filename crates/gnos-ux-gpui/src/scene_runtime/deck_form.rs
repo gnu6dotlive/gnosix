@@ -57,7 +57,7 @@ pub(super) fn side_deck_place(
     left: bool,
 ) -> DeckTurn {
     let (inset_left, inset_top, inset_right, inset_bottom) = insets;
-    let half = crate::deck::HEIGHT / 2.0;
+    let half = crate::deck::height() / 2.0;
     let at = (
         if left {
             gap + half
@@ -171,7 +171,7 @@ mod tests {
     fn a_side_deck_stands_upright_against_its_edge_reading_from_the_top_down() {
         let view = (1280.0, 800.0);
         let insets = (10.0, 10.0, 60.0, 10.0);
-        let half = crate::deck::HEIGHT / 2.0;
+        let half = crate::deck::height() / 2.0;
         let left = side_deck_place(view, insets, 10.0, true);
         assert_eq!(left.quarter, 1);
         assert_eq!(left.at, (10.0 + half, 400.0));
@@ -211,6 +211,7 @@ mod tests {
                 pinned: true,
                 windows: Vec::new(),
                 focused: false,
+                suit: "♣",
             })
             .collect();
         let shape = deck_shape(&cards, 100.0, base_top, true, (0.0, 1280.0), &input);
@@ -239,6 +240,7 @@ mod tests {
                 pinned: true,
                 windows: Vec::new(),
                 focused: false,
+                suit: "♣",
             })
             .collect();
         let rest = deck_shape(

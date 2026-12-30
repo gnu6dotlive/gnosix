@@ -45,7 +45,7 @@ const PIP_COLOURS: [u32; 13] = [
     0x89b4fa, 0xfab387, 0xff8e40, 0xf5b2e0,
 ];
 
-fn pip_colour(entry: &str) -> u32 {
+pub(crate) fn pip_colour(entry: &str) -> u32 {
     let mut hash: u32 = 2_166_136_261;
     for byte in entry.bytes() {
         hash ^= u32::from(byte);

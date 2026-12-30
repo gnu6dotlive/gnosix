@@ -11,7 +11,7 @@ use crate::deck::drag::{
     DRAG_SLOP, DeckDrag, DragSource, DropTarget, drop_target, pins_after_drop, unpin_target,
 };
 use crate::deck::sheet::{SheetItem, row_at, sheet_height, sheet_items, sheet_rows};
-use crate::deck::{CARD, DeckSpacing};
+use crate::deck::{DeckSpacing, current_look};
 use crate::theme::rgba;
 use blobin_ui_core::layout::Rect;
 
@@ -293,8 +293,8 @@ impl SceneHost {
             row.name.clone(),
             row.icon.clone(),
             pointer,
-            (CARD / 2.0, CARD / 2.0),
-            CARD,
+            (current_look().card_w / 2.0, current_look().card_w / 2.0),
+            current_look().card_w,
         );
         self.begin_deck_drag(drag, "tile", cx);
     }
@@ -797,7 +797,7 @@ impl SceneHost {
             x,
             y,
             grab: (x - rect.x, y - rect.y),
-            size: rect.width.max(CARD),
+            size: rect.width.max(1.0),
         });
         self.close_deck_sheet("press", cx);
         true
