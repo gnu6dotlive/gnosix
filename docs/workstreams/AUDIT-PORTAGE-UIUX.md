@@ -150,8 +150,9 @@ restent à brancher.
   session, OSD et centre de notifications ; menus Bar/tray et fiches Deck
   négocient contre tous les composants debout.
 - **ScreenCast** : `CreateSession`/`SelectSources` atteignent le portail réel
-  (runtime tokio) et le sélecteur Hyprland ; le flux PipeWire après sélection
-  manuelle reste à confirmer par consentement utilisateur.
+  (runtime tokio) ; le flux PipeWire complet a été validé par une sonde
+  enregistrée (`node=88`, 1920×1080, WebM VP8 841 Ko, `ffprobe` ok), après
+  correction des arguments `gst-launch-1.0`.
 - **ADR-027** : cibles AppStack/Bar/défausse, anneau de maintien 700 ms,
   vol `desktop.window->held.card`, rejeu imbriqué scripté avec bind hôte actif
   (preuves dans `docs/evidence/adr027-window-card/`).
