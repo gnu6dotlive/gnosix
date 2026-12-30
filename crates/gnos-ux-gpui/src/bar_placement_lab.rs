@@ -518,6 +518,8 @@ impl Render for BarPlacementLab {
                     self.active_window_observed.clone(),
                     tray_icons,
                     capsule_fill,
+                    None,
+                    None,
                 )
             }
         }

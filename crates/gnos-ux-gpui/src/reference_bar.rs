@@ -2968,11 +2968,29 @@ fn active_window_element(
 fn apply_bar_hover(
     mut modules: Vec<(IdleBarEntry, AnyElement)>,
     hovered: Option<IdleBarEntry>,
+    focused: Option<IdleBarEntry>,
 ) -> Vec<(IdleBarEntry, AnyElement)> {
-    let Some(hovered) = hovered else {
+    let radius = crate::panel_rail::radius();
+    if let Some(focused) = focused
+        && let Some((_, element)) = modules.iter_mut().find(|(entry, _)| *entry == focused)
+    {
+        // The mockup's focus ring on the module (`.bar .module:focus-visible`):
+        // `inset 0 0 0 2px var(--primary)`, without shaping the layout.
+        let old = std::mem::replace(element, div().into_any_element());
+        *element = div()
+            .flex_none()
+            .rounded(px(radius))
+            .shadow(vec![
+                gpui::BoxShadow::new(px(0.0), px(0.0), rgba(COLOR_PRIMARY).into())
+                    .spread_radius(px(2.0))
+                    .inset(),
+            ])
+            .child(old)
+            .into_any_element();
+    }
+    let Some(hovered) = hovered.filter(|hovered| Some(*hovered) != focused) else {
         return modules;
     };
-    let radius = crate::panel_rail::radius();
     if let Some((_, element)) = modules.iter_mut().find(|(entry, _)| *entry == hovered) {
         let old = std::mem::replace(element, div().into_any_element());
         *element = div()
@@ -2995,6 +3013,8 @@ pub fn idle_bar_fixture_content(
     active_window_observed: std::rc::Rc<std::cell::RefCell<Option<[f32; 4]>>>,
     tray_icons: &[crate::product_tray_icon::RealizedTrayIcon],
     capsule_fill: u32,
+    hovered: Option<IdleBarEntry>,
+    focused: Option<IdleBarEntry>,
 ) -> Div {
     assemble_modules(
         div()
@@ -3012,7 +3032,8 @@ pub fn idle_bar_fixture_content(
             active_window_observed,
             tray_icons,
             capsule_fill,
-            None,
+            hovered,
+            focused,
         ),
         &presentation.order,
     )
@@ -3049,6 +3070,7 @@ pub fn idle_bar_column_modules(
     tray_icons: &[crate::product_tray_icon::RealizedTrayIcon],
     capsule_fill: u32,
     hovered: Option<IdleBarEntry>,
+    focused: Option<IdleBarEntry>,
 ) -> Vec<(IdleBarEntry, AnyElement)> {
     let workspaces = presentation.workspaces.iter().map(|workspace| {
         let has_windows = workspace.window_count() > 0;
@@ -3394,7 +3416,7 @@ pub fn idle_bar_column_modules(
         rest.into_iter()
             .filter_map(|(entry, e)| e.map(|e| (entry, e))),
     );
-    apply_bar_hover(modules, hovered)
+    apply_bar_hover(modules, hovered, focused)
 }
 
 /// TOPO-01C: the same modules on a horizontal Bar, in the same order from
@@ -3407,22 +3429,25 @@ pub fn idle_bar_row_content(
     active_window_plan: Option<&crate::reference_active_window::ActiveWindowPlan>,
     tray_icons: &[crate::product_tray_icon::RealizedTrayIcon],
     capsule_fill: u32,
+    hovered: Option<IdleBarEntry>,
+    focused: Option<IdleBarEntry>,
 ) -> Div {
     assemble_modules(
         div()
             .w_full()
             .h(px(crate::rail_topology::rail_width()))
-            .px(px(LARGE_VERTICAL_PADDING))
+            .px(px(bar_padding(presentation.face_style)))
             .flex()
             .flex_row()
             .items_center()
-            .gap(px(module_gap())),
+            .gap(px(bar_gap(presentation.face_style))),
         idle_bar_row_modules(
             presentation,
             active_window_plan,
             tray_icons,
             capsule_fill,
-            None,
+            hovered,
+            focused,
         ),
         &presentation.order,
     )
@@ -3436,6 +3461,7 @@ pub fn idle_bar_row_modules(
     tray_icons: &[crate::product_tray_icon::RealizedTrayIcon],
     capsule_fill: u32,
     hovered: Option<IdleBarEntry>,
+    focused: Option<IdleBarEntry>,
 ) -> Vec<(IdleBarEntry, AnyElement)> {
     use crate::reference_active_window::REFERENCE_FONT_FAMILY;
     let row_capsule = |fill: u32| {
@@ -3821,7 +3847,7 @@ pub fn idle_bar_row_modules(
         rest.into_iter()
             .filter_map(|(entry, e)| e.map(|e| (entry, e))),
     );
-    apply_bar_hover(modules, hovered)
+    apply_bar_hover(modules, hovered, focused)
 }
 
 #[cfg(test)]
@@ -6117,12 +6143,35 @@ mod tests {
             (IdleBarEntry::Workspaces, div().into_any_element()),
             (IdleBarEntry::Clock, div().into_any_element()),
         ];
-        let hovered = apply_bar_hover(modules, Some(IdleBarEntry::Workspaces));
+        let hovered = apply_bar_hover(modules, Some(IdleBarEntry::Workspaces), None);
         assert_eq!(hovered.len(), 3);
         assert_eq!(hovered[0].0, IdleBarEntry::Logo);
         assert_eq!(hovered[1].0, IdleBarEntry::Workspaces);
         assert_eq!(hovered[2].0, IdleBarEntry::Clock);
-        let none = apply_bar_hover(vec![(IdleBarEntry::Logo, div().into_any_element())], None);
+        let none = apply_bar_hover(
+            vec![(IdleBarEntry::Logo, div().into_any_element())],
+            None,
+            None,
+        );
         assert_eq!(none.len(), 1);
+        // The module whose menu is open carries the primary ring even with
+        // the pointer elsewhere, as the mockup's focused module does.
+        let ringed = apply_bar_hover(
+            vec![
+                (IdleBarEntry::Logo, div().into_any_element()),
+                (IdleBarEntry::Workspaces, div().into_any_element()),
+                (IdleBarEntry::Clock, div().into_any_element()),
+            ],
+            Some(IdleBarEntry::Logo),
+            Some(IdleBarEntry::Workspaces),
+        );
+        assert_eq!(
+            ringed.iter().map(|(entry, _)| *entry).collect::<Vec<_>>(),
+            vec![
+                IdleBarEntry::Logo,
+                IdleBarEntry::Workspaces,
+                IdleBarEntry::Clock
+            ]
+        );
     }
 }

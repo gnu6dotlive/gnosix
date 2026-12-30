@@ -13,6 +13,7 @@ const statePath = process.argv[3];
 const outPath = process.argv[4];
 const width = Number(process.argv[5]);
 const height = Number(process.argv[6]);
+const action = process.argv[7] || '';
 const pw = process.env.Q9_PLAYWRIGHT || '/usr/lib/node_modules/@playwright/cli/node_modules/playwright-core';
 const chrome = process.env.Q9_CHROME || path.join(process.env.HOME, '.cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-linux64/chrome-headless-shell');
 const { serveDist } = require(path.join(desk, 'qa/serve.cjs'));
@@ -49,6 +50,17 @@ const { chromium } = require(pw);
     await page.waitForTimeout(900);
     await page.mouse.move(2, 2);
     await page.waitForTimeout(300);
+    if (action === 'bar-menu') {
+      const clock = page.locator('.bar .module[data-module=clock]');
+      const box = await clock.boundingBox();
+      if (!box) throw new Error('bar-menu: clock module not found');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+      await page.mouse.move(16 + 700, 16 + 500);
+      await page.waitForTimeout(500);
+      if (await page.locator('.envelope').count() === 0) {
+        throw new Error('bar-menu: menu envelope did not open');
+      }
+    }
     if (errors.length) console.error('PAGEERRORS ' + JSON.stringify(errors));
     await page.locator('#holder').screenshot({ path: outPath });
     console.log(`WEB_OK ${width}x${height} ${outPath}`);

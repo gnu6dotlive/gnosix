@@ -58,6 +58,8 @@ def resize_nested_host(proc: subprocess.Popen, env: dict, size: tuple[int, int],
     lua = (
         'for _,w in ipairs(hl.get_windows()) do '
         'if w.class=="aquamarine" then '
+        'if not w.floating then '
+        'pcall(function() hl.dispatch(hl.dsp.window.float({ window = w })) end) end '
         f'return tostring(hl.dispatch(hl.dsp.window.resize({{ window = w, x = {w}, y = {h} }}))) '
         'end end return "absent"'
     )
@@ -90,6 +92,8 @@ def main() -> int:
     ap.add_argument("--state-template", type=Path,
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
+    ap.add_argument("--state", choices=("bureau-nu", "bar-menu"), default="bureau-nu",
+                    help="frozen Q9 v2 state to pair (default: bureau-nu)")
     args = ap.parse_args()
     # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
     # Gnosix ignores relative XDG_STATE_HOME, so a relative --out would make
@@ -112,32 +116,51 @@ def main() -> int:
         # descriptors and would otherwise hold a pipe open after the script exits.
         smoke_out = out / "native-smoke.stdout.log"
         smoke_err = out / "native-smoke.stderr.log"
-        with smoke_out.open("w") as stdout, smoke_err.open("w") as stderr:
-            smoke = subprocess.Popen(
-                [str(ROOT / "tools/nested-smoke.sh"), str(args.scene)],
-                stdout=stdout, stderr=stderr, env=env)
-            resized = resize_nested_host(smoke, env, (916, 1042), timeout=15.0)
-            if resized:
-                print("NESTED_RESIZE 916x1042")
-            try:
-                returncode = smoke.wait(timeout=120)
-            except subprocess.TimeoutExpired:
-                smoke.kill()
-                returncode = smoke.wait()
-        stdout_text = smoke_out.read_text()
-        print(stdout_text[-500:])
-        if returncode != 0:
-            print(smoke_err.read_text()[-1000:], file=sys.stderr)
-            return 1
-        run = next((line.split("RUN=", 1)[1].strip() for line in stdout_text.splitlines() if "RUN=" in line), None)
-        if not run:
-            print("no RUN in nested smoke output", file=sys.stderr)
-            return 1
-        native.write_bytes((Path(run) / "scene.png").read_bytes())
+        if args.state == "bar-menu":
+            env["GNOS_INTERACT_SIZE"] = "916x1042"
+            env["GNOS_INTERACT_STOP"] = "bar-menu"
+            with smoke_out.open("w") as stdout, smoke_err.open("w") as stderr:
+                proc = subprocess.run(
+                    [str(ROOT / "tools/nested-interact.sh"), str(args.scene)],
+                    stdout=stdout, stderr=stderr, env=env, timeout=180)
+            stdout_text = smoke_out.read_text()
+            print(stdout_text[-500:])
+            if proc.returncode != 0:
+                print(smoke_err.read_text()[-1000:], file=sys.stderr)
+                return 1
+            shots = sorted((out / "native-run").glob("interact-*/02-clock-menu.png"),
+                           key=lambda p: p.stat().st_mtime)
+            if not shots:
+                print("no bar-menu screenshot in nested-interact output", file=sys.stderr)
+                return 1
+            native.write_bytes(shots[-1].read_bytes())
+        else:
+            with smoke_out.open("w") as stdout, smoke_err.open("w") as stderr:
+                smoke = subprocess.Popen(
+                    [str(ROOT / "tools/nested-smoke.sh"), str(args.scene)],
+                    stdout=stdout, stderr=stderr, env=env)
+                resized = resize_nested_host(smoke, env, (916, 1042), timeout=15.0)
+                if resized:
+                    print("NESTED_RESIZE 916x1042")
+                try:
+                    returncode = smoke.wait(timeout=120)
+                except subprocess.TimeoutExpired:
+                    smoke.kill()
+                    returncode = smoke.wait()
+            stdout_text = smoke_out.read_text()
+            print(stdout_text[-500:])
+            if returncode != 0:
+                print(smoke_err.read_text()[-1000:], file=sys.stderr)
+                return 1
+            run = next((line.split("RUN=", 1)[1].strip() for line in stdout_text.splitlines() if "RUN=" in line), None)
+            if not run:
+                print("no RUN in nested smoke output", file=sys.stderr)
+                return 1
+            native.write_bytes((Path(run) / "scene.png").read_bytes())
     from tools.parity_diff import read_png
     width, height, _ = read_png(native)
     state = dict(template)
-    state["name"] = "bureau-nu"
+    state["name"] = "bureau-nu" if args.state == "bureau-nu" else "bureau-bar-menu"
     state["lang"] = "en"
     state["time"] = args.time or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:00Z")
     state["outputs"] = {"main": {"rect": {"x": 0, "y": 0, "w": width, "h": height},
@@ -150,9 +173,11 @@ def main() -> int:
     # a hidden Bar to a shown one.
     state["prefs"]["barReveal"] = "always"
     (out / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n")
-    proc = subprocess.run(["node", str(ROOT / "tools/q9_web_capture.cjs"), str(args.desk),
-                           str(out / "state.json"), str(web), str(width), str(height)],
-                          capture_output=True, text=True, timeout=120)
+    web_args = ["node", str(ROOT / "tools/q9_web_capture.cjs"), str(args.desk),
+                str(out / "state.json"), str(web), str(width), str(height)]
+    if args.state == "bar-menu":
+        web_args.append("bar-menu")
+    proc = subprocess.run(web_args, capture_output=True, text=True, timeout=120)
     print(proc.stdout.strip())
     if proc.returncode != 0:
         print(proc.stderr[-1200:], file=sys.stderr)
@@ -164,6 +189,11 @@ def main() -> int:
     rail = evaluate(measure(web, native, crop=(0, 0, rail_w, height)), thresholds)
     rail["crop"] = {"x": 0, "y": 0, "width": rail_w, "height": height}
     (out / "report-rail.json").write_text(json.dumps(rail, indent=2) + "\n")
+    if args.state == "bar-menu":
+        menu_w = min(width, 300)
+        menu = evaluate(measure(web, native, crop=(0, 0, menu_w, height)), thresholds)
+        menu["crop"] = {"x": 0, "y": 0, "width": menu_w, "height": height}
+        (out / "report-menu.json").write_text(json.dumps(menu, indent=2) + "\n")
     for name, rep in (("full", full), ("rail", rail)):
         if "metrics" in rep:
             m = rep["metrics"]

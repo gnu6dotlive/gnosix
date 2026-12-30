@@ -33,10 +33,13 @@ static FIELD_COLOUR: AtomicU32 = AtomicU32::new(0);
 
 /// The grid the edge is traced on, in pixels.
 const CELL: f32 = 4.0;
-/// The inner shadow, in bands of this many pixels.
-const SHADOW_BAND: f32 = 3.0;
-/// How far the inner shadow reaches into the hollow.
-const SHADOW_REACH: f32 = 15.0;
+/// The mockup's one-pixel contour light: `--edge-mix = edgeLight * 22%` of
+/// the ink (`edgeLight` 0.36 on the Agnosix default palette, gnu6/desk
+/// `src/render/main.js`). The WebGL matter composites that line over the
+/// matter and the wallpaper along the shell's contour; it paints no shadow
+/// into the hollow.
+pub const EDGE_LIGHT_MIX: f32 = 0.36 * 0.22;
+const EDGE_INK: [u8; 3] = [0xf7, 0xf3, 0xed];
 /// The fillet joining a revealed surface to the frame; ADR-001 makes it a
 /// preference (Advanced › Matière › Congé), default 30 (`JOINT_FILLET`).
 fn joint_fillet() -> f32 {
@@ -240,12 +243,10 @@ enum HumpSide {
     Right,
 }
 
-/// The traced shell: its edge and the bands of its inner shadow.
+/// The traced shell: the contour of its one piece.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ShellShape {
     pub edge: Vec<Vec<Point2>>,
-    /// (alpha, loops) per shadow band, nearest the edge first.
-    pub shadow: Vec<(f32, Vec<Vec<Point2>>)>,
 }
 
 /// The shape, recomputed only when its inputs change.
@@ -263,12 +264,11 @@ impl ShellFieldCache {
         output: (f32, f32),
         border: &ShellBorder,
         members: &[FieldBox],
-        material: &ShellMaterial,
     ) -> &ShellShape {
         let hole = border.hole(output);
         let blend = joint_fillet();
         let key = format!(
-            "{output:?}|{:.1},{:.1},{:.1},{:.1},{:.1}|{blend}|{}|{:?}",
+            "{output:?}|{:.1},{:.1},{:.1},{:.1},{:.1}|{blend}|{}",
             hole.x0,
             hole.y0,
             hole.x1,
@@ -279,7 +279,6 @@ impl ShellFieldCache {
                 .map(|m| format!("{:.1},{:.1},{:.1},{:.1}", m.left, m.top, m.right, m.bottom))
                 .collect::<Vec<_>>()
                 .join(";"),
-            material.shadow.map(|s| (s.alpha, s.sigma)),
         );
         if self.key.as_deref() != Some(key.as_str()) {
             let started = std::time::Instant::now();
@@ -290,24 +289,7 @@ impl ShellFieldCache {
                 blend,
                 corner: border.corner,
             };
-            let bands: Vec<f32> = match material.shadow {
-                Some(_) => (0..)
-                    .map(|i| (i as f32 + 0.5) * SHADOW_BAND)
-                    .take_while(|l| *l < SHADOW_REACH)
-                    .collect(),
-                None => Vec::new(),
-            };
-            let levels: Vec<f32> = std::iter::once(0.0).chain(bands.iter().copied()).collect();
-            let mut traced = field.contours(CELL, &levels).into_iter();
-            let edge = traced.next().unwrap_or_default();
-            let shadow = bands
-                .iter()
-                .zip(traced)
-                .map(|(level, loops)| {
-                    let alpha = material.shadow.map_or(0.0, |s| s.paint_alpha(*level));
-                    (alpha, loops)
-                })
-                .collect();
+            let edge = field.contour(CELL);
             let continuous = edge.len() == 1;
             // One receipt per change of what the shell is made of, not per
             // frame of an extrusion.
@@ -324,15 +306,15 @@ impl ShellFieldCache {
                     started.elapsed().as_secs_f64() * 1000.0
                 );
             }
-            self.shape = ShellShape { edge, shadow };
+            self.shape = ShellShape { edge };
             self.key = Some(key);
         }
         &self.shape
     }
 }
 
-/// Paint the shell: its inner shadow along the edge, then the shell itself
-/// as one path (the output with the edge's loops as holes).
+/// Paint the shell as one path (the output with the edge's loops as holes),
+/// then its one-pixel contour light (the mockup's WebGL matter edge line).
 pub fn paint(
     bounds: Bounds<Pixels>,
     shape: &ShellShape,
@@ -341,22 +323,6 @@ pub fn paint(
 ) {
     let (ox, oy) = (f32::from(bounds.origin.x), f32::from(bounds.origin.y));
     let at = |p: &Point2| point(px(ox + p.x()), px(oy + p.y()));
-    if let Some(shadow) = material.shadow {
-        for (alpha, loops) in &shape.shadow {
-            let colour = crate::product_shell_material::Rgba {
-                rgb: shadow.rgb,
-                a: *alpha,
-            };
-            let mut builder = PathBuilder::stroke(px(SHADOW_BAND));
-            for lp in loops {
-                let points: Vec<_> = lp.iter().map(at).collect();
-                builder.add_polygon(&points, true);
-            }
-            if let Ok(path) = builder.build() {
-                window.paint_path(path, rgba(u32::from_be_bytes(colour.to_u8())));
-            }
-        }
-    }
     let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
     let mut builder = PathBuilder::fill();
     builder.add_polygon(
@@ -375,6 +341,23 @@ pub fn paint(
     if let Ok(path) = builder.build() {
         window.paint_path(path, rgba(u32::from_be_bytes(material.surface.to_u8())));
     }
+    let mut builder = PathBuilder::stroke(px(1.0));
+    for lp in &shape.edge {
+        let points: Vec<_> = lp.iter().map(at).collect();
+        builder.add_polygon(&points, true);
+    }
+    if let Ok(path) = builder.build() {
+        let alpha = (EDGE_LIGHT_MIX * 255.0).round() as u8;
+        window.paint_path(
+            path,
+            rgba(u32::from_be_bytes([
+                EDGE_INK[0],
+                EDGE_INK[1],
+                EDGE_INK[2],
+                alpha,
+            ])),
+        );
+    }
 }
 
 /// The colour the field paints this frame, or `None` when it is off.
@@ -392,6 +375,15 @@ pub fn paints(colour: gpui::Rgba) -> bool {
 mod tests {
     use super::*;
     use gnos_ux_surface::grammar::GeometryRect;
+
+    #[test]
+    fn the_edge_light_is_the_mockups_ink_mix() {
+        // gnu6/desk: --edge-mix = edgeLight * 22 %, ink 8 % on the default
+        // 0.36 edge light, painted as a one-pixel line on the contour.
+        assert!((EDGE_LIGHT_MIX - 0.0792).abs() < 1e-6);
+        assert_eq!((EDGE_LIGHT_MIX * 255.0).round() as u8, 20);
+        assert_eq!(EDGE_INK, [0xf7, 0xf3, 0xed]);
+    }
 
     #[test]
     fn a_drawer_reaches_into_the_frame_on_its_flush_sides_only() {

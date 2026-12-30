@@ -7,7 +7,7 @@
 //! the rest content is seamless.
 
 use super::*;
-use crate::bar_strip::{Conveyor, ModuleForm, ModulePlacement, StripLayout, canonical_layout};
+use crate::bar_strip::{Conveyor, ModuleForm, ModulePlacement, StripLayout};
 use crate::reference_bar::IdleBarEntry;
 
 /// The modules' lengths in both orientations, from the same recipes the
@@ -56,6 +56,7 @@ pub(super) fn rest_layout(
     order: &crate::reference_bar::BarModuleOrder,
     length: f32,
     horizontal: bool,
+    style: crate::reference_bar::BarFaceStyle,
 ) -> StripLayout {
     let split: [Vec<ModuleForm>; 3] = order.0.clone().map(|group| {
         group
@@ -63,7 +64,13 @@ pub(super) fn rest_layout(
             .filter_map(|e| forms.iter().find(|f| f.entry == *e).copied())
             .collect()
     });
-    canonical_layout([&split[0], &split[1], &split[2]], length, horizontal)
+    crate::bar_strip::canonical_layout_with(
+        [&split[0], &split[1], &split[2]],
+        length,
+        horizontal,
+        crate::reference_bar::bar_padding(style),
+        crate::reference_bar::bar_gap(style),
+    )
 }
 
 fn edge_length(edge: gnos_ux_surface::envelope::SurfaceEdge, viewport: (f32, f32)) -> f32 {
@@ -83,12 +90,19 @@ fn is_horizontal(edge: gnos_ux_surface::envelope::SurfaceEdge) -> bool {
 pub(super) fn rest_placements(
     forms: &[ModuleForm],
     order: &crate::reference_bar::BarModuleOrder,
+    style: crate::reference_bar::BarFaceStyle,
     side: crate::rail_topology::RailSide,
     (x, y, w, h): (f32, f32, f32, f32),
     viewport: (f32, f32),
 ) -> Vec<ModulePlacement> {
     let edge = side.edge();
-    let rest = rest_layout(forms, order, side.length(viewport), side.is_horizontal());
+    let rest = rest_layout(
+        forms,
+        order,
+        side.length(viewport),
+        side.is_horizontal(),
+        style,
+    );
     let route = [edge];
     gnos_ux_surface::grammar::GeometryRect::try_new(x, y, x + w, y + h, 0.0)
         .map(|bounds| {
@@ -106,11 +120,13 @@ pub(super) fn rest_placements(
 }
 
 /// Every module's placement on this frame of the route.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn travel_placements(
     frame: &gnos_ux_surface::grammar::ResolvedBarTransitionFrame,
     route: &[gnos_ux_surface::envelope::SurfaceEdge],
     forms: &[ModuleForm],
     order: &crate::reference_bar::BarModuleOrder,
+    style: crate::reference_bar::BarFaceStyle,
     // BAR-03: the travel keeps the order it arrives in (a reversing route
     // after the Bar has rested on an edge).
     mirror: bool,
@@ -124,6 +140,7 @@ pub(super) fn travel_placements(
         order,
         edge_length(*first, viewport),
         is_horizontal(*first),
+        style,
     );
     let mirrored;
     let target_order = if mirror {
@@ -137,6 +154,7 @@ pub(super) fn travel_placements(
         target_order,
         edge_length(*last, viewport),
         is_horizontal(*last),
+        style,
     );
     Conveyor {
         viewport,
