@@ -15,11 +15,20 @@ fi
 SCENE="${1:?scene binary}"
 # ADR-027: the window→card helper ships beside the scene binary.
 export PATH="$(dirname "$SCENE"):$PATH"
+SCENE_HELPER="$(cd "$(dirname "$SCENE")" && pwd)/gnosix-window-card-helper"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_ROOT="${GNOS_NESTED_OUT:-$ROOT/.ci-cache/nested}"
 mkdir -p "$OUT_ROOT"
 RUN="$OUT_ROOT/interact-$(date +%Y%m%d-%H%M%S)-$$"
 mkdir -p "$RUN"/{config,state,cache,data,logs}
+# ADR-027: keep the nested shell's gesture socket (and clipboard watcher)
+# private from the live scene; the helper inherits this through Hyprland.
+export GNOSIX_WINDOW_CARD_SOCKET="$RUN/window-card.sock"
+cat > "$RUN/window-card-helper" <<WRAP
+#!/bin/sh
+exec "$SCENE_HELPER" hold --socket "$RUN/window-card.sock" "\$@"
+WRAP
+chmod +x "$RUN/window-card-helper"
 PARENT_SIG="${HYPRLAND_INSTANCE_SIGNATURE:-}"
 PARENT_WAYLAND="${WAYLAND_DISPLAY:-wayland-1}"
 parent_hypr() {
@@ -205,7 +214,7 @@ if [ -n "${GNOS_INTERACT_SEED_CONF_DIR:-}" ]; then
   cp "$GNOS_INTERACT_SEED_CONF_DIR/hyprland.conf" "$XDG_CONFIG_HOME/hypr/hyprland.conf"
   cp "$GNOS_INTERACT_SEED_CONF_DIR/gnosix.conf" "$XDG_CONFIG_HOME/hypr/gnosix.conf"
 fi
-cat > "$XDG_CONFIG_HOME/hypr/hyprland.lua" <<'CONF'
+cat > "$XDG_CONFIG_HOME/hypr/hyprland.lua" <<CONF
 hl.config({
     general = {
         gaps_in = 0,
@@ -230,7 +239,7 @@ hl.config({
 })
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 -- ADR-027: SUPER+CTRL+hold on an open window arms the window→card gesture.
-hl.bind("SUPER + CTRL + mouse:272", function() hl.exec_cmd("gnosix-window-card-helper hold") end, { mouse = true })
+hl.bind("SUPER + CTRL + mouse:272", function() hl.exec_cmd("$RUN/window-card-helper") end, { mouse = true })
 CONF
 # Parent state before nested
 parent_hypr clients -j > "$RUN/logs/parent-clients-before.json" 2>/dev/null || echo '[]' > "$RUN/logs/parent-clients-before.json"

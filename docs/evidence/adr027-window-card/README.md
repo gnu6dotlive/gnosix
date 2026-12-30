@@ -76,3 +76,42 @@ Log : `nested-window-card.log`.
 - Configuration hôte : le bind d’infrastructure est écrit dans le bloc signé
   `gnosix.conf` (mécanisme ADR-025) et le harnais imbriqué l’enregistre en
   Lua ; la config Lua hôte n’a pas été éditée silencieusement.
+
+## Extension 2026-12-30 — cibles, défausse, vol et isolation imbriquée
+
+- **Cibles de dépôt** (`DropTargetGeometry` / `WindowCardDropTarget`) :
+  priorité défausse > espace de la Bar > Deck/cache > AppStack ouvert >
+  bureau. Géométrie pure testée
+  (`drop_targets_follow_discard_workspace_deck_appstack_desktop_priority`) ;
+  la scène construit la géométrie depuis le Deck, la poignée de cache, les
+  cellules d’espaces de la Bar (`bar_popout.workspace_rect_at`) et
+  l’enveloppe AppStack (`stack.frame()`).
+- **Espace Bar** : dépôt = déplacement de la fenêtre rangée vers l’espace ciblé
+  par l’autorité d’activation (`ProductController::move_application`), reçu
+  `GNOS_UX_WINDOW_CARD state=drop target=workspace ws=<index> …`.
+- **AppStack** : dépôt = retour de la fenêtre sur le bureau actif (elle
+  réintègre la liste des applications), reçu `target=appstack`.
+- **Défausse** : face peinte au bout du Deck opposé à la poignée
+  (`product_stash::discard_rect`), anneau de maintien 700 ms
+  (`DISCARD_DWELL_MS`, surcharge `GNOSIX_WINDOW_CARD_DISCARD_MS`) ;
+  relâchée armée = fermeture de l’instance rangée par Lua
+  (`hl.dsp.window.close`), relâchée avant = retour au bureau. Reçus
+  `state=discard rect=[…] dwell_ms=…` et
+  `state=drop target=discard armed=true|false`. Tests :
+  `holding_over_the_discard_fills_then_arms_and_leaving_resets`,
+  `the_discard_stands_at_the_end_opposite_the_cache_handle`.
+- **Vol `desktop.window -> held.card`** : le helper transmet le rectangle de la
+  fenêtre (`rect=[x,y,w,h]`) avec `press` ; à la prise, la scène joue le
+  contrat déclaré `desktop.window->held.card` (durée/trajet/bascule lus dans
+  Mouvements, mouvement réduit = saut direct) et loge
+  `state=flight contract=desktop.window->held.card …` puis
+  `state=flight_settled`. La carte peinte suit la pose interpolée (largeur
+  pliée par `cos(turn)`).
+- **Isolation imbriquée** : la socket du geste et le PID du veilleur
+  presse-papiers sont privés quand `GNOSIX_WINDOW_CARD_SOCKET` est posé ;
+  `nested-interact.sh` exporte cette variable vers le run imbriqué, passe son
+  helper absolu avec `--socket` et le helper accepte `--socket <chemin>`.
+  Limite de test : le bind hôte actif `SUPER+CTRL mouse:272` consomme
+  l’événement avant le composieur imbriqué, donc le scénario imbriqué
+  `window-card` n’a pas pu être rejoué tel quel sans désactiver le bind hôte ;
+  les preuves de ce lot sont les tests unitaires, la sonde helper et Q9.

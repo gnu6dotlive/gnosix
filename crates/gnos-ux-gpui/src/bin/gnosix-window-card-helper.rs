@@ -55,6 +55,7 @@ struct Target {
     class: String,
     title: String,
     address: String,
+    rect: (f32, f32, f32, f32),
 }
 
 fn window_under_pointer(x: f32, y: f32) -> Option<Target> {
@@ -99,6 +100,7 @@ fn window_under_pointer(x: f32, y: f32) -> Option<Target> {
         if x < ax || y < ay || x >= ax + w || y >= ay + h {
             continue;
         }
+        let rect = (ax, ay, w, h);
         let class = client
             .get("class")
             .and_then(|v| v.as_str())
@@ -131,6 +133,7 @@ fn window_under_pointer(x: f32, y: f32) -> Option<Target> {
                     class,
                     title,
                     address,
+                    rect,
                 },
             ));
         }
@@ -138,7 +141,15 @@ fn window_under_pointer(x: f32, y: f32) -> Option<Target> {
     best.map(|(_, target)| target)
 }
 
+static SOCKET_ARG: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
 fn shell_socket_path() -> std::path::PathBuf {
+    if let Some(path) = SOCKET_ARG.get() {
+        return path.clone();
+    }
+    if let Some(path) = std::env::var_os("GNOSIX_WINDOW_CARD_SOCKET") {
+        return std::path::PathBuf::from(path);
+    }
     let base = std::env::var_os("XDG_RUNTIME_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
@@ -146,10 +157,14 @@ fn shell_socket_path() -> std::path::PathBuf {
 }
 
 fn log_helper(line: &str) {
-    let base = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
-    let path = base.join("gnosix").join("window-card-helper.log");
+    let path = if let Some(parent) = shell_socket_path().parent() {
+        parent.join("window-card-helper.log")
+    } else {
+        let base = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
+        base.join("gnosix").join("window-card-helper.log")
+    };
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -223,6 +238,11 @@ fn clipboard_hook() {
 
 fn main() {
     let args = std::env::args().collect::<Vec<_>>();
+    if let Some(index) = args.iter().position(|arg| arg == "--socket")
+        && let Some(path) = args.get(index + 1)
+    {
+        let _ = SOCKET_ARG.set(std::path::PathBuf::from(path));
+    }
     if args.iter().any(|arg| arg == "clipboard") {
         clipboard_hook();
         return;
@@ -252,6 +272,7 @@ fn main() {
             "class": target.class,
             "title": target.title,
             "address": target.address,
+            "rect": [target.rect.0, target.rect.1, target.rect.2, target.rect.3],
         }),
     ) {
         return;

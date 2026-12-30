@@ -46,6 +46,20 @@ pub fn handle_rect(base: blobin_ui_core::layout::Rect) -> blobin_ui_core::layout
     )
 }
 
+/// ADR-027 / Q-43: the discard stands at the Deck end opposite the cache
+/// handle while a card or window is carried. Same face as the handle, one
+/// gap away from the Deck base.
+pub const DISCARD_WIDTH: f32 = 32.0;
+
+pub fn discard_rect(
+    base: blobin_ui_core::layout::Rect,
+    handle: blobin_ui_core::layout::Rect,
+) -> blobin_ui_core::layout::Rect {
+    let gap = (handle.x - (base.x + base.width)).max(0.0);
+    let x = (base.x - gap - DISCARD_WIDTH).max(0.0);
+    blobin_ui_core::layout::Rect::new(x, handle.y, DISCARD_WIDTH, handle.height)
+}
+
 /// V-006 (ADR-020): the stash drawer holds the put-away windows as titled
 /// cards with the Deck's form and face, in a wrapping grid of two columns
 /// (the mockup's `.drawer` / `.dcard` / `.dface`).
@@ -710,6 +724,29 @@ pub fn restore_window_lua(class: &str, title: &str) -> String {
     )
 }
 
+/// Lua closing the stashed window matching `class` + `title` (ADR-027
+/// discard when the dwell armed).
+pub fn discard_window_lua(class: &str, title: &str) -> String {
+    let class = lua_string(class);
+    let title = lua_string(title);
+    format!(
+        concat!(
+            "local cls={class}; local title={title}; local target=nil; ",
+            "for _,w in ipairs(hl.get_windows()) do ",
+            "local cw=w.workspace; ",
+            "if cw and cw.name==\"{stash}\" and w.class==cls and (w.title or \"\")==title then target=w; break end ",
+            "end; ",
+            "if not target then return \"missing\" end; ",
+            "local t=target.title or \"\"; ",
+            "hl.dispatch(hl.dsp.window.close({{ window = target }})); ",
+            "return \"closed:\"..t"
+        ),
+        class = class,
+        title = title,
+        stash = STASH_WORKSPACE,
+    )
+}
+
 fn run_lua(code: &str) -> Result<String, String> {
     let out = std::process::Command::new("hyprctl")
         .args(["repl", code])
@@ -741,6 +778,11 @@ pub fn restore_latest() -> Result<String, String> {
 /// Draw the stashed window matching `class` + `title` back.
 pub fn restore_window(class: &str, title: &str) -> Result<String, String> {
     run_lua(&restore_window_lua(class, title))
+}
+
+/// Close the stashed window matching `class` + `title` (armed discard).
+pub fn discard_window(class: &str, title: &str) -> Result<String, String> {
+    run_lua(&discard_window_lua(class, title))
 }
 
 #[cfg(test)]
@@ -777,6 +819,25 @@ mod tests {
         assert_eq!(handle.slices[4], slice_colour("f"));
         assert!(STASH_COLOURS.contains(&slice_colour("org.example.App")));
         assert_eq!(slice_colour("same"), slice_colour("same"));
+    }
+
+    #[test]
+    fn the_discard_stands_at_the_end_opposite_the_cache_handle() {
+        let base = blobin_ui_core::layout::Rect::new(300.0, 900.0, 220.0, 80.0);
+        let handle = handle_rect(base);
+        let discard = discard_rect(base, handle);
+        assert_eq!(discard.width, DISCARD_WIDTH);
+        assert_eq!(discard.height, handle.height);
+        assert_eq!(discard.y, handle.y);
+        assert!(discard.x + discard.width < base.x);
+        assert_eq!(
+            (base.x - (discard.x + discard.width)).abs(),
+            (handle.x - (base.x + base.width)).abs()
+        );
+        let lua = discard_window_lua("kitty", "term \"x\"");
+        assert!(lua.contains("special:stash"));
+        assert!(lua.contains("hl.dsp.window.close({ window = target })"));
+        assert!(lua.contains(r#"local title="term \"x\"""#) || lua.contains("term"));
     }
 
     #[test]

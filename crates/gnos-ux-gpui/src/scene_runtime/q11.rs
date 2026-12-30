@@ -20,12 +20,20 @@ use gpui::{InteractiveElement, MouseButton, ParentElement, Styled, px};
 pub(super) fn ensure_clipboard_watcher() {
     static STARTED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     STARTED.get_or_init(|| {
-        let base = std::env::var_os("XDG_RUNTIME_DIR")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
-        let dir = base.join("gnosix");
-        let _ = std::fs::create_dir_all(&dir);
-        let pid_path = dir.join("clipboard-watch.pid");
+        let pid_path = if let Some(socket) = std::env::var_os("GNOSIX_WINDOW_CARD_SOCKET") {
+            std::path::PathBuf::from(socket)
+                .parent()
+                .map(|dir| dir.join("clipboard-watch.pid"))
+                .unwrap_or_else(|| std::path::PathBuf::from("/tmp/opencode/clipboard-watch.pid"))
+        } else {
+            let base = std::env::var_os("XDG_RUNTIME_DIR")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
+            base.join("gnosix").join("clipboard-watch.pid")
+        };
+        if let Some(dir) = pid_path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
         if let Ok(pid) = std::fs::read_to_string(&pid_path) {
             let pid = pid.trim();
             if !pid.is_empty() && pid.chars().all(|c| c.is_ascii_digit()) {
