@@ -62,6 +62,8 @@ pub(super) enum BarMenuAction {
         module: BarModule,
         zone: u8,
     },
+    /// End the edit mode from its slot menu (the maquette's « Terminer »).
+    DoneEdit,
 }
 
 /// One clickable row.
@@ -94,6 +96,7 @@ fn action_icon(action: BarMenuAction, locked: bool, editing: bool) -> &'static s
         BarMenuAction::BarMenu => "layout-sidebar",
         BarMenuAction::ToDeck => "cards",
         BarMenuAction::Add { .. } => "plus",
+        BarMenuAction::DoneEdit => "check",
     }
 }
 
@@ -233,7 +236,6 @@ pub(super) fn overlay_input_regions(
     viewport: (f32, f32),
     menu: Option<&BarMenu>,
     edit_slots: &[super::bar_edit::EditSlot],
-    edit_done: Option<MenuRect>,
 ) -> Vec<MenuRect> {
     if menu.is_some() {
         return vec![MenuRect {
@@ -243,7 +245,7 @@ pub(super) fn overlay_input_regions(
             height: viewport.1,
         }];
     }
-    let mut regions: Vec<MenuRect> = edit_slots
+    edit_slots
         .iter()
         .map(|slot| MenuRect {
             x: slot.x,
@@ -251,11 +253,7 @@ pub(super) fn overlay_input_regions(
             width: slot.size,
             height: slot.size,
         })
-        .collect();
-    if let Some(done) = edit_done {
-        regions.push(done);
-    }
-    regions
+        .collect()
 }
 
 /// The travel of the extrusion reveal: from inside the rail (0) to the
@@ -443,7 +441,7 @@ impl BarMenu {
     }
 
     /// The menu listing the native modules that are not on the Bar, to add
-    /// one to `zone`. `None` when every module is already there.
+    /// one to `zone`, then the maquette's « Terminer » row.
     #[cfg(test)]
     pub(super) fn open_add(
         zone: u8,
@@ -451,7 +449,13 @@ impl BarMenu {
         viewport: (f32, f32),
         hidden: &[BarModule],
     ) -> Option<Self> {
-        Self::open_add_on(zone, at, viewport, hidden, RailSide::Left)
+        Some(Self::open_add_on(
+            zone,
+            at,
+            viewport,
+            hidden,
+            RailSide::Left,
+        ))
     }
 
     pub(super) fn open_add_on(
@@ -460,11 +464,8 @@ impl BarMenu {
         viewport: (f32, f32),
         hidden: &[BarModule],
         side: RailSide,
-    ) -> Option<Self> {
-        if hidden.is_empty() {
-            return None;
-        }
-        let items: Vec<BarMenuItem> = hidden
+    ) -> Self {
+        let mut items: Vec<BarMenuItem> = hidden
             .iter()
             .map(|module| BarMenuItem {
                 action: BarMenuAction::Add {
@@ -482,8 +483,13 @@ impl BarMenu {
                 ),
             })
             .collect();
+        items.push(BarMenuItem {
+            action: BarMenuAction::DoneEdit,
+            label: gnos_i18n::t("Done").to_owned(),
+            icon: action_icon(BarMenuAction::DoneEdit, false, false),
+        });
         let rect = anchor_on(at, viewport, items.len(), side);
-        Some(Self {
+        Self {
             entry: None,
             locked: false,
             title: gnos_i18n::t("Add a module").to_owned(),
@@ -495,7 +501,7 @@ impl BarMenu {
             anchor: (at.0.clamp(0.0, viewport.0), at.1.clamp(0.0, viewport.1)),
             pressed: None,
             side,
-        })
+        }
     }
 
     /// The row index under a scene point, if any.
@@ -980,6 +986,11 @@ impl SceneHost {
                 }
                 crate::surface_prefs::SettingsChanged::announce(cx);
             }
+            BarMenuAction::DoneEdit => {
+                self.bar_edit_stop();
+                println!("GNOS_UX_BAR_EDIT state=stop reason=done");
+                cx.notify();
+            }
             BarMenuAction::Add { module, zone } => {
                 let Some(order) = self.bar_rest_order.clone() else {
                     println!("GNOS_UX_BAR_EDIT action=add module={module:?} outcome=NO_ORDER");
@@ -1153,6 +1164,10 @@ mod tests {
                 zone: 1
             }
         );
+        let done = add.items.last().expect("Done row");
+        assert_eq!(done.action, BarMenuAction::DoneEdit);
+        assert_eq!(done.label, "Done");
+        assert_eq!(done.icon, "check");
     }
 
     #[test]
@@ -1189,7 +1204,7 @@ mod tests {
             false,
             false,
         );
-        let regions = overlay_input_regions((916.0, 1042.0), Some(&menu), &[], None);
+        let regions = overlay_input_regions((916.0, 1042.0), Some(&menu), &[]);
         assert_eq!(regions.len(), 1);
         assert_eq!(
             (
@@ -1206,8 +1221,7 @@ mod tests {
             y: 300.0,
             size: 26.0,
         };
-        let regions =
-            overlay_input_regions((916.0, 1042.0), None, std::slice::from_ref(&slot), None);
+        let regions = overlay_input_regions((916.0, 1042.0), None, std::slice::from_ref(&slot));
         assert_eq!(regions.len(), 1);
         assert_eq!(
             (
@@ -1218,7 +1232,7 @@ mod tests {
             ),
             (20.0, 300.0, 26.0, 26.0)
         );
-        assert!(overlay_input_regions((916.0, 1042.0), None, &[], None).is_empty());
+        assert!(overlay_input_regions((916.0, 1042.0), None, &[]).is_empty());
     }
     #[test]
     fn menu_rows_hover_and_keyboard_selection_stay_in_bounds() {

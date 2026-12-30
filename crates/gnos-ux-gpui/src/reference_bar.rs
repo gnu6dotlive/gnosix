@@ -3007,6 +3007,7 @@ fn apply_bar_hover(
 }
 
 #[cfg(feature = "component-lab")]
+#[allow(clippy::too_many_arguments)]
 pub fn idle_bar_fixture_content(
     presentation: &BarPresentation,
     active_window_plan: Option<&crate::reference_active_window::ActiveWindowPlan>,
@@ -3015,6 +3016,7 @@ pub fn idle_bar_fixture_content(
     capsule_fill: u32,
     hovered: Option<IdleBarEntry>,
     focused: Option<IdleBarEntry>,
+    edit_slots: bool,
 ) -> Div {
     assemble_modules(
         div()
@@ -3036,6 +3038,7 @@ pub fn idle_bar_fixture_content(
             focused,
         ),
         &presentation.order,
+        edit_slots,
     )
 }
 
@@ -3046,13 +3049,27 @@ fn assemble_modules(
     root: Div,
     mut modules: Vec<(IdleBarEntry, AnyElement)>,
     order: &BarModuleOrder,
+    edit_slots: bool,
 ) -> Div {
     let mut root = root;
-    for entry in order.entries() {
-        if entry == IdleBarEntry::Spacer {
+    for (zone, group) in order.0.iter().enumerate() {
+        for entry in group {
+            if let Some(i) = modules.iter().position(|(e, _)| e == entry) {
+                root = root.child(modules.remove(i).1);
+            }
+        }
+        if edit_slots {
+            // BAR-01L: each zone's `+` slot is a flex child of the Bar, as in
+            // the maquette's `.bar .module.barslot` (40 px like a module).
+            root = root.child(
+                div()
+                    .flex_none()
+                    .w(px(crate::bar_strip::EDIT_SLOT))
+                    .h(px(crate::bar_strip::EDIT_SLOT)),
+            );
+        }
+        if zone < 2 {
             root = root.child(div().flex_1());
-        } else if let Some(i) = modules.iter().position(|(e, _)| *e == entry) {
-            root = root.child(modules.remove(i).1);
         }
     }
     root
@@ -3431,6 +3448,7 @@ pub fn idle_bar_row_content(
     capsule_fill: u32,
     hovered: Option<IdleBarEntry>,
     focused: Option<IdleBarEntry>,
+    edit_slots: bool,
 ) -> Div {
     assemble_modules(
         div()
@@ -3450,6 +3468,7 @@ pub fn idle_bar_row_content(
             focused,
         ),
         &presentation.order,
+        edit_slots,
     )
 }
 

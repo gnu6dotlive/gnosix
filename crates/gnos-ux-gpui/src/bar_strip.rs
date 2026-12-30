@@ -43,8 +43,12 @@ pub struct ModuleForm {
     pub horizontal: f32,
 }
 
+/// The edit mode's `+` slot, a Bar child like a module (`--r-control`
+/// slot 40 px in the maquette's `.bar .module.barslot`).
+pub const EDIT_SLOT: f32 = 40.0;
+
 impl ModuleForm {
-    fn along(&self, horizontal: bool) -> f32 {
+    pub(crate) fn along(&self, horizontal: bool) -> f32 {
         if horizontal {
             self.horizontal
         } else {

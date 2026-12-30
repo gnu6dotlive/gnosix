@@ -50,16 +50,26 @@ const { chromium } = require(pw);
     await page.waitForTimeout(900);
     await page.mouse.move(2, 2);
     await page.waitForTimeout(300);
-    if (action === 'bar-menu') {
+    if (action === 'bar-menu' || action === 'bar-edition') {
       const clock = page.locator('.bar .module[data-module=clock]');
       const box = await clock.boundingBox();
-      if (!box) throw new Error('bar-menu: clock module not found');
+      if (!box) throw new Error(`${action}: clock module not found`);
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+      await page.waitForTimeout(200);
+      if (await page.locator('.envelope').count() === 0) {
+        throw new Error(`${action}: menu envelope did not open`);
+      }
+      if (action === 'bar-edition') {
+        await page.locator('.envelope .eb[data-action="barmenu.bar"]').click();
+        await page.waitForTimeout(200);
+        await page.locator('.envelope .eb[data-action="barmenu.edit"]').click();
+        await page.waitForTimeout(400);
+        if (await page.locator('.bar.editing').count() !== 1) {
+          throw new Error('bar-edition: Bar did not enter edit mode');
+        }
+      }
       await page.mouse.move(16 + 700, 16 + 500);
       await page.waitForTimeout(500);
-      if (await page.locator('.envelope').count() === 0) {
-        throw new Error('bar-menu: menu envelope did not open');
-      }
     }
     if (errors.length) console.error('PAGEERRORS ' + JSON.stringify(errors));
     await page.locator('#holder').screenshot({ path: outPath });

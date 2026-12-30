@@ -92,7 +92,7 @@ def main() -> int:
     ap.add_argument("--state-template", type=Path,
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
-    ap.add_argument("--state", choices=("bureau-nu", "bar-menu"), default="bureau-nu",
+    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition"), default="bureau-nu",
                     help="frozen Q9 v2 state to pair (default: bureau-nu)")
     args = ap.parse_args()
     # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
@@ -103,6 +103,18 @@ def main() -> int:
     native = out / "native.png"
     web = out / "web.png"
     template = json.loads(args.state_template.read_text())
+    # Freeze the clock before the native capture and start early enough in
+    # the minute that both captures fall inside that minute (the native
+    # scene reads the system clock; the web state carries this timestamp).
+    frozen_time = args.time
+    if frozen_time is None:
+        if not args.native:
+            second = time.time() % 60.0
+            if second > 30.0:
+                time.sleep(60.0 - second + 0.5)
+        frozen_time = datetime.datetime.now(datetime.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:00Z")
+    print(f"Q9_FROZEN_TIME {frozen_time}")
     if args.native:
         native.write_bytes(args.native.read_bytes())
     else:
@@ -116,9 +128,9 @@ def main() -> int:
         # descriptors and would otherwise hold a pipe open after the script exits.
         smoke_out = out / "native-smoke.stdout.log"
         smoke_err = out / "native-smoke.stderr.log"
-        if args.state == "bar-menu":
+        if args.state in ("bar-menu", "bar-edition"):
             env["GNOS_INTERACT_SIZE"] = "916x1042"
-            env["GNOS_INTERACT_STOP"] = "bar-menu"
+            env["GNOS_INTERACT_STOP"] = args.state
             with smoke_out.open("w") as stdout, smoke_err.open("w") as stderr:
                 proc = subprocess.run(
                     [str(ROOT / "tools/nested-interact.sh"), str(args.scene)],
@@ -128,10 +140,11 @@ def main() -> int:
             if proc.returncode != 0:
                 print(smoke_err.read_text()[-1000:], file=sys.stderr)
                 return 1
-            shots = sorted((out / "native-run").glob("interact-*/02-clock-menu.png"),
+            shot_name = "02-clock-menu.png" if args.state == "bar-menu" else "04-edit-mode.png"
+            shots = sorted((out / "native-run").glob(f"interact-*/{shot_name}"),
                            key=lambda p: p.stat().st_mtime)
             if not shots:
-                print("no bar-menu screenshot in nested-interact output", file=sys.stderr)
+                print(f"no {args.state} screenshot in nested-interact output", file=sys.stderr)
                 return 1
             native.write_bytes(shots[-1].read_bytes())
         else:
@@ -160,9 +173,13 @@ def main() -> int:
     from tools.parity_diff import read_png
     width, height, _ = read_png(native)
     state = dict(template)
-    state["name"] = "bureau-nu" if args.state == "bureau-nu" else "bureau-bar-menu"
+    state["name"] = {
+        "bureau-nu": "bureau-nu",
+        "bar-menu": "bureau-bar-menu",
+        "bar-edition": "bureau-bar-edition",
+    }[args.state]
     state["lang"] = "en"
-    state["time"] = args.time or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:00Z")
+    state["time"] = frozen_time
     state["outputs"] = {"main": {"rect": {"x": 0, "y": 0, "w": width, "h": height},
                                   "rail": "left", "ws": {"active": 1, "previous": 1}}}
     state["layout"] = empty_layout(template["layout"])
@@ -175,8 +192,8 @@ def main() -> int:
     (out / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n")
     web_args = ["node", str(ROOT / "tools/q9_web_capture.cjs"), str(args.desk),
                 str(out / "state.json"), str(web), str(width), str(height)]
-    if args.state == "bar-menu":
-        web_args.append("bar-menu")
+    if args.state != "bureau-nu":
+        web_args.append(args.state)
     proc = subprocess.run(web_args, capture_output=True, text=True, timeout=120)
     print(proc.stdout.strip())
     if proc.returncode != 0:
@@ -189,11 +206,12 @@ def main() -> int:
     rail = evaluate(measure(web, native, crop=(0, 0, rail_w, height)), thresholds)
     rail["crop"] = {"x": 0, "y": 0, "width": rail_w, "height": height}
     (out / "report-rail.json").write_text(json.dumps(rail, indent=2) + "\n")
-    if args.state == "bar-menu":
+    if args.state in ("bar-menu", "bar-edition"):
         menu_w = min(width, 300)
+        report_name = "report-menu.json" if args.state == "bar-menu" else "report-edit.json"
         menu = evaluate(measure(web, native, crop=(0, 0, menu_w, height)), thresholds)
         menu["crop"] = {"x": 0, "y": 0, "width": menu_w, "height": height}
-        (out / "report-menu.json").write_text(json.dumps(menu, indent=2) + "\n")
+        (out / report_name).write_text(json.dumps(menu, indent=2) + "\n")
     for name, rep in (("full", full), ("rail", rail)):
         if "metrics" in rep:
             m = rep["metrics"]
