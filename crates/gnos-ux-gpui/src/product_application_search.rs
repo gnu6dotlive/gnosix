@@ -290,7 +290,7 @@ fn specialized_score<'a>(
     }
 }
 
-fn fuzzy_score(candidate: &str, query: &str) -> Option<u32> {
+pub(crate) fn fuzzy_score(candidate: &str, query: &str) -> Option<u32> {
     let candidate = candidate.to_lowercase();
     let terms = query
         .to_lowercase()

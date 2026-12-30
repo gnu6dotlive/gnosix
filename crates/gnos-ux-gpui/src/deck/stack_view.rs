@@ -64,10 +64,15 @@ fn placed(rect: Rect, origin: (f32, f32)) -> Div {
 }
 
 fn face_element(tile: &TilePaint) -> Div {
-    let colour = pip_colour(tile.row.entry.as_str());
-    let glyph = match &tile.row.icon {
-        Some(path) => img(path.clone()).w(px(16.0)).h(px(16.0)).into_any_element(),
-        None => crate::icons::icon("app-window", 17.0, COLOR_CARD_INK).into_any_element(),
+    let joker = tile.row.joker.and_then(crate::macros::get);
+    let colour = match joker {
+        Some(_) => crate::macros::JOKER_COLOUR | 0xff00_0000,
+        None => pip_colour(tile.row.entry.as_str()),
+    };
+    let glyph = match (joker, &tile.row.icon) {
+        (Some(def), _) => crate::icons::icon(def.icon, 17.0, COLOR_CARD_INK).into_any_element(),
+        (None, Some(path)) => img(path.clone()).w(px(16.0)).h(px(16.0)).into_any_element(),
+        (None, None) => crate::icons::icon("app-window", 17.0, COLOR_CARD_INK).into_any_element(),
     };
     div()
         .absolute()
@@ -321,9 +326,7 @@ fn empty_state(kind: StackEmpty, grid: Rect, origin: (f32, f32)) -> Div {
     let text = match kind {
         StackEmpty::NoApplications => gnos_i18n::t("No applications").to_owned(),
         StackEmpty::NoResults => gnos_i18n::t("No results").to_owned(),
-        StackEmpty::NoMacros => {
-            gnos_i18n::t("No macros yet: the Controls macro authority is not ported.").to_owned()
-        }
+        StackEmpty::NoMacros => gnos_i18n::t("No macros in the registry.").to_owned(),
         StackEmpty::NoResultsIn(category) => gnos_i18n::tf(
             "No results in {category}",
             &[("category", category.label())],

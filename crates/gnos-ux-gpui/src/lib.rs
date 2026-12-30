@@ -17,6 +17,7 @@ pub mod lab_topology_compare;
 #[cfg(feature = "component-lab")]
 pub mod lab_topology_view;
 pub mod lifecycle;
+pub mod macros;
 mod motion_preference;
 /// APPSTACK-UX-02 / SETTINGS-UX-01: the Deck panel's rail geometry.
 pub mod panel_rail;

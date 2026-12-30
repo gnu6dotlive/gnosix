@@ -19,6 +19,11 @@ Gnosix n'a pas encore d'autorité des macros ni de table de raccourcis signée
 
 ## Decision
 
+> **Mise à jour 2026-12-30 (ADR-021)** : l’autorité des macros et les
+> Jokers étant portés, ★ Jokers n’est plus vide : il liste la table des
+> macros (Focus mode, Morning), cherchée par nom seulement ; le message de
+> repli `NoMacros` ne sert plus qu’à un registre vide.
+
 1. **`AppCategory` passe à quatre variantes** (`Internet`, `Development`,
    `Media`, `System`), libellés `Internet`, `Development`, `Multimedia`,
    `System`, slugs `internet`, `development`, `media`, `system`. Le mapping

@@ -1,0 +1,12 @@
+GNOS_UX_APPSTACK state=settled open=true phase=1.000 envelope=[160.0,205.6,646.0,743.4] search=[174.0,257.6,618.0,40.0] rail_view=[174.0,303.6,122.0,631.4] rail_hidden=- grid=[306.0,303.6,486.0,631.4] columns=6 empty=false empty_kind=none feedback=false current=0ad.desktop keys=grid scope=all intent=browse mode=name prefix=0 rail=[{all rect=[174.0,303.6,122.0,32.0] current=true in_view=true count=- enabled=true};{internet rect=[174.0,337.6,122.0,32.0] current=false in_view=true count=- enabled=true};{development rect=[174.0,371.6,122.0,32.0] current=false in_view=true count=- enabled=true};{me
+GNOS_UX_APPSTACK_SCOPE scope=jokers via=press keys=grid count=-
+GNOS_UX_APPSTACK state=settled open=true phase=1.000 envelope=[160.0,635.0,646.0,314.0] search=[174.0,687.0,618.0,40.0] rail_view=[174.0,733.0,122.0,202.0] rail_hidden=- grid=[306.0,733.0,486.0,202.0] columns=6 empty=false empty_kind=none feedback=false current=joker-macro-focus-mode.desktop keys=grid scope=jokers intent=browse mode=name prefix=0 rail=[{all rect=[174.0,733.0,122.0,32.0] current=false in_view=true count=- enabled=true};{internet rect=[174.0,767.0,122.0,32.0] current=false in_view=true count=- enabled=true};{development rect=[174.0,801.0,122.0,32.0] current=false in_view=true co
+GNOS_UX_DECK_PINS status=loaded count=0
+GNOS_UX_DECK_PINS status=default source=catalog count=1 pins=[joker:macro.focus-mode]
+GNOS_UX_DECK deck=[382.9,945.0,158.1,87.0] control=[499.1,990.0,32.0,32.0] separators=1 cards=[{joker:macro.focus-mode pinned=true windows=0 focused=false rect=[392.9,955.0,48.0,67.0]}] modules=[{gnosix.dictation rect=[461.9,990.0,32.0,32.0]};{gnosix.settings rect=[480.5,990.0,32.0,32.0]};{gnosix.appstack rect=[499.1,990.0,32.0,32.0]}] menu=None
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=0 action=wm.ws.3 outcome=Skipped detail=no_workspace_3
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=1 action=launch.terminal outcome=Skipped detail=no_application_for_terminal
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=2 action=launch.browser outcome=Skipped detail=no_application_for_browser
+GNOS_UX_MACRO_STEP id=macro.focus-mode index=3 action=notifications.dnd outcome=Skipped detail=dnd_unavailable
+GNOS_UX_MACRO state=run id=macro.focus-mode name="Focus mode" steps=4 ran=0 skipped=4
+GNOS_UX_DECK_PINS status=default source=catalog count=7 pins=[gparted.desktop;com.mitchellh.ghostty.desktop;micro.desktop;google-chrome-beta.desktop;mpv.desktop;org.telegram.desktop.desktop;joker:macro.focus-mode]

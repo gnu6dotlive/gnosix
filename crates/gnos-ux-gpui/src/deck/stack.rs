@@ -133,6 +133,8 @@ pub struct AppRow {
     /// A04: a window of it is open; it is pinned to the Deck.
     pub running: bool,
     pub pinned: bool,
+    /// V-008: the macro id when the row is a Joker (`joker:<macro id>`).
+    pub joker: Option<&'static str>,
 }
 
 /// Successful launches this session, per entry.
@@ -196,6 +198,8 @@ pub struct StackOutcome {
     pub closed: bool,
     /// Launch this tile through the typed capability.
     pub launch: Option<(DesktopEntryId, CatalogGeneration)>,
+    /// V-008: a Joker tile plays this macro (its id in the macro table).
+    pub macro_run: Option<&'static str>,
     /// A tile was pulled out of the grid (DECK-01D): the AppStack retracts
     /// and the scene carries this application to the Deck.
     pub drag: Option<AppRow>,
@@ -811,7 +815,7 @@ impl StackHost {
         if self.intent == FieldIntent::UnknownMode {
             return Some(StackEmpty::UnknownMode);
         }
-        if self.tab == StackTab::Jokers {
+        if self.tab == StackTab::Jokers && !self.searching() {
             return Some(StackEmpty::NoMacros);
         }
         Some(if !self.searching() {
@@ -1292,9 +1296,17 @@ impl StackHost {
         self.clamp_scroll();
     }
 
-    fn launch_current(&self) -> Option<(DesktopEntryId, CatalogGeneration)> {
-        self.current()
-            .map(|row| (row.entry.clone(), row.generation.clone()))
+    fn launch_current(
+        &self,
+    ) -> (
+        Option<(DesktopEntryId, CatalogGeneration)>,
+        Option<&'static str>,
+    ) {
+        match self.current() {
+            Some(row) if row.joker.is_some() => (None, row.joker),
+            Some(row) => (Some((row.entry.clone(), row.generation.clone())), None),
+            None => (None, None),
+        }
     }
 
     pub fn key(&mut self, key: StackKey) -> StackOutcome {
@@ -1415,7 +1427,9 @@ impl StackHost {
             StackKey::PageUp => rows(i, page, -1),
             StackKey::PageDown => rows(i, page, 1),
             StackKey::Enter => {
-                outcome.launch = self.launch_current();
+                let (launch, macro_run) = self.launch_current();
+                outcome.launch = launch;
+                outcome.macro_run = macro_run;
                 return outcome;
             }
             StackKey::Escape => return self.close(),
@@ -1510,6 +1524,7 @@ impl StackHost {
             let press = *press;
             if press.moved
                 && let Some(row) = press.tile.and_then(|i| self.tile_row(i)).cloned()
+                && row.joker.is_none()
             {
                 let mut closed = self.close();
                 closed.drag = Some(row);
@@ -1654,7 +1669,9 @@ impl StackHost {
         {
             self.current = Some(index);
             outcome.changed = true;
-            outcome.launch = self.launch_current();
+            let (launch, macro_run) = self.launch_current();
+            outcome.launch = launch;
+            outcome.macro_run = macro_run;
         }
         outcome
     }

@@ -222,6 +222,24 @@ Recapture Q9 v2 des **15 états** : tous **pass** (`bureau-nu`
 `0.0193`/`0.0425`/`0.0192` ; `deck-formes` luma `0.0081` ; `reglages` luma
 `0.0193`). Preuves `docs/evidence/default-hand/`.
 
+## V-008 : autorité des macros et Jokers (2026-12-30, ADR-021)
+
+La table native des macros (`macro.focus-mode` Focus mode, `macro.morning`
+Morning) alimente ★ Jokers dans l’AppStack (Focus mode puis Morning, sans
+en-têtes, recherche par nom seulement), la main par défaut (Joker rose
+`joker:macro.focus-mode` en septième carte) et le Deck (clic = macro). Le
+repli `Filesystem` complète le rôle Fichiers quand aucun
+`FileManager`/`FileTools` n’est installé : la main native compte sept cartes
+comme la maquette. Imbriqué : `JOKERS_CAPTURE_OK`
+(`docs/evidence/macros-jokers/08d-appstack-jokers.png`), `JOKER_RUN_OK`
+(`GNOS_UX_MACRO state=run id=macro.focus-mode … ran=0 skipped=4` sur
+catalogue vide), `SMOKE_OK layers=6`. Recapture Q9 v2 des **15 états** :
+tous **pass**, avec un gain net — `applications` `mae=0.0153`,
+`changed=0.0453`, `luma=0.0148` (rail `0.0102`/`0.0322`/`0.0102`) ;
+`bureau-nu` `0.0093`/`0.0272`/`0.0091` ; `reglages` luma `0.0154` ;
+`deck-jetons` `0.0176`/`0.0422`/`0.0175`. Preuves
+`docs/evidence/macros-jokers/`.
+
 ## Première paire réelle (2026-12-29)
 
 `python3 tools/q9_v2_capture.py` capture le bureau vide en 916×1042 :

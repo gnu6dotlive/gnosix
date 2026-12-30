@@ -285,7 +285,8 @@ fn default_cards_follow_the_mockup_roles_in_order() {
             "editor.desktop",
             "browser.desktop",
             "audio.desktop",
-            "chat.desktop"
+            "chat.desktop",
+            "joker:macro.focus-mode"
         ]
     );
 }
@@ -305,15 +306,16 @@ fn default_cards_fall_back_to_the_generic_player_and_never_repeat_an_app() {
     );
     assert_eq!(
         default_pins(&installed),
-        ["all.desktop", "chat.desktop"],
-        "one app fills several roles once; Player covers music"
+        ["all.desktop", "chat.desktop", "joker:macro.focus-mode"],
+        "one app fills several roles once; Player covers music; the Joker closes the hand"
     );
-    assert!(
+    assert_eq!(
         default_pins(&installed_with(
             "none",
             &[("game.desktop", "Game", "Game;")]
-        ))
-        .is_empty()
+        )),
+        ["joker:macro.focus-mode"],
+        "even an empty catalogue keeps the mockup's Joker"
     );
 }
 
@@ -629,7 +631,8 @@ fn default_roles_cover_file_tools_and_mockup_names_without_categories() {
             "org.gnome.TextEditor.desktop",
             "firefox.desktop",
             "spotify.desktop",
-            "discord.desktop"
+            "discord.desktop",
+            "joker:macro.focus-mode"
         ],
         "FileTools fills Files, then usual ids/names fill a role with no category"
     );
@@ -646,9 +649,51 @@ fn default_roles_prefer_a_category_match_over_a_name_hint() {
     );
     assert_eq!(
         default_pins(&installed),
-        ["micro.desktop"],
+        ["micro.desktop", "joker:macro.focus-mode"],
         "a desktop category outranks a name hint for the same role"
     );
     let hint_only = installed_with("hint-only", &[("code.desktop", "Code", "Utility;")]);
-    assert_eq!(default_pins(&hint_only), ["code.desktop"]);
+    assert_eq!(
+        default_pins(&hint_only),
+        ["code.desktop", "joker:macro.focus-mode"]
+    );
+}
+
+#[test]
+fn deck_cards_resolve_a_joker_pin_to_the_mockup_focus_macro_card() {
+    let cards = deck_cards(
+        &["joker:macro.focus-mode".to_owned()],
+        &[],
+        &[],
+        |_| None,
+        |_| false,
+    );
+    assert_eq!(cards.len(), 1);
+    assert_eq!(cards[0].key, "joker:macro.focus-mode");
+    assert_eq!(cards[0].name, "Focus mode");
+    assert_eq!(cards[0].suit, "★");
+    assert!(cards[0].entry.is_none() && cards[0].pinned);
+    assert_eq!(
+        crate::macros::joker_macro(&cards[0].key),
+        Some("macro.focus-mode")
+    );
+}
+
+#[test]
+fn default_roles_use_a_filesystem_tool_as_the_last_resort_for_files() {
+    let installed = installed_with(
+        "filesystem",
+        &[
+            ("gparted.desktop", "GParted", "GNOME;System;Filesystem;"),
+            ("terminal.desktop", "Terminal", "System;TerminalEmulator;"),
+        ],
+    );
+    assert_eq!(
+        default_pins(&installed),
+        [
+            "gparted.desktop",
+            "terminal.desktop",
+            "joker:macro.focus-mode"
+        ]
+    );
 }

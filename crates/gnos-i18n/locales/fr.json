@@ -629,5 +629,7 @@
   "Tokens stacked at rest": "Jetons serrés au repos",
   "Jokers": "Jokers",
   "Multimedia": "Multimédia",
-  "No macros yet: the Controls macro authority is not ported.": "Aucune macro pour l’instant : l’autorité des macros de Contrôles n’est pas portée."
+  "Focus mode": "Mode focus",
+  "Morning": "Matin",
+  "No macros in the registry.": "Aucune macro dans le registre."
 }

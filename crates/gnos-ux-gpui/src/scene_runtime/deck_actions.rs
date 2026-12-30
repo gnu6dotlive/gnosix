@@ -412,7 +412,10 @@ impl SceneHost {
         let Some(card) = self.deck_cards.iter().find(|c| c.key == press.key).cloned() else {
             return;
         };
-        if card.entry.is_none() && card.windows.is_empty() {
+        if card.entry.is_none()
+            && card.windows.is_empty()
+            && crate::macros::joker_macro(&card.key).is_none()
+        {
             return;
         }
         self.deck_press = None;
@@ -1377,6 +1380,7 @@ impl SceneHost {
                 crate::theme::fixed(0x111418ff)
             }
         };
+        let joker = crate::macros::joker_macro(&drag.key).and_then(crate::macros::get);
         let red = drag.suit == "♦" || drag.suit == "♥";
         let idx_ink = if !red {
             face_ink()
@@ -1393,6 +1397,18 @@ impl SceneHost {
             .unwrap_or_default();
         let glyph_size = held.pip * 0.70;
         let make_glyph = || -> gpui::AnyElement {
+            if let Some(def) = joker {
+                return crate::icons::icon(
+                    def.icon,
+                    glyph_size,
+                    if held.tile {
+                        crate::macros::JOKER_COLOUR
+                    } else {
+                        0x111418ff
+                    },
+                )
+                .into_any_element();
+            }
             match &drag.icon {
                 Some(path) => gpui::img(path.clone())
                     .w(px(glyph_size))
@@ -1421,7 +1437,11 @@ impl SceneHost {
                     .into_any_element(),
             }
         };
-        let pip_colour = crate::theme::fixed(crate::deck::stack_view::pip_colour(&drag.key));
+        let pip_colour = crate::theme::fixed(if joker.is_some() {
+            crate::macros::JOKER_COLOUR | 0xff00_0000
+        } else {
+            crate::deck::stack_view::pip_colour(&drag.key)
+        });
         let target = drag.target();
         let (ring, ring_w) = match target {
             DropTarget::Insert(_) | DropTarget::Stash | DropTarget::Launch => {

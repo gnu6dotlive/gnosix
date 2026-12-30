@@ -472,34 +472,51 @@ impl SceneHost {
                 (look.card_w - 2.0) * 0.52
             };
             let pip = pip_base * unit;
-            let glyph = match card.icon.as_deref().and_then(|name| self.app_icon(name)) {
-                Some(path) => gpui::img(path)
-                    .w(px(pip * 0.70))
-                    .h(px(pip * 0.70))
-                    .rounded(px(4.0 * unit))
-                    .into_any_element(),
-                None => div()
-                    .size(px(pip * 0.70))
-                    .rounded(px(if tile { 6.0 * unit } else { 7.0 * unit }))
-                    .bg(if tile {
-                        crate::theme::fixed(0x252b31ff)
+            let joker = crate::macros::joker_macro(&card.key).and_then(crate::macros::get);
+            let glyph = match joker {
+                Some(def) => crate::icons::icon(
+                    def.icon,
+                    pip * 0.70,
+                    if tile {
+                        crate::macros::JOKER_COLOUR
                     } else {
-                        crate::theme::fixed(0x111418ff)
-                    })
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
-                    .text_size(px((if tile { 14.0 } else { 12.0 }) * unit))
-                    .text_color(if tile {
-                        crate::theme::fixed(0xf7f3edff)
-                    } else {
-                        crate::theme::fixed(0x111418ff)
-                    })
-                    .child(card.badge())
-                    .into_any_element(),
+                        0x111418ff
+                    },
+                )
+                .into_any_element(),
+                None => match card.icon.as_deref().and_then(|name| self.app_icon(name)) {
+                    Some(path) => gpui::img(path)
+                        .w(px(pip * 0.70))
+                        .h(px(pip * 0.70))
+                        .rounded(px(4.0 * unit))
+                        .into_any_element(),
+                    None => div()
+                        .size(px(pip * 0.70))
+                        .rounded(px(if tile { 6.0 * unit } else { 7.0 * unit }))
+                        .bg(if tile {
+                            crate::theme::fixed(0x252b31ff)
+                        } else {
+                            crate::theme::fixed(0x111418ff)
+                        })
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
+                        .text_size(px((if tile { 14.0 } else { 12.0 }) * unit))
+                        .text_color(if tile {
+                            crate::theme::fixed(0xf7f3edff)
+                        } else {
+                            crate::theme::fixed(0x111418ff)
+                        })
+                        .child(card.badge())
+                        .into_any_element(),
+                },
             };
-            let pip_colour = crate::deck::stack_view::pip_colour(&card.key);
+            let pip_colour = if joker.is_some() {
+                crate::macros::JOKER_COLOUR | 0xff00_0000
+            } else {
+                crate::deck::stack_view::pip_colour(&card.key)
+            };
             let pip_el = if tile {
                 div()
                     .absolute()
@@ -1302,6 +1319,11 @@ impl SceneHost {
         let Some(card) = self.deck_cards.iter().find(|c| c.key == key).cloned() else {
             return;
         };
+        if let Some(macro_id) = crate::macros::joker_macro(&card.key) {
+            self.run_macro(macro_id, window, cx);
+            cx.notify();
+            return;
+        }
         let target = card
             .windows
             .iter()
