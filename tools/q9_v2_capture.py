@@ -259,6 +259,24 @@ def main() -> int:
         if args.state in ("bar-menu", "bar-edition", "utilities", "reglages", "reglages-deck", "reglages-mouvements", "reglages-controles", "applications"):
             env["GNOS_INTERACT_SIZE"] = "916x1042"
             env["GNOS_INTERACT_STOP"] = args.state
+            if args.state == "reglages-controles":
+                # The mockup's Controls fixture is a sample hyprland.conf
+                # (USER_CONF) with the block in a dedicated gnosix.conf; seed
+                # the isolated sandbox with the same pair so both sides read
+                # the same drift (never the host's own config).
+                seed = out / "controls-host-conf"
+                seed.mkdir(exist_ok=True)
+                js = (
+                    "import(" + repr((args.desk / "src/controls/controls.js").resolve().as_uri()) + ")"
+                    ".then(m=>{const fs=require('fs');"
+                    "fs.writeFileSync(process.argv[1], m.USER_CONF);"
+                    "fs.writeFileSync(process.argv[2], m.signedBlock(m.defaultRegistry(), []));"
+                    "});"
+                )
+                subprocess.run(
+                    ["node", "-e", js, str(seed / "hyprland.conf"), str(seed / "gnosix.conf")],
+                    check=True)
+                env["GNOS_INTERACT_SEED_CONF_DIR"] = str(seed)
             if args.state == "applications":
                 # The reference fixture holds 12 sample apps in two rows;
                 # hidden_apps is a supported native preference, set in the

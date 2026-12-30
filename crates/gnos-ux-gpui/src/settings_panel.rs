@@ -45,6 +45,18 @@ pub fn line_height(line: &SettingsLine) -> f32 {
         | SettingsLine::Stepper { .. }
         | SettingsLine::Shortcut { .. }
         | SettingsLine::TextField { .. } => 34.0,
+        SettingsLine::BlockStatus { .. } => 54.0,
+        SettingsLine::Counts { .. } => 26.0,
+        SettingsLine::DriftCard { detail, .. } => {
+            if detail.chars().count() > 70 {
+                133.0
+            } else {
+                117.0
+            }
+        }
+        SettingsLine::Receipt { .. } => 22.0,
+        SettingsLine::Search { .. } => 38.0,
+        SettingsLine::Button { .. } => 33.0,
         SettingsLine::Info { kind, .. } => match kind {
             crate::bar_status_popouts::InfoRowKind::Profiles { .. } => 44.0,
             _ => 34.0,
@@ -193,7 +205,14 @@ fn line_buttons(line: &SettingsLine, rect: Rect) -> Vec<(Rect, SettingsAction)> 
             ),
             *action,
         )],
-        SettingsLine::Segment { .. } | SettingsLine::Slider { .. } => Vec::new(),
+        SettingsLine::Segment { .. }
+        | SettingsLine::Slider { .. }
+        | SettingsLine::BlockStatus { .. }
+        | SettingsLine::Counts { .. }
+        | SettingsLine::DriftCard { .. }
+        | SettingsLine::Receipt { .. }
+        | SettingsLine::Search { .. }
+        | SettingsLine::Button { .. } => Vec::new(),
         _ => Vec::new(),
     }
 }
