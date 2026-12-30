@@ -4561,7 +4561,8 @@ mod tests {
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
-    /// most 123 choice and stepper controls (90 on the default facts, 91
+    /// most 253 choice and stepper controls (ADR-025: Mouvements 37 then
+    /// Contrôles 93; 123 today before those pages land; 90 on the default facts, 91
     /// with the profile client, 105 with the shell's surfaces, 121 with the
     /// Fenêtres window options, focus frame and edge switch). Adding one
     /// takes another's place, or an ADR raises the ratchet and says why
@@ -4578,7 +4579,8 @@ mod tests {
     /// `#rrggbb`, so the count stays 121; ADR-017: the Deck look controls,
     /// 113 to 121 on the default facts, with the three fan sliders only in
     /// the Fan composition; ADR-018: stacked tokens and the group gap,
-    /// 121 to 123 on the default facts).
+    /// 121 to 123 on the default facts; ADR-025 raises the ceiling to 253
+    /// for S-006's Mouvements (37) then Contrôles (93) pages).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -4605,7 +4607,7 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 123;
+    const SETTINGS_CONTROLS_RATCHET: usize = 253;
 
     #[test]
     fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {

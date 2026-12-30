@@ -1,9 +1,11 @@
-# S-006 — Mesure SUR-012 et projet d’ADR-025 (Mouvements, Contrôles, Labo)
+# S-006 — Mesure SUR-012 et ADR-025 (Mouvements, Contrôles, Labo)
 
-**Statut : proposition soumise à décision de l’opérateur (2026-12-30).**
-Aucun plafond ni aucune page n’est modifié par ce document ; il fixe la mesure
-avant implémentation, comme l’exige SUR-012 (une surface nouvelle nomme la
-décision utilisateur qu’elle remplace et son coût est compté).
+**Statut : acceptée par l’opérateur le 2026-12-30 (ADR-025) — plafond
+23 pages / 253 contrôles, Mouvements puis Contrôles, pas de page Labo
+produit.** Le document fixe la mesure avant implémentation, comme l’exige
+SUR-012 (une surface nouvelle nomme la décision utilisateur qu’elle remplace
+et son coût est compté) ; le registre pur `motion_contracts` est livré en
+premier, la page Mouvements et la page Contrôles suivent.
 
 ## 1. État natif mesuré (faits par défaut)
 
@@ -165,11 +167,13 @@ La page `lab` de la maquette est explicitement hors shell (`navPages` la
 retire hors labo, `labPage` le dit). Le labo natif reste `component-lab` ;
 aucune page produit ni contrôle de plus.
 
-## 4. Décision demandée (ADR-025)
+## 4. Décision retenue (ADR-025, 2026-12-30)
 
-Accepter le projet d’ADR-025 : plafond **23 pages / 253 contrôles** sur les
-faits par défaut, pages **Mouvements** et **Contrôles** en catégorie Shell,
-pas de page Labo produit ; implémenter d’abord les autorités (moteur de
-contrats de vol, puis registre de raccourcis/table). Option réduite possible :
-**Mouvements seul** d’abord (22 pages / 160 contrôles) et Contrôles dans un
-second ADR une fois l’autorité de bloc signé tranchée.
+L’opérateur a retenu l’option recommandée : plafond **23 pages / 253
+contrôles** sur les faits par défaut, pages **Mouvements** puis
+**Contrôles** en catégorie Shell, pas de page Labo produit. Les autorités
+sont portées avant chaque page : le registre pur `motion_contracts` est
+livré ; la page Mouvements (overrides persistés, actions, Q9) puis
+Contrôles (registre de raccourcis, bloc signé, macros/commandes) suivent.
+`SETTINGS_CONTROLS_RATCHET` vaut 253 ; `PAGES` reste à 21 pages / 123
+contrôles tant que les pages ne sont pas livrées.

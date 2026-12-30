@@ -54,10 +54,12 @@ that is not the user's to choose is a default, a design token or a
 resource guard in the code, not a setting. Settings are pages by subject
 with few controls that matter first, and no catch-all page of
 implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
-the inventory's ratchet (21 pages, 123 controls at most on the default facts
-measured by `settings_controls_hold_their_ratchet`); a new control takes
-another's place, or an ADR raises the ratchet and says why (gnosix.ds
-SUR-012; skwir ADR-072). Twenty-four ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
+the inventory's ratchet (21 pages / 123 controls today; ADR-025 authorises
+23 pages / 253 controls on the default facts measured by
+`settings_controls_hold_their_ratchet` for the S-006 pages Mouvements then
+Contrôles); a new control takes another's place, or an ADR raises the
+ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Twenty-five ADRs
+did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
 page, 20 pages — all 11 native controls have landed: the material spring,
 Congé, Arrondi, Marge autour des cartes, Retrait des cartes du bord, frame
 thickness and rounding, Coins du trou), ADR-002
@@ -119,4 +121,7 @@ picture wallpaper; no Settings inventory change) and ADR-023
 in the shell field and material law; no Settings inventory change) and
 ADR-024 (`docs/decisions/ADR-024-macros-delai-glisser-joker.md`, 160 ms
 between macro steps and dragging a Joker out of the AppStack; no Settings
-inventory change).
+inventory change) and ADR-025
+(`docs/decisions/ADR-025-plafond-s006-mouvements-controles.md`, SUR-012
+ceiling raised to 23 pages / 253 controls for S-006's Mouvements then
+Contrôles pages, Labo kept out of the product).

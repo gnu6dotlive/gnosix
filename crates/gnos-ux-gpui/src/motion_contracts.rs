@@ -1,0 +1,603 @@
+//! S-006 / ADR-025: declared motion contracts.
+//!
+//! Native port of the mockup's pure motion registry (`gnu6/desk`
+//! `src/motion/motion.js`): a contract declares one movement between two
+//! places by its ends — path, turn, duration, ease and reduced-motion
+//! behaviour, never a fade. The registry refuses a second contract for the
+//! same ends and a broken contract when it is defined; operator overrides
+//! are laid on top of a resolved contract and refused whole if they break
+//! it. Flight contracts (everything but the layout motions) feed the
+//! Mouvements page; the same values are what the native motion paths read.
+
+use serde::{Deserialize, Serialize};
+
+/// Every place a motion can start from or land on, as the mockup declares
+/// them (`PLACES`). Patterns used by contracts are `*` and `prefix.*`.
+pub const PLACES: &[&str] = &[
+    "desktop.window",
+    "deck.hand.card",
+    "deck.stash.card",
+    "deck.module.token",
+    "appstack.card",
+    "bar.ws",
+    "discard",
+    "surface.panel",
+    "held.card",
+    "held.window",
+    // the layout of a workspace: the windows already there, sliding to new tiles
+    "desktop.layout",
+    // the Bar's envelope, from one module to the next
+    "bar.envelope",
+];
+
+/// The layout motions: each has its own row (a duration), not a flight's
+/// path and turn.
+pub const LAYOUT_PLACES: &[&str] = &["desktop.layout", "bar.envelope"];
+
+/// The properties a contract may carry: transitions only, never a fade.
+pub const ALLOWED_PROPS: &[&str] = &["x", "y", "w", "h", "rot", "turn", "clip", "scale"];
+
+/// The retile finishes this many milliseconds before the landing.
+pub const RETILE_MARGIN_MS: f32 = 40.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContractPath {
+    Straight,
+    Arc,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContractTurn {
+    None,
+    #[serde(rename = "flipX")]
+    FlipX,
+    #[serde(rename = "flipY")]
+    FlipY,
+    Fold,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContractEase {
+    Linear,
+    Standard,
+    Out,
+    In,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContractReduced {
+    Snap,
+    Short,
+}
+
+/// One declared contract. The ends are static places or patterns of the
+/// registry; operator changes go through `MotionOverride`, never through a
+/// redefinition.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MotionContract {
+    pub from: &'static str,
+    pub to: &'static str,
+    pub dur_ms: f32,
+    pub path: ContractPath,
+    pub arc: f32,
+    pub turn: ContractTurn,
+    pub turn_at: f32,
+    pub ease: ContractEase,
+    pub reduced: ContractReduced,
+    pub props: &'static [&'static str],
+}
+
+impl MotionContract {
+    /// The contract's key in the overrides map (`from->to`).
+    pub fn key(&self) -> String {
+        contract_key(self.from, self.to)
+    }
+
+    /// Whether this contract is a flight (shown on Mouvements) rather than a
+    /// layout motion.
+    pub fn is_flight(&self) -> bool {
+        !LAYOUT_PLACES.contains(&self.from)
+    }
+}
+
+/// The contract key the overrides use (`from->to`).
+pub fn contract_key(from: &str, to: &str) -> String {
+    format!("{from}->{to}")
+}
+
+/// A pattern matches an exact place, `*`, or a `prefix.*` family.
+pub fn place_matches(pattern: &str, place: &str) -> bool {
+    pattern == "*"
+        || pattern == place
+        || (pattern.ends_with(".*") && place.starts_with(&pattern[..pattern.len() - 1]))
+}
+
+/// How specific an end pattern is: wildcard, family, or exact.
+pub fn specificity(pattern: &str) -> u32 {
+    if pattern == "*" {
+        0
+    } else if pattern.ends_with(".*") {
+        pattern.split('.').count() as u32
+    } else {
+        100
+    }
+}
+
+/// Whether a place pattern or place is legal for one end of a contract.
+pub fn place_ok(place: &str) -> bool {
+    place == "*"
+        || PLACES.contains(&place)
+        || place_matches(place, PLACES[0]) && place.ends_with(".*")
+        || (place.ends_with(".*") && PLACES.iter().any(|p| place_matches(place, p)))
+}
+
+/// Every reason a contract breaks the declared invariants (empty when valid).
+pub fn check_contract(c: &MotionContract) -> Vec<&'static str> {
+    let mut bad = Vec::new();
+    if c.from.is_empty() || c.to.is_empty() {
+        bad.push("needs from and to");
+    } else {
+        if !place_ok(c.from) {
+            bad.push("from place unknown");
+        }
+        if !place_ok(c.to) {
+            bad.push("to place unknown");
+        }
+    }
+    if !c.dur_ms.is_finite() || c.dur_ms <= 0.0 {
+        bad.push("dur must be > 0");
+    }
+    if !c.turn_at.is_finite() || c.turn_at <= 0.0 || c.turn_at >= 1.0 {
+        bad.push("turnAt must be in (0, 1)");
+    }
+    if c.props.iter().any(|p| !ALLOWED_PROPS.contains(p)) {
+        bad.push("prop is not a transition (no fades)");
+    }
+    bad
+}
+
+/// Operator overrides for one contract, laid over the declared one.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct MotionOverride {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dur_ms: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<ContractPath>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arc: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn: Option<ContractTurn>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn_at: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ease: Option<ContractEase>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reduced: Option<ContractReduced>,
+}
+
+impl MotionOverride {
+    pub fn is_empty(&self) -> bool {
+        self.dur_ms.is_none()
+            && self.path.is_none()
+            && self.arc.is_none()
+            && self.turn.is_none()
+            && self.turn_at.is_none()
+            && self.ease.is_none()
+            && self.reduced.is_none()
+    }
+}
+
+/// Lay an override over a declared contract, without changing its ends.
+pub fn apply_override(base: &MotionContract, o: &MotionOverride) -> MotionContract {
+    MotionContract {
+        from: base.from,
+        to: base.to,
+        dur_ms: o.dur_ms.unwrap_or(base.dur_ms),
+        path: o.path.unwrap_or(base.path),
+        arc: o.arc.unwrap_or(base.arc),
+        turn: o.turn.unwrap_or(base.turn),
+        turn_at: o.turn_at.unwrap_or(base.turn_at),
+        ease: o.ease.unwrap_or(base.ease),
+        reduced: o.reduced.unwrap_or(base.reduced),
+        props: base.props,
+    }
+}
+
+/// The registry of declared contracts.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MotionRegistry {
+    contracts: Vec<MotionContract>,
+}
+
+impl MotionRegistry {
+    /// An empty registry.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Declare one contract. A broken contract, or a second contract for the
+    /// same ends, is refused when it is written, not when it plays.
+    pub fn define(&mut self, spec: MotionContract) -> Result<(), String> {
+        let key = spec.key();
+        if self.contracts.iter().any(|c| c.key() == key) {
+            return Err(format!(
+                "motion contract {key}: already declared (use overrides to change it)"
+            ));
+        }
+        let bad = check_contract(&spec);
+        if !bad.is_empty() {
+            return Err(format!("motion contract {key}: {}", bad.join("; ")));
+        }
+        self.contracts.push(spec);
+        Ok(())
+    }
+
+    /// The declared contracts, in declaration order.
+    pub fn contracts(&self) -> &[MotionContract] {
+        &self.contracts
+    }
+
+    /// The flights shown on Mouvements (layout motions excluded), in
+    /// declaration order.
+    pub fn flights(&self) -> impl Iterator<Item = &MotionContract> {
+        self.contracts.iter().filter(|c| c.is_flight())
+    }
+
+    /// The default contracts of the shell, in the mockup's order.
+    pub fn defaults() -> Self {
+        let base = |from: &'static str, to: &'static str| MotionContract {
+            from,
+            to,
+            dur_ms: 300.0,
+            path: ContractPath::Straight,
+            arc: 0.0,
+            turn: ContractTurn::None,
+            turn_at: 0.5,
+            ease: ContractEase::Standard,
+            reduced: ContractReduced::Snap,
+            props: &["x", "y", "w", "h", "rot", "turn"],
+        };
+        let no_turn = &["x", "y", "w", "h", "rot"];
+        let layout = &["x", "y", "w", "h"];
+        let specs = [
+            MotionContract {
+                from: "desktop.window",
+                to: "deck.stash.card",
+                dur_ms: 340.0,
+                path: ContractPath::Arc,
+                arc: 40.0,
+                turn: ContractTurn::Fold,
+                turn_at: 0.55,
+                ..base("desktop.window", "deck.stash.card")
+            },
+            MotionContract {
+                from: "deck.stash.card",
+                to: "desktop.window",
+                dur_ms: 340.0,
+                path: ContractPath::Arc,
+                arc: -40.0,
+                turn: ContractTurn::Fold,
+                turn_at: 0.45,
+                ..base("deck.stash.card", "desktop.window")
+            },
+            MotionContract {
+                from: "desktop.window",
+                to: "held.window",
+                dur_ms: 260.0,
+                turn: ContractTurn::Fold,
+                ease: ContractEase::Out,
+                ..base("desktop.window", "held.window")
+            },
+            MotionContract {
+                from: "desktop.window",
+                to: "held.card",
+                dur_ms: 260.0,
+                turn: ContractTurn::Fold,
+                ease: ContractEase::Out,
+                ..base("desktop.window", "held.card")
+            },
+            MotionContract {
+                from: "held.window",
+                to: "desktop.window",
+                turn: ContractTurn::Fold,
+                ..base("held.window", "desktop.window")
+            },
+            MotionContract {
+                from: "held.window",
+                to: "deck.stash.card",
+                dur_ms: 260.0,
+                ease: ContractEase::Out,
+                props: no_turn,
+                ..base("held.window", "deck.stash.card")
+            },
+            MotionContract {
+                from: "deck.*",
+                to: "desktop.window",
+                dur_ms: 320.0,
+                turn: ContractTurn::FlipY,
+                turn_at: 0.45,
+                ..base("deck.*", "desktop.window")
+            },
+            MotionContract {
+                from: "appstack.card",
+                to: "desktop.window",
+                dur_ms: 320.0,
+                turn: ContractTurn::FlipY,
+                turn_at: 0.45,
+                ..base("appstack.card", "desktop.window")
+            },
+            MotionContract {
+                from: "held.card",
+                to: "desktop.window",
+                turn: ContractTurn::FlipY,
+                turn_at: 0.45,
+                ..base("held.card", "desktop.window")
+            },
+            MotionContract {
+                from: "held.card",
+                to: "bar.ws",
+                dur_ms: 260.0,
+                path: ContractPath::Arc,
+                arc: 30.0,
+                ease: ContractEase::In,
+                props: no_turn,
+                ..base("held.card", "bar.ws")
+            },
+            MotionContract {
+                from: "held.card",
+                to: "deck.*",
+                dur_ms: 240.0,
+                ease: ContractEase::Out,
+                props: no_turn,
+                ..base("held.card", "deck.*")
+            },
+            MotionContract {
+                from: "desktop.layout",
+                to: "desktop.layout",
+                dur_ms: 140.0,
+                ease: ContractEase::Out,
+                props: layout,
+                ..base("desktop.layout", "desktop.layout")
+            },
+            MotionContract {
+                from: "bar.envelope",
+                to: "bar.envelope",
+                dur_ms: 140.0,
+                ease: ContractEase::Out,
+                props: layout,
+                ..base("bar.envelope", "bar.envelope")
+            },
+            MotionContract {
+                from: "*",
+                to: "*",
+                dur_ms: 260.0,
+                props: no_turn,
+                ..base("*", "*")
+            },
+        ];
+        let mut reg = MotionRegistry::new();
+        for spec in specs {
+            reg.define(spec).expect("default motion contract is valid");
+        }
+        reg
+    }
+
+    /// The most specific contract matching `(from, to)`, with the operator's
+    /// override for that contract laid over it. An invalid override is
+    /// refused whole: the declared contract wins.
+    pub fn resolve(
+        &self,
+        from: &str,
+        to: &str,
+        overrides: &std::collections::BTreeMap<String, MotionOverride>,
+    ) -> Option<MotionContract> {
+        let mut best: Option<(&MotionContract, u32)> = None;
+        for c in &self.contracts {
+            if !place_matches(c.from, from) || !place_matches(c.to, to) {
+                continue;
+            }
+            let score = specificity(c.from) + specificity(c.to);
+            if best.is_none_or(|(_, s)| score > s) {
+                best = Some((c, score));
+            }
+        }
+        let (best, _) = best?;
+        let Some(o) = overrides.get(&best.key()) else {
+            return Some(best.clone());
+        };
+        let candidate = apply_override(best, o);
+        if check_contract(&candidate).is_empty() {
+            Some(candidate)
+        } else {
+            Some(best.clone())
+        }
+    }
+}
+
+/// The contract under reduced motion: `snap` disappears; `short` keeps a
+/// third of its duration (at least 60 ms), straight, no turn and no arc.
+pub fn reduced_contract(c: &MotionContract) -> Option<MotionContract> {
+    match c.reduced {
+        ContractReduced::Snap => None,
+        ContractReduced::Short => Some(MotionContract {
+            dur_ms: (c.dur_ms / 3.0).max(60.0),
+            turn: ContractTurn::None,
+            path: ContractPath::Straight,
+            arc: 0.0,
+            ..c.clone()
+        }),
+    }
+}
+
+/// How long the retile of a launch lasts: the setting (or the layout
+/// contract's), never longer than the landing's flight less the margin, so
+/// the windows already there have arrived before the card lands. 0 is a
+/// jump.
+pub fn retile_duration(layout_ms: f32, landing_ms: f32) -> f32 {
+    layout_ms.min(landing_ms - RETILE_MARGIN_MS).max(0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn the_defaults_are_the_mockups_fourteen_contracts_and_twelve_flights() {
+        let reg = MotionRegistry::defaults();
+        assert_eq!(reg.contracts().len(), 14);
+        let flights: Vec<_> = reg.flights().collect();
+        assert_eq!(flights.len(), 12);
+        let first = &flights[0];
+        assert_eq!(first.key(), "desktop.window->deck.stash.card");
+        assert_eq!(first.dur_ms, 340.0);
+        assert_eq!(first.path, ContractPath::Arc);
+        assert_eq!(first.arc, 40.0);
+        assert_eq!(first.turn, ContractTurn::Fold);
+        assert_eq!(first.turn_at, 0.55);
+        let held = flights
+            .iter()
+            .find(|c| c.key() == "held.card->bar.ws")
+            .expect("held card to bar");
+        assert_eq!(held.ease, ContractEase::In);
+        assert_eq!(held.arc, 30.0);
+        assert!(reg.contracts().iter().any(|c| !c.is_flight()));
+    }
+
+    #[test]
+    fn a_broken_or_duplicate_contract_is_refused_when_written() {
+        let mut reg = MotionRegistry::new();
+        let base = MotionContract {
+            from: "desktop.window",
+            to: "deck.stash.card",
+            dur_ms: 300.0,
+            path: ContractPath::Straight,
+            arc: 0.0,
+            turn: ContractTurn::None,
+            turn_at: 0.5,
+            ease: ContractEase::Standard,
+            reduced: ContractReduced::Snap,
+            props: &["x", "y"],
+        };
+        reg.define(base.clone()).expect("valid contract");
+        assert!(reg.define(base.clone()).unwrap_err().contains("already"));
+        let mut unknown = base.clone();
+        unknown.to = "nowhere";
+        assert!(reg.define(unknown).unwrap_err().contains("unknown"));
+        let mut zero = base.clone();
+        zero.to = "bar.ws";
+        zero.dur_ms = 0.0;
+        assert!(reg.define(zero).unwrap_err().contains("dur"));
+        let mut bad_turn_at = base.clone();
+        bad_turn_at.to = "bar.ws";
+        bad_turn_at.turn_at = 1.0;
+        assert!(reg.define(bad_turn_at).unwrap_err().contains("turnAt"));
+        let mut fade = base.clone();
+        fade.to = "bar.ws";
+        fade.props = &["opacity"];
+        assert!(reg.define(fade).unwrap_err().contains("no fades"));
+    }
+
+    #[test]
+    fn the_most_specific_contract_wins_and_overrides_refuse_broken_values() {
+        let reg = MotionRegistry::defaults();
+        let mut overrides = BTreeMap::new();
+        assert_eq!(
+            reg.resolve("deck.hand.card", "desktop.window", &overrides)
+                .unwrap()
+                .key(),
+            "deck.*->desktop.window"
+        );
+        assert_eq!(
+            reg.resolve("appstack.card", "desktop.window", &overrides)
+                .unwrap()
+                .key(),
+            "appstack.card->desktop.window"
+        );
+        assert_eq!(
+            reg.resolve("held.card", "somewhere.else", &overrides)
+                .unwrap()
+                .key(),
+            "*->*"
+        );
+        overrides.insert(
+            "deck.*->desktop.window".to_owned(),
+            MotionOverride {
+                dur_ms: Some(420.0),
+                path: Some(ContractPath::Arc),
+                turn: Some(ContractTurn::Fold),
+                ..Default::default()
+            },
+        );
+        let tuned = reg
+            .resolve("deck.hand.card", "desktop.window", &overrides)
+            .unwrap();
+        assert_eq!(tuned.dur_ms, 420.0);
+        assert_eq!(tuned.path, ContractPath::Arc);
+        assert_eq!(tuned.turn, ContractTurn::Fold);
+        assert_eq!(tuned.from, "deck.*");
+        // Another key is untouched.
+        assert_eq!(
+            reg.resolve("appstack.card", "desktop.window", &overrides)
+                .unwrap()
+                .dur_ms,
+            320.0
+        );
+        // An invalid override is refused whole: the declared contract wins.
+        overrides.insert(
+            "deck.*->desktop.window".to_owned(),
+            MotionOverride {
+                dur_ms: Some(0.0),
+                ..Default::default()
+            },
+        );
+        let refused = reg
+            .resolve("deck.hand.card", "desktop.window", &overrides)
+            .unwrap();
+        assert_eq!(refused.dur_ms, 320.0);
+        assert_eq!(refused.from, "deck.*");
+    }
+
+    #[test]
+    fn reduced_motion_snaps_or_shortens_without_turn_or_arc() {
+        let reg = MotionRegistry::defaults();
+        let contract = reg
+            .resolve("held.card", "bar.ws", &Default::default())
+            .unwrap();
+        assert!(
+            reduced_contract(&contract).is_none(),
+            "snap removes the flight"
+        );
+        let mut short = contract.clone();
+        short.reduced = ContractReduced::Short;
+        short.dur_ms = 300.0;
+        let reduced = reduced_contract(&short).expect("short keeps a flight");
+        assert_eq!(reduced.dur_ms, 100.0);
+        assert_eq!(reduced.path, ContractPath::Straight);
+        assert_eq!(reduced.turn, ContractTurn::None);
+        assert_eq!(reduced.arc, 0.0);
+        short.dur_ms = 120.0;
+        assert_eq!(reduced_contract(&short).unwrap().dur_ms, 60.0);
+    }
+
+    #[test]
+    fn the_retile_ends_before_the_landing_with_its_margin() {
+        assert_eq!(retile_duration(140.0, 320.0), 140.0);
+        assert_eq!(retile_duration(400.0, 320.0), 280.0);
+        assert_eq!(retile_duration(0.0, 320.0), 0.0);
+        assert_eq!(retile_duration(200.0, 30.0), 0.0);
+        let reg = MotionRegistry::defaults();
+        let landing = reg
+            .resolve("desktop.window", "held.card", &Default::default())
+            .unwrap();
+        let layout = reg
+            .resolve("desktop.layout", "desktop.layout", &Default::default())
+            .unwrap();
+        assert_eq!(retile_duration(layout.dur_ms, landing.dur_ms), 140.0);
+    }
+}
