@@ -397,39 +397,49 @@ if ! grep -q '"gapsIn": 6' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
   cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
   exit 1
 fi
-# ADR-007: scroll the page to the focus frame, cycle the active colour
-# and read the projected border back from Hyprland.
-if ! scroll_page_to wm_frame_active_a_up -2; then
+# ADR-007/ADR-009: scroll the page to the focus frame, type a custom hex
+# into the active colour and read the projected border back from Hyprland.
+if ! scroll_page_to wm_frame_colour_active_a -2; then
   echo SETTINGS_WM_FRAME_NOT_VISIBLE >&2
   exit 1
 fi
 sleep 0.2
-screenshot 11-settings-windows-frame.png
-FRAME_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | grep 'wm_frame_active_a_up' | tail -1)
+FRAME_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | grep 'wm_frame_colour_active_a' | tail -1)
 read -r FX FY < <(python3 - "$FRAME_LINE" <<'PY2'
 import re,sys
-m=re.search(r'wm_frame_active_a_up@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+m=re.search(r'wm_frame_colour_active_a@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
 x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
 PY2
 )
 click_nested "$FX" "$FY" 0xC0
-if ! wait_log 'GNOS_UX_WM_FRAME field=active_a .*outcome=Ok' 10; then
-  echo SETTINGS_WM_FRAME_STEP_FAILED >&2
-  grep -E 'GNOS_UX_WM_FRAME|GNOS_UX_WM_SETTING' "$RUN/logs/scene.out" | tail -3 >&2
+if ! wait_log 'GNOS_UX_WM_FRAME_COLOUR op=prompt field=active_a' 10; then
+  echo SETTINGS_WM_FRAME_PROMPT_FAILED >&2
+  grep -E 'GNOS_UX_WM_FRAME' "$RUN/logs/scene.out" | tail -3 >&2
   exit 1
 fi
+sleep 0.2
+YDOTOOL_SOCKET="$YD_SOCK" ydotool type --next-delay 40 '123456' >/dev/null 2>&1
+sleep 0.2
+YDOTOOL_SOCKET="$YD_SOCK" ydotool key 28:1 28:0 >/dev/null 2>&1
+if ! wait_log 'GNOS_UX_WM_FRAME_COLOUR field=active_a colour=#123456 changed=true outcome=Ok' 10; then
+  echo SETTINGS_WM_FRAME_STEP_FAILED >&2
+  grep -E 'GNOS_UX_WM_FRAME|GNOS_UX_WM_SETTING' "$RUN/logs/scene.out" | tail -5 >&2
+  exit 1
+fi
+sleep 0.3
+screenshot 11-settings-windows-frame.png
 frame_readback=$(nested_hypr repl 'local v=hl.get_config("general:col.active_border"); local c=v.colors and v.colors[1] or 0; return string.format("%x",c).."|"..tostring(v.angle)' 2>/dev/null | tr -d ' ')
 echo "WM_FRAME_ACTIVE_A_READBACK=$frame_readback"
 case "$frame_readback" in
-  eef7f3ed*) ;;
+  ee123456*) ;;
   *) echo SETTINGS_WM_FRAME_PROJECTION_FAILED >&2; exit 1 ;;
 esac
-if ! grep -q '"active_a": "ink"' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
+if ! grep -q '"active_a": "#123456"' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
   echo SETTINGS_WM_FRAME_STORE_FAILED >&2
   cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
   exit 1
 fi
-echo "WM_FRAME_OK active_a=ink reading=$frame_readback"
+echo "WM_FRAME_OK active_a=#123456 reading=$frame_readback"
 # ADR-008: application rules: add one for the first free application, turn
 # it floating, widen it, then remove it.
 if ! scroll_page_to wm_rule_add_0 -2; then

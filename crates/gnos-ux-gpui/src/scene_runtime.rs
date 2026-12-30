@@ -7046,6 +7046,12 @@ impl Render for SceneHost {
                                 cx.stop_propagation();
                                 return;
                             }
+                            // ADR-009: a focus-frame colour being typed.
+                            #[cfg(feature = "component-lab")]
+                            if this.settings_colour_key(event, cx) {
+                                cx.stop_propagation();
+                                return;
+                            }
                             // SETTINGS-02C: a passphrase being typed.
                             #[cfg(feature = "component-lab")]
                             if this.settings_prompt_key(event, cx) {
