@@ -1,0 +1,29 @@
+# bar-menu
+GNOS_UX_SHELL_FIELD output=916x1042 members=1 edge_loops=1 continuous=true points=112 ms=0.42
+GNOS_UX_BAR_MENU state=open target=Some(Clock) items=4
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=150 ms=0.43
+
+# deck-menu
+GNOS_UX_SHELL_FIELD output=916x1042 members=1 edge_loops=1 continuous=true points=110 ms=0.63
+GNOS_UX_SHELL_FIELD output=916x1042 members=3 edge_loops=1 continuous=true points=146 ms=0.44
+GNOS_UX_DECK_SHEET state=open trigger=press key=modmenu items=[module:gnosix.dictation;module:gnosix.settings;module:gnosix.appstack]
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=155 ms=0.44
+GNOS_UX_SHELL_FIELD output=916x1042 members=3 edge_loops=1 continuous=true points=156 ms=0.48
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=139 ms=0.40
+
+# utilities
+GNOS_UX_BAR_MENU state=open target=Some(Clock) items=2
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=150 ms=0.46
+GNOS_UX_BAR_MENU state=open target=None items=2
+GNOS_UX_SHELL_FIELD output=916x1042 members=1 edge_loops=1 continuous=true points=110 ms=0.36
+GNOS_UX_UTILITIES state=opened open=true rect=None detecting=false toggles=[{wifi on=true pending=false note=-};{bluetooth on=true pending=false note=-};{mic on=true pending=false note=-};{dnd on=false pending=false note=-};{awake on=false pending=false note=-}] brightness=[] controls=[]
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=122 ms=0.44
+
+# applications
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=130 ms=0.43
+GNOS_UX_SHELL_FIELD output=916x1042 members=1 edge_loops=1 continuous=true points=110 ms=0.37
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=136 ms=0.40
+GNOS_UX_SHELL_FIELD output=916x1042 members=1 edge_loops=1 continuous=true points=109 ms=0.38
+GNOS_UX_APPSTACK state=opened open=true envelope=None current=0ad.desktop
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=119 ms=0.41
+

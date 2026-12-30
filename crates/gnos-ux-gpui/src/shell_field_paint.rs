@@ -1390,4 +1390,44 @@ mod tests {
             "a moving arm invalidates the material image"
         );
     }
+
+    #[test]
+    fn the_appstack_panel_joins_the_fused_deck_field() {
+        use gnos_ux_surface::grammar::shell_field::{FieldBox, FieldTopology, ShellField};
+        let hole = crate::product_shell_material::Rect {
+            x0: 10.0,
+            y0: 10.0,
+            x1: 890.0,
+            y1: 790.0,
+        };
+        let shape = crate::deck::wave::deck_shape(
+            &[],
+            300.0,
+            790.0 - crate::deck::HEIGHT,
+            true,
+            (16.0, 884.0),
+            &crate::deck::wave::WaveInput::default(),
+        );
+        let mut members = deck_members(&shape, false, hole);
+        let width = 400.0;
+        let x = shape.base.x + (shape.base.width - width) / 2.0;
+        let bottom = shape.base.y + 24.0;
+        members.push(FieldBox::new(x, bottom - 320.0, x + width, bottom, 10.0));
+        let field = ShellField {
+            output: (900.0, 800.0),
+            hollow: FieldBox::new(10.0, 10.0, 890.0, 790.0, 25.0),
+            members,
+            blend: 30.0,
+            corner: gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
+        };
+        assert_eq!(
+            field.topology(4.0),
+            FieldTopology {
+                components: 1,
+                holes: 1,
+            },
+            "the AppStack panel overlaps the Deck base and is one material"
+        );
+        assert_eq!(field.contour(4.0).len(), 1);
+    }
 }

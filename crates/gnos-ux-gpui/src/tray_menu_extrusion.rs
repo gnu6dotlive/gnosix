@@ -412,4 +412,47 @@ mod tests {
         assert_eq!(f.left(), 324.0, "at its item");
         assert_eq!(m.contents(), vec![(1, 0.0, Some((260.0, 120.0)))]);
     }
+
+    #[test]
+    fn every_tray_menu_joins_the_shell_field_as_one_piece() {
+        use crate::shell_field_paint::member;
+        use gnos_ux_surface::grammar::shell_field::{FieldBox, FieldTopology, ShellField};
+        let view = (1000.0, 800.0);
+        for (side, at) in [
+            (RailSide::Top, (300.0, 30.0)),
+            (RailSide::Bottom, (300.0, view.1 - 30.0)),
+            (RailSide::Left, (30.0, 300.0)),
+            (RailSide::Right, (view.0 - 30.0, 300.0)),
+        ] {
+            let mut m = TrayMenuExtrusion::default();
+            assert!(m.sync(true, 0, at, side, view));
+            assert!(m.measured(0, (220.0, 160.0)));
+            let mut now = Instant::now();
+            for _ in 0..240 {
+                now += Duration::from_millis(4);
+                if !m.tick(now, false) {
+                    break;
+                }
+            }
+            let frame = m.frame().expect("menu open");
+            let border = crate::reference_bar::reference_shell_border_shown(side, true);
+            let hole = border.hole(view);
+            let field = ShellField {
+                output: view,
+                hollow: FieldBox::new(hole.x0, hole.y0, hole.x1, hole.y1, border.radius),
+                members: vec![member(&frame)],
+                blend: 30.0,
+                corner: border.corner,
+            };
+            assert_eq!(
+                field.topology(4.0),
+                FieldTopology {
+                    components: 1,
+                    holes: 1,
+                },
+                "side={side:?}"
+            );
+            assert_eq!(field.contour(4.0).len(), 1, "side={side:?}");
+        }
+    }
 }

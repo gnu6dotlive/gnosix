@@ -1333,6 +1333,58 @@ mod tests {
     }
 
     #[test]
+    fn every_bar_menu_joins_the_shell_field_as_one_piece() {
+        use gnos_ux_surface::grammar::shell_field::{FieldBox, FieldTopology, ShellField};
+        let viewport = (916.0, 1042.0);
+        for side in [
+            RailSide::Left,
+            RailSide::Right,
+            RailSide::Top,
+            RailSide::Bottom,
+        ] {
+            let anchor = match side {
+                RailSide::Left => (30.0, 500.0),
+                RailSide::Right => (viewport.0 - 30.0, 500.0),
+                RailSide::Top => (450.0, 30.0),
+                RailSide::Bottom => (450.0, viewport.1 - 30.0),
+            };
+            let menu = BarMenu::open_on(
+                Some(E::Clock),
+                anchor,
+                viewport,
+                Some(&order()),
+                false,
+                false,
+                side,
+            );
+            let border = crate::reference_bar::reference_shell_border_shown(side, true);
+            let hole = border.hole(viewport);
+            for progress in [0.0, 0.5, 1.0] {
+                let field = ShellField {
+                    output: viewport,
+                    hollow: FieldBox::new(hole.x0, hole.y0, hole.x1, hole.y1, border.radius),
+                    members: vec![menu.field_member(progress)],
+                    blend: 30.0,
+                    corner: border.corner,
+                };
+                assert_eq!(
+                    field.topology(4.0),
+                    FieldTopology {
+                        components: 1,
+                        holes: 1,
+                    },
+                    "side={side:?} progress={progress}"
+                );
+                assert_eq!(
+                    field.contour(4.0).len(),
+                    1,
+                    "side={side:?} progress={progress}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn the_menu_reveal_follows_the_spring_snaps_on_reduced_motion_and_rests() {
         let spring = in_gnu6_core::SpringConfig {
             stiffness: 520.0,
