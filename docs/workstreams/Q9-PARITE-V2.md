@@ -51,7 +51,7 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 |---|---|---|---|
 | `bureau` | fixture `fixtures/scene-states/bureau.json` | `tools/nested-smoke.sh` avec Deck épinglé (`GNOS_NESTED_PINS`) | à apparier |
 | `bar-menu` | menu contextuel ouvert sur l’horloge | `tools/nested-interact.sh` (`02-clock-menu.png`) | **pass** (2026-12-30) |
-| `bar-edition` | mode édition : anneaux, `+` par zone, « Terminer » | `tools/nested-interact.sh` (`04-edit-mode.png`, `06b-after-done.png`) | à apparier |
+| `bar-edition` | mode édition : anneaux, `+` par zone, « Terminer » | `tools/nested-interact.sh` (`04-edit-mode.png`, `06b-after-done.png`) | **pass** (2026-12-30) |
 | `utilities` | panneau d’état unique ouvert | `tools/nested-interact.sh` (`07-utilities.png`) | à apparier |
 | `reglages` | Réglages › Apparence | `tools/nested-interact.sh` (`09-settings.png`) | à apparier |
 
@@ -94,7 +94,7 @@ Agnosix et l’horloge du bureau sont alignées sur la maquette.
 | rail gauche 60×1042 | **0.010233** | **0.043426** | **0.008677** | **pass** |
 
 Preuve : [`../evidence/q9-v2/q9-pass/`](../evidence/q9-v2/q9-pass/README.md).
-Les états ouverts (`bar-edition`, `utilities`, `reglages`) restent à apparier.
+Les états ouverts (`utilities`, `reglages`) restent à apparier.
 
 ## Paire `bar-menu` passante (2026-12-30, MR !94)
 
@@ -127,3 +127,34 @@ et gare sa fenêtre hôte hors des zones d’entrée du gnosix live de l’hôte
 `changed=0.042145`, `luma=0.019023` (**pass**) ; rail `mae=0.010330`,
 `changed=0.043522`, `luma=0.008775` (**pass**). Preuve :
 [`../evidence/q9-v2/bar-menu/`](../evidence/q9-v2/bar-menu/README.md).
+
+## Paire `bar-edition` passante (2026-12-30, MR !95)
+
+`python3 tools/q9_v2_capture.py --state bar-edition` ouvre le menu du module
+Clock au clic droit, passe au menu de la Bar puis à l’édition côté natif
+(`GNOS_INTERACT_STOP=bar-edition`, pointeur écarté, 1,6 s de pose) et côté
+maquette (`barmenu.bar` puis `barmenu.edit`). L’outil fige l’horloge avant la
+capture native et attend le début d’une minute si nécessaire, pour que les
+deux captures tombent dans la même minute.
+
+| comparaison | mae | changed | luma | verdict |
+|---|---|---|---|---|
+| pleine image 916×1042 | **0.019381** | **0.043250** | **0.019147** | **pass** |
+| rail gauche 60×1042 | **0.011854** | **0.062572** | **0.010296** | **pass** |
+| crop édition 300×1042 | **0.014332** | **0.035067** | **0.013834** | **pass** |
+
+Alignements de la tranche : les `+` sont des enfants du flux de la Bar
+(40 px, un après chaque zone) et les placements suivent le même flux (fenêtre
+active à 343,9–430,2, fin à 708–986, `+` de fin à 992–1032) ; anneaux
+d’édition 1 px `well-edge` dans les modules ; `+` 1 px `well-edge` avec glyphe
+`plus` 22 px primaire ; suppression de la pastille flottante « Done editing »,
+la sortie passant par Échap ou par la ligne « Done »/« Terminer » du menu
+d’ajout. Le test `the_edit_mode_reflows_the_bar_like_the_maquette` fige ces
+centres.
+
+**Non-régression** (même binaire) : `bureau-nu` `mae=0.019285`,
+`changed=0.042131`, `luma=0.019053`, rail `mae=0.011022`, `luma=0.009475` ;
+`bar-menu` `mae=0.019490`, `changed=0.044025`, `luma=0.019245`, rail
+`mae=0.010676`, `luma=0.009107`. Preuve :
+[`../evidence/q9-v2/bar-edition/`](../evidence/q9-v2/bar-edition/README.md).
+`tools/nested-interact.sh` complet rend `INTERACT_OK`.

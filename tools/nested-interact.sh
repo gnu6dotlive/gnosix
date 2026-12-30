@@ -436,8 +436,13 @@ read -r EX EY < "$RUN/logs/click-edit.txt"
 echo "MENU_EDIT_CLICK=$EX,$EY"
 click_nested "$EX" "$EY" 0xC0
 wait_log 'GNOS_UX_BAR_EDIT state=start' 5 || { echo EDIT_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
+if [ "${GNOS_INTERACT_STOP:-}" = "bar-edition" ]; then
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  sleep 1.6
+fi
 sleep 0.3
 screenshot 04-edit-mode.png
+if [ "${GNOS_INTERACT_STOP:-}" = "bar-edition" ]; then echo BAR_EDITION_CAPTURE_OK; exit 0; fi
 # 2a) Keyboard: Tab twice focuses slot1, Enter opens its add menu, Escape closes it
 yd key 15:1 15:0 >/dev/null 2>&1; sleep 0.25
 yd key 15:1 15:0 >/dev/null 2>&1; sleep 0.25
@@ -478,12 +483,11 @@ echo "ADD_ROW_CLICK=$AX,$AY"
 click_nested "$AX" "$AY" 0xC0
 wait_log 'GNOS_UX_BAR_EDIT action=add module=' 5 || { echo ADD_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
 screenshot 06-after-add.png
-# 2c) The visible Done pill leaves the edit mode without opening the menu
-DONE_X=150
-DONE_Y=$((HEIGHT / 2))
-echo "EDIT_DONE=$DONE_X,$DONE_Y"
-click_nested "$DONE_X" "$DONE_Y" 0xC0
-wait_log 'GNOS_UX_BAR_EDIT state=stop reason=done' 5 || { echo DONE_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
+# 2c) Escape leaves the edit mode (the maquette has no floating Done pill;
+# its « Terminer » row lives in the slot's add menu)
+echo "EDIT_DONE=escape"
+yd key 1:1 1:0 >/dev/null 2>&1
+wait_log 'GNOS_UX_BAR_EDIT state=stop reason=escape' 5 || { echo EDIT_ESCAPE_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
 screenshot 06b-after-done.png
 # 4) Click settings deck module
 DECK=$(grep '^GNOS_UX_DECK deck=' "$RUN/logs/scene.out" | tail -1)

@@ -541,7 +541,6 @@ struct SceneHost {
     #[cfg(feature = "component-lab")]
     bar_edit_slot_hover: Option<u8>,
     #[cfg(feature = "component-lab")]
-    bar_edit_done_hover: bool,
     /// BAR-01L: the edit control reached by Tab (slots, then Done).
     #[cfg(feature = "component-lab")]
     bar_edit_focus: Option<bar_edit::EditControl>,
@@ -1866,7 +1865,6 @@ connectivity={} checked={} overlay={} scene_output={}",
             #[cfg(feature = "component-lab")]
             bar_edit_slot_hover: None,
             #[cfg(feature = "component-lab")]
-            bar_edit_done_hover: false,
             #[cfg(feature = "component-lab")]
             bar_edit_focus: None,
             #[cfg(feature = "component-lab")]
@@ -3690,17 +3688,10 @@ impl Render for SceneHost {
                 } else {
                     Vec::new()
                 };
-                let done = self.bar_edit_done_rect().map(|d| bar_menu::MenuRect {
-                    x: d.x,
-                    y: d.y,
-                    width: d.width,
-                    height: d.height,
-                });
                 for region in bar_menu::overlay_input_regions(
                     (viewport.width, viewport.height),
                     self.bar_menu.as_ref(),
                     &slots,
-                    done,
                 ) {
                     input_regions.push(Bounds {
                         origin: point(px(region.x), px(region.y)),
@@ -3924,12 +3915,6 @@ impl Render for SceneHost {
                     };
                     members.push(menu.field_member(progress));
                 }
-                // BAR-01L: the edit mode's Done pill is a tab of the shell.
-                if !own("popouts")
-                    && let Some(member) = self.bar_edit_done_field_member()
-                {
-                    members.push(member);
-                }
                 members.extend(
                     [
                         (self.notification_toasts.frame().map(|f| f.panel), "toasts"),
@@ -4005,11 +3990,6 @@ impl Render for SceneHost {
             #[cfg(feature = "component-lab")]
             let menu_field_painted = field_shape.is_some()
                 && self.bar_menu.is_some()
-                && material_prefs.surface_alpha("popouts").is_none();
-            #[cfg(feature = "component-lab")]
-            let edit_field_painted = field_shape.is_some()
-                && self.bar_edit_mode
-                && self.bar_edit_done_rect().is_some()
                 && material_prefs.surface_alpha("popouts").is_none();
             #[cfg(all(feature = "component-lab", feature = "r13-production-client"))]
             let drawer_field_painted = field_shape.is_some() && deck_fused;
@@ -4393,6 +4373,7 @@ impl Render for SceneHost {
                         capsule_fill,
                         self.bar_hover_entry,
                         focused,
+                        self.bar_edit_mode,
                     )
                 } else {
                     crate::reference_bar::idle_bar_fixture_content(
@@ -4403,6 +4384,7 @@ impl Render for SceneHost {
                         capsule_fill,
                         self.bar_hover_entry,
                         focused,
+                        self.bar_edit_mode,
                     )
                 };
                 // BAR-01B: while the rail travels, every module rides the
@@ -4497,6 +4479,7 @@ impl Render for SceneHost {
                         rail_side,
                         (rail_rx, rail_ry, rail_rw, rail_rh),
                         viewport_size,
+                        self.bar_edit_mode,
                     );
                     self.bar_travel_map = Some((placements.clone(), router_rest));
                     if self.continuity_trace {
@@ -4545,6 +4528,7 @@ impl Render for SceneHost {
                         crate::rail_topology::RailSide::length(rail_side, viewport_size),
                         rail_side.is_horizontal(),
                         visual.presentation.face_style,
+                        self.bar_edit_mode,
                     );
                     let route = [edge];
                     let rail_bounds = GeometryRect::try_new(
@@ -4644,6 +4628,7 @@ impl Render for SceneHost {
                                 rail_side,
                                 (rail_rx, rail_ry, rail_rw, rail_rh),
                                 viewport_size,
+                                self.bar_edit_mode,
                             ),
                         ));
                     }
@@ -5870,7 +5855,7 @@ impl Render for SceneHost {
             // BAR-01K: the Bar's context menu.
             #[cfg(feature = "component-lab")]
             let bar_edit_layer = if self.review_native_rail {
-                self.bar_edit_layer(edit_field_painted)
+                self.bar_edit_layer()
             } else {
                 None
             };
@@ -6663,11 +6648,7 @@ impl Render for SceneHost {
                                 cx.stop_propagation();
                                 return;
                             }
-                            // BAR-01L: the edit mode's Done pill, then a `+` slot.
-                            if this.bar_edit_done_click(x, y, cx) {
-                                cx.stop_propagation();
-                                return;
-                            }
+                            // BAR-01L: a `+` slot.
                             if this.bar_edit_slot_click(x, y, cx) {
                                 cx.stop_propagation();
                                 return;
@@ -7344,17 +7325,10 @@ impl Render for SceneHost {
             } else {
                 Vec::new()
             };
-            let done = self.bar_edit_done_rect().map(|d| bar_menu::MenuRect {
-                x: d.x,
-                y: d.y,
-                width: d.width,
-                height: d.height,
-            });
             for region in bar_menu::overlay_input_regions(
                 (viewport.width, viewport.height),
                 self.bar_menu.as_ref(),
                 &slots,
-                done,
             ) {
                 input_regions.push(Bounds {
                     origin: point(px(region.x), px(region.y)),

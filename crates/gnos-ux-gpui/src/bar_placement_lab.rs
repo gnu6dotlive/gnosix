@@ -520,6 +520,7 @@ impl Render for BarPlacementLab {
                     capsule_fill,
                     None,
                     None,
+                    false,
                 )
             }
         }

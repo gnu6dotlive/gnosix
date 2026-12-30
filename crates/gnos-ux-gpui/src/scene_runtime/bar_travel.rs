@@ -7,7 +7,7 @@
 //! the rest content is seamless.
 
 use super::*;
-use crate::bar_strip::{Conveyor, ModuleForm, ModulePlacement, StripLayout};
+use crate::bar_strip::{Conveyor, EDIT_SLOT, ModuleForm, ModulePlacement, StripLayout};
 use crate::reference_bar::IdleBarEntry;
 
 /// The modules' lengths in both orientations, from the same recipes the
@@ -57,6 +57,7 @@ pub(super) fn rest_layout(
     length: f32,
     horizontal: bool,
     style: crate::reference_bar::BarFaceStyle,
+    edit_slots: bool,
 ) -> StripLayout {
     let split: [Vec<ModuleForm>; 3] = order.0.clone().map(|group| {
         group
@@ -64,13 +65,44 @@ pub(super) fn rest_layout(
             .filter_map(|e| forms.iter().find(|f| f.entry == *e).copied())
             .collect()
     });
-    crate::bar_strip::canonical_layout_with(
-        [&split[0], &split[1], &split[2]],
-        length,
-        horizontal,
-        crate::reference_bar::bar_padding(style),
-        crate::reference_bar::bar_gap(style),
-    )
+    let padding = crate::reference_bar::bar_padding(style);
+    let gap = crate::reference_bar::bar_gap(style);
+    if !edit_slots {
+        return crate::bar_strip::canonical_layout_with(
+            [&split[0], &split[1], &split[2]],
+            length,
+            horizontal,
+            padding,
+            gap,
+        );
+    }
+    // BAR-01L: the maquette appends one `+` slot to each zone as a real flex
+    // child; the two spacers share the remaining length. Lay the modules on
+    // that same flow so painted modules, rings and slots all agree.
+    let modules = split.iter().map(Vec::len).sum::<usize>();
+    let children = modules + 3 + 2;
+    let modules_len: f32 = split
+        .iter()
+        .flat_map(|group| group.iter())
+        .map(|m| m.along(horizontal))
+        .sum();
+    let fixed =
+        2.0 * padding + modules_len + 3.0 * EDIT_SLOT + gap * (children.saturating_sub(1)) as f32;
+    let spacer = ((length - fixed) / 2.0).max(0.0);
+    let mut at = padding;
+    let mut centres = Vec::new();
+    for (i, group) in split.iter().enumerate() {
+        if i > 0 {
+            at += spacer + gap;
+        }
+        for module in group {
+            let len = module.along(horizontal);
+            centres.push((module.entry, at + len / 2.0));
+            at += len + gap;
+        }
+        at += EDIT_SLOT + gap;
+    }
+    StripLayout { length, centres }
 }
 
 fn edge_length(edge: gnos_ux_surface::envelope::SurfaceEdge, viewport: (f32, f32)) -> f32 {
@@ -94,6 +126,7 @@ pub(super) fn rest_placements(
     side: crate::rail_topology::RailSide,
     (x, y, w, h): (f32, f32, f32, f32),
     viewport: (f32, f32),
+    edit_slots: bool,
 ) -> Vec<ModulePlacement> {
     let edge = side.edge();
     let rest = rest_layout(
@@ -102,6 +135,7 @@ pub(super) fn rest_placements(
         side.length(viewport),
         side.is_horizontal(),
         style,
+        edit_slots,
     );
     let route = [edge];
     gnos_ux_surface::grammar::GeometryRect::try_new(x, y, x + w, y + h, 0.0)
@@ -141,6 +175,7 @@ pub(super) fn travel_placements(
         edge_length(*first, viewport),
         is_horizontal(*first),
         style,
+        false,
     );
     let mirrored;
     let target_order = if mirror {
@@ -155,6 +190,7 @@ pub(super) fn travel_placements(
         edge_length(*last, viewport),
         is_horizontal(*last),
         style,
+        false,
     );
     Conveyor {
         viewport,
