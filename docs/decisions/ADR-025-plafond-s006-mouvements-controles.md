@@ -196,3 +196,20 @@ produit.
 - Limites : les `TextField` sont affichés (pas encore d’édition clavier),
   aucun fichier `hyprland.conf`/`gnosix.conf` n’est lu ni écrit, pas encore de
   harnais imbriqué ni de Q9 `reglages-controles`.
+
+## Livraison 2026-12-30 — édition clavier des TextField, harnais et Q9 Contrôles
+
+- Les 9 `TextField` portent `LiveControl::ShortcutText(ShortcutTextField::*)` :
+  clic → saisie clavier (`Backspace`, `Esc` annule, `Entrée` valide, 96
+  caractères max) → `SurfacePrefs::{set_shortcut_name, set_command_line,
+  set_launcher_command}` + `surfaces.json` + `SettingsChanged` + reçus
+  `GNOS_UX_SHORTCUT_TEXT`.
+- Harnais imbriqué `reglages-controles` : navigation vers Contrôles, capture
+  `09d-settings-controls.png`, défilement au champ `macro_name:0`, saisie
+  `Essai`, validation, vérification de `surfaces.json`, capture
+  `09e-settings-controls-edited.png`, `REGLAGES_CONTROLES_CAPTURE_OK`.
+- Q9 v2 `reglages-controles` capturé (`docs/evidence/q9-v2/reglages-controles/`) :
+  pleine image `mae=0.031427` (pass), `changed=0.159314` (pass),
+  `luma=0.030200` (fail) ; rail pass (`0.007778`/`0.029000`/`0.007741`) ;
+  page et nav en échec — le haut de page natif doit encore reprendre la carte
+  du bloc signé, les écarts, les reçus et le filtre de la maquette.

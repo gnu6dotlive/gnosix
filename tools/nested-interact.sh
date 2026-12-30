@@ -93,6 +93,17 @@ scroll_page_to() {
   return 1
 }
 
+scroll_settings_to() {
+  local page="$1" slug="$2" sign="$3" line=""
+  for _ in $(seq 1 60); do
+    line=$(grep "GNOS_UX_UXE05_SETTINGS .*page=$page" "$RUN/logs/scene.out" | tail -1)
+    if printf '%s' "$line" | grep -q "$slug@"; then return 0; fi
+    YDOTOOL_SOCKET="$YD_SOCK" ydotool mousemove --wheel -x 0 -y "$sign" >/dev/null 2>&1 || true
+    sleep 0.15
+  done
+  return 1
+}
+
 stabilize_stash() {
   local count="$1" prev="" same=0 cur i
   for i in $(seq 1 160); do
@@ -1093,6 +1104,64 @@ PYD
     exit 1
   fi
   echo REGLAGES_MOUVEMENTS_CAPTURE_OK
+  exit 0
+fi
+# 4d) ADR-025: the Contrôles page (93 controls) — reach it, edit the first
+# macro name from the keyboard, commit with Enter, read the table back.
+if [ "${GNOS_INTERACT_STOP:-}" = "reglages-controles" ]; then
+  SET_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*open=true page=' "$RUN/logs/scene.out" | tail -1)
+  read -r NDX NDY < <(python3 - "$SET_LINE" <<'PYD'
+import re,sys
+m=re.search(r'\{controls rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "SETTINGS_CONTROLS_NAV=$NDX,$NDY"
+  click_nested "$NDX" "$NDY" 0xC0
+  if ! wait_log 'GNOS_UX_UXE05_SETTINGS .*open=true page=controls' 5; then
+    echo SETTINGS_CONTROLS_NAV_FAILED >&2
+    grep 'GNOS_UX_UXE05_SETTINGS' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  sleep 1.2
+  screenshot 09d-settings-controls.png
+  if ! scroll_settings_to controls shortcut_text_macro_name_0 -2; then
+    echo SETTINGS_CONTROLS_FIELD_NOT_VISIBLE >&2
+    exit 1
+  fi
+  sleep 0.2
+  FIELD_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*page=controls' "$RUN/logs/scene.out" | grep 'shortcut_text_macro_name_0' | tail -1)
+  read -r CX CY < <(python3 - "$FIELD_LINE" <<'PYD'
+import re,sys
+m=re.search(r'shortcut_text_macro_name_0@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "CONTROLS_MACRO_FIELD=$CX,$CY"
+  click_nested "$CX" "$CY" 0xC0
+  if ! wait_log 'GNOS_UX_SHORTCUT_TEXT op=prompt field=macro_name:0' 5; then
+    echo SETTINGS_CONTROLS_PROMPT_FAILED >&2
+    grep -E 'GNOS_UX_SHORTCUT_TEXT' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  sleep 0.2
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool type --next-delay 40 'Essai' >/dev/null 2>&1
+  sleep 0.2
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 28:1 28:0 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_SHORTCUT_TEXT op=commit field=macro_name:0 value="Essai" changed=true outcome=Ok' 5; then
+    echo SETTINGS_CONTROLS_COMMIT_FAILED >&2
+    grep -E 'GNOS_UX_SHORTCUT_TEXT' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  if ! grep -q '"name": "Essai"' "$XDG_CONFIG_HOME/gnosix/surfaces.json"; then
+    echo SETTINGS_CONTROLS_STORE_FAILED >&2
+    cat "$XDG_CONFIG_HOME/gnosix/surfaces.json" >&2 || true
+    exit 1
+  fi
+  sleep 0.3
+  screenshot 09e-settings-controls-edited.png
+  echo REGLAGES_CONTROLES_CAPTURE_OK
   exit 0
 fi
 if ! grep -q 'GNOS_UX_UXE05_SETTINGS state=opened' "$RUN/logs/scene.out"; then

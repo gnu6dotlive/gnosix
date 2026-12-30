@@ -496,6 +496,8 @@ pub enum LiveControl {
     MacroStepAdd(u8),
     /// ADR-025: Contrôles — restore the declared shortcut table.
     ShortcutsReset,
+    /// ADR-025: Contrôles — edit one text field (type, Enter commits, Esc cancels).
+    ShortcutText(ShortcutTextField),
 }
 
 /// SETTINGS-02: the live facts the pages show beside the observed services.
@@ -562,6 +564,9 @@ pub struct LiveFacts {
     /// ADR-009: the focus-frame colour being typed, if any.
     #[cfg(feature = "component-lab")]
     pub wm_colour_prompt: Option<(crate::wm_options::FrameField, String)>,
+    /// ADR-025: the Contrôles text field being typed, if any.
+    #[cfg(feature = "component-lab")]
+    pub shortcut_text_prompt: Option<(ShortcutTextField, String)>,
     /// Q4 (M6): the installed applications the AppStack can show, in the
     /// AppStack's order: entry id, visible name, and whether shown.
     #[cfg(feature = "component-lab")]
@@ -724,6 +729,9 @@ impl SettingsAction {
             Self::Live(LiveControl::WmRuleAdd(index)) => format!("wm_rule_add_{index}"),
             Self::Live(LiveControl::WmRuleRemove(index)) => format!("wm_rule_remove_{index}"),
             Self::Live(LiveControl::MotionReset(index)) => format!("motion_reset_{index}"),
+            Self::Live(LiveControl::ShortcutText(slot)) => {
+                format!("shortcut_text_{}", slot.slug().replace(':', "_"))
+            }
             Self::Live(LiveControl::SurfaceChoice(setting, choice)) => {
                 format!("surface_{}_{}", setting_slug(setting), choice)
             }
@@ -1040,6 +1048,26 @@ pub enum SettingsLine {
         /// A one-line row: label at left and slider at right.
         compact: bool,
     },
+}
+
+/// ADR-025: the text fields of Contrôles, by slot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShortcutTextField {
+    MacroName(u8),
+    CommandName(u8),
+    CommandLine(u8),
+    LauncherCmd(u8),
+}
+
+impl ShortcutTextField {
+    pub fn slug(self) -> String {
+        match self {
+            Self::MacroName(i) => format!("macro_name:{i}"),
+            Self::CommandName(i) => format!("command_name:{i}"),
+            Self::CommandLine(i) => format!("command_line:{i}"),
+            Self::LauncherCmd(i) => format!("launcher_cmd:{i}"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1627,10 +1655,19 @@ fn motion_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
 /// commands and launchers, and the new-shortcut chooser. 93 controls on the
 /// default facts: 79 `Shortcut`, 2 `Toggle`, 3 `Choice`, 9 `TextField`.
 #[cfg(feature = "component-lab")]
-fn controls_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
+fn controls_lines(
+    p: &crate::surface_prefs::SurfacePrefs,
+    prompt: Option<&(ShortcutTextField, String)>,
+) -> Vec<SettingsLine> {
     use crate::shortcuts::{ActionKind, GROUPS};
     use LiveControl as L;
     let reg = p.shortcut_registry();
+    let shown = |slot: ShortcutTextField, base: &str| -> String {
+        match prompt {
+            Some((active, typed)) if *active == slot => format!("{typed}▏"),
+            _ => base.to_owned(),
+        }
+    };
     let mut lines = vec![
         SettingsLine::Header(t("The signed block").into()),
         SettingsLine::Note(
@@ -1673,10 +1710,11 @@ fn controls_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
         let Ok(index_u8) = u8::try_from(index) else {
             break;
         };
+        let slot = ShortcutTextField::MacroName(index_u8);
         lines.push(SettingsLine::TextField {
             label: t("Macro name").into(),
-            value: action.name.clone(),
-            action: None,
+            value: shown(slot, &action.name),
+            action: Some(SettingsAction::Live(L::ShortcutText(slot))),
         });
         for step in &action.steps {
             lines.push(SettingsLine::Value {
@@ -1697,38 +1735,48 @@ fn controls_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
         });
     }
     lines.push(SettingsLine::Group(t("Commands").into()));
-    for (id, action) in reg
+    for (index, (_, action)) in reg
         .actions
         .iter()
         .filter(|(_, a)| a.kind == ActionKind::Command)
+        .enumerate()
     {
-        let _ = id;
+        let Ok(index_u8) = u8::try_from(index) else {
+            break;
+        };
+        let name_slot = ShortcutTextField::CommandName(index_u8);
         lines.push(SettingsLine::TextField {
             label: t("Command name").into(),
-            value: action.name.clone(),
-            action: None,
+            value: shown(name_slot, &action.name),
+            action: Some(SettingsAction::Live(L::ShortcutText(name_slot))),
         });
+        let cmd_slot = ShortcutTextField::CommandLine(index_u8);
         lines.push(SettingsLine::TextField {
             label: t("Command line").into(),
-            value: action.cmd.clone(),
-            action: None,
+            value: shown(cmd_slot, &action.cmd),
+            action: Some(SettingsAction::Live(L::ShortcutText(cmd_slot))),
         });
     }
     lines.push(SettingsLine::Group(t("Launchers").into()));
-    for action in reg
+    for (index, action) in reg
         .actions
         .iter()
         .filter(|(_, a)| a.kind == ActionKind::Launch)
         .map(|(_, a)| a)
+        .enumerate()
     {
+        let Ok(index_u8) = u8::try_from(index) else {
+            break;
+        };
+        let slot = ShortcutTextField::LauncherCmd(index_u8);
         lines.push(SettingsLine::TextField {
             label: format!(
                 "{} · {}",
                 t("Fallback command"),
                 crate::shortcuts::app_name(&action.app)
             ),
-            value: action.cmd.clone(),
-            action: None,
+            value: shown(slot, &action.cmd),
+            action: Some(SettingsAction::Live(L::ShortcutText(slot))),
         });
     }
     lines.push(SettingsLine::Group(t("New shortcut").into()));
@@ -3467,7 +3515,10 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         #[cfg(not(feature = "component-lab"))]
         PageId::Motion => unreachable!("answered by missing_power"),
         #[cfg(feature = "component-lab")]
-        PageId::Controls => controls_lines(&facts.live.surfaces),
+        PageId::Controls => controls_lines(
+            &facts.live.surfaces,
+            facts.live.shortcut_text_prompt.as_ref(),
+        ),
         #[cfg(not(feature = "component-lab"))]
         PageId::Controls => unreachable!("answered by missing_power"),
         PageId::About => vec![
@@ -4041,6 +4092,8 @@ mod tests {
         wm_apps: Vec::new(),
         #[cfg(feature = "component-lab")]
         wm_colour_prompt: None,
+        #[cfg(feature = "component-lab")]
+        shortcut_text_prompt: None,
     };
 
     #[cfg(feature = "component-lab")]
@@ -6465,6 +6518,20 @@ mod tests {
         assert_eq!(count("toggle"), 2);
         assert_eq!(count("choice"), 3);
         assert_eq!(count("text_field"), 9);
+        assert_eq!(
+            lines
+                .iter()
+                .filter(|l| matches!(
+                    l,
+                    SettingsLine::TextField {
+                        action: Some(SettingsAction::Live(LiveControl::ShortcutText(_))),
+                        ..
+                    }
+                ))
+                .count(),
+            9,
+            "every TextField activates a keyboard prompt"
+        );
         let total: usize = count("shortcut")
             + count("toggle")
             + count("choice")
@@ -6488,5 +6555,21 @@ mod tests {
         let lines = page_lines(PageId::Controls, &f);
         assert_eq!(lines.iter().filter(|l| l.name() == "shortcut").count(), 78);
         assert!(lines.iter().any(|l| matches!(l, SettingsLine::Toggle { label, on: true, .. } if label == "Joker in the Deck")));
+        // While a field is being typed the page shows the typed text with a
+        // cursor, and the prompt slot matches its TextField action.
+        let live = LiveFacts {
+            shortcut_text_prompt: Some((ShortcutTextField::MacroName(0), "Rituel".to_owned())),
+            ..LIVE.clone()
+        };
+        let f = SettingsFacts {
+            live: &live,
+            ..facts(&p, &n, &b, &a)
+        };
+        let lines = page_lines(PageId::Controls, &f);
+        assert!(lines.iter().any(|l| matches!(
+            l,
+            SettingsLine::TextField { value, action: Some(SettingsAction::Live(LiveControl::ShortcutText(ShortcutTextField::MacroName(0)))), .. }
+                if value == "Rituel▏"
+        )));
     }
 }
