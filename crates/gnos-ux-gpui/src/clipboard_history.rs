@@ -110,6 +110,16 @@ impl ClipboardHistory {
     }
 }
 
+/// Parse a clipboard watcher wire line (`{"event":"clipboard","text":…}`).
+pub fn parse_clipboard_wire(line: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    if value.get("event")?.as_str()? != "clipboard" {
+        return None;
+    }
+    let text = value.get("text")?.as_str()?;
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
 /// Real clipboard authority on Wayland: `wl-copy` writes, `wl-paste` reads
 /// and `wl-copy --clear` empties the selection. Failures are reported as
 /// `false`/`None` and the history keeps working in-process.
@@ -190,5 +200,22 @@ mod tests {
         assert!(h.is_empty());
         assert_eq!(h.active(), None);
         assert_eq!(h.status(), gnos_i18n::t("Clipboard is empty"));
+    }
+
+    #[test]
+    fn clipboard_watcher_lines_parse_only_clipboard_events() {
+        assert_eq!(
+            parse_clipboard_wire(r#"{"event":"clipboard","text":"hello"}"#),
+            Some("hello".to_owned())
+        );
+        assert_eq!(
+            parse_clipboard_wire(r#"{"event":"clipboard","text":""}"#),
+            None
+        );
+        assert_eq!(
+            parse_clipboard_wire(r#"{"event":"move","x":1,"y":2}"#),
+            None
+        );
+        assert_eq!(parse_clipboard_wire("not json"), None);
     }
 }
