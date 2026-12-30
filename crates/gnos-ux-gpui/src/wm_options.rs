@@ -422,10 +422,9 @@ impl WmOptions {
 pub const FRAME_ANGLE_MAX: u16 = 360;
 pub const FRAME_ANGLE_STEP: u16 = 5;
 
-/// ADR-007: the focus frame's colours are the product's tokens: the native
-/// form of the mockup's colour picker.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+/// ADR-007/ADR-009: the focus frame's colours. The mockup's colour picker is a
+/// text entry here: either a product token or any `#rrggbb`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FrameColor {
     #[default]
     Primary,
@@ -434,6 +433,7 @@ pub enum FrameColor {
     Error,
     SecondaryInk,
     Outline,
+    Custom(u32),
 }
 
 impl FrameColor {
@@ -454,24 +454,86 @@ impl FrameColor {
             Self::Error => "Error",                // i18n
             Self::SecondaryInk => "Secondary ink", // i18n
             Self::Outline => "Outline",            // i18n
+            Self::Custom(_) => "Custom",           // i18n
         }
     }
 
-    pub const fn hex(self) -> &'static str {
+    fn token_name(self) -> Option<&'static str> {
         match self {
-            Self::Primary => "#ff6a00",
-            Self::Ink => "#f7f3ed",
-            Self::Tertiary => "#8da982",
-            Self::Error => "#f26367",
-            Self::SecondaryInk => "#a1a6ad",
-            Self::Outline => "#30373e",
+            Self::Primary => Some("primary"),
+            Self::Ink => Some("ink"),
+            Self::Tertiary => Some("tertiary"),
+            Self::Error => Some("error"),
+            Self::SecondaryInk => Some("secondary_ink"),
+            Self::Outline => Some("outline"),
+            Self::Custom(_) => None,
+        }
+    }
+
+    pub fn hex(self) -> String {
+        match self {
+            Self::Primary => "#ff6a00".to_owned(),
+            Self::Ink => "#f7f3ed".to_owned(),
+            Self::Tertiary => "#8da982".to_owned(),
+            Self::Error => "#f26367".to_owned(),
+            Self::SecondaryInk => "#a1a6ad".to_owned(),
+            Self::Outline => "#30373e".to_owned(),
+            Self::Custom(value) => format!("#{value:06x}"),
+        }
+    }
+
+    /// A token's name or any `#rrggbb` (a missing `#` is accepted).
+    pub fn parse(input: &str) -> Option<Self> {
+        let trimmed = input.trim();
+        let normalised = trimmed.to_ascii_lowercase();
+        let token = match normalised.as_str() {
+            "primary" => Some(Self::Primary),
+            "ink" => Some(Self::Ink),
+            "tertiary" => Some(Self::Tertiary),
+            "error" => Some(Self::Error),
+            "secondary_ink" | "secondary ink" | "secondaryink" => Some(Self::SecondaryInk),
+            "outline" => Some(Self::Outline),
+            _ => None,
+        };
+        if let Some(colour) = token {
+            return Some(colour);
+        }
+        let digits = normalised.strip_prefix('#').unwrap_or(&normalised);
+        if digits.len() == 6 && digits.chars().all(|c| c.is_ascii_hexdigit()) {
+            u32::from_str_radix(digits, 16).ok().map(Self::Custom)
+        } else {
+            None
         }
     }
 
     fn next(self, dir: i8) -> Self {
+        if matches!(self, Self::Custom(_)) {
+            return if dir.signum() >= 0 {
+                Self::Primary
+            } else {
+                Self::Outline
+            };
+        }
         let at = Self::ALL.iter().position(|c| *c == self).unwrap_or(0) as isize;
         let n = Self::ALL.len() as isize;
         Self::ALL[(at + isize::from(dir.signum())).rem_euclid(n) as usize]
+    }
+}
+
+impl Serialize for FrameColor {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.token_name() {
+            Some(name) => serializer.serialize_str(name),
+            None => serializer.serialize_str(&self.hex()),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for FrameColor {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text)
+            .ok_or_else(|| serde::de::Error::custom(format!("unknown frame colour {text:?}")))
     }
 }
 
@@ -560,6 +622,22 @@ impl FramePrefs {
             }
         }
         *self != before
+    }
+
+    /// ADR-009: apply a typed colour (token or custom hex) to one of the
+    /// three frame colours.
+    pub fn set_color(&mut self, field: FrameField, colour: FrameColor) -> bool {
+        let target = match field {
+            FrameField::ActiveA => &mut self.active_a,
+            FrameField::ActiveB => &mut self.active_b,
+            FrameField::Inactive => &mut self.inactive,
+            FrameField::ResizeOnBorder | FrameField::Angle => return false,
+        };
+        if *target == colour {
+            return false;
+        }
+        *target = colour;
+        true
     }
 
     pub fn display(&self, field: FrameField) -> String {
@@ -1599,5 +1677,60 @@ mod tests {
             }
             .is_valid()
         );
+    }
+    #[test]
+    fn frame_colours_accept_tokens_and_custom_hex() {
+        assert_eq!(FrameColor::parse("ink"), Some(FrameColor::Ink));
+        assert_eq!(
+            FrameColor::parse("Secondary Ink"),
+            Some(FrameColor::SecondaryInk)
+        );
+        assert_eq!(
+            FrameColor::parse("#A1b2C3"),
+            Some(FrameColor::Custom(0xa1b2c3))
+        );
+        assert_eq!(
+            FrameColor::parse("123456"),
+            Some(FrameColor::Custom(0x123456))
+        );
+        assert_eq!(FrameColor::parse("zzzzzz"), None);
+        assert_eq!(FrameColor::parse("#12345"), None);
+        assert_eq!(FrameColor::Custom(0x123456).hex(), "#123456");
+        assert_eq!(FrameColor::Custom(0x123456).label(), "Custom");
+        assert_eq!(serde_json::to_string(&FrameColor::Ink).unwrap(), "\"ink\"");
+        assert_eq!(
+            serde_json::to_string(&FrameColor::Custom(0x123456)).unwrap(),
+            "\"#123456\""
+        );
+        let mut prefs = WmPrefs::default();
+        assert!(
+            prefs
+                .frame
+                .set_color(FrameField::ActiveA, FrameColor::Custom(0x123456))
+        );
+        assert!(
+            !prefs
+                .frame
+                .set_color(FrameField::ActiveA, FrameColor::Custom(0x123456))
+        );
+        assert!(
+            !prefs
+                .frame
+                .set_color(FrameField::Angle, FrameColor::Primary)
+        );
+        assert!(prefs.lua_config().contains("rgba(123456ee)"));
+        let round = parse_prefs(&serde_json::to_string(&prefs).unwrap());
+        assert_eq!(round.frame.active_a, FrameColor::Custom(0x123456));
+        assert_eq!(round.frame.active_b, FrameColor::Primary);
+        let parsed = parse_prefs(
+            r##"{"frame":{"active_a":"#00aaff","active_b":"not-a-colour","inactive":"tertiary"}}"##,
+        );
+        assert_eq!(parsed.frame.active_a, FrameColor::Custom(0x00aaff));
+        assert_eq!(
+            parsed.frame.active_b,
+            FrameColor::Primary,
+            "bad colour keeps default"
+        );
+        assert_eq!(parsed.frame.inactive, FrameColor::Tertiary);
     }
 }

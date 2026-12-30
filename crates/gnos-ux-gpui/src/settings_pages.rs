@@ -383,6 +383,8 @@ pub enum LiveControl {
     Wm(crate::wm_options::WmOption, i8),
     /// ADR-007: one focus-frame or edge control, one step in a direction.
     WmFrame(crate::wm_options::FrameField, i8),
+    /// ADR-009: edit one frame colour as a token or `#rrggbb`.
+    WmFrameColour(crate::wm_options::FrameField),
     /// ADR-008: one application rule's field, one step in a direction.
     WmRule(u16, crate::wm_options::RuleField, i8),
     /// ADR-008: add a rule for the application at this index of `wm_apps`.
@@ -452,6 +454,9 @@ pub struct LiveFacts {
     /// ADR-008: the installed applications a rule can name.
     #[cfg(feature = "component-lab")]
     pub wm_apps: Vec<crate::wm_options::WmAppInfo>,
+    /// ADR-009: the focus-frame colour being typed, if any.
+    #[cfg(feature = "component-lab")]
+    pub wm_colour_prompt: Option<(crate::wm_options::FrameField, String)>,
     /// Q4 (M6): the installed applications the AppStack can show, in the
     /// AppStack's order: entry id, visible name, and whether shown.
     #[cfg(feature = "component-lab")]
@@ -590,6 +595,9 @@ impl SettingsAction {
                 field.slug(),
                 if dir < 0 { "down" } else { "up" }
             ),
+            Self::Live(LiveControl::WmFrameColour(field)) => {
+                format!("wm_frame_colour_{}", field.slug())
+            }
             Self::Live(LiveControl::WmRule(index, field, dir)) => format!(
                 "wm_rule_{index}_{}_{}",
                 field.slug(),
@@ -2192,6 +2200,7 @@ fn plugin_lines(registry: &'static gnos_modules::Registry) -> Vec<SettingsLine> 
 fn wm_lines(
     wm: &crate::wm_options::WmPrefs,
     apps: &[crate::wm_options::WmAppInfo],
+    colour_prompt: Option<&(crate::wm_options::FrameField, String)>,
 ) -> Vec<SettingsLine> {
     use crate::wm_options::{FrameField as F, RuleField as RF, RuleWorkspace, WmOption as O};
     let options = &wm.options;
@@ -2272,6 +2281,16 @@ fn wm_lines(
     lines.push(SettingsLine::Caption(
         t("The focus frame colours are written to Hyprland's active and inactive borders.").into(),
     ));
+    if let Some((field, typed)) = colour_prompt {
+        lines.push(SettingsLine::Value {
+            label: format!("{} ({})", t("Colour"), t(field.label())),
+            value: format!("{typed}|"),
+        });
+        lines.push(SettingsLine::Caption(
+            t("Type a token name (primary, ink, tertiary, error, secondary ink, outline) or #rrggbb. Enter applies, Escape cancels.")
+                .into(),
+        ));
+    }
     let colour_value = |c: crate::wm_options::FrameColor| format!("{} · {}", t(c.label()), c.hex());
     for field in [F::ActiveA, F::ActiveB, F::Angle, F::Inactive] {
         let label = t(field.label()).to_owned();
@@ -2293,7 +2312,11 @@ fn wm_lines(
             lines.push(SettingsLine::Choice {
                 label,
                 value,
-                action: SettingsAction::Live(LiveControl::WmFrame(field, 1)),
+                action: if matches!(field, F::ActiveA | F::ActiveB | F::Inactive) {
+                    SettingsAction::Live(LiveControl::WmFrameColour(field))
+                } else {
+                    SettingsAction::Live(LiveControl::WmFrame(field, 1))
+                },
             });
         }
     }
@@ -2698,7 +2721,11 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         #[cfg(not(feature = "component-lab"))]
         PageId::Advanced => unreachable!("answered by missing_power"),
         #[cfg(feature = "component-lab")]
-        PageId::Windows => wm_lines(&facts.live.wm, &facts.live.wm_apps),
+        PageId::Windows => wm_lines(
+            &facts.live.wm,
+            &facts.live.wm_apps,
+            facts.live.wm_colour_prompt.as_ref(),
+        ),
         #[cfg(not(feature = "component-lab"))]
         PageId::Windows => unreachable!("answered by missing_power"),
         PageId::About => vec![
@@ -3212,6 +3239,8 @@ mod tests {
         wm: crate::wm_options::WmPrefs::DEFAULT,
         #[cfg(feature = "component-lab")]
         wm_apps: Vec::new(),
+        #[cfg(feature = "component-lab")]
+        wm_colour_prompt: None,
     };
 
     #[cfg(feature = "component-lab")]
@@ -3969,6 +3998,43 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn windows_page_edits_frame_colours_as_text_and_shows_the_prompt() {
+        let (p, n, b, a) = empty();
+        let live = LiveFacts {
+            wm_colour_prompt: Some((crate::wm_options::FrameField::ActiveA, "1234".to_owned())),
+            ..LiveFacts::default()
+        };
+        let base = facts(&p, &n, &b, &a);
+        let f = SettingsFacts {
+            live: &live,
+            ..base
+        };
+        let lines = page_lines(PageId::Windows, &f);
+        assert!(lines.iter().any(|l| matches!(
+            l,
+            SettingsLine::Value { label, value }
+                if label == "Colour (Active, first colour)" && value == "1234|"
+        )));
+        assert!(lines.iter().any(|l| matches!(
+            l,
+            SettingsLine::Caption(c) if c.starts_with("Type a token name")
+        )));
+        let colour_action = lines.iter().find_map(|l| match l {
+            SettingsLine::Choice { label, action, .. } if label == "Active, first colour" => {
+                Some(*action)
+            }
+            _ => None,
+        });
+        assert_eq!(
+            colour_action,
+            Some(SettingsAction::Live(LiveControl::WmFrameColour(
+                crate::wm_options::FrameField::ActiveA
+            )))
+        );
+    }
+
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
     /// most 121 choice and stepper controls (90 on the default facts, 91
@@ -3983,7 +4049,9 @@ mod tests {
     /// Deck page, 94; ADR-006: Fenêtres and its eleven typed window options,
     /// 21 pages and 116; ADR-007: the focus frame and the edge switch, 121;
     /// ADR-008: application-rule rows follow the installed catalogue and
-    /// the operator's stored rules, so the default facts add no control).
+    /// the operator's stored rules, so the default facts add no control;
+    /// ADR-009: the three colour rows open a text prompt for a token or
+    /// `#rrggbb`, so the count stays 121).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();

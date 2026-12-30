@@ -102,6 +102,8 @@ pub(super) struct UtilitiesState {
     /// SETTINGS-02C: a passphrase being typed (never logged, never kept
     /// after it is sent).
     pub(super) prompt: Option<WifiPrompt>,
+    /// ADR-009: the focus-frame colour being typed as a token or `#rrggbb`.
+    pub(super) wm_colour_prompt: Option<(crate::wm_options::FrameField, String)>,
     pub(super) reported: Option<String>,
     /// GNOSIX-INPUT-02: the keyboard layout as Settings last read it.
     #[cfg(feature = "r12-production-client")]
@@ -1033,6 +1035,7 @@ impl SceneHost {
             surfaces: crate::surface_prefs::current(),
             wm: crate::wm_options::current(),
             wm_apps: crate::settings_pages::wm_apps(&self.product_runtime),
+            wm_colour_prompt: self.utilities_state.wm_colour_prompt.clone(),
             thumbnail_apps: self.thumbnail_apps(),
             appstack_apps: {
                 let hidden = &crate::surface_prefs::current().appstack.hidden_apps;
@@ -1133,6 +1136,84 @@ impl SceneHost {
 
     /// SETTINGS-02C: a key while a passphrase is being typed. Returns
     /// whether the prompt took it.
+    /// ADR-009: typing a focus-frame colour (token or `#rrggbb`).
+    pub(super) fn settings_colour_key(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.utilities_state.wm_colour_prompt.is_none() {
+            return false;
+        }
+        let keystroke = &event.keystroke;
+        match keystroke.key.as_str() {
+            "escape" => {
+                let field = self
+                    .utilities_state
+                    .wm_colour_prompt
+                    .take()
+                    .map(|(field, _)| field);
+                if let Some(field) = field {
+                    println!(
+                        "GNOS_UX_WM_FRAME_COLOUR op=cancelled field={}",
+                        field.slug()
+                    );
+                }
+            }
+            "backspace" => {
+                if let Some((_, text)) = self.utilities_state.wm_colour_prompt.as_mut() {
+                    text.pop();
+                }
+            }
+            "enter" => {
+                let Some((field, typed)) = self.utilities_state.wm_colour_prompt.take() else {
+                    return true;
+                };
+                let Some(colour) = crate::wm_options::FrameColor::parse(&typed) else {
+                    println!(
+                        "GNOS_UX_WM_FRAME_COLOUR op=refused field={} value={typed:?}",
+                        field.slug()
+                    );
+                    self.utilities_state.wm_colour_prompt = Some((field, typed));
+                    self.refresh_settings_lines(cx);
+                    cx.notify();
+                    return true;
+                };
+                let mut prefs = crate::wm_options::current();
+                let changed = prefs.frame.set_color(field, colour);
+                let outcome = if !changed {
+                    Ok(())
+                } else {
+                    crate::wm_options::save(&prefs)
+                        .map_err(|e| e.to_string())
+                        .and_then(|()| crate::wm_options::project(&prefs))
+                };
+                println!(
+                    "GNOS_UX_WM_FRAME_COLOUR field={} colour={} changed={changed} outcome={outcome:?}",
+                    field.slug(),
+                    colour.hex()
+                );
+            }
+            _ => {
+                if !keystroke.modifiers.control
+                    && !keystroke.modifiers.alt
+                    && !keystroke.modifiers.platform
+                    && let Some(ch) = keystroke.key_char.as_deref()
+                    && ch
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '#' | '_' | '-' | ' '))
+                    && let Some((_, text)) = self.utilities_state.wm_colour_prompt.as_mut()
+                    && text.chars().count() < 32
+                {
+                    text.push_str(ch);
+                }
+            }
+        }
+        self.refresh_settings_lines(cx);
+        cx.notify();
+        true
+    }
+
     pub(super) fn settings_prompt_key(
         &mut self,
         event: &gpui::KeyDownEvent,
@@ -1707,6 +1788,19 @@ impl SceneHost {
                 );
                 self.refresh_settings_lines(cx);
                 cx.notify();
+            }
+            LiveControl::WmFrameColour(field) => {
+                if matches!(
+                    field,
+                    crate::wm_options::FrameField::ActiveA
+                        | crate::wm_options::FrameField::ActiveB
+                        | crate::wm_options::FrameField::Inactive
+                ) {
+                    self.utilities_state.wm_colour_prompt = Some((field, String::new()));
+                    println!("GNOS_UX_WM_FRAME_COLOUR op=prompt field={}", field.slug());
+                    self.refresh_settings_lines(cx);
+                    cx.notify();
+                }
             }
             LiveControl::WmRule(index, field, dir) => {
                 let index = usize::from(index);
