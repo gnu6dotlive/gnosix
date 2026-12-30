@@ -2812,6 +2812,32 @@ fn active_window_element(
     module
 }
 
+/// Wrap the module under the pointer in the Agnosix hover state layer
+/// (surface-2 tint, rounded control), leaving the layout untouched.
+#[cfg(feature = "component-lab")]
+fn apply_bar_hover(
+    mut modules: Vec<(IdleBarEntry, AnyElement)>,
+    hovered: Option<IdleBarEntry>,
+) -> Vec<(IdleBarEntry, AnyElement)> {
+    let Some(hovered) = hovered else {
+        return modules;
+    };
+    let radius = crate::panel_rail::radius();
+    if let Some((_, element)) = modules.iter_mut().find(|(entry, _)| *entry == hovered) {
+        let old = std::mem::replace(element, div().into_any_element());
+        *element = div()
+            .flex_none()
+            .rounded(px(radius))
+            .bg(crate::notification_view::with_alpha(COLOR_ON_SURFACE, 0x14))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(old)
+            .into_any_element();
+    }
+    modules
+}
+
 #[cfg(feature = "component-lab")]
 pub fn idle_bar_fixture_content(
     presentation: &BarPresentation,
@@ -2836,6 +2862,7 @@ pub fn idle_bar_fixture_content(
             active_window_observed,
             tray_icons,
             capsule_fill,
+            None,
         ),
         &presentation.order,
     )
@@ -2864,12 +2891,14 @@ fn assemble_modules(
 /// rail assembles them with its spacers; a travelling Bar places each one
 /// on the material (`bar_strip`).
 #[cfg(feature = "component-lab")]
+#[allow(clippy::too_many_arguments)]
 pub fn idle_bar_column_modules(
     presentation: &BarPresentation,
     active_window_plan: Option<&crate::reference_active_window::ActiveWindowPlan>,
     active_window_observed: std::rc::Rc<std::cell::RefCell<Option<[f32; 4]>>>,
     tray_icons: &[crate::product_tray_icon::RealizedTrayIcon],
     capsule_fill: u32,
+    hovered: Option<IdleBarEntry>,
 ) -> Vec<(IdleBarEntry, AnyElement)> {
     let workspaces = presentation.workspaces.iter().map(|workspace| {
         let has_windows = workspace.window_count() > 0;
@@ -3194,7 +3223,7 @@ pub fn idle_bar_column_modules(
         rest.into_iter()
             .filter_map(|(entry, e)| e.map(|e| (entry, e))),
     );
-    modules
+    apply_bar_hover(modules, hovered)
 }
 
 /// TOPO-01C: the same modules on a horizontal Bar, in the same order from
@@ -3217,7 +3246,13 @@ pub fn idle_bar_row_content(
             .flex_row()
             .items_center()
             .gap(px(module_gap())),
-        idle_bar_row_modules(presentation, active_window_plan, tray_icons, capsule_fill),
+        idle_bar_row_modules(
+            presentation,
+            active_window_plan,
+            tray_icons,
+            capsule_fill,
+            None,
+        ),
         &presentation.order,
     )
 }
@@ -3229,6 +3264,7 @@ pub fn idle_bar_row_modules(
     active_window_plan: Option<&crate::reference_active_window::ActiveWindowPlan>,
     tray_icons: &[crate::product_tray_icon::RealizedTrayIcon],
     capsule_fill: u32,
+    hovered: Option<IdleBarEntry>,
 ) -> Vec<(IdleBarEntry, AnyElement)> {
     use crate::reference_active_window::REFERENCE_FONT_FAMILY;
     let row_capsule = |fill: u32| {
@@ -3614,7 +3650,7 @@ pub fn idle_bar_row_modules(
         rest.into_iter()
             .filter_map(|(entry, e)| e.map(|e| (entry, e))),
     );
-    modules
+    apply_bar_hover(modules, hovered)
 }
 
 #[cfg(test)]
@@ -5853,5 +5889,24 @@ mod tests {
             .map(|(_, height)| *height)
             .unwrap();
         assert_eq!(reference_height, 168.0);
+    }
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_hover_layer_wraps_only_the_hovered_module() {
+        // The helper returns the same entries in order and never changes the
+        // layout boxes; the hovered entry gets the tinted wrapper.
+        use gpui::{IntoElement, div};
+        let modules = vec![
+            (IdleBarEntry::Logo, div().into_any_element()),
+            (IdleBarEntry::Workspaces, div().into_any_element()),
+            (IdleBarEntry::Clock, div().into_any_element()),
+        ];
+        let hovered = apply_bar_hover(modules, Some(IdleBarEntry::Workspaces));
+        assert_eq!(hovered.len(), 3);
+        assert_eq!(hovered[0].0, IdleBarEntry::Logo);
+        assert_eq!(hovered[1].0, IdleBarEntry::Workspaces);
+        assert_eq!(hovered[2].0, IdleBarEntry::Clock);
+        let none = apply_bar_hover(vec![(IdleBarEntry::Logo, div().into_any_element())], None);
+        assert_eq!(none.len(), 1);
     }
 }

@@ -204,6 +204,14 @@ cat "$RUN/logs/layout.txt"
 rect_center() {
   awk -v k="$1" '$1==k { printf "%d %d\n", $2+$4/2, $3+$5/2 }' "$RUN/logs/layout.txt"
 }
+# 0) Hover the active-window module (no popout): the hover layer follows the pointer
+read -r HX HY < <(rect_center ActiveWindow)
+move_host_abs $(( WX + HX )) $(( WY + HY )) || true
+sleep 0.4
+screenshot 01b-hover-active.png
+# Put the pointer back on the window body before the rest of the scenario
+move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+sleep 0.2
 # 1) Right-click Clock -> menu, click Lock row, verify, unlock
 read -r CX CY < <(rect_center Clock)
 echo "CLOCK=$CX,$CY"
