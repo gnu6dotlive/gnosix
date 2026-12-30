@@ -306,6 +306,10 @@ impl SceneHost {
         let stash_entries = self.sync_stash_entries();
         let stash = crate::product_stash::handle_from_entries(&stash_entries);
         let handle_rect = crate::product_stash::handle_rect(shape.base);
+        let stash_hot = self
+            .deck_drag
+            .as_ref()
+            .is_some_and(|drag| drag.target() == crate::deck::drag::DropTarget::Stash);
         let mut handle_el = div()
             .absolute()
             .left(px(handle_rect.x - origin.0))
@@ -314,7 +318,11 @@ impl SceneHost {
             .h(px(handle_rect.height))
             .rounded(px(9.0))
             .border_1()
-            .border_color(rgba(COLOR_OUTLINE_VARIANT))
+            .border_color(rgba(if stash_hot {
+                COLOR_PRIMARY
+            } else {
+                COLOR_OUTLINE_VARIANT
+            }))
             .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
             .flex()
             .flex_col()

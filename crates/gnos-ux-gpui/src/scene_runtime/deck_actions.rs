@@ -260,7 +260,7 @@ impl SceneHost {
         let Some(card) = self.deck_cards.iter().find(|c| c.key == press.key).cloned() else {
             return;
         };
-        if card.entry.is_none() {
+        if card.entry.is_none() && card.windows.is_empty() {
             return;
         }
         self.deck_press = None;
@@ -352,6 +352,12 @@ impl SceneHost {
             drag.key,
             target.receipt()
         );
+        if target == DropTarget::Stash {
+            self.drop_on_stash(&drag.key, cx);
+            self.deck_wave_reported = None;
+            cx.notify();
+            return;
+        }
         let op = match (target, drag.source) {
             (DropTarget::Cancel, _) => None,
             (DropTarget::Launch, _) => {
@@ -361,6 +367,7 @@ impl SceneHost {
             (DropTarget::Remove, _) => Some("unpin"),
             (DropTarget::Insert(_), DragSource::Card { pinned: true }) => Some("move"),
             (DropTarget::Insert(_), _) => Some("pin"),
+            (DropTarget::Stash, _) => None,
         };
         if let Some(op) = op {
             self.drop_on_pins(&drag.key, target, op, cx);
@@ -400,6 +407,36 @@ impl SceneHost {
         if launched {
             self.stack.record_launch(&entry);
         }
+        cx.notify();
+    }
+
+    /// ADR-014/V-006: a running card dropped on the stash handle puts its
+    /// focused window (else its first) in `special:stash`.
+    fn drop_on_stash(&mut self, key: &str, cx: &mut Context<Self>) {
+        let Some(card) = self.deck_cards.iter().find(|c| c.key == key).cloned() else {
+            return;
+        };
+        let focused = card
+            .windows
+            .iter()
+            .find(|window| self.product_runtime.application_is_focused(window))
+            .or_else(|| card.windows.first())
+            .cloned();
+        let Some(window) = focused else {
+            println!("GNOS_UX_DECK_DRAG state=drop key={key} target=stash outcome=no_window");
+            return;
+        };
+        let title = if window.title.trim().is_empty() {
+            card.name.clone()
+        } else {
+            window.title.clone()
+        };
+        let outcome = crate::product_stash::stash_window(&window.class, &title);
+        println!(
+            "GNOS_UX_DECK_DRAG state=drop key={key} target=stash class={} outcome={outcome:?}",
+            window.class
+        );
+        self.refresh_product_runtime();
         cx.notify();
     }
 
@@ -749,6 +786,29 @@ impl SceneHost {
     ) -> bool {
         if let Some(drag) = self.stash_drag.take() {
             if drag.moved {
+                let drawer = self.deck_shape.as_ref().map(|shape| {
+                    crate::product_stash::drawer_rect(
+                        shape.base,
+                        shape.grows_up,
+                        self.product_runtime.stashed_applications().len(),
+                    )
+                });
+                let dropped_outside = drawer.is_some_and(|drawer| !drawer.contains(x, y));
+                if dropped_outside {
+                    let entries = self.sync_stash_entries();
+                    if let Some(entry) = entries.get(drag.from) {
+                        let outcome =
+                            crate::product_stash::restore_window(&entry.class, &entry.title);
+                        println!(
+                            "GNOS_UX_STASH state=restore entry={} via=drag class={} title={:?} outcome={outcome:?}",
+                            drag.from, entry.class, entry.title
+                        );
+                    }
+                    self.stash_drawer_open = false;
+                    self.refresh_product_runtime();
+                    cx.notify();
+                    return true;
+                }
                 let (from, to) = (drag.from, drag.target);
                 if self.stash_drawer.move_entry(from, to) {
                     let order = self
@@ -1084,7 +1144,9 @@ impl SceneHost {
             .justify_center()
             .child(glyph);
         match drag.target() {
-            DropTarget::Insert(_) => card = card.border_2().border_color(rgba(COLOR_PRIMARY)),
+            DropTarget::Insert(_) | DropTarget::Stash => {
+                card = card.border_2().border_color(rgba(COLOR_PRIMARY))
+            }
             DropTarget::Remove => {
                 card = card.border_2().border_color(rgba(COLOR_ERROR)).child(
                     div()
