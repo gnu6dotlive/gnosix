@@ -56,3 +56,31 @@ Gates : `gnos-ux-gpui --lib` **1190 passés, 1 ignoré**, fmt, i18n
   branché (modèle/indicateur seulement).
 - Interaction zone de capture : le portail xdg interactif fait la sélection
   réelle (Area) ; le rectangle dessiné dans la surface native reste modélisé.
+
+## Autorités et pointeur (complément 2026-12-30)
+
+- **Pointeur Q11** : toutes les lignes/actions des modales Q11 sont cliquables
+  (`Q11Click` : lignes vue d’ensemble/switcher, Annuler/S’authentifier polkit,
+  source/partage/vidéo/capturer/partager/refuser/autoriser/arrêter capture,
+  entrées/Tout effacer presse-papiers) en plus du clavier.
+- **Polkit** : `verify_system_password` appelle `libpam` directement (ABI C,
+  service `gnosix-lock`, utilisateur courant, sans bindgen) ; le mode labo
+  `ardoise` reste limité à `org.gnosix.lab.install`.
+- **Presse-papiers** : écriture/lecture réelles `wl-copy`/`wl-paste`
+  (`system_clipboard_set/get/clear`) ; à l’ouverture du panneau, le contenu
+  courant du presse-papiers système est synchronisé dans l’historique.
+- **Capture** : capture réelle par portail xdg (`ashpd::desktop::screenshot`)
+  hors thread UI pour zone (Area interactive), fenêtre, sortie.
+- **Validation** : `gnos-ux-gpui --lib` **1190 passés, 1 ignoré**, clippy
+  `-D warnings`, fmt, i18n **720/720**.
+- Limites encore ouvertes : agent D-Bus `PolicyKit1.Agent`, veilleur continu
+  presse-papiers, ScreenCast/PipeWire vidéo, rectangle de zone natif dessiné.
+
+## Généralisation de la négociation d’espace — menu tray
+
+`TrayMenuExtrusion::negotiate_space` applique la même loi `shell_space::negotiate`
+au menu de la zone de notification : il glisse le long du rail vers le premier
+emplacement libre (sinon moindre recouvrement) par rapport aux composants du
+shell (Deck, cache, AppStack, Réglages, etc.), avec reçu
+`GNOS_UX_SHELL_SPACE surface=tray_menu`. Test
+`a_tray_menu_slides_along_the_rail_to_clear_a_shell_component`.

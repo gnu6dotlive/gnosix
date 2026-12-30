@@ -5455,6 +5455,18 @@ impl Render for SceneHost {
                 if let Some(size) = self.tray_menu_size.get() {
                     moved |= self.tray_menu.measured(key, size);
                 }
+                let obstacles = self.shell_space_obstacles(false);
+                if let Some(negotiated) = self.tray_menu.negotiate_space(&obstacles) {
+                    println!(
+                        "GNOS_UX_SHELL_SPACE surface=tray_menu strategy={:?} dx={:.1} dy={:.1} overlap_before={:.0} overlap_after={:.0}",
+                        negotiated.strategy,
+                        negotiated.dx,
+                        negotiated.dy,
+                        negotiated.overlap_before,
+                        negotiated.overlap_after
+                    );
+                    moved = true;
+                }
                 if moved || self.tray_menu.needs_frame() {
                     self.start_motion_driver(cx);
                 }
