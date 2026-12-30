@@ -547,6 +547,11 @@ impl SceneHost {
             (DropTarget::Insert(_), _) => Some("pin"),
             (DropTarget::Stash, _) => None,
         };
+        // ADR-025: a drop that lands in the Deck flies from the held card to
+        // its slot under the resolved `held.card->deck.*` contract.
+        if matches!(target, DropTarget::Insert(_)) {
+            self.start_deck_flight(&drag, target, cx);
+        }
         if let Some(op) = op {
             self.drop_on_pins(&drag.key, target, op, cx);
         }

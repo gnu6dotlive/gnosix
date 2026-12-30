@@ -1408,6 +1408,12 @@ impl SurfacePrefs {
             .cloned()
     }
 
+    /// The resolved contract for one movement between two places: the most
+    /// specific declared contract with its stored override laid over it.
+    pub fn motion_for(&self, from: &str, to: &str) -> Option<MotionContract> {
+        MotionRegistry::defaults().resolve(from, to, &self.motion)
+    }
+
     /// The resolved flight contracts shown on Mouvements, in order.
     pub fn resolved_flights(&self) -> Vec<MotionContract> {
         let registry = MotionRegistry::defaults();
@@ -2233,6 +2239,24 @@ mod tests {
         assert_eq!(resolved[0].turn, ContractTurn::FlipX);
         assert!(p.motion_overridden("desktop.window->deck.stash.card"));
         assert!(!p.motion_overridden("deck.*->desktop.window"));
+        // A carried card dropped on the Deck resolves held.card->deck.*, and
+        // an override of it is what a native flight path reads.
+        let base = p
+            .motion_for("held.card", "deck.stash.card")
+            .expect("held.card->deck.* resolves");
+        assert_eq!(base.key(), "held.card->deck.*");
+        assert_eq!(base.dur_ms, 240.0);
+        assert_eq!(
+            p.motion_for("appstack.card", "deck.*").unwrap().key(),
+            "*->*"
+        );
+        assert!(p.set_motion_path(10, 1));
+        assert!(p.step_motion_duration(10, 1));
+        let tuned = p
+            .motion_for("held.card", "deck.stash.card")
+            .expect("tuned held.card->deck.*");
+        assert_eq!(tuned.path, ContractPath::Arc);
+        assert_eq!(tuned.dur_ms, 250.0);
         assert!(p.is_valid());
         // Round trip through the field-by-field parser.
         let text = serde_json::to_string(&p).unwrap();
