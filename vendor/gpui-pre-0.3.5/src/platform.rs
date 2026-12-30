@@ -412,6 +412,17 @@ pub trait PlatformDisplay: Debug {
     /// Get the bounds for this display
     fn bounds(&self) -> Bounds<Pixels>;
 
+    /// The display's current refresh rate in millihertz (e.g. 165000 for
+    /// 165 Hz), when the platform reports it. ADR-028: FrameClock follows it.
+    fn refresh_rate_mhz(&self) -> Option<u32> {
+        None
+    }
+
+    /// The output's stable connector name (e.g. `DP-1`), when known.
+    fn name(&self) -> Option<String> {
+        None
+    }
+
     /// Get the visible bounds for this display, excluding taskbar/dock areas.
     /// This is the usable area where windows can be placed without being obscured.
     /// Defaults to the full display bounds if not overridden.

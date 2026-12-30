@@ -84,8 +84,9 @@ impl SceneHost {
         } else {
             0.0
         };
+        let clock = self.frame_clock.stats();
         println!(
-            "GNOS_UX_FRAME_STATS output={} frames={} interval_ms_median={:.1} interval_ms_p95={:.1} interval_ms_max={:.1} fps_median={fps:.1} step_ms_median={:.2} step_ms_p95={:.2} step_ms_max={:.2} steps={}",
+            "GNOS_UX_FRAME_STATS output={} frames={} interval_ms_median={:.1} interval_ms_p95={:.1} interval_ms_max={:.1} fps_median={fps:.1} step_ms_median={:.2} step_ms_p95={:.2} step_ms_max={:.2} steps={} target_hz={:.0} native_hz={} policy={} presented_frames={} coalesced={} timer_frames={} deferred={} idle=true",
             self.runtime_output
                 .as_ref()
                 .map_or("UNKNOWN", RuntimeId::as_str),
@@ -97,6 +98,18 @@ impl SceneHost {
             w95 as f64 / 1000.0,
             wmax as f64 / 1000.0,
             work.len(),
+            self.frame_clock.target_hz(),
+            self.frame_clock
+                .native_mhz()
+                .map_or("unknown".to_owned(), |mhz| format!(
+                    "{:.0}",
+                    mhz as f32 / 1000.0
+                )),
+            self.frame_clock.policy().label(),
+            clock.presented_frames,
+            clock.coalesced_requests,
+            clock.timer_frames,
+            clock.deferred_frames,
         );
     }
 

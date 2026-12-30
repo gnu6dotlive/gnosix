@@ -48,3 +48,23 @@
   suppression de `MOTION_STEP` et des boucles 16 ms, politique de cadence
   par sortie, tests (Auto/plafond, 0 tick au repos, coalescence, fallback) et
   mesures imbriquées/Q9.
+
+## Livraison 2026-12-30
+
+- `crates/gnos-ux-surface/src/frame_clock.rs` : `FrameClock`,
+  `CadencePolicy { Auto, CapHz(u16) }`, `CadenceConfig` persistée dans
+  `$XDG_CONFIG_HOME/gnosix/cadence.conf` (par sortie, `default`), `TimerClock`
+  de repli, statistiques (`presented_frames`, `coalesced_requests`,
+  `timer_frames`, `deferred_frames`), 9 tests.
+- Vendor `gpui-pre` : `PlatformDisplay::refresh_rate_mhz()` /
+  `name()`, backend Wayland lit `wl_output.mode.refresh` et le nom du
+  connecteur.
+- `gnos-ux-gpui` : suppression de `MOTION_STEP` (4 ms / 250 Hz) et des
+  boucles 16 ms (Dictée, `--scene-cycle`) ; le driver de mouvement rend sur
+  `window.on_next_frame` (frame callbacks Wayland/GPUI), rythme la scène via
+  le `FrameClock` de sa sortie, et un watchdog `TimerClock` ne se déclenche
+  que si le feedback de présentation manque 3 intervalles ; reçus
+  `GNOS_UX_FRAMECLOCK` et `GNOS_UX_FRAME_STATS` enrichis.
+- Preuves : `docs/evidence/adr028-frameclock/` (nested 60 Hz presentation +
+  vol `p=1.000`, Q9 `matiere`/`bureau-nu` pass). Limite : pas encore de
+  `wp_presentation_feedback` explicite (le rythme vient du frame callback).

@@ -1904,6 +1904,7 @@ impl PlatformWindow for WaylandWindow {
                 id: id.clone(),
                 name: display.name.clone(),
                 bounds: display.bounds.to_pixels(state.scale),
+                refresh_rate_mhz: display.refresh_rate_mhz,
             }) as Rc<dyn PlatformDisplay>
         })
     }

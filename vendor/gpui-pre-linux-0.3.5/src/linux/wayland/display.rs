@@ -15,6 +15,8 @@ pub(crate) struct WaylandDisplay {
     pub id: ObjectId,
     pub name: Option<String>,
     pub bounds: Bounds<Pixels>,
+    /// Current mode refresh rate in millihertz (ADR-028).
+    pub refresh_rate_mhz: Option<u32>,
 }
 
 impl Hash for WaylandDisplay {
@@ -38,5 +40,13 @@ impl PlatformDisplay for WaylandDisplay {
 
     fn bounds(&self) -> Bounds<Pixels> {
         self.bounds
+    }
+
+    fn refresh_rate_mhz(&self) -> Option<u32> {
+        self.refresh_rate_mhz
+    }
+
+    fn name(&self) -> Option<String> {
+        self.name.clone()
     }
 }

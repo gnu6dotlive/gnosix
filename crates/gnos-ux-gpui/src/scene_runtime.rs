@@ -217,8 +217,6 @@ pub const PRODUCT_SCENE_KEYBOARD_INTERACTIVITY: KeyboardInteractivity =
 
 type SharedLifecycle = Arc<Mutex<RuntimeLifecycle>>;
 
-/// LIVE-02: the motion's step period.
-const MOTION_STEP: Duration = Duration::from_millis(4);
 /// The height of the bands a shaped surface asks its blur as, where its
 /// outline curves (`outline_bands`).
 #[cfg(feature = "component-lab")]
@@ -693,6 +691,29 @@ struct SceneHost {
     motion_preference: MotionPreferenceState,
     product_hull: Option<ReactiveEnvelopeSolver>,
     motion_driver: ProductMotionDriver,
+    /// ADR-028: the output's one FrameClock (Auto = monitor mode or a
+    /// configured cap per output, dirty-only, zero tick at rest).
+    frame_clock: gnos_ux_surface::frame_clock::FrameClock,
+    cadence_config: gnos_ux_surface::frame_clock::CadenceConfig,
+    /// When the last motion frame callback (or fallback) arrived.
+    frame_clock_callback_at: Option<Instant>,
+    /// A capped frame is deferred to the timer until the clock's deadline.
+    frame_clock_deferred: bool,
+    /// The watchdog took over with the TimerClock fallback (no presentation).
+    frame_clock_timer_mode: bool,
+    frame_clock_reported: Option<(
+        Option<String>,
+        Option<u32>,
+        gnos_ux_surface::frame_clock::CadencePolicy,
+        u32,
+    )>,
+    /// One watchdog per motion episode.
+    motion_generation: u64,
+    /// `--scene-cycle`: the scene advances on the same FrameClock.
+    cycle_enabled: bool,
+    /// DICTATION-01: the render's moving check, so the driver stays armed.
+    #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+    dictation_frames_wanted: bool,
     perf_counters: Option<Arc<ProductPerfCounters>>,
     perf_last_settled: Option<bool>,
     reactive_qualification_diagnostics: bool,
@@ -1589,55 +1610,10 @@ connectivity={} checked={} overlay={} scene_output={}",
             .detach();
         }
 
-        // DICTATION-01: the element's motion is only visible if the scene
-        // redraws while it moves. The scene redraws when the state changes,
-        // which is once a second — the followers would jump instead of moving.
-        #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor()
-                    .timer(Duration::from_millis(16))
-                    .await;
-                let moving = this
-                    .update(cx, |view, _| {
-                        view.dictation_motion.extrusion.needs_frame()
-                            || view.dictation_motion.height.velocity.abs() > 0.5
-                            || view.dictation_motion.reveal.velocity.abs() > 0.5
-                    })
-                    .unwrap_or(false);
-                if moving {
-                    let _ = this.update(cx, |_view, cx| cx.notify());
-                } else {
-                    // Nothing moves: do not wake the scene every frame for
-                    // nothing.
-                    cx.background_executor()
-                        .timer(Duration::from_millis(120))
-                        .await;
-                }
-            }
-        })
-        .detach();
-
-        if cycle_enabled {
-            cx.spawn(async move |this, cx| {
-                loop {
-                    cx.background_executor()
-                        .timer(Duration::from_millis(16))
-                        .await;
-                    if this
-                        .update(cx, |view, cx| {
-                            view.advance_scene();
-                            cx.notify();
-                        })
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
-            })
-            .detach();
-        }
-
+        // ADR-028: no 16 ms loops and no 4 ms timer loop here. Dictation and
+        // scene cycles ride the same per-output FrameClock as every other
+        // motion (render() chains window.on_next_frame while active, and the
+        // clock sleeps at rest).
         if perf_counters.is_some() {
             cx.spawn(async move |this, cx| {
                 loop {
@@ -2025,6 +2001,16 @@ connectivity={} checked={} overlay={} scene_output={}",
             motion_preference,
             product_hull: None,
             motion_driver: ProductMotionDriver::default(),
+            frame_clock: gnos_ux_surface::frame_clock::FrameClock::default(),
+            cadence_config: gnos_ux_surface::frame_clock::load_cadence_config(),
+            frame_clock_callback_at: None,
+            frame_clock_deferred: false,
+            frame_clock_timer_mode: false,
+            frame_clock_reported: None,
+            motion_generation: 0,
+            cycle_enabled,
+            #[cfg(all(feature = "component-lab", feature = "indicator-production-client"))]
+            dictation_frames_wanted: false,
             perf_counters,
             perf_last_settled: None,
             reactive_qualification_diagnostics,
@@ -2327,6 +2313,10 @@ impl Render for SceneHost {
         if let Some(perf) = &self.perf_counters {
             perf.renders.fetch_add(1, Ordering::Relaxed);
         }
+        // ADR-028: follow this output's mode and configured cap, and chain
+        // the next motion step on the presented frame while motion is active.
+        self.sync_frame_clock(window, cx);
+        self.schedule_motion_frame(window, cx);
         let viewport =
             viewport_from_size(window.viewport_size()).unwrap_or_else(SurfaceViewport::unit);
         if self.product_mode {
@@ -6198,6 +6188,7 @@ impl Render for SceneHost {
                     || motion.reveal.value < target_chars
                     || breathing;
                 self.dictation_motion = motion;
+                self.dictation_frames_wanted = moving;
                 if moving {
                     self.start_motion_driver(cx);
                 }
