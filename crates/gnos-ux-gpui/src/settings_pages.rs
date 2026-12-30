@@ -4561,7 +4561,7 @@ mod tests {
 
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
-    /// most 121 choice and stepper controls (90 on the default facts, 91
+    /// most 123 choice and stepper controls (90 on the default facts, 91
     /// with the profile client, 105 with the shell's surfaces, 121 with the
     /// Fenêtres window options, focus frame and edge switch). Adding one
     /// takes another's place, or an ADR raises the ratchet and says why
