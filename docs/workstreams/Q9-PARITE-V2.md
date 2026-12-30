@@ -256,6 +256,22 @@ Transit 900 ms mesuré : `GNOS_UX_FRAME_STATS frames=56
 interval_ms_median=7.9 p95=35.0 max=67.8 fps_median=126.7`. Chemins par défaut
 au repos inchangés (même condition `field_shape`, Q9 v2 de référence intact).
 
+## V-008 : délai des macros et glisser d’un Joker (2026-12-30, ADR-024)
+
+Les étapes d’une macro sont espacées de 160 ms (`macro_step_gap`, boucle
+`cx.spawn` + timer ; immédiat en mouvement réduit) et chaque reçu
+`GNOS_UX_MACRO_STEP` porte `elapsed_ms` (final `gap_ms=160`). La tuile Joker
+de l’AppStack se laisse saisir (`row.joker.is_none()` levé), porte la clé
+`joker:<macro>` / suite `★`, et un dépôt hors Deck joue la macro via
+`deck_drop` au lieu d’un lancement `STALE`. Imbriqué `joker-run` :
+`JOKER_GAP=0,184,364,524`, `JOKER_RUN_OK`. Imbriqué `joker-drag` (catalogue
+vide) : `GNOS_UX_DECK_DRAG state=start source=tile key=joker:macro.focus-mode`,
+`GNOS_UX_DECK_DRAG state=drop key=joker:macro.focus-mode target=launch`,
+macro `elapsed_ms=0,160,320,480`, `JOKER_DRAG_OK`, capture
+`docs/evidence/macros-jokers/01h-joker-drag.png`. Q9 v2 non-régression :
+`applications` PASS (`mae=0.0152`/`changed=0.0452`/`luma=0.0147`), `bureau-nu`
+PASS (`0.0093`/`0.0273`/`0.0092`).
+
 ## V-009 : matière sur photo (2026-12-30, ADR-022)
 
 Le champ shell applique désormais la loi matière de la maquette sur la photo

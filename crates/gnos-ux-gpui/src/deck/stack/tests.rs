@@ -557,6 +557,25 @@ fn a_click_on_a_tile_launches_it_but_a_drag_does_not() {
 }
 
 #[test]
+fn a_joker_tile_can_be_dragged_out_for_its_macro() {
+    use crate::deck::stack_content::StackTab;
+    let mut rows = four_categories();
+    rows.push(joker_row("macro.focus-mode", "Focus mode"));
+    let mut host = rail_host(rows, true);
+    assert!(host.select_tab(StackTab::Jokers));
+    settle(&mut host);
+    let tile = host.frame().unwrap().tiles[0].rect;
+    let (x, y) = (tile.x + tile.width / 2.0, tile.y + tile.height / 2.0);
+    assert!(host.pointer_down(x, y).consumed);
+    let pulled = host.pointer_moved(x + 20.0, y);
+    assert!(pulled.closed, "pulling a Joker out retracts the AppStack");
+    assert_eq!(
+        pulled.drag.and_then(|row| row.joker),
+        Some("macro.focus-mode")
+    );
+}
+
+#[test]
 fn a_drag_that_starts_off_the_tiles_is_not_a_tile_drag() {
     let mut host = open_host(3, true);
     let grid = host.frame().unwrap().grid;

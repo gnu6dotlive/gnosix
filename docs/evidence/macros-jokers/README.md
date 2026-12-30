@@ -41,3 +41,21 @@ Suite `gnos-ux-gpui --lib --features component-lab` : **1121 passés,
 `mae=0.0153 / changed=0.0453 / luma=0.0148` (rail `0.0102/0.0322/0.0102`),
 `bureau-nu` `0.0093/0.0272/0.0091`, `deck-formes` luma `0.0078`,
 `deck-jetons` `0.0176/0.0422/0.0175`, `reglages` luma `0.0154`.
+
+## ADR-024 — 160 ms entre étapes et glisser d’un Joker (2026-12-30)
+
+**Rythme des étapes** (`GNOS_INTERACT_STOP=joker-run`,
+`GNOS_INTERACT_SCENE_DATA_DIRS=/tmp/opencode/scene-data`, catalogue vide) :
+`GNOS_UX_MACRO_STEP … elapsed_ms=0,184,364,524`, `JOKER_GAP=0,184,364,524`,
+`JOKER_RUN_OK`, `GNOS_UX_MACRO state=run … gap_ms=160` — preuves
+`02-gap-receipts.log`. En mouvement réduit les étapes s’enchaînent sans
+attente (`macro_step_gap(true) == Duration::ZERO`, test unitaire).
+
+**Glisser une tuile Joker hors de l’AppStack** (`GNOS_INTERACT_STOP=joker-drag`,
+même catalogue vide) : l’AppStack s’ouvre, on sélectionne ★ Jokers, on
+saisit la tuile `joker-macro-focus-mode`, on la porte au-dessus du bureau
+(capture `01h-joker-drag.png` : fantôme Joker tenu, anneau de cible `launch`,
+AppStack replié), puis on la lâche : `GNOS_UX_DECK_DRAG state=start source=tile
+key=joker:macro.focus-mode`, `state=drop key=joker:macro.focus-mode
+target=launch`, macro `elapsed_ms=0,160,320,480`, `JOKER_DRAG_OK` — preuves
+`03-drag-receipts.log`.
