@@ -116,3 +116,29 @@ qui nomme la décision utilisateur remplacée et son coût mesuré.
   deck.stash.card`, `held.window`, `held.card -> desktop.window/bar.ws`,
   `appstack.card -> desktop.window`, `deck.* -> desktop.window`) et le
   retuilage (pas de retuilage de fenêtres natif) ; la page Contrôles.
+
+## Livraison 2026-12-30 — autorité pure des raccourcis et du bloc signé
+
+- `crates/gnos-ux-gpui/src/shortcuts.rs` (port pur de `desk/src/controls/controls.js`) :
+  - **Registre typé** : 81 actions (12 `Shell`, 62 `Dispatch`, 3 `Launch`,
+    2 `Command`, 2 `Macro`) et 79 liaisons par défaut ; `registry_errors`
+    refuse action inconnue, combinaison double, macro imbriquée ou étape
+    inconnue, commande sans ligne, bind adopté sans sa ligne.
+  - **Bloc signé** : `bind_line`, `live_bind`, `block_body`, `signed_block`
+    (`# gnosix:begin rev=N sha256=H`), `read_block` (signature vérifiée),
+    `hand_edits`, `write_block`, `sync_block` (révision déplacée seulement
+    quand le corps change ; une retouche manuelle n’est jamais écrasée),
+    `receipt_of` / `add_receipt` (6 derniers reçus).
+  - **Dérive** : `parse_binds` (lignes Hyprland), `classify` et `drift_rows`
+    (`owned/adopted/external/conflict/missing`), `adopt` / `release`,
+    `import_edits` (adopte une liaison ajoutée, libère une retirée, renvoie
+    les options du wm), `conflicts_for` (conflits table / fichier).
+  - **Clavier** : `key_name_from_code` (`KeyboardEvent.code` → clé Hyprland),
+    `chord_label`, `action_label`, `key_name_from_code`.
+  - **Parité** : le SHA-256 du corps du bloc par défaut avec la config de test
+    est identique à la maquette (`e8c56087…d367`), vérifié par test.
+- **Limite** : module pur livré, aucun fichier de l’hôte n’est lu ni écrit.
+  La page Contrôles (93 contrôles), la lecture de `hyprland.conf` /
+  `hyprctl binds -j` et la mutation du bloc restent soumises à
+  l’autorisation de l’opérateur (fichier/bloc géré à préciser) ; le Super du
+  labo reste hors produit.
