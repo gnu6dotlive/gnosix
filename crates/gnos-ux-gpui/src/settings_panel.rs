@@ -45,7 +45,7 @@ pub fn line_height(line: &SettingsLine) -> f32 {
         | SettingsLine::Stepper { .. }
         | SettingsLine::Shortcut { .. }
         | SettingsLine::TextField { .. } => 34.0,
-        SettingsLine::BlockStatus { .. } => 54.0,
+        SettingsLine::BlockStatus { .. } => 68.0,
         SettingsLine::Counts { .. } => 26.0,
         SettingsLine::DriftCard { detail, .. } => {
             if detail.chars().count() > 70 {
@@ -54,9 +54,10 @@ pub fn line_height(line: &SettingsLine) -> f32 {
                 117.0
             }
         }
-        SettingsLine::Receipt { .. } => 22.0,
+        SettingsLine::Receipt { .. } => 20.0,
         SettingsLine::Search { .. } => 38.0,
         SettingsLine::Button { .. } => 33.0,
+        SettingsLine::Spacer { height } => *height,
         SettingsLine::Info { kind, .. } => match kind {
             crate::bar_status_popouts::InfoRowKind::Profiles { .. } => 44.0,
             _ => 34.0,
@@ -227,12 +228,12 @@ fn line_buttons(line: &SettingsLine, rect: Rect) -> Vec<(Rect, SettingsAction)> 
             }
             out
         }
-        SettingsLine::Button { label, action } => action
+        SettingsLine::Button { label, action, alt } => action
             .map(|action| {
                 vec![(
                     Rect::new(
                         rect.x,
-                        rect.y + 1.0,
+                        if *alt { rect.y - 13.0 } else { rect.y + 1.0 },
                         24.0 + 7.5 * label.chars().count() as f32,
                         30.0,
                     ),
@@ -245,7 +246,8 @@ fn line_buttons(line: &SettingsLine, rect: Rect) -> Vec<(Rect, SettingsAction)> 
         | SettingsLine::BlockStatus { .. }
         | SettingsLine::Counts { .. }
         | SettingsLine::Receipt { .. }
-        | SettingsLine::Search { .. } => Vec::new(),
+        | SettingsLine::Search { .. }
+        | SettingsLine::Spacer { .. } => Vec::new(),
         _ => Vec::new(),
     }
 }

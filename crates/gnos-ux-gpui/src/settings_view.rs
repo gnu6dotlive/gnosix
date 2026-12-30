@@ -201,45 +201,51 @@ fn line_element(paint: LinePaint, origin: (f32, f32), instrument: bool) -> Div {
                 format!("sha256 {}…", &sig[..sig.len().min(16)])
             };
             let glyph_colour = if intact { 0x8da982ff } else { 0xf26367ff };
-            placed(
-                Rect::new(rect.x, rect.y - 14.0, rect.width, rect.height),
-                origin,
-            )
-            .rounded(px(6.0))
-            .bg(rgba(0x0d1013ff))
-            .flex()
-            .items_center()
-            .gap(px(10.0))
-            .px(px(10.0))
-            .child(crate::icons::icon("signature", 20.0, glyph_colour))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.0))
-                    .child(line(&title, COLOR_ON_SURFACE, 12.5, 18.0))
-                    .child(mono_line(&sub, COLOR_ON_SURFACE_VARIANT, 11.0, 16.0)),
-            )
+            placed(Rect::new(rect.x, rect.y, rect.width, 54.0), origin)
+                .rounded(px(6.0))
+                .bg(rgba(0x0d1013ff))
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .px(px(10.0))
+                .child(crate::icons::icon("signature", 20.0, glyph_colour))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .child(text_line(
+                            &title,
+                            COLOR_ON_SURFACE,
+                            14.0,
+                            18.0,
+                            crate::product_fonts::PRODUCT_FONT_BOLD,
+                        ))
+                        .child(mono_line(&sub, COLOR_ON_SURFACE_VARIANT, 12.5, 18.0)),
+                )
         }
-        SettingsLine::Counts { counts } => placed(rect, origin)
-            .flex()
-            .items_center()
-            .flex_wrap()
-            .gap(px(6.0))
-            .children(counts.iter().map(|(label, n)| {
-                let (bg, ink) = match label.as_str() {
-                    l if l == t("adopted") => (0x202e27ff, 0x8da982ff),
-                    l if l == t("external") => (0x202a3eff, 0x87a0f4ff),
-                    l if l == t("conflict") || l == t("missing") => (0x3b2224ff, 0xf26367ff),
-                    _ => (0x0d1013ff, 0xa1a6adff),
-                };
-                div().rounded(px(4.0)).bg(rgba(bg)).px(px(7.0)).child(line(
-                    &format!("{label} {n}"),
-                    ink,
-                    11.0,
-                    14.0,
-                ))
-            })),
+        SettingsLine::Counts { counts } => placed(
+            Rect::new(rect.x + 1.0, rect.y - 1.0, rect.width, rect.height),
+            origin,
+        )
+        .flex()
+        .items_center()
+        .flex_wrap()
+        .gap(px(6.0))
+        .children(counts.iter().map(|(label, n)| {
+            let (bg, ink) = match label.as_str() {
+                l if l == t("adopted") => (0x202e27ff, 0x8da982ff),
+                l if l == t("external") => (0x202a3eff, 0x87a0f4ff),
+                l if l == t("conflict") || l == t("missing") => (0x3b2224ff, 0xf26367ff),
+                _ => (0x0d1013ff, 0xa1a6adff),
+            };
+            div().rounded(px(4.0)).bg(rgba(bg)).px(px(7.0)).child(line(
+                &format!("{label} {n}"),
+                ink,
+                11.0,
+                14.0,
+            ))
+        })),
         SettingsLine::DriftCard {
             state,
             line: code,
@@ -282,15 +288,16 @@ fn line_element(paint: LinePaint, origin: (f32, f32), instrument: bool) -> Div {
             .border_color(rgba(0x30373eff))
             .flex()
             .flex_col()
+            .items_start()
             .gap(px(4.0))
-            .px(px(10.0))
-            .py(px(8.0))
+            .px(px(9.0))
+            .py(px(9.0))
             .child(
                 div()
                     .rounded(px(3.0))
                     .bg(rgba(chip_bg))
                     .px(px(5.0))
-                    .child(line(&state, chip_ink, 11.0, 18.0)),
+                    .child(line(&state, chip_ink, 11.0, 14.0)),
             )
             .child(mono_line(&code, COLOR_ON_SURFACE, 11.0, 16.0))
             .child(wrapped_line(
@@ -312,8 +319,9 @@ fn line_element(paint: LinePaint, origin: (f32, f32), instrument: bool) -> Div {
             .flex()
             .items_center()
             .gap(px(10.0))
-            .child(mono_line(&at, COLOR_ON_SURFACE, 11.0, 16.0))
-            .child(line(&text, COLOR_ON_SURFACE_VARIANT, 12.5, 18.0)),
+            .child(mono_line(&at, COLOR_ON_SURFACE, 12.5, 18.0))
+            .child(line(&text, COLOR_ON_SURFACE, 12.5, 18.0)),
+        SettingsLine::Spacer { .. } => placed(rect, origin),
         SettingsLine::Search { value } => placed(rect, origin)
             .h(px(32.0))
             .w(px(rect.width))
@@ -325,18 +333,14 @@ fn line_element(paint: LinePaint, origin: (f32, f32), instrument: bool) -> Div {
             .items_center()
             .px(px(8.0))
             .child(line(&value, COLOR_ON_SURFACE_VARIANT, 12.5, 18.0)),
-        SettingsLine::Button { label, action } => {
-            let top = if action.is_some() { 1.0 } else { -13.0 };
-            let bg = if action.is_some() {
-                rgba(COLOR_PRIMARY)
-            } else {
+        SettingsLine::Button { label, alt, .. } => {
+            let top = if alt { -13.0 } else { 1.0 };
+            let bg = if alt {
                 rgba(0x0d1013ff)
-            };
-            let ink = if action.is_some() {
-                0x111418ff
             } else {
-                COLOR_ON_SURFACE
+                rgba(COLOR_PRIMARY)
             };
+            let ink = if alt { COLOR_ON_SURFACE } else { 0x111418ff };
             placed(rect, origin).child(
                 div()
                     .absolute()

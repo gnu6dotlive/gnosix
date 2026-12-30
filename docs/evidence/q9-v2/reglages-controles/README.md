@@ -28,10 +28,10 @@ bloc, les écarts et les reçus ; le fichier de l’hôte réel n’est jamais l
 
 | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|
-| pleine image 916×1042 | **0.020419** | **0.086844** | **0.019175** | **pass** |
-| rail gauche 60×1042 | **0.0078** | **0.0290** | **0.0077** | **pass** |
-| nav + panneau 846×765 | voir `report-nav.json` | — | — | seuils Q9 |
-| page Réglages 388×736 | 0.030499 | 0.166195 | 0.028305 | fail (page) |
+| pleine image 916×1042 | **0.016036** | **0.060317** | **0.015352** | **pass** |
+| rail gauche 60×1042 | **0.007552** | **0.029063** | **0.007514** | **pass** |
+| nav + panneau 846×765 | **0.011394** | **0.058164** | **0.010603** | **pass** |
+| page Réglages 388×736 | **0.015797** | **0.077102** | **0.015478** | **pass** |
 
 **Haut de page aligné (ADR-025) :**
 

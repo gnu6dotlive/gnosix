@@ -502,6 +502,8 @@ pub enum LiveControl {
     ShortcutsWrite,
     /// ADR-025: Contrôles — restore `gnosix.conf.bak` over `gnosix.conf`.
     ShortcutsRollback,
+    /// ADR-025: Contrôles — simulate a hand edit inside the signed block.
+    ShortcutsSimulateHandEdit,
     /// ADR-025: Contrôles — adopt the drift row at this index into the table.
     ShortcutAdopt(u16),
     /// ADR-025: Contrôles — release the table's bind on the drift row at this index.
@@ -747,6 +749,9 @@ impl SettingsAction {
             }
             Self::Live(LiveControl::ShortcutsWrite) => "shortcuts_write".into(),
             Self::Live(LiveControl::ShortcutsRollback) => "shortcuts_rollback".into(),
+            Self::Live(LiveControl::ShortcutsSimulateHandEdit) => {
+                "shortcuts_simulate_hand_edit".into()
+            }
             Self::Live(LiveControl::ShortcutAdopt(index)) => format!("shortcut_adopt_{index}"),
             Self::Live(LiveControl::ShortcutRelease(index)) => format!("shortcut_release_{index}"),
             Self::Live(LiveControl::SurfaceChoice(setting, choice)) => {
@@ -1086,6 +1091,11 @@ pub enum SettingsLine {
     Button {
         label: String,
         action: Option<SettingsAction>,
+        alt: bool,
+    },
+    /// ADR-025: vertical breathing room on Contrôles (not a control).
+    Spacer {
+        height: f32,
     },
     /// Agnosix M6: a labelled slider with its value output.
     Slider {
@@ -1153,6 +1163,7 @@ impl SettingsLine {
             Self::Receipt { .. } => "receipt",
             Self::Search { .. } => "search",
             Self::Button { .. } => "button",
+            Self::Spacer { .. } => "spacer",
         }
     }
 
@@ -1178,6 +1189,7 @@ impl SettingsLine {
             Self::Receipt { text, .. } => text,
             Self::Search { value } => value,
             Self::Button { label, .. } => label,
+            Self::Spacer { .. } => "",
         }
     }
 }
@@ -1753,7 +1765,7 @@ fn controls_lines(
         DriftState::Missing => t("missing").to_owned(),
     };
     let mut lines = vec![
-        SettingsLine::Header(t("The signed block").into()),
+        SettingsLine::Group(t("The signed block").into()),
         SettingsLine::BlockStatus {
             intact: block.intact,
             rev: block.rev,
@@ -1761,7 +1773,8 @@ fn controls_lines(
         },
         SettingsLine::Button {
             label: t("Simulate a hand edit").into(),
-            action: None,
+            action: Some(SettingsAction::Live(L::ShortcutsSimulateHandEdit)),
+            alt: true,
         },
         SettingsLine::Group(t("Drift from hyprland.conf").into()),
         SettingsLine::Counts {
@@ -1785,11 +1798,18 @@ fn controls_lines(
             DriftState::Conflict => format!(
                 "{} ({}).",
                 t("Your file binds this shortcut differently from the table"),
-                row.bind
-                    .as_ref()
-                    .map_or_else(String::new, |b| crate::shortcuts::action_label(
-                        &reg, &b.action
-                    ))
+                row.bind.as_ref().map_or_else(String::new, |b| {
+                    reg.actions.get(&b.action).map_or_else(
+                        || crate::shortcuts::action_label(&reg, &b.action),
+                        |a| {
+                            if a.kind == ActionKind::Launch {
+                                format!("{} {}", t("Launch"), crate::shortcuts::app_name(&a.app))
+                            } else {
+                                crate::shortcuts::action_label(&reg, &b.action)
+                            }
+                        },
+                    )
+                })
             ),
             DriftState::External => t("A line of your file, outside the table.").to_owned(),
             _ => t("A shortcut of the table that Hyprland does not load.").to_owned(),
@@ -1812,6 +1832,7 @@ fn controls_lines(
                 .map(|i| SettingsAction::Live(L::ShortcutRelease(i))),
         });
     }
+    lines.push(SettingsLine::Spacer { height: 0.0 });
     lines.push(SettingsLine::Group(t("Receipts").into()));
     let stored = p.shortcut_receipts();
     if !stored.is_empty() {
@@ -1834,9 +1855,9 @@ fn controls_lines(
         }
     } else if block.found {
         lines.push(SettingsLine::Receipt {
-            at: String::new(),
+            at: chrono::Local::now().format("%H:%M:%S").to_string(),
             text: format!(
-                "rev. {} · {} shortcuts · {} {}",
+                "rev. {} · {} shortcuts · {} {} · {}",
                 block.rev,
                 reg.binds.len(),
                 count(DriftState::Conflict) + count(DriftState::Missing),
@@ -1844,12 +1865,14 @@ fn controls_lines(
                     t("conflicts")
                 } else {
                     t("conflict")
-                }
+                },
+                t("start")
             ),
         });
     } else {
         lines.push(SettingsLine::Note(t("No receipt.").into()));
     }
+    lines.push(SettingsLine::Spacer { height: 0.0 });
     lines.push(SettingsLine::Group(t("The table").into()));
     lines.push(SettingsLine::Search {
         value: t("Search: a name, an action, keys").into(),
@@ -1967,10 +1990,12 @@ fn controls_lines(
     lines.push(SettingsLine::Button {
         label: t("Write the block to gnosix.conf").into(),
         action: Some(SettingsAction::Live(L::ShortcutsWrite)),
+        alt: false,
     });
     lines.push(SettingsLine::Button {
         label: t("Roll back gnosix.conf").into(),
         action: Some(SettingsAction::Live(L::ShortcutsRollback)),
+        alt: false,
     });
     lines
 }
