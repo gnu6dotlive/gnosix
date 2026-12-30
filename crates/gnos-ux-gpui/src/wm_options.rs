@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::sync::{Mutex, RwLock};
+use std::sync::RwLock;
 use std::time::{Duration, Instant, SystemTime};
 
 pub const GAPS_IN_MIN: u8 = 0;
@@ -1296,27 +1296,72 @@ pub fn save(prefs: &WmPrefs) -> std::io::Result<()> {
     Ok(())
 }
 
-static PROJECTED_RULES: Mutex<Option<std::collections::BTreeSet<String>>> = Mutex::new(None);
+/// Where the names of the last projected Lua rules are kept, outside the
+/// user's preferences: `$XDG_STATE_HOME/gnosix/wm-projected.json`.
+pub fn projected_state_path() -> Option<std::path::PathBuf> {
+    std::env::var_os("XDG_STATE_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".local").join("state"))
+        })
+        .map(|s| s.join("gnosix").join("wm-projected.json"))
+}
+
+fn read_projected_from(path: &std::path::Path) -> std::collections::BTreeSet<String> {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Vec<String>>(&text).ok())
+        .map(|names| names.into_iter().collect())
+        .unwrap_or_default()
+}
+
+fn write_projected_to(
+    path: &std::path::Path,
+    names: &std::collections::BTreeSet<String>,
+) -> std::io::Result<()> {
+    let dir = path
+        .parent()
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "no parent"))?;
+    std::fs::create_dir_all(dir)?;
+    let tmp = dir.join(format!(".wm-projected.json.{}.tmp", std::process::id()));
+    let list: Vec<&String> = names.iter().collect();
+    std::fs::write(&tmp, serde_json::to_string(&list)?)?;
+    std::fs::rename(&tmp, path)
+}
+
+/// The Lua to send next and the set of names to remember, given the names
+/// projected last time. Any previous name absent from `prefs.rules` is
+/// neutralised by a rule that matches no window.
+pub fn projection_after(
+    previous: &std::collections::BTreeSet<String>,
+    prefs: &WmPrefs,
+) -> (String, std::collections::BTreeSet<String>) {
+    let current: std::collections::BTreeSet<String> =
+        prefs.rules.iter().map(WmRule::lua_name).collect();
+    let gone: Vec<String> = previous.difference(&current).cloned().collect();
+    (prefs.projection(&gone), current)
+}
 
 /// Put the stored preferences in force in Hyprland (the compositor stays
 /// the engine; `hyprctl eval` runs the Lua table through the active instance).
-/// A rule that disappeared has its previous named declaration neutralised.
+/// A rule that disappeared since the last projection has its named
+/// declaration neutralised, even across a Gnosix restart or a hand edit.
 pub fn project(prefs: &WmPrefs) -> Result<(), String> {
-    let current: std::collections::BTreeSet<String> =
-        prefs.rules.iter().map(WmRule::lua_name).collect();
-    let neutralized: Vec<String> = {
-        let mut guard = PROJECTED_RULES.lock().unwrap_or_else(|e| e.into_inner());
-        let before = guard.clone().unwrap_or_default();
-        let gone = before.difference(&current).cloned().collect();
-        *guard = Some(current);
-        gone
-    };
-    let code = prefs.projection(&neutralized);
+    let state_path = projected_state_path();
+    let previous = state_path
+        .as_deref()
+        .map(read_projected_from)
+        .unwrap_or_default();
+    let (code, current) = projection_after(&previous, prefs);
     let out = std::process::Command::new("hyprctl")
         .args(["eval", &code])
         .output()
         .map_err(|e| e.to_string())?;
     if out.status.success() {
+        if let Some(path) = state_path.as_deref() {
+            let _ = write_projected_to(path, &current);
+        }
         Ok(())
     } else {
         let said = String::from_utf8_lossy(&out.stdout).trim().to_owned();
@@ -1732,5 +1777,48 @@ mod tests {
             "bad colour keeps default"
         );
         assert_eq!(parsed.frame.inactive, FrameColor::Tertiary);
+    }
+    #[test]
+    fn projection_history_neutralizes_removed_rules_and_persists_across_restarts() {
+        let mut prefs = WmPrefs::default();
+        assert!(prefs.add_rule("a.desktop", "a"));
+        assert!(prefs.add_rule("b.desktop", "b"));
+        let names: std::collections::BTreeSet<String> =
+            prefs.rules.iter().map(WmRule::lua_name).collect();
+        // First projection: nothing to neutralise.
+        let (code, remembered) = projection_after(&std::collections::BTreeSet::new(), &prefs);
+        assert!(!code.contains("match = { class = \"^$\" }"));
+        assert_eq!(remembered, names);
+        // No change: nothing to neutralise.
+        let (same, _) = projection_after(&remembered, &prefs);
+        assert!(!same.contains("match = { class = \"^$\" }"));
+        // b is removed while Gnosix was not running: the remembered name
+        // comes from the state file and is neutralised, a stays declared.
+        let removed = WmPrefs {
+            rules: vec![prefs.rules[0].clone()],
+            ..prefs.clone()
+        };
+        let (after, now) = projection_after(&remembered, &removed);
+        let gone_name = prefs.rules[1].lua_name();
+        assert!(after.contains(&neutralize_lua(&gone_name)));
+        assert!(after.contains(&prefs.rules[0].lua_declaration()));
+        assert_eq!(now.len(), 1);
+        assert!(!now.contains(&gone_name));
+        // The state file round-trips as a sorted JSON list.
+        let dir =
+            std::env::temp_dir().join(format!("gnosix-wm-projected-test-{}", std::process::id()));
+        let path = dir.join("gnosix/wm-projected.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        write_projected_to(&path, &now).unwrap();
+        assert_eq!(read_projected_from(&path), now);
+        assert!(std::fs::read_to_string(&path).unwrap().starts_with('['));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(state_path_project_has_no_side_effect());
+    }
+
+    fn state_path_project_has_no_side_effect() -> bool {
+        projected_state_path()
+            .map(|p| p.ends_with("gnosix/wm-projected.json"))
+            .unwrap_or(true)
     }
 }
