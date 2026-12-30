@@ -1,0 +1,9 @@
+# stash-flight (override desktop.window->deck.stash.card dur=700ms path=straight turn=flipX) — 2026-12-30
+GNOS_UX_DECK_DRAG state=drop key=class:org.freedesktop.weston.wayland-terminal target=stash
+GNOS_UX_FLIGHT state=start key=class:org.freedesktop.weston.wayland-terminal contract=desktop.window->deck.stash.card dur_ms=700 path=Straight turn=FlipX arc=40.0
+GNOS_UX_DECK_DRAG state=drop key=class:org.freedesktop.weston.wayland-terminal target=stash class=org.freedesktop.weston.wayland-terminal outcome=Ok("stashed")
+GNOS_UX_STASH state=observed count=0 slices=0 rect=[765.9,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=0 slices=0 rect=[765.7,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[731.2,955.0,32.0,67.0]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[731.1,955.0,32.0,67.0]
+GNOS_UX_FLIGHT state=settled key=class:org.freedesktop.weston.wayland-terminal contract=desktop.window->deck.stash.card p=1.000

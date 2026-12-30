@@ -1,0 +1,6 @@
+# deck-flight + retile (override held.card->deck.* dur=800ms path=arc turn=flipY) — 2026-12-30
+GNOS_UX_DECK_DRAG state=drop key=gparted.desktop target=insert:2
+GNOS_UX_FLIGHT state=start key=gparted.desktop contract=held.card->deck.* dur_ms=800 path=Arc turn=FlipY arc=0.0
+GNOS_UX_RETILE state=start dur_ms=140 contract=desktop.layout->desktop.layout cards=7
+GNOS_UX_RETILE state=settled frames=23 contract=desktop.layout->desktop.layout
+GNOS_UX_FLIGHT state=settled key=gparted.desktop contract=held.card->deck.* p=1.000
