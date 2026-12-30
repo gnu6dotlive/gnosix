@@ -91,6 +91,22 @@ pub struct MotionContract {
     pub props: &'static [&'static str],
 }
 
+impl ContractPath {
+    pub const ALL: [Self; 2] = [Self::Straight, Self::Arc];
+
+    pub fn from_index(index: u8) -> Option<Self> {
+        Self::ALL.get(usize::from(index)).copied()
+    }
+}
+
+impl ContractTurn {
+    pub const ALL: [Self; 4] = [Self::None, Self::FlipX, Self::FlipY, Self::Fold];
+
+    pub fn from_index(index: u8) -> Option<Self> {
+        Self::ALL.get(usize::from(index)).copied()
+    }
+}
+
 impl MotionContract {
     /// The contract's key in the overrides map (`from->to`).
     pub fn key(&self) -> String {
@@ -206,6 +222,31 @@ pub fn apply_override(base: &MotionContract, o: &MotionOverride) -> MotionContra
         reduced: o.reduced.unwrap_or(base.reduced),
         props: base.props,
     }
+}
+
+/// Default retile duration for a launch (`prefs.retileMs` in the mockup).
+pub const RETILE_DEFAULT_MS: u32 = 140;
+/// Duration bounds and step of a contract and of the retile (`rng` in the
+/// mockup: 60..=1200 by 10, 0..=200 by 10).
+pub const DURATION_MIN_MS: f32 = 60.0;
+pub const DURATION_MAX_MS: f32 = 1200.0;
+pub const DURATION_STEP_MS: f32 = 10.0;
+pub const RETILE_MAX_MS: u32 = 200;
+pub const RETILE_STEP_MS: u32 = 10;
+
+/// Whether every override names a default contract and stays valid over it.
+pub fn overrides_valid(overrides: &std::collections::BTreeMap<String, MotionOverride>) -> bool {
+    if overrides.len() > 14 {
+        return false;
+    }
+    let registry = MotionRegistry::defaults();
+    overrides.iter().all(|(key, o)| {
+        registry
+            .contracts()
+            .iter()
+            .find(|c| c.key() == *key)
+            .is_some_and(|base| check_contract(&apply_override(base, o)).is_empty())
+    })
 }
 
 /// The registry of declared contracts.
@@ -599,5 +640,32 @@ mod tests {
             .resolve("desktop.layout", "desktop.layout", &Default::default())
             .unwrap();
         assert_eq!(retile_duration(layout.dur_ms, landing.dur_ms), 140.0);
+    }
+
+    #[test]
+    fn overrides_are_validated_against_the_declared_contracts() {
+        let mut overrides = BTreeMap::new();
+        assert!(overrides_valid(&overrides));
+        overrides.insert(
+            "desktop.window->deck.stash.card".to_owned(),
+            MotionOverride {
+                dur_ms: Some(360.0),
+                path: Some(ContractPath::Arc),
+                turn: Some(ContractTurn::Fold),
+                ..Default::default()
+            },
+        );
+        assert!(overrides_valid(&overrides));
+        overrides.insert("not-a-contract".to_owned(), MotionOverride::default());
+        assert!(!overrides_valid(&overrides));
+        overrides.remove("not-a-contract");
+        overrides.insert(
+            "desktop.window->deck.stash.card".to_owned(),
+            MotionOverride {
+                dur_ms: Some(0.0),
+                ..Default::default()
+            },
+        );
+        assert!(!overrides_valid(&overrides));
     }
 }

@@ -1860,6 +1860,23 @@ impl SceneHost {
                 self.refresh_settings_lines(cx);
                 cx.notify();
             }
+            LiveControl::MotionReset(index) => {
+                let mut p = crate::surface_prefs::current();
+                let changed = p.reset_motion(index);
+                let outcome = if changed {
+                    crate::surface_prefs::save(&p).map_err(|e| e.to_string())
+                } else {
+                    Err("unknown contract".to_owned())
+                };
+                println!(
+                    "GNOS_UX_MOTION_RESET index={index} changed={changed} outcome={outcome:?}"
+                );
+                if changed {
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                }
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
             LiveControl::Surface(setting, dir) => {
                 use crate::settings_pages::SurfaceSetting as S;
                 use crate::surface_prefs::{HOLD_PRESETS, OSD_DWELL_PRESETS, step_preset};
@@ -2176,11 +2193,17 @@ impl SceneHost {
                         let now = p.deck_look.fan_lift_px as i32;
                         p.deck_look.fan_lift_px = (now + step).clamp(0, 30) as u32;
                     }
+                    S::MotionRetile => p.step_motion_retile(dir),
+                    S::MotionDuration(index) => {
+                        p.step_motion_duration(index, dir);
+                    }
                     S::DeckCardForm
                     | S::DeckCardFace
                     | S::DeckModuleForm
                     | S::DeckComposition
-                    | S::DeckGroups => {}
+                    | S::DeckGroups
+                    | S::MotionPath(_)
+                    | S::MotionTurn(_) => {}
                 }
                 let outcome = crate::surface_prefs::save(&p).map_err(|e| e.to_string());
                 println!("GNOS_UX_SETTINGS_LIVE surface={setting:?} dir={dir} outcome={outcome:?}");
@@ -2240,6 +2263,8 @@ impl SceneHost {
                         }
                         true
                     }
+                    S::MotionPath(index) => p.set_motion_path(index, choice),
+                    S::MotionTurn(index) => p.set_motion_turn(index, choice),
                     _ => false,
                 };
                 if known {

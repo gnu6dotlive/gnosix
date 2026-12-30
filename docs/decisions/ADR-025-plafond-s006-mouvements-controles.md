@@ -78,3 +78,21 @@ qui nomme la décision utilisateur remplacée et son coût mesuré.
   nomment ADR-025 ; la vérification reste bornée par
   `settings_controls_hold_their_ratchet` et les paires Q9 des nouvelles
   pages.
+
+## Livraison 2026-12-30 — page Mouvements (22 pages / 160 contrôles)
+
+- `PageId::Motion` (Shell, 22 pages) : `Retile on launch` + 12 contrats ×
+  (Durée, Path, Turn) = 37 contrôles comptés ; instrument voice (Gnosix
+  Product Mono) et lignes `layout_deck` ; Q9 `reglages-mouvements` **pass**
+  pleine image (`mae=0.018418`, `changed=0.073428`, `luma=0.017937`), rail
+  pass (`0.007773`/`0.029095`/`0.007736`).
+- `SurfacePrefs.motion` (`BTreeMap<String, MotionOverride>`) et
+  `motion_retile_ms` (défaut 140) persistés/validés dans `surfaces.json` ;
+  `SurfaceSetting::{MotionRetile, MotionDuration, MotionPath, MotionTurn}`,
+  `LiveControl::MotionReset` ; tests page + préférences + `motion_contracts`.
+- Plafond effectif : 22 pages / 160 contrôles ; `SETTINGS_CONTROLS_RATCHET`
+  reste 253 pour Contrôles (93 contrôles à venir).
+- Reste dans S-006 : page Contrôles (registre de raccourcis, bloc signé,
+  table des macros/commandes) et le branchement des overrides sur les vols
+  natifs lorsque le moteur de vols sera porté (les contrats sont résolus et
+  persistés ; les animations de vol natives n'existent pas encore).

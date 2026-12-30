@@ -1113,7 +1113,7 @@ impl SettingsHost {
         let (surface, title, _) = self.agnosix_boxes(g);
         if self.page() == PageId::Appearance {
             self.layout_appearance(surface, title).1
-        } else if self.page() == PageId::Deck {
+        } else if matches!(self.page(), PageId::Deck | PageId::Motion) {
             self.layout_deck(surface, title).1
         } else {
             let page_area = Rect::new(
@@ -1230,12 +1230,15 @@ impl SettingsHost {
         // when it fits, under it otherwise, as the mockup's flex rows do).
         let (mut lines, scroll_max) = if self.page() == PageId::Appearance {
             self.layout_appearance(page_surface, page_title)
-        } else if self.page() == PageId::Deck {
+        } else if matches!(self.page(), PageId::Deck | PageId::Motion) {
             self.layout_deck(page_surface, page_title)
         } else {
             (self.layout_generic_page(page_area, page_title), 0.0)
         };
-        let scroll_max = if matches!(self.page(), PageId::Appearance | PageId::Deck) {
+        let scroll_max = if matches!(
+            self.page(),
+            PageId::Appearance | PageId::Deck | PageId::Motion
+        ) {
             scroll_max
         } else {
             self.scroll_max_agnosix(g)
@@ -1402,18 +1405,32 @@ impl SettingsHost {
     fn layout_deck(&self, surface: Rect, title: Rect) -> (Vec<LinePaint>, f32) {
         let x = surface.x + 14.0;
         let w = surface.width - 28.0;
+        let mono = self.page() == PageId::Motion;
         let mut y = title.y + 21.0 + 10.0 + 2.0;
         let mut lines = Vec::new();
         for line in &self.lines {
             if matches!(line, SettingsLine::Group(_)) {
                 y += 12.0;
-                let rect = Rect::new(x, y, w, 16.0);
+                let (group_h, step) = if mono { (17.0, 23.0) } else { (16.0, 22.0) };
+                let rect = Rect::new(x, y, w, group_h);
                 lines.push(LinePaint {
                     line: line.clone(),
                     rect,
                     buttons: Vec::new(),
                 });
-                y += 16.0 + 4.0 + 2.0;
+                y += step;
+                continue;
+            }
+            if let SettingsLine::Note(text) = line {
+                let h = hint_height_width(text, w);
+                let rect = Rect::new(x, y, w, h);
+                lines.push(LinePaint {
+                    line: line.clone(),
+                    rect,
+                    buttons: Vec::new(),
+                });
+                // The mockup's note paragraph leaves 8 px below its lines.
+                y += h + 4.0 + LINE_GAP;
                 continue;
             }
             if matches!(
@@ -1422,14 +1439,14 @@ impl SettingsHost {
                     | SettingsLine::Slider { .. }
                     | SettingsLine::Toggle { .. }
             ) {
-                let row = deck_row(line, w);
+                let row = deck_row_for(line, w, mono);
                 let rect = Rect::new(x, y, w, row.height);
                 let mut btns = Vec::new();
                 match line {
                     SettingsLine::Segment { options, .. } => {
                         let mut ox = x + row.control_x + 3.0;
                         for option in options {
-                            let ow = segment_option_width(&option.label);
+                            let ow = segment_option_width_for(&option.label, mono);
                             btns.push((
                                 Rect::new(ox, y + row.control_y + 3.0, ow, 32.0),
                                 option.action,
@@ -1543,10 +1560,30 @@ pub(crate) fn segment_option_width(label: &str) -> f32 {
     (text_px_approx(label, 12.5) + 24.0).ceil()
 }
 
+/// Instrument voice (Mouvements, Contrôles): the mockup sets the labels in
+/// IBM Plex Mono; at 12.5 px one mono glyph advances 7.5 px.
+pub(crate) fn segment_option_width_for(label: &str, mono: bool) -> f32 {
+    if mono {
+        (label.chars().count() as f32 * 7.5 + 24.0).ceil()
+    } else {
+        segment_option_width(label)
+    }
+}
+
 pub(crate) fn segment_width(options: &[crate::settings_pages::SegmentOption]) -> f32 {
     6.0 + options
         .iter()
         .map(|o| segment_option_width(&o.label))
+        .sum::<f32>()
+}
+
+pub(crate) fn segment_width_for(
+    options: &[crate::settings_pages::SegmentOption],
+    mono: bool,
+) -> f32 {
+    6.0 + options
+        .iter()
+        .map(|o| segment_option_width_for(&o.label, mono))
         .sum::<f32>()
 }
 
@@ -1580,12 +1617,23 @@ fn hint_height_width(hint: &str, width: f32) -> f32 {
 }
 
 pub(crate) fn deck_row(line: &SettingsLine, w: f32) -> DeckRow {
+    deck_row_for(line, w, false)
+}
+
+pub(crate) fn deck_row_for(line: &SettingsLine, w: f32, mono: bool) -> DeckRow {
     let label = line.label();
-    let label_w = text_px_approx(label, 14.0);
+    let label_w = if mono {
+        (label.chars().count() as f32 * 8.4).max(text_px_approx(label, 14.0))
+    } else {
+        text_px_approx(label, 14.0)
+    };
     let (hint, label_w, ctrl_w, ctrl_h) = match line {
-        SettingsLine::Segment { options, hint, .. } => {
-            (hint.as_deref(), label_w, segment_width(options), 38.0)
-        }
+        SettingsLine::Segment { options, hint, .. } => (
+            hint.as_deref(),
+            label_w,
+            segment_width_for(options, mono),
+            38.0,
+        ),
         SettingsLine::Slider { hint, .. } => (hint.as_deref(), label_w, 232.0, 32.0),
         SettingsLine::Toggle { hint, .. } => (hint.as_deref(), label_w, 48.0, 32.0),
         _ => (None, label_w, 0.0, 0.0),

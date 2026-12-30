@@ -1,0 +1,5 @@
+# native harness stop reglages-mouvements (2026-12-30)
+MOTION_PATH_0_ARC=843,521
+REGLAGES_MOUVEMENTS_CAPTURE_OK
+GNOS_UX_SETTINGS_LIVE surface=MotionPath(0) choice=1 outcome=Ok(())
+surfaces.json motion = {"desktop.window->deck.stash.card": {"path": "arc"}}

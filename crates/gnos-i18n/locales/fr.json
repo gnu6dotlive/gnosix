@@ -631,5 +631,21 @@
   "Multimedia": "Multimédia",
   "Focus mode": "Mode focus",
   "Morning": "Matin",
-  "No macros in the registry.": "Aucune macro dans le registre."
+  "No macros in the registry.": "Aucune macro dans le registre.",
+  "Arc": "En arc",
+  "Duration": "Durée",
+  "Flipped": "Retournée",
+  "Folded": "Pliée",
+  "Motion": "Mouvements",
+  "Path": "Trajet",
+  "Reset": "Rétablir",
+  "Reset this contract": "Rétablir ce contrat",
+  "Retile on launch": "Retuilage au lancement",
+  "Straight": "Droit",
+  "The windows already there slide into place before the card touches down; the retile always ends 40 ms before the landing. 0: a jump.": "Les fenêtres déjà là glissent à leur place avant que la carte touche le sol ; le retuilage finit toujours 40 ms avant l’atterrissage. 0 : un saut.",
+  "Tipped": "Basculée",
+  "Turn": "Bascule",
+  "any": "tout",
+  "anywhere": "partout",
+  "Each motion of an object between two shell places is a contract declared by its two ends. It keeps its form: never a fade. What is tuned here lies over the declared contract.": "Chaque mouvement d’un objet entre deux lieux du shell est un contrat déclaré par ses deux bouts. Il garde sa forme : jamais de fondu. Ce qui est réglé ici se pose sur le contrat déclaré."
 }

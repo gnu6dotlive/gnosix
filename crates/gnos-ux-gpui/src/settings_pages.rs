@@ -47,6 +47,8 @@ pub enum PageId {
     Advanced,
     /// ADR-006: the compositor's window options.
     Windows,
+    /// ADR-025: the declared motion contracts and the retile of a launch.
+    Motion,
     About,
 }
 
@@ -78,7 +80,7 @@ impl Category {
 /// Catalogue order, grouped like the reference's navigation pane (R01); Q13
 /// (Agnosix M6) adds the Devices category and moves apps, notifications and
 /// language to System, as the ported mockup lists them.
-pub const PAGES: [(PageId, Category); 21] = [
+pub const PAGES: [(PageId, Category); 22] = [
     (PageId::Appearance, Category::Appearance),
     (PageId::WallpaperAndStyle, Category::Appearance),
     (PageId::Network, Category::Connectivity),
@@ -99,6 +101,7 @@ pub const PAGES: [(PageId, Category); 21] = [
     (PageId::Plugins, Category::Shell),
     (PageId::Advanced, Category::Shell),
     (PageId::Windows, Category::Shell),
+    (PageId::Motion, Category::Shell),
     (PageId::About, Category::About),
 ];
 
@@ -125,6 +128,7 @@ impl PageId {
             Self::Dictation => t("Dictation"),
             Self::Advanced => t("Advanced"),
             Self::Windows => t("Windows"),
+            Self::Motion => t("Motion"),
             Self::About => t("About"),
         }
     }
@@ -151,6 +155,7 @@ impl PageId {
             Self::Dictation => "dictation",
             Self::Advanced => "advanced",
             Self::Windows => "windows",
+            Self::Motion => "motion",
             Self::About => "about",
         }
     }
@@ -178,6 +183,7 @@ impl PageId {
             Self::Plugins => "puzzle",
             Self::Advanced => "adjustments-horizontal",
             Self::Windows => "app-window",
+            Self::Motion => "route",
             Self::About => "info-circle",
         }
     }
@@ -199,6 +205,8 @@ impl PageId {
             Self::Advanced => Some(t("This build has no surface settings yet.")),
             #[cfg(not(feature = "component-lab"))]
             Self::Windows => Some(t("This build has no window settings yet.")),
+            #[cfg(not(feature = "component-lab"))]
+            Self::Motion => Some(t("This build has no surface settings yet.")),
             _ => None,
         }
     }
@@ -364,6 +372,15 @@ pub enum SurfaceSetting {
     ThumbnailsLive,
     ThumbnailRefresh,
     ThumbnailApp(u8),
+    /// ADR-025: the retile at launch (0..=200 by 10 ms).
+    MotionRetile,
+    /// ADR-025: the duration of the flight contract at this index (60..=1200
+    /// by 10 ms, 12 default flights).
+    MotionDuration(u8),
+    /// ADR-025: the path of the flight contract at this index.
+    MotionPath(u8),
+    /// ADR-025: the turn of the flight contract at this index.
+    MotionTurn(u8),
 }
 
 impl SurfaceSetting {
@@ -459,6 +476,8 @@ pub enum LiveControl {
     WmRuleAdd(u16),
     /// ADR-008: remove the rule at this index.
     WmRuleRemove(u16),
+    /// ADR-025: drop the override of the flight contract at this index.
+    MotionReset(u8),
 }
 
 /// SETTINGS-02: the live facts the pages show beside the observed services.
@@ -686,6 +705,7 @@ impl SettingsAction {
             ),
             Self::Live(LiveControl::WmRuleAdd(index)) => format!("wm_rule_add_{index}"),
             Self::Live(LiveControl::WmRuleRemove(index)) => format!("wm_rule_remove_{index}"),
+            Self::Live(LiveControl::MotionReset(index)) => format!("motion_reset_{index}"),
             Self::Live(LiveControl::SurfaceChoice(setting, choice)) => {
                 format!("surface_{}_{}", setting_slug(setting), choice)
             }
@@ -1452,6 +1472,120 @@ fn behaviour_lines(
 /// `in-gnu6-core`); the matter and frame groups follow in their own MRs and
 /// the extrusion-only render controls stay web-only with the extrusion.
 #[cfg(feature = "component-lab")]
+/// ADR-025: the mockup's Mouvements page — the retile of a launch, then
+/// every declared flight contract by its two ends: duration, path and turn
+/// over the declared contract (an override, never a redefinition).
+#[cfg(feature = "component-lab")]
+fn motion_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
+    use crate::motion_contracts::{ContractPath, ContractTurn};
+    use SurfaceSetting as S;
+    let place = |end: &str| -> String {
+        if end == "*" {
+            t("anywhere").to_owned()
+        } else {
+            end.replace('*', t("any"))
+        }
+    };
+    let flights: Vec<_> = crate::motion_contracts::MotionRegistry::defaults()
+        .flights()
+        .cloned()
+        .collect();
+    let resolved = p.resolved_flights();
+    let mut lines = vec![SettingsLine::Slider {
+        label: t("Retile on launch").into(),
+        hint: Some(
+            t("The windows already there slide into place before the card touches down; the retile always ends 40 ms before the landing. 0: a jump.")
+                .into(),
+        ),
+        value: format!("{} ms", p.motion_retile_ms),
+        fraction: (p.motion_retile_ms as f32 / crate::motion_contracts::RETILE_MAX_MS as f32)
+            .clamp(0.0, 1.0),
+        down: SettingsAction::Live(LiveControl::Surface(S::MotionRetile, -1)),
+        up: SettingsAction::Live(LiveControl::Surface(S::MotionRetile, 1)),
+        compact: false,
+    }];
+    lines.push(SettingsLine::Note(
+        t("Each motion of an object between two shell places is a contract declared by its two ends. It keeps its form: never a fade. What is tuned here lies over the declared contract.")
+            .into(),
+    ));
+    for (index, base) in flights.iter().enumerate() {
+        let Ok(index_u8) = u8::try_from(index) else {
+            break;
+        };
+        let current = resolved.get(index).cloned().unwrap_or_else(|| base.clone());
+        let key = base.key();
+        lines.push(SettingsLine::Group(format!(
+            "{} → {}",
+            place(base.from),
+            place(base.to)
+        )));
+        if p.motion_overridden(&key) {
+            lines.push(SettingsLine::Choice {
+                label: t("Reset this contract").into(),
+                value: t("Reset").into(),
+                action: SettingsAction::Live(LiveControl::MotionReset(index_u8)),
+            });
+        }
+        lines.push(SettingsLine::Slider {
+            label: t("Duration").into(),
+            hint: None,
+            value: format!("{:.0} ms", current.dur_ms),
+            fraction: ((current.dur_ms - crate::motion_contracts::DURATION_MIN_MS)
+                / (crate::motion_contracts::DURATION_MAX_MS
+                    - crate::motion_contracts::DURATION_MIN_MS))
+                .clamp(0.0, 1.0),
+            down: SettingsAction::Live(LiveControl::Surface(S::MotionDuration(index_u8), -1)),
+            up: SettingsAction::Live(LiveControl::Surface(S::MotionDuration(index_u8), 1)),
+            compact: true,
+        });
+        lines.push(SettingsLine::Segment {
+            label: t("Path").into(),
+            hint: None,
+            options: vec![
+                SegmentOption {
+                    label: t("Straight").into(),
+                    active: current.path == ContractPath::Straight,
+                    action: SettingsAction::Live(LiveControl::SurfaceChoice(
+                        S::MotionPath(index_u8),
+                        0,
+                    )),
+                },
+                SegmentOption {
+                    label: t("Arc").into(),
+                    active: current.path == ContractPath::Arc,
+                    action: SettingsAction::Live(LiveControl::SurfaceChoice(
+                        S::MotionPath(index_u8),
+                        1,
+                    )),
+                },
+            ],
+        });
+        lines.push(SettingsLine::Segment {
+            label: t("Turn").into(),
+            hint: None,
+            options: ContractTurn::ALL
+                .iter()
+                .enumerate()
+                .map(|(choice, turn)| SegmentOption {
+                    label: match turn {
+                        ContractTurn::None => t("None"),
+                        ContractTurn::FlipX => t("Flipped"),
+                        ContractTurn::FlipY => t("Tipped"),
+                        ContractTurn::Fold => t("Folded"),
+                    }
+                    .to_owned(),
+                    active: current.turn == *turn,
+                    action: SettingsAction::Live(LiveControl::SurfaceChoice(
+                        S::MotionTurn(index_u8),
+                        choice as u8,
+                    )),
+                })
+                .collect(),
+        });
+    }
+    lines
+}
+
 fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
     use SurfaceSetting as S;
     let step = |label: &'static str, value: String, setting: S| SettingsLine::Stepper {
@@ -3174,6 +3308,10 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         ),
         #[cfg(not(feature = "component-lab"))]
         PageId::Windows => unreachable!("answered by missing_power"),
+        #[cfg(feature = "component-lab")]
+        PageId::Motion => motion_lines(&facts.live.surfaces),
+        #[cfg(not(feature = "component-lab"))]
+        PageId::Motion => unreachable!("answered by missing_power"),
         PageId::About => vec![
             SettingsLine::Header(t("Gnosix").into()),
             value(
@@ -4088,7 +4226,7 @@ mod tests {
         let expected = if cfg!(feature = "component-lab") {
             1
         } else {
-            6
+            7
         };
         assert_eq!(construction, expected);
         let plugins = page_lines(PageId::Plugins, &f);
@@ -4273,7 +4411,7 @@ mod tests {
 
     #[test]
     fn settings_pages_name_the_advanced_page_and_its_controls() {
-        assert_eq!(PAGES.len(), 21);
+        assert_eq!(PAGES.len(), 22);
         let advanced: Vec<_> = PAGES
             .iter()
             .filter(|(page, _)| *page == PageId::Advanced)
@@ -4562,7 +4700,7 @@ mod tests {
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
     /// most 253 choice and stepper controls (ADR-025: Mouvements 37 then
-    /// Contrôles 93; 123 today before those pages land; 90 on the default facts, 91
+    /// Contrôles 93; 160 today after Mouvements, 123 before it; 90 on the default facts, 91
     /// with the profile client, 105 with the shell's surfaces, 121 with the
     /// Fenêtres window options, focus frame and edge switch). Adding one
     /// takes another's place, or an ADR raises the ratchet and says why
@@ -4581,6 +4719,90 @@ mod tests {
     /// the Fan composition; ADR-018: stacked tokens and the group gap,
     /// 121 to 123 on the default facts; ADR-025 raises the ceiling to 253
     /// for S-006's Mouvements (37) then Contrôles (93) pages).
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_motion_page_exposes_the_twelve_flight_contracts_and_retile() {
+        use crate::surface_prefs::SurfacePrefs;
+        let (p, n, b, a) = empty();
+        let mut live = LiveFacts {
+            surfaces: SurfacePrefs::default(),
+            ..LiveFacts::default()
+        };
+        let lines_for = |live: &LiveFacts| {
+            page_lines(
+                PageId::Motion,
+                &SettingsFacts {
+                    live,
+                    ..facts(&p, &n, &b, &a)
+                },
+            )
+        };
+        let lines = lines_for(&live);
+        assert_eq!(PageId::Motion.slug(), "motion");
+        assert_eq!(PageId::Motion.title(), "Motion");
+        assert!(PAGES.contains(&(PageId::Motion, Category::Shell)));
+        let counted = lines
+            .iter()
+            .filter(|line| {
+                matches!(
+                    line,
+                    SettingsLine::Choice { .. }
+                        | SettingsLine::Toggle { .. }
+                        | SettingsLine::Stepper { .. }
+                        | SettingsLine::Segment { .. }
+                        | SettingsLine::Slider { .. }
+                )
+            })
+            .count();
+        assert_eq!(counted, 37, "1 retile + 12 flights x 3 controls");
+        let labels: Vec<_> = lines.iter().map(|l| l.label()).collect();
+        assert!(labels.contains(&"Retile on launch"));
+        assert!(labels.contains(&"Duration"));
+        assert!(labels.contains(&"Path"));
+        assert!(labels.contains(&"Turn"));
+        let first = lines.iter().find_map(|l| match l {
+            SettingsLine::Slider { label, value, .. } if label == "Duration" => Some(value.clone()),
+            _ => None,
+        });
+        assert_eq!(first.as_deref(), Some("340 ms"));
+        // Changing an override changes the row and exposes the reset action.
+        let mut prefs = live.surfaces.clone();
+        assert!(prefs.step_motion_duration(0, 1));
+        assert!(prefs.set_motion_path(0, 0));
+        assert!(prefs.set_motion_turn(0, 1));
+        live.surfaces = prefs.clone();
+        let lines = lines_for(&live);
+        assert!(lines.iter().any(|l| matches!(l,
+            SettingsLine::Choice { label, action, .. }
+                if label == "Reset this contract"
+                    && *action == SettingsAction::Live(LiveControl::MotionReset(0))
+        )));
+        let first_dur = lines.iter().find_map(|l| match l {
+            SettingsLine::Slider { label, value, .. } if label == "Duration" => Some(value.clone()),
+            _ => None,
+        });
+        assert_eq!(first_dur.as_deref(), Some("350 ms"));
+        let first_path = lines.iter().find_map(|l| match l {
+            SettingsLine::Segment { label, options, .. } if label == "Path" => {
+                Some(options.clone())
+            }
+            _ => None,
+        });
+        assert!(
+            first_path
+                .unwrap()
+                .iter()
+                .any(|o| o.label == "Straight" && o.active)
+        );
+        // Reset clears the override and the reset row.
+        assert!(prefs.reset_motion(0));
+        live.surfaces = prefs;
+        let lines = lines_for(&live);
+        assert!(!lines.iter().any(|l| matches!(l,
+            SettingsLine::Choice { label, .. } if label == "Reset this contract"
+        )));
+    }
+
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
