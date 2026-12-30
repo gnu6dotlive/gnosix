@@ -24,6 +24,8 @@ pub(super) struct DeckPress {
     /// The pointer within the card, and the card's painted size.
     grab: (f32, f32),
     size: f32,
+    height: f32,
+    suit: &'static str,
 }
 
 /// ADR-013/V-006: a vertical drag of one drawer row; a release reorders the
@@ -329,6 +331,8 @@ impl SceneHost {
             (x, y),
             press.grab,
             press.size,
+            press.height,
+            press.suit,
         );
         self.begin_deck_drag(drag, "card", cx);
     }
@@ -348,6 +352,8 @@ impl SceneHost {
             pointer,
             (current_look().card_w / 2.0, current_look().card_w / 2.0),
             current_look().card_w,
+            current_look().card_h,
+            crate::deck::suit_for_categories(&row.categories),
         );
         self.begin_deck_drag(drag, "tile", cx);
     }
@@ -863,6 +869,8 @@ impl SceneHost {
             y,
             grab: (x - rect.x, y - rect.y),
             size: rect.width.max(1.0),
+            height: rect.height.max(1.0),
+            suit: card.suit,
         });
         self.close_deck_sheet("press", cx);
         true
@@ -1143,7 +1151,9 @@ impl SceneHost {
         origin: (f32, f32),
     ) -> Vec<gpui::AnyElement> {
         use crate::deck::sheet::{ITEM_INSET, ITEM_PX};
-        use crate::reference_bar::{COLOR_ON_SURFACE, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY};
+        use crate::reference_bar::{
+            COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY,
+        };
         let place = |r: Rect| {
             div()
                 .absolute()
@@ -1191,8 +1201,15 @@ impl SceneHost {
             }
             out.push(
                 element
+                    .child(crate::icons::icon(
+                        item.icon(),
+                        15.0,
+                        COLOR_ON_SURFACE_VARIANT,
+                    ))
                     .child(
                         div()
+                            .flex_1()
+                            .min_w_0()
                             .overflow_hidden()
                             .text_ellipsis()
                             .child(item.text().to_owned()),
@@ -1209,42 +1226,140 @@ impl SceneHost {
     pub(super) fn deck_ghost_layer(&self) -> Option<gpui::Div> {
         use crate::reference_bar::{
             COLOR_ERROR, COLOR_ON_SURFACE, COLOR_PRIMARY, COLOR_SURFACE_CONTAINER,
-            COLOR_SURFACE_CONTAINER_HIGHEST,
         };
+        use crate::surface_prefs::CardForm;
         let drag = self.deck_drag.as_ref()?;
         let ghost = drag.ghost();
-        let icon = ghost.width * 0.75;
+        let prefs = crate::surface_prefs::current();
+        let form = prefs.deck_look.card_form;
+        let face = prefs.deck_look.card_face;
+        let held = crate::deck::held_card(form, face, ghost.width, ghost.height);
+        let face_bg = || {
+            if held.dark {
+                crate::theme::fixed(0x252b31ff)
+            } else {
+                crate::theme::fixed(0xf7f3edff)
+            }
+        };
+        let face_border = || {
+            if held.dark {
+                crate::theme::fixed(0x454c54ff)
+            } else {
+                crate::theme::fixed(crate::theme::edge_warm())
+            }
+        };
+        let face_ink = || {
+            if held.dark {
+                crate::theme::fixed(0xf7f3edff)
+            } else {
+                crate::theme::fixed(0x111418ff)
+            }
+        };
+        let red = drag.suit == "♦" || drag.suit == "♥";
+        let idx_ink = if !red {
+            face_ink()
+        } else if held.dark {
+            crate::theme::fixed(0xffb4abff)
+        } else {
+            crate::theme::fixed(0xb3261eff)
+        };
+        let initial = drag
+            .name
+            .chars()
+            .find(|c| c.is_alphanumeric())
+            .map(|c| c.to_uppercase().to_string())
+            .unwrap_or_default();
+        let glyph_size = held.pip * 0.70;
         let glyph = match &drag.icon {
-            Some(path) => gpui::img(path.clone()).size(px(icon)).into_any_element(),
+            Some(path) => gpui::img(path.clone())
+                .w(px(glyph_size))
+                .h(px(glyph_size))
+                .rounded(px(4.0))
+                .into_any_element(),
             None => div()
-                .size(px(icon))
-                .rounded(px(icon * 0.28))
-                .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
+                .size(px(glyph_size))
+                .rounded(px(if held.tile { 6.0 } else { 7.0 }))
+                .bg(if held.tile {
+                    crate::theme::fixed(0x252b31ff)
+                } else {
+                    crate::theme::fixed(0x111418ff)
+                })
                 .flex()
                 .items_center()
                 .justify_center()
-                .font_family(crate::product_fonts::PRODUCT_FONT_SEMIBOLD)
-                .text_size(px(icon * 0.45))
-                .text_color(rgba(COLOR_ON_SURFACE))
-                .child(
-                    drag.name
-                        .chars()
-                        .find(|c| c.is_alphanumeric())
-                        .map_or_else(|| "?".to_owned(), |c| c.to_uppercase().collect()),
-                )
+                .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
+                .text_size(px(if held.tile { 14.0 } else { 12.0 }))
+                .text_color(if held.tile {
+                    crate::theme::fixed(0xf7f3edff)
+                } else {
+                    crate::theme::fixed(0x111418ff)
+                })
+                .child(initial.clone())
                 .into_any_element(),
         };
-        let mut card = div()
+        let pip_colour = crate::theme::fixed(crate::deck::stack_view::pip_colour(&drag.key));
+        let pip_el = div()
             .absolute()
-            .left(px(ghost.x))
-            .top(px(ghost.y))
-            .size(px(ghost.width))
-            .rounded(px(ghost.width * 0.3))
-            .bg(rgba(COLOR_SURFACE_CONTAINER))
+            .left(px((ghost.width - held.pip) / 2.0))
+            .top(px((ghost.height - held.pip) / 2.0 - held.pip_lift))
+            .w(px(held.pip))
+            .h(px(held.pip))
+            .when(!held.tile, |d| {
+                d.rounded(px(held.pip * 0.30)).bg(pip_colour)
+            })
             .flex()
             .items_center()
             .justify_center()
             .child(glyph);
+        let mut card = div()
+            .absolute()
+            .left(px(ghost.x))
+            .top(px(ghost.y))
+            .w(px(ghost.width))
+            .h(px(ghost.height))
+            .rounded(px(held.radius))
+            .bg(face_bg())
+            .border_1()
+            .border_color(face_border())
+            .shadow(vec![
+                gpui::BoxShadow::new(px(0.0), px(8.0), rgba(0x00000073).into())
+                    .blur_radius(px(20.0)),
+            ])
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(pip_el);
+        if held.corners {
+            let corner = |top_left: bool| {
+                div()
+                    .absolute()
+                    .when(top_left, |d| d.left(px(3.0)).top(px(3.0)))
+                    .when(!top_left, |d| d.right(px(3.0)).bottom(px(3.0)))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .child(
+                        div()
+                            .font_family(crate::product_fonts::PRODUCT_FONT_BOLD)
+                            .text_size(px(10.0))
+                            .line_height(px(10.0))
+                            .text_color(idx_ink)
+                            .child(initial.clone()),
+                    )
+                    .child(
+                        div()
+                            .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+                            .text_size(px(9.0))
+                            .line_height(px(9.0))
+                            .text_color(idx_ink)
+                            .child(drag.suit),
+                    )
+            };
+            card = card.child(corner(true));
+            if form != CardForm::Tarot {
+                card = card.child(corner(false));
+            }
+        }
         match drag.target() {
             DropTarget::Insert(_) | DropTarget::Stash => {
                 card = card.border_2().border_color(rgba(COLOR_PRIMARY))

@@ -1,16 +1,16 @@
 {
   "schema": "gnosix.parity-report.v1",
   "reference": {
-    "path": "/tmp/opencode/q9-final4-reglages-deck/web.png",
-    "sha256": "3fb4ca8a213ae78fd55ea6037edee4756418e71adc03bec8450309ce51e4c250",
+    "path": "/tmp/opencode/q9-final5-reglages-deck/web.png",
+    "sha256": "87c07235ee398695bc5f1d1bc20b8529e3a83016737497d751e7e76e9f9a86f1",
     "dimensions": [
       916,
       1042
     ]
   },
   "candidate": {
-    "path": "/tmp/opencode/q9-final4-reglages-deck/native.png",
-    "sha256": "cea5f0c9c1c5822d915a651345faaac67b45e220147f61d2ef549e8e8ad530c0",
+    "path": "/tmp/opencode/q9-final5-reglages-deck/native.png",
+    "sha256": "5a8e9b59497069364b4e932884688a21956e0ded15742bedd3a57c88bb768bc7",
     "dimensions": [
       916,
       1042
@@ -23,10 +23,10 @@
     "height": 1042
   },
   "metrics": {
-    "mae": 0.007304,
-    "changed": 0.028631,
-    "luma": 0.007266,
-    "changed_pixels": 1790,
+    "mae": 0.007272,
+    "changed": 0.028343,
+    "luma": 0.007233,
+    "changed_pixels": 1772,
     "pixels": 62520,
     "max_channel_error": 0.8941176470588236
   },

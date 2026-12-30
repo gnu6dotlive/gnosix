@@ -83,6 +83,18 @@ impl SheetItem {
         }
     }
 
+    /// ADR-018/V-006: the row's Tabler glyph (the mockup's sheet rows
+    /// carry one).
+    pub fn icon(&self) -> &'static str {
+        match self {
+            Self::Window { .. } => "app-window",
+            Self::Action { .. } => "player-play",
+            Self::Stash { .. } => "archive",
+            Self::Pin | Self::Unpin => "pin",
+            Self::Module(module) => module.icon(),
+        }
+    }
+
     /// The item as receipts name it.
     pub fn receipt(&self) -> String {
         match self {

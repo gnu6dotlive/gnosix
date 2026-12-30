@@ -1,16 +1,16 @@
 {
   "schema": "gnosix.parity-report.v1",
   "reference": {
-    "path": "/tmp/opencode/q9-final4-deck-jetons/web.png",
-    "sha256": "5ec1a73c2e51c64dcec7c57deee8a727d076393e8a26a0d866c72cceeb96becd",
+    "path": "/tmp/opencode/q9-final5-deck-jetons/web.png",
+    "sha256": "206dd33a63bebb670078ec011c05b80e8319233fa6d733451a4839f4c912f84f",
     "dimensions": [
       916,
       1042
     ]
   },
   "candidate": {
-    "path": "/tmp/opencode/q9-final4-deck-jetons/native.png",
-    "sha256": "2bdd413d3c92f440a444be41710217b2c5e0d7f8698497fe3c7c179a0ecd31a6",
+    "path": "/tmp/opencode/q9-final5-deck-jetons/native.png",
+    "sha256": "53befdb3b5a6353395545f0bdf6e5f4da9b44038cec27f32bc94e9725ac873cc",
     "dimensions": [
       916,
       1042
@@ -23,10 +23,10 @@
     "height": 1042
   },
   "metrics": {
-    "mae": 0.007193,
-    "changed": 0.028679,
-    "luma": 0.007153,
-    "changed_pixels": 1793,
+    "mae": 0.007187,
+    "changed": 0.028423,
+    "luma": 0.007147,
+    "changed_pixels": 1777,
     "pixels": 62520,
     "max_channel_error": 0.8941176470588236
   },

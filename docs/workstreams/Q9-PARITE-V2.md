@@ -133,19 +133,30 @@ les faits par défaut (jetons serrés et groupes). Preuves
 
 | état | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|---|
-| `deck-menu` | pleine image | **0.011729** | **0.029105** | **0.011478** | **pass** |
-| `deck-menu` | rail | **0.007193** | **0.028679** | **0.007153** | **pass** |
-| `deck-contexte` | pleine image | **0.011729** | **0.029105** | **0.011478** | **pass** |
-| `deck-contexte` | rail | **0.007193** | **0.028679** | **0.007153** | **pass** |
-| `deck-jetons` | pleine image | **0.019378** | **0.043370** | **0.019183** | **pass** |
-| `deck-jetons` | rail | **0.007193** | **0.028679** | **0.007153** | **pass** |
+| `deck-menu` | pleine image | **0.011699** | **0.029049** | **0.011447** | **pass** |
+| `deck-menu` | rail | **0.007158** | **0.028503** | **0.007118** | **pass** |
+| `deck-contexte` | pleine image | **0.011699** | **0.029049** | **0.011447** | **pass** |
+| `deck-contexte` | rail | **0.007158** | **0.028503** | **0.007118** | **pass** |
+| `deck-jetons` | pleine image | **0.019444** | **0.042848** | **0.019270** | **pass** |
+| `deck-jetons` | rail | **0.007158** | **0.028503** | **0.007118** | **pass** |
 
 Non-régression : les douze autres états Q9 v2 restent passants après
 recapture (dont `bureau-nu` luma 0.012983, `reglages` 0.0194, `reglages-deck`
-0.019011, `deck-formes` 0.0082, `deck-eventail` 0.0140, `deck-tuiles` 0.0042,
+0.019192, `deck-formes` 0.0082, `deck-eventail` 0.0140, `deck-tuiles` 0.0042,
 `applications` 0.0187, `matiere` 0.0138, `ivoire` 0.0073). Limites : la
 dispersion ne suit pas encore la proximité du pointeur/clavier ; le sillon
 n’élargit pas le bord de la cache ; lignes de la fiche sans icônes.
+
+## Carte tenue et finitions V-006 (2026-12-30)
+
+Le fantôme de carte tenue reprend la forme et la face du Deck (pastille,
+coins, tuile, tarot) ; capture native imbriquée `docs/evidence/deck-held/01d-deck-held.png`
+(`DECK_HELD_OK`). Pas de paire Q9 pleine image promue : la maquette ajoute
+l’overlay « Discard » et sa fixture compte 7 cartes contre 5 applications
+natives, ce qui dépasse le seuil hors du composant. Finitions vérifiées :
+icônes des rangées de la fiche Modules (`docs/evidence/q9-v2/deck-menu/01c-deck-menu-sheet.png`),
+sillon jusqu’à la poignée de cache, dispersion des jetons au pointeur ; les
+quinze états Q9 v2 restent passants.
 
 ## Première paire réelle (2026-12-29)
 

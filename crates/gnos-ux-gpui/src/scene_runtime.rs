@@ -2781,9 +2781,20 @@ impl Render for SceneHost {
                     self.deck_cards.len() + 1,
                     free,
                 );
-                // ADR-018 (the mockup's `modSpread`): a surface in use
-                // spreads the stacked tokens.
-                self.deck_look.module_spread = self.settings.is_open() || self.stack.is_visible();
+                // ADR-018 (the mockup's `modSpread`): a surface in use or a
+                // pointer near the token group spreads the stacked tokens.
+                let near_modules = self.deck_last_pointer.is_some_and(|(px, py)| {
+                    self.deck_shape.as_ref().is_some_and(|shape| {
+                        shape.modules.iter().any(|(_, r)| {
+                            px >= r.x - 24.0
+                                && px <= r.x + r.width + 24.0
+                                && py >= r.y - 24.0
+                                && py <= r.y + r.height + 24.0
+                        })
+                    })
+                });
+                self.deck_look.module_spread =
+                    self.settings.is_open() || self.stack.is_visible() || near_modules;
                 let width = crate::deck::deck_width_spaced_with_look(
                     &self.deck_cards,
                     &spacing,

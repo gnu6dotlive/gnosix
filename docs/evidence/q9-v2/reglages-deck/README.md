@@ -20,8 +20,8 @@ l’écriture `"card_form": "tarot"` dans `surfaces.json` avant de sortir
 
 | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|
-| pleine image 916×1042 | **0.019562** | **0.064294** | **0.019011** | **pass** |
-| rail gauche 60×1042 | **0.007304** | **0.028631** | **0.007266** | **pass** |
+| pleine image 916×1042 | **0.019745** | **0.064546** | **0.019192** | **pass** |
+| rail gauche 60×1042 | **0.007272** | **0.028343** | **0.007233** | **pass** |
 | page Réglages 388×736 | **0.011727** | **0.069546** | **0.011809** | **pass** |
 | nav + panneau 846×765 | **0.010780** | **0.057536** | **0.010178** | **pass** |
 

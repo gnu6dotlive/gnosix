@@ -16,8 +16,8 @@ la bande du Deck, la forme résolue est donc le menu.
 
 | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|
-| pleine image 916×1042 | **0.011729** | **0.029105** | **0.011478** | **pass** |
-| rail gauche 60×1042 | **0.007193** | **0.028679** | **0.007153** | **pass** |
+| pleine image 916×1042 | **0.011699** | **0.029049** | **0.011447** | **pass** |
+| rail gauche 60×1042 | **0.007158** | **0.028503** | **0.007118** | **pass** |
 
 - `deck::look_for_context(prefs, crowd, band)` calcule la forme résolue comme
   la maquette (`crowd × (carte + écart) > bande × ctx_share`) ; le rendu et

@@ -373,6 +373,33 @@ PYD
   echo DECK_MENU_OK
   exit 0
 fi
+# 0b) V-006: a held card keeps the Deck's form and face (capture mid-drag).
+if [ "${GNOS_INTERACT_STOP:-}" = "deck-held" ]; then
+  DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r CX CY < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'cards=\[\{[^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "DECK_HELD_CARD=$CX,$CY"
+  move_host_abs $(( WX + CX )) $(( WY + CY )) || true
+  sleep 0.15
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x40 >/dev/null 2>&1
+  sleep 0.2
+  move_host_abs $(( WX + CX + 40 )) $(( WY + CY - 30 )) || true
+  if ! wait_log 'GNOS_UX_DECK_DRAG state=start source=card' 5; then
+    echo DECK_HELD_DRAG_FAILED >&2
+    grep -E 'GNOS_UX_DECK_DRAG|GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  sleep 1.3
+  screenshot 01d-deck-held.png
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x80 >/dev/null 2>&1
+  sleep 0.2
+  echo DECK_HELD_OK
+  exit 0
+fi
 rect_center() {
   awk -v k="$1" '$1==k { printf "%d %d\n", $2+$4/2, $3+$5/2 }' "$RUN/logs/layout.txt"
 }
@@ -560,6 +587,17 @@ x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
 PY3
 )
   echo "APPSTACK_DECK=$ASX,$ASY"
+  # ADR-018: approaching the token group spreads the stacked tokens; aim
+  # again where the AppStack token stands once they are out.
+  move_host_abs $(( WX + ASX )) $(( WY + ASY )) || true
+  sleep 0.5
+  DECK=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r ASX ASY < <(python3 - "$DECK" <<'PY3'
+import re,sys
+m=re.search(r'gnosix\.appstack rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY3
+)
   click_nested "$ASX" "$ASY" 0xC0
   if ! wait_log 'GNOS_UX_APPSTACK state=opened' 5; then
     echo APPLICATIONS_OPEN_FAILED >&2
@@ -581,6 +619,15 @@ x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
 PY
 )
 echo "SETTINGS_DECK=$DSX,$DSY"
+move_host_abs $(( WX + DSX )) $(( WY + DSY )) || true
+sleep 0.5
+DECK=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+read -r DSX DSY < <(python3 - "$DECK" <<'PY'
+import re,sys
+m=re.search(r'gnosix\.settings rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY
+)
 click_nested "$DSX" "$DSY" 0xC0
 if [ "${GNOS_INTERACT_STOP:-}" = "reglages" ]; then
   move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true

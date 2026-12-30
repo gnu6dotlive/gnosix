@@ -16,8 +16,8 @@ résolue est **Jetons** ; `tok_stack: true` (jetons serrés au repos) et
 
 | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|
-| pleine image 916×1042 | **0.019378** | **0.043370** | **0.019183** | **pass** |
-| rail gauche 60×1042 | **0.007193** | **0.028679** | **0.007153** | **pass** |
+| pleine image 916×1042 | **0.019444** | **0.042848** | **0.019270** | **pass** |
+| rail gauche 60×1042 | **0.007187** | **0.028423** | **0.007147** | **pass** |
 
 - Jetons voisins : écart `−0,42 × jeton` au repos, `0,75 × écart` quand une
   surface est ouverte (Settings, AppStack), le `modSpread` de la maquette ;
