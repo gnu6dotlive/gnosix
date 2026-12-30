@@ -91,6 +91,24 @@ impl SceneHost {
             .is_some_and(|m| m.entry == IdleBarEntry::Power)
     }
 
+    /// Track the Bar module under the pointer for the hover state layer.
+    /// Modal surfaces (menu, edit, Settings) or a travelling Bar clear it.
+    pub(super) fn bar_hover_moved(&mut self, x: f32, y: f32, cx: &mut Context<Self>) {
+        let entry = if self.bar_menu.is_some()
+            || self.bar_edit_mode
+            || self.settings.is_open()
+            || self.bar_travelling
+        {
+            None
+        } else {
+            self.bar_module_at(x, y).map(|module| module.entry)
+        };
+        if entry != self.bar_hover_entry {
+            self.bar_hover_entry = entry;
+            cx.notify();
+        }
+    }
+
     /// The module at rest under `(x, y)`, on the rail's current side.
     pub(super) fn bar_module_at(&self, x: f32, y: f32) -> Option<ModulePlacement> {
         let (side, placements) = self.bar_rest_previous.as_ref()?;

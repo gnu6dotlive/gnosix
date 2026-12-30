@@ -535,6 +535,9 @@ struct SceneHost {
     /// BAR-01K: the open menu's extrusion on the shared material spring.
     #[cfg(feature = "component-lab")]
     bar_overlay_reveal: bar_menu::MenuReveal,
+    /// BAR-01M: the module under the pointer, painted in the hover state.
+    #[cfg(feature = "component-lab")]
+    bar_hover_entry: Option<crate::reference_bar::IdleBarEntry>,
     /// BAR-01L: the edit mode's reveal on the same spring (M-004).
     #[cfg(feature = "component-lab")]
     bar_edit_reveal: bar_menu::MenuReveal,
@@ -1840,6 +1843,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             bar_edit_pressed: None,
             #[cfg(feature = "component-lab")]
             bar_overlay_reveal: bar_menu::MenuReveal::default(),
+            #[cfg(feature = "component-lab")]
+            bar_hover_entry: None,
             #[cfg(feature = "component-lab")]
             bar_edit_reveal: bar_menu::MenuReveal::default(),
             #[cfg(feature = "component-lab")]
@@ -4392,12 +4397,14 @@ impl Render for SceneHost {
                         std::rc::Rc::new(std::cell::RefCell::new(None)),
                         &visual.tray_icons,
                         capsule_fill,
+                        self.bar_hover_entry,
                     );
                     let row = crate::reference_bar::idle_bar_row_modules(
                         &visual.presentation,
                         visual.active_window_plan.as_ref(),
                         &visual.tray_icons,
                         capsule_fill,
+                        self.bar_hover_entry,
                     );
                     bar_travel::travel_layer(&placements, column, row).id("product-bar")
                 } else {
@@ -4539,12 +4546,14 @@ impl Render for SceneHost {
                             std::rc::Rc::new(std::cell::RefCell::new(None)),
                             &visual.tray_icons,
                             capsule_fill,
+                            self.bar_hover_entry,
                         );
                         let row = crate::reference_bar::idle_bar_row_modules(
                             &visual.presentation,
                             visual.active_window_plan.as_ref(),
                             &visual.tray_icons,
                             capsule_fill,
+                            self.bar_hover_entry,
                         );
                         return_relayout = Some(
                             bar_travel::travel_layer(&placements, column, row).id("product-bar"),
@@ -6222,6 +6231,7 @@ impl Render for SceneHost {
                         let next_pointer = (zone == BarPointerZone::Surface).then_some(pointer);
                         #[cfg(feature = "component-lab")]
                         if this.review_native_rail {
+                            this.bar_hover_moved(pointer.x(), pointer.y(), cx);
                             if this.bar_menu.is_some() {
                                 let changed = this
                                     .bar_menu

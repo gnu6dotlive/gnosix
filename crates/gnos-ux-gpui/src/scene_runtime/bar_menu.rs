@@ -711,6 +711,7 @@ impl SceneHost {
             menu.items.len()
         );
         self.bar_menu = Some(menu);
+        self.bar_hover_entry = None;
         self.bar_overlay_reveal
             .retarget(true, self.effective_reduced_motion());
         self.start_motion_driver(cx);
@@ -862,6 +863,7 @@ impl SceneHost {
                     println!("GNOS_UX_BAR_EDIT state=refused reason=layout_locked");
                 } else {
                     self.bar_edit_mode = true;
+                    self.bar_hover_entry = None;
                     self.bar_edit_reveal
                         .retarget(true, self.effective_reduced_motion());
                     self.start_motion_driver(cx);
