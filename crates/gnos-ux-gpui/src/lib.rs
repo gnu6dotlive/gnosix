@@ -102,6 +102,7 @@ pub mod reference_status_fixture;
 #[cfg(feature = "component-lab")]
 pub mod reference_tray_fixture;
 pub mod scene_runtime;
+pub mod screencast;
 pub mod shell_space;
 pub mod shortcuts;
 pub mod theme;

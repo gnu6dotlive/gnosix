@@ -416,6 +416,12 @@ impl SceneHost {
                     .q11_capture
                     .portal_answer(true, Instant::now(), "output", None);
                 println!("GNOS_UX_Q11 surface=capture receipt={receipt:?}");
+                if matches!(receipt, CaptureReceipt::SharingStarted { .. }) {
+                    crate::screencast::start(
+                        self.q11_capture.share_source(),
+                        self.q11_capture.video(),
+                    );
+                }
             }
             Q11Click::PortalDeny => {
                 let receipt = self
@@ -424,10 +430,12 @@ impl SceneHost {
                 println!("GNOS_UX_Q11 surface=capture receipt={receipt:?}");
             }
             Q11Click::ShareStop => {
+                crate::screencast::stop();
                 let receipt = self.q11_capture.stop_sharing();
                 println!("GNOS_UX_Q11 surface=capture receipt={receipt:?}");
             }
             Q11Click::CaptureCancel => {
+                crate::screencast::stop();
                 self.q11_capture.close();
                 self.q11_zone_start = None;
                 self.q11_zone_end = None;
@@ -634,6 +642,7 @@ impl SceneHost {
                 }
                 "p" if modifiers.shift => {
                     if self.q11_capture.is_open() {
+                        crate::screencast::stop();
                         self.q11_capture.close();
                         println!("GNOS_UX_Q11 surface=capture state=closed");
                     } else {
@@ -763,6 +772,7 @@ impl SceneHost {
         if self.q11_capture.is_open() {
             match key {
                 "escape" => {
+                    crate::screencast::stop();
                     self.q11_capture.close();
                     self.q11_zone_start = None;
                     self.q11_zone_end = None;
@@ -805,6 +815,12 @@ impl SceneHost {
                         self.q11_capture
                             .portal_answer(true, Instant::now(), "output", None);
                     println!("GNOS_UX_Q11 surface=capture receipt={receipt:?}");
+                    if matches!(receipt, CaptureReceipt::SharingStarted { .. }) {
+                        crate::screencast::start(
+                            self.q11_capture.share_source(),
+                            self.q11_capture.video(),
+                        );
+                    }
                 }
                 "n" if self.q11_capture.stage() == CaptureStage::Portal => {
                     let receipt =
@@ -813,6 +829,7 @@ impl SceneHost {
                     println!("GNOS_UX_Q11 surface=capture receipt={receipt:?}");
                 }
                 "stop" | "x" if self.q11_capture.stage() == CaptureStage::Sharing => {
+                    crate::screencast::stop();
                     let receipt = self.q11_capture.stop_sharing();
                     println!("GNOS_UX_Q11 surface=capture receipt={receipt:?}");
                 }
