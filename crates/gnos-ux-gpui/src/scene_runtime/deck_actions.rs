@@ -25,6 +25,17 @@ pub(super) struct DeckPress {
     size: f32,
 }
 
+/// ADR-013/V-006: a vertical drag of one drawer row; a release reorders the
+/// stash, a plain press restores the entry.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct StashRowDrag {
+    pub(super) from: usize,
+    pub(super) start: (f32, f32),
+    pub(super) pointer: (f32, f32),
+    pub(super) target: usize,
+    pub(super) moved: bool,
+}
+
 impl SceneHost {
     /// The row's spacing while a drag reshapes it.
     pub(super) fn deck_spacing(&self) -> DeckSpacing {
@@ -622,17 +633,15 @@ impl SceneHost {
                 let drawer =
                     crate::product_stash::drawer_rect(shape.base, shape.grows_up, entries.len());
                 if drawer.contains(x, y) {
-                    for (index, entry) in entries.iter().enumerate() {
+                    for index in 0..entries.len() {
                         if crate::product_stash::drawer_row_rect(drawer, index).contains(x, y) {
-                            let outcome =
-                                crate::product_stash::restore_window(&entry.class, &entry.title);
-                            println!(
-                                "GNOS_UX_STASH state=restore entry={index} class={} title={:?} outcome={outcome:?}",
-                                entry.class, entry.title
-                            );
-                            self.stash_drawer_open = false;
-                            self.refresh_product_runtime();
-                            cx.notify();
+                            self.stash_drag = Some(StashRowDrag {
+                                from: index,
+                                start: (x, y),
+                                pointer: (x, y),
+                                target: index,
+                                moved: false,
+                            });
                             return true;
                         }
                     }
@@ -738,6 +747,37 @@ impl SceneHost {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if let Some(drag) = self.stash_drag.take() {
+            if drag.moved {
+                let (from, to) = (drag.from, drag.target);
+                if self.stash_drawer.move_entry(from, to) {
+                    let order = self
+                        .sync_stash_entries()
+                        .iter()
+                        .map(|entry| entry.label().to_owned())
+                        .collect::<Vec<_>>()
+                        .join(";");
+                    println!("GNOS_UX_STASH state=reorder from={from} to={to} order=[{order}]");
+                } else {
+                    println!("GNOS_UX_STASH state=reorder from={from} to={to} changed=false");
+                }
+                self.refresh_product_runtime();
+                cx.notify();
+            } else {
+                let entries = self.sync_stash_entries();
+                if let Some(entry) = entries.get(drag.from) {
+                    let outcome = crate::product_stash::restore_window(&entry.class, &entry.title);
+                    println!(
+                        "GNOS_UX_STASH state=restore entry={} class={} title={:?} outcome={outcome:?}",
+                        drag.from, entry.class, entry.title
+                    );
+                }
+                self.stash_drawer_open = false;
+                self.refresh_product_runtime();
+                cx.notify();
+            }
+            return true;
+        }
         if self.deck_drag.is_some() {
             self.deck_drop((x, y), cx);
             return true;
@@ -808,6 +848,11 @@ impl SceneHost {
 
     /// Escape: cancel a drag, else close the sheet. Returns whether it did.
     pub(super) fn deck_escape(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.stash_drag.take().is_some() {
+            println!("GNOS_UX_STASH state=drag outcome=cancelled");
+            cx.notify();
+            return true;
+        }
         if let Some(drag) = self.deck_drag.take() {
             println!(
                 "GNOS_UX_DECK_DRAG state=drop key={} target=cancel reason=escape",

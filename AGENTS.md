@@ -56,7 +56,7 @@ with few controls that matter first, and no catch-all page of
 implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
 the inventory's ratchet (21 pages, 121 controls at most in the largest build,
 90 on the default facts); a new control takes another's place, or an ADR
-raises the ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Twelve
+raises the ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Thirteen
 ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
 page, 20 pages — all 11 native controls have landed: the material spring,
 Congé, Arrondi, Marge autour des cartes, Retrait des cartes du bord, frame
@@ -87,4 +87,6 @@ restarts are neutralised; no surface or control change) and ADR-011
 `special:stash`, its card-sheet action, handle and restore; no Settings
 inventory change) and ADR-012
 (`docs/decisions/ADR-012-cache-tiroir.md`, the ordered cache drawer and
-per-entry restore; no Settings inventory change).
+per-entry restore; no Settings inventory change) and ADR-013
+(`docs/decisions/ADR-013-cache-reordonnancement.md`, dragging a drawer row
+to reorder the cache; no Settings inventory change).

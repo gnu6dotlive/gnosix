@@ -49,5 +49,6 @@ row restoring its window. V-006 listed that ordered drawer as remaining.
   0 restores the window to workspace `1` (`entry=0`, `restored:…`), ending
   `STASH_OK stashed=special:stash restored=1 handle=1 drawer=1`; capture
   `14b-stash-drawer.png` shows the drawer above the Deck.
-- Remaining under V-006: reordering the stash, dragging windows into/out of
-  the cache, and default Deck cards without pins.
+- ADR-013 supersedes the reorder part of the remaining list (drawer rows
+  reorder by drag). Remaining under V-006: dragging a Deck card onto the
+  handle / a row out to restore, and default Deck cards without pins.

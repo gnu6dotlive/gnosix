@@ -90,6 +90,7 @@ wait_log() {
 }
 cleanup() {
   [ -n "${WESTON_PID:-}" ] && kill "$WESTON_PID" 2>/dev/null || true
+  [ -f "$RUN/weston2.pid" ] && kill "$(cat "$RUN/weston2.pid")" 2>/dev/null || true
   if [ -n "${CURSOR_SAVED:-}" ] && [ -S "${YD_SOCK:-/nonexistent}" ]; then
     local cx cy
     cx="${CURSOR_SAVED%,*}"; cy="${CURSOR_SAVED#*,}"
@@ -637,24 +638,93 @@ x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
 PY2
 )
 echo "STASH_ROW_CLICK=$DRX,$DRY"
-click_nested "$DRX" "$DRY" 0xC0
-if ! wait_log 'GNOS_UX_STASH state=restore entry=0 .*outcome=Ok\("restored:' 10; then
-  echo STASH_RESTORE_FAILED >&2
+# Launch a second running window (in /tmp, so its title differs), put it in
+# the stash, and reorder the two drawer entries by dragging row 0 onto row 1.
+(cd /tmp && setsid bash -c 'echo $$ > "$1"; exec weston-terminal' _ "$RUN/weston2.pid" >/dev/null 2>&1 &)
+for _ in $(seq 1 100); do
+  N=$(nested_hypr clients -j | python3 -c 'import json,sys; print(sum(1 for w in json.load(sys.stdin) if "weston" in w["class"]))')
+  [ "$N" -ge 2 ] && break
+  sleep 0.1
+done
+SID2=$(nested_hypr clients -j | python3 -c 'import json,sys; d=json.load(sys.stdin); w=next(x for x in d if "weston" in x["class"] and x["workspace"]["name"] != "special:stash"); print(w.get("stableId",""))')
+TITLE2=$(nested_hypr clients -j | python3 -c 'import json,sys; d=json.load(sys.stdin); w=next(x for x in d if "weston" in x["class"] and x["workspace"]["name"] != "special:stash"); print(w["title"])')
+echo "STASH_TITLE2=$TITLE2"
+nested_hypr repl "return tostring(hl.dispatch(hl.dsp.window.move({ workspace = \"special:stash\", window = \"stableid:$SID2\", follow = false })))" >/dev/null
+if ! wait_log 'GNOS_UX_STASH state=observed count=2' 10; then
+  echo STASH_SECOND_MOVE_FAILED >&2
   grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -4 >&2
   exit 1
 fi
-if ! wait_log 'GNOS_UX_STASH state=observed count=0' 10; then
+if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=2 .*rows=\[\{0 ' 10; then
+  echo STASH_DRAWER_TWO_FAILED >&2
+  grep 'GNOS_UX_STASH_DRAWER' "$RUN/logs/scene.out" | tail -4 >&2
+  exit 1
+fi
+DRAWER2_LINE=$(grep 'GNOS_UX_STASH_DRAWER state=open count=2' "$RUN/logs/scene.out" | tail -1)
+read -r R0X R0Y R1X R1Y < <(python3 - "$DRAWER2_LINE" <<'PY2'
+import re,sys
+s=sys.argv[1]
+def c(i):
+    m=re.search(r'\{%d [^{}]*rect=\[([^\]]+)\]' % i, s)
+    x,y,w,h=map(float,m.group(1).split(',')); return int(x+w/2), int(y+h/2)
+print(*c(0), *c(1))
+PY2
+)
+origin=$(parent_hypr clients -j 2>/dev/null | python3 -c 'import json,sys; a=sys.argv[1]; d=json.load(sys.stdin); w=next((x for x in d if x["address"]==a),None); print(w["at"][0], w["at"][1]) if w else None' "$WADDR" 2>/dev/null || true)
+if [ -n "$origin" ] && [ "$origin" != "None" ]; then read -r WX WY <<<"$origin"; fi
+move_host_abs $(( WX + R0X )) $(( WY + R0Y ))
+sleep 0.2
+YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x40 >/dev/null 2>&1
+sleep 0.15
+move_host_abs $(( WX + R1X )) $(( WY + R1Y ))
+sleep 0.35
+YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x80 >/dev/null 2>&1
+sleep 0.3
+if ! wait_log 'GNOS_UX_STASH state=reorder from=0 to=1 ' 10; then
+  echo STASH_REORDER_FAILED >&2
+  grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -5 >&2
+  exit 1
+fi
+REORDER_LINE=$(grep 'GNOS_UX_STASH state=reorder from=0 to=1 ' "$RUN/logs/scene.out" | tail -1)
+python3 - "$REORDER_LINE" "$TITLE2" <<'PY2'
+import re,sys
+m=re.search(r'order=\[(.*)\]', sys.argv[1])
+first=(m.group(1).split(';')[0] if m else '').strip()
+assert first==sys.argv[2].strip(), (first, sys.argv[2])
+PY2
+for _ in $(seq 1 50); do
+  DL=$(grep 'GNOS_UX_STASH_DRAWER state=open count=2' "$RUN/logs/scene.out" | tail -1)
+  if python3 - "$DL" "$TITLE2" <<'PY2'
+import re,sys,json
+m=re.search(r'\{0 [^{}]*title=("(?:[^"\\]|\\.)*")', sys.argv[1])
+title=json.loads(m.group(1)) if m else None
+sys.exit(0 if title==sys.argv[2] else 1)
+PY2
+  then break; fi
+  sleep 0.1
+done
+screenshot 14c-stash-reordered.png
+read -r DRX2 DRY2 < <(python3 - "$(grep 'GNOS_UX_STASH_DRAWER state=open count=2' "$RUN/logs/scene.out" | tail -1)" <<'PY2'
+import re,sys
+m=re.search(r'\{0 [^{}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$DRX2" "$DRY2" 0xC0
+if ! wait_log 'GNOS_UX_STASH state=restore entry=0 .*outcome=Ok\("restored:' 10; then
+  echo STASH_RESTORE_FAILED >&2
+  grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -5 >&2
+  exit 1
+fi
+if ! wait_log 'GNOS_UX_STASH state=observed count=1' 10; then
   echo STASH_RESTORE_NOT_OBSERVED >&2
   grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -4 >&2
   exit 1
 fi
-RESTORED_WS=$(nested_hypr clients -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(";".join(w["workspace"]["name"] for w in d if "weston" in w["class"]))')
-if [ "$RESTORED_WS" != "1" ]; then
-  echo STASH_RESTORE_WORKSPACE_FAILED ws=$RESTORED_WS >&2
-  exit 1
-fi
-echo "STASH_OK stashed=special:stash restored=$RESTORED_WS handle=1 drawer=1"
+nested_hypr clients -j | python3 -c 'import json,sys; t2=sys.argv[1]; d=json.load(sys.stdin); westons=[w for w in d if "weston" in w["class"]]; restored=[w["workspace"]["name"] for w in westons if w["title"]==t2]; rest=[w["workspace"]["name"] for w in westons if w["title"]!=t2]; assert restored==["1"], (t2, westons); assert rest==["special:stash"], rest' "$TITLE2"
+REMAINING_WS=$(nested_hypr clients -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(";".join(w["workspace"]["name"] for w in d if "weston" in w["class"]))')
+echo "STASH_OK stashed=special:stash restored=1 title2_restored=1 drawer=1 reorder=1 remaining=$REMAINING_WS"
 echo "INTERACT_OK"
 echo "== LOG RECEIPTS =="
-grep -E "GNOS_UX_BAR_MENU|GNOS_UX_BAR_EDIT|GNOS_UX_UTILITIES state=opened|GNOS_UX_ATTENTION surface=|GNOS_UX_UXE05_SETTINGS|GNOS_UX_HEALTH_RECEIPT .*phase=READY" "$RUN/logs/scene.out" | tail -60
+grep -E "GNOS_UX_BAR_MENU|GNOS_UX_BAR_EDIT|GNOS_UX_UTILITIES state=opened|GNOS_UX_ATTENTION surface=|GNOS_UX_UXE05_SETTINGS|GNOS_UX_STASH|GNOS_UX_HEALTH_RECEIPT .*phase=READY" "$RUN/logs/scene.out" | tail -80
 echo "RUN=$RUN"
