@@ -114,7 +114,7 @@ pub fn region_name(code: &str) -> &str {
 /// Whether the region reads the clock on 24 hours (Canada, France) or on 12
 /// (United States, United Kingdom).
 pub fn clock_is_24h_in(code: &str) -> bool {
-    matches!(code, "CA" | "FR")
+    matches!(code, "CA" | "FR" | "GB")
 }
 
 pub fn clock_is_24h() -> bool {
@@ -277,8 +277,8 @@ mod tests {
 
     #[test]
     fn a_region_sets_the_clock_cycle_and_the_date_line() {
-        assert!(clock_is_24h_in("CA") && clock_is_24h_in("FR"));
-        assert!(!clock_is_24h_in("US") && !clock_is_24h_in("GB"));
+        assert!(clock_is_24h_in("CA") && clock_is_24h_in("FR") && clock_is_24h_in("GB"));
+        assert!(!clock_is_24h_in("US"));
         assert_eq!(
             format_weekday_date_in("US", "Monday", 7, "October"),
             "Monday, October 7"

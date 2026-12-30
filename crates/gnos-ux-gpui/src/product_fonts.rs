@@ -19,7 +19,7 @@ pub const PRODUCT_MONO_SEMIBOLD: &str = "Gnosix Product Mono SemiBold";
 
 const REGULAR_BYTES: &[u8] =
     include_bytes!("../assets/fonts/space-grotesk/GnosixProductSans-Regular.ttf");
-const MEDIUM_BYTES: &[u8] =
+pub(crate) const MEDIUM_BYTES: &[u8] =
     include_bytes!("../assets/fonts/space-grotesk/GnosixProductSans-Medium.ttf");
 const SEMIBOLD_BYTES: &[u8] =
     include_bytes!("../assets/fonts/space-grotesk/GnosixProductSans-SemiBold.ttf");

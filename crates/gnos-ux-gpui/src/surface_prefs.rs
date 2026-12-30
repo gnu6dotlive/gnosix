@@ -554,10 +554,12 @@ impl Tint {
         }
     }
 
-    /// (surface, surface container), opaque.
+    /// (surface, surface container), opaque. Neutral is the Agnosix
+    /// dark tokens (`surface #191d22`, `surface-2 #252b31`), the maquette's
+    /// `graphite` matter; the other tints keep their tinted roles.
     pub fn palette(self) -> ([u8; 3], [u8; 3]) {
         match self {
-            Self::Neutral => ([0x13, 0x13, 0x17], [0x20, 0x1f, 0x23]),
+            Self::Neutral => ([0x19, 0x1d, 0x22], [0x25, 0x2b, 0x31]),
             Self::Slate => ([0x12, 0x16, 0x1c], [0x1e, 0x24, 0x2c]),
             Self::Warm => ([0x18, 0x14, 0x12], [0x26, 0x20, 0x1d]),
             Self::Violet => ([0x16, 0x12, 0x1d], [0x23, 0x1e, 0x2d]),
@@ -632,10 +634,11 @@ impl Default for MaterialPrefs {
 }
 
 impl MaterialPrefs {
-    /// The observed reference: translucent, 85 % shell, 40 % layers.
+    /// The Agnosix material: translucent, 84 % shell
+    /// (`matOpacity` in `gnu6/desk`), 40 % layers.
     pub const DEFAULT: Self = Self {
         translucent: true,
-        shell_opacity_pct: 85,
+        shell_opacity_pct: 84,
         layer_opacity_pct: 40,
         tint: Tint::Neutral,
         blur: true,
@@ -1571,8 +1574,9 @@ mod tests {
     fn the_material_defaults_to_the_observed_reference_and_steps_per_surface() {
         let mut m = MaterialPrefs::default();
         assert!(m.translucent && m.blur && m.shell_field && m.is_valid());
-        assert_eq!((m.shell_opacity_pct, m.layer_opacity_pct), (85, 40));
-        assert_eq!(m.tint.palette().0, [0x13, 0x13, 0x17]);
+        assert_eq!((m.shell_opacity_pct, m.layer_opacity_pct), (84, 40));
+        assert_eq!(m.tint.palette().0, [0x19, 0x1d, 0x22]);
+        assert_eq!(m.tint.palette().1, [0x25, 0x2b, 0x31]);
         assert_eq!(m.surface_alpha("utilities"), None, "the shell's by default");
         m.step_surface("utilities", 1);
         assert_eq!(m.surface_alpha("utilities"), Some(0.4));
@@ -1593,7 +1597,7 @@ mod tests {
         let partial: SurfacePrefs =
             serde_json::from_str(r#"{"material": {"tint": "warm"}}"#).unwrap();
         assert_eq!(partial.material.tint, Tint::Warm);
-        assert_eq!(partial.material.shell_opacity_pct, 85);
+        assert_eq!(partial.material.shell_opacity_pct, 84);
     }
 
     #[test]

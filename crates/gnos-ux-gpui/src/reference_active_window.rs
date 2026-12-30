@@ -17,9 +17,7 @@ use gpui::{Font, FontFeatures, FontStyle, FontWeight, Hsla, TextRun, WindowTextS
 
 use crate::{
     product_icon::{IconRole, icon_metrics},
-    reference_bar::{
-        ACTIVE_WINDOW_TITLE_TOP_MARGIN, active_window_elide_width, active_window_max_height,
-    },
+    reference_bar::{ACTIVE_WINDOW_TITLE_TOP_MARGIN, active_window_elide_width},
 };
 
 /// Unique family name of the derived static instance. It must never collide
@@ -454,6 +452,9 @@ pub struct ActiveWindowInputs<'a> {
     pub role: Option<IconRole>,
     pub inverted: bool,
     pub bar_height: f32,
+    /// Vertical inset and module gap of the Bar's face.
+    pub vertical_padding: f32,
+    pub module_gap: f32,
     /// Intrinsic heights of every participating non-spacer module except
     /// ActiveWindow itself.
     pub other_module_heights: &'a [f32],
@@ -502,11 +503,12 @@ impl ActiveWindowState {
         now_ms: f32,
         reduced_motion: bool,
     ) -> Result<ActiveWindowPlan, TitleError> {
-        let max_height = active_window_max_height(
-            inputs.bar_height,
-            inputs.other_module_heights,
-            inputs.bar_child_count,
-        );
+        let spacing = inputs.module_gap * inputs.bar_child_count.saturating_sub(1) as f32;
+        let max_height = (inputs.bar_height
+            - inputs.other_module_heights.iter().sum::<f32>()
+            - spacing
+            - inputs.vertical_padding * 2.0)
+            .trunc();
         // The icon box exists even before a role resolves: the module always
         // reserves its icon line.
         let icon = icon_metrics(ICON_SIZE);
@@ -580,6 +582,99 @@ impl ActiveWindowPlan {
             "slots": slots,
         })
     }
+}
+
+/// Agnosix face (V-007): the active window title is the product sans at
+/// 12.5 px Medium, not the reference 16 px title with 1.4 px tracking.
+pub const AGNOSIX_TITLE_SIZE: f32 = 12.5;
+pub const AGNOSIX_TITLE_LINE_HEIGHT: f32 = 18.125;
+pub const AGNOSIX_AW_PAD: f32 = 6.0;
+pub const AGNOSIX_AW_GAP: f32 = 6.0;
+pub const AGNOSIX_AW_ICON: f32 = 18.0;
+
+/// The product title's horizontal advance (its length along a vertical Bar).
+pub fn agnosix_title_width(wts: &WindowTextSystem, text: &str) -> f32 {
+    if text.is_empty() {
+        return 0.0;
+    }
+    let font = crate::product_fonts::product_font(gpui::FontWeight::MEDIUM);
+    let run = TextRun {
+        len: text.len(),
+        font,
+        color: Hsla::default(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    f32::from(
+        wts.layout_line(text, px(AGNOSIX_TITLE_SIZE), &[run], None)
+            .width,
+    )
+}
+
+/// Outlines of the Agnosix active-window title, rotated down the Bar like the
+/// reference (the product face's Medium instance, no tracking).
+#[cfg(feature = "component-lab")]
+pub fn agnosix_title_paths(text: &str, origin: (f32, f32)) -> Vec<gpui::Path<gpui::Pixels>> {
+    use gpui::{PathBuilder, point};
+    struct Outline<'a> {
+        builder: PathBuilder,
+        map: &'a dyn Fn(f32, f32) -> gpui::Point<gpui::Pixels>,
+        open: bool,
+    }
+    impl ttf_parser::OutlineBuilder for Outline<'_> {
+        fn move_to(&mut self, x: f32, y: f32) {
+            self.builder.move_to((self.map)(x, y));
+            self.open = true;
+        }
+        fn line_to(&mut self, x: f32, y: f32) {
+            self.builder.line_to((self.map)(x, y));
+        }
+        fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+            self.builder.curve_to((self.map)(x, y), (self.map)(x1, y1));
+        }
+        fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+            self.builder
+                .cubic_bezier_to((self.map)(x, y), (self.map)(x1, y1), (self.map)(x2, y2));
+        }
+        fn close(&mut self) {
+            self.builder.close();
+            self.open = false;
+        }
+    }
+    let Ok(face) = ttf_parser::Face::parse(crate::product_fonts::MEDIUM_BYTES, 0) else {
+        return Vec::new();
+    };
+    let scale = AGNOSIX_TITLE_SIZE / f32::from(face.units_per_em());
+    let baseline = f32::from(face.ascender()) * scale;
+    let mut pen = 0.0_f32;
+    let mut paths = Vec::new();
+    for ch in text.chars() {
+        let Some(glyph) = face.glyph_index(ch) else {
+            continue;
+        };
+        let advance = face.glyph_hor_advance(glyph).map_or(0.0, f32::from) * scale;
+        let map = move |fx: f32, fy: f32| {
+            let gx = pen + fx * scale;
+            let gy = baseline - fy * scale;
+            point(
+                px(origin.0 + AGNOSIX_TITLE_LINE_HEIGHT - gy),
+                px(origin.1 + gx),
+            )
+        };
+        let mut outline = Outline {
+            builder: PathBuilder::fill(),
+            map: &map,
+            open: false,
+        };
+        if face.outline_glyph(glyph, &mut outline).is_some()
+            && let Ok(path) = outline.builder.build()
+        {
+            paths.push(path);
+        }
+        pen += advance;
+    }
+    paths
 }
 
 #[cfg(feature = "component-lab")]
