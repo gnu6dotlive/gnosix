@@ -62,6 +62,12 @@ impl ProductPalette {
         rgba(0x252b31ee)
     }
 
+    /// Opaque elevated panel, used where an extruded shell surface joins the
+    /// frame and must not double-composite over the rail.
+    pub fn panel_solid() -> Rgba {
+        rgba(0x252b31ff)
+    }
+
     pub fn control() -> Rgba {
         rgba(0x252b31cc)
     }

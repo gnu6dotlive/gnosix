@@ -215,10 +215,10 @@ screenshot 02-clock-menu.png
 python3 - "$CX" "$CY" 6 "$WIDTH" "$HEIGHT" 4 <<'PY' > "$RUN/logs/click-lock.txt"
 import sys
 atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
-W=216; M=8; P=6; H=26; R=30
+P=6; H=26; R=30; RAIL=60; JOIN=6
 height=P*2+H+R*n
-x=max(M, atx-W) if atx+W+M>vw else max(M,atx)
-y=max(M, aty-height) if aty+height+M>vh else min(aty,(vh-height-M))
+x=RAIL-JOIN
+y=min(max(aty-19,8),max(8,vh-height-8))
 print(x+100, y+P+H+row*R+R//2)
 PY
 read -r MX MY < "$RUN/logs/click-lock.txt"
@@ -232,10 +232,10 @@ wait_log 'GNOS_UX_BAR_MENU state=open target=Some\(Clock\)' 5 || true
 python3 - "$CX" "$CY" 2 "$WIDTH" "$HEIGHT" 0 <<'PY' > "$RUN/logs/click-unlock.txt"
 import sys
 atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
-W=216; M=8; P=6; H=26; R=30
+P=6; H=26; R=30; RAIL=60; JOIN=6
 height=P*2+H+R*n
-x=max(M, atx-W) if atx+W+M>vw else max(M,atx)
-y=max(M, aty-height) if aty+height+M>vh else min(aty,(vh-height-M))
+x=RAIL-JOIN
+y=min(max(aty-19,8),max(8,vh-height-8))
 print(x+100, y+P+H+row*R+R//2)
 PY
 read -r UX UY < "$RUN/logs/click-unlock.txt"
@@ -258,10 +258,10 @@ sleep 0.4
 python3 - "$CX" "$CY" 6 "$WIDTH" "$HEIGHT" 3 <<'PY' > "$RUN/logs/click-edit.txt"
 import sys
 atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
-W=216; M=8; P=6; H=26; R=30
+P=6; H=26; R=30; RAIL=60; JOIN=6
 height=P*2+H+R*n
-x=max(M, atx-W) if atx+W+M>vw else max(M,atx)
-y=max(M, aty-height) if aty+height+M>vh else min(aty,(vh-height-M))
+x=RAIL-JOIN
+y=min(max(aty-19,8),max(8,vh-height-8))
 print(x+100, y+P+H+row*R+R//2)
 PY
 read -r EX EY < "$RUN/logs/click-edit.txt"
@@ -299,10 +299,10 @@ N_HIDDEN=$(grep -oE 'GNOS_UX_BAR_EDIT action=slot zone=0 hidden=[0-9]+' "$RUN/lo
 python3 - "$ZX" "$ZY" "$N_HIDDEN" "$WIDTH" "$HEIGHT" <<'PY2' > "$RUN/logs/click-add-row.txt"
 import sys
 atx,aty,n,vw,vh=map(int,sys.argv[1:])
-W=216; M=8; P=6; H=26; R=30
+P=6; H=26; R=30; RAIL=60; JOIN=6
 height=P*2+H+R*n
-x=max(M, atx-W) if atx+W+M>vw else max(M,atx)
-y=max(M, aty-height) if aty+height+M>vh else min(aty,(vh-height-M))
+x=RAIL-JOIN
+y=min(max(aty-19,8),max(8,vh-height-8))
 print(x+100, y+P+H+R//2)
 PY2
 read -r AX AY < "$RUN/logs/click-add-row.txt"

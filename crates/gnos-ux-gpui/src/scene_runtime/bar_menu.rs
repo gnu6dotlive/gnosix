@@ -8,6 +8,7 @@
 //! does), the layout lock through `SurfacePrefs`, and the Settings page.
 
 use super::*;
+use crate::rail_topology::RailSide;
 use crate::reference_bar::{BarModuleOrder, IdleBarEntry};
 use in_gnu_os_settings_read_model::BarModule;
 
@@ -188,6 +189,8 @@ pub(super) struct BarMenu {
     pub anchor: (f32, f32),
     /// Row held down by a primary press, until the release chooses or cancels.
     pub pressed: Option<usize>,
+    /// The rail edge the panel extrudes from.
+    pub side: RailSide,
 }
 
 /// The Bar module behind a rail entry, if any.
@@ -244,17 +247,35 @@ pub(super) fn overlay_input_regions(
     regions
 }
 
-fn anchor(at: (f32, f32), viewport: (f32, f32), rows: usize) -> MenuRect {
+/// How far the menu overlaps the rail: the extruded panel starts inside the
+/// shell, so the join has no gap.
+const RAIL_JOIN: f32 = 6.0;
+/// The travel of the extrusion reveal: from inside the rail (0) to the
+/// settled panel (1).
+const EXTRUDE_TRAVEL: f32 = 18.0;
+
+/// The attached panel for a press at `at` on the rail `side`: flush against
+/// the rail's inner edge, aligned along the rail near the press, clamped
+/// inside the viewport margins.
+fn anchor_on(at: (f32, f32), viewport: (f32, f32), rows: usize, side: RailSide) -> MenuRect {
     let height = PAD * 2.0 + HEADER + ROW * rows as f32;
-    let x = if at.0 + WIDTH + MARGIN > viewport.0 {
-        (at.0 - WIDTH).max(MARGIN)
-    } else {
-        at.0.max(MARGIN)
-    };
-    let y = if at.1 + height + MARGIN > viewport.1 {
-        (at.1 - height).max(MARGIN)
-    } else {
-        at.1.min((viewport.1 - height - MARGIN).max(MARGIN))
+    let rail = crate::rail_topology::rail_width();
+    let max_x = (viewport.0 - WIDTH - MARGIN).max(MARGIN);
+    let max_y = (viewport.1 - height - MARGIN).max(MARGIN);
+    let (x, y) = match side {
+        RailSide::Left => (
+            rail - RAIL_JOIN,
+            (at.1 - HEADER / 2.0 - PAD).clamp(MARGIN, max_y),
+        ),
+        RailSide::Right => (
+            (viewport.0 - rail - WIDTH + RAIL_JOIN).clamp(MARGIN, max_x),
+            (at.1 - HEADER / 2.0 - PAD).clamp(MARGIN, max_y),
+        ),
+        RailSide::Top => ((at.0 - WIDTH / 2.0).clamp(MARGIN, max_x), rail - RAIL_JOIN),
+        RailSide::Bottom => (
+            (at.0 - WIDTH / 2.0).clamp(MARGIN, max_x),
+            (viewport.1 - rail - height + RAIL_JOIN).clamp(MARGIN, max_y),
+        ),
     };
     MenuRect {
         x,
@@ -264,9 +285,42 @@ fn anchor(at: (f32, f32), viewport: (f32, f32), rows: usize) -> MenuRect {
     }
 }
 
+/// The opaque bridge that hides the panel's join-side border and fuses it
+/// into the rail over the middle of its edge.
+fn join_bridge(rect: MenuRect, side: RailSide) -> MenuRect {
+    let inset = 12.0;
+    match side {
+        RailSide::Left => MenuRect {
+            x: rect.x - 2.0,
+            y: rect.y + inset,
+            width: 9.0,
+            height: (rect.height - 2.0 * inset).max(0.0),
+        },
+        RailSide::Right => MenuRect {
+            x: rect.x + rect.width - 7.0,
+            y: rect.y + inset,
+            width: 9.0,
+            height: (rect.height - 2.0 * inset).max(0.0),
+        },
+        RailSide::Top => MenuRect {
+            x: rect.x + inset,
+            y: rect.y - 2.0,
+            width: (rect.width - 2.0 * inset).max(0.0),
+            height: 9.0,
+        },
+        RailSide::Bottom => MenuRect {
+            x: rect.x + inset,
+            y: rect.y + rect.height - 7.0,
+            width: (rect.width - 2.0 * inset).max(0.0),
+            height: 9.0,
+        },
+    }
+}
+
 impl BarMenu {
     /// Build the menu for a press at `at` in a viewport, for a Bar module
     /// (`Some(entry)`) or the bare Bar (`None`).
+    #[cfg(test)]
     pub(super) fn open(
         entry: Option<IdleBarEntry>,
         at: (f32, f32),
@@ -274,6 +328,19 @@ impl BarMenu {
         order: Option<&BarModuleOrder>,
         locked: bool,
         editing: bool,
+    ) -> Self {
+        Self::open_on(entry, at, viewport, order, locked, editing, RailSide::Left)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn open_on(
+        entry: Option<IdleBarEntry>,
+        at: (f32, f32),
+        viewport: (f32, f32),
+        order: Option<&BarModuleOrder>,
+        locked: bool,
+        editing: bool,
+        side: RailSide,
     ) -> Self {
         let mut items = Vec::new();
         if editing {
@@ -342,7 +409,7 @@ impl BarMenu {
             Some(module) => crate::settings_pages::module_label(module).to_owned(),
             None => gnos_i18n::t("Bar").to_owned(),
         };
-        let rect = anchor(at, viewport, items.len());
+        let rect = anchor_on(at, viewport, items.len(), side);
         Self {
             entry,
             locked,
@@ -354,16 +421,28 @@ impl BarMenu {
             keyboard: false,
             anchor: (at.0.clamp(0.0, viewport.0), at.1.clamp(0.0, viewport.1)),
             pressed: None,
+            side,
         }
     }
 
     /// The menu listing the native modules that are not on the Bar, to add
     /// one to `zone`. `None` when every module is already there.
+    #[cfg(test)]
     pub(super) fn open_add(
         zone: u8,
         at: (f32, f32),
         viewport: (f32, f32),
         hidden: &[BarModule],
+    ) -> Option<Self> {
+        Self::open_add_on(zone, at, viewport, hidden, RailSide::Left)
+    }
+
+    pub(super) fn open_add_on(
+        zone: u8,
+        at: (f32, f32),
+        viewport: (f32, f32),
+        hidden: &[BarModule],
+        side: RailSide,
     ) -> Option<Self> {
         if hidden.is_empty() {
             return None;
@@ -386,7 +465,7 @@ impl BarMenu {
                 ),
             })
             .collect();
-        let rect = anchor(at, viewport, items.len());
+        let rect = anchor_on(at, viewport, items.len(), side);
         Some(Self {
             entry: None,
             locked: false,
@@ -398,6 +477,7 @@ impl BarMenu {
             keyboard: false,
             anchor: (at.0.clamp(0.0, viewport.0), at.1.clamp(0.0, viewport.1)),
             pressed: None,
+            side,
         })
     }
 
@@ -481,21 +561,22 @@ impl BarMenu {
         self.items.get(self.selected).map(|item| item.action)
     }
 
-    /// Where the panel's top-left moves from the press (`progress = 0`) to
-    /// its settled anchor (`progress = 1`): the envelope extrudes from the
-    /// Bar point that opened it.
+    /// Where the panel's top-left moves during the extrusion: from inside
+    /// the rail (`progress = 0`, shifted by `EXTRUDE_TRAVEL`) out to its
+    /// settled attached position (`progress = 1`, offset 0).
     pub(super) fn reveal_offset(&self, progress: f32) -> (f32, f32) {
         let p = if progress.is_finite() {
             progress.clamp(0.0, 1.0)
         } else {
             1.0
         };
-        let center_x = self.rect.x + self.rect.width / 2.0;
-        let center_y = self.rect.y + self.rect.height / 2.0;
-        (
-            (self.anchor.0 - center_x) * (1.0 - p),
-            (self.anchor.1 - center_y) * (1.0 - p),
-        )
+        let travel = EXTRUDE_TRAVEL * (1.0 - p);
+        match self.side {
+            RailSide::Left => (-travel, 0.0),
+            RailSide::Right => (travel, 0.0),
+            RailSide::Top => (0.0, -travel),
+            RailSide::Bottom => (0.0, travel),
+        }
     }
 
     /// The panel painted over the scene, `reveal` in `[0, 1]` being the
@@ -517,18 +598,15 @@ impl BarMenu {
         let (dx, dy) = self.reveal_offset(progress);
         let highlighted = self.highlighted();
         let context = ProductDesignContext::default();
-        div()
-            .absolute()
-            .left(px(self.rect.x + dx))
-            .top(px(self.rect.y + dy))
-            .w(px(self.rect.width))
-            .h(px(self.rect.height))
-            .opacity(progress)
+        let bridge = join_bridge(self.rect, self.side);
+        let fill = ProductPalette::panel_solid();
+        let panel = div()
+            .size_full()
             .flex()
             .flex_col()
             .p(px(PAD))
             .rounded(px(ProductRadius::control()))
-            .bg(ProductPalette::panel_elevated())
+            .bg(fill)
             .border_1()
             .border_color(ProductPalette::border())
             .child(
@@ -570,7 +648,24 @@ impl BarMenu {
                     state,
                     &ProductControlFocus::inert(),
                 )
-            }))
+            }));
+        div()
+            .absolute()
+            .left(px(self.rect.x + dx))
+            .top(px(self.rect.y + dy))
+            .w(px(self.rect.width))
+            .h(px(self.rect.height))
+            .opacity(progress)
+            .child(panel)
+            .child(
+                div()
+                    .absolute()
+                    .left(px(bridge.x - self.rect.x))
+                    .top(px(bridge.y - self.rect.y))
+                    .w(px(bridge.width))
+                    .h(px(bridge.height))
+                    .bg(fill),
+            )
     }
 }
 
@@ -601,13 +696,14 @@ impl SceneHost {
         }
         let prefs = crate::surface_prefs::current();
         let order = self.bar_rest_order.clone();
-        let menu = BarMenu::open(
+        let menu = BarMenu::open_on(
             module.map(|m| m.entry),
             (x, y),
             self.bar_viewport,
             order.as_ref(),
             prefs.bar_layout_locked,
             self.bar_edit_mode,
+            self.rail_side(),
         );
         println!(
             "GNOS_UX_BAR_MENU state=open target={:?} items={}",
@@ -1043,22 +1139,70 @@ mod tests {
         assert_eq!(menu.highlighted(), Some(0));
     }
     #[test]
-    fn the_menu_extrudes_from_its_anchor_and_settles_on_the_canonical_rect() {
-        let menu = BarMenu::open(
-            Some(E::Clock),
-            (120.0, 20.0),
-            (916.0, 1042.0),
-            Some(&order()),
-            false,
-            false,
-        );
-        assert_eq!(menu.reveal_offset(1.0), (0.0, 0.0));
-        let (dx, dy) = menu.reveal_offset(0.0);
-        assert!((menu.rect.x + dx + menu.rect.width / 2.0 - 120.0).abs() < 0.01);
-        assert!((menu.rect.y + dy + menu.rect.height / 2.0 - 20.0).abs() < 0.01);
-        // SUR-007: the axis carries no residue once settled.
-        assert_eq!(menu.reveal_offset(1.25), (0.0, 0.0));
-        assert_eq!(menu.reveal_offset(f32::NAN), (0.0, 0.0));
+    fn the_menu_extrudes_from_the_rail_and_joins_it_on_every_side() {
+        let viewport = (916.0, 1042.0);
+        let rail = crate::rail_topology::rail_width();
+        for side in [
+            RailSide::Left,
+            RailSide::Right,
+            RailSide::Top,
+            RailSide::Bottom,
+        ] {
+            let menu = BarMenu::open_on(
+                Some(E::Clock),
+                (30.0, 500.0),
+                viewport,
+                Some(&order()),
+                false,
+                false,
+                side,
+            );
+            assert_eq!(menu.side, side);
+            // The panel overlaps the rail by RAIL_JOIN and stays in view.
+            match side {
+                RailSide::Left => {
+                    assert_eq!(menu.rect.x, rail - RAIL_JOIN);
+                    assert!(menu.rect.x + menu.rect.width <= viewport.0 - 8.0);
+                }
+                RailSide::Right => {
+                    assert!(menu.rect.x + menu.rect.width > viewport.0 - rail);
+                    assert_eq!(menu.rect.x + menu.rect.width, viewport.0 - rail + RAIL_JOIN);
+                }
+                RailSide::Top => {
+                    assert_eq!(menu.rect.y, rail - RAIL_JOIN);
+                    assert!(
+                        menu.rect.x >= 8.0 && menu.rect.x + menu.rect.width <= viewport.0 - 8.0
+                    );
+                }
+                RailSide::Bottom => {
+                    assert!(menu.rect.y + menu.rect.height > viewport.1 - rail);
+                }
+            }
+            // The reveal travels from inside the rail out to the settled rect.
+            assert_eq!(menu.reveal_offset(1.0), (0.0, 0.0));
+            let (dx, dy) = menu.reveal_offset(0.0);
+            match side {
+                RailSide::Left => assert_eq!((dx, dy), (-EXTRUDE_TRAVEL, 0.0)),
+                RailSide::Right => assert_eq!((dx, dy), (EXTRUDE_TRAVEL, 0.0)),
+                RailSide::Top => assert_eq!((dx, dy), (0.0, -EXTRUDE_TRAVEL)),
+                RailSide::Bottom => assert_eq!((dx, dy), (0.0, EXTRUDE_TRAVEL)),
+            }
+            assert_eq!(menu.reveal_offset(1.25), (0.0, 0.0));
+            assert_eq!(menu.reveal_offset(f32::NAN), (0.0, 0.0));
+            // The join bridge covers the join-side border and reaches the rail.
+            let bridge = join_bridge(menu.rect, side);
+            assert!(bridge.width > 0.0 && bridge.height > 0.0);
+            match side {
+                RailSide::Left => assert!(bridge.x < rail && bridge.x + bridge.width > menu.rect.x),
+                RailSide::Right => {
+                    assert!(bridge.x + bridge.width > viewport.0 - rail)
+                }
+                RailSide::Top => assert!(bridge.y < rail),
+                RailSide::Bottom => {
+                    assert!(bridge.y + bridge.height > viewport.1 - rail)
+                }
+            }
+        }
     }
 
     #[test]
@@ -1130,7 +1274,7 @@ mod tests {
     #[test]
     fn menu_rows_use_the_product_primitives_and_state_semantics() {
         let src = include_str!("bar_menu.rs");
-        assert!(src.contains("ProductPalette::panel_elevated()"));
+        assert!(src.contains("ProductPalette::panel_solid()"));
         assert!(src.contains("ProductPalette::control_hover()"));
         assert!(src.contains("ProductTextStyle::Body"));
         assert!(src.contains("ProductControlState::Selected"));
