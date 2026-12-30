@@ -52,7 +52,7 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `bureau` | fixture `fixtures/scene-states/bureau.json` | `tools/nested-smoke.sh` avec Deck épinglé (`GNOS_NESTED_PINS`) | à apparier |
 | `bar-menu` | menu contextuel ouvert sur l’horloge | `tools/nested-interact.sh` (`02-clock-menu.png`) | **pass** (2026-12-30) |
 | `bar-edition` | mode édition : anneaux, `+` par zone, « Terminer » | `tools/nested-interact.sh` (`04-edit-mode.png`, `06b-after-done.png`) | **pass** (2026-12-30) |
-| `utilities` | enveloppe quick-settings ouverte | `tools/nested-interact.sh` (`07-utilities.png`) | **partiel** : enveloppe pass, pleine image résiduelle Deck (2026-12-30) |
+| `utilities` | enveloppe quick-settings ouverte | `tools/nested-interact.sh` (`07-utilities.png`) | **pass** (2026-12-30) |
 | `reglages` | Réglages › Apparence | `tools/nested-interact.sh` (`09-settings.png`) | à apparier |
 
 Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
@@ -159,7 +159,7 @@ centres.
 [`../evidence/q9-v2/bar-edition/`](../evidence/q9-v2/bar-edition/README.md).
 `tools/nested-interact.sh` complet rend `INTERACT_OK`.
 
-## État `utilities` : enveloppe passante, pleine image résiduelle (2026-12-30, MR !96)
+## État `utilities` passant (2026-12-30, MR !96–!97)
 
 `python3 tools/q9_v2_capture.py --state utilities` ouvre l’enveloppe
 quick-settings native par clic sur les statuts (`GNOS_INTERACT_STOP=utilities`,
@@ -170,19 +170,20 @@ moitiés 150,5 px, interrupteurs 34×20, boutons ±5 de 32 px à 179/271 px,
 sections dépliables en place) ; les effets typés et la télémétrie
 `GNOS_UX_UTILITIES` restent la source des actions. Le harnais transmet au web
 l’état observé volume/luminosité/sourdine (`Q9_QUICK_STATE`,
-`quick-state.json`) pour comparer le rendu à entrée égale.
+`quick-state.json`) pour comparer le rendu à entrée égale. Le module des
+statuts porte l’anneau primaire 2 px pendant que l’enveloppe est ouverte.
 
 | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|
-| enveloppe (crop 0,740,440×212) | **0.013943** | **0.059069** | **0.013552** | **pass** |
-| rail gauche 60×1042 | **0.013739** | **0.047793** | **0.012098** | **pass** |
-| pleine image 916×1042 | 0.020232 | 0.045027 | 0.020021 | **fail** (`luma` dépasse 0.02 de 0.000021) |
+| pleine image 916×1042 | **0.019993** | **0.044514** | **0.019787** | **pass** |
+| rail gauche 60×1042 | **0.010834** | **0.041651** | **0.009259** | **pass** |
+| enveloppe (crop 0,740,440×212) | **0.011996** | **0.054953** | **0.011650** | **pass** |
 
-Le résidu de pleine image est hors enveloppe : il vient du Deck (**V-006/V-007**)
-et du recouvrement de l’enveloppe par le Deck dans la maquette (le natif peint
-l’enveloppe du champ au-dessus du Deck). La maquette laisse aussi `Son` et un
-SSID long déborder ; le natif affiche `Sound` et ellipse le SSID. **C-001 reste
-ouvert** pour la pleine image `utilities` et pour `reglages`. Preuve :
+Défauts de maquette non répliqués : `Son` (au lieu de `Sound`) et débordement
+d’un SSID long (le natif ellipse ; la fixture web garde `gnu6-lab`). Le badge
+de notification simulé et le style/composition du Deck (V-006/V-007) restent
+comptés dans les seuils pleine image, qui passent. **C-001 reste ouvert pour
+`reglages`.** Preuve :
 [`../evidence/q9-v2/utilities/`](../evidence/q9-v2/utilities/README.md).
 
 **Non-régression** (même binaire) : `bureau-nu` `mae=0.019376`,

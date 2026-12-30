@@ -4364,7 +4364,16 @@ impl Render for SceneHost {
                 }
                 let capsule_fill =
                     native_capsule_fill.expect("native material initialized for rail");
-                let focused = self.bar_menu.as_ref().and_then(|menu| menu.entry);
+                let focused = self
+                    .bar_menu
+                    .as_ref()
+                    .and_then(|menu| menu.entry)
+                    .or_else(|| {
+                        (self.utilities.is_open()
+                            && !self.settings.is_open()
+                            && self.bar_edit_focus.is_none())
+                        .then_some(crate::reference_bar::IdleBarEntry::StatusIcons)
+                    });
                 let content = if rail_side.is_horizontal() {
                     crate::reference_bar::idle_bar_row_content(
                         &visual.presentation,
