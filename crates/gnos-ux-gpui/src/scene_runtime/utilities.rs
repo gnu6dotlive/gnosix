@@ -1031,6 +1031,7 @@ impl SceneHost {
             lock: self.utilities_state.lock.clone().unwrap_or_default(),
             default_apps: self.default_apps(),
             surfaces: crate::surface_prefs::current(),
+            wm: crate::wm_options::current(),
             thumbnail_apps: self.thumbnail_apps(),
             appstack_apps: {
                 let hidden = &crate::surface_prefs::current().appstack.hidden_apps;
@@ -1669,6 +1670,24 @@ impl SceneHost {
                     self.utilities_state.lock = Some(next);
                 }
                 self.refresh_settings_lines(cx);
+            }
+            LiveControl::Wm(option, dir) => {
+                let mut options = crate::wm_options::current();
+                let changed = options.step(option, dir);
+                let outcome = if !changed {
+                    Ok(())
+                } else {
+                    crate::wm_options::save(&options)
+                        .map_err(|e| e.to_string())
+                        .and_then(|()| crate::wm_options::project(&options))
+                };
+                println!(
+                    "GNOS_UX_WM_SETTING option={} value={} changed={changed} outcome={outcome:?}",
+                    option.slug(),
+                    options.display(option)
+                );
+                self.refresh_settings_lines(cx);
+                cx.notify();
             }
             LiveControl::Surface(setting, dir) => {
                 use crate::settings_pages::SurfaceSetting as S;
