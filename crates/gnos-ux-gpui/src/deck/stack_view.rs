@@ -204,12 +204,8 @@ fn rail_suit(scope: StackTab) -> &'static str {
         StackTab::Category(AppCategory::Internet) => "♦",
         StackTab::Category(AppCategory::Development) => "♠",
         StackTab::Category(AppCategory::Media) => "♥",
-        StackTab::Category(AppCategory::Games) => "♠",
-        StackTab::Category(AppCategory::Graphics) => "♥",
         StackTab::Category(AppCategory::System) => "♣",
-        StackTab::Category(AppCategory::Office) => "♣",
-        StackTab::Category(AppCategory::Utilities) => "♣",
-        StackTab::Category(AppCategory::Other) => "•",
+        StackTab::Jokers => "★",
     }
 }
 
@@ -325,6 +321,9 @@ fn empty_state(kind: StackEmpty, grid: Rect, origin: (f32, f32)) -> Div {
     let text = match kind {
         StackEmpty::NoApplications => gnos_i18n::t("No applications").to_owned(),
         StackEmpty::NoResults => gnos_i18n::t("No results").to_owned(),
+        StackEmpty::NoMacros => {
+            gnos_i18n::t("No macros yet: the Controls macro authority is not ported.").to_owned()
+        }
         StackEmpty::NoResultsIn(category) => gnos_i18n::tf(
             "No results in {category}",
             &[("category", category.label())],

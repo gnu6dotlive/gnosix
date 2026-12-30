@@ -293,11 +293,9 @@ pub fn suit_for_categories(categories: &[String]) -> &'static str {
     use crate::deck::stack_content::AppCategory;
     match AppCategory::of(categories) {
         AppCategory::Internet => "♦",
-        AppCategory::Development | AppCategory::Games => "♠",
-        AppCategory::Media | AppCategory::Graphics => "♥",
-        AppCategory::System | AppCategory::Office | AppCategory::Utilities | AppCategory::Other => {
-            "♣"
-        }
+        AppCategory::Development => "♠",
+        AppCategory::Media => "♥",
+        AppCategory::System => "♣",
     }
 }
 

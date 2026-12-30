@@ -482,7 +482,7 @@ pub struct StackHost {
     /// for the scene's receipt.
     rail: Vec<RailEntry>,
     catalogue: Vec<AppCategory>,
-    labels: Option<[f32; 10]>,
+    labels: Option<[f32; 6]>,
     keys: StackKeys,
     rail_scroll: f32,
     rail_hovered: Option<usize>,
@@ -789,7 +789,7 @@ impl StackHost {
 
     /// The scopes' labels as the scene measured them, in `StackTab::SCOPES`
     /// order. Returns whether they changed.
-    pub fn set_label_widths(&mut self, widths: [f32; 10]) -> bool {
+    pub fn set_label_widths(&mut self, widths: [f32; 6]) -> bool {
         if self.labels == Some(widths) {
             return false;
         }
@@ -810,6 +810,9 @@ impl StackHost {
         }
         if self.intent == FieldIntent::UnknownMode {
             return Some(StackEmpty::UnknownMode);
+        }
+        if self.tab == StackTab::Jokers {
+            return Some(StackEmpty::NoMacros);
         }
         Some(if !self.searching() {
             StackEmpty::NoApplications

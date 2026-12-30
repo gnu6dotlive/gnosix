@@ -158,6 +158,18 @@ icônes des rangées de la fiche Modules (`docs/evidence/q9-v2/deck-menu/01c-dec
 sillon jusqu’à la poignée de cache, dispersion des jetons au pointeur ; les
 quinze états Q9 v2 restent passants.
 
+## AppStack : quatre suites et ★ Jokers (2026-12-30, V-008)
+
+Le rail de l’AppStack passe des neuf catégories freedesktop aux quatre
+suites de la maquette (♦ Internet, ♠ Développement, ♥ Multimédia,
+♣ Système) et ajoute **★ Jokers** toujours en dernier ; sans autorité des
+macros, Jokers est sélectionnable et vide (`StackEmpty::NoMacros`, message
+de repli). Paire `applications` recapturée **PASS** : pleine image
+`mae=0.019496`, `changed=0.055316`, `luma=0.018897` ; rail
+`0.010049`/`0.032422`/`0.010049` ; preuve
+`docs/evidence/q9-v2/applications/`. Les quatorze autres états restent
+passants.
+
 ## Première paire réelle (2026-12-29)
 
 `python3 tools/q9_v2_capture.py` capture le bureau vide en 916×1042 :

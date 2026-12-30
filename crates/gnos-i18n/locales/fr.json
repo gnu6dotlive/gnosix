@@ -165,7 +165,6 @@
   "Friday": "vendredi",
   "From the keyboard: Super+Ctrl+arrows.": "Au clavier : Super+Ctrl+flèches.",
   "Fully charged!": "Chargée !",
-  "Games": "Jeux",
   "Gap between windows": "Espace entre fenêtres",
   "Generic name": "Nom générique",
   "Glass": "Verre",
@@ -174,7 +173,6 @@
   "Grace before it goes in": "Délai avant de rentrer",
   "Gradient angle": "Angle du dégradé",
   "Grain": "Grain",
-  "Graphics": "Graphisme",
   "Graphite": "Graphite",
   "Heavy": "Lourd",
   "Height": "Hauteur",
@@ -318,7 +316,6 @@
   "October": "octobre",
   "Off": "Désactivé",
   "Off the Bar": "Hors de la Barre",
-  "Office": "Bureautique",
   "On": "Activé",
   "On a click on the current workspace": "Par un clic sur l'espace de travail actuel",
   "On a click only": "Au clic seulement",
@@ -338,7 +335,6 @@
   "Opens the AppStack from the Bar.": "Ouvre l’AppStack depuis la Bar.",
   "Opens the notification centre from the Bar.": "Ouvre le centre de notifications depuis la Bar.",
   "Opens when the pointer rests on the clock": "S'ouvre quand le pointeur reste sur l'horloge",
-  "Other": "Autres",
   "Outline": "Contour",
   "Output": "Sortie",
   "Output device": "Périphérique de sortie",
@@ -630,5 +626,8 @@
   "Round tokens, cards, or one token that lists them; “by room” picks tokens or the menu.": "Des jetons ronds, des cartes, un seul jeton qui les liste ; « selon la place » choisit jetons ou menu.",
   "The share of the Deck the hand and the cache take before the modules move into the menu.": "La part du Deck que la main et la cache prennent avant que les modules passent dans le menu.",
   "They overlap and spread when the pointer, the keyboard or an open surface approaches.": "Ils se chevauchent et s’écartent quand le pointeur, le clavier ou une surface ouverte les approche.",
-  "Tokens stacked at rest": "Jetons serrés au repos"
+  "Tokens stacked at rest": "Jetons serrés au repos",
+  "Jokers": "Jokers",
+  "Multimedia": "Multimédia",
+  "No macros yet: the Controls macro authority is not ported.": "Aucune macro pour l’instant : l’autorité des macros de Contrôles n’est pas portée."
 }

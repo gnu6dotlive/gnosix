@@ -30,40 +30,26 @@ const SECTION_GAP: f32 = 6.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AppCategory {
     Internet,
-    Office,
-    Graphics,
-    Media,
     Development,
-    Games,
+    Media,
     System,
-    Utilities,
-    Other,
 }
 
 impl AppCategory {
-    pub const ALL: [AppCategory; 9] = [
+    /// Agnosix M6: v2's four suits, in their rail order (♦ ♠ ♥ ♣).
+    pub const ALL: [AppCategory; 4] = [
         AppCategory::Internet,
-        AppCategory::Office,
-        AppCategory::Graphics,
-        AppCategory::Media,
         AppCategory::Development,
-        AppCategory::Games,
+        AppCategory::Media,
         AppCategory::System,
-        AppCategory::Utilities,
-        AppCategory::Other,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Internet => gnos_i18n::t("Internet"),
-            Self::Office => gnos_i18n::t("Office"),
-            Self::Graphics => gnos_i18n::t("Graphics"),
-            Self::Media => gnos_i18n::t("Media"),
             Self::Development => gnos_i18n::t("Development"),
-            Self::Games => gnos_i18n::t("Games"),
+            Self::Media => gnos_i18n::t("Multimedia"),
             Self::System => gnos_i18n::t("System"),
-            Self::Utilities => gnos_i18n::t("Utilities"),
-            Self::Other => gnos_i18n::t("Other"),
         }
     }
 
@@ -71,18 +57,16 @@ impl AppCategory {
     pub const fn slug(self) -> &'static str {
         match self {
             Self::Internet => "internet",
-            Self::Office => "office",
-            Self::Graphics => "graphics",
-            Self::Media => "media",
             Self::Development => "development",
-            Self::Games => "games",
+            Self::Media => "media",
             Self::System => "system",
-            Self::Utilities => "utilities",
-            Self::Other => "other",
         }
     }
 
-    /// The first of an entry's freedesktop categories that names one.
+    /// The first of an entry's freedesktop categories that names a suit;
+    /// everything else falls under System (V-008: four suits, not nine
+    /// freedesktop buckets). Games and graphics are Multimedia (♥), Office
+    /// and utilities System (♣).
     pub fn of(categories: &[String]) -> Self {
         categories
             .iter()
@@ -90,23 +74,17 @@ impl AppCategory {
                 "Network" | "WebBrowser" | "Email" | "Chat" | "InstantMessaging" => {
                     Some(Self::Internet)
                 }
-                "Office" | "WordProcessor" | "Spreadsheet" | "Presentation" | "Calendar" => {
-                    Some(Self::Office)
-                }
-                "Graphics" | "Photography" | "2DGraphics" | "3DGraphics" | "RasterGraphics"
-                | "VectorGraphics" => Some(Self::Graphics),
-                "AudioVideo" | "Audio" | "Video" | "Music" | "Player" => Some(Self::Media),
                 "Development" | "IDE" | "Debugger" => Some(Self::Development),
-                "Game" => Some(Self::Games),
-                "System" | "Settings" | "TerminalEmulator" | "Monitor" | "FileManager" => {
-                    Some(Self::System)
-                }
-                "Utility" | "Accessories" | "TextEditor" | "Archiving" | "Calculator" | "Clock" => {
-                    Some(Self::Utilities)
-                }
+                "AudioVideo" | "Audio" | "Video" | "Music" | "Player" | "Graphics"
+                | "Photography" | "2DGraphics" | "3DGraphics" | "RasterGraphics"
+                | "VectorGraphics" | "Game" => Some(Self::Media),
+                "System" | "Settings" | "TerminalEmulator" | "Monitor" | "FileManager"
+                | "Office" | "WordProcessor" | "Spreadsheet" | "Presentation" | "Calendar"
+                | "Utility" | "Accessories" | "TextEditor" | "Archiving" | "Calculator"
+                | "Clock" => Some(Self::System),
                 _ => None,
             })
-            .unwrap_or(Self::Other)
+            .unwrap_or(Self::System)
     }
 }
 
@@ -115,6 +93,10 @@ pub enum StackTab {
     #[default]
     All,
     Category(AppCategory),
+    /// V-008: the macros' rubric (★ Jokers), always last. Gnosix has no
+    /// macro authority yet: the entry stays present and empty (documented
+    /// fallback), and no joker row is produced.
+    Jokers,
 }
 
 impl StackTab {
@@ -122,6 +104,7 @@ impl StackTab {
         match self {
             Self::All => gnos_i18n::t("All"),
             Self::Category(c) => c.label(),
+            Self::Jokers => gnos_i18n::t("Jokers"),
         }
     }
 
@@ -131,21 +114,18 @@ impl StackTab {
         match self {
             Self::All => "all",
             Self::Category(c) => c.slug(),
+            Self::Jokers => "jokers",
         }
     }
 
-    /// Every scope, All first, in the catalogue's order.
-    pub const SCOPES: [StackTab; 10] = [
+    /// Every scope, All first, the four suits, then ★ Jokers.
+    pub const SCOPES: [StackTab; 6] = [
         StackTab::All,
         StackTab::Category(AppCategory::Internet),
-        StackTab::Category(AppCategory::Office),
-        StackTab::Category(AppCategory::Graphics),
-        StackTab::Category(AppCategory::Media),
         StackTab::Category(AppCategory::Development),
-        StackTab::Category(AppCategory::Games),
+        StackTab::Category(AppCategory::Media),
         StackTab::Category(AppCategory::System),
-        StackTab::Category(AppCategory::Utilities),
-        StackTab::Category(AppCategory::Other),
+        StackTab::Jokers,
     ];
 
     /// This scope's place in `SCOPES`.
@@ -167,12 +147,16 @@ pub struct RailEntry {
 /// All, then the catalogue's categories in their order; while searching
 /// (`results`), each with its count of results.
 pub fn rail_entries(catalogue: &[AppCategory], results: Option<&[AppRow]>) -> Vec<RailEntry> {
-    let scopes = std::iter::once(StackTab::All).chain(
-        AppCategory::ALL
-            .into_iter()
-            .filter(|c| catalogue.contains(c))
-            .map(StackTab::Category),
-    );
+    let scopes = std::iter::once(StackTab::All)
+        .chain(
+            AppCategory::ALL
+                .into_iter()
+                .filter(|c| catalogue.contains(c))
+                .map(StackTab::Category),
+        )
+        // K1: « ★ Jokers » is always last, empty while no macro authority
+        // feeds a joker row.
+        .chain(std::iter::once(StackTab::Jokers));
     scopes
         .map(|scope| {
             let count = results.map(|rows| match scope {
@@ -181,6 +165,7 @@ pub fn rail_entries(catalogue: &[AppCategory], results: Option<&[AppRow]>) -> Ve
                     .iter()
                     .filter(|r| AppCategory::of(&r.categories) == c)
                     .count(),
+                StackTab::Jokers => 0,
             });
             RailEntry {
                 scope,
@@ -200,6 +185,8 @@ pub enum StackEmpty {
     NoResults,
     /// The query matched nothing in the chosen category.
     NoResultsIn(AppCategory),
+    /// « ★ Jokers » with no macro authority (V-008 fallback).
+    NoMacros,
     /// `@` and a token that names no mode: nothing is searched.
     UnknownMode,
 }
@@ -210,6 +197,7 @@ impl StackEmpty {
             Self::NoApplications => "no_applications",
             Self::NoResults => "no_results",
             Self::NoResultsIn(_) => "no_results_in",
+            Self::NoMacros => "no_macros",
             Self::UnknownMode => "unknown_mode",
         }
     }
@@ -335,6 +323,7 @@ pub fn lay_out(
             .filter(|&i| match tab {
                 StackTab::All => true,
                 StackTab::Category(c) => AppCategory::of(&rows[i].categories) == c,
+                StackTab::Jokers => false,
             })
             .collect();
         let rows_len = indices.len();
@@ -349,6 +338,7 @@ pub fn lay_out(
         .filter(|&i| match tab {
             StackTab::All => true,
             StackTab::Category(c) => AppCategory::of(&rows[i].categories) == c,
+            StackTab::Jokers => false,
         })
         .collect();
     let mut sections: Vec<(String, Vec<usize>)> = Vec::new();
@@ -486,9 +476,11 @@ mod tests {
         assert_eq!(AppCategory::of(&["Network".into()]), AppCategory::Internet);
         assert_eq!(
             AppCategory::of(&["GTK".into(), "Graphics".into()]),
-            AppCategory::Graphics
+            AppCategory::Media
         );
-        assert_eq!(AppCategory::of(&[]), AppCategory::Other);
+        assert_eq!(AppCategory::of(&["Game".into()]), AppCategory::Media);
+        assert_eq!(AppCategory::of(&["Office".into()]), AppCategory::System);
+        assert_eq!(AppCategory::of(&[]), AppCategory::System);
         // APPSTACK-UX-02: the rail lists the catalogue's categories.
         let catalogue: Vec<AppCategory> = sample()
             .iter()
@@ -503,11 +495,10 @@ mod tests {
             [
                 "All",
                 "Internet",
-                "Graphics",
                 "Development",
+                "Multimedia",
                 "System",
-                "Utilities",
-                "Other"
+                "Jokers"
             ]
         );
     }
@@ -545,7 +536,7 @@ mod tests {
         let names: Vec<_> = (0..system.tiles.len())
             .map(|n| rows[system.tile(n).unwrap().0].name.as_str())
             .collect();
-        assert_eq!(names, ["Files", "xterm"]);
+        assert_eq!(names, ["2048", "Calculator", "Files", "xterm"]);
         // Headings and tiles never overlap, top to bottom.
         let mut last = -1.0;
         for item in &all.items {
@@ -606,7 +597,7 @@ mod tests {
         let slugs: Vec<&str> = StackTab::SCOPES.iter().map(|s| s.slug()).collect();
         assert_eq!(
             slugs.join(" "),
-            "all internet office graphics media development games system utilities other"
+            "all internet development media system jokers"
         );
         assert!(
             slugs
@@ -621,13 +612,14 @@ mod tests {
     #[test]
     fn the_rail_lists_all_then_the_catalogue_s_categories_in_order() {
         use AppCategory::*;
-        let entries = rail_entries(&[System, Internet, Graphics, Internet], None);
+        let entries = rail_entries(&[System, Internet, Media, Internet], None);
         let scopes: Vec<&str> = entries.iter().map(|e| e.scope.slug()).collect();
-        assert_eq!(scopes, ["all", "internet", "graphics", "system"]);
+        assert_eq!(scopes, ["all", "internet", "media", "system", "jokers"]);
         assert!(entries.iter().all(|e| e.count.is_none() && e.enabled));
         let alone = rail_entries(&[], None);
-        assert_eq!(alone.len(), 1);
+        assert_eq!(alone.len(), 2);
         assert_eq!(alone[0].scope, StackTab::All);
+        assert_eq!(alone[1].scope, StackTab::Jokers);
     }
 
     #[test]
@@ -638,7 +630,7 @@ mod tests {
             row("b", "B", &["Network"]),
             row("c", "C", &["System"]),
         ];
-        let entries = rail_entries(&[Internet, Graphics, System], Some(&results));
+        let entries = rail_entries(&[Internet, Media, System], Some(&results));
         let seen: Vec<(&str, Option<usize>, bool)> = entries
             .iter()
             .map(|e| (e.scope.slug(), e.count, e.enabled))
@@ -648,8 +640,9 @@ mod tests {
             [
                 ("all", Some(3), true),
                 ("internet", Some(2), true),
-                ("graphics", Some(0), false),
+                ("media", Some(0), false),
                 ("system", Some(1), true),
+                ("jokers", Some(0), false),
             ]
         );
     }
@@ -694,9 +687,36 @@ mod tests {
         assert_eq!(StackEmpty::NoApplications.slug(), "no_applications");
         assert_eq!(StackEmpty::NoResults.slug(), "no_results");
         assert_eq!(
-            StackEmpty::NoResultsIn(AppCategory::Games).slug(),
+            StackEmpty::NoResultsIn(AppCategory::Media).slug(),
             "no_results_in"
         );
+        assert_eq!(StackEmpty::NoMacros.slug(), "no_macros");
         assert_eq!(StackEmpty::UnknownMode.slug(), "unknown_mode");
+    }
+
+    #[test]
+    fn jokers_is_always_last_and_selectable_empty() {
+        use AppCategory::*;
+        let entries = rail_entries(&[System, Internet], None);
+        assert_eq!(
+            entries.iter().map(|e| e.scope.slug()).collect::<Vec<_>>(),
+            ["all", "internet", "system", "jokers"]
+        );
+        // No macro authority: the Jokers scope lays out no tile, and the
+        // panel says why (documented fallback).
+        let empty = lay_out(
+            &sample(),
+            &LaunchFrequency::default(),
+            StackTab::Jokers,
+            false,
+            6,
+        );
+        assert!(empty.tiles.is_empty());
+        let rendered = vec![row("mail", "Mail", &["Network"])];
+        let entries = rail_entries(&[Internet], Some(&rendered));
+        assert_eq!(entries.last().unwrap().scope, StackTab::Jokers);
+        assert_eq!(entries.last().unwrap().count, Some(0));
+        assert!(!entries.last().unwrap().enabled);
+        assert_eq!(StackTab::Jokers.label(), "Jokers");
     }
 }

@@ -233,7 +233,7 @@ fn the_rail_and_six_columns_fit_dp2_in_portrait() {
     let mut host = StackHost::new();
     host.set_geometry(g);
     // The French labels as measured: the widest is 94 px.
-    host.set_label_widths([30.0, 50.0, 60.0, 70.0, 50.0, 94.0, 40.0, 50.0, 60.0, 40.0]);
+    host.set_label_widths([30.0, 50.0, 60.0, 70.0, 50.0, 40.0]);
     host.set_catalogue(AppCategory::ALL);
     host.set_rows(rows, "");
     host.open();
@@ -241,7 +241,7 @@ fn the_rail_and_six_columns_fit_dp2_in_portrait() {
     let f = host.frame().unwrap();
     let rail = f.rail.as_ref().expect("the rail stands");
     assert_eq!(f.columns, 6);
-    assert_eq!(rail.entries.len(), 10);
+    assert_eq!(rail.entries.len(), 6);
     assert!(f.envelope.x >= 26.0 - 0.5 && f.envelope.x + f.envelope.width <= 1054.0 + 0.5);
     assert!(rail.view.height >= 378.0, "no scroll: {}", rail.view.height);
     let parts = vec![
@@ -679,7 +679,7 @@ fn rail_host(rows: Vec<AppRow>, grows_up: bool) -> StackHost {
     use crate::deck::stack_content::AppCategory;
     let mut host = StackHost::new();
     host.set_geometry(geometry(grows_up));
-    host.set_label_widths([80.0; 10]);
+    host.set_label_widths([80.0; 6]);
     host.set_catalogue(rows.iter().map(|r| AppCategory::of(&r.categories)));
     host.set_rows(rows, "");
     host.open();
@@ -705,7 +705,7 @@ fn the_rail_shows_a_category() {
     let f = host.frame().unwrap();
     let rail = f.rail.as_ref().expect("the rail stands");
     let slugs: Vec<_> = rail.entries.iter().map(|e| e.scope.slug()).collect();
-    assert_eq!(slugs, ["all", "internet", "graphics", "system"]);
+    assert_eq!(slugs, ["all", "internet", "media", "system", "jokers"]);
     assert!(rail.entries[0].current, "All is current");
     assert!(f.proposal.is_none(), "no mode is shown at rest");
     // The rail stands left of the grid.
@@ -732,7 +732,7 @@ fn the_rail_shows_a_category() {
 fn a_search_starts_in_all_and_the_rail_counts_its_results() {
     use crate::deck::stack_content::{AppCategory, StackTab};
     let mut host = rail_host(four_categories(), true);
-    assert!(host.select_tab(StackTab::Category(AppCategory::Graphics)));
+    assert!(host.select_tab(StackTab::Category(AppCategory::Media)));
     host.take_scope_event();
     // A search moves the scope to All, and the rail counts.
     host.set_rows(vec![categorised("paint", "Paint", &["Graphics"])], "pnt");
@@ -751,8 +751,9 @@ fn a_search_starts_in_all_and_the_rail_counts_its_results() {
         [
             ("all", Some(1), true),
             ("internet", Some(0), false),
-            ("graphics", Some(1), true),
+            ("media", Some(1), true),
             ("system", Some(0), false),
+            ("jokers", Some(0), false),
         ]
     );
     assert_eq!(f.tiles[0].marked, vec![0, 3, 4]);
@@ -761,16 +762,13 @@ fn a_search_starts_in_all_and_the_rail_counts_its_results() {
     let internet = rail.entries[1].rect;
     let out = host.pointer_down(internet.x + 4.0, internet.y + 4.0);
     assert!(out.consumed && !out.changed);
-    let graphics = rail.entries[2].rect;
-    assert!(
-        host.pointer_down(graphics.x + 4.0, graphics.y + 4.0)
-            .changed
-    );
-    assert_eq!(host.tab(), StackTab::Category(AppCategory::Graphics));
+    let media = rail.entries[2].rect;
+    assert!(host.pointer_down(media.x + 4.0, media.y + 4.0).changed);
+    assert_eq!(host.tab(), StackTab::Category(AppCategory::Media));
     // Clearing the query keeps the scope and removes the counts.
     host.set_rows(four_categories(), "");
     settle(&mut host);
-    assert_eq!(host.tab(), StackTab::Category(AppCategory::Graphics));
+    assert_eq!(host.tab(), StackTab::Category(AppCategory::Media));
     assert!(
         host.frame()
             .unwrap()
@@ -854,15 +852,26 @@ fn one_ring_at_a_time() {
 }
 
 #[test]
-fn no_application_means_no_rail_and_says_so() {
+fn no_application_says_so_and_jokers_stays_the_only_scope() {
     use crate::deck::stack_content::StackEmpty;
     let mut host = rail_host(Vec::new(), true);
     let f = host.frame().unwrap();
-    assert!(f.rail.is_none());
-    assert_eq!(f.rail_hidden, Some(RailHidden::NoCategories));
+    // K1: ★ Jokers is always the last rail entry, even with no application.
+    let slugs: Vec<_> = f
+        .rail
+        .as_ref()
+        .unwrap()
+        .entries
+        .iter()
+        .map(|e| e.scope.slug())
+        .collect();
+    assert_eq!(slugs, ["all", "jokers"]);
+    assert_eq!(f.rail_hidden, None);
     assert_eq!(f.empty, Some(StackEmpty::NoApplications));
     assert!(host.key(StackKey::Enter).launch.is_none());
     host.key(StackKey::BackTab);
+    assert_eq!(host.keys(), StackKeys::Rail);
+    assert!(host.key(StackKey::Tab).keys_moved);
     assert_eq!(host.keys(), StackKeys::Grid);
 }
 
@@ -878,7 +887,7 @@ fn one_category_still_has_its_rail() {
         .iter()
         .map(|e| e.scope.slug())
         .collect();
-    assert_eq!(slugs, ["all", "internet"]);
+    assert_eq!(slugs, ["all", "internet", "jokers"]);
 }
 
 #[test]
@@ -898,7 +907,7 @@ fn a_narrow_span_gives_up_columns_before_the_rail() {
     wide.span = (100.0, 620.0);
     let mut host = StackHost::new();
     host.set_geometry(wide);
-    host.set_label_widths([80.0; 10]);
+    host.set_label_widths([80.0; 6]);
     host.set_catalogue([crate::deck::stack_content::AppCategory::Internet]);
     host.set_rows(rows.clone(), "");
     host.open();
@@ -973,17 +982,17 @@ fn a_room_shorter_than_the_rail_scrolls_the_rail_alone() {
     .map(|(i, c)| categorised(&format!("a{i}"), &format!("A{i}"), &[c]))
     .collect();
     let mut short = geometry(true);
-    short.limit = short.rest.y - 320.0;
+    short.limit = short.rest.y - 180.0;
     let mut host = StackHost::new();
     host.set_geometry(short);
-    host.set_label_widths([80.0; 10]);
+    host.set_label_widths([80.0; 6]);
     host.set_catalogue(AppCategory::ALL);
     host.set_rows(rows, "");
     host.open();
     settle(&mut host);
     let f = host.frame().unwrap();
     let rail = f.rail.expect("the rail stands");
-    assert_eq!(rail.entries.len(), 10);
+    assert_eq!(rail.entries.len(), 6);
     assert!(
         rail.view.height < 378.0,
         "the room is short: {}",
@@ -1512,4 +1521,18 @@ fn late_frames_never_make_the_open_appstack_swing() {
         }
         assert_eq!(host.frame().expect("open").envelope.height, settled);
     }
+}
+#[test]
+fn the_jokers_scope_is_selectable_and_says_no_macro() {
+    use crate::deck::stack_content::{StackEmpty, StackTab};
+    let mut host = rail_host(four_categories(), true);
+    assert!(host.select_tab(StackTab::Jokers));
+    settle(&mut host);
+    assert_eq!(host.tab(), StackTab::Jokers);
+    let f = host.frame().unwrap();
+    assert_eq!(f.empty, Some(StackEmpty::NoMacros));
+    assert!(f.tiles.is_empty());
+    let rail = f.rail.unwrap();
+    assert_eq!(rail.entries.last().unwrap().scope, StackTab::Jokers);
+    assert!(rail.entries.last().unwrap().current);
 }
