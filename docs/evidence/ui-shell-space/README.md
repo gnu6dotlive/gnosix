@@ -50,3 +50,12 @@
 Rapports dans ce dossier. Suite `gnos-ux-gpui --lib` : **1179 passés,
 1 ignoré** ; `cargo fmt --all --check`, i18n `691/691`, clippy `-D warnings`,
 `cargo xtask ci` verts.
+
+## Extension 2026-12-30 — obstacles de tous les composants du shell
+
+`shell_space_obstacles` inclut désormais aussi le panneau Réglages rapides
+(`utilities`), le panneau de session, l’OSD volume/luminosité et le centre de
+notifications (drawer), en plus du Deck/cache/tiroir, de l’AppStack, de
+Réglages, du gestionnaire d’espaces, du débordement, du bar_popout et du menu
+tray. Les menus contextuels négociés (Bar, tray) et les fiches du Deck
+donnent donc place à tous les composants debout sur la sortie.
