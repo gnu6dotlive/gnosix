@@ -154,9 +154,77 @@ impl SceneHost {
 
     pub(super) fn open_polkit_lab(&mut self, cx: &mut Context<Self>) {
         self.q11_polkit = Some(PolkitPrompt::open(PolkitRequest::lab(), "ardoise"));
+        self.q11_polkit_cookie = None;
         self.q11_polkit_input.clear();
-        println!("GNOS_UX_Q11 surface=polkit state=open id=org.gnosix.lab.install");
+        println!("GNOS_UX_Q11 surface=polkit state=open id=org.gnosix.lab.install authority=lab");
         cx.notify();
+    }
+
+    /// A real authorization request arrived from polkitd over the system bus.
+    /// The native modal replaces any previous prompt; the previous cookie is
+    /// cancelled so its requester does not hang.
+    pub(super) fn on_polkit_agent_event(
+        &mut self,
+        event: crate::polkit_agent::AgentEvent,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            crate::polkit_agent::AgentEvent::Begin(prompt) => {
+                if let Some(previous) = self.q11_polkit_cookie.take() {
+                    crate::polkit_agent::cancel(&previous);
+                }
+                let app = prompt
+                    .details
+                    .get("polkit.requesting-app")
+                    .or_else(|| prompt.details.get("app"))
+                    .cloned()
+                    .unwrap_or_else(|| gnos_i18n::t("System").to_owned());
+                let action = if prompt.message.is_empty() {
+                    prompt.action_id.clone()
+                } else {
+                    prompt.message.clone()
+                };
+                let request = PolkitRequest {
+                    app,
+                    action,
+                    id: prompt.action_id.clone(),
+                };
+                self.q11_polkit = Some(PolkitPrompt::open(request, ""));
+                self.q11_polkit_cookie = Some(prompt.cookie.clone());
+                self.q11_polkit_input.clear();
+                println!(
+                    "GNOS_UX_Q11 surface=polkit state=open id={} authority=dbus cookie={} icon={}",
+                    prompt.action_id, prompt.cookie, prompt.icon_name
+                );
+                cx.notify();
+            }
+            crate::polkit_agent::AgentEvent::Cancelled { cookie } => {
+                if self.q11_polkit_cookie.as_deref() == Some(cookie.as_str()) {
+                    self.q11_polkit.take();
+                    self.q11_polkit_cookie = None;
+                    self.q11_polkit_input.clear();
+                    println!(
+                        "GNOS_UX_Q11 surface=polkit state=cancelled reason=polkitd cookie={cookie}"
+                    );
+                    cx.notify();
+                }
+            }
+        }
+    }
+
+    fn q11_cancel_polkit(&mut self, reason: &str) {
+        if let Some(mut prompt) = self.q11_polkit.take() {
+            prompt.cancel();
+            let cookie = self.q11_polkit_cookie.take();
+            if let Some(cookie) = cookie.as_deref() {
+                crate::polkit_agent::cancel(cookie);
+            }
+            println!(
+                "GNOS_UX_Q11 surface=polkit state=cancelled reason={reason} authority={}",
+                if cookie.is_some() { "dbus" } else { "lab" }
+            );
+        }
+        self.q11_polkit_input.clear();
     }
 
     pub(super) fn toggle_q11_clipboard(&mut self, cx: &mut Context<Self>) {
@@ -196,11 +264,23 @@ impl SceneHost {
             crate::polkit_prompt::verify_system_password(password)
         };
         let result = prompt.submit_with(now, ok);
+        let had_cookie = self.q11_polkit_cookie.is_some();
+        if matches!(result, PolkitResult::Granted)
+            && let Some(cookie) = self.q11_polkit_cookie.take()
+        {
+            crate::polkit_agent::accept(&cookie);
+        }
         match result {
             PolkitResult::Granted => println!(
                 "GNOS_UX_Q11 surface=polkit state=granted action={} authority={}",
                 prompt.request.action,
-                if prompt.is_lab() { "lab" } else { "pam" }
+                if prompt.is_lab() {
+                    "lab"
+                } else if had_cookie {
+                    "pam+dbus"
+                } else {
+                    "pam"
+                }
             ),
             PolkitResult::Refused => println!(
                 "GNOS_UX_Q11 surface=polkit state=refused fails={} cooldown_s={}",
@@ -276,13 +356,7 @@ impl SceneHost {
                     }
                 }
             }
-            Q11Click::PolkitCancel => {
-                if let Some(mut prompt) = self.q11_polkit.take() {
-                    prompt.cancel();
-                    println!("GNOS_UX_Q11 surface=polkit state=cancelled reason=button");
-                }
-                self.q11_polkit_input.clear();
-            }
+            Q11Click::PolkitCancel => self.q11_cancel_polkit("button"),
             Q11Click::PolkitSubmit => {
                 let password = std::mem::take(&mut self.q11_polkit_input);
                 self.q11_submit_polkit(&password);
@@ -593,6 +667,9 @@ impl SceneHost {
             match key {
                 "escape" => {
                     prompt.escape();
+                    if let Some(cookie) = self.q11_polkit_cookie.take() {
+                        crate::polkit_agent::cancel(&cookie);
+                    }
                     println!("GNOS_UX_Q11 surface=polkit state=cancelled reason=escape");
                 }
                 "enter" => {

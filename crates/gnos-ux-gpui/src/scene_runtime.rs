@@ -699,6 +699,7 @@ struct SceneHost {
     q11_overview: Option<crate::overview_surface::Overview>,
     q11_switcher: Option<crate::overview_surface::Switcher>,
     q11_polkit: Option<crate::polkit_prompt::PolkitPrompt>,
+    q11_polkit_cookie: Option<String>,
     q11_polkit_input: String,
     q11_capture: crate::capture_share::CaptureShare,
     q11_zone_start: Option<(f32, f32)>,
@@ -844,6 +845,16 @@ impl SceneHost {
     ) -> Self {
         #[cfg(feature = "component-lab")]
         register_stash_scene(cx.weak_entity());
+        if let Some(mut receiver) = crate::polkit_agent::ensure_agent_server() {
+            cx.spawn(async move |this, cx| {
+                while let Some(event) = receiver.next().await {
+                    let _ = this.update(cx, |view, cx| {
+                        view.on_polkit_agent_event(event, cx);
+                    });
+                }
+            })
+            .detach();
+        }
         if let Some(mut receiver) = crate::window_card_host::ensure_window_card_server() {
             crate::scene_runtime::q11::ensure_clipboard_watcher();
             cx.spawn(async move |this, cx| {
@@ -2033,6 +2044,7 @@ connectivity={} checked={} overlay={} scene_output={}",
             q11_overview: None,
             q11_switcher: None,
             q11_polkit: None,
+            q11_polkit_cookie: None,
             q11_polkit_input: String::new(),
             q11_capture: crate::capture_share::CaptureShare::new(),
             q11_zone_start: None,

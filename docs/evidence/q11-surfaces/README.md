@@ -99,3 +99,17 @@ shell (Deck, cache, AppStack, Réglages, etc.), avec reçu
   (`q11_zone_start/end`), `finish_zone` applique le seuil 8×8 px puis capture
   réellement la zone avec `grim -g "x,y WxH"` vers `$XDG_PICTURES_DIR/capture.png`
   (repli `~/Pictures`) ; reçus `state=zone_taken` / `zone_saved` / `zone_failed`.
+
+## Agent polkit D-Bus (system bus)
+
+`polkit_agent::ensure_agent_server` enregistre l’objet
+`/org/gnosix/PolicyKit1/AuthenticationAgent`
+(`org.freedesktop.PolicyKit1.AuthenticationAgent`) auprès de l’Authority
+(`RegisterAuthenticationAgent`, sujet `unix-process` pid + start-time).
+`BeginAuthentication` reste en attente pendant la saisie dans la modale Q11
+native ; le mot de passe est vérifié par PAM local (`libpam`), puis
+`AuthenticationAgentResponse2(uid, cookie, identity)` est appelé et la méthode
+revient. Une fermeture (bouton, Échap) ou `CancelAuthentication` renvoie
+l’erreur `org.freedesktop.PolicyKit1.Error.Cancelled`. Reçus
+`GNOS_UX_POLKIT_AGENT state=registered|register_failed|unavailable` et
+`GNOS_UX_Q11 surface=polkit authority=dbus`.
