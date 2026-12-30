@@ -3851,6 +3851,12 @@ impl Render for SceneHost {
                     };
                     members.push(menu.field_member(progress));
                 }
+                // BAR-01L: the edit mode's Done pill is a tab of the shell.
+                if !own("popouts")
+                    && let Some(member) = self.bar_edit_done_field_member()
+                {
+                    members.push(member);
+                }
                 members.extend(
                     [
                         (self.notification_toasts.frame().map(|f| f.panel), "toasts"),
@@ -3909,6 +3915,11 @@ impl Render for SceneHost {
             #[cfg(feature = "component-lab")]
             let menu_field_painted = field_shape.is_some()
                 && self.bar_menu.is_some()
+                && material_prefs.surface_alpha("popouts").is_none();
+            #[cfg(feature = "component-lab")]
+            let edit_field_painted = field_shape.is_some()
+                && self.bar_edit_mode
+                && self.bar_edit_done_rect().is_some()
                 && material_prefs.surface_alpha("popouts").is_none();
             #[cfg(feature = "component-lab")]
             crate::shell_field_paint::set_field_colour(
@@ -5753,7 +5764,7 @@ impl Render for SceneHost {
             // BAR-01K: the Bar's context menu.
             #[cfg(feature = "component-lab")]
             let bar_edit_layer = if self.review_native_rail {
-                self.bar_edit_layer()
+                self.bar_edit_layer(edit_field_painted)
             } else {
                 None
             };
