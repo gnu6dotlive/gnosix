@@ -305,3 +305,23 @@ produit.
   `STASH_FLIGHT_OK` (`docs/evidence/stash-flight/01j-stash-flight.png`).
 - Limite : le retuilage porte sur les cartes du Deck (surfaces composées par
   le shell) ; les fenêtres Hyprland elles-mêmes ne sont pas animées.
+
+## Livraison 2026-12-30 — vols natifs de lancement (`held.card` / `appstack.card` → `desktop.window`)
+
+- `SceneHost::start_launch_flight` (`deck_flight.rs`) sur `DropTarget::Launch`
+  dans `deck_drop` : une carte du Deck (hors `class:` / jokers) ou une tuile
+  d’AppStack lâchée sur le bureau vole du fantôme tenu vers la zone de
+  fenêtre ouverte au point de dépôt (moitié de l’espace, centrée sur le
+  pointeur, bornée à l’écran), sous le contrat résolu
+  `held.card->desktop.window` ou `appstack.card->desktop.window`, override
+  Mouvements lu par `SurfacePrefs::motion_for`, mouvement réduit respecté.
+- Test `motion_overrides_persist_step_and_reset_through_the_surface_preferences`
+  étendu (les deux contrats de lancement résolus ; override 650 ms / arc /
+  flipY relu).
+- Preuve imbriquée `launch-flight` (override `held.card->desktop.window`
+  dur=650 ms path=arc turn=flipY) : `GNOS_UX_FLIGHT state=start … dur_ms=650
+  path=Arc turn=FlipY`, `GNOS_UX_FLIGHT state=settled … p=1.000`,
+  `LAUNCH_FLIGHT_OK`, capture `docs/evidence/launch-flight/01k-launch-flight.png`.
+- Limite : la cible est la zone de fenêtre ouverte au point de dépôt (le
+  shell n’a pas la géométrie de tuilage Hyprland) ; le lancement réel dans
+  le bac à sable isolé rend `SPAWN_FAILED` (pas de systemd utilisateur).

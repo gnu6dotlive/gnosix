@@ -103,6 +103,76 @@ impl SceneHost {
         true
     }
 
+    /// ADR-025: a card or AppStack tile dropped on the desktop launches its
+    /// application and flies to the drop's window slot under
+    /// `held.card->desktop.window` or `appstack.card->desktop.window`.
+    pub(super) fn start_launch_flight(
+        &mut self,
+        drag: &crate::deck::drag::DeckDrag,
+        pointer: (f32, f32),
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let from_place = match drag.source {
+            DragSource::Card { .. } => "held.card",
+            DragSource::Tile => "appstack.card",
+        };
+        let Some(mut contract) =
+            crate::surface_prefs::current().motion_for(from_place, "desktop.window")
+        else {
+            return false;
+        };
+        if self.effective_reduced_motion() {
+            let Some(reduced) = crate::motion_contracts::reduced_contract(&contract) else {
+                return false;
+            };
+            contract = reduced;
+        }
+        let (vw, vh) = self.bar_viewport;
+        let vw = vw.max(320.0);
+        let vh = vh.max(320.0);
+        // The drop opens the window where the pointer released it: a tile
+        // half the workspace, centred on the drop and kept on screen.
+        let w = vw * 0.5;
+        let h = vh * 0.5;
+        let x = (pointer.0 - w / 2.0).clamp(0.0, (vw - w).max(0.0));
+        let y = (pointer.1 - h / 2.0).clamp(0.0, (vh - h).max(0.0));
+        let to = Pose {
+            x,
+            y,
+            w,
+            h,
+            rot: 0.0,
+        };
+        let ghost = drag.ghost();
+        let from = Pose {
+            x: ghost.x,
+            y: ghost.y,
+            w: ghost.width,
+            h: ghost.height,
+            rot: 0.0,
+        };
+        let flight = Flight::new(contract.clone(), from, to);
+        println!(
+            "GNOS_UX_FLIGHT state=start key={} contract={} dur_ms={:.0} path={:?} turn={:?} arc={:.1}",
+            drag.key,
+            contract.key(),
+            contract.dur_ms,
+            contract.path,
+            contract.turn,
+            contract.arc
+        );
+        self.deck_flight = Some(DeckFlight {
+            key: drag.key.clone(),
+            name: drag.name.clone(),
+            icon: drag.icon.clone(),
+            suit: drag.suit,
+            flight,
+            started: Instant::now(),
+        });
+        self.start_motion_driver(cx);
+        true
+    }
+
     /// ADR-025: retile the Deck's cards from their old slots to the new ones
     /// under `desktop.layout`, for `retile_ms` but ending 40 ms before the
     /// landing. Returns false under reduced motion or with a 0 setting.
