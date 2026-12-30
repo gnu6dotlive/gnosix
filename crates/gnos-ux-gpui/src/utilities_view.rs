@@ -71,6 +71,7 @@ fn slider_element(rect: (f32, f32, f32, f32), shown: Option<u8>, pending: bool) 
             .absolute()
             .right(px(0.0))
             .top(px(0.0))
+            .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
             .text_size(px(10.0))
             .text_color(rgba(COLOR_ON_SURFACE_VARIANT))
             .child(label),

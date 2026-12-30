@@ -201,6 +201,7 @@ fn group_element(group: GroupPaint, origin: (f32, f32), alpha: u8) -> Div {
                 .flex()
                 .items_center()
                 .justify_center()
+                .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                 .text_size(px(18.0))
                 .text_color(rgba(badge_glyph))
                 .child(g.badge.to_string()),
@@ -345,6 +346,7 @@ impl CentreParts for Div {
                 .flex()
                 .items_center()
                 .justify_center()
+                .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                 .text_size(px(20.0))
                 .text_color(rgba(COLOR_OUTLINE_VARIANT))
                 .child("All up to date"),

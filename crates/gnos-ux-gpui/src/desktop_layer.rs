@@ -347,6 +347,7 @@ pub fn dictation(
                             div()
                                 .min_w_0()
                                 .max_w(px(DICTATION_SURFACE_WIDTH - 2.0 * inset))
+                                .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
                                 .text_size(px(14.0))
                                 .line_height(px(18.0))
                                 .text_color(rgba(COLOR_ON_SURFACE))
