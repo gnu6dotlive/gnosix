@@ -533,32 +533,34 @@ pub fn deck_shape_spaced(
         let x = left + grown[i];
         match slot {
             Slot::Card(_) => {
-                let size = CARD * scales[i] * presence[i];
+                let width = CARD * scales[i] * presence[i];
+                let height = super::CARD_HEIGHT * scales[i] * presence[i];
                 shape_cards.push(flip_rect(Rect::new(
                     x,
-                    bottom - super::pad() - size,
-                    size,
-                    size,
+                    bottom - super::pad() - height,
+                    width,
+                    height,
                 )));
                 card_scales.push(scales[i]);
             }
             Slot::Gap => {
-                let size = CARD * scales[i] * presence[i];
+                let width = CARD * scales[i] * presence[i];
+                let height = super::CARD_HEIGHT * scales[i] * presence[i];
                 gaps.push(flip_rect(Rect::new(
                     x,
-                    bottom - super::pad() - size,
-                    size,
-                    size,
+                    bottom - super::pad() - height,
+                    width,
+                    height,
                 )));
             }
             Slot::Separator => separators.push(Rect::new(
                 x,
-                top + super::pad() + CARD * 0.2,
+                top + super::pad() + super::CARD_HEIGHT * 0.2,
                 super::SEPARATOR,
-                CARD * 0.6,
+                super::CARD_HEIGHT * 0.6,
             )),
             Slot::Module(module) => {
-                let size = CARD * scales[i] * presence[i];
+                let size = super::TOKEN * scales[i] * presence[i];
                 let card = flip_rect(Rect::new(x, bottom - super::pad() - size, size, size));
                 if *module == super::modules::DeckModuleId::AppStack {
                     control = card;

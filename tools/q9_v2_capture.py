@@ -124,7 +124,7 @@ def main() -> int:
     ap.add_argument("--state-template", type=Path,
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
-    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities"), default="bureau-nu",
+    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages"), default="bureau-nu",
                     help="frozen Q9 v2 state to pair (default: bureau-nu)")
     args = ap.parse_args()
     # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
@@ -160,7 +160,7 @@ def main() -> int:
         # descriptors and would otherwise hold a pipe open after the script exits.
         smoke_out = out / "native-smoke.stdout.log"
         smoke_err = out / "native-smoke.stderr.log"
-        if args.state in ("bar-menu", "bar-edition", "utilities"):
+        if args.state in ("bar-menu", "bar-edition", "utilities", "reglages"):
             env["GNOS_INTERACT_SIZE"] = "916x1042"
             env["GNOS_INTERACT_STOP"] = args.state
             with smoke_out.open("w") as stdout, smoke_err.open("w") as stderr:
@@ -176,6 +176,7 @@ def main() -> int:
                 "bar-menu": "02-clock-menu.png",
                 "bar-edition": "04-edit-mode.png",
                 "utilities": "07-utilities.png",
+                "reglages": "09-settings.png",
             }[args.state]
             shots = sorted((out / "native-run").glob(f"interact-*/{shot_name}"),
                            key=lambda p: p.stat().st_mtime)
@@ -214,6 +215,7 @@ def main() -> int:
         "bar-menu": "bureau-bar-menu",
         "bar-edition": "bureau-bar-edition",
         "utilities": "bureau-utilities",
+        "reglages": "bureau-reglages",
     }[args.state]
     state["lang"] = "en"
     state["time"] = frozen_time
@@ -226,6 +228,10 @@ def main() -> int:
     # hover-reveal would hide it in the web capture and make the pair compare
     # a hidden Bar to a shown one.
     state["prefs"]["barReveal"] = "always"
+    # The nested scene has no profile authority: the Appearance page shows
+    # the default Follow the system choice, so the web state matches it.
+    if args.state == "reglages":
+        state["prefs"]["reducedMotion"] = "system"
     (out / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n")
     web_args = ["node", str(ROOT / "tools/q9_web_capture.cjs"), str(args.desk),
                 str(out / "state.json"), str(web), str(width), str(height)]
@@ -265,6 +271,13 @@ def main() -> int:
         panel = evaluate(measure(web, native, crop=(0, panel_y, panel_w, panel_h)), thresholds)
         panel["crop"] = {"x": 0, "y": panel_y, "width": panel_w, "height": panel_h}
         (out / "report-panel.json").write_text(json.dumps(panel, indent=2) + "\n")
+    if args.state == "reglages":
+        page = evaluate(measure(web, native, crop=(496, 199, 388, 736)), thresholds)
+        page["crop"] = {"x": 496, "y": 199, "width": 388, "height": 736}
+        (out / "report-page.json").write_text(json.dumps(page, indent=2) + "\n")
+        nav = evaluate(measure(web, native, crop=(60, 185, 846, 765)), thresholds)
+        nav["crop"] = {"x": 60, "y": 185, "width": 846, "height": 765}
+        (out / "report-nav.json").write_text(json.dumps(nav, indent=2) + "\n")
     for name, rep in (("full", full), ("rail", rail)):
         if "metrics" in rep:
             m = rep["metrics"]

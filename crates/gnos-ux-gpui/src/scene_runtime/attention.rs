@@ -650,25 +650,33 @@ impl SceneHost {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        use crate::deck::stack::PanelContent;
-        if !self.review_native_rail || !self.stack.has_geometry() {
-            return;
-        }
-        let outcome = if out {
-            let (width, height) = self.settings.preferred_size();
-            self.stack.show(PanelContent::Hosted { width, height })
-        } else if self.stack.is_open()
-            && matches!(self.stack.content(), PanelContent::Hosted { .. })
+        // Agnosix M6: Settings is the mockup's floating panel above the Deck
+        // (two-column nav and a page card), not a surface hosted in the
+        // Deck's stack panel. It keeps its own surface and geometry.
+        let _ = (out, window, cx);
+        return;
+        #[allow(unreachable_code)]
         {
-            self.stack.close()
-        } else {
-            return;
-        };
-        println!(
-            "GNOS_UX_DECK_PANEL content={} op={}",
-            if out { "settings" } else { "none" },
-            if out { "show" } else { "close" }
-        );
-        self.apply_stack_outcome(outcome, window, cx);
+            use crate::deck::stack::PanelContent;
+            if !self.review_native_rail || !self.stack.has_geometry() {
+                return;
+            }
+            let outcome = if out {
+                let (width, height) = self.settings.preferred_size();
+                self.stack.show(PanelContent::Hosted { width, height })
+            } else if self.stack.is_open()
+                && matches!(self.stack.content(), PanelContent::Hosted { .. })
+            {
+                self.stack.close()
+            } else {
+                return;
+            };
+            println!(
+                "GNOS_UX_DECK_PANEL content={} op={}",
+                if out { "settings" } else { "none" },
+                if out { "show" } else { "close" }
+            );
+            self.apply_stack_outcome(outcome, window, cx);
+        }
     }
 }

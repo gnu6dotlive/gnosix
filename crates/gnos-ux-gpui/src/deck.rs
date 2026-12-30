@@ -32,12 +32,16 @@ pub mod stack_modes;
 pub mod stack_view;
 pub mod wave;
 
-/// One appcard slot (the icon tile).
+/// One appcard slot's width (the mockup's playing card).
 pub const CARD: f32 = 48.0;
+/// One appcard slot's height (the mockup's 48×67 playing card).
+pub const CARD_HEIGHT: f32 = 67.0;
+/// A Deck module's token (a 32 px round token at the row's bottom).
+pub const TOKEN: f32 = 32.0;
 /// The icon inside a slot.
 pub const ICON: f32 = 36.0;
 /// Between slots.
-pub const GAP: f32 = 8.0;
+pub const GAP: f32 = 10.0;
 /// Inside the Deck, around the row.
 pub const PAD: f32 = 10.0;
 /// The separator's painted width; it takes a gap on each side.
@@ -46,7 +50,7 @@ pub const SEPARATOR: f32 = 1.0;
 // modules, each a card of the appcards' own size (`CARD`). The AppStack's
 // card is the slot DECK-01C turns into the search field.
 /// The Deck's height.
-pub const HEIGHT: f32 = CARD + 2.0 * PAD;
+pub const HEIGHT: f32 = CARD_HEIGHT + 2.0 * PAD;
 
 /// ADR-001 (Advanced > Matiere): the gap around the cards in force
 /// (`GAP` unless the shell's surfaces made it a preference).
@@ -87,7 +91,7 @@ pub fn pad_for(prefs: &crate::surface_prefs::SurfacePrefs) -> f32 {
 
 /// The Deck's row height with the pad in force.
 pub fn height() -> f32 {
-    CARD + 2.0 * pad()
+    CARD_HEIGHT + 2.0 * pad()
 }
 /// Running indicator: at most this many dots per appcard.
 pub const MAX_DOTS: usize = 3;
@@ -356,7 +360,8 @@ fn slots(cards: &[DeckCard], spacing: &DeckSpacing) -> Vec<(Slot, f32)> {
 
 fn slot_width(slot: Slot) -> f32 {
     match slot {
-        Slot::Card(_) | Slot::Gap | Slot::Module(_) => CARD,
+        Slot::Card(_) | Slot::Gap => CARD,
+        Slot::Module(_) => TOKEN,
         Slot::Separator => SEPARATOR,
     }
 }
@@ -397,15 +402,16 @@ pub fn deck_layout_spaced(cards: &[DeckCard], spacing: &DeckSpacing, x: f32, y: 
     for (slot, presence) in slots(cards, spacing) {
         let width = slot_width(slot);
         match slot {
-            Slot::Card(_) => layout.cards.push(Rect::new(at, top, CARD, CARD)),
+            Slot::Card(_) => layout.cards.push(Rect::new(at, top, CARD, CARD_HEIGHT)),
             Slot::Gap => {}
-            Slot::Separator => {
-                layout
-                    .separators
-                    .push(Rect::new(at, top + CARD * 0.2, SEPARATOR, CARD * 0.6))
-            }
+            Slot::Separator => layout.separators.push(Rect::new(
+                at,
+                top + CARD_HEIGHT * 0.2,
+                SEPARATOR,
+                CARD_HEIGHT * 0.6,
+            )),
             Slot::Module(module) => {
-                let card = Rect::new(at, top, CARD, CARD);
+                let card = Rect::new(at, top + CARD_HEIGHT - TOKEN, TOKEN, TOKEN);
                 if module == modules::DeckModuleId::AppStack {
                     layout.control = card;
                 }

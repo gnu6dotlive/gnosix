@@ -127,15 +127,16 @@ fn the_layout_separates_pins_from_running_and_ends_with_the_modules() {
     let order: Vec<_> = layout.modules.iter().map(|(m, _)| *m).collect();
     assert_eq!(order, vec![Dictation, Settings, AppStack]);
     let mut previous_end = layout.separators[1].x + SEPARATOR;
+    let module_y = layout.cards[0].y + CARD_HEIGHT - TOKEN;
     for (_, card) in &layout.modules {
-        assert_eq!((card.width, card.height), (CARD, CARD));
-        assert_eq!(card.y, layout.cards[0].y, "on the appcards' row");
+        assert_eq!((card.width, card.height), (TOKEN, TOKEN));
+        assert_eq!(card.y, module_y, "tokens sit at the row's bottom");
         assert_eq!(card.x, previous_end + GAP);
-        previous_end = card.x + CARD;
+        previous_end = card.x + TOKEN;
     }
     assert_eq!(layout.module(AppStack), Some(layout.control));
     assert_eq!(
-        layout.control.x + CARD + PAD,
+        layout.control.x + TOKEN + PAD,
         layout.deck.x + layout.deck.width,
         "the Deck ends one pad after its last module"
     );
@@ -143,7 +144,7 @@ fn the_layout_separates_pins_from_running_and_ends_with_the_modules() {
     // No cards: the modules alone, no separator.
     let alone = deck_layout(&[], 0.0, 0.0);
     assert!(alone.separators.is_empty());
-    assert_eq!(alone.deck.width, 2.0 * PAD + 3.0 * CARD + 2.0 * GAP);
+    assert_eq!(alone.deck.width, 2.0 * PAD + 3.0 * TOKEN + 2.0 * GAP);
 }
 
 #[test]
@@ -159,7 +160,7 @@ fn the_row_follows_the_pinned_modules_and_their_order() {
     assert_eq!(order, vec![AppStack, Settings]);
     assert_eq!(layout.module(Dictation), None);
     assert_eq!(layout.control.x, PAD, "the AppStack's card comes first");
-    assert_eq!(layout.deck.width, 2.0 * PAD + 2.0 * CARD + GAP);
+    assert_eq!(layout.deck.width, 2.0 * PAD + 2.0 * TOKEN + GAP);
 }
 
 #[test]

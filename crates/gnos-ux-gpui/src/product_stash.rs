@@ -18,12 +18,17 @@ pub const STASH_SLICES: usize = 5;
 /// The palette a slice can take, in the product's tokens (`0xRRGGBB`).
 pub const STASH_COLOURS: [u32; 5] = [0xff6a00, 0x8da982, 0x87a0f4, 0xf5a524, 0xf26367];
 
+/// The room the mockup reserves right of the row for the stash handle
+/// (32 px + the 18 px group gap), so the visible Deck is centred whole.
+pub const HANDLE_RESERVE: f32 = 42.0;
+
 /// Where the Deck's stash handle stands: a narrow pill just right of the
 /// Deck's base, vertically centred on it.
 pub fn handle_rect(base: blobin_ui_core::layout::Rect) -> blobin_ui_core::layout::Rect {
-    const WIDTH: f32 = 18.0;
-    const HEIGHT: f32 = 48.0;
-    const GAP: f32 = 8.0;
+    // Agnosix M6: a card-sized handle (32 × 67) right of the row.
+    const WIDTH: f32 = 32.0;
+    const HEIGHT: f32 = 67.0;
+    const GAP: f32 = 16.0;
     blobin_ui_core::layout::Rect::new(
         base.x + base.width + GAP,
         base.y + (base.height - HEIGHT) / 2.0,

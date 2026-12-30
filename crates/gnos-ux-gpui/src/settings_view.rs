@@ -9,10 +9,10 @@
 
 use crate::bar_status_popout_view::info_row_element;
 use crate::bar_status_popouts::{InfoRow, InfoRowKind};
-use crate::notification_toasts::ButtonKind;
-use crate::notification_view::{chevron_or_cross, line, mono_line, with_alpha};
+use crate::notification_view::{line, mono_line, with_alpha};
 use crate::reference_bar::{
     COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY,
+    COLOR_SURFACE_CONTAINER_HIGHEST,
 };
 use crate::settings_pages::SettingsLine;
 use crate::settings_panel::{LinePaint, SettingsFrame, Target};
@@ -20,22 +20,13 @@ use blobin_ui_core::layout::Rect;
 use gnos_i18n::t;
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    Bounds, ContentMask, Div, InteractiveElement, ParentElement, Rgba, Styled, canvas, div, point,
-    px, rgba, size,
+    AnyElement, Div, InteractiveElement, IntoElement, ParentElement, Rgba, Styled, div, px, rgba,
 };
 
 const COLOR_OUTLINE: u32 = 0x918f9aff;
 /// SET-04: the state layer over a hovered control, and over a held one.
 const HOVER_ALPHA: u8 = 0x14;
 const PRESSED_ALPHA: u8 = 0x29;
-
-/// SET-04: the state layer for the control under the pointer.
-fn state_layer(rect: Rect, origin: (f32, f32), pressed: bool) -> Div {
-    placed(rect, origin).rounded_full().bg(with_alpha(
-        COLOR_ON_SURFACE,
-        if pressed { PRESSED_ALPHA } else { HOVER_ALPHA },
-    ))
-}
 
 fn placed(rect: Rect, origin: (f32, f32)) -> Div {
     div()
@@ -198,6 +189,21 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
             }
             row
         }
+        SettingsLine::Group(text) => placed(rect, origin).flex().items_center().child(text_line(
+            &text,
+            COLOR_ON_SURFACE_VARIANT,
+            12.5,
+            16.0,
+            crate::product_fonts::PRODUCT_FONT_SEMIBOLD,
+        )),
+        SettingsLine::Note(text) => placed(rect, origin).child(wrapped_line(
+            &text,
+            COLOR_ON_SURFACE_VARIANT,
+            12.5,
+            16.0,
+            rect.width,
+        )),
+        SettingsLine::Segment { .. } | SettingsLine::Slider { .. } => placed(rect, origin),
         SettingsLine::UnderConstruction { reason } => placed(rect, origin)
             .flex()
             .flex_col()
@@ -214,82 +220,384 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
     }
 }
 
-/// Full-scene layer: hull, title, close control, navigation and page.
+fn text_line(text: &str, colour: u32, size: f32, line: f32, family: &'static str) -> Div {
+    div()
+        .font_family(family)
+        .text_size(px(size))
+        .line_height(px(line))
+        .text_color(rgba(colour))
+        .whitespace_nowrap()
+        .child(text.to_owned())
+}
+
+fn wrapped_line(text: &str, colour: u32, size: f32, line: f32, width: f32) -> Div {
+    div()
+        .w(px(width))
+        .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+        .text_size(px(size))
+        .line_height(px(line))
+        .text_color(rgba(colour))
+        .child(text.to_owned())
+}
+
+fn segment_control(rect: Rect, options: &[crate::settings_pages::SegmentOption]) -> Vec<Div> {
+    let mut row = div()
+        .absolute()
+        .left(px(rect.x))
+        .top(px(rect.y))
+        .h(px(38.0))
+        .flex()
+        .flex_row()
+        .items_center()
+        .rounded(px(6.0))
+        .bg(rgba(0x0d1013ff))
+        .p(px(3.0))
+        .shadow(vec![
+            gpui::BoxShadow::new(px(0.0), px(2.0), rgba(0x111418ff).into())
+                .blur_radius(px(3.0))
+                .inset(),
+            gpui::BoxShadow::new(px(0.0), px(0.0), rgba(0x30373eff).into())
+                .spread_radius(px(1.0))
+                .inset(),
+        ]);
+    for option in options {
+        let colour = if option.active {
+            COLOR_PRIMARY
+        } else {
+            COLOR_ON_SURFACE
+        };
+        let mut text = div()
+            .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
+            .text_size(px(12.5))
+            .line_height(px(16.0))
+            .text_color(rgba(colour))
+            .child(option.label.clone());
+        if option.active {
+            text = text
+                .border_b(px(2.0))
+                .border_color(rgba(COLOR_PRIMARY))
+                .pb(px(5.0));
+        }
+        row = row.child(
+            div()
+                .h(px(32.0))
+                .px(px(12.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(6.0))
+                .child(text),
+        );
+    }
+    vec![row]
+}
+
+fn slider_control(box_x: f32, box_y: f32, value: &str, fraction: f32) -> Vec<Div> {
+    let mut out = Vec::new();
+    let mut track = div()
+        .absolute()
+        .left(px(box_x))
+        .top(px(box_y + 12.0))
+        .w(px(160.0))
+        .h(px(8.0))
+        .rounded(px(4.0))
+        .bg(rgba(0x0d1013ff))
+        .overflow_hidden()
+        .shadow(vec![
+            gpui::BoxShadow::new(px(0.0), px(2.0), rgba(0x111418ff).into())
+                .blur_radius(px(3.0))
+                .inset(),
+            gpui::BoxShadow::new(px(0.0), px(0.0), rgba(0x30373eff).into())
+                .spread_radius(px(1.0))
+                .inset(),
+        ]);
+    for tick in 0..16 {
+        track = track.child(
+            div()
+                .absolute()
+                .left(px(tick as f32 * 10.0))
+                .top(px(0.0))
+                .w(px(1.0))
+                .h(px(8.0))
+                .bg(rgba(COLOR_OUTLINE_VARIANT)),
+        );
+    }
+    out.push(track);
+    let thumb_x = box_x + fraction.clamp(0.0, 1.0) * (160.0 - 12.0);
+    out.push(
+        div()
+            .absolute()
+            .left(px(thumb_x))
+            .top(px(box_y + 8.0))
+            .w(px(12.0))
+            .h(px(16.0))
+            .rounded(px(4.0))
+            .bg(rgba(COLOR_PRIMARY)),
+    );
+    out.push(
+        div()
+            .absolute()
+            .left(px(box_x + 168.0))
+            .top(px(box_y + 8.0))
+            .w(px(64.0))
+            .h(px(16.0))
+            .flex()
+            .justify_end()
+            .items_center()
+            .child(text_line(
+                value,
+                COLOR_ON_SURFACE,
+                14.0,
+                16.0,
+                crate::product_fonts::PRODUCT_FONT_SEMIBOLD,
+            )),
+    );
+    out
+}
+
+/// Full-scene layer: the Agnosix Settings panel — transparent two-column
+/// navigation beside a rounded page card, over the desk (never a modal veil).
+/// Agnosix M6: the shell-material slab under the Settings panel and the
+/// Deck: the hole's width from the rail to 10 px inside the right edge, from
+/// 14 px above the panel to 10 px above the output's bottom. It stands
+/// behind the Deck's cards (and below the panel's own layer).
+pub fn settings_slab(viewport: (f32, f32), frame: &SettingsFrame, material: Rgba) -> Div {
+    let top = (frame.panel.y - 14.0).max(0.0);
+    div()
+        .absolute()
+        .left(px(60.0))
+        .top(px(top))
+        .w(px((viewport.0 - 70.0).max(0.0)))
+        .h(px((viewport.1 - 10.0 - top).max(0.0)))
+        .bg(material)
+}
+
 pub fn settings_layer(
     viewport: (f32, f32),
     frame: SettingsFrame,
-    material: Rgba,
+    _material: Rgba,
 ) -> gpui::Stateful<Div> {
-    let hull = frame.hull;
-    let clip_top = frame.clip_top;
-    let clip_bottom = frame.clip_bottom;
-    let clip_left = frame.clip_left;
-    let clip_right = frame.clip_right;
-    let scene = Bounds::new(
-        point(px(0.0), px(0.0)),
-        size(px(viewport.0), px(viewport.1)),
+    let surface = frame.page_surface;
+    let title = frame.title;
+    let clip = div()
+        .absolute()
+        .left(px(surface.x))
+        .top(px(surface.y))
+        .w(px(surface.width))
+        .h(px(surface.height))
+        .rounded(px(10.0))
+        .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
+        .overflow_hidden();
+    let mut page_children: Vec<AnyElement> = Vec::new();
+    page_children.push(
+        placed(
+            Rect::new(
+                title.x - surface.x,
+                title.y - surface.y,
+                title.width,
+                title.height,
+            ),
+            (0.0, 0.0),
+        )
+        .flex()
+        .items_center()
+        .child(text_line(
+            frame.page.title(),
+            COLOR_ON_SURFACE,
+            16.0,
+            21.0,
+            crate::product_fonts::PRODUCT_FONT_SEMIBOLD,
+        ))
+        .into_any_element(),
     );
-    let drawer = canvas(
-        |_, _, _| (),
-        move |_, _, window, _| {
-            let mask = ContentMask {
-                bounds: Bounds::new(
-                    point(px(clip_left), px(clip_top)),
-                    size(
-                        px((clip_right - clip_left).max(0.0)),
-                        px((clip_bottom - clip_top).max(0.0)),
-                    ),
-                ),
-            };
-            window.with_content_mask(Some(mask), |window| {
-                // SHELL-FIELD-01C: the shell's field paints the panel.
-                #[cfg(feature = "component-lab")]
-                if crate::shell_field_paint::paints(material) {
-                    return;
-                }
-                if let Some(hull) = hull {
-                    window.paint_path(
-                        crate::product_hull::connective_hull_path(scene, hull),
-                        material,
+    for paint in frame.lines {
+        let rect = paint.rect;
+        match &paint.line {
+            SettingsLine::Group(_) | SettingsLine::Note(_) => {
+                page_children.push(line_element(paint, (surface.x, surface.y)).into_any_element());
+            }
+            SettingsLine::Segment {
+                label,
+                hint,
+                options,
+            } => {
+                let sl_h = if hint.is_some() {
+                    18.0 + 2.0 + crate::settings_panel::hint_height(hint.as_deref().unwrap_or(""))
+                } else {
+                    18.0
+                };
+                page_children.push(
+                    placed(
+                        Rect::new(rect.x - surface.x, rect.y - surface.y, 360.0, 18.0),
+                        (0.0, 0.0),
+                    )
+                    .flex()
+                    .items_center()
+                    .child(text_line(
+                        label,
+                        COLOR_ON_SURFACE,
+                        14.0,
+                        18.0,
+                        crate::product_fonts::PRODUCT_FONT_REGULAR,
+                    ))
+                    .into_any_element(),
+                );
+                if let Some(hint) = hint {
+                    page_children.push(
+                        placed(
+                            Rect::new(
+                                rect.x - surface.x,
+                                rect.y - surface.y + 20.0,
+                                260.0,
+                                crate::settings_panel::hint_height(hint),
+                            ),
+                            (0.0, 0.0),
+                        )
+                        .child(wrapped_line(
+                            hint,
+                            COLOR_ON_SURFACE_VARIANT,
+                            12.5,
+                            16.0,
+                            260.0,
+                        ))
+                        .into_any_element(),
                     );
                 }
-            });
-        },
-    )
-    .absolute()
-    .left(px(0.0))
-    .top(px(0.0))
-    .w(px(viewport.0))
-    .h(px(viewport.1));
+                for ctrl in segment_control(
+                    Rect::new(
+                        rect.x - surface.x,
+                        rect.y - surface.y + sl_h + 6.0,
+                        0.0,
+                        38.0,
+                    ),
+                    options,
+                ) {
+                    page_children.push(ctrl.into_any_element());
+                }
+            }
+            SettingsLine::Slider {
+                label,
+                hint,
+                value,
+                fraction,
+                compact,
+                ..
+            } => {
+                let compact = *compact;
+                let (label_x, label_y, ctrl_x, ctrl_y) = if compact {
+                    (
+                        rect.x - surface.x,
+                        rect.y - surface.y + 11.0,
+                        rect.x - surface.x + (rect.width - 232.0).max(0.0),
+                        rect.y - surface.y + 4.0,
+                    )
+                } else {
+                    let sl_h = if hint.is_some() {
+                        18.0 + 2.0
+                            + crate::settings_panel::hint_height(hint.as_deref().unwrap_or(""))
+                    } else {
+                        18.0
+                    };
+                    (
+                        rect.x - surface.x,
+                        rect.y - surface.y,
+                        rect.x - surface.x,
+                        rect.y - surface.y + sl_h + 6.0,
+                    )
+                };
+                page_children.push(
+                    placed(Rect::new(label_x, label_y, 200.0, 18.0), (0.0, 0.0))
+                        .flex()
+                        .items_center()
+                        .child(text_line(
+                            label,
+                            COLOR_ON_SURFACE,
+                            14.0,
+                            18.0,
+                            crate::product_fonts::PRODUCT_FONT_REGULAR,
+                        ))
+                        .into_any_element(),
+                );
+                if let Some(hint) = hint {
+                    let sl_h = 18.0 + 2.0 + crate::settings_panel::hint_height(hint);
+                    let _ = sl_h;
+                    page_children.push(
+                        placed(
+                            Rect::new(
+                                rect.x - surface.x,
+                                rect.y - surface.y + 20.0,
+                                260.0,
+                                crate::settings_panel::hint_height(hint),
+                            ),
+                            (0.0, 0.0),
+                        )
+                        .child(wrapped_line(
+                            hint,
+                            COLOR_ON_SURFACE_VARIANT,
+                            12.5,
+                            16.0,
+                            260.0,
+                        ))
+                        .into_any_element(),
+                    );
+                }
+                for ctrl in slider_control(ctrl_x, ctrl_y, value, *fraction) {
+                    page_children.push(ctrl.into_any_element());
+                }
+            }
+            _ => {
+                page_children.push(line_element(paint, (surface.x, surface.y)).into_any_element());
+            }
+        }
+    }
+    let clip = clip.children(page_children);
+    let heading = placed(frame.heading, (0.0, 0.0))
+        .flex()
+        .items_center()
+        .child(text_line(
+            "Settings",
+            COLOR_ON_SURFACE,
+            16.0,
+            21.0,
+            crate::product_fonts::PRODUCT_FONT_SEMIBOLD,
+        ));
+    let close = placed(frame.close, (0.0, 0.0))
+        .rounded(px(6.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(crate::icons::icon("x", 18.0, COLOR_ON_SURFACE));
     let nav = frame.nav.into_iter().map(|item| {
         if let Some(category) = item.category {
             return placed(item.rect, (0.0, 0.0))
                 .flex()
-                .items_end()
-                .px(px(12.0))
-                .child(line(category.label(), COLOR_OUTLINE, 12.0, 16.0));
+                .items_center()
+                .child(text_line(
+                    category.label(),
+                    COLOR_ON_SURFACE_VARIANT,
+                    12.5,
+                    16.0,
+                    crate::product_fonts::PRODUCT_FONT_SEMIBOLD,
+                ));
         }
         let page = item.page.expect("a nav item is a category or a page");
-        let element = placed(item.rect, (0.0, 0.0))
-            .rounded_full()
+        placed(item.rect, (0.0, 0.0))
+            .rounded(px(6.0))
+            .when(item.current, |d| {
+                d.bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
+            })
             .flex()
             .items_center()
-            .px(px(12.0))
-            .child(line(
+            .pl(px(10.0))
+            .gap(px(10.0))
+            .child(crate::icons::icon(page.icon(), 18.0, COLOR_ON_SURFACE))
+            .child(text_line(
                 page.title(),
-                if item.current {
-                    COLOR_PRIMARY
-                } else {
-                    COLOR_ON_SURFACE
-                },
-                13.0,
+                COLOR_ON_SURFACE,
+                14.0,
                 18.0,
-            ));
-        if item.current {
-            element.bg(with_alpha(COLOR_ON_SURFACE, 0x14))
-        } else {
-            element
-        }
+                crate::product_fonts::PRODUCT_FONT_REGULAR,
+            ))
     });
     let focus_ring = frame.focused.map(|(rect, _)| {
         placed(
@@ -301,67 +609,48 @@ pub fn settings_layer(
             ),
             (0.0, 0.0),
         )
-        .rounded_full()
+        .rounded(px(6.0))
         .border_2()
         .border_color(rgba(COLOR_PRIMARY))
     });
-    let area = frame.page_area;
-    let pressed = frame.pressed;
-    // A page control's layer is clipped with the page; the others ride the
-    // panel.
-    let (page_state, panel_state) = match frame.hovered {
-        Some(Target::Button(r, _)) => (Some(state_layer(r, (area.x, area.y), pressed)), None),
-        Some(t) => (None, Some(state_layer(t.rect(), (0.0, 0.0), pressed))),
-        None => (None, None),
+    let state = match frame.hovered {
+        Some(Target::Button(r, _)) => Some(placed(r, (0.0, 0.0)).rounded(px(6.0)).bg(with_alpha(
+            COLOR_ON_SURFACE,
+            if frame.pressed {
+                PRESSED_ALPHA
+            } else {
+                HOVER_ALPHA
+            },
+        ))),
+        Some(Target::Close(r)) => Some(placed(r, (0.0, 0.0)).rounded(px(6.0)).bg(with_alpha(
+            COLOR_ON_SURFACE,
+            if frame.pressed {
+                PRESSED_ALPHA
+            } else {
+                HOVER_ALPHA
+            },
+        ))),
+        Some(Target::Nav(r)) => Some(placed(r, (0.0, 0.0)).rounded(px(6.0)).bg(with_alpha(
+            COLOR_ON_SURFACE,
+            if frame.pressed {
+                PRESSED_ALPHA
+            } else {
+                HOVER_ALPHA
+            },
+        ))),
+        None => None,
     };
-    let page = placed(area, (0.0, 0.0))
-        .overflow_hidden()
-        .children(
-            frame
-                .lines
-                .into_iter()
-                .map(|line| line_element(line, (area.x, area.y))),
-        )
-        .children(page_state);
-    let content = div()
-        .absolute()
-        .left(px(clip_left))
-        .top(px(clip_top))
-        .w(px((clip_right - clip_left).max(0.0)))
-        .h(px((clip_bottom - clip_top).max(0.0)))
-        .overflow_hidden()
-        .child(
-            div()
-                .absolute()
-                .left(px(-clip_left))
-                .top(px(-clip_top))
-                .w(px(viewport.0))
-                .h(px(viewport.1))
-                .child(
-                    placed(frame.title, (0.0, 0.0))
-                        .flex()
-                        .items_center()
-                        .child(line(frame.page.title(), COLOR_ON_SURFACE, 18.0, 24.0)),
-                )
-                .child(
-                    placed(frame.close, (0.0, 0.0))
-                        .rounded_full()
-                        .bg(with_alpha(COLOR_ON_SURFACE, 0x14))
-                        .child(chevron_or_cross(
-                            &ButtonKind::Close,
-                            COLOR_ON_SURFACE_VARIANT,
-                        )),
-                )
-                .children(nav)
-                .children(panel_state)
-                .child(page)
-                .children(focus_ring),
-        );
     div()
         .id("settings-surface")
         .absolute()
         .left(px(0.0))
         .top(px(0.0))
-        .child(drawer)
-        .child(content)
+        .w(px(viewport.0))
+        .h(px(viewport.1))
+        .child(clip)
+        .child(heading)
+        .child(close)
+        .children(nav)
+        .children(state)
+        .children(focus_ring)
 }

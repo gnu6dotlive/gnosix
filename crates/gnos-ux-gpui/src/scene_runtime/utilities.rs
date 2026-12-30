@@ -1894,6 +1894,35 @@ impl SceneHost {
                     S::Tint => p.material.tint = p.material.tint.step(dir),
                     S::Blur => p.material.blur = !p.material.blur,
                     S::BlurMask => p.material.blur_mask = p.material.blur_mask.toggled(),
+                    S::MaterialBlurRadius => {
+                        let now = p.material.blur_radius_px as i32;
+                        p.material.blur_radius_px =
+                            (now + i32::from(dir.signum()) * 2).clamp(0, 48) as u32;
+                    }
+                    S::EdgeLight => {
+                        let now = p.material.edge_light_bp as i32;
+                        p.material.edge_light_bp =
+                            (now + i32::from(dir.signum()) * 5).clamp(0, 100) as u32;
+                    }
+                    S::MaterialLight => {
+                        let now = p.material.light_pct as i32;
+                        p.material.light_pct =
+                            (now + i32::from(dir.signum()) * 5).clamp(0, 100) as u32;
+                    }
+                    S::LightAngle => {
+                        let now = p.material.light_angle_deg as i32;
+                        p.material.light_angle_deg =
+                            (now + i32::from(dir.signum()) * 15).rem_euclid(360) as u32;
+                    }
+                    S::MaterialGrain => {
+                        let now = p.material.grain_bp as i32;
+                        p.material.grain_bp = (now + i32::from(dir.signum())).clamp(0, 12) as u32;
+                    }
+                    S::MaterialGlass => {
+                        let now = p.material.glass_px as i32;
+                        p.material.glass_px =
+                            (now + i32::from(dir.signum()) * 2).clamp(0, 24) as u32;
+                    }
                     S::SurfaceOpacity(i) => {
                         if let Some((slug, _)) =
                             crate::surface_prefs::MATERIAL_SURFACES.get(usize::from(i))
@@ -2116,6 +2145,22 @@ impl SceneHost {
                 crate::surface_prefs::SettingsChanged::announce(cx);
                 self.refresh_settings_lines(cx);
             }
+            LiveControl::SurfaceChoice(setting, choice) => {
+                if setting == crate::settings_pages::SurfaceSetting::Tint {
+                    let mut p = crate::surface_prefs::current();
+                    if let Some(tint) =
+                        crate::surface_prefs::Tint::APPEARANCE.get(usize::from(choice))
+                    {
+                        p.material.tint = *tint;
+                    }
+                    let outcome = crate::surface_prefs::save(&p).map_err(|e| e.to_string());
+                    println!(
+                        "GNOS_UX_SETTINGS_LIVE surface={setting:?} choice={choice} outcome={outcome:?}"
+                    );
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                    self.refresh_settings_lines(cx);
+                }
+            }
             LiveControl::WallpaperEnabled
             | LiveControl::WallpaperPicture(_)
             | LiveControl::WallpaperFit => {
@@ -2196,7 +2241,7 @@ impl SceneHost {
                 #[cfg(feature = "r12-production-client")]
                 self.settings_keyboard_control(control, cx);
             }
-            LiveControl::ReducedMotion => {
+            LiveControl::ReducedMotion | LiveControl::ReducedMotionSet(_) => {
                 #[cfg(feature = "r12-production-client")]
                 self.settings_motion_control(control, cx);
             }
