@@ -214,6 +214,43 @@ pub fn look_for_context(
     look
 }
 
+/// ADR-018/V-006: the held card's face (`HeldCard` in the mockup's CSS): its
+/// form and face are the Deck's, its name is hidden, its corners stay for the
+/// card forms and vanish on a tile.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HeldCard {
+    pub width: f32,
+    pub height: f32,
+    pub radius: f32,
+    pub pip: f32,
+    pub pip_lift: f32,
+    pub tile: bool,
+    pub dark: bool,
+    pub corners: bool,
+}
+
+pub fn held_card(
+    form: crate::surface_prefs::CardForm,
+    face: crate::surface_prefs::CardFace,
+    width: f32,
+    height: f32,
+) -> HeldCard {
+    use crate::surface_prefs::{CardFace, CardForm};
+    let tile = form == CardForm::Tile;
+    let dark = tile || face == CardFace::Dark;
+    let share = if tile { 0.64 } else { 0.52 };
+    HeldCard {
+        width,
+        height,
+        radius: if tile { 12.0 } else { 5.0 },
+        pip: ((width - 2.0).max(0.0)) * share,
+        pip_lift: if form == CardForm::Tarot { 8.0 } else { 0.0 },
+        tile,
+        dark,
+        corners: !tile,
+    }
+}
+
 /// The look in force (the operator's `surfaces.json` when the lab is built,
 /// otherwise the default constants).
 pub fn current_look() -> DeckLook {

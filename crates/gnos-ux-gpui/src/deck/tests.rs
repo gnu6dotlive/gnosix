@@ -504,6 +504,15 @@ fn token_stacking_and_group_gaps_follow_the_look() {
     let gap_between = layout.modules[1].1.x - (layout.modules[0].1.x + TOKEN);
     assert!((gap_between + TOKEN * 0.42).abs() < 1e-3);
 
+    let mut spread = spaced;
+    spread.module_spread = true;
+    let layout = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 0.0, &spread);
+    let gap = layout.modules[1].1.x - (layout.modules[0].1.x + TOKEN);
+    assert!(
+        (gap - GAP * 0.75).abs() < 1e-3,
+        "an open surface spreads the tokens"
+    );
+
     prefs.deck_look.tok_stack = false;
     let unstacked = look_for(&prefs);
     let layout = deck_layout_spaced_with_look(&cards, &spacing, 0.0, 0.0, &unstacked);
@@ -522,4 +531,24 @@ fn token_stacking_and_group_gaps_follow_the_look() {
         "the groove widens the gap between the hand and the modules"
     );
     assert!(groove.group_groove_gap > groove.group_space_gap);
+}
+
+#[test]
+fn the_held_card_keeps_the_decks_form_and_face() {
+    use crate::surface_prefs::{CardFace, CardForm};
+    let playing = held_card(CardForm::Playing, CardFace::Ivory, 48.0, 67.0);
+    assert_eq!((playing.width, playing.height), (48.0, 67.0));
+    assert_eq!(playing.radius, 5.0);
+    assert!((playing.pip - 46.0 * 0.52).abs() < 1e-4);
+    assert_eq!(playing.pip_lift, 0.0);
+    assert!(!playing.dark && playing.corners);
+
+    let tile = held_card(CardForm::Tile, CardFace::Ivory, 48.0, 48.0);
+    assert_eq!(tile.radius, 12.0);
+    assert!(tile.tile && tile.dark && !tile.corners);
+    assert!((tile.pip - 46.0 * 0.64).abs() < 1e-4);
+
+    let tarot = held_card(CardForm::Tarot, CardFace::Dark, 48.0, 84.0);
+    assert_eq!(tarot.pip_lift, 8.0);
+    assert!(tarot.dark && tarot.corners && !tarot.tile);
 }

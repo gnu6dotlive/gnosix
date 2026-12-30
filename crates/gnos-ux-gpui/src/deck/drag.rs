@@ -97,6 +97,9 @@ pub struct DeckDrag {
     /// Where the pointer holds the ghost, from its top-left.
     pub grab: (f32, f32),
     pub size: f32,
+    /// V-006: the held card's height and suit (corners of the held face).
+    pub height: f32,
+    pub suit: &'static str,
     target: DropTarget,
     gaps: Vec<Gap>,
     /// How much of its slot a card being carried still holds.
@@ -105,6 +108,7 @@ pub struct DeckDrag {
 }
 
 impl DeckDrag {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         source: DragSource,
         key: String,
@@ -113,6 +117,8 @@ impl DeckDrag {
         pointer: (f32, f32),
         grab: (f32, f32),
         size: f32,
+        height: f32,
+        suit: &'static str,
     ) -> Self {
         Self {
             source,
@@ -122,6 +128,8 @@ impl DeckDrag {
             pointer,
             grab,
             size,
+            height,
+            suit,
             target: DropTarget::Cancel,
             gaps: Vec::new(),
             source_width: Follow::at(current_look().card_w),
@@ -135,7 +143,7 @@ impl DeckDrag {
             self.pointer.0 - self.grab.0,
             self.pointer.1 - self.grab.1,
             self.size,
-            self.size,
+            self.height,
         )
     }
 

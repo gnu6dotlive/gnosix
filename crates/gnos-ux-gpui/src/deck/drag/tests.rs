@@ -37,6 +37,8 @@ fn drag(source: DragSource, key: &str) -> DeckDrag {
         (0.0, 0.0),
         (24.0, 24.0),
         48.0,
+        67.0,
+        "♣",
     )
 }
 
@@ -284,4 +286,12 @@ fn a_running_card_dropped_on_the_stash_handle_targets_the_stash() {
         ),
         DropTarget::Stash
     );
+}
+
+#[test]
+fn the_ghost_keeps_the_cards_width_and_height() {
+    let drag = drag(DragSource::Card { pinned: true }, "a");
+    let g = drag.ghost();
+    assert_eq!((g.width, g.height), (48.0, 67.0));
+    assert_eq!(drag.suit, "♣");
 }

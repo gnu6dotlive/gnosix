@@ -28,9 +28,17 @@ pub fn handle_rect(base: blobin_ui_core::layout::Rect) -> blobin_ui_core::layout
     // Agnosix M6: a card-sized handle (32 × the card's height) right of the row.
     const WIDTH: f32 = 32.0;
     const GAP: f32 = 16.0;
-    let height = crate::deck::current_look().card_h;
+    let look = crate::deck::current_look();
+    // ADR-018: a groove widens the gap between the modules and the cache
+    // too; an ordinary group keeps the mockup's space.
+    let gap = if look.deck_groups == crate::surface_prefs::DeckGroups::Groove {
+        GAP.max(look.group_groove_gap)
+    } else {
+        GAP
+    };
+    let height = look.card_h;
     blobin_ui_core::layout::Rect::new(
-        base.x + base.width + GAP,
+        base.x + base.width + gap,
         base.y + (base.height - height) / 2.0,
         WIDTH,
         height,

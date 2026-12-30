@@ -15,8 +15,8 @@ groupes en espace (`deck_groups: space`).
 
 | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|
-| pleine image 916×1042 | **0.011729** | **0.029105** | **0.011478** | **pass** |
-| rail gauche 60×1042 | **0.007193** | **0.028679** | **0.007153** | **pass** |
+| pleine image 916×1042 | **0.011699** | **0.029049** | **0.011447** | **pass** |
+| rail gauche 60×1042 | **0.007158** | **0.028503** | **0.007118** | **pass** |
 
 - Les trois modules ne sont plus qu’un jeton rond ivoire « Modules »
   (glyphe `category`, ADR-018), placé dans la rangée ; les modules restent

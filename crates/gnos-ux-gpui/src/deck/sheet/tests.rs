@@ -183,6 +183,11 @@ fn a_secondary_click_toggles_and_rows_activate_on_release() {
 fn the_modules_menu_sheet_lists_one_row_per_module() {
     use crate::deck::modules::DeckModuleId as M;
     assert_eq!(SheetItem::Module(M::Dictation).text(), "Dictation");
+    assert_eq!(SheetItem::Module(M::Dictation).icon(), "microphone");
+    assert_eq!(SheetItem::Module(M::Settings).icon(), "settings");
+    assert_eq!(SheetItem::Module(M::AppStack).icon(), "apps");
+    assert_eq!(SheetItem::Pin.icon(), "pin");
+    assert_eq!(SheetItem::Stash { index: 0 }.icon(), "archive");
     assert_eq!(SheetItem::Module(M::Settings).text(), "Settings");
     assert_eq!(SheetItem::Module(M::AppStack).text(), "Applications");
     assert_eq!(
