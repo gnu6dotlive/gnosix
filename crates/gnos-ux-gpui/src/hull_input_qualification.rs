@@ -17,6 +17,7 @@
 //! It is compiled only for the `qualification-surfaces` build and never runs
 //! unless `GNOS_UX_QUALIFY_HULL_INPUT` is set.
 
+use crate::theme::rgba;
 use gnos_ux_surface::{
     grammar::{
         BarReservationPolicy, BarSensingPolicy, ConnectiveHullGeometry, GeometryRect,
@@ -28,7 +29,7 @@ use gpui::prelude::*;
 use gpui::{
     App, Bounds, Context, DispatchPhase, MouseDownEvent, MouseExitEvent, MouseMoveEvent,
     PathBuilder, Render, Window, WindowBackgroundAppearance, WindowBounds, WindowKind,
-    WindowOptions, canvas, div, point, px, rgba,
+    WindowOptions, canvas, div, point, px,
 };
 
 use crate::product_scene::ProductLayout;

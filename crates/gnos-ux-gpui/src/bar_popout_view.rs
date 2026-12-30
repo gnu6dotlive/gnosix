@@ -12,9 +12,10 @@ use crate::reference_bar::{
     COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY,
     COLOR_SURFACE_CONTAINER_HIGHEST,
 };
+use crate::theme::rgba;
 use gpui::{
     Bounds, ContentMask, Div, IntoElement, ParentElement, Pixels, Rgba, Styled, Window, canvas,
-    div, point, px, rgba, size,
+    div, point, px, size,
 };
 
 const TEXT_SMALL: f32 = 12.0;

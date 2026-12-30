@@ -10,9 +10,9 @@ use crate::reference_bar::{
     COLOR_ON_PRIMARY, COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT,
     COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST,
 };
+use crate::theme::rgba;
 use gpui::{
-    Bounds, Div, ParentElement, PathBuilder, Styled, canvas, div, point, prelude::FluentBuilder,
-    px, rgba,
+    Bounds, Div, ParentElement, PathBuilder, Styled, canvas, div, point, prelude::FluentBuilder, px,
 };
 
 fn placed(rect: (f32, f32, f32, f32)) -> Div {

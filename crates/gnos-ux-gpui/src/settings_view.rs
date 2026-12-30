@@ -16,11 +16,12 @@ use crate::reference_bar::{
 };
 use crate::settings_pages::SettingsLine;
 use crate::settings_panel::{LinePaint, SettingsFrame, Target};
+use crate::theme::rgba;
 use blobin_ui_core::layout::Rect;
 use gnos_i18n::t;
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    AnyElement, Div, InteractiveElement, IntoElement, ParentElement, Rgba, Styled, div, px, rgba,
+    AnyElement, Div, InteractiveElement, IntoElement, ParentElement, Rgba, Styled, div, px,
 };
 
 const COLOR_OUTLINE: u32 = 0x918f9aff;

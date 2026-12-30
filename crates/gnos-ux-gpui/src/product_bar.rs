@@ -1,3 +1,4 @@
+use crate::theme::rgba;
 use crate::{
     product_audio::{ProductAudioEndpointState, ProductAudioPresentation},
     product_audio_action::{AudioIntent, ExactAudioEndpointRef},
@@ -17,7 +18,7 @@ use gnos_ux_surface::{
     },
 };
 use gpui::App;
-use gpui::{Div, Stateful, div, prelude::*, px, rgba, white};
+use gpui::{Div, Stateful, div, prelude::*, px, white};
 use std::rc::Rc;
 use std::time::Duration;
 

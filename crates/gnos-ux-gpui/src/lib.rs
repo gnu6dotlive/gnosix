@@ -94,12 +94,14 @@ pub mod reference_status_fixture;
 #[cfg(feature = "component-lab")]
 pub mod reference_tray_fixture;
 pub mod scene_runtime;
+pub mod theme;
 
+use crate::theme::rgba;
 use gnos_ux_surface::SurfaceRole;
 use gpui::{
     App, Bounds, Context, FontWeight, IntoElement, Pixels, Render, Size, Window,
     WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, div, layer_shell::*,
-    point, prelude::*, px, rems, rgba, white,
+    point, prelude::*, px, rems, white,
 };
 
 // These values make the first product surfaces observable without ratifying product geometry.

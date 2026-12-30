@@ -21,9 +21,12 @@
 use crate::bar_popout_host::PopoutFrame;
 use crate::product_shell_material::{ShellBorder, ShellMaterial};
 use crate::rail_topology::RailSide;
+use crate::surface_prefs::{MaterialPrefs, Tint};
+use crate::theme::rgba;
 use gnos_ux_surface::grammar::Point2;
 use gnos_ux_surface::grammar::shell_field::{FieldBox, ShellField};
-use gpui::{Bounds, PathBuilder, Pixels, Window, point, px, rgba};
+use gpui::{Bounds, Corners, PathBuilder, Pixels, RenderImage, Window, point, px};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// The colour the field paints this frame (0: the field is off). A surface's
@@ -254,6 +257,10 @@ pub struct ShellShape {
 pub struct ShellFieldCache {
     key: Option<String>,
     shape: ShellShape,
+    /// The field behind the last traced shape, kept for the material paint.
+    field: Option<ShellField>,
+    /// The last material image and the look it was rendered for.
+    material: Option<(String, Arc<RenderImage>)>,
     /// (members, edge loops) last receipted.
     reported: Option<(usize, usize)>,
 }
@@ -307,10 +314,284 @@ impl ShellFieldCache {
                 );
             }
             self.shape = ShellShape { edge };
+            self.field = Some(field);
             self.key = Some(key);
         }
         &self.shape
     }
+
+    /// The material image for the current shell shape and the operator's
+    /// material preferences, cached until either changes. It is the mockup's
+    /// WebGL law (`gnu6/desk` `material-gl.js` / `material-law.js`) written a
+    /// third time in Rust: wallpaper seen through the tint, the rim's light
+    /// and glass, the grain, and the one-pixel edge line. The hollow stays
+    /// transparent so the desktop layer's wallpaper shows through.
+    pub fn material_image(
+        &mut self,
+        prefs: &MaterialPrefs,
+        ivory: bool,
+    ) -> Option<Arc<RenderImage>> {
+        let field = self.field.as_ref()?;
+        let key = format!(
+            "{}|{:?}|{ivory}",
+            self.key.as_deref().unwrap_or_default(),
+            prefs
+        );
+        if let Some((cached, image)) = &self.material
+            && cached == &key
+        {
+            return Some(image.clone());
+        }
+        let image = Arc::new(RenderImage::new(vec![image::Frame::new(
+            render_material_rgba(field, prefs, ivory),
+        )]));
+        self.material = Some((key, image.clone()));
+        Some(image)
+    }
+}
+
+/// Paint the material image in the output's bounds (premultiplied BGRA).
+pub fn paint_material(bounds: Bounds<Pixels>, image: Arc<RenderImage>, window: &mut Window) {
+    let corners = Corners {
+        top_left: px(0.0),
+        top_right: px(0.0),
+        bottom_right: px(0.0),
+        bottom_left: px(0.0),
+    };
+    let _ = window.paint_image(bounds, bounds, corners, image, 0, false);
+}
+
+/// The material's derived look, in the shader's units.
+#[derive(Clone, Debug, PartialEq)]
+struct MaterialLook {
+    tint: [f32; 3],
+    opacity: f32,
+    blur: f32,
+    edge: f32,
+    light: f32,
+    light_angle: f32,
+    grain: f32,
+    glass: f32,
+    ink: [f32; 3],
+    wp: [[f32; 3]; 6],
+    dot: [f32; 4],
+    ivory: bool,
+}
+
+impl MaterialLook {
+    fn derive(prefs: &MaterialPrefs, ivory: bool) -> Self {
+        let (surface, _) = if ivory {
+            Tint::Ivory.palette()
+        } else {
+            prefs.tint.palette()
+        };
+        let tint = surface.map(|v| f32::from(v) / 255.0);
+        let (wp, dot) = crate::theme::wallpaper_colours();
+        let f = |v: u8| f32::from(v) / 255.0;
+        let wp = wp.map(|c| c.map(f));
+        let dot = if ivory {
+            // tokens.js IVORY --wp-dot: rgba(60, 48, 30, .08)
+            [f(dot[0]), f(dot[1]), f(dot[2]), 0.08]
+        } else {
+            // tokens.js TOKENS --wp-dot: rgba(0, 0, 0, .18)
+            [f(dot[0]), f(dot[1]), f(dot[2]), 0.18]
+        };
+        let ink_u8 = if ivory {
+            [0x1b, 0x1a, 0x20]
+        } else {
+            [0xf7, 0xf3, 0xed]
+        };
+        Self {
+            tint,
+            opacity: if prefs.translucent {
+                prefs.shell_opacity_pct as f32 / 100.0
+            } else {
+                1.0
+            },
+            blur: if prefs.blur {
+                prefs.blur_radius_px as f32
+            } else {
+                0.0
+            },
+            edge: prefs.edge_light_bp as f32 / 100.0 * 0.22,
+            light: prefs.light_pct as f32 / 100.0,
+            light_angle: prefs.light_angle_deg as f32,
+            grain: prefs.grain_bp as f32 / 100.0,
+            glass: prefs.glass_px as f32,
+            ink: ink_u8.map(f),
+            wp,
+            dot,
+            ivory,
+        }
+    }
+}
+
+fn pcg(v: u32) -> u32 {
+    let state = v.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
+    let word = ((state >> ((state >> 28).wrapping_add(4))) ^ state).wrapping_mul(277_803_737);
+    (word >> 22) ^ word
+}
+
+fn grain_at(ix: i32, iy: i32) -> f32 {
+    let v = (ix as u32).wrapping_add(pcg(iy as u32));
+    pcg(v) as f32 / 4_294_967_295.0 * 2.0 - 1.0
+}
+
+fn clamp01(v: f32) -> f32 {
+    v.clamp(0.0, 1.0)
+}
+
+fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
+}
+
+fn saturate3(c: [f32; 3]) -> [f32; 3] {
+    let s = 1.2_f32;
+    [
+        clamp01(
+            (0.213 + 0.787 * s) * c[0] + (0.715 - 0.715 * s) * c[1] + (0.072 - 0.072 * s) * c[2],
+        ),
+        clamp01(
+            (0.213 - 0.213 * s) * c[0] + (0.715 + 0.285 * s) * c[1] + (0.072 - 0.072 * s) * c[2],
+        ),
+        clamp01(
+            (0.213 - 0.213 * s) * c[0] + (0.715 - 0.715 * s) * c[1] + (0.072 + 0.928 * s) * c[2],
+        ),
+    ]
+}
+
+fn pool(
+    under: [f32; 3],
+    q: (f32, f32),
+    at: (f32, f32),
+    size: (f32, f32),
+    stop: f32,
+    colour: [f32; 3],
+    dims: (f32, f32),
+) -> [f32; 3] {
+    let (w, h) = dims;
+    let dx = (q.0 - at.0 * w) / (size.0 * w);
+    let dy = (q.1 - at.1 * h) / (size.1 * h);
+    let a = 1.0 - clamp01((dx * dx + dy * dy).sqrt() / stop);
+    mix(under, colour, a)
+}
+
+/// `wallpaper(q)` of the mockup's shader, term for term.
+fn wallpaper_at(q: (f32, f32), w: f32, h: f32, look: &MaterialLook) -> [f32; 3] {
+    let th = 160.0_f32.to_radians();
+    let (dx, dy) = (th.sin(), -th.cos());
+    let line = (w * dx).abs() + (h * dy).abs();
+    let t = clamp01(((q.0 - w * 0.5) * dx + (q.1 - h * 0.5) * dy) / line + 0.5);
+    let mut rgb = if t < 0.6 {
+        mix(look.wp[3], look.wp[4], t / 0.6)
+    } else {
+        mix(look.wp[4], look.wp[5], (t - 0.6) / 0.4)
+    };
+    rgb = pool(rgb, q, (0.55, 0.20), (0.40, 0.40), 0.70, look.wp[2], (w, h));
+    rgb = pool(rgb, q, (0.80, 0.70), (0.50, 0.60), 0.65, look.wp[1], (w, h));
+    rgb = pool(rgb, q, (0.18, 0.30), (0.60, 0.70), 0.60, look.wp[0], (w, h));
+    let cell = (22.0_f32, 26.0_f32);
+    let mx = q.0.rem_euclid(cell.0) - cell.0 * 0.5;
+    let my = q.1.rem_euclid(cell.1) - cell.1 * 0.5;
+    let sharp = 1.0 - clamp01(((mx * mx + my * my).sqrt() - 1.4) / 0.2);
+    let mean = std::f32::consts::PI * 2.25 / (22.0 * 26.0);
+    let da = look.dot[3] * mean + (sharp - mean) * clamp01(1.0 - look.blur / 3.0) * look.dot[3];
+    mix(rgb, [look.dot[0], look.dot[1], look.dot[2]], da)
+}
+
+/// One pixel of the matter, premultiplied RGBA, exactly as the shader writes
+/// it (before conversion to BGRA bytes).
+fn material_pixel(field: &ShellField, look: &MaterialLook, qx: f32, qy: f32) -> [f32; 4] {
+    let w = 1.0_f32;
+    let f = -field.distance(qx, qy);
+    let cover = clamp01(0.5 + f / w);
+    let line = clamp01(0.5 + (0.5 - f.abs()) / w);
+    let mut out = [0.0_f32; 4];
+    if cover > 0.0 {
+        let mut n = (0.0_f32, 0.0_f32);
+        if f < 18.0 && (look.light > 0.0 || look.glass > 0.0) {
+            let gx = (field.distance(qx + 1.0, qy) - field.distance(qx - 1.0, qy)) * 0.5;
+            let gy = (field.distance(qx, qy + 1.0) - field.distance(qx, qy - 1.0)) * 0.5;
+            // f = -distance, so the field's outward normal toward the hole is
+            // -∇f = ∇distance.
+            let g = (gx * gx + gy * gy).sqrt();
+            if g > 1e-9 {
+                n = (gx / g, gy / g);
+            }
+        }
+        let rim = clamp01(1.0 - f / 18.0);
+        let gr = rim * rim * look.glass;
+        let q = (qx + n.0 * gr, qy + n.1 * gr);
+        let (ow, oh) = field.output;
+        let mut rgb = saturate3(wallpaper_at(q, ow, oh, look));
+        rgb = [
+            look.tint[0] * look.opacity + rgb[0] * (1.0 - look.opacity),
+            look.tint[1] * look.opacity + rgb[1] * (1.0 - look.opacity),
+            look.tint[2] * look.opacity + rgb[2] * (1.0 - look.opacity),
+        ];
+        let th = look.light_angle.to_radians();
+        let face = (n.0 * th.sin() - n.1 * th.cos()).max(0.0);
+        let l = look.light * face * clamp01(1.0 - f / 8.0);
+        rgb = mix(rgb, look.ink, 0.5 * l);
+        let gn = grain_at(qx.floor() as i32, qy.floor() as i32) * look.grain;
+        rgb = [
+            clamp01(rgb[0] + gn),
+            clamp01(rgb[1] + gn),
+            clamp01(rgb[2] + gn),
+        ];
+        out = [rgb[0] * cover, rgb[1] * cover, rgb[2] * cover, cover];
+    }
+    if line > 0.0 {
+        let ea = look.edge * line;
+        let e = [look.ink[0] * ea, look.ink[1] * ea, look.ink[2] * ea, ea];
+        out = [
+            e[0] + out[0] * (1.0 - e[3]),
+            e[1] + out[1] * (1.0 - e[3]),
+            e[2] + out[2] * (1.0 - e[3]),
+            e[3] + out[3] * (1.0 - e[3]),
+        ];
+    }
+    out
+}
+
+fn render_material_rgba(
+    field: &ShellField,
+    prefs: &MaterialPrefs,
+    ivory: bool,
+) -> image::RgbaImage {
+    let (w, h) = (field.output.0.max(1.0), field.output.1.max(1.0));
+    let (iw, ih) = (w.round() as u32, h.round() as u32);
+    let look = MaterialLook::derive(prefs, ivory);
+    let mut bytes = Vec::with_capacity(iw as usize * ih as usize * 4);
+    for iy in 0..ih {
+        for ix in 0..iw {
+            let qx = ix as f32 + 0.5;
+            let qy = iy as f32 + 0.5;
+            let p = material_pixel(field, &look, qx, qy);
+            let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+            // GPUI's image atlas wants straight BGRA: undo the shader's
+            // premultiplication before storing.
+            let a = p[3].clamp(0.0, 1.0);
+            let straight = |c: f32| {
+                if a > 0.0 {
+                    (c / a).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                }
+            };
+            bytes.extend_from_slice(&[
+                q(straight(p[2])),
+                q(straight(p[1])),
+                q(straight(p[0])),
+                q(a),
+            ]);
+        }
+    }
+    image::RgbaImage::from_raw(iw, ih, bytes).expect("material buffer has its exact size")
 }
 
 /// Paint the shell as one path (the output with the edge's loops as holes),
@@ -347,15 +628,20 @@ pub fn paint(
         builder.add_polygon(&points, true);
     }
     if let Ok(path) = builder.build() {
-        let alpha = (EDGE_LIGHT_MIX * 255.0).round() as u8;
+        // The compositor/path fallback (a picture wallpaper or a Bar
+        // transition): the stored edge light and theme ink; the full
+        // material law (light, grain, glass) rides the material image.
+        let prefs = crate::surface_prefs::current();
+        let mix = prefs.material.edge_light_bp as f32 / 100.0 * 0.22;
+        let ink = if crate::theme::is_ivory() {
+            [0x1b, 0x1a, 0x20]
+        } else {
+            EDGE_INK
+        };
+        let alpha = (mix * 255.0).round() as u8;
         window.paint_path(
             path,
-            rgba(u32::from_be_bytes([
-                EDGE_INK[0],
-                EDGE_INK[1],
-                EDGE_INK[2],
-                alpha,
-            ])),
+            rgba(u32::from_be_bytes([ink[0], ink[1], ink[2], alpha])),
         );
     }
 }
@@ -640,6 +926,159 @@ mod tests {
             inset.topology(4.0).components,
             2,
             "a surface that leaves the frame's edge paints disowned"
+        );
+    }
+    fn field() -> ShellField {
+        ShellField {
+            output: (120.0, 80.0),
+            hollow: FieldBox::new(20.0, 10.0, 110.0, 70.0, 8.0),
+            members: Vec::new(),
+            blend: 0.0,
+            corner: gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
+        }
+    }
+
+    fn wide_field() -> ShellField {
+        ShellField {
+            output: (200.0, 100.0),
+            hollow: FieldBox::new(60.0, 20.0, 140.0, 80.0, 8.0),
+            members: Vec::new(),
+            blend: 0.0,
+            corner: gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
+        }
+    }
+
+    #[test]
+    fn the_material_is_transparent_in_the_hole_and_opaque_on_the_shell() {
+        let field = field();
+        let look = MaterialLook::derive(&MaterialPrefs::DEFAULT, false);
+        let hole = material_pixel(&field, &look, 60.5, 40.5);
+        assert_eq!(hole, [0.0, 0.0, 0.0, 0.0]);
+        let shell = material_pixel(&field, &look, 8.5, 40.5);
+        assert!((shell[3] - 1.0).abs() < 1e-4);
+        assert!(shell[0] > 0.0 && shell[0] < 0.5);
+    }
+
+    #[test]
+    fn the_edge_light_and_ink_follow_the_theme_and_stored_hundredths() {
+        let default = MaterialPrefs::DEFAULT;
+        let dark = MaterialLook::derive(&default, false);
+        assert!((dark.edge - 0.36 * 0.22).abs() < 1e-6);
+        assert_eq!(dark.ink, [247.0 / 255.0, 243.0 / 255.0, 237.0 / 255.0]);
+        let mut brighter = default.clone();
+        brighter.edge_light_bp = 80;
+        let look = MaterialLook::derive(&brighter, true);
+        assert!((look.edge - 0.8 * 0.22).abs() < 1e-6);
+        assert_eq!(
+            look.ink,
+            [
+                0x1b as f32 / 255.0,
+                0x1a as f32 / 255.0,
+                0x20 as f32 / 255.0
+            ]
+        );
+        // At the boundary the edge line carries the ink alpha; higher edge
+        // light gives a stronger line, and Ivory uses dark ink.
+        let field = field();
+        let a0 = material_pixel(&field, &MaterialLook::derive(&default, false), 20.5, 40.5);
+        let a1 = material_pixel(&field, &look, 20.5, 40.5);
+        assert!(a1[3] > a0[3], "edge light raised alpha");
+        assert!(a1[0] < a0[0], "Ivory ink is darker than the dark theme's");
+    }
+
+    #[test]
+    fn the_light_rim_faces_its_direction_and_glass_bends_the_rim_only() {
+        let field = wide_field();
+        let mut prefs = MaterialPrefs::DEFAULT;
+        prefs.edge_light_bp = 0;
+        prefs.shell_opacity_pct = 100;
+        prefs.light_pct = 100;
+        // Right frame pixel just beside the hollow: its normal points left
+        // (toward the hole); a light from the left (270 deg) lights it, a
+        // light from the right (90 deg) does not.
+        let from_left = MaterialLook::derive(
+            &MaterialPrefs {
+                light_angle_deg: 270,
+                ..prefs.clone()
+            },
+            false,
+        );
+        let from_right = MaterialLook::derive(
+            &MaterialPrefs {
+                light_angle_deg: 90,
+                ..prefs.clone()
+            },
+            false,
+        );
+        let lit = material_pixel(&field, &from_left, 140.5, 50.5);
+        let unlit = material_pixel(&field, &from_right, 140.5, 50.5);
+        assert!(lit[0] > unlit[0] + 0.02, "{lit:?} vs {unlit:?}");
+        // Glass shifts what the rim shows, but leaves the deep matter alone.
+        // Keep the default translucency so the wallpaper shows through the
+        // tint and the rim's bent sample is visible.
+        let mut translucent = prefs.clone();
+        translucent.shell_opacity_pct = 84;
+        let glass = MaterialLook::derive(
+            &MaterialPrefs {
+                glass_px: 12,
+                ..translucent.clone()
+            },
+            false,
+        );
+        let flat = MaterialLook::derive(&translucent, false);
+        let rim_glass = material_pixel(&field, &glass, 140.5, 50.5);
+        let rim_flat = material_pixel(&field, &flat, 140.5, 50.5);
+        assert!(
+            (rim_glass[0] - rim_flat[0]).abs() > 1e-4,
+            "glass bends the rim"
+        );
+        let deep_glass = material_pixel(&field, &glass, 30.5, 50.5);
+        let deep_flat = material_pixel(&field, &flat, 30.5, 50.5);
+        assert_eq!(deep_glass, deep_flat);
+    }
+
+    #[test]
+    fn grain_is_a_fixed_pixel_noise_bounded_by_its_preference() {
+        assert_eq!(grain_at(0, 0), grain_at(0, 0));
+        let field = wide_field();
+        let mut prefs = MaterialPrefs::DEFAULT;
+        prefs.edge_light_bp = 0;
+        prefs.shell_opacity_pct = 100;
+        let mut grainy = prefs.clone();
+        grainy.grain_bp = 6;
+        let flat = MaterialLook::derive(&prefs, false);
+        let loud = MaterialLook::derive(&grainy, false);
+        let base = material_pixel(&field, &flat, 30.5, 50.5);
+        let mut changed = false;
+        for x in 25..40 {
+            let p = material_pixel(&field, &loud, x as f32 + 0.5, 50.5);
+            assert!((p[0] - base[0]).abs() <= 0.06 + 1e-3);
+            if (p[0] - base[0]).abs() > 1e-4 {
+                changed = true;
+            }
+        }
+        assert!(changed, "grain must vary between pixels");
+    }
+
+    #[test]
+    fn ivory_tints_the_material_light_and_wallpaper() {
+        let field = wide_field();
+        let prefs = MaterialPrefs::DEFAULT;
+        let dark = MaterialLook::derive(&prefs, false);
+        let light = MaterialLook::derive(&prefs, true);
+        assert_eq!(
+            light.tint,
+            [
+                0xf4 as f32 / 255.0,
+                0xef as f32 / 255.0,
+                0xe6 as f32 / 255.0
+            ]
+        );
+        let dark_px = material_pixel(&field, &dark, 30.5, 50.5);
+        let light_px = material_pixel(&field, &light, 30.5, 50.5);
+        assert!(
+            light_px[0] > dark_px[0] + 0.3,
+            "Ivory matter is light: {light_px:?} vs {dark_px:?}"
         );
     }
 }

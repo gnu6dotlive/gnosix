@@ -12,10 +12,11 @@ use crate::desktop_modules::{DesktopModules, ModuleKind, ModulePlace};
 use crate::notification_view::line;
 use crate::product_fonts::PRODUCT_FONT_SEMIBOLD;
 use crate::reference_bar::{COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_PRIMARY};
+use crate::theme::rgba;
 use gpui::prelude::*;
 use gpui::{
     App, AppContext, Bounds, Context, Entity, EventEmitter, InteractiveElement, IntoElement,
-    ParentElement, Render, RenderImage, Styled, Subscription, Window, div, point, px, rgba, size,
+    ParentElement, Render, RenderImage, Styled, Subscription, Window, div, point, px, size,
 };
 use std::sync::Arc;
 
@@ -151,8 +152,9 @@ impl DesktopModel {
 pub struct DesktopLayer {
     model: Entity<DesktopModel>,
     _observe: Subscription,
-    /// PARITE-AGNOSIX: the default `lueur` ground, rasterised once per size.
-    fallback: Option<((u32, u32), Arc<RenderImage>)>,
+    /// PARITE-AGNOSIX: the default `lueur` ground, rasterised once per size
+    /// and theme.
+    fallback: Option<((u32, u32, bool), Arc<RenderImage>)>,
 }
 
 impl DesktopLayer {
@@ -468,6 +470,17 @@ impl Render for DesktopLayer {
             window.remove_window();
             return div();
         }
+        let ivory = {
+            #[cfg(feature = "component-lab")]
+            {
+                crate::surface_prefs::current().material.tint == crate::surface_prefs::Tint::Ivory
+            }
+            #[cfg(not(feature = "component-lab"))]
+            {
+                false
+            }
+        };
+        crate::theme::set_ivory(ivory);
         let viewport = window.viewport_size();
         let viewport = (f32::from(viewport.width), f32::from(viewport.height));
         let scale = window.scale_factor();
@@ -594,11 +607,11 @@ impl Render for DesktopLayer {
                 if self
                     .fallback
                     .as_ref()
-                    .is_none_or(|((fw, fh), _)| (*fw, *fh) != (w, h))
+                    .is_none_or(|((fw, fh, fivory), _)| (*fw, *fh, *fivory) != (w, h, ivory))
                 {
                     let pixels = agnosix_wallpaper_image(w, h);
                     let image = Arc::new(RenderImage::new(vec![image::Frame::new(pixels)]));
-                    if let Some((_, old)) = self.fallback.replace(((w, h), image)) {
+                    if let Some((_, old)) = self.fallback.replace(((w, h, ivory), image)) {
                         cx.drop_image(old, None);
                     }
                 }
@@ -635,13 +648,15 @@ fn agnosix_wallpaper_image(width: u32, height: u32) -> image::RgbaImage {
 /// One pixel of the `lueur` ground, composited in the wallpaper's CSS order
 /// (the first radial gradient list entry is on top): ground gradient, wp-3
 /// pool, wp-2 pool, wp-1 pool, then the dot weave.
-fn agnosix_wallpaper_rgb(x: f32, y: f32, width: f32, height: f32) -> [u8; 3] {
-    let wp1 = [0x8a as f32, 0x6a as f32, 0x3e as f32];
-    let wp2 = [0x5b as f32, 0x44 as f32, 0x26 as f32];
-    let wp3 = [0xb0 as f32, 0x8a as f32, 0x55 as f32];
-    let wp4 = [0x3d as f32, 0x2e as f32, 0x1c as f32];
-    let wp5 = [0x2a as f32, 0x20 as f32, 0x16 as f32];
-    let wp6 = [0x1b as f32, 0x15 as f32, 0x0e as f32];
+pub(crate) fn agnosix_wallpaper_rgb(x: f32, y: f32, width: f32, height: f32) -> [u8; 3] {
+    let (wp, dot) = crate::theme::wallpaper_colours();
+    let f = |c: u8| f32::from(c);
+    let wp1 = [f(wp[0][0]), f(wp[0][1]), f(wp[0][2])];
+    let wp2 = [f(wp[1][0]), f(wp[1][1]), f(wp[1][2])];
+    let wp3 = [f(wp[2][0]), f(wp[2][1]), f(wp[2][2])];
+    let wp4 = [f(wp[3][0]), f(wp[3][1]), f(wp[3][2])];
+    let wp5 = [f(wp[4][0]), f(wp[4][1]), f(wp[4][2])];
+    let wp6 = [f(wp[5][0]), f(wp[5][1]), f(wp[5][2])];
     let lerp = |a: [f32; 3], b: [f32; 3], t: f32| -> [f32; 3] {
         [
             a[0] + (b[0] - a[0]) * t,
@@ -717,7 +732,11 @@ fn agnosix_wallpaper_rgb(x: f32, y: f32, width: f32, height: f32) -> [u8; 3] {
     let tx = (x.rem_euclid(22.0) - 11.0) / 1.0;
     let ty = (y.rem_euclid(26.0) - 13.0) / 2.0;
     if tx * tx + ty * ty <= 1.0 {
-        rgb = over(rgb, [0.0, 0.0, 0.0], 0.18);
+        rgb = over(
+            rgb,
+            [f(dot[0]), f(dot[1]), f(dot[2])],
+            f32::from(dot[3]) / 255.0,
+        );
     }
     [
         rgb[0].round().clamp(0.0, 255.0) as u8,

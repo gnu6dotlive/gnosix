@@ -11,10 +11,11 @@ use crate::notification_view::{line, with_alpha};
 use crate::reference_bar::{
     COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST,
 };
+use crate::theme::rgba;
 use crate::workspace_panel::{Carried, WorkspaceEffect, WsRow};
 use gpui::{
     Bounds, Div, ImageSource, ObjectFit, ParentElement, RenderImage, Rgba, Styled, StyledImage,
-    canvas, div, img, point, prelude::FluentBuilder, px, rgba, size,
+    canvas, div, img, point, prelude::FluentBuilder, px, size,
 };
 use std::collections::HashMap;
 use std::sync::Arc;

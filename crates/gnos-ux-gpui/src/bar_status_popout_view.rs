@@ -10,7 +10,8 @@ use crate::reference_bar::{
     COLOR_ON_PRIMARY, COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT,
     COLOR_PRIMARY, COLOR_SURFACE_CONTAINER, COLOR_SURFACE_CONTAINER_HIGHEST,
 };
-use gpui::{Div, ParentElement, Styled, canvas, div, px, rgba};
+use crate::theme::rgba;
+use gpui::{Div, ParentElement, Styled, canvas, div, px};
 
 const TEXT_SMALL: f32 = 12.0;
 const TEXT_BODY: f32 = 13.0;

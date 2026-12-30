@@ -1,4 +1,5 @@
 //! Development-only frozen endpoints. Uses production geometry, painter and content.
+use crate::theme::rgba;
 use crate::{
     lab_topology_view::{ComparisonContent, content_fixture},
     product_design::{ProductControlFocus, installed_application_item},
@@ -13,9 +14,7 @@ use gnos_ux_surface::{
     },
     scene::{MonitorSceneId, SceneEpoch},
 };
-use gpui::{
-    AnyElement, Context, FocusHandle, Render, Window, canvas, div, point, prelude::*, px, rgba,
-};
+use gpui::{AnyElement, Context, FocusHandle, Render, Window, canvas, div, point, prelude::*, px};
 use serde_json::json;
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

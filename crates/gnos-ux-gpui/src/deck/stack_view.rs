@@ -16,10 +16,10 @@ use crate::reference_bar::{
     COLOR_CARD_INK, COLOR_ERROR, COLOR_IVORY, COLOR_ON_PRIMARY, COLOR_ON_SURFACE,
     COLOR_ON_SURFACE_VARIANT, COLOR_PRIMARY, COLOR_SECONDARY, COLOR_SURFACE_CONTAINER_HIGHEST,
 };
+use crate::theme::rgba;
 use blobin_ui_core::layout::Rect;
 use gpui::{
     Div, FontWeight, HighlightStyle, IntoElement, ParentElement, Styled, StyledText, div, img, px,
-    rgba,
 };
 
 const COLOR_WELL: u32 = 0x0d1013ff;

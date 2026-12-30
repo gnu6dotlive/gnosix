@@ -310,6 +310,12 @@ impl SceneHost {
         .detach();
     }
 
+    /// Whether the default analytic `lueur` ground shows behind the shell
+    /// (no prepared picture replaces it).
+    pub(super) fn uses_default_wallpaper(&self) -> bool {
+        !matches!(&self.desktop_state.wallpaper_key, Some((Some(_), _, _)))
+    }
+
     /// WALL-01: the preferences, read again when their file changed.
     pub(super) fn wallpaper_prefs(&mut self) -> crate::wallpaper::WallpaperPrefs {
         let modified = crate::wallpaper::prefs_path()

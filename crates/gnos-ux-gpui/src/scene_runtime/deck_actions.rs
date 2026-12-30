@@ -12,6 +12,7 @@ use crate::deck::drag::{
 };
 use crate::deck::sheet::{SheetItem, row_at, sheet_height, sheet_items, sheet_rows};
 use crate::deck::{CARD, DeckSpacing};
+use crate::theme::rgba;
 use blobin_ui_core::layout::Rect;
 
 /// A primary press on an appcard, waiting to become a click or a drag.

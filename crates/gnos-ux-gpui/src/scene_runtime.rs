@@ -2,6 +2,7 @@
 //!
 //! Bar, Body and Dock are scene nodes inside one visible layer-shell surface.
 
+use crate::theme::rgba;
 use std::{
     collections::{BTreeMap, HashSet},
     env,
@@ -50,7 +51,7 @@ use gnosix_hyprland::{
 use gpui::{
     AnyWindowHandle, App, Bounds, Context, DisplayId, IntoElement, PathBuilder, QuitMode, Render,
     Window, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, canvas, div,
-    layer_shell::*, point, prelude::*, px, rgba, white,
+    layer_shell::*, point, prelude::*, px, white,
 };
 use signal_hook::{
     consts::signal::{SIGINT, SIGTERM},
@@ -2275,6 +2276,12 @@ pub(super) fn focused_appstack_row_index(
 
 impl Render for SceneHost {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(feature = "component-lab")]
+        {
+            let ivory =
+                crate::surface_prefs::current().material.tint == crate::surface_prefs::Tint::Ivory;
+            crate::theme::set_ivory(ivory);
+        }
         if let Some(perf) = &self.perf_counters {
             perf.renders.fetch_add(1, Ordering::Relaxed);
         }
@@ -3965,6 +3972,23 @@ impl Render for SceneHost {
             } else {
                 None
             };
+            // Agnosix M6 material: the mockup's WebGL law rendered from the
+            // shell field and the operator's stored preferences (tint, opacity,
+            // blur, edge light, light and direction, grain, glass), cached by
+            // the field shape and look. Only on the default analytic ground;
+            // a picture wallpaper keeps the translucent compositor path.
+            #[cfg(feature = "component-lab")]
+            let material_image = if field_shape.is_some() && self.uses_default_wallpaper() {
+                let prefs = crate::surface_prefs::current();
+                self.shell_field.material_image(
+                    &prefs.material,
+                    prefs.material.tint == crate::surface_prefs::Tint::Ivory,
+                )
+            } else {
+                None
+            };
+            #[cfg(not(feature = "component-lab"))]
+            let material_image: Option<std::sync::Arc<gpui::RenderImage>> = None;
             #[cfg(feature = "component-lab")]
             let menu_field_painted = field_shape.is_some()
                 && self.bar_menu.is_some()
@@ -4018,11 +4042,18 @@ impl Render for SceneHost {
                     }
                     #[cfg(feature = "component-lab")]
                     if let Some(material) = &native_material {
-                        match &field_shape {
-                            Some(shape) => {
+                        match (&field_shape, &material_image) {
+                            (Some(_), Some(image)) => {
+                                crate::shell_field_paint::paint_material(
+                                    bounds,
+                                    image.clone(),
+                                    window,
+                                );
+                            }
+                            (Some(shape), None) => {
                                 crate::shell_field_paint::paint(bounds, shape, material, window)
                             }
-                            None => crate::reference_bar::paint_native_shell_material(
+                            (None, _) => crate::reference_bar::paint_native_shell_material(
                                 bounds, material, false, window,
                             ),
                         }

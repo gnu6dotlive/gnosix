@@ -13,11 +13,11 @@ use crate::reference_bar::{
     COLOR_SURFACE_CONTAINER_HIGHEST,
 };
 use crate::session_panel::{SessionRow, label};
+use crate::theme::rgba;
 use gnos_i18n::t;
 use gnos_utilities::SessionAction;
 use gpui::{
-    Bounds, Div, ParentElement, Rgba, Styled, canvas, div, point, prelude::FluentBuilder, px, rgba,
-    size,
+    Bounds, Div, ParentElement, Rgba, Styled, canvas, div, point, prelude::FluentBuilder, px, size,
 };
 
 const BOX: f32 = 44.0;

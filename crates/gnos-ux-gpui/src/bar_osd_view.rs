@@ -12,7 +12,8 @@ use crate::reference_bar::{
     COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_OUTLINE_VARIANT, COLOR_PRIMARY,
     COLOR_SURFACE_CONTAINER_HIGHEST,
 };
-use gpui::{Bounds, Div, ParentElement, Rgba, Styled, canvas, div, point, px, rgba, size};
+use crate::theme::rgba;
+use gpui::{Bounds, Div, ParentElement, Rgba, Styled, canvas, div, point, px, size};
 
 const PAD: f32 = 14.0;
 const TRACK: f32 = 6.0;

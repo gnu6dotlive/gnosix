@@ -4,11 +4,12 @@
 //! defaults. Centralizing them does not ratify them as persistent user settings
 //! or final release visuals.
 
+use crate::theme::rgba;
 use std::time::Duration;
 
 use gpui::{
     Div, ElementId, FocusHandle, FontWeight, InteractiveElement, Rgba, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, div, prelude::*, px, rgba,
+    StatefulInteractiveElement, Styled, div, prelude::*, px,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]

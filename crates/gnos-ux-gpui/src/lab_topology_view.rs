@@ -842,16 +842,26 @@ fn paint_frame(
                     }
                     if debug {
                         for (r, color) in [
-                            (frame.outer, gpui::rgba(0xf4cf69ff)),
-                            (frame.dock, gpui::rgba(0x65dbafff)),
-                            (frame.body, gpui::rgba(0x77aaffff)),
-                            (frame.clip, gpui::rgba(0xdd88ffff)),
+                            (frame.outer, crate::theme::rgba(0xf4cf69ff)),
+                            (frame.dock, crate::theme::rgba(0x65dbafff)),
+                            (frame.body, crate::theme::rgba(0x77aaffff)),
+                            (frame.clip, crate::theme::rgba(0xdd88ffff)),
                         ] {
                             paint_outline(bounds, r, color, window);
                         }
                         for item in &items {
-                            paint_outline(bounds, item.resting, gpui::rgba(0x999999ff), window);
-                            paint_outline(bounds, item.painted, gpui::rgba(0x65dbafff), window);
+                            paint_outline(
+                                bounds,
+                                item.resting,
+                                crate::theme::rgba(0x999999ff),
+                                window,
+                            );
+                            paint_outline(
+                                bounds,
+                                item.painted,
+                                crate::theme::rgba(0x65dbafff),
+                                window,
+                            );
                         }
                         let baseline = GeometryRect::try_new(
                             frame.outer.left() - 12.0,
@@ -861,7 +871,7 @@ fn paint_frame(
                             0.0,
                         )
                         .unwrap();
-                        paint_rule(bounds, baseline, gpui::rgba(0xf4cf69ff), window);
+                        paint_rule(bounds, baseline, crate::theme::rgba(0xf4cf69ff), window);
                         let seam = GeometryRect::try_new(
                             frame.body.left(),
                             frame.dock.top(),
@@ -870,9 +880,9 @@ fn paint_frame(
                             0.0,
                         )
                         .unwrap();
-                        paint_rule(bounds, seam, gpui::rgba(0xff8888ff), window);
+                        paint_rule(bounds, seam, crate::theme::rgba(0xff8888ff), window);
                         for r in frame.input.iter().step_by(8) {
-                            paint_outline(bounds, *r, gpui::rgba(0x44aacc88), window);
+                            paint_outline(bounds, *r, crate::theme::rgba(0x44aacc88), window);
                         }
                     }
                 },

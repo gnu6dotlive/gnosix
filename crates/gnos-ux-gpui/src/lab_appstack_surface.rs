@@ -2,10 +2,11 @@
 //! Semantic Dock/AppStack inners paint content only.
 
 use crate::product_shared_envelope::SharedDockEnvelope;
+use crate::theme::rgba;
 use gnos_ux_surface::grammar::{GeometryRect, SurfaceViewport};
 use gpui::{
     AnyElement, App, PathBuilder, Size, StatefulInteractiveElement, Window, canvas, div, point,
-    prelude::*, px, rgba,
+    prelude::*, px,
 };
 
 use crate::product_appstack::{AppStackFeedback, AppStackRow, appstack_rows};
@@ -109,7 +110,7 @@ pub fn describe(dock: &GeometryRect, body: Option<&SharedDockEnvelope>) -> Strin
 /// of geometry away from where the numbers say it is. A reviewer shown such a
 /// picture is reviewing a picture, not the surface.
 pub fn calibration_marker() -> gpui::Rgba {
-    gpui::rgba(0xff00ff)
+    crate::theme::rgba(0xff00ff)
 }
 
 /// Paint the shared outer envelope exactly as production paints it.
