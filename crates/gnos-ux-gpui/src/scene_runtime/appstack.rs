@@ -278,7 +278,7 @@ impl SceneHost {
             &query,
             &search_preferences,
         );
-        let rows = hits
+        let rows: Vec<crate::deck::stack::AppRow> = hits
             .into_iter()
             .map(|hit| {
                 let item = content.iter().find(|c| c.reference.entry() == &hit.entry);
@@ -305,14 +305,14 @@ impl SceneHost {
                 }
             })
             .collect();
-        let ordered = crate::deck::stack::order_rows(rows, self.stack.frequency(), query_empty);
         // APPSTACK-UX-02: the rail lists the catalogue's categories (every
-        // visible application), not only the results.
-        let catalogue = self.stack.set_catalogue(
-            content
-                .iter()
-                .map(|c| crate::deck::stack_content::AppCategory::of(&c.categories)),
-        );
+        // visible application, hidden ones excluded), not only the results.
+        let visible_categories: Vec<_> = rows
+            .iter()
+            .map(|r| crate::deck::stack_content::AppCategory::of(&r.categories))
+            .collect();
+        let ordered = crate::deck::stack::order_rows(rows, self.stack.frequency(), query_empty);
+        let catalogue = self.stack.set_catalogue(visible_categories);
         let proposal_before = self.stack.proposal().map(|(m, c)| (m.to_vec(), c));
         let changed = self.stack.set_rows(ordered, &text) || catalogue;
         if self.stack.proposal().map(|(m, c)| (m.to_vec(), c)) != proposal_before {

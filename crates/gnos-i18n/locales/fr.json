@@ -305,7 +305,6 @@
   "No results in {category}": "Aucun résultat dans {category}",
   "No windows": "Aucune fenêtre",
   "None": "Aucune",
-  "None of the installed entries can be shown": "Aucune des entrées installées ne peut être affichée",
   "Not connected": "Non connecté",
   "Not in the Deck": "Hors du Deck",
   "Not run: third-party modules do not run yet": "Non exécuté : les modules tiers ne s'exécutent pas encore",
@@ -344,7 +343,6 @@
   "Opens the notification centre from the Bar.": "Ouvre le centre de notifications depuis la Bar.",
   "Opens when the pointer rests on the clock": "S'ouvre quand le pointeur reste sur l'horloge",
   "Other": "Autres",
-  "Other categories hold results": "D'autres catégories en contiennent",
   "Outline": "Contour",
   "Output": "Sortie",
   "Output device": "Périphérique de sortie",
@@ -417,7 +415,6 @@
   "Screen margin": "Marge d'écran",
   "Screens off after locking": "Éteindre les écrans après le verrouillage",
   "Search": "Rechercher",
-  "Search · @ for modes": "Rechercher · @ pour les modes",
   "Secondary ink": "Encre secondaire",
   "Seconds on the clock": "Secondes sur l'horloge",
   "Sep": "sept.",
@@ -506,10 +503,8 @@
   "Travel speed": "Vitesse de déplacement",
   "Tray": "Zone de notification",
   "Tray menus": "Menus de la zone de notification",
-  "Try searching for something else": "Essayez une autre recherche",
   "Tuesday": "mardi",
   "Turning the visualiser off also stops its audio capture.": "Désactiver le visualiseur arrête aussi sa capture audio.",
-  "Type @ to see the modes": "Tapez @ pour voir les modes",
   "Type a token name (primary, ink, tertiary, error, secondary ink, outline) or #rrggbb. Enter applies, Escape cancels.": "Tapez un nom de jeton (primary, ink, tertiary, error, secondary ink, outline) ou #rrggbb. Entrée applique, Échap annule.",
   "Type the passphrase. Enter connects, Escape cancels.": "Saisissez la phrase secrète. Entrée connecte, Échap annule.",
   "Type to filter. Enter takes the first, Escape closes.": "Tapez pour filtrer. Entrée prend la première, Échap ferme.",
@@ -587,5 +582,7 @@
   "{count} pictures in {folder}": "{count} images dans {folder}",
   "{n} slots": "{n} emplacements",
   "{used} of {total}": "{used} sur {total}",
-  "{value} (no other installed)": "{value} (aucune autre installée)"
+  "{value} (no other installed)": "{value} (aucune autre installée)",
+  "Search for an application": "Rechercher une application",
+  "Ctrl Space": "Ctrl Espace"
 }

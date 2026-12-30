@@ -18,14 +18,15 @@
 //! Everything here is pure: rows in, rects out, relative to the content's
 //! own origin.
 
-use super::stack::{AppRow, LaunchFrequency, TILE, TILE_GAP};
+use super::stack::{AppRow, LaunchFrequency, TILE, TILE_GAP, TILE_HEIGHT};
 use blobin_ui_core::layout::Rect;
 
-/// A letter heading's height, and the gap under it.
-pub const HEADING: f32 = 22.0;
+/// A letter heading's height, and the gap under it (Agnosix: 11 px
+/// semibold label, 4 px under it).
+pub const HEADING: f32 = 14.0;
 const HEADING_GAP: f32 = 4.0;
 /// Between two sections.
-const SECTION_GAP: f32 = 10.0;
+const SECTION_GAP: f32 = 6.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AppCategory {
     Internet,
@@ -307,22 +308,23 @@ pub fn lay_out(
     columns: usize,
 ) -> ContentLayout {
     let columns = columns.max(1);
-    let pitch = TILE + TILE_GAP;
+    let pitch_x = TILE + TILE_GAP;
+    let pitch_y = TILE_HEIGHT + TILE_GAP;
     let mut layout = ContentLayout::default();
     let mut y = 0.0_f32;
     let place_tiles = |layout: &mut ContentLayout, indices: &[usize], y: &mut f32, cols: usize| {
         for (k, &row) in indices.iter().enumerate() {
             let rect = Rect::new(
-                (k % cols) as f32 * pitch,
-                *y + (k / cols) as f32 * pitch,
+                (k % cols) as f32 * pitch_x,
+                *y + (k / cols) as f32 * pitch_y,
                 TILE,
-                TILE,
+                TILE_HEIGHT,
             );
             layout.tiles.push(layout.items.len());
             layout.items.push(Laid::Tile { row, rect });
         }
         if !indices.is_empty() {
-            *y += indices.len().div_ceil(cols) as f32 * pitch - TILE_GAP;
+            *y += indices.len().div_ceil(cols) as f32 * pitch_y - TILE_GAP;
         }
     };
     if searching {
@@ -410,7 +412,7 @@ pub fn lay_out(
     if let Some((first, last, acc)) = group {
         sections.push((range(&first, &last), acc));
     }
-    let width = columns as f32 * pitch - TILE_GAP;
+    let width = columns as f32 * pitch_x - TILE_GAP;
     for (n, (label, members)) in sections.iter().enumerate() {
         if n > 0 {
             y += SECTION_GAP;
@@ -568,10 +570,10 @@ mod tests {
         );
         assert_eq!(two.columns, 2);
         assert!(two.items.iter().all(|i| matches!(i, Laid::Tile { .. })));
-        assert_eq!(two.height, TILE);
+        assert_eq!(two.height, TILE_HEIGHT);
         let seven = lay_out(&rows, &LaunchFrequency::default(), StackTab::All, true, 6);
         assert_eq!(seven.columns, 6);
-        assert_eq!(seven.height, 2.0 * TILE + TILE_GAP);
+        assert_eq!(seven.height, 2.0 * TILE_HEIGHT + TILE_GAP);
     }
 
     #[test]
