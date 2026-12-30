@@ -467,6 +467,7 @@ fn current(
         workspace_manager_targets: targets,
         visible_workspaces: visible,
         applications,
+        stashed_applications: Vec::new(),
         visible_application_count,
         focused_application,
     }))

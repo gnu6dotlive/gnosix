@@ -591,6 +591,21 @@ impl SceneHost {
         if self.bar_panel_open() {
             return false;
         }
+        // ADR-011/V-006: the stash handle sits just right of the Deck row; a
+        // press draws the last stashed window back.
+        if !self.settings.is_open()
+            && !self.stack.is_visible()
+            && self
+                .deck_shape
+                .as_ref()
+                .is_some_and(|shape| crate::product_stash::handle_rect(shape.base).contains(x, y))
+        {
+            let outcome = crate::product_stash::restore_latest();
+            println!("GNOS_UX_STASH state=restore outcome={outcome:?}");
+            self.refresh_product_runtime();
+            cx.notify();
+            return true;
+        }
         // SETTINGS-DECK-01 (P02): while the Deck's panel is out, its
         // buttons still choose (the gear, the magnifier when it is a card,
         // the microphone); the appcards wait.
@@ -841,6 +856,25 @@ impl SceneHost {
                 if launched {
                     self.stack.record_launch(&entry);
                 }
+            }
+            SheetItem::Stash { index } => {
+                let Some(target) = card.windows.get(index).cloned() else {
+                    println!(
+                        "GNOS_UX_DECK_SHEET_ACTION key={key} item={receipt} outcome=STALE detail=window_gone"
+                    );
+                    return;
+                };
+                let title = if target.title.trim().is_empty() {
+                    card.name.clone()
+                } else {
+                    target.title.clone()
+                };
+                let outcome = crate::product_stash::stash_window(&target.class, &title);
+                println!(
+                    "GNOS_UX_DECK_SHEET_ACTION key={key} item={receipt} action=stash class={} outcome={outcome:?}",
+                    target.class
+                );
+                self.refresh_product_runtime();
             }
             SheetItem::Pin => {
                 let shown = self.deck_cards.iter().filter(|c| c.pinned).count();

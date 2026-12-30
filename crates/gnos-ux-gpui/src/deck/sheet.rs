@@ -57,6 +57,10 @@ pub enum SheetItem {
         id: String,
         name: String,
     },
+    /// Put the chosen running window of the card in the Deck's stash.
+    Stash {
+        index: usize,
+    },
     Pin,
     Unpin,
 }
@@ -66,6 +70,7 @@ impl SheetItem {
         match self {
             Self::Window { title, .. } => title,
             Self::Action { name, .. } => name,
+            Self::Stash { .. } => t("Put in the stash"),
             Self::Pin => t("Pin to the Deck"),
             Self::Unpin => t("Unpin from the Deck"),
         }
@@ -76,6 +81,7 @@ impl SheetItem {
         match self {
             Self::Window { index, .. } => format!("window:{index}"),
             Self::Action { id, .. } => format!("action:{id}"),
+            Self::Stash { index } => format!("stash:{index}"),
             Self::Pin => "pin".to_owned(),
             Self::Unpin => "unpin".to_owned(),
         }
@@ -84,7 +90,7 @@ impl SheetItem {
     fn section(&self) -> u8 {
         match self {
             Self::Window { .. } => 0,
-            Self::Action { .. } => 1,
+            Self::Action { .. } | Self::Stash { .. } => 1,
             Self::Pin | Self::Unpin => 2,
         }
     }
@@ -117,6 +123,12 @@ pub fn sheet_items(
             id: action.id.clone(),
             name: action.name.clone(),
         }));
+    }
+    if !card.windows.is_empty() {
+        let index = card.windows.iter().position(&is_focused).unwrap_or(0);
+        items.push(SheetItem::Stash { index });
+    }
+    if card.entry.is_some() {
         items.push(if card.pinned {
             SheetItem::Unpin
         } else {

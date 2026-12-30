@@ -398,6 +398,8 @@ struct SceneHost {
     #[cfg(feature = "component-lab")]
     deck_sheet_reported: Option<String>,
     #[cfg(feature = "component-lab")]
+    stash_reported: Option<String>,
+    #[cfg(feature = "component-lab")]
     deck_press: Option<deck_actions::DeckPress>,
     /// DECK-MOD-01: the module whose card is pressed (it acts on a release
     /// over the same card).
@@ -1750,6 +1752,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             deck_sheet_items: Vec::new(),
             #[cfg(feature = "component-lab")]
             deck_sheet_reported: None,
+            #[cfg(feature = "component-lab")]
+            stash_reported: None,
             #[cfg(feature = "component-lab")]
             deck_press: None,
             #[cfg(feature = "component-lab")]
@@ -3656,6 +3660,19 @@ impl Render for SceneHost {
                         size: gpui::Size::new(px(region.width), px(region.height)),
                     });
                 }
+            }
+            #[cfg(feature = "component-lab")]
+            if self.review_native_rail
+                && !transition_active
+                && let Some(shape) = self.deck_shape.as_ref()
+                && !self.settings.is_open()
+                && !self.stack.is_visible()
+            {
+                let h = crate::product_stash::handle_rect(shape.base);
+                input_regions.push(Bounds {
+                    origin: point(px(h.x), px(h.y)),
+                    size: gpui::Size::new(px(h.width), px(h.height)),
+                });
             }
             window.set_input_region(Some(&input_regions));
 

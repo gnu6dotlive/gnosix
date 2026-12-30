@@ -165,6 +165,15 @@ impl DesktopExecutionBindingSnapshot {
     }
 }
 
+/// The Hyprland workspace's native identity: numbered/id'd workspaces have a
+/// numeric id; special workspaces (`special:stash`, ...) have no `id` field
+/// and are keyed by name.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum WorkspaceKey {
+    Id(i64),
+    Special(String),
+}
+
 struct BuiltSemanticCandidate {
     candidate: DesktopContextCandidate,
     workspace_bindings: HashMap<WorkspaceId, i64>,
@@ -521,7 +530,7 @@ fn build_candidate_with_execution_bindings(
     let (outputs, output_by_runtime_id, output_by_name, visible_workspace_ids, focused_monitor_id) =
         parse_outputs(session, monitors)?;
     let focused_workspace_id = optional_object_i64(active_workspace, "id")?.filter(|id| *id != 0);
-    let (workspaces, workspace_ids) = parse_workspaces(
+    let (workspaces, workspace_ids, workspace_bindings) = parse_workspaces(
         session,
         workspaces,
         &output_by_runtime_id,
@@ -529,20 +538,12 @@ fn build_candidate_with_execution_bindings(
         focused_workspace_id,
         focused_monitor_id,
     )?;
-    let mut workspace_bindings = HashMap::with_capacity(workspace_ids.len());
-    for (native_id, semantic_id) in &workspace_ids {
-        if workspace_bindings
-            .insert(*semantic_id, *native_id)
-            .is_some()
-        {
-            return Err(SemanticObservationError::DuplicateExecutionBinding);
-        }
-    }
     if visible_workspace_ids
         .iter()
-        .any(|workspace_id| !workspace_ids.contains_key(workspace_id))
-        || focused_workspace_id
-            .is_some_and(|workspace_id| !workspace_ids.contains_key(&workspace_id))
+        .any(|workspace_id| !workspace_ids.contains_key(&WorkspaceKey::Id(*workspace_id)))
+        || focused_workspace_id.is_some_and(|workspace_id| {
+            !workspace_ids.contains_key(&WorkspaceKey::Id(workspace_id))
+        })
     {
         return Err(SemanticObservationError::UnknownWorkspace);
     }
@@ -688,6 +689,12 @@ fn parse_outputs(session: &str, value: &Value) -> Result<OutputParse, SemanticOb
         focused_monitor_id,
     ))
 }
+type ParsedWorkspaces = (
+    Vec<WorkspaceState>,
+    HashMap<WorkspaceKey, WorkspaceId>,
+    HashMap<WorkspaceId, i64>,
+);
+
 fn parse_workspaces(
     session: &str,
     value: &Value,
@@ -695,22 +702,31 @@ fn parse_workspaces(
     visible_workspace_ids: &HashSet<i64>,
     focused_workspace_id: Option<i64>,
     focused_monitor_id: Option<i64>,
-) -> Result<(Vec<WorkspaceState>, HashMap<i64, WorkspaceId>), SemanticObservationError> {
+) -> Result<ParsedWorkspaces, SemanticObservationError> {
     let items = value.as_array().ok_or(SemanticObservationError::Parse)?;
     let mut workspace_ids = HashMap::with_capacity(items.len());
+    let mut workspace_bindings = HashMap::with_capacity(items.len());
     for workspace in items {
-        let runtime_id = required_i64(workspace, "id")?;
-        if workspace_ids
-            .insert(runtime_id, workspace_id(session, runtime_id))
-            .is_some()
-        {
+        let key = workspace_key(workspace)?;
+        let semantic_id = match &key {
+            WorkspaceKey::Id(runtime_id) => workspace_id(session, *runtime_id),
+            WorkspaceKey::Special(name) => {
+                WorkspaceId::from_bytes(scoped_uuid(session, "workspace-special", name))
+            }
+        };
+        if workspace_ids.insert(key.clone(), semantic_id).is_some() {
             return Err(SemanticObservationError::Parse);
+        }
+        if let WorkspaceKey::Id(runtime_id) = key
+            && workspace_bindings.insert(semantic_id, runtime_id).is_some()
+        {
+            return Err(SemanticObservationError::DuplicateExecutionBinding);
         }
     }
 
     let mut result = Vec::with_capacity(items.len());
     for workspace in items {
-        let runtime_id = required_i64(workspace, "id")?;
+        let key = workspace_key(workspace)?;
         let monitor_id = required_i64(workspace, "monitorID")?;
         let output_hub_id = if monitor_id < 0 {
             None
@@ -721,21 +737,28 @@ fn parse_workspaces(
                     .ok_or(SemanticObservationError::UnknownOutput)?,
             )
         };
-        let focus = if focused_workspace_id == Some(runtime_id)
-            && focused_monitor_id.is_some_and(|monitor| monitor == monitor_id)
-        {
+        let runtime_id = match &key {
+            WorkspaceKey::Id(id) => Some(*id),
+            WorkspaceKey::Special(_) => None,
+        };
+        let focus = if runtime_id.is_some_and(|runtime_id| {
+            focused_workspace_id == Some(runtime_id)
+                && focused_monitor_id.is_some_and(|monitor| monitor == monitor_id)
+        }) {
             WorkspaceFocus::Focused
         } else {
             WorkspaceFocus::Unfocused
         };
         result.push(WorkspaceState {
             workspace_id: *workspace_ids
-                .get(&runtime_id)
+                .get(&key)
                 .ok_or(SemanticObservationError::Parse)?,
             name: WorkspaceName::new(required_string(workspace, "name")?.to_owned())
                 .map_err(|_| SemanticObservationError::Parse)?,
             output_hub_id,
-            visibility: if visible_workspace_ids.contains(&runtime_id) {
+            visibility: if runtime_id
+                .is_some_and(|runtime_id| visible_workspace_ids.contains(&runtime_id))
+            {
                 WorkspaceVisibility::Visible
             } else {
                 WorkspaceVisibility::Hidden
@@ -744,14 +767,52 @@ fn parse_workspaces(
         });
     }
 
-    Ok((result, workspace_ids))
+    Ok((result, workspace_ids, workspace_bindings))
+}
+
+/// A Hyprland workspace object's native identity. Normal workspaces carry an
+/// integer `id`; special workspaces (`type: "special"`, e.g. `special:stash`,
+/// emitted without `id`) are identified by their name.
+fn workspace_key(workspace: &Value) -> Result<WorkspaceKey, SemanticObservationError> {
+    if let Some(id) = optional_object_i64(workspace, "id")? {
+        return Ok(WorkspaceKey::Id(id));
+    }
+    if optional_string(workspace, "type")?.as_deref() == Some("special") {
+        let name = required_string(workspace, "name")?;
+        if name.trim().is_empty() {
+            return Err(SemanticObservationError::Parse);
+        }
+        return Ok(WorkspaceKey::Special(name.to_owned()));
+    }
+    Err(SemanticObservationError::Parse)
+}
+
+/// A client's workspace selector: a numeric `id` (0 meaning none), or a
+/// special workspace's `type` + `name` when Hyprland omits `id`.
+fn client_workspace_key(client: &Value) -> Result<Option<WorkspaceKey>, SemanticObservationError> {
+    let workspace = client
+        .get("workspace")
+        .ok_or(SemanticObservationError::Parse)?;
+    if let Some(id) = optional_object_i64(workspace, "id")? {
+        return Ok((id != 0).then_some(WorkspaceKey::Id(id)));
+    }
+    if optional_string(workspace, "type")?.as_deref() == Some("special") {
+        let name = optional_string(workspace, "name")?
+            .or(optional_string(workspace, "address")?)
+            .ok_or(SemanticObservationError::Parse)?;
+        if name.trim().is_empty() {
+            return Err(SemanticObservationError::Parse);
+        }
+        return Ok(Some(WorkspaceKey::Special(name)));
+    }
+    Err(SemanticObservationError::Parse)
 }
 
 fn parse_clients(
     session: &str,
     value: &Value,
     outputs: &HashMap<i64, OutputHubId>,
-    workspaces: &HashMap<i64, WorkspaceId>,
+    workspaces: &HashMap<WorkspaceKey, WorkspaceId>,
     active_window_identity: Option<&str>,
 ) -> Result<(Vec<SurfaceState>, HashMap<SurfaceId, String>), SemanticObservationError> {
     let clients = value.as_array().ok_or(SemanticObservationError::Parse)?;
@@ -774,15 +835,14 @@ fn parse_clients(
                     .ok_or(SemanticObservationError::UnknownOutput)?,
             )
         };
-        let workspace_runtime_id = nested_i64(client, "workspace", "id")?;
-        let workspace_id = if workspace_runtime_id == 0 {
-            None
-        } else {
-            Some(
+        let workspace_key = client_workspace_key(client)?;
+        let workspace_id = match workspace_key {
+            None => None,
+            Some(key) => Some(
                 *workspaces
-                    .get(&workspace_runtime_id)
+                    .get(&key)
                     .ok_or(SemanticObservationError::UnknownWorkspace)?,
-            )
+            ),
         };
         let at = required_i64_pair(client, "at")?;
         let size = required_i64_pair(client, "size")?;
@@ -2007,5 +2067,78 @@ mod tests {
         assert_eq!(changed.generation, 2);
         assert_eq!(changed.focused_surface_count, 1);
         assert_ne!(changed.digest_sha256, first.digest_sha256);
+    }
+    #[test]
+    fn special_workspace_without_id_is_admitted_and_keeps_its_clients() {
+        let mut values = fixture();
+        values[1] = json!([
+            {
+                "id": 1, "name": "1", "monitor": "DP-1", "monitorID": 0,
+                "windows": 1, "hasfullscreen": false, "ispersistent": false,
+                "lastwindow": "0xabc", "lastwindowtitle": "A", "tiledLayout": "dwindle"
+            },
+            {
+                "address": "special:stash", "type": "special", "name": "special:stash",
+                "monitor": "DP-1", "monitorID": 0, "windows": 1,
+                "hasfullscreen": false, "ispersistent": false,
+                "lastwindow": "0xdef", "lastwindowtitle": "Stashed", "tiledLayout": "dwindle"
+            }
+        ]);
+        values[2] = json!([
+            {
+                "address": "0xabc", "mapped": true, "hidden": false, "visible": true,
+                "stableId": "18000001",
+                "at": [10, 20], "size": [800, 600], "workspace": {"id": 1, "name": "1"},
+                "monitor": 0, "class": "org.example.App", "initialClass": "org.example.App",
+                "title": "Document A", "initialTitle": "Document A",
+                "tags": [], "pid": 101, "xwayland": false
+            },
+            {
+                "address": "0xdef", "mapped": true, "hidden": false, "visible": true,
+                "stableId": "18000002",
+                "at": [40, 50], "size": [640, 480],
+                "workspace": {"address": "special:stash", "type": "special", "name": "special:stash"},
+                "monitor": 0, "class": "org.freedesktop.weston.wayland-terminal",
+                "initialClass": "org.freedesktop.weston.wayland-terminal",
+                "title": "Stashed", "initialTitle": "Stashed",
+                "tags": [], "pid": 202, "xwayland": false
+            }
+        ]);
+        let values: Vec<Value> = values.to_vec();
+        let observed = build_candidate_with_execution_bindings(
+            "session-a",
+            &values[0],
+            &values[1],
+            &values[2],
+            &values[3],
+            &values[4],
+            &values[5],
+        )
+        .expect("special workspace is admitted");
+        let workspace = observed
+            .candidate
+            .workspaces
+            .iter()
+            .find(|w| w.name.as_str() == "special:stash")
+            .expect("special workspace observed");
+        assert_eq!(workspace.visibility, WorkspaceVisibility::Hidden);
+        assert_eq!(workspace.focus, WorkspaceFocus::Unfocused);
+        let window = observed
+            .candidate
+            .surfaces
+            .iter()
+            .find(|surface| {
+                surface
+                    .application
+                    .as_ref()
+                    .is_some_and(|app| app.class == "org.freedesktop.weston.wayland-terminal")
+            })
+            .expect("stashed window observed");
+        assert_eq!(window.workspace_id, Some(workspace.workspace_id));
+        assert_eq!(
+            observed.workspace_bindings.len(),
+            1,
+            "special workspaces have no numeric binding"
+        );
     }
 }

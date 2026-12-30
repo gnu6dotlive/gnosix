@@ -62,14 +62,20 @@ fn a_running_pinned_card_lists_windows_then_actions_then_unpin() {
     let receipts: Vec<String> = items.iter().map(SheetItem::receipt).collect();
     assert_eq!(
         receipts,
-        ["window:0", "window:1", "action:new-window", "unpin"]
+        [
+            "window:0",
+            "window:1",
+            "action:new-window",
+            "stash:0",
+            "unpin"
+        ]
     );
     assert_eq!(items[1].text(), "Term", "an untitled window shows the name");
     assert!(matches!(items[0], SheetItem::Window { focused: true, .. }));
     // Two section changes: two dividers.
     assert_eq!(
         sheet_height(&items),
-        TAB + 4.0 * ITEM + 2.0 * DIVIDER + SHEET_PAD
+        TAB + 5.0 * ITEM + 2.0 * DIVIDER + SHEET_PAD
     );
 }
 
@@ -80,7 +86,8 @@ fn a_card_without_an_entry_has_only_its_windows_and_a_running_one_can_be_pinned(
         &actions(),
         |_| false,
     );
-    assert_eq!(items.len(), 1);
+    assert_eq!(items.len(), 2, "its window and the stash row");
+    assert!(matches!(items[1], SheetItem::Stash { index: 0 }));
     let items = sheet_items(&card(true, false, vec![window(1, "x")]), &[], |_| false);
     assert_eq!(items.last(), Some(&SheetItem::Pin));
 }
@@ -93,7 +100,7 @@ fn rows_read_top_down_and_keep_the_pad_on_the_decks_side() {
     let height = sheet_height(&items) - TAB;
     let body = Rect::new(100.0, 400.0, 240.0, height);
     let (rows, lines) = sheet_rows(&items, body, true);
-    assert_eq!(rows.len(), 3);
+    assert_eq!(rows.len(), 4);
     assert_eq!(lines.len(), 2);
     assert_eq!(rows[0].rect.y, 400.0);
     assert!(rows.windows(2).all(|w| w[1].rect.y > w[0].rect.y));

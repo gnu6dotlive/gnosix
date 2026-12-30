@@ -301,6 +301,7 @@ mod tests {
                 workspace_manager_targets: vec![workspace.clone()],
                 visible_workspaces: vec![workspace],
                 applications: vec![],
+                stashed_applications: vec![],
                 visible_application_count: 0,
                 focused_application: None,
             },

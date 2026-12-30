@@ -56,7 +56,7 @@ with few controls that matter first, and no catch-all page of
 implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
 the inventory's ratchet (21 pages, 121 controls at most in the largest build,
 90 on the default facts); a new control takes another's place, or an ADR
-raises the ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Ten
+raises the ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Eleven
 ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
 page, 20 pages — all 11 native controls have landed: the material spring,
 Congé, Arrondi, Marge autour des cartes, Retrait des cartes du bord, frame
@@ -82,4 +82,7 @@ colours as tokens or typed `#rrggbb`; the three existing colour rows become a
 text prompt, 121 unchanged) and ADR-010
 (`docs/decisions/ADR-010-fenetres-etat-projection-regles.md`, the projected
 rule names in `$XDG_STATE_HOME/gnosix/wm-projected.json` so removals across
-restarts are neutralised; no surface or control change).
+restarts are neutralised; no surface or control change) and ADR-011
+(`docs/decisions/ADR-011-deck-cache.md`, the Deck's cache in Hyprland's
+`special:stash`, its card-sheet action, handle and restore; no Settings
+inventory change).

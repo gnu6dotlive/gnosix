@@ -50,6 +50,13 @@ move_host_abs() {
 }
 click_nested() {
   local nx="$1" ny="$2" button="${3:-0xC0}"
+  # The parent may move our window (layout/focus changes): read where it
+  # stands now before aiming.
+  local origin
+  origin=$(parent_hypr clients -j 2>/dev/null | python3 -c 'import json,sys; a=sys.argv[1]; d=json.load(sys.stdin); w=next((x for x in d if x["address"]==a),None); print(w["at"][0], w["at"][1]) if w else None' "$WADDR" 2>/dev/null || true)
+  if [ -n "$origin" ] && [ "$origin" != "None" ]; then
+    read -r WX WY <<<"$origin"
+  fi
   local hx=$(( WX + ${nx%.*} )) hy=$(( WY + ${ny%.*} ))
   move_host_abs "$hx" "$hy"
   sleep 0.2
@@ -82,6 +89,7 @@ wait_log() {
   return 1
 }
 cleanup() {
+  [ -n "${WESTON_PID:-}" ] && kill "$WESTON_PID" 2>/dev/null || true
   if [ -n "${CURSOR_SAVED:-}" ] && [ -S "${YD_SOCK:-/nonexistent}" ]; then
     local cx cy
     cx="${CURSOR_SAVED%,*}"; cy="${CURSOR_SAVED#*,}"
@@ -539,6 +547,89 @@ fi
 screenshot 13-settings-windows-rules-removed.png
 echo "WM_RULES_OK add=Ok float=true width=820 remove=Ok"
 echo "WM_SETTINGS_OK gaps_in=$readback store=$(tr -d ' \n' < "$XDG_CONFIG_HOME/gnosix/wm.json" | cut -c1-80)"
+# 6) ADR-011/V-006: a running window -> stash from its card sheet -> Deck
+# handle -> restore to the active workspace.
+YDOTOOL_SOCKET="$YD_SOCK" ydotool key 1:1 1:0 >/dev/null 2>&1
+sleep 0.5
+setsid weston-terminal >/dev/null 2>&1 &
+WESTON_PID=$!
+if ! wait_log 'GNOS_UX_DECK .*class:org\.freedesktop\.weston\.wayland-terminal' 15; then
+  echo STASH_WINDOW_CARD_MISSING >&2
+  grep 'GNOS_UX_DECK' "$RUN/logs/scene.out" | tail -2 >&2
+  exit 1
+fi
+DECK_LINE=$(grep 'GNOS_UX_DECK deck=.*class:org.freedesktop.weston.wayland-terminal' "$RUN/logs/scene.out" | tail -1)
+read -r TCX TCY < <(python3 - "$DECK_LINE" <<'PY2'
+import re,sys
+m=re.search(r'\{class:org\.freedesktop\.weston\.wayland-terminal[^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$TCX" "$TCY" 0xC1
+if ! wait_log 'GNOS_UX_DECK_SHEET state=settled .*stash:0' 10; then
+  echo STASH_SHEET_MISSING >&2
+  grep 'GNOS_UX_DECK_SHEET' "$RUN/logs/scene.out" | tail -3 >&2
+  exit 1
+fi
+SHEET_LINE=$(grep 'GNOS_UX_DECK_SHEET state=settled .*stash:0' "$RUN/logs/scene.out" | tail -1)
+read -r SSX SSY < <(python3 - "$SHEET_LINE" <<'PY2'
+import re,sys
+m=re.search(r'\{stash:0 rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$SSX" "$SSY" 0xC0
+if ! wait_log 'GNOS_UX_STASH state=observed count=1' 10; then
+  echo STASH_MOVE_FAILED >&2
+  grep -E 'GNOS_UX_STASH|GNOS_UX_DECK_SHEET_ACTION' "$RUN/logs/scene.out" | tail -4 >&2
+  exit 1
+fi
+STASH_WS=$(nested_hypr clients -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(";".join(w["workspace"]["name"] for w in d if "weston" in w["class"]))')
+if [ "$STASH_WS" != "special:stash" ]; then
+  echo STASH_HYPRLAND_MOVE_FAILED ws=$STASH_WS >&2
+  exit 1
+fi
+# The Deck re-centres when the card leaves: nudge the pointer so the frame
+# loop advances, then wait until the handle rect stands still.
+PREV_RECT=""; SAME=0
+for i in $(seq 1 120); do
+  CUR_RECT=$(grep 'GNOS_UX_STASH state=observed count=1' "$RUN/logs/scene.out" | tail -1 | sed 's/.*rect=//')
+  if [ -n "$CUR_RECT" ] && [ "$CUR_RECT" = "$PREV_RECT" ]; then
+    SAME=$((SAME + 1))
+    [ "$SAME" -ge 10 ] && break
+  else
+    SAME=0
+  fi
+  PREV_RECT="$CUR_RECT"
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool mousemove -x $(( (i % 2) * 2 - 1 )) -y 0 >/dev/null 2>&1 || true
+  sleep 0.08
+done
+screenshot 14-stash-handle.png
+STASH_LINE=$(grep 'GNOS_UX_STASH state=observed count=1' "$RUN/logs/scene.out" | tail -1)
+read -r SHX SHY < <(python3 - "$STASH_LINE" <<'PY2'
+import re,sys
+m=re.search(r'rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PY2
+)
+echo "STASH_CLICK=$SHX,$SHY"
+click_nested "$SHX" "$SHY" 0xC0
+if ! wait_log 'GNOS_UX_STASH state=restore outcome=Ok\("restored:' 10; then
+  echo STASH_RESTORE_FAILED >&2
+  grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -4 >&2
+  exit 1
+fi
+if ! wait_log 'GNOS_UX_STASH state=observed count=0' 10; then
+  echo STASH_RESTORE_NOT_OBSERVED >&2
+  grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -4 >&2
+  exit 1
+fi
+RESTORED_WS=$(nested_hypr clients -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(";".join(w["workspace"]["name"] for w in d if "weston" in w["class"]))')
+if [ "$RESTORED_WS" != "1" ]; then
+  echo STASH_RESTORE_WORKSPACE_FAILED ws=$RESTORED_WS >&2
+  exit 1
+fi
+echo "STASH_OK stashed=special:stash restored=$RESTORED_WS handle=1"
 echo "INTERACT_OK"
 echo "== LOG RECEIPTS =="
 grep -E "GNOS_UX_BAR_MENU|GNOS_UX_BAR_EDIT|GNOS_UX_UTILITIES state=opened|GNOS_UX_ATTENTION surface=|GNOS_UX_UXE05_SETTINGS|GNOS_UX_HEALTH_RECEIPT .*phase=READY" "$RUN/logs/scene.out" | tail -60
