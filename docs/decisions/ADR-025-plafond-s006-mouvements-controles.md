@@ -368,3 +368,19 @@ produit.
   `docs/evidence/bar-ws-flight/01m-bar-ws-flight.png`. Dans le bac à sable
   isolé le service d’activation n’est pas actif (`ClientTransport`).
 - Reste : `held.window` et les résidus V-008/V-009.
+
+## Livraison 2026-12-30 — V-008 : le lieu du dépôt d’une macro décide
+
+- `macros_host::MacroPlace { ws }` : `deck_drop` calcule la case d’espace de
+  la Bar sous le pointeur (via `workspace_rect_at`) ou l’espace actif et le
+  transmet à `run_macro`. En exécution : `rail_workspace` active l’espace visé
+  (reçu `GNOS_UX_MACRO_PLACE id=… ws=Some(n) activated=true|false`) et chaque
+  étape `wm.ws.N` est sautée avec `outcome=Ok detail=place_decides` ; les
+  lancements qui suivent s’exécutent sur cet espace.
+- Le vol `appstack.card->desktop.window` part de la tuile Joker vers la case
+  de fenêtre (`GNOS_UX_FLIGHT`).
+- Harnais `joker-drag` étendu : exige `GNOS_UX_MACRO_PLACE` et
+  `action=wm.ws.3 outcome=Ok detail=place_decides` ; preuve
+  `docs/evidence/v008-macro-place/01h-joker-drag.png`.
+- Restent V-008 : pastilles icône/glyphe, marques épinglées/armées ;
+  V-009 : shader GPU, ombres/tokens.

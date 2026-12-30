@@ -470,7 +470,7 @@ impl SceneHost {
         } else if let Some(macro_id) = macro_run {
             // V-008: a Joker tile plays its macro and the AppStack closes
             // like after a launch (mockup `launchFromStack`, K4).
-            self.run_macro(macro_id, window, cx);
+            self.run_macro(macro_id, None, window, cx);
             #[cfg(feature = "component-lab")]
             let close_on_launch = crate::surface_prefs::current().appstack.close_on_launch;
             #[cfg(not(feature = "component-lab"))]

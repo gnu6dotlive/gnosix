@@ -517,8 +517,14 @@ PYD
     grep 'GNOS_UX_DECK_DRAG' "$RUN/logs/scene.out" | tail -6 >&2
     exit 1
   fi
+  if ! grep -q 'GNOS_UX_MACRO_PLACE id=macro.focus-mode ws=Some([0-9]*) activated=' "$RUN/logs/scene.out" \
+     || ! grep -q 'GNOS_UX_MACRO_STEP id=macro.focus-mode index=0 action=wm.ws.3 outcome=Ok detail=place_decides' "$RUN/logs/scene.out"; then
+    echo JOKER_PLACE_FAILED >&2
+    grep -E 'GNOS_UX_MACRO_PLACE|GNOS_UX_MACRO_STEP' "$RUN/logs/scene.out" | tail -5 >&2
+    exit 1
+  fi
   grep 'GNOS_UX_DECK_DRAG' "$RUN/logs/scene.out" | tail -4
-  grep 'GNOS_UX_MACRO_STEP id=macro.focus-mode' "$RUN/logs/scene.out" | tail -4
+  grep -E 'GNOS_UX_MACRO_PLACE|GNOS_UX_MACRO_STEP id=macro.focus-mode' "$RUN/logs/scene.out" | tail -5
   echo JOKER_DRAG_OK
   exit 0
 fi

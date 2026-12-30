@@ -1320,7 +1320,7 @@ impl SceneHost {
             return;
         };
         if let Some(macro_id) = crate::macros::joker_macro(&card.key) {
-            self.run_macro(macro_id, window, cx);
+            self.run_macro(macro_id, None, window, cx);
             cx.notify();
             return;
         }
