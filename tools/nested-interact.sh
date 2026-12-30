@@ -77,6 +77,23 @@ scroll_page_to() {
   return 1
 }
 
+stabilize_stash() {
+  local count="$1" prev="" same=0 cur i
+  for i in $(seq 1 160); do
+    cur=$(grep "GNOS_UX_STASH state=observed count=$count" "$RUN/logs/scene.out" | tail -1 | sed 's/.*rect=//')
+    if [ -n "$cur" ] && [ "$cur" = "$prev" ]; then
+      same=$((same + 1))
+      [ "$same" -ge 10 ] && return 0
+    else
+      same=0
+    fi
+    prev="$cur"
+    YDOTOOL_SOCKET="$YD_SOCK" ydotool mousemove -x $(( (i % 2) * 8 - 4 )) -y 0 >/dev/null 2>&1 || true
+    sleep 0.08
+  done
+  return 1
+}
+
 log_has() {
   grep -qE "$1" "$RUN/logs/scene.out" 2>/dev/null
 }
@@ -724,6 +741,89 @@ fi
 nested_hypr clients -j | python3 -c 'import json,sys; t2=sys.argv[1]; d=json.load(sys.stdin); westons=[w for w in d if "weston" in w["class"]]; restored=[w["workspace"]["name"] for w in westons if w["title"]==t2]; rest=[w["workspace"]["name"] for w in westons if w["title"]!=t2]; assert restored==["1"], (t2, westons); assert rest==["special:stash"], rest' "$TITLE2"
 REMAINING_WS=$(nested_hypr clients -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(";".join(w["workspace"]["name"] for w in d if "weston" in w["class"]))')
 echo "STASH_OK stashed=special:stash restored=1 title2_restored=1 drawer=1 reorder=1 remaining=$REMAINING_WS"
+# 6c) ADR-014/V-006: drag the restored running card onto the stash handle
+# (stashes it), then drag a drawer row out to the desktop (restores it).
+move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+sleep 0.2
+stabilize_stash 1 || true
+DECK_CARD_LINE=$(grep 'GNOS_UX_DECK deck=.*class:org.freedesktop.weston.wayland-terminal' "$RUN/logs/scene.out" | tail -1)
+read -r CX CY < <(python3 - "$DECK_CARD_LINE" <<'PY2'
+import re,sys
+m=re.search(r'\{class:org\.freedesktop\.weston\.wayland-terminal[^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PY2
+)
+HANDLE_LINE=$(grep 'GNOS_UX_STASH state=observed count=1' "$RUN/logs/scene.out" | tail -1)
+read -r HX HY < <(python3 - "$HANDLE_LINE" <<'PY2'
+import re,sys
+m=re.search(r'rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PY2
+)
+origin=$(parent_hypr clients -j 2>/dev/null | python3 -c 'import json,sys; a=sys.argv[1]; d=json.load(sys.stdin); w=next((x for x in d if x["address"]==a),None); print(w["at"][0], w["at"][1]) if w else None' "$WADDR" 2>/dev/null || true)
+if [ -n "$origin" ] && [ "$origin" != "None" ]; then read -r WX WY <<<"$origin"; fi
+move_host_abs $(( WX + CX )) $(( WY + CY ))
+sleep 0.2
+YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x40 >/dev/null 2>&1
+sleep 0.15
+move_host_abs $(( WX + HX )) $(( WY + HY ))
+sleep 0.5
+YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x80 >/dev/null 2>&1
+sleep 0.3
+if ! wait_log 'GNOS_UX_DECK_DRAG state=drop .*target=stash .*outcome=Ok\("stashed"\)' 10; then
+  echo STASH_CARD_DRAG_FAILED >&2
+  grep -E 'GNOS_UX_DECK_DRAG' "$RUN/logs/scene.out" | tail -6 >&2
+  exit 1
+fi
+if ! wait_log 'GNOS_UX_STASH state=observed count=2' 10; then
+  echo STASH_CARD_DRAG_COUNT_FAILED >&2
+  grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -4 >&2
+  exit 1
+fi
+move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+sleep 0.2
+stabilize_stash 2 || true
+HANDLE_LINE=$(grep 'GNOS_UX_STASH state=observed count=2' "$RUN/logs/scene.out" | tail -1)
+read -r HX2 HY2 < <(python3 - "$HANDLE_LINE" <<'PY2'
+import re,sys
+m=re.search(r'rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$HX2" "$HY2" 0xC0
+if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=2 .*rows=\[\{0 ' 10; then
+  echo STASH_DRAWER_DRAG_OPEN_FAILED >&2
+  grep 'GNOS_UX_STASH_DRAWER' "$RUN/logs/scene.out" | tail -4 >&2
+  exit 1
+fi
+DRAWER3_LINE=$(grep 'GNOS_UX_STASH_DRAWER state=open count=2' "$RUN/logs/scene.out" | tail -1)
+read -r DX DY < <(python3 - "$DRAWER3_LINE" <<'PY2'
+import re,sys
+m=re.search(r'\{0 [^{}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PY2
+)
+origin=$(parent_hypr clients -j 2>/dev/null | python3 -c 'import json,sys; a=sys.argv[1]; d=json.load(sys.stdin); w=next((x for x in d if x["address"]==a),None); print(w["at"][0], w["at"][1]) if w else None' "$WADDR" 2>/dev/null || true)
+if [ -n "$origin" ] && [ "$origin" != "None" ]; then read -r WX WY <<<"$origin"; fi
+move_host_abs $(( WX + DX )) $(( WY + DY ))
+sleep 0.2
+YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x40 >/dev/null 2>&1
+sleep 0.15
+move_host_abs $(( WX + 700 )) $(( WY + 500 ))
+sleep 0.4
+YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x80 >/dev/null 2>&1
+sleep 0.3
+if ! wait_log 'GNOS_UX_STASH state=restore entry=0 via=drag .*outcome=Ok\("restored:' 10; then
+  echo STASH_ROW_DRAG_OUT_FAILED >&2
+  grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -6 >&2
+  exit 1
+fi
+if ! wait_log 'GNOS_UX_STASH state=observed count=1' 10; then
+  echo STASH_ROW_DRAG_OUT_COUNT_FAILED >&2
+  grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -4 >&2
+  exit 1
+fi
+echo "STASH_DRAG_OK card_to_stash=1 row_to_desktop=1 remaining=special:stash"
 echo "INTERACT_OK"
 echo "== LOG RECEIPTS =="
 grep -E "GNOS_UX_BAR_MENU|GNOS_UX_BAR_EDIT|GNOS_UX_UTILITIES state=opened|GNOS_UX_ATTENTION surface=|GNOS_UX_UXE05_SETTINGS|GNOS_UX_STASH|GNOS_UX_HEALTH_RECEIPT .*phase=READY" "$RUN/logs/scene.out" | tail -80

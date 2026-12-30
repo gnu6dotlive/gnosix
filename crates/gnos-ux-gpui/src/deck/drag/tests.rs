@@ -225,3 +225,62 @@ fn pins_after_a_drop_keep_the_pins_the_deck_does_not_show() {
         v(&["new"])
     );
 }
+
+#[test]
+fn a_running_card_dropped_on_the_stash_handle_targets_the_stash() {
+    let mut list = cards();
+    let mut running = card("class:term", false);
+    running
+        .windows
+        .push(crate::product_scene::ProductApplicationContent {
+            reference: gnos_ux_product_intent::ObservedSurfaceReference::new(
+                gnosix_desktop_model::SurfaceId::from_bytes([9; 16]),
+                gnosix_desktop_model::DesktopContextGeneration(1),
+            ),
+            workspace: None,
+            title: "term".to_owned(),
+            class: "term".to_owned(),
+            initial_class: "term".to_owned(),
+            tags: Vec::new(),
+            process_id: 9,
+            xwayland: false,
+            visibility: gnosix_desktop_model::SurfaceVisibility::Visible,
+            focus: gnosix_desktop_model::SurfaceFocus::Unfocused,
+            bounds: None,
+        });
+    list.push(running);
+    let s = shape(&list, &DeckSpacing::default());
+    let d = drag(DragSource::Card { pinned: false }, "class:term");
+    let handle = crate::product_stash::handle_rect(s.base);
+    let centre = (
+        handle.x + handle.width / 2.0,
+        handle.y + handle.height / 2.0,
+    );
+    assert_eq!(drop_target(&s, &list, &d, centre), DropTarget::Stash);
+    assert_eq!(
+        drop_target(&s, &list, &d, (s.base.x + 20.0, s.base.y + 20.0)),
+        DropTarget::Cancel,
+        "an entry-less running card has no pin or launch target"
+    );
+    let tile = drag(DragSource::Tile, "new");
+    assert_ne!(
+        drop_target(&s, &list, &tile, centre),
+        DropTarget::Stash,
+        "only a running card is stashed by the handle"
+    );
+    // A pinned card with a running window can be stashed from the handle.
+    let mut pinned = cards();
+    pinned[0].windows = list[4].windows.clone();
+    let d2 = drag(DragSource::Card { pinned: true }, "a");
+    let s2 = shape(&pinned, &DeckSpacing::default());
+    let handle2 = crate::product_stash::handle_rect(s2.base);
+    assert_eq!(
+        drop_target(
+            &s2,
+            &pinned,
+            &d2,
+            (handle2.x + handle2.width / 2.0, handle2.y + 8.0)
+        ),
+        DropTarget::Stash
+    );
+}

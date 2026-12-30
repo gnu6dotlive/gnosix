@@ -57,6 +57,8 @@ pub enum DropTarget {
     Insert(usize),
     /// Unpin.
     Remove,
+    /// ADR-014/V-006: put a running card's window in the Deck's stash.
+    Stash,
     /// DECK-04: launch an instance.
     Launch,
     Cancel,
@@ -67,6 +69,7 @@ impl DropTarget {
         match self {
             Self::Insert(at) => format!("insert:{at}"),
             Self::Remove => "remove".to_owned(),
+            Self::Stash => "stash".to_owned(),
             Self::Launch => "launch".to_owned(),
             Self::Cancel => "cancel".to_owned(),
         }
@@ -263,6 +266,31 @@ pub fn drop_target(
     drag: &DeckDrag,
     pointer: (f32, f32),
 ) -> DropTarget {
+    // ADR-014/V-006: a running card carried onto the stash handle is
+    // stashed; its window is what moves to `special:stash`.
+    let source_card = drag.source_index(cards).and_then(|index| cards.get(index));
+    let handle = crate::product_stash::handle_rect(shape.base);
+    // While a card is carried its slot leaves the Deck row, so the handle
+    // re-centres ~27 px left; the hot zone reaches right far enough that a
+    // pointer over the handle it started toward stays on it.
+    let on_stash = Rect::new(
+        handle.x - 12.0,
+        handle.y - 10.0,
+        handle.width + 52.0,
+        handle.height + 20.0,
+    );
+    if matches!(drag.source, DragSource::Card { .. })
+        && drag.source_index(cards).is_some()
+        && source_card.is_some_and(|card| !card.windows.is_empty())
+        && on_stash.contains(pointer.0, pointer.1)
+    {
+        return DropTarget::Stash;
+    }
+    // A running window with no catalog entry cannot be pinned or launched;
+    // the stash is its only target.
+    if drag.key.starts_with("class:") {
+        return DropTarget::Cancel;
+    }
     let b = shape.bounds;
     let reach = Rect::new(
         b.x - DROP_REACH,
@@ -323,7 +351,7 @@ pub fn pins_after_drop(
 ) -> Vec<String> {
     let mut out: Vec<String> = pins.iter().filter(|p| *p != key).cloned().collect();
     match target {
-        DropTarget::Cancel | DropTarget::Launch => pins.to_vec(),
+        DropTarget::Cancel | DropTarget::Launch | DropTarget::Stash => pins.to_vec(),
         DropTarget::Remove => out,
         DropTarget::Insert(at) => {
             let others: Vec<&String> = visible.iter().filter(|v| *v != key).collect();
