@@ -106,8 +106,10 @@ mod keyboard_settings;
 // ADR-003: reduced motion in Settings.
 #[cfg(all(feature = "component-lab", feature = "r12-production-client"))]
 mod motion_settings;
-mod window_card;
 #[cfg(feature = "component-lab")]
+mod q11;
+mod shell_space;
+mod window_card;
 mod workspaces;
 // ARCH-01A: parts of the scene, each in its module; their free items are
 // named here as before.
@@ -692,6 +694,15 @@ struct SceneHost {
     motion_preference: MotionPreferenceState,
     product_hull: Option<ReactiveEnvelopeSolver>,
     motion_driver: ProductMotionDriver,
+    /// Q11/Agnosix M4: modal overview, window switcher, polkit prompt,
+    /// capture/share surface and clipboard panel.
+    q11_overview: Option<crate::overview_surface::Overview>,
+    q11_switcher: Option<crate::overview_surface::Switcher>,
+    q11_polkit: Option<crate::polkit_prompt::PolkitPrompt>,
+    q11_polkit_input: String,
+    q11_capture: crate::capture_share::CaptureShare,
+    q11_clipboard: crate::clipboard_history::ClipboardHistory,
+    q11_clipboard_open: bool,
     /// ADR-028: the output's one FrameClock (Auto = monitor mode or a
     /// configured cap per output, dirty-only, zero tick at rest).
     frame_clock: gnos_ux_surface::frame_clock::FrameClock,
@@ -2012,6 +2023,13 @@ connectivity={} checked={} overlay={} scene_output={}",
             motion_preference,
             product_hull: None,
             motion_driver: ProductMotionDriver::default(),
+            q11_overview: None,
+            q11_switcher: None,
+            q11_polkit: None,
+            q11_polkit_input: String::new(),
+            q11_capture: crate::capture_share::CaptureShare::new(),
+            q11_clipboard: crate::clipboard_history::ClipboardHistory::sample(),
+            q11_clipboard_open: false,
             frame_clock: gnos_ux_surface::frame_clock::FrameClock::default(),
             cadence_config: gnos_ux_surface::frame_clock::load_cadence_config(),
             frame_clock_callback_at: None,
@@ -2828,11 +2846,7 @@ impl Render for SceneHost {
                 // use, a pointer near the token group or the keyboard on a
                 // Deck module spreads them through the approach spring.
                 if self.effective_reduced_motion() {
-                    self.deck_spread = if self.module_spread_target() {
-                        1.0
-                    } else {
-                        0.0
-                    };
+                    self.deck_spread = self.module_spread_target();
                 } else if self.deck_spread_needs_driver() {
                     self.start_motion_driver(cx);
                 }
@@ -5978,6 +5992,8 @@ impl Render for SceneHost {
             let deck_flight_layer: Option<gpui::Div> = None;
             // ADR-027: the arming ring / held window card, above the Deck.
             let window_card_layer = self.window_card_layer((viewport.width, viewport.height));
+            // Agnosix Q11: modal overview / switcher / polkit / capture / clipboard.
+            let q11_layer = self.q11_layer((viewport.width, viewport.height), cx);
             // BAR-02B: the ring on the module the keyboard is on.
             #[cfg(feature = "component-lab")]
             let bar_keys_layer = if self.review_native_rail {
@@ -6794,7 +6810,8 @@ impl Render for SceneHost {
                 .when_some(workspace, |root, workspace| root.child(workspace))
                 .when_some(product_diagnostics, |root, diagnostics| {
                     root.child(diagnostics)
-                });
+                })
+                .when_some(q11_layer, |root, layer| root.child(layer));
             #[cfg(feature = "component-lab")]
             let root = if self.review_native_rail {
                 // The scene root holds the Settings focus, so keys keep
@@ -7248,6 +7265,11 @@ impl Render for SceneHost {
                     ))
                     .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                         let modifiers = &event.keystroke.modifiers;
+                        // Q11/Agnosix M4: the modal surfaces own the keyboard.
+                        if this.q11_key(event, cx) {
+                            cx.stop_propagation();
+                            return;
+                        }
                         #[cfg(feature = "component-lab")]
                         if modifiers.control && event.keystroke.key == "," {
                             this.attention_toggle(crate::attention::Attendant::Settings, cx);
@@ -7506,6 +7528,13 @@ impl Render for SceneHost {
                     size: gpui::Size::new(px(region.width), px(region.height)),
                 });
             }
+        }
+        if self.q11_modal_open() {
+            input_regions.clear();
+            input_regions.push(Bounds {
+                origin: point(px(0.0), px(0.0)),
+                size: gpui::Size::new(px(viewport.width), px(viewport.height)),
+            });
         }
         window.set_input_region(Some(&input_regions));
 

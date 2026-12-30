@@ -690,3 +690,22 @@ fn default_roles_use_a_filesystem_tool_as_the_last_resort_for_files() {
         ]
     );
 }
+
+#[test]
+fn pointer_proximity_opens_the_module_tokens_progressively() {
+    use crate::deck::pointer_spread_amount;
+    let modules = vec![(
+        modules::DeckModuleId::Settings,
+        Rect::new(100.0, 100.0, 32.0, 32.0),
+    )];
+    assert_eq!(pointer_spread_amount((0.0, 0.0), &[]), 0.0);
+    // Inside the row and within the 24 px band: fully spread.
+    assert_eq!(pointer_spread_amount((110.0, 110.0), &modules), 1.0);
+    assert_eq!(pointer_spread_amount((100.0 - 24.0, 110.0), &modules), 1.0);
+    // Halfway through the 96 px falloff: smoothstep(0.5) = 0.5.
+    let half = pointer_spread_amount((100.0 - 24.0 - 48.0, 110.0), &modules);
+    assert!((half - 0.5).abs() < 1e-4, "half={half}");
+    // At and beyond the falloff edge: at rest.
+    assert_eq!(pointer_spread_amount((100.0 - 120.0, 110.0), &modules), 0.0);
+    assert_eq!(pointer_spread_amount((100.0 - 400.0, 110.0), &modules), 0.0);
+}

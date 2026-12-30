@@ -779,7 +779,7 @@ impl SceneHost {
                 m.rect.y + m.rect.height / 2.0,
             )
         });
-        let menu = BarMenu::open_on(
+        let mut menu = BarMenu::open_on(
             module.map(|m| m.entry),
             anchor,
             self.bar_viewport,
@@ -788,6 +788,16 @@ impl SceneHost {
             self.bar_edit_mode,
             self.rail_side(),
         );
+        if let Some(negotiated) = self.negotiate_bar_menu(&mut menu) {
+            println!(
+                "GNOS_UX_SHELL_SPACE surface=bar_menu strategy={:?} dx={:.1} dy={:.1} overlap_before={:.0} overlap_after={:.0}",
+                negotiated.strategy,
+                negotiated.dx,
+                negotiated.dy,
+                negotiated.overlap_before,
+                negotiated.overlap_after
+            );
+        }
         println!(
             "GNOS_UX_BAR_MENU state=open target={:?} items={}",
             menu.entry,
