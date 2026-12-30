@@ -205,14 +205,47 @@ fn line_buttons(line: &SettingsLine, rect: Rect) -> Vec<(Rect, SettingsAction)> 
             ),
             *action,
         )],
+        SettingsLine::DriftCard {
+            primary,
+            secondary,
+            primary_action,
+            secondary_action,
+            ..
+        } => {
+            let mut out = Vec::new();
+            let card_h = (rect.height - 8.0).max(0.0);
+            let button_y = rect.y + card_h - 8.0 - 32.0;
+            let mut bx = rect.x + 10.0;
+            if let Some(action) = primary_action {
+                let w = 24.0 + 7.5 * primary.chars().count() as f32;
+                out.push((Rect::new(bx, button_y, w, 32.0), *action));
+                bx += w + 8.0;
+            }
+            if let (Some(text), Some(action)) = (secondary, secondary_action) {
+                let w = 24.0 + 7.5 * text.chars().count() as f32;
+                out.push((Rect::new(bx, button_y, w, 32.0), *action));
+            }
+            out
+        }
+        SettingsLine::Button { label, action } => action
+            .map(|action| {
+                vec![(
+                    Rect::new(
+                        rect.x,
+                        rect.y + 1.0,
+                        24.0 + 7.5 * label.chars().count() as f32,
+                        30.0,
+                    ),
+                    action,
+                )]
+            })
+            .unwrap_or_default(),
         SettingsLine::Segment { .. }
         | SettingsLine::Slider { .. }
         | SettingsLine::BlockStatus { .. }
         | SettingsLine::Counts { .. }
-        | SettingsLine::DriftCard { .. }
         | SettingsLine::Receipt { .. }
-        | SettingsLine::Search { .. }
-        | SettingsLine::Button { .. } => Vec::new(),
+        | SettingsLine::Search { .. } => Vec::new(),
         _ => Vec::new(),
     }
 }
@@ -423,6 +456,16 @@ impl SettingsHost {
                 SettingsLine::Choice { action, .. } => vec![*action],
                 SettingsLine::Shortcut { action, .. } => vec![*action],
                 SettingsLine::TextField { action, .. } => action.iter().copied().collect(),
+                SettingsLine::Button { action, .. } => action.iter().copied().collect(),
+                SettingsLine::DriftCard {
+                    primary_action,
+                    secondary_action,
+                    ..
+                } => primary_action
+                    .iter()
+                    .chain(secondary_action.iter())
+                    .copied()
+                    .collect(),
                 SettingsLine::Stepper { down, up, .. } => vec![*down, *up],
                 SettingsLine::Segment { options, .. } => options.iter().map(|o| o.action).collect(),
                 SettingsLine::Slider { down, up, .. } => vec![*down, *up],

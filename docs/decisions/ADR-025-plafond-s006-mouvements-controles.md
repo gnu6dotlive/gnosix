@@ -233,3 +233,32 @@ produit.
   `luma=0.019175`), rail **pass**, nav+panneau **pass** ; crop page encore
   fail (`luma=0.028305`). Test de page étendu (bloc intact, counts 79/1/2,
   3 écarts, reçu, 93 contrôles).
+
+## Livraison 2026-12-30 — écriture/rollback explicite de gnosix.conf et boutons d’écart
+
+- `SurfacePrefs::write_shortcuts_block` (bouton « Écrire le bloc dans
+  gnosix.conf ») : écrit le bloc signé dans le **fichier dédié**
+  `$XDG_CONFIG_HOME/hypr/gnosix.conf` (jamais `hyprland.conf`), crée
+  `gnosix.conf.bak` avant d’écraser un fichier existant, refuse un bloc
+  retouché à la main ou malformé (`blocked=true`, fichier et sauvegarde
+  intacts), ne déplace la révision que si le corps change, écriture
+  atomique (`.tmp` + renommage), reçu ajouté (`shortcut_receipts`, 6
+  derniers, persisté dans `surfaces.json`), save `surfaces.json`.
+- `SurfacePrefs::rollback_shortcuts_block` (bouton « Restaurer gnosix.conf ») :
+  restaure `gnosix.conf.bak` sur `gnosix.conf`, retire la sauvegarde, ajoute
+  un reçu `rollback`.
+- Boutons d’écart branchés : `LiveControl::ShortcutAdopt(index)` applique
+  `shortcuts::adopt` (la ligne de l’utilisateur entre dans la table comme
+  liaison adoptée, le bind de table du même chord est remplacé) et
+  `ShortcutRelease(index)` applique `shortcuts::release` ; ces actions
+  modifient la table persistée (`surfaces.json`) et demandent ensuite une
+  écriture explicite. `LiveControl::ShortcutsWrite` / `ShortcutsRollback`
+  portent les deux boutons de bas de page (non comptés).
+- Les reçus stockés sont affichés dans la section Reçus (plus récents
+  d’abord) ; à défaut le reçu dérivé du bloc lu est montré.
+- Test `the_signed_block_writes_backs_up_refuses_hand_edits_and_rolls_back`
+  (première écriture rev 1, réécriture inchangée, changement de table →
+  rev 2 + `.bak`, refus sur retouche manuelle, rollback, absence de
+  sauvegarde refusée). Q9 `reglages-controles` reste **pass** pleine image
+  (`mae=0.020419`, `changed=0.086844`, `luma=0.019175`), rail pass ; crop
+  page encore fail (`luma≈0.028`).

@@ -498,6 +498,14 @@ pub enum LiveControl {
     ShortcutsReset,
     /// ADR-025: Contrôles — edit one text field (type, Enter commits, Esc cancels).
     ShortcutText(ShortcutTextField),
+    /// ADR-025: Contrôles — write the signed block to `~/.config/hypr/gnosix.conf`.
+    ShortcutsWrite,
+    /// ADR-025: Contrôles — restore `gnosix.conf.bak` over `gnosix.conf`.
+    ShortcutsRollback,
+    /// ADR-025: Contrôles — adopt the drift row at this index into the table.
+    ShortcutAdopt(u16),
+    /// ADR-025: Contrôles — release the table's bind on the drift row at this index.
+    ShortcutRelease(u16),
 }
 
 /// SETTINGS-02: the live facts the pages show beside the observed services.
@@ -737,6 +745,10 @@ impl SettingsAction {
             Self::Live(LiveControl::ShortcutText(slot)) => {
                 format!("shortcut_text_{}", slot.slug().replace(':', "_"))
             }
+            Self::Live(LiveControl::ShortcutsWrite) => "shortcuts_write".into(),
+            Self::Live(LiveControl::ShortcutsRollback) => "shortcuts_rollback".into(),
+            Self::Live(LiveControl::ShortcutAdopt(index)) => format!("shortcut_adopt_{index}"),
+            Self::Live(LiveControl::ShortcutRelease(index)) => format!("shortcut_release_{index}"),
             Self::Live(LiveControl::SurfaceChoice(setting, choice)) => {
                 format!("surface_{}_{}", setting_slug(setting), choice)
             }
@@ -1058,6 +1070,8 @@ pub enum SettingsLine {
         detail: String,
         primary: String,
         secondary: Option<String>,
+        primary_action: Option<SettingsAction>,
+        secondary_action: Option<SettingsAction>,
     },
     /// ADR-025: a receipt line of the block on Contrôles.
     Receipt {
@@ -1071,6 +1085,7 @@ pub enum SettingsLine {
     /// ADR-025: a plain action button on Contrôles (not a counted control).
     Button {
         label: String,
+        action: Option<SettingsAction>,
     },
     /// Agnosix M6: a labelled slider with its value output.
     Slider {
@@ -1162,7 +1177,7 @@ impl SettingsLine {
             Self::DriftCard { state, .. } => state,
             Self::Receipt { text, .. } => text,
             Self::Search { value } => value,
-            Self::Button { label } => label,
+            Self::Button { label, .. } => label,
         }
     }
 }
@@ -1746,6 +1761,7 @@ fn controls_lines(
         },
         SettingsLine::Button {
             label: t("Simulate a hand edit").into(),
+            action: None,
         },
         SettingsLine::Group(t("Drift from hyprland.conf").into()),
         SettingsLine::Counts {
@@ -1755,12 +1771,16 @@ fn controls_lines(
                 .collect(),
         },
     ];
-    for row in rows.iter().filter(|r| {
-        matches!(
-            r.state,
-            DriftState::Conflict | DriftState::External | DriftState::Missing
-        )
-    }) {
+    for (drift_index, row) in rows
+        .iter()
+        .filter(|r| {
+            matches!(
+                r.state,
+                DriftState::Conflict | DriftState::External | DriftState::Missing
+            )
+        })
+        .enumerate()
+    {
         let detail = match row.state {
             DriftState::Conflict => format!(
                 "{} ({}).",
@@ -1783,10 +1803,36 @@ fn controls_lines(
                 _ => t("Adopt").to_owned(),
             },
             secondary: (row.state == DriftState::Conflict).then(|| t("Release").to_owned()),
+            primary_action: u16::try_from(drift_index)
+                .ok()
+                .map(|i| SettingsAction::Live(L::ShortcutAdopt(i))),
+            secondary_action: (row.state == DriftState::Conflict)
+                .then(|| u16::try_from(drift_index).ok())
+                .flatten()
+                .map(|i| SettingsAction::Live(L::ShortcutRelease(i))),
         });
     }
     lines.push(SettingsLine::Group(t("Receipts").into()));
-    if block.found {
+    let stored = p.shortcut_receipts();
+    if !stored.is_empty() {
+        for receipt in stored {
+            lines.push(SettingsLine::Receipt {
+                at: receipt.at.clone(),
+                text: format!(
+                    "rev. {} · {} shortcuts · {} {} · {}",
+                    receipt.rev,
+                    receipt.n,
+                    receipt.bad,
+                    if receipt.bad > 1 {
+                        t("conflicts")
+                    } else {
+                        t("conflict")
+                    },
+                    receipt.why
+                ),
+            });
+        }
+    } else if block.found {
         lines.push(SettingsLine::Receipt {
             at: String::new(),
             text: format!(
@@ -1917,6 +1963,14 @@ fn controls_lines(
         label: t("Add a shortcut").into(),
         value: t("Add").into(),
         action: SettingsAction::Live(L::ShortcutAddNext),
+    });
+    lines.push(SettingsLine::Button {
+        label: t("Write the block to gnosix.conf").into(),
+        action: Some(SettingsAction::Live(L::ShortcutsWrite)),
+    });
+    lines.push(SettingsLine::Button {
+        label: t("Roll back gnosix.conf").into(),
+        action: Some(SettingsAction::Live(L::ShortcutsRollback)),
     });
     lines
 }

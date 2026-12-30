@@ -373,6 +373,38 @@ pub enum HandChange {
     Removed,
 }
 
+/// ADR-025: what an explicit write of the signed block did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlockWriteOutcome {
+    pub written: bool,
+    pub blocked: bool,
+    pub rev: u32,
+    pub backup: bool,
+    pub detail: String,
+}
+
+impl BlockWriteOutcome {
+    pub fn blocked(detail: &str) -> Self {
+        Self {
+            written: false,
+            blocked: true,
+            rev: 0,
+            backup: false,
+            detail: detail.to_owned(),
+        }
+    }
+
+    pub fn failed(detail: &str) -> Self {
+        Self {
+            written: false,
+            blocked: false,
+            rev: 0,
+            backup: false,
+            detail: detail.to_owned(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SyncOutcome {
     pub conf: String,
