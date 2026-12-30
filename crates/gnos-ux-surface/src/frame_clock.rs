@@ -541,6 +541,29 @@ mod tests {
     }
 
     #[test]
+    fn explicit_presentation_timestamp_anchors_the_next_deadline() {
+        let mut clock = FrameClock::new(CadencePolicy::Auto, Some(75_000));
+        let base = At::new();
+        clock.begin(base.ms(0));
+        // A wp_presentation_feedback timestamp later than arrival of begin:
+        // the next interval is anchored on the presented time, not on the
+        // callback's wall arrival.
+        let presented = base.ms(50);
+        let step = clock.on_frame(presented);
+        assert_eq!(
+            step,
+            FrameStep::Advance {
+                next_deadline: presented + clock.target_interval()
+            }
+        );
+        assert_eq!(
+            clock.next_deadline(),
+            Some(presented + clock.target_interval())
+        );
+        assert_eq!(clock.stats().presented_frames, 1);
+    }
+
+    #[test]
     fn stopping_the_clock_parks_it_and_clears_the_schedule() {
         let mut clock = FrameClock::new(CadencePolicy::Auto, Some(75_000));
         let base = At::new();

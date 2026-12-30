@@ -286,27 +286,63 @@ impl SceneHost {
             return;
         }
         let entity = cx.weak_entity();
-        window.on_next_frame(move |_, cx| {
+        window.on_next_frame(move |window, cx| {
+            let feedback = window.take_presentation_feedback();
             let _ = entity.update(cx, |view, cx| {
-                view.on_motion_frame_presented(cx);
+                view.on_motion_frame_presented(feedback, cx);
             });
         });
     }
 
-    /// A presented frame arrived from the compositor's frame loop.
-    pub(super) fn on_motion_frame_presented(&mut self, cx: &mut Context<Self>) {
+    /// A presented frame arrived from the compositor's frame loop. ADR-028:
+    /// uses the explicit `wp_presentation_feedback` timestamp when available
+    /// (and recent), falling back to arrival time on backends without it.
+    pub(super) fn on_motion_frame_presented(
+        &mut self,
+        feedback: Option<gpui::PresentationFeedback>,
+        cx: &mut Context<Self>,
+    ) {
         if !self.motion_driver.active {
             return;
         }
-        let now = Instant::now();
-        self.frame_clock_callback_at = Some(now);
+        let arrival = Instant::now();
+        let freshness = self
+            .frame_clock
+            .target_interval()
+            .saturating_mul(4)
+            .max(Duration::from_millis(250));
+        let feedback = feedback.filter(|f| f.presented_at.elapsed() <= freshness);
+        let now = feedback.map_or(arrival, |f| f.presented_at);
+        if self.frame_clock_feedback_reported != Some(self.motion_generation) {
+            let output = self
+                .runtime_output
+                .as_ref()
+                .map_or("UNKNOWN", RuntimeId::as_str);
+            match feedback {
+                Some(f) => println!(
+                    "GNOS_UX_PRESENTATION_FEEDBACK output={output} source=wp_presentation seq={} refresh_mhz={} age_us={}",
+                    f.seq,
+                    f.refresh_mhz
+                        .map_or("unknown".to_owned(), |mhz| mhz.to_string()),
+                    f.presented_at.elapsed().as_micros(),
+                ),
+                None => println!(
+                    "GNOS_UX_PRESENTATION_FEEDBACK output={output} source=frame_callback_fallback"
+                ),
+            }
+            self.frame_clock_feedback_reported = Some(self.motion_generation);
+        }
+        self.frame_clock_callback_at = Some(arrival);
         self.frame_clock_timer_mode = false;
         match self.frame_clock.on_frame(now) {
             gnos_ux_surface::frame_clock::FrameStep::Idle => {}
             gnos_ux_surface::frame_clock::FrameStep::TooEarly { wait } => {
                 // The compositor presented faster than the configured cap:
                 // defer the step to the clock's deadline (dirty-only, no
-                // wasted render frames).
+                // wasted render frames). The wait is measured from arrival.
+                let wait = wait
+                    .checked_sub(arrival.saturating_duration_since(now))
+                    .unwrap_or(Duration::ZERO);
                 self.frame_clock_deferred = true;
                 self.spawn_motion_wait(wait, cx);
             }
