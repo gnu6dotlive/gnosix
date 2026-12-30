@@ -208,6 +208,20 @@ Non-régression Q9 (tiroir fermé dans les états Q9) : `applications` PASS
 (`mae=0.0194`, `changed=0.0551`, `luma=0.0188`), `deck-jetons` PASS
 (`mae=0.0193`, `changed=0.0427`, `luma=0.0192`).
 
+## V-006 : main par défaut — rôles et replis alignés (2026-12-30, ADR-015 amendé)
+
+`deck::default_pins` résout les six rôles de la main maquette par catégories
+freedesktop (`FileTools` accepté pour Fichiers) puis par noms usuels si la
+catégorie manque, avec priorité à la catégorie et sans doublon. Imbriqué
+`nested-smoke.sh` (XDG isolé, `/usr/share`) : `count=5`
+(`com.mitchellh.ghostty.desktop;micro.desktop;google-chrome-beta.desktop;mpv.desktop;org.telegram.desktop.desktop`),
+`SMOKE_OK` ; le septième emplacement Joker reste hors main (V-008).
+Recapture Q9 v2 des **15 états** : tous **pass** (`bureau-nu`
+`mae=0.0133`, `changed=0.0327`, `luma=0.0130`, rail `0.0071`/`0.0281`/`0.0071` ;
+`applications` `0.0195`/`0.0552`/`0.0189` ; `deck-jetons`
+`0.0193`/`0.0425`/`0.0192` ; `deck-formes` luma `0.0081` ; `reglages` luma
+`0.0193`). Preuves `docs/evidence/default-hand/`.
+
 ## Première paire réelle (2026-12-29)
 
 `python3 tools/q9_v2_capture.py` capture le bureau vide en 916×1042 :
