@@ -60,6 +60,7 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `deck-formes` | tarot 48 px, face sombre, modules en cartes | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `deck-eventail` | carte à jouer 48×67, éventail arc 0.6 / rotation 9° / élévation 12 px | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `deck-tuiles` | tuile 48×48, modules en cartes, rangée | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
+| `reglages-deck` | Réglages › Deck (contrôles d’apparence, ADR-017) | `tools/nested-interact.sh` (`09b-settings-deck.png`) | **pass** (2026-12-30) |
 
 Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
 passant est cité par chemin et sha256 dans le registre d’audit, ou copié sous
@@ -90,6 +91,31 @@ Non-régression (même binaire) : `bureau-nu` luma 0.017748, `bar-menu`
 Écarts résiduels : fixture web à 7 cartes contre 5 natives, libellés et
 icônes des cartes de l’éventail peints à l’horizontale (faces, bords et
 pastilles tournés), fantôme de glisser encore générique.
+
+## Page Réglages › Deck (2026-12-30, ADR-017)
+
+Les contrôles de `DeckLookPrefs` sont exposés sur la page Deck (ADR-017) et
+la page suit la disposition Agnosix de la maquette (`layout_deck`,
+`deck_row`, bascules `Toggle`). La paire `reglages-deck` compare Réglages ›
+Deck ouvert et vérifie en plus le clic **Card form › Tarot**
+(`GNOS_UX_SETTINGS_LIVE surface=DeckCardForm choice=2 outcome=Ok(())`,
+`surfaces.json` avec `"card_form": "tarot"`, `REGLAGES_DECK_CAPTURE_OK`).
+Preuve `docs/evidence/q9-v2/reglages-deck/`.
+
+| comparaison | mae | changed | luma | verdict |
+|---|---|---|---|---|
+| pleine image 916×1042 | **0.019338** | **0.068371** | **0.018694** | **pass** |
+| rail gauche 60×1042 | **0.007204** | **0.028519** | **0.007165** | **pass** |
+| page Réglages 388×736 | **0.015093** | **0.088739** | **0.015071** | **pass** |
+| nav + panneau 846×765 | **0.012266** | **0.066005** | **0.011618** | **pass** |
+
+Non-régression : les onze autres états Q9 v2 restent passants
+(`reglages` luma 0.018123, `bureau-nu` 0.017812, `bar-menu` 0.017987,
+`bar-edition` 0.017839, `utilities` 0.018307, `applications` 0.017360,
+`matiere` 0.018288, `ivoire` 0.008248, `deck-formes` 0.008093,
+`deck-eventail` 0.018113, `deck-tuiles` 0.004195). Limites : la forme des
+modules n’offre que Jetons/Cartes (menu, contexte, jetons serrés et groupes
+restent à porter).
 
 ## Première paire réelle (2026-12-29)
 

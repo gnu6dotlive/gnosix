@@ -2138,6 +2138,39 @@ impl SceneHost {
                     S::FrameThickness => p.shape.step_frame_thickness(dir),
                     S::FrameRounding => p.shape.step_frame_rounding(dir),
                     S::HoleCorner => p.shape.step_hole_corner(),
+                    S::DeckCardSize => {
+                        let step = i32::from(dir.signum());
+                        let now = p.deck_look.card_size_px as i32;
+                        p.deck_look.card_size_px = (now + step).clamp(36, 72) as u32;
+                    }
+                    S::DeckCardTab => p.deck_look.card_tab = !p.deck_look.card_tab,
+                    S::DeckReserve => p.deck_look.reserve_deck = !p.deck_look.reserve_deck,
+                    S::DeckTabHeight => {
+                        let step = i32::from(dir.signum());
+                        let now = p.deck_look.tab_height_px as i32;
+                        p.deck_look.tab_height_px = (now + step).clamp(18, 40) as u32;
+                    }
+                    S::DeckModuleScale => {
+                        let step = i32::from(dir.signum()) * 2;
+                        let now = p.deck_look.module_scale_bp as i32;
+                        p.deck_look.module_scale_bp = (now + step).clamp(40, 100) as u32;
+                    }
+                    S::DeckFanArc => {
+                        let step = i32::from(dir.signum()) * 5;
+                        let now = p.deck_look.fan_arc_bp as i32;
+                        p.deck_look.fan_arc_bp = (now + step).clamp(0, 100) as u32;
+                    }
+                    S::DeckFanRotation => {
+                        let step = i32::from(dir.signum());
+                        let now = p.deck_look.fan_rotation_deg as i32;
+                        p.deck_look.fan_rotation_deg = (now + step).clamp(0, 20) as u32;
+                    }
+                    S::DeckFanLift => {
+                        let step = i32::from(dir.signum());
+                        let now = p.deck_look.fan_lift_px as i32;
+                        p.deck_look.fan_lift_px = (now + step).clamp(0, 30) as u32;
+                    }
+                    S::DeckCardForm | S::DeckCardFace | S::DeckModuleForm | S::DeckComposition => {}
                 }
                 let outcome = crate::surface_prefs::save(&p).map_err(|e| e.to_string());
                 println!("GNOS_UX_SETTINGS_LIVE surface={setting:?} dir={dir} outcome={outcome:?}");
@@ -2146,13 +2179,52 @@ impl SceneHost {
                 self.refresh_settings_lines(cx);
             }
             LiveControl::SurfaceChoice(setting, choice) => {
-                if setting == crate::settings_pages::SurfaceSetting::Tint {
-                    let mut p = crate::surface_prefs::current();
-                    if let Some(tint) =
-                        crate::surface_prefs::Tint::APPEARANCE.get(usize::from(choice))
-                    {
-                        p.material.tint = *tint;
+                use crate::settings_pages::SurfaceSetting as S;
+                let mut p = crate::surface_prefs::current();
+                let known = match setting {
+                    S::Tint => {
+                        if let Some(tint) =
+                            crate::surface_prefs::Tint::APPEARANCE.get(usize::from(choice))
+                        {
+                            p.material.tint = *tint;
+                        }
+                        true
                     }
+                    S::DeckCardForm => {
+                        if let Some(form) =
+                            crate::surface_prefs::CardForm::ALL.get(usize::from(choice))
+                        {
+                            p.deck_look.card_form = *form;
+                        }
+                        true
+                    }
+                    S::DeckCardFace => {
+                        if let Some(face) =
+                            crate::surface_prefs::CardFace::ALL.get(usize::from(choice))
+                        {
+                            p.deck_look.card_face = *face;
+                        }
+                        true
+                    }
+                    S::DeckModuleForm => {
+                        if let Some(form) =
+                            crate::surface_prefs::ModuleForm::ALL.get(usize::from(choice))
+                        {
+                            p.deck_look.module_form = *form;
+                        }
+                        true
+                    }
+                    S::DeckComposition => {
+                        if let Some(composition) =
+                            crate::surface_prefs::DeckComposition::ALL.get(usize::from(choice))
+                        {
+                            p.deck_look.composition = *composition;
+                        }
+                        true
+                    }
+                    _ => false,
+                };
+                if known {
                     let outcome = crate::surface_prefs::save(&p).map_err(|e| e.to_string());
                     println!(
                         "GNOS_UX_SETTINGS_LIVE surface={setting:?} choice={choice} outcome={outcome:?}"

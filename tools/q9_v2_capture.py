@@ -124,7 +124,7 @@ def main() -> int:
     ap.add_argument("--state-template", type=Path,
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
-    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "applications", "matiere", "ivoire", "deck-formes", "deck-eventail", "deck-tuiles"), default="bureau-nu",
+    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "reglages-deck", "applications", "matiere", "ivoire", "deck-formes", "deck-eventail", "deck-tuiles"), default="bureau-nu",
                     help="frozen Q9 v2 state to pair (default: bureau-nu)")
     args = ap.parse_args()
     # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
@@ -217,7 +217,7 @@ def main() -> int:
         }
         if args.state in NATIVE_SURFACES:
             env["GNOS_NESTED_SURFACES_JSON"] = json.dumps(NATIVE_SURFACES[args.state])
-        if args.state in ("bar-menu", "bar-edition", "utilities", "reglages", "applications"):
+        if args.state in ("bar-menu", "bar-edition", "utilities", "reglages", "reglages-deck", "applications"):
             env["GNOS_INTERACT_SIZE"] = "916x1042"
             env["GNOS_INTERACT_STOP"] = args.state
             if args.state == "applications":
@@ -250,6 +250,7 @@ def main() -> int:
                 "bar-edition": "04-edit-mode.png",
                 "utilities": "07-utilities.png",
                 "reglages": "09-settings.png",
+                "reglages-deck": "09b-settings-deck.png",
                 "applications": "08c-appstack.png",
             }[args.state]
             shots = sorted((out / "native-run").glob(f"interact-*/{shot_name}"),
@@ -290,6 +291,7 @@ def main() -> int:
         "bar-edition": "bureau-bar-edition",
         "utilities": "bureau-utilities",
         "reglages": "bureau-reglages",
+        "reglages-deck": "bureau-reglages-deck",
         "applications": "bureau-applications",
         "matiere": "bureau-matiere",
         "ivoire": "bureau-ivoire",
@@ -353,7 +355,7 @@ def main() -> int:
         panel = evaluate(measure(web, native, crop=(0, panel_y, panel_w, panel_h)), thresholds)
         panel["crop"] = {"x": 0, "y": panel_y, "width": panel_w, "height": panel_h}
         (out / "report-panel.json").write_text(json.dumps(panel, indent=2) + "\n")
-    if args.state == "reglages":
+    if args.state in ("reglages", "reglages-deck"):
         page = evaluate(measure(web, native, crop=(496, 199, 388, 736)), thresholds)
         page["crop"] = {"x": 496, "y": 199, "width": 388, "height": 736}
         (out / "report-page.json").write_text(json.dumps(page, indent=2) + "\n")

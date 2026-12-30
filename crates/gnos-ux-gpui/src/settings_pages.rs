@@ -221,6 +221,9 @@ pub enum SettingsAction {
     CycleDeckForm,
     /// DECK-FORM-01D: the edge the Deck stands on.
     CycleDeckEdge,
+    /// ADR-017: one exact edge choice (None is Auto) from the Deck page's
+    /// segmented control.
+    SetDeckEdge(Option<BarEdgePreference>),
     CycleWorkspaceDisplay,
     WorkspaceCountDown,
     WorkspaceCountUp,
@@ -312,6 +315,19 @@ pub enum SurfaceSetting {
     ShapeJointFillet,
     DeckGap,
     DeckPad,
+    /// ADR-017: the Deck look (Deck › Cartes, Modules, Composition).
+    DeckCardForm,
+    DeckCardFace,
+    DeckCardSize,
+    DeckCardTab,
+    DeckTabHeight,
+    DeckModuleForm,
+    DeckModuleScale,
+    DeckComposition,
+    DeckFanArc,
+    DeckFanRotation,
+    DeckFanLift,
+    DeckReserve,
     FrameThickness,
     FrameRounding,
     HoleCorner,
@@ -345,6 +361,17 @@ pub enum SurfaceSetting {
     ThumbnailsLive,
     ThumbnailRefresh,
     ThumbnailApp(u8),
+}
+
+impl SurfaceSetting {
+    /// A stable slug for receipts and tests (ADR-017).
+    pub fn slug(self) -> String {
+        format!("{self:?}").to_lowercase()
+    }
+}
+
+fn setting_slug(setting: SurfaceSetting) -> String {
+    setting.slug()
 }
 
 /// SETTINGS-02: what a live control changes. Each is carried out by the
@@ -615,6 +642,13 @@ impl SettingsAction {
             Self::CycleDeckHides => "deck_hides".into(),
             Self::CycleDeckForm => "deck_form".into(),
             Self::CycleDeckEdge => "deck_edge".into(),
+            Self::SetDeckEdge(edge) => match edge {
+                None => "deck_edge_auto".into(),
+                Some(BarEdgePreference::Bottom) => "deck_edge_bottom".into(),
+                Some(BarEdgePreference::Top) => "deck_edge_top".into(),
+                Some(BarEdgePreference::Left) => "deck_edge_left".into(),
+                Some(BarEdgePreference::Right) => "deck_edge_right".into(),
+            },
             Self::CycleWorkspaceDisplay => "workspace_display".into(),
             Self::WorkspaceCountDown => "workspace_count_down".into(),
             Self::WorkspaceCountUp => "workspace_count_up".into(),
@@ -649,6 +683,9 @@ impl SettingsAction {
             ),
             Self::Live(LiveControl::WmRuleAdd(index)) => format!("wm_rule_add_{index}"),
             Self::Live(LiveControl::WmRuleRemove(index)) => format!("wm_rule_remove_{index}"),
+            Self::Live(LiveControl::SurfaceChoice(setting, choice)) => {
+                format!("surface_{}_{}", setting_slug(setting), choice)
+            }
             Self::Live(control) => format!("live_{control:?}").to_lowercase(),
             Self::DeckModulePin(m) => format!("deck_module_pin_{}", m.manifest_id()),
             Self::DeckModuleOrder(m, d) => format!(
@@ -733,6 +770,7 @@ pub fn bar_edit(
                 Some(BarEdgePreference::Right) => None,
             }
         }
+        SettingsAction::SetDeckEdge(edge) => next.deck_edge = edge,
         SettingsAction::CycleWorkspaceDisplay => {
             next.workspace_display = match current.workspace_display {
                 None => Some(WorkspaceDisplayMode::Shapes),
@@ -898,6 +936,14 @@ pub enum SettingsLine {
         value: String,
         action: SettingsAction,
     },
+    /// Agnosix M6: a boolean switch (ADR-017), with an optional hint under
+    /// its label.
+    Toggle {
+        label: String,
+        hint: Option<String>,
+        on: bool,
+        action: SettingsAction,
+    },
     /// A count with step-down and step-up controls.
     Stepper {
         label: String,
@@ -959,6 +1005,7 @@ impl SettingsLine {
             Self::Info { .. } => "info",
             Self::UnderConstruction { .. } => "under_construction",
             Self::Choice { .. } => "choice",
+            Self::Toggle { .. } => "toggle",
             Self::Stepper { .. } => "stepper",
             Self::Module { .. } => "module",
             Self::Group(_) => "group",
@@ -975,6 +1022,7 @@ impl SettingsLine {
             | Self::State { label, .. }
             | Self::Info { label, .. }
             | Self::Choice { label, .. }
+            | Self::Toggle { label, .. }
             | Self::Stepper { label, .. }
             | Self::Module { label, .. } => label,
             Self::UnderConstruction { reason } => reason,
@@ -1548,6 +1596,211 @@ pub fn appstack_catalog(runtime: &crate::product_runtime::ProductRuntime) -> Vec
             .then_with(|| left.0.cmp(&right.0))
     });
     apps
+}
+
+/// ADR-017: the Deck's look on the Deck page, as the mockup's Deck › Cartes,
+/// Modules and Composition groups show it. The controls write the same
+/// `DeckLookPrefs` the renderer reads; dependent rows disappear while their
+/// switch is off (S-005), their stored values stay.
+#[cfg(feature = "component-lab")]
+fn deck_look_lines(
+    p: &crate::surface_prefs::SurfacePrefs,
+    o: &BarPreferenceOverrides,
+    writable: bool,
+) -> Vec<SettingsLine> {
+    use crate::surface_prefs::{CardFace, CardForm, DeckComposition, ModuleForm};
+    use SurfaceSetting as S;
+    let d = &p.deck_look;
+    let choice = |setting: S, index: usize| {
+        SettingsAction::Live(LiveControl::SurfaceChoice(setting, index as u8))
+    };
+    let option = |label: String, active: bool, action: SettingsAction| SegmentOption {
+        label,
+        active,
+        action,
+    };
+    let segment = |label: &str, hint: &str, options: Vec<SegmentOption>| SettingsLine::Segment {
+        label: label.to_owned(),
+        hint: Some(hint.to_owned()),
+        options,
+    };
+    let slider = |label: &str, hint: Option<&str>, value: String, fraction: f32, setting: S| {
+        SettingsLine::Slider {
+            label: label.to_owned(),
+            hint: hint.map(str::to_owned),
+            value,
+            fraction: fraction.clamp(0.0, 1.0),
+            down: SettingsAction::Live(LiveControl::Surface(setting, -1)),
+            up: SettingsAction::Live(LiveControl::Surface(setting, 1)),
+            compact: hint.is_none(),
+        }
+    };
+    let mut lines = vec![
+        SettingsLine::Group(t("Cards").into()),
+        segment(
+            t("Card form"),
+            t("A square tile, a playing card, or a tall tarot card bearing its name."),
+            CardForm::ALL
+                .iter()
+                .enumerate()
+                .map(|(i, form)| {
+                    let label = match form {
+                        CardForm::Tile => t("Tile"),
+                        CardForm::Playing => t("Card"),
+                        CardForm::Tarot => t("Tarot"),
+                    };
+                    option(
+                        label.to_owned(),
+                        d.card_form == *form,
+                        choice(S::DeckCardForm, i),
+                    )
+                })
+                .collect(),
+        ),
+    ];
+    if d.card_form != CardForm::Tile {
+        lines.push(segment(
+            t("Card face"),
+            t("A tile has no face."),
+            CardFace::ALL
+                .iter()
+                .enumerate()
+                .map(|(i, face)| {
+                    let label = match face {
+                        CardFace::Ivory => t("Ivory"),
+                        CardFace::Dark => t("Dark"),
+                    };
+                    option(
+                        label.to_owned(),
+                        d.card_face == *face,
+                        choice(S::DeckCardFace, i),
+                    )
+                })
+                .collect(),
+        ));
+    }
+    lines.push(slider(
+        t("Card size"),
+        None,
+        format!("{} px", d.card_size_px),
+        (d.card_size_px.saturating_sub(36) as f32) / 36.0,
+        S::DeckCardSize,
+    ));
+    let magnify = o
+        .deck
+        .map_or(shell_defaults::DECK_MAGNIFY, |w| i64::from(w.magnify.get()));
+    let mag_v = magnify as f32 / 100.0;
+    let mag_value = if (mag_v * 10.0 - (mag_v * 10.0).round()).abs() < 1e-3 {
+        format!("{mag_v:.1}")
+    } else {
+        format!("{mag_v:.2}")
+    };
+    if writable {
+        lines.push(SettingsLine::Slider {
+            label: t("Magnification on hover").into(),
+            hint: None,
+            value: mag_value,
+            fraction: ((magnify as f32 - 100.0) / 120.0).clamp(0.0, 1.0),
+            down: SettingsAction::Step(ShellStep::DeckMagnify, -1),
+            up: SettingsAction::Step(ShellStep::DeckMagnify, 1),
+            compact: true,
+        });
+    } else {
+        lines.push(SettingsLine::Value {
+            label: t("Magnification on hover").into(),
+            value: tempo(magnify),
+        });
+    }
+    lines.push(SettingsLine::Toggle {
+        label: t("Name on hover").into(),
+        hint: Some(t("A tab of the matter, over the hovered card, carries its name.").into()),
+        on: d.card_tab,
+        action: SettingsAction::Live(LiveControl::Surface(S::DeckCardTab, 1)),
+    });
+    if d.card_tab {
+        lines.push(slider(
+            t("Name height"),
+            None,
+            format!("{} px", d.tab_height_px),
+            (d.tab_height_px.saturating_sub(18) as f32) / 22.0,
+            S::DeckTabHeight,
+        ));
+    }
+    lines.push(SettingsLine::Group(t("Modules").into()));
+    lines.push(segment(
+        t("Module form"),
+        t("Round tokens, or cards the size of the hand's cards."),
+        ModuleForm::ALL
+            .iter()
+            .enumerate()
+            .map(|(i, form)| {
+                let label = match form {
+                    ModuleForm::Tokens => t("Tokens"),
+                    ModuleForm::Cards => t("Cards"),
+                };
+                option(
+                    label.to_owned(),
+                    d.module_form == *form,
+                    choice(S::DeckModuleForm, i),
+                )
+            })
+            .collect(),
+    ));
+    if d.module_form == ModuleForm::Tokens {
+        lines.push(slider(
+            t("Token size"),
+            Some(t(
+                "Of a card’s shorter side; never under the minimum target.",
+            )),
+            format!("{:.2}×", d.module_scale_bp as f32 / 100.0),
+            (d.module_scale_bp.saturating_sub(40) as f32) / 60.0,
+            S::DeckModuleScale,
+        ));
+    }
+    lines.push(SettingsLine::Group(t("Composition").into()));
+    lines.push(segment(
+        t("Composition of the hand"),
+        t("The fan tilts the hand only; the module cards and the cache stay straight."),
+        DeckComposition::ALL
+            .iter()
+            .enumerate()
+            .map(|(i, composition)| {
+                let label = match composition {
+                    DeckComposition::Row => t("Row"),
+                    DeckComposition::Fan => t("Fan"),
+                };
+                option(
+                    label.to_owned(),
+                    d.composition == *composition,
+                    choice(S::DeckComposition, i),
+                )
+            })
+            .collect(),
+    ));
+    if d.composition == DeckComposition::Fan {
+        lines.push(slider(
+            t("Fan arc"),
+            None,
+            format!("{:.2}", d.fan_arc_bp as f32 / 100.0),
+            d.fan_arc_bp as f32 / 100.0,
+            S::DeckFanArc,
+        ));
+        lines.push(slider(
+            t("Maximum rotation"),
+            None,
+            format!("{}°", d.fan_rotation_deg),
+            d.fan_rotation_deg as f32 / 20.0,
+            S::DeckFanRotation,
+        ));
+        lines.push(slider(
+            t("Centre lift"),
+            None,
+            format!("{} px", d.fan_lift_px),
+            d.fan_lift_px as f32 / 30.0,
+            S::DeckFanLift,
+        ));
+    }
+    lines
 }
 
 /// Q4 (M6): the AppStack's behaviour on the Deck page, as the mockup puts
@@ -2745,17 +2998,40 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
             lines
         }
         PageId::Deck => {
-            let writable = facts.profile_writes && facts.profile_ready;
-            let mut lines = vec![SettingsLine::Header(t("Deck").into())];
-            lines.extend(deck_lines(&p.bar_overrides, writable));
-            if let Some((modules, store_writable)) = facts.deck_modules {
-                lines.extend(deck_module_lines(modules, store_writable));
-            }
+            // The profile controls render as controls where the profile
+            // client is compiled in (the Agnosix Deck page), even while the
+            // authority is still loading; a build without it shows values.
+            let controls = facts.profile_writes;
+            let mut lines = Vec::new();
             #[cfg(feature = "component-lab")]
-            lines.extend(appstack_lines(
-                &facts.live.surfaces,
-                &facts.live.appstack_apps,
-            ));
+            {
+                let surfaces = &facts.live.surfaces;
+                lines.extend(deck_place_lines(
+                    p.bar_edge,
+                    &p.bar_overrides,
+                    Some(surfaces.deck_look.reserve_deck),
+                    controls,
+                ));
+                lines.extend(deck_look_lines(surfaces, &p.bar_overrides, controls));
+                lines.extend(deck_wave_lines(&p.bar_overrides, controls));
+                if let Some((modules, store_writable)) = facts.deck_modules {
+                    lines.extend(deck_module_lines(modules, store_writable));
+                }
+                lines.extend(appstack_lines(surfaces, &facts.live.appstack_apps));
+            }
+            #[cfg(not(feature = "component-lab"))]
+            {
+                lines.extend(deck_place_lines(
+                    p.bar_edge,
+                    &p.bar_overrides,
+                    None,
+                    controls,
+                ));
+                lines.extend(deck_wave_lines(&p.bar_overrides, controls));
+                if let Some((modules, store_writable)) = facts.deck_modules {
+                    lines.extend(deck_module_lines(modules, store_writable));
+                }
+            }
             lines.push(value(
                 t("Profile"),
                 facts
@@ -3207,93 +3483,151 @@ fn deck_module_lines(
     lines
 }
 
-/// DECK-01E: the wave's four values (P06 ranges).
-fn deck_lines(o: &BarPreferenceOverrides, writable: bool) -> Vec<SettingsLine> {
-    use shell_defaults as d;
-    let (m, r, speed, s) = o.deck.map_or(
-        (
-            d::DECK_MAGNIFY,
-            d::DECK_REACH,
-            d::DECK_TEMPO,
-            d::DECK_SHOULDER,
-        ),
-        |wave| {
-            (
-                i64::from(wave.magnify.get()),
-                i64::from(wave.reach.get()),
-                i64::from(wave.tempo.get()),
-                i64::from(wave.shoulder.get()),
-            )
-        },
+/// ADR-017: the Deck page's Place group, in the mockup's order: the edge,
+/// the reserved band, and the hidden-until-edge choice. The profile controls
+/// stay read-only values until the profile authority can write.
+fn deck_place_lines(
+    bar_edge: Option<BarEdgePreference>,
+    o: &BarPreferenceOverrides,
+    reserve_deck: Option<bool>,
+    writable: bool,
+) -> Vec<SettingsLine> {
+    let current_edge = o.deck_edge;
+    let bar = bar_edge.unwrap_or(BarEdgePreference::Left);
+    let opposite = |edge: BarEdgePreference| match edge {
+        BarEdgePreference::Bottom => BarEdgePreference::Top,
+        BarEdgePreference::Top => BarEdgePreference::Bottom,
+        BarEdgePreference::Left => BarEdgePreference::Right,
+        BarEdgePreference::Right => BarEdgePreference::Left,
+    };
+    let wanted = current_edge.unwrap_or(BarEdgePreference::Bottom);
+    let edge_now = if wanted == bar { opposite(bar) } else { wanted };
+    let here = match edge_now {
+        BarEdgePreference::Bottom => t("Here: at the bottom."),
+        BarEdgePreference::Top => t("Here: at the top."),
+        BarEdgePreference::Left => t("Here: on the left."),
+        BarEdgePreference::Right => t("Here: on the right."),
+    };
+    let edge_hint = format!(
+        "{here} {}{}",
+        t("The Bar keeps its own edge: the Deck then takes the opposite one."),
+        ""
     );
-    let hides = if writable {
-        SettingsLine::Choice {
-            label: t("Hide until the pointer reaches its edge").into(),
-            value: on_off(o.deck_hides),
+    let mut lines = vec![SettingsLine::Group(t("Place").into())];
+    if writable {
+        let options = [
+            (None, t("Auto")),
+            (Some(BarEdgePreference::Bottom), t("Bottom")),
+            (Some(BarEdgePreference::Top), t("Top")),
+            (Some(BarEdgePreference::Left), t("Left")),
+            (Some(BarEdgePreference::Right), t("Right")),
+        ]
+        .into_iter()
+        .map(|(edge, label)| SegmentOption {
+            label: label.to_owned(),
+            active: current_edge == edge,
+            action: SettingsAction::SetDeckEdge(edge),
+        })
+        .collect();
+        lines.push(SettingsLine::Segment {
+            label: t("Deck edge").into(),
+            hint: Some(edge_hint),
+            options,
+        });
+    } else {
+        let value: String = match current_edge {
+            None => t("Auto (opposite the Bar's edge, else the bottom)").into(),
+            Some(BarEdgePreference::Bottom) => t("Bottom").into(),
+            Some(BarEdgePreference::Top) => t("Top").into(),
+            Some(BarEdgePreference::Left) => t("Left").into(),
+            Some(BarEdgePreference::Right) => t("Right").into(),
+        };
+        lines.push(SettingsLine::Value {
+            label: t("Deck edge").into(),
+            value,
+        });
+    }
+    if let Some(reserve) = reserve_deck {
+        if writable {
+            lines.push(SettingsLine::Toggle {
+                label: t("Reserve its space").into(),
+                hint: Some(t("Windows leave it its band instead of passing under it.").into()),
+                on: reserve,
+                action: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckReserve, 1)),
+            });
+        } else {
+            lines.push(SettingsLine::Value {
+                label: t("Reserve its space").into(),
+                value: on_off(Some(reserve)),
+            });
+            lines.push(SettingsLine::Caption(
+                t("Windows leave it its band instead of passing under it.").into(),
+            ));
+        }
+    }
+    let hides = o.deck_hides.unwrap_or(false);
+    if writable {
+        lines.push(SettingsLine::Toggle {
+            label: t("Hidden until the edge").into(),
+            hint: Some(
+                t("The Deck withdraws into the frame; the pointer at the edge brings it up.")
+                    .into(),
+            ),
+            on: hides,
             action: SettingsAction::CycleDeckHides,
-        }
+        });
     } else {
-        SettingsLine::Value {
-            label: t("Hide until the pointer reaches its edge").into(),
-            value: on_off(o.deck_hides),
-        }
-    };
-    let form_value: String = match o.deck_form {
-        None => t("Default").into(),
-        Some(DeckForm::Fused) => t("One material with the frame").into(),
-        Some(DeckForm::Apart) => t("A separate shape").into(),
-    };
-    let form = if writable {
-        SettingsLine::Choice {
-            label: t("Deck form").into(),
-            value: form_value,
-            action: SettingsAction::CycleDeckForm,
-        }
+        lines.push(SettingsLine::Value {
+            label: t("Hidden until the edge").into(),
+            value: on_off(Some(hides)),
+        });
+        lines.push(SettingsLine::Caption(
+            t("The Deck withdraws into the frame; the pointer at the edge brings it up.").into(),
+        ));
+    }
+    lines
+}
+
+/// ADR-017: the Deck page's wave group: the reach and tempo of the
+/// magnification wave (the profile's bounded Deck values).
+fn deck_wave_lines(o: &BarPreferenceOverrides, writable: bool) -> Vec<SettingsLine> {
+    use shell_defaults as d;
+    let (r, speed) = o.deck.map_or((d::DECK_REACH, d::DECK_TEMPO), |wave| {
+        (i64::from(wave.reach.get()), i64::from(wave.tempo.get()))
+    });
+    let reach = format!("{:.1} {}", r as f32 / 10.0, t("cards"));
+    let tempo_value = format!("{:.2}", speed as f32 / 100.0);
+    let mut lines = vec![SettingsLine::Group(t("The wave").into())];
+    if writable {
+        lines.push(SettingsLine::Slider {
+            label: t("Reach of the wave").into(),
+            hint: Some(t("How many cards around the pointer grow with it.").into()),
+            value: reach,
+            fraction: ((r as f32 / 10.0 - 1.0) / 4.0).clamp(0.0, 1.0),
+            down: SettingsAction::Step(ShellStep::DeckReach, -1),
+            up: SettingsAction::Step(ShellStep::DeckReach, 1),
+            compact: false,
+        });
+        lines.push(SettingsLine::Slider {
+            label: t("Tempo").into(),
+            hint: Some(t("The speed of the wave and of the Bar’s reveal.").into()),
+            value: tempo_value,
+            fraction: ((speed as f32 / 100.0 - 0.4) / 1.6).clamp(0.0, 1.0),
+            down: SettingsAction::Step(ShellStep::DeckTempo, -1),
+            up: SettingsAction::Step(ShellStep::DeckTempo, 1),
+            compact: false,
+        });
     } else {
-        SettingsLine::Value {
-            label: t("Deck form").into(),
-            value: form_value,
-        }
-    };
-    // DECK-FORM-01D: never the Bar's edge (the scene takes the opposite).
-    let edge_value: String = match o.deck_edge {
-        None => t("Auto (opposite the Bar's edge, else the bottom)").into(),
-        Some(BarEdgePreference::Bottom) => t("Bottom").into(),
-        Some(BarEdgePreference::Top) => t("Top").into(),
-        Some(BarEdgePreference::Left) => t("Left").into(),
-        Some(BarEdgePreference::Right) => t("Right").into(),
-    };
-    let edge = if writable {
-        SettingsLine::Choice {
-            label: t("Deck edge").into(),
-            value: edge_value,
-            action: SettingsAction::CycleDeckEdge,
-        }
-    } else {
-        SettingsLine::Value {
-            label: t("Deck edge").into(),
-            value: edge_value,
-        }
-    };
-    vec![
-        hides,
-        form,
-        edge,
-        bounded_line(t("Peak"), tempo(m), ShellStep::DeckMagnify, writable),
-        bounded_line(
-            t("Reach"),
-            tf("{n} slots", &[("n", &format!("{:.1}", r as f32 / 10.0))]),
-            ShellStep::DeckReach,
-            writable,
-        ),
-        bounded_line(t("Speed"), tempo(speed), ShellStep::DeckTempo, writable),
-        bounded_line(
-            t("Tab shoulders"),
-            format!("{s} px"),
-            ShellStep::DeckShoulder,
-            writable,
-        ),
-    ]
+        lines.push(SettingsLine::Value {
+            label: t("Reach of the wave").into(),
+            value: reach,
+        });
+        lines.push(SettingsLine::Value {
+            label: t("Tempo").into(),
+            value: tempo_value,
+        });
+    }
+    lines
 }
 
 #[cfg(test)]
@@ -4182,7 +4516,9 @@ mod tests {
     /// ADR-008: application-rule rows follow the installed catalogue and
     /// the operator's stored rules, so the default facts add no control;
     /// ADR-009: the three colour rows open a text prompt for a token or
-    /// `#rrggbb`, so the count stays 121).
+    /// `#rrggbb`, so the count stays 121; ADR-017: the Deck look controls,
+    /// 113 to 121 on the default facts, with the three fan sliders only in
+    /// the Fan composition).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();
@@ -4195,6 +4531,7 @@ mod tests {
                     matches!(
                         line,
                         SettingsLine::Choice { .. }
+                            | SettingsLine::Toggle { .. }
                             | SettingsLine::Stepper { .. }
                             | SettingsLine::Segment { .. }
                             | SettingsLine::Slider { .. }
@@ -4362,8 +4699,12 @@ mod tests {
         let mut f = facts(&p, &n, &b, &a);
         let read_only = page_lines(PageId::Deck, &f);
         assert!(read_only.contains(&SettingsLine::Value {
-            label: "Peak".into(),
+            label: "Magnification on hover".into(),
             value: "x1.50".into()
+        }));
+        assert!(read_only.contains(&SettingsLine::Value {
+            label: "Reach of the wave".into(),
+            value: "2.5 cards".into()
         }));
         f.profile_writes = true;
         f.profile_ready = true;
@@ -4371,18 +4712,71 @@ mod tests {
         assert_eq!(
             lines
                 .iter()
-                .filter(|l| matches!(l, SettingsLine::Stepper { .. }))
+                .filter(|l| matches!(l, SettingsLine::Slider { .. }))
                 .count(),
-            4
+            6,
+            "Card size, Magnification, Name height, Token size, Reach and Tempo"
         );
-        // BAR-04B: whether the Deck hides comes first, as a choice.
+        let edge = lines
+            .iter()
+            .find_map(|l| match l {
+                SettingsLine::Segment { label, options, .. } if label == "Deck edge" => {
+                    Some(options)
+                }
+                _ => None,
+            })
+            .expect("Deck edge segment");
         assert_eq!(
-            lines[1],
-            SettingsLine::Choice {
-                label: "Hide until the pointer reaches its edge".into(),
-                value: "Default".into(),
+            edge.iter().map(|o| o.label.as_str()).collect::<Vec<_>>(),
+            ["Auto", "Bottom", "Top", "Left", "Right"]
+        );
+        assert_eq!(
+            edge[1].action,
+            SettingsAction::SetDeckEdge(Some(BarEdgePreference::Bottom))
+        );
+        assert_eq!(edge[0].action, SettingsAction::SetDeckEdge(None));
+        assert!(lines.iter().any(|line| matches!(
+            line,
+            SettingsLine::Toggle {
+                label,
+                on: false,
                 action: SettingsAction::CycleDeckHides,
-            }
+                ..
+            } if label == "Hidden until the edge"
+        )));
+        assert!(lines.iter().any(|line| matches!(
+            line,
+            SettingsLine::Toggle {
+                label,
+                on: false,
+                action: SettingsAction::Live(LiveControl::Surface(
+                    SurfaceSetting::DeckReserve,
+                    1
+                )),
+                ..
+            } if label == "Reserve its space"
+        )));
+    }
+
+    #[test]
+    fn set_deck_edge_writes_the_exact_edge_or_auto() {
+        let step = |edge| match bar_edit(
+            SettingsAction::SetDeckEdge(edge),
+            None,
+            &BarPreferenceOverrides::default(),
+        ) {
+            Some(BarEdit::Overrides(next)) => next.deck_edge,
+            _ => panic!("the Deck's edge is an override"),
+        };
+        assert_eq!(step(None), None);
+        assert_eq!(
+            step(Some(BarEdgePreference::Left)),
+            Some(BarEdgePreference::Left)
+        );
+        assert_eq!(SettingsAction::SetDeckEdge(None).slug(), "deck_edge_auto");
+        assert_eq!(
+            SettingsAction::SetDeckEdge(Some(BarEdgePreference::Top)).slug(),
+            "deck_edge_top"
         );
     }
 
@@ -5353,5 +5747,169 @@ mod tests {
             value(&behaviour(&back), S::LiftPress).as_deref(),
             Some("350 ms")
         );
+    }
+
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn the_deck_page_exposes_the_deck_look_controls() {
+        let (p, n, b, a) = empty();
+        let base = facts(&p, &n, &b, &a);
+        let lines = page_lines(PageId::Deck, &base);
+        let segment = |label: &str| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Segment {
+                    label: l, options, ..
+                } if l == label => Some(options.clone()),
+                _ => None,
+            })
+        };
+        let slider = |label: &str| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Slider {
+                    label: l,
+                    value,
+                    fraction,
+                    down,
+                    up,
+                    compact,
+                    ..
+                } if l == label => Some((value.clone(), *fraction, *down, *up, *compact)),
+                _ => None,
+            })
+        };
+        let toggle = |label: &str| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Toggle {
+                    label: l,
+                    on,
+                    action,
+                    ..
+                } if l == label => Some((*on, *action)),
+                _ => None,
+            })
+        };
+        let forms = segment("Card form").expect("Card form segment");
+        assert_eq!(
+            forms.iter().map(|o| o.label.as_str()).collect::<Vec<_>>(),
+            ["Tile", "Card", "Tarot"]
+        );
+        assert_eq!(
+            forms.iter().map(|o| o.active).collect::<Vec<_>>(),
+            [false, true, false]
+        );
+        assert_eq!(
+            forms[0].action,
+            SettingsAction::Live(LiveControl::SurfaceChoice(SurfaceSetting::DeckCardForm, 0))
+        );
+        assert_eq!(
+            forms[1].action,
+            SettingsAction::Live(LiveControl::SurfaceChoice(SurfaceSetting::DeckCardForm, 1))
+        );
+        assert_eq!(
+            forms[2].action,
+            SettingsAction::Live(LiveControl::SurfaceChoice(SurfaceSetting::DeckCardForm, 2))
+        );
+        let faces = segment("Card face").expect("Card face segment");
+        assert_eq!(
+            faces.iter().map(|o| o.label.as_str()).collect::<Vec<_>>(),
+            ["Ivory", "Dark"]
+        );
+        assert_eq!(
+            faces[1].action,
+            SettingsAction::Live(LiveControl::SurfaceChoice(SurfaceSetting::DeckCardFace, 1))
+        );
+        let modules = segment("Module form").expect("Module form segment");
+        assert_eq!(
+            modules.iter().map(|o| o.label.as_str()).collect::<Vec<_>>(),
+            ["Tokens", "Cards"]
+        );
+        assert_eq!(
+            modules[1].action,
+            SettingsAction::Live(LiveControl::SurfaceChoice(
+                SurfaceSetting::DeckModuleForm,
+                1
+            ))
+        );
+        let composition = segment("Composition of the hand").expect("Composition segment");
+        assert_eq!(
+            composition
+                .iter()
+                .map(|o| o.label.as_str())
+                .collect::<Vec<_>>(),
+            ["Row", "Fan"]
+        );
+        assert_eq!(
+            composition[1].action,
+            SettingsAction::Live(LiveControl::SurfaceChoice(
+                SurfaceSetting::DeckComposition,
+                1
+            ))
+        );
+        let size = slider("Card size").expect("Card size slider");
+        assert_eq!(size.0, "48 px");
+        assert!((size.1 - 1.0 / 3.0).abs() < 1e-5);
+        assert_eq!(
+            size.2,
+            SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckCardSize, -1))
+        );
+        assert_eq!(
+            size.3,
+            SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckCardSize, 1))
+        );
+        let height = slider("Name height").expect("Name height slider");
+        assert_eq!(height.0, "26 px");
+        assert!(height.4, "a plain slider stays on one line");
+        let tokens = slider("Token size").expect("Token size slider");
+        assert_eq!(tokens.0, "0.66×");
+        assert!((tokens.1 - 26.0 / 60.0).abs() < 1e-5);
+        assert_eq!(
+            toggle("Name on hover"),
+            Some((
+                true,
+                SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckCardTab, 1))
+            ))
+        );
+        assert!(
+            slider("Fan arc").is_none(),
+            "the fan rows stay hidden in a row"
+        );
+
+        // A tile has no face; no name tab hides its height; cards hide the token
+        // size; the fan brings its three sliders and hides the rest.
+        let mut live = LIVE.clone();
+        live.surfaces.deck_look.card_form = crate::surface_prefs::CardForm::Tile;
+        live.surfaces.deck_look.card_tab = false;
+        live.surfaces.deck_look.module_form = crate::surface_prefs::ModuleForm::Cards;
+        live.surfaces.deck_look.composition = crate::surface_prefs::DeckComposition::Fan;
+        live.surfaces.deck_look.fan_arc_bp = 80;
+        live.surfaces.deck_look.fan_rotation_deg = 14;
+        live.surfaces.deck_look.fan_lift_px = 20;
+        let custom = SettingsFacts {
+            preferences: base.preferences,
+            network: base.network,
+            bluetooth: base.bluetooth,
+            power: base.power,
+            audio: base.audio,
+            profile_writes: base.profile_writes,
+            profile_status: base.profile_status,
+            profile_ready: base.profile_ready,
+            live: &live,
+            deck_modules: base.deck_modules,
+        };
+        let lines = page_lines(PageId::Deck, &custom);
+        let has = |label: &str| lines.iter().any(|line| line.label() == label);
+        assert!(!has("Card face"));
+        assert!(!has("Name height"));
+        assert!(!has("Token size"));
+        let values: Vec<(&str, String)> = lines
+            .iter()
+            .filter_map(|line| match line {
+                SettingsLine::Slider { label, value, .. } => Some((label.as_str(), value.clone())),
+                _ => None,
+            })
+            .collect();
+        assert!(values.contains(&("Fan arc", "0.80".to_owned())));
+        assert!(values.contains(&("Maximum rotation", "14°".to_owned())));
+        assert!(values.contains(&("Centre lift", "20 px".to_owned())));
     }
 }

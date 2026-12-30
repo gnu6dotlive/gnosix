@@ -76,7 +76,8 @@ const { chromium } = require(pw);
         throw new Error('utilities: quick-settings envelope did not open');
       }
     }
-    if (action === 'reglages') {
+    if (action === 'reglages' || action === 'reglages-deck') {
+      const pageName = action === 'reglages-deck' ? 'deck' : 'appearance';
       const gear = page.locator('.deck [data-entity="card.main.module.settings"]').first();
       const box = await gear.boundingBox();
       if (!box) throw new Error('reglages: settings deck module not found');
@@ -85,14 +86,14 @@ const { chromium } = require(pw);
       if (await page.locator('.panel.settings').count() === 0) {
         throw new Error('reglages: settings panel did not open');
       }
-      const nav = page.locator('.panel.settings [data-page="appearance"]').first();
-      if (await nav.count() === 0) throw new Error('reglages: appearance nav not found');
+      const nav = page.locator(`.panel.settings [data-page="${pageName}"]`).first();
+      if (await nav.count() === 0) throw new Error(`reglages: ${pageName} nav not found`);
       await nav.click();
       await page.waitForTimeout(600);
       await page.mouse.move(16 + 700, 16 + 500);
       await page.waitForTimeout(500);
-      if (await page.locator('.panel.settings .setpage[data-page="appearance"]').count() === 0) {
-        throw new Error('reglages: appearance page not shown');
+      if (await page.locator(`.panel.settings .setpage[data-page="${pageName}"]`).count() === 0) {
+        throw new Error(`reglages: ${pageName} page not shown`);
       }
     }
     if (action === 'applications') {

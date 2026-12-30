@@ -55,6 +55,7 @@ pub fn line_height(line: &SettingsLine) -> f32 {
         SettingsLine::Note(_) => 32.0,
         SettingsLine::Segment { .. } => 80.0,
         SettingsLine::Slider { .. } => 74.0,
+        SettingsLine::Toggle { .. } => 40.0,
     }
 }
 
@@ -159,6 +160,15 @@ fn line_buttons(line: &SettingsLine, rect: Rect) -> Vec<(Rect, SettingsAction)> 
             ));
             place.into_iter().chain(arrows).collect()
         }
+        SettingsLine::Toggle { action, .. } => vec![(
+            Rect::new(
+                rect.x + rect.width - 48.0,
+                rect.y + (rect.height - 32.0) / 2.0,
+                48.0,
+                32.0,
+            ),
+            *action,
+        )],
         SettingsLine::Segment { .. } | SettingsLine::Slider { .. } => Vec::new(),
         _ => Vec::new(),
     }
@@ -1103,6 +1113,8 @@ impl SettingsHost {
         let (surface, title, _) = self.agnosix_boxes(g);
         if self.page() == PageId::Appearance {
             self.layout_appearance(surface, title).1
+        } else if self.page() == PageId::Deck {
+            self.layout_deck(surface, title).1
         } else {
             let page_area = Rect::new(
                 title.x,
@@ -1213,12 +1225,17 @@ impl SettingsHost {
             page_title.width,
             (page_surface.y + page_surface.height - page_title.y).max(0.0),
         );
+        // Agnosix pages use the measured row layout: Appearance as before,
+        // and Deck with ADR-017's wrapping rows (a control beside its label
+        // when it fits, under it otherwise, as the mockup's flex rows do).
         let (mut lines, scroll_max) = if self.page() == PageId::Appearance {
             self.layout_appearance(page_surface, page_title)
+        } else if self.page() == PageId::Deck {
+            self.layout_deck(page_surface, page_title)
         } else {
             (self.layout_generic_page(page_area, page_title), 0.0)
         };
-        let scroll_max = if self.page() == PageId::Appearance {
+        let scroll_max = if matches!(self.page(), PageId::Appearance | PageId::Deck) {
             scroll_max
         } else {
             self.scroll_max_agnosix(g)
@@ -1377,6 +1394,85 @@ impl SettingsHost {
         let max_scroll = (y - (surface.y + surface.height)).max(0.0);
         (lines, max_scroll)
     }
+
+    /// ADR-017: the Deck page follows the mockup's wrapping rows (`.srow`):
+    /// the label and its hint hold the left column, the control sits to
+    /// their right when both fit, and wraps under them otherwise. The
+    /// control rects here are the exact hit areas painted by settings_view.
+    fn layout_deck(&self, surface: Rect, title: Rect) -> (Vec<LinePaint>, f32) {
+        let x = surface.x + 14.0;
+        let w = surface.width - 28.0;
+        let mut y = title.y + 21.0 + 10.0 + 2.0;
+        let mut lines = Vec::new();
+        for line in &self.lines {
+            if matches!(line, SettingsLine::Group(_)) {
+                y += 12.0;
+                let rect = Rect::new(x, y, w, 16.0);
+                lines.push(LinePaint {
+                    line: line.clone(),
+                    rect,
+                    buttons: Vec::new(),
+                });
+                y += 16.0 + 4.0 + 2.0;
+                continue;
+            }
+            if matches!(
+                line,
+                SettingsLine::Segment { .. }
+                    | SettingsLine::Slider { .. }
+                    | SettingsLine::Toggle { .. }
+            ) {
+                let row = deck_row(line, w);
+                let rect = Rect::new(x, y, w, row.height);
+                let mut btns = Vec::new();
+                match line {
+                    SettingsLine::Segment { options, .. } => {
+                        let mut ox = x + row.control_x + 3.0;
+                        for option in options {
+                            let ow = segment_option_width(&option.label);
+                            btns.push((
+                                Rect::new(ox, y + row.control_y + 3.0, ow, 32.0),
+                                option.action,
+                            ));
+                            // The option cell is centred in its computed
+                            // width; start from the row's left padding.
+                            ox += ow;
+                        }
+                    }
+                    SettingsLine::Slider { down, up, .. } => {
+                        let sx = x + row.control_x;
+                        let sy = y + row.control_y;
+                        btns.push((Rect::new(sx, sy, 80.0, 32.0), *down));
+                        btns.push((Rect::new(sx + 80.0, sy, 80.0, 32.0), *up));
+                    }
+                    SettingsLine::Toggle { action, .. } => {
+                        btns.push((
+                            Rect::new(x + row.control_x, y + row.control_y, 48.0, 32.0),
+                            *action,
+                        ));
+                    }
+                    _ => {}
+                }
+                lines.push(LinePaint {
+                    line: line.clone(),
+                    rect,
+                    buttons: btns,
+                });
+                y += row.height + 2.0;
+                continue;
+            }
+            let h = line_height(line);
+            let rect = Rect::new(x, y, w, h);
+            lines.push(LinePaint {
+                line: line.clone(),
+                rect,
+                buttons: line_buttons(line, rect),
+            });
+            y += h + LINE_GAP;
+        }
+        let max_scroll = (y - (surface.y + surface.height)).max(0.0);
+        (lines, max_scroll)
+    }
 }
 
 pub(crate) fn hint_height(hint: &str) -> f32 {
@@ -1428,7 +1524,7 @@ fn appearance_metrics(line: &SettingsLine) -> (f32, f32, bool) {
     }
 }
 
-fn text_px_approx(text: &str, size: f32) -> f32 {
+pub(crate) fn text_px_approx(text: &str, size: f32) -> f32 {
     // Space Grotesk's average advance at 12.5 px is about 6.15 px; use the
     // measured widths of the mockup's labels when they matter.
     let units: f32 = text
@@ -1443,15 +1539,96 @@ fn text_px_approx(text: &str, size: f32) -> f32 {
     units * size
 }
 
-fn segment_option_width(label: &str) -> f32 {
+pub(crate) fn segment_option_width(label: &str) -> f32 {
     (text_px_approx(label, 12.5) + 24.0).ceil()
 }
 
-fn segment_width(options: &[crate::settings_pages::SegmentOption]) -> f32 {
+pub(crate) fn segment_width(options: &[crate::settings_pages::SegmentOption]) -> f32 {
     6.0 + options
         .iter()
         .map(|o| segment_option_width(&o.label))
         .sum::<f32>()
+}
+
+/// The placement of one Deck row (ADR-017), relative to its row box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct DeckRow {
+    pub height: f32,
+    pub label_x: f32,
+    pub label_y: f32,
+    /// Hint rectangle: x, y, width, height relative to the row.
+    pub hint: Option<(f32, f32, f32, f32)>,
+    pub control_x: f32,
+    pub control_y: f32,
+    pub beside: bool,
+}
+
+fn hint_height_width(hint: &str, width: f32) -> f32 {
+    let max_chars = ((width / 6.0).floor() as usize).max(8);
+    let mut lines = 1usize;
+    let mut used = 0usize;
+    for word in hint.split_whitespace() {
+        let len = word.chars().count() + 1;
+        if used > 0 && used + len > max_chars {
+            lines += 1;
+            used = len;
+        } else {
+            used += len;
+        }
+    }
+    lines as f32 * 16.0
+}
+
+pub(crate) fn deck_row(line: &SettingsLine, w: f32) -> DeckRow {
+    let label = line.label();
+    let label_w = text_px_approx(label, 14.0);
+    let (hint, label_w, ctrl_w, ctrl_h) = match line {
+        SettingsLine::Segment { options, hint, .. } => {
+            (hint.as_deref(), label_w, segment_width(options), 38.0)
+        }
+        SettingsLine::Slider { hint, .. } => (hint.as_deref(), label_w, 232.0, 32.0),
+        SettingsLine::Toggle { hint, .. } => (hint.as_deref(), label_w, 48.0, 32.0),
+        _ => (None, label_w, 0.0, 0.0),
+    };
+    let min_left = if hint.is_some() {
+        label_w.max(140.0)
+    } else {
+        label_w
+    };
+    let beside = ctrl_w > 0.0 && min_left + 16.0 + ctrl_w <= w;
+    let avail = if beside {
+        (w - ctrl_w - 16.0).max(0.0)
+    } else {
+        w
+    };
+    let hint_w = avail.min(260.0);
+    let hint_h = hint.map_or(0.0, |h| hint_height_width(h, hint_w));
+    let block_h = 18.0 + if hint.is_some() { 2.0 + hint_h } else { 0.0 };
+    if beside {
+        let height = block_h.max(ctrl_h).max(40.0);
+        let label_y = (height - block_h) / 2.0;
+        let control_y = (height - ctrl_h) / 2.0;
+        DeckRow {
+            height,
+            label_x: 0.0,
+            label_y,
+            hint: hint.map(|_| (0.0, label_y + 20.0, hint_w, hint_h)),
+            control_x: w - ctrl_w,
+            control_y,
+            beside: true,
+        }
+    } else {
+        let height = (block_h + 6.0 + ctrl_h).max(40.0);
+        DeckRow {
+            height,
+            label_x: 0.0,
+            label_y: 0.0,
+            hint: hint.map(|_| (0.0, 20.0, hint_w, hint_h)),
+            control_x: 0.0,
+            control_y: block_h + 6.0,
+            beside: false,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1912,5 +2089,79 @@ mod tests {
         let free_rects = line_buttons(&line(false), rect);
         assert_eq!(fixed[0].0, free_rects[1].0);
         assert_eq!(fixed[1].0, free_rects[2].0);
+    }
+
+    #[test]
+    fn deck_rows_wrap_like_the_mockups_flex_rows() {
+        use crate::settings_pages::{LiveControl, SegmentOption, SettingsAction, SurfaceSetting};
+        let action = SettingsAction::CycleDeckHides;
+        let option = |label: &str| SegmentOption {
+            label: label.to_owned(),
+            active: false,
+            action,
+        };
+        let card_form = SettingsLine::Segment {
+            label: "Card form".into(),
+            hint: Some(
+                "A square tile, a playing card, or a tall tarot card bearing its name.".into(),
+            ),
+            options: vec![option("Tile"), option("Card"), option("Tarot")],
+        };
+        let row = deck_row(&card_form, 360.0);
+        assert!(row.beside, "the card form segment stands beside its label");
+        assert!(
+            (row.control_x
+                + segment_width(match &card_form {
+                    SettingsLine::Segment { options, .. } => options,
+                    _ => unreachable!(),
+                })
+                - 360.0)
+                .abs()
+                < 0.01
+        );
+        assert!(row.hint.is_some());
+
+        let edge = SettingsLine::Segment {
+            label: "Deck edge".into(),
+            hint: Some("Here: at the bottom.".into()),
+            options: vec![
+                option("Auto"),
+                option("Bottom"),
+                option("Top"),
+                option("Left"),
+                option("Right"),
+            ],
+        };
+        let row = deck_row(&edge, 360.0);
+        assert!(!row.beside, "five edge choices wrap under the label");
+        assert_eq!(row.control_x, 0.0);
+
+        let slider = |label: &str, hint: Option<&str>| SettingsLine::Slider {
+            label: label.into(),
+            hint: hint.map(str::to_owned),
+            value: "48 px".into(),
+            fraction: 0.3,
+            down: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckCardSize, -1)),
+            up: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckCardSize, 1)),
+            compact: hint.is_none(),
+        };
+        let card_size = deck_row(&slider("Card size", None), 360.0);
+        assert!(card_size.beside);
+        assert_eq!(card_size.label_y, 11.0);
+        assert_eq!(card_size.control_y, 4.0);
+        assert_eq!(card_size.height, 40.0);
+        let magnify = deck_row(&slider("Magnification on hover", None), 360.0);
+        assert!(!magnify.beside, "a long label wraps the range under it");
+        assert!(magnify.height > 40.0);
+
+        let toggle = SettingsLine::Toggle {
+            label: "Name on hover".into(),
+            hint: Some("A tab of the matter, over the hovered card, carries its name.".into()),
+            on: true,
+            action,
+        };
+        let row = deck_row(&toggle, 360.0);
+        assert!(row.beside);
+        assert_eq!(row.control_x, 360.0 - 48.0);
     }
 }
