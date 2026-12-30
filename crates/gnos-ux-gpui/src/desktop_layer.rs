@@ -10,6 +10,7 @@
 
 use crate::desktop_modules::{DesktopModules, ModuleKind, ModulePlace};
 use crate::notification_view::line;
+use crate::product_fonts::PRODUCT_FONT_SEMIBOLD;
 use crate::reference_bar::{COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_PRIMARY};
 use gpui::prelude::*;
 use gpui::{
@@ -201,6 +202,9 @@ fn clock(time: &str, date: Option<&str>, rect: (f32, f32, f32, f32)) -> gpui::Di
     let prefs = crate::surface_prefs::current();
     let scale = prefs.clock_scale_pct as f32 / 100.0;
     let show_date = prefs.clock_date;
+    // The mockup's desktop clock (`render/desk-layer.js` `.dtclock`):
+    // right-aligned at the top right, 2.6rem Semibold, a 12.5px date line
+    // 4px under it, both at 86 % opacity.
     div()
         .absolute()
         .left(px(x))
@@ -209,12 +213,18 @@ fn clock(time: &str, date: Option<&str>, rect: (f32, f32, f32, f32)) -> gpui::Di
         .h(px(h))
         .flex()
         .flex_col()
-        .justify_center()
+        .items_end()
+        .justify_start()
+        .gap(px(4.0 * scale))
+        .opacity(0.86)
         // SET-02D: the operator's size, and the date line or not.
-        .child(line(time, COLOR_ON_SURFACE, 72.0 * scale, 84.0 * scale))
+        .child(
+            line(time, COLOR_ON_SURFACE, 42.0 * scale, 42.0 * scale)
+                .font_family(PRODUCT_FONT_SEMIBOLD),
+        )
         .children(
             date.filter(|_| show_date)
-                .map(|d| line(d, COLOR_ON_SURFACE_VARIANT, 18.0 * scale, 24.0 * scale)),
+                .map(|d| line(d, COLOR_ON_SURFACE_VARIANT, 12.5 * scale, 17.0 * scale)),
         )
 }
 
