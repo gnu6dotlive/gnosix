@@ -1308,6 +1308,9 @@ pub struct SurfacePrefs {
     /// `hyprland.conf` is not written from here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shortcuts: Option<crate::shortcuts::ShortcutRegistry>,
+    /// ADR-025: macros whose Joker sits in the Deck hand.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub shortcut_jokers: BTreeSet<String>,
     /// Wave 3: the Bar's layout is locked (no drag, no Shift+arrows move).
     pub bar_layout_locked: bool,
     /// SET-03's former `advanced` map: accepted on read so an older
@@ -1358,6 +1361,7 @@ impl SurfacePrefs {
         motion_retile_ms: crate::motion_contracts::RETILE_DEFAULT_MS,
         motion: BTreeMap::new(),
         shortcuts: None,
+        shortcut_jokers: BTreeSet::new(),
         bar_layout_locked: false,
         former_advanced: BTreeMap::new(),
     };
@@ -1394,6 +1398,7 @@ impl SurfacePrefs {
                 .shortcuts
                 .as_ref()
                 .is_none_or(|r| crate::shortcuts::registry_errors(r).is_empty())
+            && self.shortcut_jokers.len() <= 16
             && self.dictation_bubble <= 2
             && (8..=48).contains(&self.dictation_companion_gap_px)
     }
@@ -1424,9 +1429,31 @@ impl SurfacePrefs {
         true
     }
 
+    /// ADR-025: whether the macro's Joker sits in the Deck hand.
+    pub fn shortcut_joker(&self, macro_id: &str) -> bool {
+        self.shortcut_jokers.contains(macro_id)
+    }
+
+    /// ADR-025: toggle a macro's Deck Joker; refused for an unknown macro.
+    pub fn toggle_shortcut_joker(&mut self, macro_id: &str) -> bool {
+        if self
+            .shortcut_registry()
+            .actions
+            .get(macro_id)
+            .is_none_or(|a| a.kind != crate::shortcuts::ActionKind::Macro)
+        {
+            return false;
+        }
+        if !self.shortcut_jokers.remove(macro_id) {
+            self.shortcut_jokers.insert(macro_id.to_owned());
+        }
+        true
+    }
+
     /// Contrôles: back to the declared table.
     pub fn reset_shortcuts(&mut self) {
         self.shortcuts = None;
+        self.shortcut_jokers.clear();
     }
 
     /// Contrôles: retire the shortcut at `index` (the action stays in the

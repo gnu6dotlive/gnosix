@@ -42,7 +42,9 @@ pub fn line_height(line: &SettingsLine) -> f32 {
         SettingsLine::Value { .. }
         | SettingsLine::State { .. }
         | SettingsLine::Choice { .. }
-        | SettingsLine::Stepper { .. } => 34.0,
+        | SettingsLine::Stepper { .. }
+        | SettingsLine::Shortcut { .. }
+        | SettingsLine::TextField { .. } => 34.0,
         SettingsLine::Info { kind, .. } => match kind {
             crate::bar_status_popouts::InfoRowKind::Profiles { .. } => 44.0,
             _ => 34.0,
@@ -125,6 +127,28 @@ fn line_buttons(line: &SettingsLine, rect: Rect) -> Vec<(Rect, SettingsAction)> 
             ),
             *action,
         )],
+        SettingsLine::Shortcut { action, .. } => vec![(
+            Rect::new(
+                rect.x + rect.width - choice_width(rect.width),
+                mid,
+                choice_width(rect.width),
+                STEP_SIZE,
+            ),
+            *action,
+        )],
+        SettingsLine::TextField { action, .. } => action
+            .map(|action| {
+                vec![(
+                    Rect::new(
+                        rect.x + rect.width - choice_width(rect.width),
+                        mid,
+                        choice_width(rect.width),
+                        STEP_SIZE,
+                    ),
+                    action,
+                )]
+            })
+            .unwrap_or_default(),
         SettingsLine::Stepper { down, up, .. } => vec![
             (
                 Rect::new(
@@ -378,6 +402,8 @@ impl SettingsHost {
             .iter()
             .flat_map(|line| match line {
                 SettingsLine::Choice { action, .. } => vec![*action],
+                SettingsLine::Shortcut { action, .. } => vec![*action],
+                SettingsLine::TextField { action, .. } => action.iter().copied().collect(),
                 SettingsLine::Stepper { down, up, .. } => vec![*down, *up],
                 SettingsLine::Segment { options, .. } => options.iter().map(|o| o.action).collect(),
                 SettingsLine::Slider { down, up, .. } => vec![*down, *up],

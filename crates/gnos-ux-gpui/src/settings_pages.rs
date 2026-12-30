@@ -49,6 +49,8 @@ pub enum PageId {
     Windows,
     /// ADR-025: the declared motion contracts and the retile of a launch.
     Motion,
+    /// ADR-025: the shortcut table, its signed block and its macros.
+    Controls,
     About,
 }
 
@@ -80,7 +82,7 @@ impl Category {
 /// Catalogue order, grouped like the reference's navigation pane (R01); Q13
 /// (Agnosix M6) adds the Devices category and moves apps, notifications and
 /// language to System, as the ported mockup lists them.
-pub const PAGES: [(PageId, Category); 22] = [
+pub const PAGES: [(PageId, Category); 23] = [
     (PageId::Appearance, Category::Appearance),
     (PageId::WallpaperAndStyle, Category::Appearance),
     (PageId::Network, Category::Connectivity),
@@ -102,6 +104,7 @@ pub const PAGES: [(PageId, Category); 22] = [
     (PageId::Advanced, Category::Shell),
     (PageId::Windows, Category::Shell),
     (PageId::Motion, Category::Shell),
+    (PageId::Controls, Category::Shell),
     (PageId::About, Category::About),
 ];
 
@@ -129,6 +132,7 @@ impl PageId {
             Self::Advanced => t("Advanced"),
             Self::Windows => t("Windows"),
             Self::Motion => t("Motion"),
+            Self::Controls => t("Controls"),
             Self::About => t("About"),
         }
     }
@@ -156,6 +160,7 @@ impl PageId {
             Self::Advanced => "advanced",
             Self::Windows => "windows",
             Self::Motion => "motion",
+            Self::Controls => "controls",
             Self::About => "about",
         }
     }
@@ -184,6 +189,7 @@ impl PageId {
             Self::Advanced => "adjustments-horizontal",
             Self::Windows => "app-window",
             Self::Motion => "route",
+            Self::Controls => "keyboard",
             Self::About => "info-circle",
         }
     }
@@ -207,6 +213,8 @@ impl PageId {
             Self::Windows => Some(t("This build has no window settings yet.")),
             #[cfg(not(feature = "component-lab"))]
             Self::Motion => Some(t("This build has no surface settings yet.")),
+            #[cfg(not(feature = "component-lab"))]
+            Self::Controls => Some(t("This build has no shortcut settings yet.")),
             _ => None,
         }
     }
@@ -478,6 +486,16 @@ pub enum LiveControl {
     WmRuleRemove(u16),
     /// ADR-025: drop the override of the flight contract at this index.
     MotionReset(u8),
+    /// ADR-025: Contrôles — retire the shortcut at this bind index.
+    ShortcutUnbind(u16),
+    /// ADR-025: Contrôles — bind the first free action to the first free chord.
+    ShortcutAddNext,
+    /// ADR-025: Contrôles — toggle the Deck joker of the macro at this index.
+    ShortcutJoker(u8),
+    /// ADR-025: Contrôles — append the first free step to the macro at this index.
+    MacroStepAdd(u8),
+    /// ADR-025: Contrôles — restore the declared shortcut table.
+    ShortcutsReset,
 }
 
 /// SETTINGS-02: the live facts the pages show beside the observed services.
@@ -997,6 +1015,19 @@ pub enum SettingsLine {
         hint: Option<String>,
         options: Vec<SegmentOption>,
     },
+    /// ADR-025: one shortcut of the Contrôles table (chord button).
+    Shortcut {
+        label: String,
+        chord: String,
+        state: Option<String>,
+        action: SettingsAction,
+    },
+    /// ADR-025: a text value on Contrôles (macro/command/accent names).
+    TextField {
+        label: String,
+        value: String,
+        action: Option<SettingsAction>,
+    },
     /// Agnosix M6: a labelled slider with its value output.
     Slider {
         label: String,
@@ -1035,6 +1066,8 @@ impl SettingsLine {
             Self::Note(_) => "note",
             Self::Segment { .. } => "segment",
             Self::Slider { .. } => "slider",
+            Self::Shortcut { .. } => "shortcut",
+            Self::TextField { .. } => "text_field",
         }
     }
 
@@ -1050,7 +1083,10 @@ impl SettingsLine {
             | Self::Module { label, .. } => label,
             Self::UnderConstruction { reason } => reason,
             Self::Group(text) | Self::Note(text) => text,
-            Self::Segment { label, .. } | Self::Slider { label, .. } => label,
+            Self::Segment { label, .. }
+            | Self::Slider { label, .. }
+            | Self::Shortcut { label, .. }
+            | Self::TextField { label, .. } => label,
         }
     }
 }
@@ -1583,6 +1619,124 @@ fn motion_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
                 .collect(),
         });
     }
+    lines
+}
+
+/// ADR-025: the Contrôles page — the shortcut table by group (one chord
+/// control per bind), the macros (name, Deck joker, a step chooser), the
+/// commands and launchers, and the new-shortcut chooser. 93 controls on the
+/// default facts: 79 `Shortcut`, 2 `Toggle`, 3 `Choice`, 9 `TextField`.
+#[cfg(feature = "component-lab")]
+fn controls_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
+    use crate::shortcuts::{ActionKind, GROUPS};
+    use LiveControl as L;
+    let reg = p.shortcut_registry();
+    let mut lines = vec![
+        SettingsLine::Header(t("The signed block").into()),
+        SettingsLine::Note(
+            t("The block is written to the dedicated ~/.config/hypr/gnosix.conf file, included by hyprland.conf. For now this page keeps the table and shows the preview: no host file is written yet.")
+                .into(),
+        ),
+    ];
+    for (group, label) in GROUPS {
+        let mut started = false;
+        for (index, bind) in reg.binds.iter().enumerate() {
+            let Some(action) = reg.actions.get(&bind.action) else {
+                continue;
+            };
+            if action.group != group {
+                continue;
+            }
+            if !started {
+                lines.push(SettingsLine::Group(t(label).into()));
+                started = true;
+            }
+            let Ok(index_u16) = u16::try_from(index) else {
+                break;
+            };
+            lines.push(SettingsLine::Shortcut {
+                label: crate::shortcuts::action_label(&reg, &bind.action),
+                chord: crate::shortcuts::chord_label(&bind.mods, &bind.key),
+                state: None,
+                action: SettingsAction::Live(L::ShortcutUnbind(index_u16)),
+            });
+        }
+    }
+    lines.push(SettingsLine::Group(t("Macros").into()));
+    let macros: Vec<(String, crate::shortcuts::Action)> = reg
+        .actions
+        .iter()
+        .filter(|(_, a)| a.kind == ActionKind::Macro)
+        .map(|(id, a)| (id.clone(), a.clone()))
+        .collect();
+    for (index, (id, action)) in macros.iter().enumerate() {
+        let Ok(index_u8) = u8::try_from(index) else {
+            break;
+        };
+        lines.push(SettingsLine::TextField {
+            label: t("Macro name").into(),
+            value: action.name.clone(),
+            action: None,
+        });
+        for step in &action.steps {
+            lines.push(SettingsLine::Value {
+                label: t("Step").into(),
+                value: crate::shortcuts::action_label(&reg, step),
+            });
+        }
+        lines.push(SettingsLine::Toggle {
+            label: t("Joker in the Deck").into(),
+            hint: None,
+            on: p.shortcut_joker(id),
+            action: SettingsAction::Live(L::ShortcutJoker(index_u8)),
+        });
+        lines.push(SettingsLine::Choice {
+            label: t("Add a step").into(),
+            value: t("Add").into(),
+            action: SettingsAction::Live(L::MacroStepAdd(index_u8)),
+        });
+    }
+    lines.push(SettingsLine::Group(t("Commands").into()));
+    for (id, action) in reg
+        .actions
+        .iter()
+        .filter(|(_, a)| a.kind == ActionKind::Command)
+    {
+        let _ = id;
+        lines.push(SettingsLine::TextField {
+            label: t("Command name").into(),
+            value: action.name.clone(),
+            action: None,
+        });
+        lines.push(SettingsLine::TextField {
+            label: t("Command line").into(),
+            value: action.cmd.clone(),
+            action: None,
+        });
+    }
+    lines.push(SettingsLine::Group(t("Launchers").into()));
+    for action in reg
+        .actions
+        .iter()
+        .filter(|(_, a)| a.kind == ActionKind::Launch)
+        .map(|(_, a)| a)
+    {
+        lines.push(SettingsLine::TextField {
+            label: format!(
+                "{} · {}",
+                t("Fallback command"),
+                crate::shortcuts::app_name(&action.app)
+            ),
+            value: action.cmd.clone(),
+            action: None,
+        });
+    }
+    lines.push(SettingsLine::Group(t("New shortcut").into()));
+    lines.push(SettingsLine::Choice {
+        label: t("Add a shortcut").into(),
+        value: t("Add").into(),
+        action: SettingsAction::Live(L::ShortcutAddNext),
+    });
     lines
 }
 
@@ -3312,6 +3466,10 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         PageId::Motion => motion_lines(&facts.live.surfaces),
         #[cfg(not(feature = "component-lab"))]
         PageId::Motion => unreachable!("answered by missing_power"),
+        #[cfg(feature = "component-lab")]
+        PageId::Controls => controls_lines(&facts.live.surfaces),
+        #[cfg(not(feature = "component-lab"))]
+        PageId::Controls => unreachable!("answered by missing_power"),
         PageId::About => vec![
             SettingsLine::Header(t("Gnosix").into()),
             value(
@@ -4411,7 +4569,7 @@ mod tests {
 
     #[test]
     fn settings_pages_name_the_advanced_page_and_its_controls() {
-        assert_eq!(PAGES.len(), 22);
+        assert_eq!(PAGES.len(), 23);
         let advanced: Vec<_> = PAGES
             .iter()
             .filter(|(page, _)| *page == PageId::Advanced)
@@ -4819,6 +4977,8 @@ mod tests {
                             | SettingsLine::Stepper { .. }
                             | SettingsLine::Segment { .. }
                             | SettingsLine::Slider { .. }
+                            | SettingsLine::Shortcut { .. }
+                            | SettingsLine::TextField { .. }
                     )
                 })
                 .count();
@@ -6289,5 +6449,44 @@ mod tests {
             _ => None,
         });
         assert_eq!(groove.as_deref(), Some("A groove"));
+    }
+
+    #[test]
+    fn the_controls_page_exposes_the_shortcut_table_and_its_ninety_three_controls() {
+        let (p, n, b, a) = empty();
+        let f = facts(&p, &n, &b, &a);
+        assert_eq!(PAGES.len(), 23);
+        assert!(PAGES.contains(&(PageId::Controls, Category::Shell)));
+        assert_eq!(PageId::Controls.slug(), "controls");
+        assert_eq!(PageId::Controls.title(), "Controls");
+        let lines = page_lines(PageId::Controls, &f);
+        let count = |name: &str| lines.iter().filter(|l| l.name() == name).count();
+        assert_eq!(count("shortcut"), 79);
+        assert_eq!(count("toggle"), 2);
+        assert_eq!(count("choice"), 3);
+        assert_eq!(count("text_field"), 9);
+        let total: usize = count("shortcut")
+            + count("toggle")
+            + count("choice")
+            + count("stepper")
+            + count("segment")
+            + count("slider")
+            + count("text_field");
+        assert_eq!(total, 93);
+        let mut surfaces = crate::surface_prefs::SurfacePrefs::default();
+        assert!(surfaces.unbind_shortcut(0));
+        assert!(surfaces.toggle_shortcut_joker("macro.morning"));
+        let live = LiveFacts {
+            surfaces,
+            ..LIVE.clone()
+        };
+        let base = facts(&p, &n, &b, &a);
+        let f = SettingsFacts {
+            live: &live,
+            ..base
+        };
+        let lines = page_lines(PageId::Controls, &f);
+        assert_eq!(lines.iter().filter(|l| l.name() == "shortcut").count(), 78);
+        assert!(lines.iter().any(|l| matches!(l, SettingsLine::Toggle { label, on: true, .. } if label == "Joker in the Deck")));
     }
 }

@@ -176,3 +176,23 @@ rollback ; une retouche manuelle du fichier dédié est détectée par la
 signature et n’est jamais écrasée sans accord (import ou réécriture). La
 lecture de la dérive reste `hyprctl binds -j` ; le Super du labo reste hors
 produit.
+
+## Livraison 2026-12-30 — page Contrôles (23 pages / 253 contrôles)
+
+- `PageId::Controls` (catégorie Shell, icône `keyboard`, `PAGES` 23) ;
+  `controls_lines` expose exactement **93 contrôles** sur les faits par défaut :
+  79 `Shortcut` (table par groupe, clic = retirer la liaison via
+  `SurfacePrefs::unbind_shortcut`), 2 `Toggle` (« Joker dans le Deck »,
+  persisté dans `SurfacePrefs.shortcut_jokers`), 3 `Choice` (2 ajouts d’étape
+  de macro, 1 nouveau raccourci), 9 `TextField` (2 noms de macros, 2 noms de
+  commandes, 2 lignes de commandes, 3 replis de lanceurs).
+- Nouveaux kinds `SettingsLine::{Shortcut, TextField}` comptés par le ratchet
+  (`SETTINGS_CONTROLS_RATCHET` 253) ; rendu/line_height/line_buttons/layout
+  dans `settings_panel.rs` et `settings_view.rs`.
+- Actions `LiveControl::{ShortcutUnbind, ShortcutAddNext, ShortcutJoker,
+  MacroStepAdd, ShortcutsReset}` dans `utilities.rs`, écriture `surfaces.json`,
+  `SettingsChanged`, reçus `GNOS_UX_SHORTCUT`.
+- i18n fr 666/666 ; test `the_controls_page_exposes_the_shortcut_table_and_its_ninety_three_controls`.
+- Limites : les `TextField` sont affichés (pas encore d’édition clavier),
+  aucun fichier `hyprland.conf`/`gnosix.conf` n’est lu ni écrit, pas encore de
+  harnais imbriqué ni de Q9 `reglages-controles`.

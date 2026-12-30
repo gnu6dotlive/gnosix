@@ -1030,7 +1030,7 @@ const LABELS: [(&str, &str); 40] = [
     ("cmd.colorpick", "Pipette"),
 ];
 
-fn app_name(app: &str) -> &str {
+pub fn app_name(app: &str) -> &str {
     match app {
         "terminal" => "Terminal",
         "files" => "Fichiers",

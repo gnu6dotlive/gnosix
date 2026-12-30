@@ -96,6 +96,97 @@ fn line_element(paint: LinePaint, origin: (f32, f32), instrument: bool) -> Div {
                         .child(mono_line(&value, COLOR_PRIMARY, 13.0, 18.0)),
                 )
         }
+        SettingsLine::Shortcut {
+            label,
+            chord,
+            state,
+            ..
+        } => {
+            let (button, _) = paint.buttons[0];
+            let text = match state {
+                Some(st) => format!("{chord} · {st}"),
+                None => chord.clone(),
+            };
+            placed(rect, origin)
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(0.0))
+                        .top(px(0.0))
+                        .h(px(rect.height))
+                        .w(px(rect.width - button.width - 12.0))
+                        .flex()
+                        .items_center()
+                        .child(line_family(
+                            &label,
+                            COLOR_ON_SURFACE,
+                            13.0,
+                            18.0,
+                            label_font,
+                        )),
+                )
+                .child(
+                    placed(button, (rect.x, rect.y))
+                        .rounded_full()
+                        .bg(with_alpha(COLOR_ON_SURFACE, 0x14))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(mono_line(&text, COLOR_PRIMARY, 12.0, 18.0)),
+                )
+        }
+        SettingsLine::TextField {
+            label,
+            value,
+            action,
+        } => {
+            let field_w = if action.is_some() {
+                paint
+                    .buttons
+                    .first()
+                    .map_or(rect.width * 0.4, |(b, _)| b.width)
+            } else {
+                rect.width * 0.4
+            };
+            let field_x = rect.x + rect.width - field_w;
+            placed(rect, origin)
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(0.0))
+                        .top(px(0.0))
+                        .h(px(rect.height))
+                        .w(px(rect.width - field_w - 12.0))
+                        .flex()
+                        .items_center()
+                        .child(line_family(
+                            &label,
+                            COLOR_ON_SURFACE,
+                            13.0,
+                            18.0,
+                            label_font,
+                        )),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(field_x - rect.x))
+                        .top(px((rect.height - 28.0) / 2.0))
+                        .w(px(field_w))
+                        .h(px(28.0))
+                        .rounded(px(6.0))
+                        .bg(with_alpha(COLOR_ON_SURFACE, 0x0d))
+                        .flex()
+                        .items_center()
+                        .px(px(8.0))
+                        .child(mono_line(
+                            value.as_str(),
+                            COLOR_ON_SURFACE_VARIANT,
+                            12.0,
+                            18.0,
+                        )),
+                )
+        }
         SettingsLine::Toggle { label, on, .. } => {
             let (button, _) = paint.buttons[0];
             let track = if on { 0x0d1013ff } else { 0x30373eff };
