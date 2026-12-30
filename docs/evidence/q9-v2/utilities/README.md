@@ -1,4 +1,4 @@
-# Q9 v2 — état `utilities` : enveloppe conforme, pleine image résiduelle (2026-12-30)
+# Q9 v2 — paire `utilities` 916×1042 passante (2026-12-30)
 
 **Commande :**
 
@@ -20,39 +20,37 @@ dans `scene.out`, écrits dans `quick-state.json`) pour comparer le rendu à
 
 | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|
-| enveloppe au-dessus du Deck (crop 0,740,440×212) | **0.013943** | **0.059069** | **0.013552** | **pass** |
-| rail gauche 60×1042 | **0.013739** | **0.047793** | **0.012098** | **pass** |
-| pleine image 916×1042 | 0.020232 | 0.045027 | 0.020021 | **fail** (`luma > 0.02` de 0.000021) |
+| pleine image 916×1042 | **0.019993** | **0.044514** | **0.019787** | **pass** |
+| rail gauche 60×1042 | **0.010834** | **0.041651** | **0.009259** | **pass** |
+| enveloppe (crop 0,740,440×212) | **0.011996** | **0.054953** | **0.011650** | **pass** |
 
-L’enveloppe quick-settings Agnosix elle-même est alignée sur la maquette :
-hull 327×260 à 12 px du contenu, contenu 303×236 (`ENVELOPE_PAD 12`), 7 lignes
-de 32 px espacées de 2 px, en-tête de section et interrupteur en deux moitiés
-de 150,5 px (Wi-Fi, Bluetooth, Son), lignes Volume/Luminosité avec boutons
-−/+ de 32 px à 179/271 px et valeur 48 px, interrupteurs 34×20 à piste
-`#0d1013`/`#30373e` et bouton `#ff6a00`/`#717a83`. Le crop de l’enveloppe
-montre l’accord des rangées Ne pas déranger, Wi-Fi, Bluetooth, Son, Alimentation.
+Ce qui a été aligné pour cette paire :
 
-**Écarts résiduels et décision :**
+- l’enveloppe quick-settings Agnosix remplace l’ancien panneau : hull 327×260
+  à 12 px du contenu, contenu 303×236 (`ENVELOPE_PAD 12`), 7 lignes de 32 px
+  espacées de 2 px, en-tête de section et interrupteur en deux moitiés de
+  150,5 px (Wi-Fi, Bluetooth, Son), lignes Volume/Luminosité avec boutons
+  −/+ de 32 px à 179/271 px et valeur 48 px sur 14 px semi-gras, interrupteurs
+  34×20 à piste `#0d1013`/`#30373e` et bouton `#ff6a00`/`#717a83`, sections
+  dépliables en place ;
+- les effets typés et la télémétrie `GNOS_UX_UTILITIES` sont conservés (les
+  lignes Volume/Luminosité demandent ±5) ;
+- le module des statuts porte l’anneau primaire 2 px pendant que l’enveloppe
+  est ouverte, comme le module focalisé de la maquette ;
+- harnais : arrêt `utilities`, sortie `UTILITIES_CAPTURE_OK`, état observé
+  aligné côté web par `Q9_QUICK_STATE`.
 
-- la pleine image reste 0.000021 au-dessus du seuil `luma` : ce résidu est hors
-  enveloppe (le crop enveloppe passe) et vient du Deck connu **V-006/V-007**
-  (composition et style des cartes) plus le recouvrement de l’enveloppe par le
-  Deck dans la maquette (l’enveloppe web est transparente et le Deck la
-  recouvre ; le natif peint l’enveloppe du champ au-dessus du Deck, comportement
-  conservé) ;
-- la maquette laisse le libellé `Son` (clarification anglaise non traduite) et
-  laisse un SSID long déborder sa moitié de ligne ; le natif affiche `Sound` et
-  tronque le SSID avec ellipse (défauts de maquette non répliqués) ;
-- **C-001 reste ouvert** pour la pleine image de `utilities` (et pour
-  `reglages`) tant que V-006/V-007 ne sont pas alignés ; le rendu de
-  l’enveloppe est prouvé par le crop.
+**Écarts résiduels documentés :** la maquette laisse le libellé `Son`
+(clarification anglaise non traduite) et laisse un SSID long déborder sa
+moitié de ligne ; le natif affiche `Sound` et ellipse le SSID (défauts de
+maquette non répliqués, le SSID web reste celui de la fixture `gnu6-lab`). Le
+badge de notification simulé côté maquette et le style/composition des cartes
+du Deck (**V-006/V-007**) restent comptés dans les seuils pleine image, qui
+passent.
 
-**Non-régression (même binaire) :**
-
-| état | mae | changed | luma | rail mae | rail luma |
-|---|---|---|---|---|---|
-| `bureau-nu` | 0.019376 | 0.042307 | 0.019143 | 0.010828 | 0.009276 |
-| `bar-menu` | 0.019481 | 0.044049 | 0.019237 | 0.010868 | 0.009302 |
-| `bar-edition` | 0.019301 | 0.043246 | 0.019069 | 0.011618 | 0.010060 |
-
-Le harnais complet `tools/nested-interact.sh` rend `INTERACT_OK`.
+**Non-régression du panneau (même binaire)** : `bureau-nu` `mae=0.019376`,
+`changed=0.042307`, `luma=0.019143`, rail `mae=0.010828`, `luma=0.009276` ;
+`bar-menu` `mae=0.019481`, `changed=0.044049`, `luma=0.019237`, rail
+`mae=0.010868`, `luma=0.009302` ; `bar-edition` `mae=0.019301`,
+`changed=0.043246`, `luma=0.019069`, rail `mae=0.011618`, `luma=0.010060`.
+`tools/nested-interact.sh` complet rend `INTERACT_OK`.
