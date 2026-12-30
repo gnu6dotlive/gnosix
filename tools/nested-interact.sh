@@ -386,6 +386,44 @@ if ! grep -q '"gapsIn": 6' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
   cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
   exit 1
 fi
+# ADR-007: scroll the page to the focus frame, cycle the active colour
+# and read the projected border back from Hyprland.
+for _ in $(seq 1 8); do
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool mousemove --wheel -x 0 -y -2 >/dev/null 2>&1 || true
+  sleep 0.12
+done
+sleep 0.3
+screenshot 11-settings-windows-frame.png
+FRAME_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | grep 'wm_frame_active_a_up' | tail -1)
+if [ -z "$FRAME_LINE" ]; then
+  echo SETTINGS_WM_FRAME_NOT_VISIBLE >&2
+  grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | tail -1 >&2
+  exit 1
+fi
+read -r FX FY < <(python3 - "$FRAME_LINE" <<'PY2'
+import re,sys
+m=re.search(r'wm_frame_active_a_up@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$FX" "$FY" 0xC0
+if ! wait_log 'GNOS_UX_WM_FRAME field=active_a .*outcome=Ok' 10; then
+  echo SETTINGS_WM_FRAME_STEP_FAILED >&2
+  grep -E 'GNOS_UX_WM_FRAME|GNOS_UX_WM_SETTING' "$RUN/logs/scene.out" | tail -3 >&2
+  exit 1
+fi
+frame_readback=$(nested_hypr repl 'local v=hl.get_config("general:col.active_border"); local c=v.colors and v.colors[1] or 0; return string.format("%x",c).."|"..tostring(v.angle)' 2>/dev/null | tr -d ' ')
+echo "WM_FRAME_ACTIVE_A_READBACK=$frame_readback"
+case "$frame_readback" in
+  eef7f3ed*) ;;
+  *) echo SETTINGS_WM_FRAME_PROJECTION_FAILED >&2; exit 1 ;;
+esac
+if ! grep -q '"active_a": "ink"' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
+  echo SETTINGS_WM_FRAME_STORE_FAILED >&2
+  cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
+  exit 1
+fi
+echo "WM_FRAME_OK active_a=ink reading=$frame_readback"
 echo "WM_SETTINGS_OK gaps_in=$readback store=$(tr -d ' \n' < "$XDG_CONFIG_HOME/gnosix/wm.json" | cut -c1-80)"
 echo "INTERACT_OK"
 echo "== LOG RECEIPTS =="

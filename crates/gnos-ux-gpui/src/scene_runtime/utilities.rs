@@ -1672,19 +1672,37 @@ impl SceneHost {
                 self.refresh_settings_lines(cx);
             }
             LiveControl::Wm(option, dir) => {
-                let mut options = crate::wm_options::current();
-                let changed = options.step(option, dir);
+                let mut prefs = crate::wm_options::current();
+                let changed = prefs.options.step(option, dir);
                 let outcome = if !changed {
                     Ok(())
                 } else {
-                    crate::wm_options::save(&options)
+                    crate::wm_options::save(&prefs)
                         .map_err(|e| e.to_string())
-                        .and_then(|()| crate::wm_options::project(&options))
+                        .and_then(|()| crate::wm_options::project(&prefs))
                 };
                 println!(
                     "GNOS_UX_WM_SETTING option={} value={} changed={changed} outcome={outcome:?}",
                     option.slug(),
-                    options.display(option)
+                    prefs.options.display(option)
+                );
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::WmFrame(field, dir) => {
+                let mut prefs = crate::wm_options::current();
+                let changed = prefs.frame.step(field, dir);
+                let outcome = if !changed {
+                    Ok(())
+                } else {
+                    crate::wm_options::save(&prefs)
+                        .map_err(|e| e.to_string())
+                        .and_then(|()| crate::wm_options::project(&prefs))
+                };
+                println!(
+                    "GNOS_UX_WM_FRAME field={} value={} changed={changed} outcome={outcome:?}",
+                    field.slug(),
+                    prefs.frame.display(field)
                 );
                 self.refresh_settings_lines(cx);
                 cx.notify();
