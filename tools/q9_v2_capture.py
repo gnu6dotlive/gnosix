@@ -53,7 +53,10 @@ def main() -> int:
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
     args = ap.parse_args()
-    out = args.out
+    # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
+    # Gnosix ignores relative XDG_STATE_HOME, so a relative --out would make
+    # the scene read the host's deck state.
+    out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     native = out / "native.png"
     web = out / "web.png"

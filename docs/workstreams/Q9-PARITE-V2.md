@@ -70,3 +70,12 @@ et passée sous les seuils, **C-001 reste ouvert**.
 Verdict de cette première paire : **fail** (`mae=0.0865`, `changed=0.7807`,
 `luma=0.0916` ; rail `mae=0.0460`) — la mesure est réelle et reproductible,
 les états Q9 v2 restent à figer pour atteindre les seuils. **C-001 ouvert.**
+
+## Recapture après alignement de l’horloge (2026-12-29)
+
+`tools/q9_v2_capture.py` résout désormais `--out` en chemin absolu (un
+`XDG_STATE_HOME` relatif faisait relire le `deck.json` de l’hôte). Recapture à
+taille égale 676×1005 (la taille du Hyprland imbriqué dépend de la fenêtre
+hôte) : `mae` 0.0901 → 0.0900, `changed` 0.7671 → 0.7663 entre `parite30` et
+le candidat avec l’horloge du bureau alignée sur `.dtclock` ; verdict
+toujours **fail**. Détail et images : `docs/evidence/q9-v2/clock-parity/`.

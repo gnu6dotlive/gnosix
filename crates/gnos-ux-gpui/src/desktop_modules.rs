@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-pub const CLOCK_SIZE: (f32, f32) = (380.0, 150.0);
+pub const CLOCK_SIZE: (f32, f32) = (180.0, 68.0);
 pub const VISUALISER_HEIGHT: f32 = 120.0;
 /// The dictation element's own size: the mic patch, without the surface it
 /// grows into.
@@ -58,11 +58,25 @@ impl ModulePlace {
     }
 }
 
-/// The default places: the clock low on the left, the visualiser along the
-/// bottom, centred.
+/// The default places: the clock at the top right (the mockup's `right: 28px;
+/// top: 20px`), the visualiser along the bottom, centred.
 pub fn default_place(kind: ModuleKind, viewport: (f32, f32)) -> ModulePlace {
     match kind {
-        ModuleKind::Clock => ModulePlace { x: 0.06, y: 0.62 },
+        ModuleKind::Clock => {
+            let (w, _) = module_size(kind, viewport);
+            ModulePlace {
+                x: if viewport.0 > 0.0 {
+                    ((viewport.0 - w - 28.0) / viewport.0).max(0.0)
+                } else {
+                    0.0
+                },
+                y: if viewport.1 > 0.0 {
+                    (20.0 / viewport.1).min(1.0)
+                } else {
+                    0.0
+                },
+            }
+        }
         ModuleKind::Dictation => ModulePlace { x: 0.04, y: 0.86 },
         ModuleKind::Visualiser => {
             let (w, _) = module_size(kind, viewport);
@@ -328,14 +342,14 @@ mod tests {
         let up = d.pointer_up(x + 11.0, y + 10.0);
         assert!(up.placed.is_none());
         assert!(d.pointer_down(x + 10.0, y + 10.0).consumed);
-        assert!(d.pointer_moved(x + 210.0, y - 90.0).changed);
+        assert!(d.pointer_moved(x - 190.0, y + 90.0).changed);
         assert_eq!(d.dragging(), Some(ModuleKind::Clock));
         assert_eq!(d.input_rects(), vec![(0.0, 0.0, VIEW.0, VIEW.1)]);
-        let up = d.pointer_up(x + 410.0, y - 190.0);
+        let up = d.pointer_up(x - 390.0, y + 190.0);
         let (kind, place) = up.placed.expect("dropped");
         assert_eq!(kind, ModuleKind::Clock);
-        assert_eq!(d.rect(ModuleKind::Clock).0, x + 400.0);
-        assert!((place.x - (x + 400.0) / VIEW.0).abs() < 1e-4);
+        assert_eq!(d.rect(ModuleKind::Clock).0, x - 400.0);
+        assert!((place.x - (x - 400.0) / VIEW.0).abs() < 1e-4);
         // Shown until the profile carries it, then the profile's.
         let mut places = BTreeMap::new();
         places.insert(ModuleKind::Clock, place);
@@ -358,5 +372,23 @@ mod tests {
         d.pointer_moved(before.0 + 305.0, before.1 - 300.0);
         assert!(d.cancel());
         assert_eq!(d.rect(ModuleKind::Visualiser), before);
+    }
+    #[test]
+    fn the_desktop_clock_defaults_to_the_mockups_top_right() {
+        let (x, y, w, h) = module_rect(
+            ModuleKind::Clock,
+            default_place(ModuleKind::Clock, VIEW),
+            VIEW,
+        );
+        assert_eq!((w, h), CLOCK_SIZE);
+        assert_eq!(x, VIEW.0 - CLOCK_SIZE.0 - 28.0);
+        assert_eq!(y, 20.0);
+        // A smaller output keeps the same right/top margins.
+        let (x, y, w, h) = module_rect(
+            ModuleKind::Clock,
+            default_place(ModuleKind::Clock, (916.0, 1042.0)),
+            (916.0, 1042.0),
+        );
+        assert_eq!((x, y, w, h), (916.0 - 180.0 - 28.0, 20.0, 180.0, 68.0));
     }
 }
