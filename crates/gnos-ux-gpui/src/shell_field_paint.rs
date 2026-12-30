@@ -107,6 +107,27 @@ pub fn member_flush(
     )
 }
 
+/// V-009 (ADR-023): the travelling Bar's arms as members of the shell field.
+/// Each arm is clipped to the frame's hollow, exactly as the flat arm paint
+/// clipped it (`frame_joint_path`), then pushed into the frame on its flush
+/// sides by its radius, so the traced field joins it with the same fillet
+/// and the material law paints the frame and its travelling rail as one
+/// piece down to the corner.
+pub fn bar_travel_members(
+    arms: &[gnos_ux_surface::grammar::BarTransitionArm],
+    hole: crate::product_shell_material::Rect,
+) -> Vec<FieldBox> {
+    arms.iter()
+        .filter_map(|arm| {
+            let l = arm.bounds.left().max(hole.x0);
+            let t = arm.bounds.top().max(hole.y0);
+            let r = arm.bounds.right().min(hole.x1);
+            let b = arm.bounds.bottom().min(hole.y1);
+            (r - l >= 1.0 && b - t >= 1.0).then(|| member_flush((l, t, r, b), hole))
+        })
+        .collect()
+}
+
 /// ADR-016: the stash drawer, attached under the Deck's handle, reaches back
 /// into the Deck's base by its radius plus the gap between them, so the
 /// field joins it with the same fillet as every other extrusion.
@@ -1285,5 +1306,88 @@ mod tests {
         assert_eq!(blurred.dimensions(), (200, 100));
         // Blurred edges soften the first pixels toward their neighbours.
         assert!(blurred.get_pixel(0, 0)[1] > photo.get_pixel(0, 0)[1]);
+    }
+
+    #[test]
+    fn the_travelling_rails_arms_join_the_frame_as_one_material_piece() {
+        use gnos_ux_surface::envelope::SurfaceEdge;
+        use gnos_ux_surface::grammar::{BarTransitionArm, GeometryRect};
+        let output = (300.0, 150.0);
+        let radius = crate::reference_bar::border_rounding();
+        let border = crate::product_shell_material::ShellBorder::for_output(None, 10.0, radius);
+        let hole = border.hole(output);
+        let arms = vec![
+            BarTransitionArm {
+                edge: SurfaceEdge::Left,
+                bounds: GeometryRect::try_new(0.0, 60.0, 30.0, 140.0, 8.0).unwrap(),
+            },
+            BarTransitionArm {
+                edge: SurfaceEdge::Bottom,
+                bounds: GeometryRect::try_new(60.0, 120.0, 200.0, 150.0, 8.0).unwrap(),
+            },
+        ];
+        let members = bar_travel_members(&arms, hole);
+        assert_eq!(members.len(), 2);
+        let field = ShellField {
+            output,
+            hollow: FieldBox::new(hole.x0, hole.y0, hole.x1, hole.y1, radius),
+            members,
+            blend: 20.0,
+            corner: gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
+        };
+        assert_eq!(
+            field.topology(2.0),
+            gnos_ux_surface::grammar::shell_field::FieldTopology {
+                components: 1,
+                holes: 1,
+            },
+            "both travelling arms join the frame, not each other"
+        );
+        assert_eq!(field.contour(2.0).len(), 1);
+        let look = MaterialLook::derive(&MaterialPrefs::DEFAULT, false);
+        // Inside each arm (clipped inside the hollow) the material is shell.
+        assert!((material_pixel(&field, &look, 20.5, 100.5, None)[3] - 1.0).abs() < 1e-4);
+        assert!((material_pixel(&field, &look, 150.5, 130.5, None)[3] - 1.0).abs() < 1e-4);
+        // The hollow above the arms stays transparent.
+        assert_eq!(
+            material_pixel(&field, &look, 150.5, 60.5, None),
+            [0.0, 0.0, 0.0, 0.0]
+        );
+        // An arm wholly outside the hollow paints no member.
+        let outside = vec![BarTransitionArm {
+            edge: SurfaceEdge::Bottom,
+            bounds: GeometryRect::try_new(60.0, 150.0, 200.0, 170.0, 8.0).unwrap(),
+        }];
+        assert!(bar_travel_members(&outside, hole).is_empty());
+    }
+
+    #[test]
+    fn the_field_material_cache_follows_the_travelling_arms() {
+        use gnos_ux_surface::envelope::SurfaceEdge;
+        use gnos_ux_surface::grammar::{BarTransitionArm, GeometryRect};
+        let output = (120.0, 80.0);
+        let radius = crate::reference_bar::border_rounding();
+        let border = crate::product_shell_material::ShellBorder::for_output(None, 10.0, radius);
+        let hole = border.hole(output);
+        let arm_at = |left: f32| {
+            vec![BarTransitionArm {
+                edge: SurfaceEdge::Bottom,
+                bounds: GeometryRect::try_new(left, 55.0, left + 40.0, 90.0, 6.0).unwrap(),
+            }]
+        };
+        let mut cache = ShellFieldCache::default();
+        let prefs = MaterialPrefs::DEFAULT;
+        let shape = cache.shape(output, &border, &bar_travel_members(&arm_at(35.0), hole));
+        assert_eq!(shape.edge.len(), 1);
+        let first = cache.material_image(&prefs, false).expect("material image");
+        let again = cache.material_image(&prefs, false).expect("cached image");
+        assert!(Arc::ptr_eq(&first, &again), "same shape reuses the image");
+        let shape = cache.shape(output, &border, &bar_travel_members(&arm_at(25.0), hole));
+        assert_eq!(shape.edge.len(), 1);
+        let moved = cache.material_image(&prefs, false).expect("moved image");
+        assert!(
+            !Arc::ptr_eq(&first, &moved),
+            "a moving arm invalidates the material image"
+        );
     }
 }

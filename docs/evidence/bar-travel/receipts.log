@@ -1,0 +1,12 @@
+# bar-travel (left:bottom, 10 s) — captured 2026-12-30
+GNOS_UX_TOPO_TRANSITION phase=SourceSlide active_edge=Left progress=0.011 arms=[Left:[0.0,1.1,60.0,1042.0]]
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=113 ms=0.49
+GNOS_UX_TOPO_TRANSITION phase=CornerTransfer active_edge=Left progress=0.129 arms=[Left:[0.0,131.0,60.0,1042.0],Bottom:[0.0,982.0,5.0,1042.0]]
+GNOS_UX_SHELL_FIELD output=916x1042 members=3 edge_loops=1 continuous=true points=125 ms=0.48
+GNOS_UX_TOPO_TRANSITION phase=CornerTransfer active_edge=Bottom progress=0.295 arms=[Left:[0.0,585.5,60.0,1042.0],Bottom:[0.0,982.0,459.5,1042.0]]
+# bar-travel (left:bottom, 900 ms, GNOS_UX_QUALIFY_PERF=1)
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=134 ms=0.47
+GNOS_UX_SHELL_FIELD output=916x1042 members=3 edge_loops=1 continuous=true points=121 ms=0.41
+GNOS_UX_SHELL_FIELD output=916x1042 members=2 edge_loops=1 continuous=true points=60 ms=0.34
+GNOS_UX_SHELL_FIELD output=916x1042 members=1 edge_loops=1 continuous=true points=111 ms=0.35
+GNOS_UX_FRAME_STATS output=WAYLAND-1 frames=56 interval_ms_median=7.9 interval_ms_p95=35.0 interval_ms_max=67.8 fps_median=126.7 step_ms_median=0.02 step_ms_p95=0.03 step_ms_max=0.04 steps=89
