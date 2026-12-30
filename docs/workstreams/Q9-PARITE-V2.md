@@ -50,7 +50,7 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | état | web (`gnu6/desk`) | natif (`gnosix`) | statut |
 |---|---|---|---|
 | `bureau` | fixture `fixtures/scene-states/bureau.json` | `tools/nested-smoke.sh` avec Deck épinglé (`GNOS_NESTED_PINS`) | à apparier |
-| `bar-menu` | menu contextuel ouvert sur l’horloge | `tools/nested-interact.sh` (`02-clock-menu.png`) | à apparier |
+| `bar-menu` | menu contextuel ouvert sur l’horloge | `tools/nested-interact.sh` (`02-clock-menu.png`) | **pass** (2026-12-30) |
 | `bar-edition` | mode édition : anneaux, `+` par zone, « Terminer » | `tools/nested-interact.sh` (`04-edit-mode.png`, `06b-after-done.png`) | à apparier |
 | `utilities` | panneau d’état unique ouvert | `tools/nested-interact.sh` (`07-utilities.png`) | à apparier |
 | `reglages` | Réglages › Apparence | `tools/nested-interact.sh` (`09-settings.png`) | à apparier |
@@ -94,5 +94,36 @@ Agnosix et l’horloge du bureau sont alignées sur la maquette.
 | rail gauche 60×1042 | **0.010233** | **0.043426** | **0.008677** | **pass** |
 
 Preuve : [`../evidence/q9-v2/q9-pass/`](../evidence/q9-v2/q9-pass/README.md).
-Les états ouverts (`bar-menu`, `bar-edition`, `utilities`, `reglages`) restent
-à apparier.
+Les états ouverts (`bar-edition`, `utilities`, `reglages`) restent à apparier.
+
+## Paire `bar-menu` passante (2026-12-30, MR !94)
+
+Le même outil capture l’état `--state bar-menu` : le natif ouvre le menu du
+module Clock par clic droit dans `tools/nested-interact.sh` (arrêt
+`GNOS_INTERACT_STOP=bar-menu`, pointeur écarté après ouverture), la maquette
+ouvre le menu `.envelope` par clic droit sur `.bar
+.module[data-module=clock]`, et `tools/parity_diff.py` mesure l’image entière,
+le rail et le crop menu 300 px.
+
+| comparaison | mae | changed | luma | verdict |
+|---|---|---|---|---|
+| pleine image 916×1042 | **0.019460** | **0.044026** | **0.019216** | **pass** |
+| rail gauche 60×1042 | **0.010846** | **0.042434** | **0.009279** | **pass** |
+| crop menu 300×1042 | **0.014830** | **0.037498** | **0.014296** | **pass** |
+
+Alignements de la tranche : géométrie de la Bar Agnosix (padding 10, gap 6)
+dans les placements, le routage pointeur et les reçus ; menu de module
+Agnosix 166×158 ancré au centre du module, enveloppe +12 px, en-tête 18 px,
+4 lignes de 32 px (`Modules settings`, `Bar menu`, `Move to the Deck`,
+`Remove`) avec les icônes Tabler de la maquette et les actions associées ;
+anneau primaire 2 px sur le module dont le menu est ouvert ; trait de contour
+du champ shell 1 px à 7,92 % d’encre (remplace les bandes d’ombre peintes dans
+le vide) ; horloge bureau 36,4 px avec interlettrage 0,01 em et date sur 16 px.
+Le harnais imbriqué converge désormais sur le curseur du compositeur imbriqué
+et gare sa fenêtre hôte hors des zones d’entrée du gnosix live de l’hôte
+(`WINDOW_PARKED`), ce qui élimine les clics perdus sur les cibles étroites.
+
+**Non-régression `bureau-nu`** (même binaire) : pleine image `mae=0.019255`,
+`changed=0.042145`, `luma=0.019023` (**pass**) ; rail `mae=0.010330`,
+`changed=0.043522`, `luma=0.008775` (**pass**). Preuve :
+[`../evidence/q9-v2/bar-menu/`](../evidence/q9-v2/bar-menu/README.md).

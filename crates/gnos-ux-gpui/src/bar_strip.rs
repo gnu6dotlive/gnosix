@@ -78,18 +78,36 @@ pub const STRIP_PADDING: f32 = crate::reference_bar::LARGE_VERTICAL_PADDING;
 /// between every child, and the free length shared by the two spacers that
 /// split start, centre and end.
 pub fn canonical_layout(groups: [&[ModuleForm]; 3], length: f32, horizontal: bool) -> StripLayout {
-    let fixed = fixed_length(groups, horizontal);
+    canonical_layout_with(
+        groups,
+        length,
+        horizontal,
+        STRIP_PADDING,
+        crate::reference_bar::module_gap(),
+    )
+}
+
+/// The same layout with a face's own padding and gap (the Agnosix Bar uses
+/// 10 px insets and a 6 px gap).
+pub fn canonical_layout_with(
+    groups: [&[ModuleForm]; 3],
+    length: f32,
+    horizontal: bool,
+    padding: f32,
+    gap: f32,
+) -> StripLayout {
+    let fixed = fixed_length_with(groups, horizontal, padding, gap);
     let spacer = ((length - fixed) / 2.0).max(0.0);
-    let mut at = STRIP_PADDING;
+    let mut at = padding;
     let mut centres = Vec::new();
     for (i, group) in groups.iter().enumerate() {
         if i > 0 {
-            at += spacer + crate::reference_bar::module_gap();
+            at += spacer + gap;
         }
         for module in group.iter() {
             let len = module.along(horizontal);
             centres.push((module.entry, at + len / 2.0));
-            at += len + crate::reference_bar::module_gap();
+            at += len + gap;
         }
     }
     StripLayout { length, centres }
@@ -98,14 +116,28 @@ pub fn canonical_layout(groups: [&[ModuleForm]; 3], length: f32, horizontal: boo
 /// The length the groups need with no free space: both paddings, every
 /// module and every gap (the two spacers count as children).
 pub fn fixed_length(groups: [&[ModuleForm]; 3], horizontal: bool) -> f32 {
+    fixed_length_with(
+        groups,
+        horizontal,
+        STRIP_PADDING,
+        crate::reference_bar::module_gap(),
+    )
+}
+
+pub fn fixed_length_with(
+    groups: [&[ModuleForm]; 3],
+    horizontal: bool,
+    padding: f32,
+    gap: f32,
+) -> f32 {
     let children = groups.iter().map(|g| g.len()).sum::<usize>() + 2;
-    2.0 * STRIP_PADDING
+    2.0 * padding
         + groups
             .iter()
             .flat_map(|g| g.iter())
             .map(|m| m.along(horizontal))
             .sum::<f32>()
-        + crate::reference_bar::module_gap() * (children.saturating_sub(1)) as f32
+        + gap * (children.saturating_sub(1)) as f32
 }
 
 /// SET-02C: the order that fits an edge `length` long. While the modules

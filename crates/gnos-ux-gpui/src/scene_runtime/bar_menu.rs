@@ -12,11 +12,23 @@ use crate::rail_topology::RailSide;
 use crate::reference_bar::{BarModuleOrder, IdleBarEntry};
 use in_gnu_os_settings_read_model::BarModule;
 
-pub(super) const WIDTH: f32 = 216.0;
-const ROW: f32 = 30.0;
-const HEADER: f32 = 26.0;
-const PAD: f32 = 6.0;
+pub(super) const WIDTH: f32 = 166.0;
+const ROW: f32 = 32.0;
+const HEADER: f32 = 18.0;
+const ROW_GAP: f32 = 2.0;
+const HEADER_GAP: f32 = 6.0;
+/// The mockup's envelope padding around the content (`ENVELOPE_PAD` in
+/// `gnu6/desk` `src/render/bar.js`): the shell field hull extends this far
+/// beyond the content on every side.
+const ENVELOPE_PAD: f32 = 12.0;
 const MARGIN: f32 = 8.0;
+
+/// The content height for `rows` rows (header, its 6 px gap, the rows and
+/// their 2 px gaps).
+pub(super) fn menu_height(rows: usize) -> f32 {
+    let rows = rows as f32;
+    HEADER + HEADER_GAP + rows * ROW + (rows - 1.0).max(0.0) * ROW_GAP
+}
 
 /// A rectangle in scene coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,12 +48,15 @@ impl MenuRect {
 /// What choosing a row does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum BarMenuAction {
-    Earlier,
-    Later,
     Hide,
     ToggleEdit,
     ToggleLock,
     OpenSettings,
+    /// Switch the open module menu to the Bar's own menu.
+    BarMenu,
+    /// Move the module to the Deck (unsupported modules keep only the Bar
+    /// removal semantics; the receipt names the outcome).
+    ToDeck,
     /// Add this hidden module to the zone (0 start, 1 centre, 2 end).
     Add {
         module: BarModule,
@@ -60,9 +75,7 @@ pub(super) struct BarMenuItem {
 
 fn action_icon(action: BarMenuAction, locked: bool, editing: bool) -> &'static str {
     match action {
-        BarMenuAction::Earlier => "arrow-up",
-        BarMenuAction::Later => "arrow-down",
-        BarMenuAction::Hide => "eye-off",
+        BarMenuAction::Hide => "x",
         BarMenuAction::ToggleEdit => {
             if editing {
                 "check"
@@ -78,6 +91,8 @@ fn action_icon(action: BarMenuAction, locked: bool, editing: bool) -> &'static s
             }
         }
         BarMenuAction::OpenSettings => "settings",
+        BarMenuAction::BarMenu => "layout-sidebar",
+        BarMenuAction::ToDeck => "cards",
         BarMenuAction::Add { .. } => "plus",
     }
 }
@@ -210,10 +225,6 @@ pub(super) fn entry_module(entry: IdleBarEntry) -> Option<BarModule> {
     }
 }
 
-fn in_order(order: &BarModuleOrder, entry: IdleBarEntry) -> bool {
-    order.0.iter().any(|group| group.contains(&entry))
-}
-
 /// The Wayland input region the Bar's overlays need: an open menu takes the
 /// whole viewport (so a press outside closes it), while edit mode takes its
 /// `+` slots. Without this the surface's hit region stops at the modules and
@@ -247,9 +258,6 @@ pub(super) fn overlay_input_regions(
     regions
 }
 
-/// How far the menu overlaps the rail: the extruded panel starts inside the
-/// shell, so the join has no gap.
-const RAIL_JOIN: f32 = 6.0;
 /// The travel of the extrusion reveal: from inside the rail (0) to the
 /// settled panel (1).
 const EXTRUDE_TRAVEL: f32 = 18.0;
@@ -258,23 +266,26 @@ const EXTRUDE_TRAVEL: f32 = 18.0;
 /// the rail's inner edge, aligned along the rail near the press, clamped
 /// inside the viewport margins.
 fn anchor_on(at: (f32, f32), viewport: (f32, f32), rows: usize, side: RailSide) -> MenuRect {
-    let height = PAD * 2.0 + HEADER + ROW * rows as f32;
+    let height = menu_height(rows);
     let rail = crate::rail_topology::rail_width();
     let max_x = (viewport.0 - WIDTH - MARGIN).max(MARGIN);
     let max_y = (viewport.1 - height - MARGIN).max(MARGIN);
     let (x, y) = match side {
         RailSide::Left => (
-            rail - RAIL_JOIN,
-            (at.1 - HEADER / 2.0 - PAD).clamp(MARGIN, max_y),
+            rail + ENVELOPE_PAD,
+            (at.1 - height / 2.0).clamp(MARGIN, max_y),
         ),
         RailSide::Right => (
-            (viewport.0 - rail - WIDTH + RAIL_JOIN).clamp(MARGIN, max_x),
-            (at.1 - HEADER / 2.0 - PAD).clamp(MARGIN, max_y),
+            (viewport.0 - rail - ENVELOPE_PAD - WIDTH).clamp(MARGIN, max_x),
+            (at.1 - height / 2.0).clamp(MARGIN, max_y),
         ),
-        RailSide::Top => ((at.0 - WIDTH / 2.0).clamp(MARGIN, max_x), rail - RAIL_JOIN),
+        RailSide::Top => (
+            (at.0 - WIDTH / 2.0).clamp(MARGIN, max_x),
+            rail + ENVELOPE_PAD,
+        ),
         RailSide::Bottom => (
             (at.0 - WIDTH / 2.0).clamp(MARGIN, max_x),
-            (viewport.1 - rail - height + RAIL_JOIN).clamp(MARGIN, max_y),
+            (viewport.1 - rail - ENVELOPE_PAD - height).clamp(MARGIN, max_y),
         ),
     };
     MenuRect {
@@ -289,29 +300,35 @@ fn anchor_on(at: (f32, f32), viewport: (f32, f32), rows: usize, side: RailSide) 
 /// into the rail over the middle of its edge.
 fn join_bridge(rect: MenuRect, side: RailSide) -> MenuRect {
     let inset = 12.0;
+    let hull = MenuRect {
+        x: rect.x - ENVELOPE_PAD,
+        y: rect.y - ENVELOPE_PAD,
+        width: rect.width + 2.0 * ENVELOPE_PAD,
+        height: rect.height + 2.0 * ENVELOPE_PAD,
+    };
     match side {
         RailSide::Left => MenuRect {
-            x: rect.x - 2.0,
-            y: rect.y + inset,
+            x: hull.x - 2.0,
+            y: hull.y + inset,
             width: 9.0,
-            height: (rect.height - 2.0 * inset).max(0.0),
+            height: (hull.height - 2.0 * inset).max(0.0),
         },
         RailSide::Right => MenuRect {
-            x: rect.x + rect.width - 7.0,
-            y: rect.y + inset,
+            x: hull.x + hull.width - 7.0,
+            y: hull.y + inset,
             width: 9.0,
-            height: (rect.height - 2.0 * inset).max(0.0),
+            height: (hull.height - 2.0 * inset).max(0.0),
         },
         RailSide::Top => MenuRect {
-            x: rect.x + inset,
-            y: rect.y - 2.0,
-            width: (rect.width - 2.0 * inset).max(0.0),
+            x: hull.x + inset,
+            y: hull.y - 2.0,
+            width: (hull.width - 2.0 * inset).max(0.0),
             height: 9.0,
         },
         RailSide::Bottom => MenuRect {
-            x: rect.x + inset,
-            y: rect.y + rect.height - 7.0,
-            width: (rect.width - 2.0 * inset).max(0.0),
+            x: hull.x + inset,
+            y: hull.y + hull.height - 7.0,
+            width: (hull.width - 2.0 * inset).max(0.0),
             height: 9.0,
         },
     }
@@ -337,7 +354,7 @@ impl BarMenu {
         entry: Option<IdleBarEntry>,
         at: (f32, f32),
         viewport: (f32, f32),
-        order: Option<&BarModuleOrder>,
+        _order: Option<&BarModuleOrder>,
         locked: bool,
         editing: bool,
         side: RailSide,
@@ -354,34 +371,34 @@ impl BarMenu {
                 label: gnos_i18n::t("Bar settings").to_owned(),
                 icon: action_icon(BarMenuAction::OpenSettings, locked, editing),
             });
-        } else {
-            if let Some(entry) = entry
-                && !locked
-                && let Some(order) = order
-                && in_order(order, entry)
-            {
-                if super::bar_keys::move_target(order, entry, -1).is_ok() {
-                    items.push(BarMenuItem {
-                        action: BarMenuAction::Earlier,
-                        label: gnos_i18n::t("Move earlier").to_owned(),
-                        icon: action_icon(BarMenuAction::Earlier, locked, editing),
-                    });
-                }
-                if super::bar_keys::move_target(order, entry, 1).is_ok() {
-                    items.push(BarMenuItem {
-                        action: BarMenuAction::Later,
-                        label: gnos_i18n::t("Move later").to_owned(),
-                        icon: action_icon(BarMenuAction::Later, locked, editing),
-                    });
-                }
-                if entry_module(entry).is_some() {
-                    items.push(BarMenuItem {
-                        action: BarMenuAction::Hide,
-                        label: gnos_i18n::t("Hide from bar").to_owned(),
-                        icon: action_icon(BarMenuAction::Hide, locked, editing),
-                    });
-                }
+        } else if let Some(entry) = entry {
+            // The Agnosix module menu (gnu6/desk bar.js): settings of the
+            // module's page, the Bar's own menu, moving to the Deck and
+            // removing the module.
+            items.push(BarMenuItem {
+                action: BarMenuAction::OpenSettings,
+                label: gnos_i18n::t("Modules settings").to_owned(),
+                icon: action_icon(BarMenuAction::OpenSettings, locked, editing),
+            });
+            items.push(BarMenuItem {
+                action: BarMenuAction::BarMenu,
+                label: gnos_i18n::t("Bar menu").to_owned(),
+                icon: action_icon(BarMenuAction::BarMenu, locked, editing),
+            });
+            if !locked && entry_module(entry).is_some() {
+                items.push(BarMenuItem {
+                    action: BarMenuAction::ToDeck,
+                    label: gnos_i18n::t("Move to the Deck").to_owned(),
+                    icon: action_icon(BarMenuAction::ToDeck, locked, editing),
+                });
+                items.push(BarMenuItem {
+                    action: BarMenuAction::Hide,
+                    label: gnos_i18n::t("Remove").to_owned(),
+                    icon: action_icon(BarMenuAction::Hide, locked, editing),
+                });
             }
+        } else {
+            // The Bar's own menu: edit, lock and settings.
             if !locked {
                 items.push(BarMenuItem {
                     action: BarMenuAction::ToggleEdit,
@@ -486,9 +503,14 @@ impl BarMenu {
         if !self.rect.contains(x, y) {
             return None;
         }
-        let top = self.rect.y + PAD + HEADER;
-        let row = ((y - top) / ROW).floor();
-        if row < 0.0 {
+        let top = self.rect.y + HEADER + HEADER_GAP;
+        if y < top {
+            return None;
+        }
+        let stride = ROW + ROW_GAP;
+        let offset = y - top;
+        let row = (offset / stride).floor();
+        if offset - row * stride > ROW {
             return None;
         }
         let index = usize::try_from(row as i64).ok()?;
@@ -588,10 +610,15 @@ impl BarMenu {
         progress: f32,
     ) -> gnos_ux_surface::grammar::shell_field::FieldBox {
         let (dx, dy) = self.reveal_offset(progress);
-        let x = self.rect.x + dx;
-        let y = self.rect.y + dy;
+        let x = self.rect.x + dx - ENVELOPE_PAD;
+        let y = self.rect.y + dy - ENVELOPE_PAD;
         let radius = crate::panel_rail::radius();
-        let (l, t, r, b) = (x, y, x + self.rect.width, y + self.rect.height);
+        let (l, t, r, b) = (
+            x,
+            y,
+            x + self.rect.width + 2.0 * ENVELOPE_PAD,
+            y + self.rect.height + 2.0 * ENVELOPE_PAD,
+        );
         let (l, t, r, b) = match self.side {
             RailSide::Left => (l - radius, t, r, b),
             RailSide::Right => (l, t, r + radius, b),
@@ -626,7 +653,7 @@ impl BarMenu {
             .size_full()
             .flex()
             .flex_col()
-            .p(px(PAD))
+            .gap(px(ROW_GAP))
             .rounded(px(ProductRadius::control()));
         if !field_painted {
             panel = panel
@@ -638,10 +665,15 @@ impl BarMenu {
             .child(
                 div()
                     .h(px(HEADER))
+                    .mx(px(4.0))
+                    .mb(px(4.0))
                     .flex()
                     .items_center()
-                    .px(px(8.0))
-                    .child(text(self.title.clone(), ProductTextStyle::Caption, context)),
+                    .child(
+                        text(self.title.clone(), ProductTextStyle::Label, context)
+                            .relative()
+                            .top(px(1.0)),
+                    ),
             )
             .children(self.items.iter().enumerate().map(|(index, item)| {
                 let hot = highlighted == Some(index);
@@ -654,7 +686,7 @@ impl BarMenu {
                 let icon_color = if hot {
                     crate::reference_bar::COLOR_PRIMARY
                 } else {
-                    crate::reference_bar::COLOR_ON_SURFACE_VARIANT
+                    crate::reference_bar::COLOR_ON_SURFACE
                 };
                 let row = div()
                     .id(("gnosix-bar-menu-row", index))
@@ -664,10 +696,16 @@ impl BarMenu {
                     .when(hot && !pressed, |d| d.bg(ProductPalette::control_hover()))
                     .flex()
                     .items_center()
-                    .gap(px(8.0))
-                    .px(px(8.0))
-                    .child(crate::icons::icon(item.icon, 16.0, icon_color))
-                    .child(text(item.label.clone(), ProductTextStyle::Body, context));
+                    .gap(px(10.0))
+                    .px(px(10.0))
+                    .child(crate::icons::icon(item.icon, 18.0, icon_color))
+                    .child(
+                        text(item.label.clone(), ProductTextStyle::Label, context)
+                            .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+                            .font_weight(gpui::FontWeight::NORMAL)
+                            .relative()
+                            .top(px(1.0)),
+                    );
                 control_accessibility(
                     row,
                     item.label.clone().into(),
@@ -726,9 +764,18 @@ impl SceneHost {
         }
         let prefs = crate::surface_prefs::current();
         let order = self.bar_rest_order.clone();
+        // The envelope attaches to the module (its centre along the Bar),
+        // as the mockup's `menu:<module>` does; only the bare Bar takes the
+        // press point.
+        let anchor = module.as_ref().map_or((x, y), |m| {
+            (
+                m.rect.x + m.rect.width / 2.0,
+                m.rect.y + m.rect.height / 2.0,
+            )
+        });
         let menu = BarMenu::open_on(
             module.map(|m| m.entry),
-            (x, y),
+            anchor,
             self.bar_viewport,
             order.as_ref(),
             prefs.bar_layout_locked,
@@ -856,22 +903,40 @@ impl SceneHost {
 
     /// Carry out one chosen row.
     fn bar_menu_apply(&mut self, action: BarMenuAction, cx: &mut Context<Self>) {
+        if action == BarMenuAction::BarMenu {
+            let Some(menu) = self.bar_menu.as_ref() else {
+                return;
+            };
+            let (anchor, side) = (menu.anchor, menu.side);
+            let order = self.bar_rest_order.clone();
+            let locked = crate::surface_prefs::current().bar_layout_locked;
+            let editing = self.bar_edit_mode;
+            let next = BarMenu::open_on(
+                None,
+                anchor,
+                self.bar_viewport,
+                order.as_ref(),
+                locked,
+                editing,
+                side,
+            );
+            println!(
+                "GNOS_UX_BAR_MENU state=open target=None items={}",
+                next.items.len()
+            );
+            self.bar_menu = Some(next);
+            self.bar_hover_entry = None;
+            self.bar_menu_swallow_up = true;
+            self.bar_overlay_reveal
+                .retarget(true, self.effective_reduced_motion());
+            self.start_motion_driver(cx);
+            cx.notify();
+            return;
+        }
         let entry = self.bar_menu.as_ref().and_then(|menu| menu.entry);
         self.bar_menu = None;
         self.bar_overlay_reveal.retarget(false, false);
         match action {
-            BarMenuAction::Earlier | BarMenuAction::Later => {
-                let Some(entry) = entry else { return };
-                let dir = if action == BarMenuAction::Earlier {
-                    -1
-                } else {
-                    1
-                };
-                let outcome = self.bar_keys_move(entry, dir, cx);
-                println!(
-                    "GNOS_UX_BAR_MENU action=move module={entry:?} dir={dir} outcome={outcome}"
-                );
-            }
             BarMenuAction::Hide => {
                 let Some(entry) = entry else { return };
                 let Some(order) = self.bar_rest_order.clone() else {
@@ -946,6 +1011,22 @@ impl SceneHost {
                     "GNOS_UX_BAR_EDIT action=add module={module:?} zone={zone} outcome={outcome}"
                 );
             }
+            BarMenuAction::ToDeck => {
+                let Some(entry) = entry else { return };
+                let Some(order) = self.bar_rest_order.clone() else {
+                    println!("GNOS_UX_BAR_MENU action=todeck module={entry:?} outcome=NO_ORDER");
+                    return;
+                };
+                let next = crate::bar_strip::moved(&order, entry, None);
+                let outcome = self.write_module_order(&next, cx);
+                if outcome == "SENT" {
+                    self.bar_order_pending = Some((next, Instant::now()));
+                }
+                println!(
+                    "GNOS_UX_BAR_MENU action=todeck module={entry:?} outcome={outcome} detail=removed_from_bar"
+                );
+            }
+            BarMenuAction::BarMenu => {}
             BarMenuAction::OpenSettings => {
                 self.request_settings(crate::settings_pages::PageId::Bar, cx);
                 println!("GNOS_UX_BAR_MENU action=settings outcome=open");
@@ -996,7 +1077,7 @@ mod tests {
     }
 
     #[test]
-    fn a_module_menu_offers_its_moves_hide_lock_and_settings() {
+    fn a_module_menu_offers_gnosix_settings_bar_menu_todeck_and_remove() {
         let menu = BarMenu::open(
             Some(E::Workspaces),
             (100.0, 10.0),
@@ -1009,34 +1090,21 @@ mod tests {
         assert_eq!(
             actions,
             [
-                BarMenuAction::Earlier,
-                BarMenuAction::Later,
-                BarMenuAction::Hide,
-                BarMenuAction::ToggleEdit,
-                BarMenuAction::ToggleLock,
                 BarMenuAction::OpenSettings,
+                BarMenuAction::BarMenu,
+                BarMenuAction::ToDeck,
+                BarMenuAction::Hide,
             ]
         );
         assert_eq!(menu.title, "Workspaces");
+        assert_eq!(menu.items[0].label, "Modules settings");
+        assert_eq!(menu.items[1].label, "Bar menu");
+        assert_eq!(menu.items[2].label, "Move to the Deck");
+        assert_eq!(menu.items[3].label, "Remove");
     }
 
     #[test]
-    fn ends_drop_the_impossible_moves_and_the_locked_bar_keeps_the_lock() {
-        let menu = BarMenu::open(
-            Some(E::Logo),
-            (100.0, 10.0),
-            (1920.0, 1080.0),
-            Some(&order()),
-            false,
-            false,
-        );
-        assert_eq!(menu.items[0].action, BarMenuAction::Later);
-        assert!(
-            !menu
-                .items
-                .iter()
-                .any(|i| i.action == BarMenuAction::Earlier)
-        );
+    fn a_locked_bar_keeps_the_module_and_bar_menu_offers_edit_lock_and_settings() {
         let locked = BarMenu::open(
             Some(E::Logo),
             (100.0, 10.0),
@@ -1048,12 +1116,14 @@ mod tests {
         let actions: Vec<_> = locked.items.iter().map(|i| i.action).collect();
         assert_eq!(
             actions,
-            [BarMenuAction::ToggleLock, BarMenuAction::OpenSettings]
+            [BarMenuAction::OpenSettings, BarMenuAction::BarMenu]
         );
-        assert_eq!(locked.items[0].label, "Unlock the layout");
         let bar = BarMenu::open(None, (100.0, 10.0), (1920.0, 1080.0), None, false, false);
         assert_eq!(bar.title, "Bar");
         assert_eq!(bar.items.len(), 3);
+        assert_eq!(bar.items[0].action, BarMenuAction::ToggleEdit);
+        assert_eq!(bar.items[1].action, BarMenuAction::ToggleLock);
+        assert_eq!(bar.items[2].action, BarMenuAction::OpenSettings);
         let done = BarMenu::open(
             Some(E::Workspaces),
             (100.0, 10.0),
@@ -1097,13 +1167,13 @@ mod tests {
         );
         assert!(menu.rect.x + menu.rect.width <= 1920.0 - 8.0 + 0.01);
         assert!(menu.rect.y + menu.rect.height <= 1080.0 - 8.0 + 0.01);
-        let top = menu.rect.y + PAD + HEADER;
+        let top = menu.rect.y + HEADER + HEADER_GAP;
         assert_eq!(
             menu.hit(menu.rect.x + 20.0, top + 5.0),
             Some(menu.items[0].action)
         );
         assert_eq!(
-            menu.hit(menu.rect.x + 20.0, top + ROW + 5.0),
+            menu.hit(menu.rect.x + 20.0, top + ROW + ROW_GAP + 5.0),
             Some(menu.items[1].action)
         );
         assert_eq!(menu.hit(menu.rect.x - 1.0, top + 5.0), None);
@@ -1160,13 +1230,13 @@ mod tests {
             false,
             false,
         );
-        let top = menu.rect.y + PAD + HEADER;
-        assert!(menu.set_hover(menu.rect.x + 10.0, top + ROW + 4.0));
+        let top = menu.rect.y + HEADER + HEADER_GAP;
+        assert!(menu.set_hover(menu.rect.x + 10.0, top + ROW + ROW_GAP + 4.0));
         assert_eq!(menu.highlighted(), Some(1));
-        assert!(!menu.set_hover(menu.rect.x + 10.0, top + ROW + 8.0));
+        assert!(!menu.set_hover(menu.rect.x + 10.0, top + ROW + ROW_GAP + 8.0));
         assert_eq!(menu.move_selection(-1), menu.items.len() - 1);
         assert_eq!(menu.highlighted(), Some(menu.items.len() - 1));
-        assert_eq!(menu.selected_action(), Some(BarMenuAction::OpenSettings));
+        assert_eq!(menu.selected_action(), Some(BarMenuAction::Hide));
         assert_eq!(menu.move_selection(1), 0);
         assert_eq!(menu.highlighted(), Some(0));
     }
@@ -1190,24 +1260,29 @@ mod tests {
                 side,
             );
             assert_eq!(menu.side, side);
-            // The panel overlaps the rail by RAIL_JOIN and stays in view.
+            // The content sits ENVELOPE_PAD inside the rail and stays in view.
             match side {
                 RailSide::Left => {
-                    assert_eq!(menu.rect.x, rail - RAIL_JOIN);
+                    assert_eq!(menu.rect.x, rail + ENVELOPE_PAD);
                     assert!(menu.rect.x + menu.rect.width <= viewport.0 - 8.0);
                 }
                 RailSide::Right => {
-                    assert!(menu.rect.x + menu.rect.width > viewport.0 - rail);
-                    assert_eq!(menu.rect.x + menu.rect.width, viewport.0 - rail + RAIL_JOIN);
+                    assert_eq!(
+                        menu.rect.x + menu.rect.width,
+                        viewport.0 - rail - ENVELOPE_PAD
+                    );
                 }
                 RailSide::Top => {
-                    assert_eq!(menu.rect.y, rail - RAIL_JOIN);
+                    assert_eq!(menu.rect.y, rail + ENVELOPE_PAD);
                     assert!(
                         menu.rect.x >= 8.0 && menu.rect.x + menu.rect.width <= viewport.0 - 8.0
                     );
                 }
                 RailSide::Bottom => {
-                    assert!(menu.rect.y + menu.rect.height > viewport.1 - rail);
+                    assert_eq!(
+                        menu.rect.y + menu.rect.height,
+                        viewport.1 - rail - ENVELOPE_PAD
+                    );
                 }
             }
             // The reveal travels from inside the rail out to the settled rect.
@@ -1224,14 +1299,20 @@ mod tests {
             // The join bridge covers the join-side border and reaches the rail.
             let bridge = join_bridge(menu.rect, side);
             assert!(bridge.width > 0.0 && bridge.height > 0.0);
+            let hull_left = menu.rect.x - ENVELOPE_PAD;
+            let hull_right = menu.rect.x + menu.rect.width + ENVELOPE_PAD;
+            let hull_top = menu.rect.y - ENVELOPE_PAD;
+            let hull_bottom = menu.rect.y + menu.rect.height + ENVELOPE_PAD;
             match side {
-                RailSide::Left => assert!(bridge.x < rail && bridge.x + bridge.width > menu.rect.x),
+                RailSide::Left => assert!(bridge.x < rail && bridge.x + bridge.width > hull_left),
                 RailSide::Right => {
-                    assert!(bridge.x + bridge.width > viewport.0 - rail)
+                    assert_eq!(hull_right, viewport.0 - rail);
+                    assert!(bridge.x + bridge.width > hull_right)
                 }
-                RailSide::Top => assert!(bridge.y < rail),
+                RailSide::Top => assert!(bridge.y < rail && bridge.y + bridge.height > hull_top),
                 RailSide::Bottom => {
-                    assert!(bridge.y + bridge.height > viewport.1 - rail)
+                    assert_eq!(hull_bottom, viewport.1 - rail);
+                    assert!(bridge.y + bridge.height > hull_bottom)
                 }
             }
         }
@@ -1308,7 +1389,7 @@ mod tests {
         let src = include_str!("bar_menu.rs");
         assert!(src.contains("ProductPalette::panel_solid()"));
         assert!(src.contains("ProductPalette::control_hover()"));
-        assert!(src.contains("ProductTextStyle::Body"));
+        assert!(src.contains("ProductTextStyle::Label"));
         assert!(src.contains("ProductControlState::Selected"));
         assert!(src.contains("control_accessibility("));
         assert!(src.contains("ProductRadius::control()"));
@@ -1323,8 +1404,13 @@ mod tests {
             false,
             false,
         );
-        let top = menu.rect.y + PAD + HEADER;
-        let row = |index: usize| (menu.rect.x + 10.0, top + ROW * index as f32 + 4.0);
+        let top = menu.rect.y + HEADER + HEADER_GAP;
+        let row = |index: usize| {
+            (
+                menu.rect.x + 10.0,
+                top + (ROW + ROW_GAP) * index as f32 + 4.0,
+            )
+        };
         let (x1, y1) = row(1);
         assert_eq!(menu.press(x1, y1), Some(1));
         assert_eq!(menu.pressed, Some(1));
@@ -1352,12 +1438,10 @@ mod tests {
             false,
             false,
         );
-        assert_eq!(module.items[0].icon, "arrow-up");
-        assert_eq!(module.items[1].icon, "arrow-down");
-        assert_eq!(module.items[2].icon, "eye-off");
-        assert_eq!(module.items[3].icon, "pencil");
-        assert_eq!(module.items[4].icon, "lock-open");
-        assert_eq!(module.items[5].icon, "settings");
+        assert_eq!(module.items[0].icon, "settings");
+        assert_eq!(module.items[1].icon, "layout-sidebar");
+        assert_eq!(module.items[2].icon, "cards");
+        assert_eq!(module.items[3].icon, "x");
         let locked = BarMenu::open(
             Some(E::Clock),
             (100.0, 10.0),
@@ -1366,7 +1450,8 @@ mod tests {
             true,
             false,
         );
-        assert_eq!(locked.items[0].icon, "lock");
+        assert_eq!(locked.items[0].icon, "settings");
+        assert_eq!(locked.items[1].icon, "layout-sidebar");
         let editing = BarMenu::open(
             Some(E::Clock),
             (100.0, 10.0),
@@ -1419,22 +1504,25 @@ mod tests {
             );
             let radius = crate::panel_rail::radius();
             let member = menu.field_member(1.0);
+            let left = menu.rect.x - ENVELOPE_PAD;
+            let top = menu.rect.y - ENVELOPE_PAD;
+            let right = menu.rect.x + menu.rect.width + ENVELOPE_PAD;
+            let bottom = menu.rect.y + menu.rect.height + ENVELOPE_PAD;
             assert_eq!(
                 member.left,
-                menu.rect.x - if side == RailSide::Left { radius } else { 0.0 }
+                left - if side == RailSide::Left { radius } else { 0.0 }
             );
             assert_eq!(
                 member.right,
-                menu.rect.x + menu.rect.width + if side == RailSide::Right { radius } else { 0.0 }
+                right + if side == RailSide::Right { radius } else { 0.0 }
             );
             assert_eq!(
                 member.top,
-                menu.rect.y - if side == RailSide::Top { radius } else { 0.0 }
+                top - if side == RailSide::Top { radius } else { 0.0 }
             );
             assert_eq!(
                 member.bottom,
-                menu.rect.y
-                    + menu.rect.height
+                bottom
                     + if side == RailSide::Bottom {
                         radius
                     } else {

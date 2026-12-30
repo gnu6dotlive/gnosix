@@ -222,15 +222,31 @@ fn clock(time: &str, date: Option<&str>, rect: (f32, f32, f32, f32)) -> gpui::Di
         .opacity(0.86)
         // SET-02D: the operator's size, and the date line or not.
         .child(
-            line(time, COLOR_ON_SURFACE, 36.8 * scale, 36.8 * scale)
-                .font_family(PRODUCT_FONT_SEMIBOLD)
+            // The mockup's `.dtc-t` sets `letter-spacing: .01em`; GPUI lays
+            // glyphs out without tracking, so the digits are placed one by
+            // one with the same trailing space (0.364 px at 36.4 px).
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
                 .relative()
-                .top(px(-1.5 * scale)),
+                .left(px(1.0))
+                .top(px(-1.5 * scale))
+                .children(time.chars().map(|glyph| {
+                    div()
+                        .font_family(PRODUCT_FONT_SEMIBOLD)
+                        .text_size(px(36.4 * scale))
+                        .line_height(px(36.4 * scale))
+                        .text_color(rgba(COLOR_ON_SURFACE))
+                        .mr(px(0.364 * scale))
+                        .child(glyph.to_string())
+                })),
         )
-        .children(
-            date.filter(|_| show_date)
-                .map(|d| line(d, COLOR_ON_SURFACE_VARIANT, 12.5 * scale, 17.0 * scale)),
-        )
+        .children(date.filter(|_| show_date).map(|d| {
+            line(d, COLOR_ON_SURFACE_VARIANT, 12.5 * scale, 16.0 * scale)
+                .relative()
+                .left(px(1.0))
+        }))
 }
 
 fn visualiser(bands: &[f32], rect: (f32, f32, f32, f32)) -> gpui::Div {

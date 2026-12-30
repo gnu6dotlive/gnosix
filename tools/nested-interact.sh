@@ -59,6 +59,22 @@ click_nested() {
   fi
   local hx=$(( WX + ${nx%.*} )) hy=$(( WY + ${ny%.*} ))
   move_host_abs "$hx" "$hy"
+  # The host and the nested compositor exchange relative pointer motion:
+  # a large sweep can lose a step on the way, leaving the nested cursor
+  # short of the host cursor. Close the gap on the nested position before
+  # pressing, or a narrow target (the stash handle) gets a click beside it.
+  local i pos cx cy dx dy sx sy
+  for i in $(seq 1 40); do
+    pos=$(nested_hypr cursorpos 2>/dev/null | tr -d ' ') || break
+    cx="${pos%,*}"; cy="${pos#*,}"
+    dx=$(( ${nx%.*} - cx )); dy=$(( ${ny%.*} - cy ))
+    if [ "${dx#-}" -le 1 ] && [ "${dy#-}" -le 1 ]; then break; fi
+    sx=$dx; sy=$dy
+    [ "$sx" -gt 24 ] && sx=24; [ "$sx" -lt -24 ] && sx=-24
+    [ "$sy" -gt 24 ] && sy=24; [ "$sy" -lt -24 ] && sy=-24
+    yd mousemove -x "$sx" -y "$sy" >/dev/null 2>&1 || break
+    sleep 0.04
+  done
   sleep 0.2
   yd click "$button" >/dev/null 2>&1
   sleep 0.45
@@ -158,6 +174,7 @@ hl.config({
     },
     cursor = {
         no_hardware_cursors = true,
+        inactive_timeout = 1,
     },
 })
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
@@ -191,6 +208,31 @@ for _ in $(seq 1 100); do
   if nested_hypr monitors -j >"$RUN/logs/monitors.json" 2>/dev/null; then break; fi
   sleep 0.1
 done
+if [ -n "${GNOS_INTERACT_SIZE:-}" ]; then
+  RESIZE_W="${GNOS_INTERACT_SIZE%x*}"
+  RESIZE_H="${GNOS_INTERACT_SIZE#*x}"
+  for _ in $(seq 1 100); do
+    if parent_hypr repl "for _,w in ipairs(hl.get_windows()) do if w.class==\"aquamarine\" then if not w.floating then pcall(function() hl.dispatch(hl.dsp.window.float({ window = w })) end) end return tostring(hl.dispatch(hl.dsp.window.resize({ window = w, x = $RESIZE_W, y = $RESIZE_H }))) end end return \"absent\"" 2>/dev/null | grep -q true; then
+      echo "INTERACT_RESIZE ${RESIZE_W}x${RESIZE_H}"
+      break
+    fi
+    sleep 0.05
+  done
+  for _ in $(seq 1 100); do
+    nested_hypr monitors -j >"$RUN/logs/monitors.json" 2>/dev/null || true
+    if python3 - "$RUN/logs/monitors.json" "$RESIZE_W" "$RESIZE_H" <<'PY2'
+import json,sys
+try:
+ wh=json.load(open(sys.argv[1]))[0]
+ ok=int(wh['width'])==int(sys.argv[2]) and int(wh['height'])==int(sys.argv[3])
+except Exception:
+ ok=False
+raise SystemExit(0 if ok else 1)
+PY2
+    then break; fi
+    sleep 0.05
+  done
+fi
 "$SCENE" --sdk8-topology-reconcile --product-scene --review-native-rail \
   >"$RUN/logs/scene.out" 2>"$RUN/logs/scene.err" &
 SCENE_PID=$!
@@ -210,6 +252,45 @@ print(c['address'], c['at'][0], c['at'][1], c['size'][0], c['size'][1])
 PY
 )
 echo "WINDOW=$WADDR at=$WX,$WY size=$WIDTH x $HEIGHT"
+if [ -n "${GNOS_INTERACT_PARK:-1}" ]; then
+  # The operator's live shell (gnos.ux:scene, layer-shell top) sits above
+  # normal windows on the host: where its Bar or Deck claims pointer input
+  # it intercepts clicks meant for the nested window. Park the ephemeral
+  # nested window on a free spot of the largest host output (top-centre,
+  # clear of the left Bar, the bottom Deck and the top-right desktop clock).
+  parent_hypr monitors -j > "$RUN/logs/parent-monitors.json" 2>/dev/null || echo '[]' > "$RUN/logs/parent-monitors.json"
+  read -r PARK_WS PARK_X PARK_Y < <(python3 - "$RUN/logs/parent-monitors.json" "$WIDTH" "$HEIGHT" <<'PY'
+import json, sys
+w, h = int(sys.argv[2]), int(sys.argv[3])
+mons = json.load(open(sys.argv[1]))
+def logical(m):
+    if int(m.get("transform", 0)) in (1, 3):
+        return m["height"], m["width"]
+    return m["width"], m["height"]
+ok = [m for m in mons if logical(m)[0] >= w + 200 and logical(m)[1] >= h + 200]
+m = max(ok or mons, key=lambda m: logical(m)[0] * logical(m)[1])
+mw, mh = logical(m)
+ws = (m.get("activeWorkspace") or {}).get("name") or "1"
+x = m["x"] + max(70, (mw - w) // 2)
+y = m["y"] + 40
+print(ws, x, y)
+PY
+)
+  if [ -n "${PARK_X:-}" ] && [ -n "${PARK_Y:-}" ]; then
+    parent_hypr repl "for _,w in ipairs(hl.get_windows()) do if w.class==\"aquamarine\" then if not w.floating then pcall(function() hl.dispatch(hl.dsp.window.float({ window = w })) end) end hl.dispatch(hl.dsp.window.move({ window = w, workspace = \"$PARK_WS\" })) return tostring(hl.dispatch(hl.dsp.window.move({ window = w, x = $PARK_X, y = $PARK_Y }))) end end return \"absent\"" >/dev/null 2>&1 || true
+    sleep 0.4
+    parent_hypr clients -j > "$RUN/logs/parent-clients-parked.json" 2>/dev/null || echo '[]' > "$RUN/logs/parent-clients-parked.json"
+    read -r WX WY WIDTH HEIGHT < <(python3 - "$RUN/logs/parent-clients-parked.json" "$WADDR" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+w = next((c for c in d if c["address"] == sys.argv[2]), None)
+if w:
+    print(w["at"][0], w["at"][1], w["size"][0], w["size"][1])
+PY
+)
+    echo "WINDOW_PARKED at=$WX,$WY size=$WIDTH x $HEIGHT workspace=$PARK_WS"
+  fi
+fi
 # start ydotool daemon
 YDOTOOL_SOCKET="$YD_SOCK" ydotoold -p "$YD_SOCK" -P 0600 >"$RUN/logs/ydotoold.log" 2>&1 &
 YD_PID=$!
@@ -254,34 +335,64 @@ read -r CX CY < <(rect_center Clock)
 echo "CLOCK=$CX,$CY"
 click_nested "$CX" "$CY" 0xC1
 wait_log 'GNOS_UX_BAR_MENU state=open target=Some\(Clock\)' 5 || { echo NO_CLOCK_MENU; exit 1; }
+if [ "${GNOS_INTERACT_STOP:-}" = "bar-menu" ]; then
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  sleep 1.6
+fi
 screenshot 02-clock-menu.png
-# Menu layout mirrors bar_menu::anchor: 6 items -> height 12 + 26 + 6*30 = 218
-# at was clicked at (CX,CY); x fits unless near right edge; y flips upward
-python3 - "$CX" "$CY" 6 "$WIDTH" "$HEIGHT" 4 <<'PY' > "$RUN/logs/click-lock.txt"
+if [ "${GNOS_INTERACT_STOP:-}" = "bar-menu" ]; then echo BAR_MENU_CAPTURE_OK; exit 0; fi
+# The module menu opens on the Clock: row 1 ("Bar menu") switches to the
+# Bar's own menu, whose row 1 locks the layout.
+python3 - "$CX" "$CY" 4 "$WIDTH" "$HEIGHT" 1 <<'PY' > "$RUN/logs/click-barmenu.txt"
 import sys
 atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
-P=6; H=26; R=30; RAIL=60; JOIN=6
-height=P*2+H+R*n
-x=RAIL-JOIN
-y=min(max(aty-19,8),max(8,vh-height-8))
-print(x+100, y+P+H+row*R+R//2)
+PAD=12; H=18; HGAP=6; R=32; RG=2; RAIL=60
+height=H+HGAP+n*R+max(n-1,0)*RG
+x=RAIL+PAD
+y=min(max(aty-height/2,8),max(8,vh-height-8))
+print(int(x+80), int(y+H+HGAP+row*(R+RG)+R/2))
+PY
+read -r MX MY < "$RUN/logs/click-barmenu.txt"
+echo "MENU_BARMENU_CLICK=$MX,$MY"
+click_nested "$MX" "$MY" 0xC0
+wait_log 'GNOS_UX_BAR_MENU state=open target=None' 5 || { echo BAR_MENU_SWITCH_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
+python3 - "$CX" "$CY" 3 "$WIDTH" "$HEIGHT" 1 <<'PY' > "$RUN/logs/click-lock.txt"
+import sys
+atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
+PAD=12; H=18; HGAP=6; R=32; RG=2; RAIL=60
+height=H+HGAP+n*R+max(n-1,0)*RG
+x=RAIL+PAD
+y=min(max(aty-height/2,8),max(8,vh-height-8))
+print(int(x+80), int(y+H+HGAP+row*(R+RG)+R/2))
 PY
 read -r MX MY < "$RUN/logs/click-lock.txt"
 echo "MENU_LOCK_CLICK=$MX,$MY"
 click_nested "$MX" "$MY" 0xC0
 wait_log 'GNOS_UX_BAR_MENU action=lock locked=true' 5 || { echo LOCK_CLICK_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
 screenshot 03-after-lock.png
-# Reopen menu (now 2 items: unlock, settings), click unlock row 0
+# Reopen the Clock menu -> Bar menu (locked: 2 rows, unlock row 0)
 click_nested "$CX" "$CY" 0xC1
 wait_log 'GNOS_UX_BAR_MENU state=open target=Some\(Clock\)' 5 || true
+python3 - "$CX" "$CY" 2 "$WIDTH" "$HEIGHT" 1 <<'PY' > "$RUN/logs/click-barmenu2.txt"
+import sys
+atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
+PAD=12; H=18; HGAP=6; R=32; RG=2; RAIL=60
+height=H+HGAP+n*R+max(n-1,0)*RG
+x=RAIL+PAD
+y=min(max(aty-height/2,8),max(8,vh-height-8))
+print(int(x+80), int(y+H+HGAP+row*(R+RG)+R/2))
+PY
+read -r BX BY < "$RUN/logs/click-barmenu2.txt"
+click_nested "$BX" "$BY" 0xC0
+wait_log 'GNOS_UX_BAR_MENU state=open target=None' 5 || { echo BAR_MENU_SWITCH_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
 python3 - "$CX" "$CY" 2 "$WIDTH" "$HEIGHT" 0 <<'PY' > "$RUN/logs/click-unlock.txt"
 import sys
 atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
-P=6; H=26; R=30; RAIL=60; JOIN=6
-height=P*2+H+R*n
-x=RAIL-JOIN
-y=min(max(aty-19,8),max(8,vh-height-8))
-print(x+100, y+P+H+row*R+R//2)
+PAD=12; H=18; HGAP=6; R=32; RG=2; RAIL=60
+height=H+HGAP+n*R+max(n-1,0)*RG
+x=RAIL+PAD
+y=min(max(aty-height/2,8),max(8,vh-height-8))
+print(int(x+80), int(y+H+HGAP+row*(R+RG)+R/2))
 PY
 read -r UX UY < "$RUN/logs/click-unlock.txt"
 echo "MENU_UNLOCK_CLICK=$UX,$UY"
@@ -297,17 +408,29 @@ screenshot 07-utilities.png
 click_nested 700 500 0xC0
 sleep 0.4
 screenshot 08-after-outside.png
-# 2) Edit layout via menu row 3
+# 2) Edit layout: Clock menu -> Bar menu -> edit row 0
 click_nested "$CX" "$CY" 0xC1
 sleep 0.4
-python3 - "$CX" "$CY" 6 "$WIDTH" "$HEIGHT" 3 <<'PY' > "$RUN/logs/click-edit.txt"
+python3 - "$CX" "$CY" 4 "$WIDTH" "$HEIGHT" 1 <<'PY' > "$RUN/logs/click-barmenu3.txt"
 import sys
 atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
-P=6; H=26; R=30; RAIL=60; JOIN=6
-height=P*2+H+R*n
-x=RAIL-JOIN
-y=min(max(aty-19,8),max(8,vh-height-8))
-print(x+100, y+P+H+row*R+R//2)
+PAD=12; H=18; HGAP=6; R=32; RG=2; RAIL=60
+height=H+HGAP+n*R+max(n-1,0)*RG
+x=RAIL+PAD
+y=min(max(aty-height/2,8),max(8,vh-height-8))
+print(int(x+80), int(y+H+HGAP+row*(R+RG)+R/2))
+PY
+read -r BX BY < "$RUN/logs/click-barmenu3.txt"
+click_nested "$BX" "$BY" 0xC0
+wait_log 'GNOS_UX_BAR_MENU state=open target=None' 5 || { echo BAR_MENU_SWITCH_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
+python3 - "$CX" "$CY" 3 "$WIDTH" "$HEIGHT" 0 <<'PY' > "$RUN/logs/click-edit.txt"
+import sys
+atx,aty,n,vw,vh,row=map(int,sys.argv[1:])
+PAD=12; H=18; HGAP=6; R=32; RG=2; RAIL=60
+height=H+HGAP+n*R+max(n-1,0)*RG
+x=RAIL+PAD
+y=min(max(aty-height/2,8),max(8,vh-height-8))
+print(int(x+80), int(y+H+HGAP+row*(R+RG)+R/2))
 PY
 read -r EX EY < "$RUN/logs/click-edit.txt"
 echo "MENU_EDIT_CLICK=$EX,$EY"
@@ -344,11 +467,11 @@ N_HIDDEN=$(grep -oE 'GNOS_UX_BAR_EDIT action=slot zone=0 hidden=[0-9]+' "$RUN/lo
 python3 - "$ZX" "$ZY" "$N_HIDDEN" "$WIDTH" "$HEIGHT" <<'PY2' > "$RUN/logs/click-add-row.txt"
 import sys
 atx,aty,n,vw,vh=map(int,sys.argv[1:])
-P=6; H=26; R=30; RAIL=60; JOIN=6
-height=P*2+H+R*n
-x=RAIL-JOIN
-y=min(max(aty-19,8),max(8,vh-height-8))
-print(x+100, y+P+H+R//2)
+PAD=12; H=18; HGAP=6; R=32; RG=2; RAIL=60
+height=H+HGAP+n*R+max(n-1,0)*RG
+x=RAIL+PAD
+y=min(max(aty-height/2,8),max(8,vh-height-8))
+print(int(x+80), int(y+H+HGAP+R/2))
 PY2
 read -r AX AY < "$RUN/logs/click-add-row.txt"
 echo "ADD_ROW_CLICK=$AX,$AY"

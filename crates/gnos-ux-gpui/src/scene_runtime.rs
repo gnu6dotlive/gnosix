@@ -3996,7 +3996,6 @@ impl Render for SceneHost {
                             (viewport.width, viewport.height),
                             &material.border,
                             &members,
-                            material,
                         )
                         .clone(),
                 )
@@ -4385,12 +4384,15 @@ impl Render for SceneHost {
                 }
                 let capsule_fill =
                     native_capsule_fill.expect("native material initialized for rail");
+                let focused = self.bar_menu.as_ref().and_then(|menu| menu.entry);
                 let content = if rail_side.is_horizontal() {
                     crate::reference_bar::idle_bar_row_content(
                         &visual.presentation,
                         visual.active_window_plan.as_ref(),
                         &visual.tray_icons,
                         capsule_fill,
+                        self.bar_hover_entry,
+                        focused,
                     )
                 } else {
                     crate::reference_bar::idle_bar_fixture_content(
@@ -4399,6 +4401,8 @@ impl Render for SceneHost {
                         reference.active_window_observed.clone(),
                         &visual.tray_icons,
                         capsule_fill,
+                        self.bar_hover_entry,
+                        focused,
                     )
                 };
                 // BAR-01B: while the rail travels, every module rides the
@@ -4427,6 +4431,7 @@ impl Render for SceneHost {
                         route,
                         &forms,
                         &visual.presentation.order,
+                        visual.presentation.face_style,
                         mirror,
                         viewport_size,
                     );
@@ -4488,6 +4493,7 @@ impl Render for SceneHost {
                     let router_rest = bar_travel::rest_placements(
                         &forms,
                         &visual.presentation.order,
+                        visual.presentation.face_style,
                         rail_side,
                         (rail_rx, rail_ry, rail_rw, rail_rh),
                         viewport_size,
@@ -4518,6 +4524,7 @@ impl Render for SceneHost {
                         &visual.tray_icons,
                         capsule_fill,
                         self.bar_hover_entry,
+                        self.bar_menu.as_ref().and_then(|menu| menu.entry),
                     );
                     let row = crate::reference_bar::idle_bar_row_modules(
                         &visual.presentation,
@@ -4525,6 +4532,7 @@ impl Render for SceneHost {
                         &visual.tray_icons,
                         capsule_fill,
                         self.bar_hover_entry,
+                        self.bar_menu.as_ref().and_then(|menu| menu.entry),
                     );
                     bar_travel::travel_layer(&placements, column, row).id("product-bar")
                 } else {
@@ -4536,6 +4544,7 @@ impl Render for SceneHost {
                         &visual.presentation.order,
                         crate::rail_topology::RailSide::length(rail_side, viewport_size),
                         rail_side.is_horizontal(),
+                        visual.presentation.face_style,
                     );
                     let route = [edge];
                     let rail_bounds = GeometryRect::try_new(
@@ -4631,6 +4640,7 @@ impl Render for SceneHost {
                             bar_travel::rest_placements(
                                 &forms_without,
                                 &without.order,
+                                visual.presentation.face_style,
                                 rail_side,
                                 (rail_rx, rail_ry, rail_rw, rail_rh),
                                 viewport_size,
@@ -4667,6 +4677,7 @@ impl Render for SceneHost {
                             &visual.tray_icons,
                             capsule_fill,
                             self.bar_hover_entry,
+                            self.bar_menu.as_ref().and_then(|menu| menu.entry),
                         );
                         let row = crate::reference_bar::idle_bar_row_modules(
                             &visual.presentation,
@@ -4674,6 +4685,7 @@ impl Render for SceneHost {
                             &visual.tray_icons,
                             capsule_fill,
                             self.bar_hover_entry,
+                            self.bar_menu.as_ref().and_then(|menu| menu.entry),
                         );
                         return_relayout = Some(
                             bar_travel::travel_layer(&placements, column, row).id("product-bar"),
