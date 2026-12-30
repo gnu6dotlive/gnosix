@@ -567,6 +567,11 @@ pub struct LiveFacts {
     /// ADR-025: the Contrôles text field being typed, if any.
     #[cfg(feature = "component-lab")]
     pub shortcut_text_prompt: Option<(ShortcutTextField, String)>,
+    /// ADR-025: the host's `hyprland.conf` and dedicated `gnosix.conf` text.
+    #[cfg(feature = "component-lab")]
+    pub shortcuts_hypr_conf: String,
+    #[cfg(feature = "component-lab")]
+    pub shortcuts_gnosix_conf: String,
     /// Q4 (M6): the installed applications the AppStack can show, in the
     /// AppStack's order: entry id, visible name, and whether shown.
     #[cfg(feature = "component-lab")]
@@ -1036,6 +1041,37 @@ pub enum SettingsLine {
         value: String,
         action: Option<SettingsAction>,
     },
+    /// ADR-025: the signed block card on Contrôles.
+    BlockStatus {
+        intact: bool,
+        rev: u32,
+        sig: String,
+    },
+    /// ADR-025: the drift counts chips on Contrôles.
+    Counts {
+        counts: Vec<(String, usize)>,
+    },
+    /// ADR-025: one drift row of `hyprland.conf` on Contrôles.
+    DriftCard {
+        state: String,
+        line: String,
+        detail: String,
+        primary: String,
+        secondary: Option<String>,
+    },
+    /// ADR-025: a receipt line of the block on Contrôles.
+    Receipt {
+        at: String,
+        text: String,
+    },
+    /// ADR-025: the table's filter field (not a counted control).
+    Search {
+        value: String,
+    },
+    /// ADR-025: a plain action button on Contrôles (not a counted control).
+    Button {
+        label: String,
+    },
     /// Agnosix M6: a labelled slider with its value output.
     Slider {
         label: String,
@@ -1096,6 +1132,12 @@ impl SettingsLine {
             Self::Slider { .. } => "slider",
             Self::Shortcut { .. } => "shortcut",
             Self::TextField { .. } => "text_field",
+            Self::BlockStatus { .. } => "block_status",
+            Self::Counts { .. } => "counts",
+            Self::DriftCard { .. } => "drift",
+            Self::Receipt { .. } => "receipt",
+            Self::Search { .. } => "search",
+            Self::Button { .. } => "button",
         }
     }
 
@@ -1115,6 +1157,12 @@ impl SettingsLine {
             | Self::Slider { label, .. }
             | Self::Shortcut { label, .. }
             | Self::TextField { label, .. } => label,
+            Self::BlockStatus { .. } => "",
+            Self::Counts { .. } => "",
+            Self::DriftCard { state, .. } => state,
+            Self::Receipt { text, .. } => text,
+            Self::Search { value } => value,
+            Self::Button { label } => label,
         }
     }
 }
@@ -1658,8 +1706,10 @@ fn motion_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
 fn controls_lines(
     p: &crate::surface_prefs::SurfacePrefs,
     prompt: Option<&(ShortcutTextField, String)>,
+    hypr_conf: &str,
+    gnosix_conf: &str,
 ) -> Vec<SettingsLine> {
-    use crate::shortcuts::{ActionKind, GROUPS};
+    use crate::shortcuts::{ActionKind, DriftState, GROUPS};
     use LiveControl as L;
     let reg = p.shortcut_registry();
     let shown = |slot: ShortcutTextField, base: &str| -> String {
@@ -1668,13 +1718,96 @@ fn controls_lines(
             _ => base.to_owned(),
         }
     };
+    let block = {
+        let dedicated = crate::shortcuts::read_block(gnosix_conf);
+        if dedicated.found {
+            dedicated
+        } else {
+            crate::shortcuts::read_block(hypr_conf)
+        }
+    };
+    let mut live = crate::shortcuts::parse_binds(hypr_conf);
+    live.extend(crate::shortcuts::parse_binds(gnosix_conf));
+    let rows = crate::shortcuts::classify(&reg, &live);
+    let count = |s: DriftState| rows.iter().filter(|r| r.state == s).count();
+    let state_label = |s: DriftState| match s {
+        DriftState::Owned => t("owned").to_owned(),
+        DriftState::Adopted => t("adopted").to_owned(),
+        DriftState::External => t("external").to_owned(),
+        DriftState::Conflict => t("conflict").to_owned(),
+        DriftState::Missing => t("missing").to_owned(),
+    };
     let mut lines = vec![
         SettingsLine::Header(t("The signed block").into()),
-        SettingsLine::Note(
-            t("The block is written to the dedicated ~/.config/hypr/gnosix.conf file, included by hyprland.conf. For now this page keeps the table and shows the preview: no host file is written yet.")
-                .into(),
-        ),
+        SettingsLine::BlockStatus {
+            intact: block.intact,
+            rev: block.rev,
+            sig: block.sig.clone(),
+        },
+        SettingsLine::Button {
+            label: t("Simulate a hand edit").into(),
+        },
+        SettingsLine::Group(t("Drift from hyprland.conf").into()),
+        SettingsLine::Counts {
+            counts: crate::shortcuts::STATES
+                .iter()
+                .map(|s| (state_label(*s), count(*s)))
+                .collect(),
+        },
     ];
+    for row in rows.iter().filter(|r| {
+        matches!(
+            r.state,
+            DriftState::Conflict | DriftState::External | DriftState::Missing
+        )
+    }) {
+        let detail = match row.state {
+            DriftState::Conflict => format!(
+                "{} ({}).",
+                t("Your file binds this shortcut differently from the table"),
+                row.bind
+                    .as_ref()
+                    .map_or_else(String::new, |b| crate::shortcuts::action_label(
+                        &reg, &b.action
+                    ))
+            ),
+            DriftState::External => t("A line of your file, outside the table.").to_owned(),
+            _ => t("A shortcut of the table that Hyprland does not load.").to_owned(),
+        };
+        lines.push(SettingsLine::DriftCard {
+            state: state_label(row.state),
+            line: row.line(&reg).unwrap_or_default(),
+            detail,
+            primary: match row.state {
+                DriftState::Conflict => t("Keep yours").to_owned(),
+                _ => t("Adopt").to_owned(),
+            },
+            secondary: (row.state == DriftState::Conflict).then(|| t("Release").to_owned()),
+        });
+    }
+    lines.push(SettingsLine::Group(t("Receipts").into()));
+    if block.found {
+        lines.push(SettingsLine::Receipt {
+            at: String::new(),
+            text: format!(
+                "rev. {} · {} shortcuts · {} {}",
+                block.rev,
+                reg.binds.len(),
+                count(DriftState::Conflict) + count(DriftState::Missing),
+                if count(DriftState::Conflict) + count(DriftState::Missing) > 1 {
+                    t("conflicts")
+                } else {
+                    t("conflict")
+                }
+            ),
+        });
+    } else {
+        lines.push(SettingsLine::Note(t("No receipt.").into()));
+    }
+    lines.push(SettingsLine::Group(t("The table").into()));
+    lines.push(SettingsLine::Search {
+        value: t("Search: a name, an action, keys").into(),
+    });
     for (group, label) in GROUPS {
         let mut started = false;
         for (index, bind) in reg.binds.iter().enumerate() {
@@ -3518,6 +3651,8 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         PageId::Controls => controls_lines(
             &facts.live.surfaces,
             facts.live.shortcut_text_prompt.as_ref(),
+            &facts.live.shortcuts_hypr_conf,
+            &facts.live.shortcuts_gnosix_conf,
         ),
         #[cfg(not(feature = "component-lab"))]
         PageId::Controls => unreachable!("answered by missing_power"),
@@ -4094,6 +4229,10 @@ mod tests {
         wm_colour_prompt: None,
         #[cfg(feature = "component-lab")]
         shortcut_text_prompt: None,
+        #[cfg(feature = "component-lab")]
+        shortcuts_hypr_conf: String::new(),
+        #[cfg(feature = "component-lab")]
+        shortcuts_gnosix_conf: String::new(),
     };
 
     #[cfg(feature = "component-lab")]
@@ -6571,5 +6710,65 @@ mod tests {
             SettingsLine::TextField { value, action: Some(SettingsAction::Live(LiveControl::ShortcutText(ShortcutTextField::MacroName(0)))), .. }
                 if value == "Rituel▏"
         )));
+        // With the host's hyprland.conf + the dedicated gnosix.conf seeded,
+        // the page reads the signed block and the drift (owned 79, conflict 1,
+        // external 2) and lists the receipt.
+        let hypr = "# ~/.config/hypr/hyprland.conf\nbind = SUPER, Return, exec, foot\nbind = SUPER, P, exec, wlogout\nbind = SUPER ALT, R, exec, hyprctl reload\nsource = ~/.config/hypr/gnosix.conf\n";
+        let gnosix = crate::shortcuts::signed_block(&crate::shortcuts::default_registry(), &[]);
+        let live = LiveFacts {
+            shortcuts_hypr_conf: hypr.to_owned(),
+            shortcuts_gnosix_conf: gnosix,
+            ..LIVE.clone()
+        };
+        let f = SettingsFacts {
+            live: &live,
+            ..facts(&p, &n, &b, &a)
+        };
+        let lines = page_lines(PageId::Controls, &f);
+        assert!(lines.iter().any(|l| matches!(
+            l,
+            SettingsLine::BlockStatus {
+                intact: true,
+                rev: 1,
+                ..
+            }
+        )));
+        let counts = lines
+            .iter()
+            .find_map(|l| match l {
+                SettingsLine::Counts { counts } => Some(counts.clone()),
+                _ => None,
+            })
+            .unwrap();
+        assert!(counts.iter().any(|(label, n)| label == "owned" && *n == 79));
+        assert!(
+            counts
+                .iter()
+                .any(|(label, n)| label == "conflict" && *n == 1)
+        );
+        assert!(
+            counts
+                .iter()
+                .any(|(label, n)| label == "external" && *n == 2)
+        );
+        assert_eq!(lines.iter().filter(|l| l.name() == "drift").count(), 3);
+        assert!(lines.iter().any(|l| matches!(l, SettingsLine::Receipt { text, .. } if text.contains("rev. 1") && text.contains("79") && text.contains("1 conflict"))));
+        // The extra display lines are not counted contols: still 93 controls.
+        let total: usize = lines
+            .iter()
+            .filter(|l| {
+                matches!(
+                    l,
+                    SettingsLine::Choice { .. }
+                        | SettingsLine::Toggle { .. }
+                        | SettingsLine::Stepper { .. }
+                        | SettingsLine::Segment { .. }
+                        | SettingsLine::Slider { .. }
+                        | SettingsLine::Shortcut { .. }
+                        | SettingsLine::TextField { .. }
+                )
+            })
+            .count();
+        assert_eq!(total, 93);
     }
 }

@@ -187,6 +187,156 @@ fn line_element(paint: LinePaint, origin: (f32, f32), instrument: bool) -> Div {
                         )),
                 )
         }
+        SettingsLine::BlockStatus { intact, rev, sig } => {
+            let title = if !intact && rev == 0 {
+                t("No block").to_owned()
+            } else if intact {
+                format!("{} · {} {rev}", t("Block intact"), t("revision"))
+            } else {
+                t("Edited by hand").to_owned()
+            };
+            let sub = if sig.is_empty() {
+                String::new()
+            } else {
+                format!("sha256 {}…", &sig[..sig.len().min(16)])
+            };
+            let glyph_colour = if intact { 0x8da982ff } else { 0xf26367ff };
+            placed(
+                Rect::new(rect.x, rect.y - 14.0, rect.width, rect.height),
+                origin,
+            )
+            .rounded(px(6.0))
+            .bg(rgba(0x0d1013ff))
+            .flex()
+            .items_center()
+            .gap(px(10.0))
+            .px(px(10.0))
+            .child(crate::icons::icon("signature", 20.0, glyph_colour))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.0))
+                    .child(line(&title, COLOR_ON_SURFACE, 12.5, 18.0))
+                    .child(mono_line(&sub, COLOR_ON_SURFACE_VARIANT, 11.0, 16.0)),
+            )
+        }
+        SettingsLine::Counts { counts } => placed(rect, origin)
+            .flex()
+            .items_center()
+            .flex_wrap()
+            .gap(px(6.0))
+            .children(counts.iter().map(|(label, n)| {
+                let (bg, ink) = match label.as_str() {
+                    l if l == t("adopted") => (0x202e27ff, 0x8da982ff),
+                    l if l == t("external") => (0x202a3eff, 0x87a0f4ff),
+                    l if l == t("conflict") || l == t("missing") => (0x3b2224ff, 0xf26367ff),
+                    _ => (0x0d1013ff, 0xa1a6adff),
+                };
+                div().rounded(px(4.0)).bg(rgba(bg)).px(px(7.0)).child(line(
+                    &format!("{label} {n}"),
+                    ink,
+                    11.0,
+                    14.0,
+                ))
+            })),
+        SettingsLine::DriftCard {
+            state,
+            line: code,
+            detail,
+            primary,
+            secondary,
+        } => {
+            let (chip_bg, chip_ink) = match state.as_str() {
+                s if s == t("conflict") || s == t("missing") => (0x3b2224ff, 0xf26367ff),
+                s if s == t("external") => (0x202a3eff, 0x87a0f4ff),
+                s if s == t("adopted") => (0x202e27ff, 0x8da982ff),
+                _ => (0x0d1013ff, 0xa1a6adff),
+            };
+            let button = |text: &str, alt: bool| {
+                div()
+                    .rounded(px(6.0))
+                    .bg(if alt {
+                        rgba(0x0d1013ff)
+                    } else {
+                        rgba(COLOR_PRIMARY)
+                    })
+                    .px(px(12.0))
+                    .h(px(32.0))
+                    .flex()
+                    .items_center()
+                    .child(line(
+                        text,
+                        if alt { COLOR_ON_SURFACE } else { 0x111418ff },
+                        12.5,
+                        18.0,
+                    ))
+            };
+            placed(
+                Rect::new(rect.x, rect.y, rect.width, (rect.height - 8.0).max(0.0)),
+                origin,
+            )
+            .rounded(px(6.0))
+            .border_1()
+            .border_color(rgba(0x30373eff))
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .px(px(10.0))
+            .py(px(8.0))
+            .child(
+                div()
+                    .rounded(px(3.0))
+                    .bg(rgba(chip_bg))
+                    .px(px(5.0))
+                    .child(line(&state, chip_ink, 11.0, 18.0)),
+            )
+            .child(mono_line(&code, COLOR_ON_SURFACE, 11.0, 16.0))
+            .child(wrapped_line(
+                &detail,
+                COLOR_ON_SURFACE_VARIANT,
+                12.5,
+                16.0,
+                (rect.width - 20.0).max(60.0),
+            ))
+            .child(
+                div()
+                    .flex()
+                    .gap(px(8.0))
+                    .child(button(&primary, false))
+                    .when_some(secondary.as_ref(), |d, s| d.child(button(s, true))),
+            )
+        }
+        SettingsLine::Receipt { at, text } => placed(rect, origin)
+            .flex()
+            .items_center()
+            .gap(px(10.0))
+            .child(mono_line(&at, COLOR_ON_SURFACE, 11.0, 16.0))
+            .child(line(&text, COLOR_ON_SURFACE_VARIANT, 12.5, 18.0)),
+        SettingsLine::Search { value } => placed(rect, origin)
+            .h(px(32.0))
+            .w(px(rect.width))
+            .rounded(px(6.0))
+            .bg(rgba(0x0d1013ff))
+            .border_1()
+            .border_color(rgba(0x30373eff))
+            .flex()
+            .items_center()
+            .px(px(8.0))
+            .child(line(&value, COLOR_ON_SURFACE_VARIANT, 12.5, 18.0)),
+        SettingsLine::Button { label } => placed(rect, origin).child(
+            div()
+                .absolute()
+                .left(px(0.0))
+                .top(px(-13.0))
+                .h(px(30.0))
+                .rounded(px(6.0))
+                .bg(rgba(0x0d1013ff))
+                .px(px(12.0))
+                .flex()
+                .items_center()
+                .child(line(&label, COLOR_ON_SURFACE, 12.5, 18.0)),
+        ),
         SettingsLine::Toggle { label, on, .. } => {
             let (button, _) = paint.buttons[0];
             let track = if on { 0x0d1013ff } else { 0x30373eff };
@@ -567,7 +717,7 @@ pub fn settings_layer(
         .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
         .overflow_hidden();
     let deck_page = matches!(frame.page, PageId::Deck | PageId::Motion);
-    let instrument = frame.page == PageId::Motion;
+    let instrument = matches!(frame.page, PageId::Motion | PageId::Controls);
     let label_font = if instrument {
         crate::product_fonts::PRODUCT_MONO_REGULAR
     } else {

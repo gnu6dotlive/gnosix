@@ -1,4 +1,4 @@
-# Q9 v2 — paire `reglages-controles` 916×1042 (2026-12-30)
+# Q9 v2 — paire `reglages-controles` 916×1042 passante (2026-12-30)
 
 **Commande :**
 
@@ -14,37 +14,37 @@ page **Contrôles** (`GNOS_INTERACT_STOP=reglages-controles`), capture
 le harnais exige `GNOS_UX_SHORTCUT_TEXT op=commit field=macro_name:0
 value="Essai" changed=true outcome=Ok` et `"name": "Essai"` dans
 `surfaces.json` avant `REGLAGES_CONTROLES_CAPTURE_OK`, puis capture
-`09e-settings-controls-edited.png`. La maquette masque les badges labo et
-sa note « Dans le labo, Alt tient lieu de Super » (chrome lab-only de la
-maquette, pages produit ADR-025).
+`09e-settings-controls-edited.png`.
+
+Pour la paire Q9, l’état `reglages-controles` amorce le bac à sable isolé
+avec la **même paire de fichiers que le fixture de la maquette** :
+`hyprland.conf` (l’extrait `USER_CONF` de `controls.js`) et le fichier dédié
+`gnosix.conf` contenant le bloc signé du registre par défaut. Le natif lit
+ces deux fichiers en lecture seule (`read_shortcuts_host`) pour la carte du
+bloc, les écarts et les reçus ; le fichier de l’hôte réel n’est jamais lu ni
+écrit par ce test. La maquette masque sa note et ses badges lab-only.
 
 **Résultats — seuils `mae ≤ 0.035`, `changed ≤ 0.20`, `luma ≤ 0.02` :**
 
 | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|
-| pleine image 916×1042 | **0.031427** | **0.159314** | 0.030200 | fail (luma) |
-| rail gauche 60×1042 | **0.007778** | **0.029000** | **0.007741** | **pass** |
-| page Réglages 388×736 | 0.067230 | 0.408239 | 0.065095 | fail |
-| nav + panneau 846×765 | 0.034088 | 0.204275 | 0.032496 | fail |
+| pleine image 916×1042 | **0.020420** | **0.086880** | **0.019175** | **pass** |
+| rail gauche 60×1042 | **0.007380** | **0.028439** | **0.007342** | **pass** |
+| nav + panneau 846×765 | **0.017881** | **0.097475** | **0.016262** | **pass** |
+| page Réglages 388×736 | 0.030499 | 0.166195 | 0.028305 | fail (page) |
 
-Pleine image : `mae` et `changed` passent, `luma` reste au-dessus du seuil
-(0.0302). La page native expose d’abord le bloc signé en note puis la table
-par groupe ; la maquette montre en tête une carte « Bloc intact · révision 1 »,
-les écarts avec `hyprland.conf`, les reçus et un filtre avant la table — la
-mise en page du haut de page reste à aligner. Preuves :
-`docs/evidence/q9-v2/reglages-controles/`.
+**Haut de page aligné (ADR-025) :**
 
-**Ce qui a été implémenté pour cette paire (ADR-025) :**
-
-- `PageId::Controls` (23e page, 93 contrôles : 79 `Shortcut`, 2 `Toggle`,
-  3 `Choice`, 9 `TextField`).
-- **Édition clavier des 9 `TextField`** : chaque champ porte une action
-  `LiveControl::ShortcutText(ShortcutTextField::{MacroName, CommandName,
-  CommandLine, LauncherCmd})` ; clic → saisie (`Backspace`, `Esc` annule,
-  `Entrée` valide, 96 caractères max) → écriture `surfaces.json`
-  (`set_shortcut_name`, `set_command_line`, `set_launcher_command`) +
-  `SettingsChanged` + reçus `GNOS_UX_SHORTCUT_TEXT`.
-- Reçus du harnais : `SETTINGS_CONTROLS_NAV=384,523`,
-  `CONTROLS_MACRO_FIELD=798,927`, `GNOS_UX_SHORTCUT_TEXT op=commit
-  field=macro_name:0 value="Essai" changed=true outcome=Ok`,
-  `REGLAGES_CONTROLES_CAPTURE_OK`.
+- `BlockStatus` : carte `#0d1013` « Bloc intact · révision 1 » + `sha256 …`
+  (signature lue dans `gnosix.conf`, repli sur `hyprland.conf`).
+- `Button` « Simuler une retouche » (non compté).
+- `Group` « Écarts avec hyprland.conf », `Counts` (gérés / adoptés /
+  externes / conflits / manquants, pastilles colorées), `DriftCard` par
+  écart (pastille d’état, ligne `bind = …`, explication, boutons Adopter /
+  Garder la vôtre / Libérer) — hauteurs 125 px (conflit) et 109 px (externe).
+- `Receipt` « rev. 1 · 79 raccourcis · 1 conflit », `Search` (filtre),
+  puis la table par groupe (79 `Shortcut`), les macros, commandes et
+  lanceurs (9 `TextField` éditables au clavier) : **93 contrôles** comptés.
+- Voix instrument (Gnosix Product Mono) étendue à Contrôles.
+- Test `the_controls_page_exposes_the_shortcut_table_and_its_ninety_three_controls`
+  étendu : bloc intact, counts 79/1/2, 3 cartes d’écart, reçu, 93 contrôles.

@@ -213,3 +213,23 @@ produit.
   `luma=0.030200` (fail) ; rail pass (`0.007778`/`0.029000`/`0.007741`) ;
   page et nav en échec — le haut de page natif doit encore reprendre la carte
   du bloc signé, les écarts, les reçus et le filtre de la maquette.
+
+## Livraison 2026-12-30 — haut de page Contrôles et Q9 passant
+
+- Nouvelles lignes non comptées : `BlockStatus`, `Button`, `Counts`,
+  `DriftCard`, `Receipt`, `Search` (kinds `block_status`, `button`, `counts`,
+  `drift`, `receipt`, `search`) ; le compte reste **93 contrôles** (253 au
+  total). Voix instrument (Product Mono) étendue à Contrôles.
+- `SurfacePrefs::read_shortcuts_host` lit en lecture seule
+  `$XDG_CONFIG_HOME/hypr/hyprland.conf` et `.../gnosix.conf` (repli sur
+  `hyprland.conf` pour le bloc) ; la page affiche la carte du bloc signé
+  (`# gnosix:begin rev sha256`), le bouton « Simuler une retouche », les
+  pastilles des cinq états, une carte par écart (ligne, explication,
+  boutons), le reçu et le filtre. Aucune écriture de fichier n’est faite.
+- Pour Q9 `reglages-controles`, le harnais amorce le bac à sable isolé avec
+  la paire de fichiers du fixture de la maquette (`USER_CONF` +
+  `signed_block(default_registry, [])`), jamais la configuration de l’hôte.
+- Résultat Q9 : pleine image **pass** (`mae=0.020420`, `changed=0.086880`,
+  `luma=0.019175`), rail **pass**, nav+panneau **pass** ; crop page encore
+  fail (`luma=0.028305`). Test de page étendu (bloc intact, counts 79/1/2,
+  3 écarts, reçu, 93 contrôles).

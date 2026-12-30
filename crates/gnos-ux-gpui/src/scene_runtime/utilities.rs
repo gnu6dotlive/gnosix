@@ -1043,6 +1043,8 @@ impl SceneHost {
             wm_apps: crate::settings_pages::wm_apps(&self.product_runtime),
             wm_colour_prompt: self.utilities_state.wm_colour_prompt.clone(),
             shortcut_text_prompt: self.utilities_state.shortcut_text_prompt.clone(),
+            shortcuts_hypr_conf: crate::surface_prefs::read_shortcuts_host("hyprland.conf"),
+            shortcuts_gnosix_conf: crate::surface_prefs::read_shortcuts_host("gnosix.conf"),
             thumbnail_apps: self.thumbnail_apps(),
             appstack_apps: {
                 let hidden = &crate::surface_prefs::current().appstack.hidden_apps;

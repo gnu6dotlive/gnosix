@@ -1,6 +1,4 @@
-# nested reglages-controles (2026-12-30)
-/tmp/opencode/nested-controls/interact-20261230-124748-3945604/logs/scene.out:GNOS_UX_SHORTCUT_TEXT op=prompt field=macro_name:0
-/tmp/opencode/nested-controls/interact-20261230-124748-3945604/logs/scene.out:GNOS_UX_SHORTCUT_TEXT op=commit field=macro_name:0 value="Essai" changed=true outcome=Ok(())
-/tmp/opencode/controls-harness.log:SETTINGS_CONTROLS_NAV=384,523
-/tmp/opencode/controls-harness.log:CONTROLS_MACRO_FIELD=798,927
-/tmp/opencode/controls-harness.log:REGLAGES_CONTROLES_CAPTURE_OK
+# nested reglages-controles (2026-12-30, host conf seeded)
+GNOS_UX_SHORTCUT_TEXT op=prompt field=macro_name:0
+GNOS_UX_SHORTCUT_TEXT op=commit field=macro_name:0 value="Essai" changed=true outcome=Ok(())
+REGLAGES_CONTROLES_CAPTURE_OK

@@ -1857,6 +1857,19 @@ struct Cache {
 
 static CACHE: RwLock<Option<Cache>> = RwLock::new(None);
 
+/// ADR-025: one of the host's Hyprland configuration files, read as text
+/// (missing or unreadable reads as empty). The dedicated `gnosix.conf` is
+/// the one Gnosix may write; `hyprland.conf` is only read for the drift.
+pub fn read_shortcuts_host(name: &str) -> String {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")));
+    let Some(base) = base else {
+        return String::new();
+    };
+    std::fs::read_to_string(base.join("hypr").join(name)).unwrap_or_default()
+}
+
 /// The settings now (the defaults in tests).
 pub fn current() -> SurfacePrefs {
     if cfg!(test) {

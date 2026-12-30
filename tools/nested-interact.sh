@@ -97,7 +97,8 @@ scroll_settings_to() {
   local page="$1" slug="$2" sign="$3" line=""
   for _ in $(seq 1 60); do
     line=$(grep "GNOS_UX_UXE05_SETTINGS .*page=$page" "$RUN/logs/scene.out" | tail -1)
-    if printf '%s' "$line" | grep -q "$slug@"; then return 0; fi
+    y=$(printf '%s' "$line" | grep -o "$slug@\[[0-9.-]*,[0-9.-]*" | head -1 | cut -d, -f2)
+    if [ -n "$y" ] && awk -v y="$y" 'BEGIN { exit !(y > 240 && y < 850) }'; then return 0; fi
     YDOTOOL_SOCKET="$YD_SOCK" ydotool mousemove --wheel -x 0 -y "$sign" >/dev/null 2>&1 || true
     sleep 0.15
   done
@@ -198,6 +199,10 @@ print('Q9_KEEP_APPS hidden=%d keep=%d' % (len(hidden), len(ids & keep)))
 PY
 fi
 mkdir -p "$XDG_CONFIG_HOME/hypr"
+if [ -n "${GNOS_INTERACT_SEED_CONF_DIR:-}" ]; then
+  cp "$GNOS_INTERACT_SEED_CONF_DIR/hyprland.conf" "$XDG_CONFIG_HOME/hypr/hyprland.conf"
+  cp "$GNOS_INTERACT_SEED_CONF_DIR/gnosix.conf" "$XDG_CONFIG_HOME/hypr/gnosix.conf"
+fi
 cat > "$XDG_CONFIG_HOME/hypr/hyprland.lua" <<'CONF'
 hl.config({
     general = {

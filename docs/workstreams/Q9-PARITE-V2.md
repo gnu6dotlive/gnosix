@@ -62,7 +62,7 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `deck-tuiles` | tuile 48×48, modules en cartes, rangée | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `reglages-deck` | Réglages › Deck (contrôles d’apparence, ADR-017) | `tools/nested-interact.sh` (`09b-settings-deck.png`) | **pass** (2026-12-30) |
 | `reglages-mouvements` | Réglages › Mouvements (37 contrôles, ADR-025) | `tools/nested-interact.sh` (`09c-settings-motion.png`) | **pass** (pleine image 0.0179 ; 2026-12-30) |
-| `reglages-controles` | Réglages › Contrôles (93 contrôles, ADR-025) | `tools/nested-interact.sh` (`09d-settings-controls.png`) | **fail luma** (mae 0.0314 / changed 0.1593 / luma 0.0302 ; rail pass ; 2026-12-30) |
+| `reglages-controles` | Réglages › Contrôles (93 contrôles, ADR-025) | `tools/nested-interact.sh` (`09d-settings-controls.png`) | **pass** (pleine image 0.0192 ; nav/rail pass ; page crop fail ; 2026-12-30) |
 | `deck-menu` | modules en « Bouton + menu », jetons serrés, espace | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `deck-contexte` | « Selon la place » seuil 0,30 → menu | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `deck-jetons` | « Selon la place » seuil 0,80 → jetons, serrés, sillon | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
@@ -74,16 +74,19 @@ et passée sous les seuils, **C-001 reste ouvert**.
 
 ## Contrôles (2026-12-30, ADR-025)
 
-Page `PageId::Controls` (23 pages / 253 contrôles) et édition clavier des
-9 `TextField` (macro/commande/repli). Imbriqué `reglages-controles` :
-`GNOS_UX_SHORTCUT_TEXT op=commit field=macro_name:0 value="Essai"
-changed=true outcome=Ok`, `"name": "Essai"` dans `surfaces.json`,
-`REGLAGES_CONTROLES_CAPTURE_OK` ; captures `09d-settings-controls.png` et
-`09e-settings-controls-edited.png`. Q9 `reglages-controles` : pleine image
-**fail luma** (`mae=0.031427` pass, `changed=0.159314` pass,
-`luma=0.030200` fail), rail **pass** (`0.007778`/`0.029000`/`0.007741`) ;
-le haut de page natif (note + table) reste à aligner sur la maquette (carte
-du bloc signé, écarts, reçus, filtre). Preuves
+Page `PageId::Controls` (23 pages / 253 contrôles), édition clavier des
+9 `TextField` (macro/commande/repli), haut de page aligné sur la maquette
+(carte du bloc signé, bouton de simulation, écarts `hyprland.conf` avec
+pastilles et cartes, reçu, filtre) lisant en lecture seule
+`hyprland.conf` + `gnosix.conf` du bac à sable (`read_shortcuts_host`).
+Imbriqué `reglages-controles` : `GNOS_UX_SHORTCUT_TEXT op=commit
+field=macro_name:0 value="Essai" changed=true outcome=Ok`, `"name": "Essai"`
+dans `surfaces.json`, `REGLAGES_CONTROLES_CAPTURE_OK`. Q9 `reglages-controles`
+**pass** pleine image (`mae=0.020420`, `changed=0.086880`,
+`luma=0.019175`), rail **pass** (`0.007380`/`0.028439`/`0.007342`), nav
+**pass** (`0.017881`/`0.097475`/`0.016262`) ; crop page encore fail
+(`luma=0.028305`). Pour la paire, le bac à sable reçoit la paire de fichiers
+du fixture de la maquette (`USER_CONF` + bloc signé par défaut). Preuves
 `docs/evidence/q9-v2/reglages-controles/`.
 
 ## Mouvements (2026-12-30, ADR-025)
