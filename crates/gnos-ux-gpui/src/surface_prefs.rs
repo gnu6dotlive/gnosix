@@ -5,6 +5,9 @@
 //! through [`current`], which re-reads the file when it changed (checked at
 //! most twice a second); tests always see the defaults.
 
+use crate::motion_contracts::{
+    ContractPath, ContractTurn, MotionContract, MotionOverride, MotionRegistry,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::RwLock;
@@ -1235,7 +1238,7 @@ impl AppStackPrefs {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct SurfacePrefs {
     /// The OSD shows volume, microphone and brightness changes.
@@ -1295,6 +1298,11 @@ pub struct SurfacePrefs {
     pub appstack: AppStackPrefs,
     /// Agnosix M6: the Deck's card forms, composition and modules.
     pub deck_look: DeckLookPrefs,
+    /// ADR-025: the retile at launch, in ms (0 = jump), 0..=200 by 10.
+    pub motion_retile_ms: u32,
+    /// ADR-025: operator overrides of the declared motion contracts, keyed
+    /// `from->to`; absent = declared defaults.
+    pub motion: BTreeMap<String, MotionOverride>,
     /// Wave 3: the Bar's layout is locked (no drag, no Shift+arrows move).
     pub bar_layout_locked: bool,
     /// SET-03's former `advanced` map: accepted on read so an older
@@ -1342,6 +1350,8 @@ impl SurfacePrefs {
         material_spring: MaterialSpringPrefs::DEFAULT,
         appstack: AppStackPrefs::DEFAULT,
         deck_look: DeckLookPrefs::DEFAULT,
+        motion_retile_ms: crate::motion_contracts::RETILE_DEFAULT_MS,
+        motion: BTreeMap::new(),
         bar_layout_locked: false,
         former_advanced: BTreeMap::new(),
     };
@@ -1369,6 +1379,11 @@ impl SurfacePrefs {
             && self.material_spring.is_valid()
             && self.appstack.is_valid()
             && self.deck_look.is_valid()
+            && self.motion_retile_ms <= crate::motion_contracts::RETILE_MAX_MS
+            && self
+                .motion_retile_ms
+                .is_multiple_of(crate::motion_contracts::RETILE_STEP_MS)
+            && crate::motion_contracts::overrides_valid(&self.motion)
             && self.dictation_bubble <= 2
             && (8..=48).contains(&self.dictation_companion_gap_px)
     }
@@ -1383,6 +1398,90 @@ impl SurfacePrefs {
 
     pub fn tile_shown(&self, slug: &str) -> bool {
         !self.hidden_tiles.contains(slug)
+    }
+
+    /// ADR-025: the default flight contract at `index` (Mouvements order).
+    pub fn flight_contract(index: u8) -> Option<MotionContract> {
+        MotionRegistry::defaults()
+            .flights()
+            .nth(usize::from(index))
+            .cloned()
+    }
+
+    /// The resolved flight contracts shown on Mouvements, in order.
+    pub fn resolved_flights(&self) -> Vec<MotionContract> {
+        let registry = MotionRegistry::defaults();
+        registry
+            .flights()
+            .filter_map(|c| registry.resolve(c.from, c.to, &self.motion))
+            .collect()
+    }
+
+    /// Whether `key` has a stored override (drives the per-contract reset).
+    pub fn motion_overridden(&self, key: &str) -> bool {
+        self.motion.get(key).is_some_and(|o| !o.is_empty())
+    }
+
+    pub fn step_motion_retile(&mut self, dir: i8) {
+        let step = i32::from(dir.signum()) * crate::motion_contracts::RETILE_STEP_MS as i32;
+        self.motion_retile_ms = (self.motion_retile_ms as i32 + step)
+            .clamp(0, crate::motion_contracts::RETILE_MAX_MS as i32)
+            as u32;
+    }
+
+    /// One duration step (±10 ms, 60..=1200) on the flight contract at
+    /// `index`; returns false for an unknown index.
+    pub fn step_motion_duration(&mut self, index: u8, dir: i8) -> bool {
+        let Some(base) = Self::flight_contract(index) else {
+            return false;
+        };
+        let key = base.key();
+        let current = self
+            .motion
+            .get(&key)
+            .and_then(|o| o.dur_ms)
+            .unwrap_or(base.dur_ms);
+        let step = f32::from(dir.signum()) * crate::motion_contracts::DURATION_STEP_MS;
+        let next = (current + step).clamp(
+            crate::motion_contracts::DURATION_MIN_MS,
+            crate::motion_contracts::DURATION_MAX_MS,
+        );
+        self.motion.entry(key).or_default().dur_ms = Some(next);
+        true
+    }
+
+    /// Set the path (0 straight, 1 arc) of the flight contract at `index`.
+    pub fn set_motion_path(&mut self, index: u8, choice: u8) -> bool {
+        let Some(base) = Self::flight_contract(index) else {
+            return false;
+        };
+        let Some(path) = ContractPath::from_index(choice) else {
+            return false;
+        };
+        self.motion.entry(base.key()).or_default().path = Some(path);
+        true
+    }
+
+    /// Set the turn (0 none, 1 flipX, 2 flipY, 3 fold) of the flight contract
+    /// at `index`.
+    pub fn set_motion_turn(&mut self, index: u8, choice: u8) -> bool {
+        let Some(base) = Self::flight_contract(index) else {
+            return false;
+        };
+        let Some(turn) = ContractTurn::from_index(choice) else {
+            return false;
+        };
+        self.motion.entry(base.key()).or_default().turn = Some(turn);
+        true
+    }
+
+    /// Remove the override of the flight contract at `index`.
+    pub fn reset_motion(&mut self, index: u8) -> bool {
+        let Some(base) = Self::flight_contract(index) else {
+            return false;
+        };
+        self.motion.remove(&base.key());
+        true
     }
 }
 
@@ -2099,5 +2198,68 @@ mod tests {
         let old_file: SurfacePrefs =
             serde_json::from_str(r#"{"material": {"tint": "warm"}}"#).unwrap();
         assert_eq!(old_file.material_spring, MaterialSpringPrefs::DEFAULT);
+    }
+
+    #[test]
+    fn motion_overrides_persist_step_and_reset_through_the_surface_preferences() {
+        use crate::motion_contracts::{ContractPath, ContractTurn};
+        let mut p = SurfacePrefs::default();
+        assert_eq!(p.motion_retile_ms, 140);
+        assert!(p.motion.is_empty());
+        assert!(p.is_valid());
+        p.step_motion_retile(1);
+        assert_eq!(p.motion_retile_ms, 150);
+        for _ in 0..30 {
+            p.step_motion_retile(1);
+        }
+        assert_eq!(p.motion_retile_ms, 200);
+        for _ in 0..30 {
+            p.step_motion_retile(-1);
+        }
+        assert_eq!(p.motion_retile_ms, 0);
+        // Duration: 340 -> 350, clamped to 60..=1200.
+        assert!(p.step_motion_duration(0, 1));
+        assert_eq!(
+            p.motion
+                .get("desktop.window->deck.stash.card")
+                .and_then(|o| o.dur_ms),
+            Some(350.0)
+        );
+        assert!(p.set_motion_path(0, 0));
+        assert!(p.set_motion_turn(0, 1));
+        let resolved = p.resolved_flights();
+        assert_eq!(resolved[0].dur_ms, 350.0);
+        assert_eq!(resolved[0].path, ContractPath::Straight);
+        assert_eq!(resolved[0].turn, ContractTurn::FlipX);
+        assert!(p.motion_overridden("desktop.window->deck.stash.card"));
+        assert!(!p.motion_overridden("deck.*->desktop.window"));
+        assert!(p.is_valid());
+        // Round trip through the field-by-field parser.
+        let text = serde_json::to_string(&p).unwrap();
+        let back = parse_surfaces(&text);
+        assert_eq!(back.motion, p.motion);
+        assert_eq!(back.motion_retile_ms, 0);
+        // An invalid override loses only the motion section.
+        let mut bad = serde_json::to_value(SurfacePrefs::default()).unwrap();
+        bad["motion"] = serde_json::json!({
+            "desktop.window->deck.stash.card": {"dur_ms": 0.0}
+        });
+        let parsed = parse_surfaces(&bad.to_string());
+        assert!(parsed.motion.is_empty());
+        assert_eq!(parsed.motion_retile_ms, 140);
+        // Unknown index or option is refused; reset drops the override.
+        assert!(!p.step_motion_duration(12, 1));
+        assert!(!p.set_motion_path(0, 2));
+        assert!(!p.set_motion_turn(0, 4));
+        assert!(p.reset_motion(0));
+        assert!(p.resolved_flights()[0].dur_ms == 340.0);
+        for _ in 0..500 {
+            p.step_motion_duration(0, 1);
+        }
+        assert_eq!(p.resolved_flights()[0].dur_ms, 1200.0);
+        for _ in 0..500 {
+            p.step_motion_duration(0, -1);
+        }
+        assert_eq!(p.resolved_flights()[0].dur_ms, 60.0);
     }
 }

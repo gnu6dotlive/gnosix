@@ -38,8 +38,13 @@ fn placed(rect: Rect, origin: (f32, f32)) -> Div {
         .h(px(rect.height))
 }
 
-fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
+fn line_element(paint: LinePaint, origin: (f32, f32), instrument: bool) -> Div {
     let rect = paint.rect;
+    let label_font = if instrument {
+        crate::product_fonts::PRODUCT_MONO_REGULAR
+    } else {
+        crate::product_fonts::PRODUCT_FONT_REGULAR
+    };
     let as_row = |kind: InfoRowKind, label: String| {
         info_row_element(InfoRow {
             kind,
@@ -73,7 +78,13 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
                         .w(px(rect.width - button.width - 12.0))
                         .flex()
                         .items_center()
-                        .child(line(&label, COLOR_ON_SURFACE, 13.0, 18.0)),
+                        .child(line_family(
+                            &label,
+                            COLOR_ON_SURFACE,
+                            13.0,
+                            18.0,
+                            label_font,
+                        )),
                 )
                 .child(
                     placed(button, (rect.x, rect.y))
@@ -99,7 +110,13 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
                         .w(px(rect.width - button.width - 12.0))
                         .flex()
                         .items_center()
-                        .child(line(&label, COLOR_ON_SURFACE, 13.0, 18.0)),
+                        .child(line_family(
+                            &label,
+                            COLOR_ON_SURFACE,
+                            13.0,
+                            18.0,
+                            label_font,
+                        )),
                 )
                 .child(
                     placed(button, (rect.x, rect.y)).child(
@@ -233,8 +250,12 @@ fn line_element(paint: LinePaint, origin: (f32, f32)) -> Div {
             &text,
             COLOR_ON_SURFACE_VARIANT,
             12.5,
-            16.0,
-            crate::product_fonts::PRODUCT_FONT_SEMIBOLD,
+            if instrument { 17.0 } else { 16.0 },
+            if instrument {
+                crate::product_fonts::PRODUCT_MONO_SEMIBOLD
+            } else {
+                crate::product_fonts::PRODUCT_FONT_SEMIBOLD
+            },
         )),
         SettingsLine::Note(text) => placed(rect, origin).child(wrapped_line(
             &text,
@@ -270,6 +291,10 @@ fn text_line(text: &str, colour: u32, size: f32, line: f32, family: &'static str
         .child(text.to_owned())
 }
 
+fn line_family(text: &str, colour: u32, size: f32, line: f32, family: &'static str) -> Div {
+    text_line(text, colour, size, line, family)
+}
+
 fn wrapped_line(text: &str, colour: u32, size: f32, line: f32, width: f32) -> Div {
     div()
         .w(px(width))
@@ -280,7 +305,11 @@ fn wrapped_line(text: &str, colour: u32, size: f32, line: f32, width: f32) -> Di
         .child(text.to_owned())
 }
 
-fn segment_control(rect: Rect, options: &[crate::settings_pages::SegmentOption]) -> Vec<Div> {
+fn segment_control(
+    rect: Rect,
+    options: &[crate::settings_pages::SegmentOption],
+    instrument: bool,
+) -> Vec<Div> {
     let mut row = div()
         .absolute()
         .left(px(rect.x))
@@ -307,7 +336,11 @@ fn segment_control(rect: Rect, options: &[crate::settings_pages::SegmentOption])
             COLOR_ON_SURFACE
         };
         let mut text = div()
-            .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
+            .font_family(if instrument {
+                crate::product_fonts::PRODUCT_MONO_MEDIUM
+            } else {
+                crate::product_fonts::PRODUCT_FONT_MEDIUM
+            })
             .text_size(px(12.5))
             .line_height(px(16.0))
             .text_color(rgba(colour))
@@ -332,7 +365,13 @@ fn segment_control(rect: Rect, options: &[crate::settings_pages::SegmentOption])
     vec![row]
 }
 
-fn slider_control(box_x: f32, box_y: f32, value: &str, fraction: f32) -> Vec<Div> {
+fn slider_control(
+    box_x: f32,
+    box_y: f32,
+    value: &str,
+    fraction: f32,
+    instrument: bool,
+) -> Vec<Div> {
     let mut out = Vec::new();
     let mut track = div()
         .absolute()
@@ -359,7 +398,11 @@ fn slider_control(box_x: f32, box_y: f32, value: &str, fraction: f32) -> Vec<Div
                 .top(px(0.0))
                 .w(px(1.0))
                 .h(px(8.0))
-                .bg(rgba(COLOR_OUTLINE_VARIANT)),
+                .bg(rgba(if instrument {
+                    0x717a83ff
+                } else {
+                    COLOR_OUTLINE_VARIANT
+                })),
         );
     }
     out.push(track);
@@ -387,9 +430,13 @@ fn slider_control(box_x: f32, box_y: f32, value: &str, fraction: f32) -> Vec<Div
             .child(text_line(
                 value,
                 COLOR_ON_SURFACE,
-                14.0,
+                if instrument { 12.5 } else { 14.0 },
                 16.0,
-                crate::product_fonts::PRODUCT_FONT_SEMIBOLD,
+                if instrument {
+                    crate::product_fonts::PRODUCT_MONO_SEMIBOLD
+                } else {
+                    crate::product_fonts::PRODUCT_FONT_SEMIBOLD
+                },
             )),
     );
     out
@@ -428,7 +475,13 @@ pub fn settings_layer(
         .rounded(px(10.0))
         .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
         .overflow_hidden();
-    let deck_page = frame.page == PageId::Deck;
+    let deck_page = matches!(frame.page, PageId::Deck | PageId::Motion);
+    let instrument = frame.page == PageId::Motion;
+    let label_font = if instrument {
+        crate::product_fonts::PRODUCT_MONO_REGULAR
+    } else {
+        crate::product_fonts::PRODUCT_FONT_REGULAR
+    };
     let mut page_children: Vec<AnyElement> = Vec::new();
     page_children.push(
         placed(
@@ -455,7 +508,9 @@ pub fn settings_layer(
         let rect = paint.rect;
         match &paint.line {
             SettingsLine::Group(_) | SettingsLine::Note(_) => {
-                page_children.push(line_element(paint, (surface.x, surface.y)).into_any_element());
+                page_children.push(
+                    line_element(paint, (surface.x, surface.y), instrument).into_any_element(),
+                );
             }
             SettingsLine::Segment {
                 label,
@@ -463,7 +518,8 @@ pub fn settings_layer(
                 options,
             } => {
                 if deck_page {
-                    let row = crate::settings_panel::deck_row(&paint.line, rect.width);
+                    let row =
+                        crate::settings_panel::deck_row_for(&paint.line, rect.width, instrument);
                     page_children.push(
                         placed(
                             Rect::new(
@@ -476,13 +532,7 @@ pub fn settings_layer(
                         )
                         .flex()
                         .items_center()
-                        .child(text_line(
-                            label,
-                            COLOR_ON_SURFACE,
-                            14.0,
-                            18.0,
-                            crate::product_fonts::PRODUCT_FONT_REGULAR,
-                        ))
+                        .child(text_line(label, COLOR_ON_SURFACE, 14.0, 18.0, label_font))
                         .into_any_element(),
                     );
                     if let (Some(hint), Some((hx, hy, hw, hh))) = (hint, row.hint) {
@@ -503,6 +553,7 @@ pub fn settings_layer(
                             38.0,
                         ),
                         options,
+                        instrument,
                     ) {
                         page_children.push(ctrl.into_any_element());
                     }
@@ -520,13 +571,7 @@ pub fn settings_layer(
                         )
                         .flex()
                         .items_center()
-                        .child(text_line(
-                            label,
-                            COLOR_ON_SURFACE,
-                            14.0,
-                            18.0,
-                            crate::product_fonts::PRODUCT_FONT_REGULAR,
-                        ))
+                        .child(text_line(label, COLOR_ON_SURFACE, 14.0, 18.0, label_font))
                         .into_any_element(),
                     );
                     if let Some(hint) = hint {
@@ -558,6 +603,7 @@ pub fn settings_layer(
                             38.0,
                         ),
                         options,
+                        instrument,
                     ) {
                         page_children.push(ctrl.into_any_element());
                     }
@@ -572,8 +618,9 @@ pub fn settings_layer(
                 ..
             } => {
                 let compact = *compact;
-                let row =
-                    deck_page.then(|| crate::settings_panel::deck_row(&paint.line, rect.width));
+                let row = deck_page.then(|| {
+                    crate::settings_panel::deck_row_for(&paint.line, rect.width, instrument)
+                });
                 let (label_x, label_y, label_w, ctrl_x, ctrl_y) = if let Some(row) = row {
                     (
                         rect.x - surface.x + row.label_x,
@@ -609,13 +656,7 @@ pub fn settings_layer(
                     placed(Rect::new(label_x, label_y, label_w, 18.0), (0.0, 0.0))
                         .flex()
                         .items_center()
-                        .child(text_line(
-                            label,
-                            COLOR_ON_SURFACE,
-                            14.0,
-                            18.0,
-                            crate::product_fonts::PRODUCT_FONT_REGULAR,
-                        ))
+                        .child(text_line(label, COLOR_ON_SURFACE, 14.0, 18.0, label_font))
                         .into_any_element(),
                 );
                 if let Some(hint) = hint {
@@ -634,7 +675,7 @@ pub fn settings_layer(
                             .into_any_element(),
                     );
                 }
-                for ctrl in slider_control(ctrl_x, ctrl_y, value, *fraction) {
+                for ctrl in slider_control(ctrl_x, ctrl_y, value, *fraction, instrument) {
                     page_children.push(ctrl.into_any_element());
                 }
             }
@@ -709,7 +750,9 @@ pub fn settings_layer(
                 );
             }
             _ => {
-                page_children.push(line_element(paint, (surface.x, surface.y)).into_any_element());
+                page_children.push(
+                    line_element(paint, (surface.x, surface.y), instrument).into_any_element(),
+                );
             }
         }
     }

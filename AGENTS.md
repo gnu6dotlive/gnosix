@@ -54,7 +54,7 @@ that is not the user's to choose is a default, a design token or a
 resource guard in the code, not a setting. Settings are pages by subject
 with few controls that matter first, and no catch-all page of
 implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
-the inventory's ratchet (21 pages / 123 controls today; ADR-025 authorises
+the inventory's ratchet (22 pages / 160 controls today; ADR-025 authorises
 23 pages / 253 controls on the default facts measured by
 `settings_controls_hold_their_ratchet` for the S-006 pages Mouvements then
 Contrôles); a new control takes another's place, or an ADR raises the

@@ -61,6 +61,7 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `deck-eventail` | carte à jouer 48×67, éventail arc 0.6 / rotation 9° / élévation 12 px | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `deck-tuiles` | tuile 48×48, modules en cartes, rangée | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `reglages-deck` | Réglages › Deck (contrôles d’apparence, ADR-017) | `tools/nested-interact.sh` (`09b-settings-deck.png`) | **pass** (2026-12-30) |
+| `reglages-mouvements` | Réglages › Mouvements (37 contrôles, ADR-025) | `tools/nested-interact.sh` (`09c-settings-motion.png`) | **pass** (pleine image 0.0179 ; 2026-12-30) |
 | `deck-menu` | modules en « Bouton + menu », jetons serrés, espace | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `deck-contexte` | « Selon la place » seuil 0,30 → menu | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 | `deck-jetons` | « Selon la place » seuil 0,80 → jetons, serrés, sillon | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
@@ -69,6 +70,20 @@ Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
 passant est cité par chemin et sha256 dans le registre d’audit, ou copié sous
 `docs/evidence/` pour les états promus. Tant que la paire n’a pas été capturée
 et passée sous les seuils, **C-001 reste ouvert**.
+
+## Mouvements (2026-12-30, ADR-025)
+
+Page `PageId::Motion` (22 pages / 160 contrôles) : `Retile on launch` et les
+12 contrats de vol par leurs deux bouts (Durée, Path, Turn), voix instrument
+en Gnosix Product Mono, overrides persistés dans `SurfacePrefs.motion` et
+`motion_retile_ms`. Imbriqué `reglages-mouvements` :
+`GNOS_UX_SETTINGS_LIVE surface=MotionPath(0) choice=1 outcome=Ok(())`,
+`"path": "arc"` dans `surfaces.json`, `REGLAGES_MOUVEMENTS_CAPTURE_OK`.
+Q9 `reglages-mouvements` **pass** pleine image (`mae=0.018418`,
+`changed=0.073428`, `luma=0.017937`), rail (`0.007773`/`0.029095`/`0.007736`) ;
+non-régression `reglages-deck` pass (`0.0163`/`0.0709`/`0.0158`) et
+`bureau-nu` pass (`0.0140`/`0.0388`/`0.0140`). Preuves
+`docs/evidence/q9-v2/reglages-mouvements/`.
 
 ## Formes et éventail du Deck (2026-12-30, MR !101)
 

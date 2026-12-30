@@ -175,5 +175,5 @@ contrôles** sur les faits par défaut, pages **Mouvements** puis
 sont portées avant chaque page : le registre pur `motion_contracts` est
 livré ; la page Mouvements (overrides persistés, actions, Q9) puis
 Contrôles (registre de raccourcis, bloc signé, macros/commandes) suivent.
-`SETTINGS_CONTROLS_RATCHET` vaut 253 ; `PAGES` reste à 21 pages / 123
-contrôles tant que les pages ne sont pas livrées.
+`SETTINGS_CONTROLS_RATCHET` vaut 253 ; la page **Mouvements** est livrée
+(22 pages / 160 contrôles) le 2026-12-30 ; **Contrôles** reste à livrer.
