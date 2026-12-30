@@ -27,8 +27,8 @@ la hauteur utile avant défilement.
 
 | comparaison | mae | changed | luma | verdict |
 |---|---|---|---|---|
-| pleine image 916×1042 | **0.018152** | **0.054862** | **0.017393** | **pass** |
-| rail gauche 60×1042 | **0.013110** | **0.046897** | **0.011572** | **pass** |
+| pleine image 916×1042 | **0.019496** | **0.055316** | **0.018897** | **pass** |
+| rail gauche 60×1042 | **0.010049** | **0.032422** | **0.010049** | **pass** |
 
 Ce qui a été aligné pour cette paire :
 
@@ -75,3 +75,17 @@ ses glyphes Tabler et ses noms d’exemple ; les marques suivent les cartes
 
 Le harnais complet `tools/nested-interact.sh` (menu, édition, Utilities,
 Réglages › Fenêtres, cache, glisser-déposer) rend `INTERACT_OK`.
+
+**V-008 catégories et Jokers (2026-12-30)** : le rail de l’AppStack suit
+désormais les **quatre suites** de la maquette — ♦ Internet, ♠ Développement,
+♥ Multimédia (graphismes, jeux, médias), ♣ Système (bureau, utilitaires,
+système, autres) — puis **★ Jokers** toujours en dernier. Faute d’autorité
+des macros dans Gnosix, Jokers est présent, sélectionnable et vide avec le
+message de repli « Aucune macro pour l’instant : l’autorité des macros de
+Contrôles n’est pas portée. » ; aucune carte Joker n’est produite (limite
+documentée). Tests : `categories_map_and_the_rail_lists_only_what_holds_an_application`,
+`the_rail_lists_all_then_the_catalogue_s_categories_in_order`,
+`jokers_is_always_last_and_selectable_empty`,
+`the_jokers_scope_is_selectable_and_says_no_macro`. La paire `applications`
+recapturée reste **PASS** (`mae=0.0195`, `changed=0.0553`, `luma=0.0189` ;
+rail `0.0100`/`0.0324`/`0.0100`) ; les 14 autres états restent passants.

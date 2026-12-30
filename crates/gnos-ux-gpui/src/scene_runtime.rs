@@ -3066,7 +3066,7 @@ impl Render for SceneHost {
                 };
                 // APPSTACK-UX-02: the rail's labels, measured with the window's
                 // text system (no rail until they are: it fails closed).
-                let mut label_widths = [0.0_f32; 10];
+                let mut label_widths = [0.0_f32; 6];
                 for (i, scope) in crate::deck::stack_content::StackTab::SCOPES
                     .iter()
                     .enumerate()
