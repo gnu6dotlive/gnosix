@@ -434,6 +434,7 @@ impl gpui::Render for AppStackSearchInput {
                 .bg(ProductPalette::control())
         };
         field
+            .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
             .text_size(px(design.scaled_px(14.0)))
             .line_height(px(design.scaled_px(20.0)))
             .on_key_down(cx.listener(Self::on_key_down))

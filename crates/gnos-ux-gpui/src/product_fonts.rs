@@ -120,5 +120,44 @@ mod tests {
             product_font_family(FontWeight::NORMAL),
             PRODUCT_FONT_REGULAR
         );
+        assert_eq!(
+            product_mono(FontWeight::SEMIBOLD).family,
+            PRODUCT_MONO_SEMIBOLD
+        );
+        assert_eq!(
+            product_mono_family(FontWeight::NORMAL),
+            PRODUCT_MONO_REGULAR
+        );
+        let settings = include_str!("settings_view.rs");
+        assert!(settings.matches("mono_line(").count() >= 3);
+        for (name, source) in [
+            ("bar_popout_view", include_str!("bar_popout_view.rs")),
+            (
+                "bar_status_popout_view",
+                include_str!("bar_status_popout_view.rs"),
+            ),
+            (
+                "notification_centre_view",
+                include_str!("notification_centre_view.rs"),
+            ),
+            ("stack_view", include_str!("deck/stack_view.rs")),
+            (
+                "deck_actions",
+                include_str!("scene_runtime/deck_actions.rs"),
+            ),
+            ("deck_dock", include_str!("scene_runtime/deck_dock.rs")),
+            ("utilities_view", include_str!("utilities_view.rs")),
+            ("desktop_layer", include_str!("desktop_layer.rs")),
+            ("product_bar", include_str!("product_bar.rs")),
+            (
+                "appstack_search_input",
+                include_str!("product_appstack_search_input.rs"),
+            ),
+        ] {
+            assert!(
+                source.contains("product_fonts::PRODUCT_FONT_"),
+                "{name} paints with the product sans"
+            );
+        }
     }
 }

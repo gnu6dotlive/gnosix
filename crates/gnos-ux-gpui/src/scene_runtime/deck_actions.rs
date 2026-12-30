@@ -893,6 +893,7 @@ impl SceneHost {
                 .gap(px(8.0))
                 .px(px(ITEM_INSET))
                 .overflow_hidden()
+                .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                 .text_size(px(ITEM_PX))
                 .text_color(rgba(COLOR_ON_SURFACE))
                 .whitespace_nowrap();
@@ -942,6 +943,7 @@ impl SceneHost {
                 .flex()
                 .items_center()
                 .justify_center()
+                .font_family(crate::product_fonts::PRODUCT_FONT_SEMIBOLD)
                 .text_size(px(icon * 0.45))
                 .text_color(rgba(COLOR_ON_SURFACE))
                 .child(
@@ -977,6 +979,7 @@ impl SceneHost {
                         .flex()
                         .items_center()
                         .justify_center()
+                        .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                         .text_size(px(14.0))
                         .text_color(rgba(0xffffffff))
                         .child("\u{2212}"),
@@ -1009,6 +1012,7 @@ impl SceneHost {
                     .flex()
                     .items_center()
                     .justify_center()
+                    .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                     .text_size(px(26.0))
                     .text_color(rgba(ink))
                     .child("\u{2212}")
@@ -1026,6 +1030,7 @@ impl SceneHost {
                                     .py(px(3.0))
                                     .rounded_full()
                                     .bg(rgba(COLOR_SURFACE_CONTAINER))
+                                    .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                                     .text_size(px(12.0))
                                     .text_color(rgba(COLOR_ON_SURFACE))
                                     .child(gnos_i18n::t("Unpin from the Deck")),

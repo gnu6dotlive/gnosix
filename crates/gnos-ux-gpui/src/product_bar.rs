@@ -462,6 +462,7 @@ pub fn render_audio_status_with_interaction(
         .items_center()
         .justify_center()
         .gap(px(ProductSpacing::XXS))
+        .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
         .text_size(px(font_px))
         .text_color(if status.available {
             ProductPalette::text_primary()
@@ -507,6 +508,7 @@ pub fn render_network_status(
         .items_center()
         .justify_center()
         .gap(px(ProductSpacing::XXS))
+        .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
         .text_size(px(font_px))
         .text_color(if status.available {
             ProductPalette::text_primary()
@@ -737,6 +739,7 @@ pub fn render_tray(
             item_elem = item_elem
                 .px(px(ProductSpacing::XXS))
                 .py(px(2.0))
+                .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                 .text_size(px((font_px * 0.9).max(12.0)))
                 .child(glyph);
         } else {
@@ -744,12 +747,14 @@ pub fn render_tray(
                 .px(px(ProductSpacing::XS))
                 .py(px(ProductSpacing::XXS))
                 .gap(px(ProductSpacing::XXS))
+                .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                 .text_size(px(font_px))
                 .child(glyph);
 
             if !item.title.is_empty() && item.title.len() <= 16 {
                 item_elem = item_elem.child(
                     div()
+                        .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
                         .text_size(px((font_px * 0.8).max(11.0)))
                         .text_color(ProductPalette::text_secondary())
                         .whitespace_nowrap()

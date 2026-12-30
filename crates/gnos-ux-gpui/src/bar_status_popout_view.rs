@@ -31,6 +31,7 @@ fn text(label: &str, colour: u32, size_px: f32) -> Div {
     div()
         .min_w_0()
         .flex_1()
+        .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
         .text_size(px(size_px))
         .text_color(rgba(colour))
         .truncate()
@@ -253,6 +254,7 @@ pub fn info_row_element(row: InfoRow) -> Div {
                 element = element.child(
                     div()
                         .flex_none()
+                        .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
                         .text_size(px(TEXT_SMALL))
                         .text_color(rgba(COLOR_ON_SURFACE_VARIANT))
                         .child("Connected"),
@@ -269,6 +271,7 @@ pub fn info_row_element(row: InfoRow) -> Div {
             .justify_center()
             .child(
                 div()
+                    .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
                     .text_size(px(TEXT_BODY))
                     .text_color(rgba(COLOR_PRIMARY))
                     .child(row.label.clone()),
