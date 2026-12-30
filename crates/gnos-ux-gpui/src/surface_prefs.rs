@@ -1311,6 +1311,9 @@ pub struct SurfacePrefs {
     /// ADR-025: macros whose Joker sits in the Deck hand.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub shortcut_jokers: BTreeSet<String>,
+    /// ADR-025: the last receipts of signed-block writes/rollbacks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shortcut_receipts: Vec<crate::shortcuts::Receipt>,
     /// Wave 3: the Bar's layout is locked (no drag, no Shift+arrows move).
     pub bar_layout_locked: bool,
     /// SET-03's former `advanced` map: accepted on read so an older
@@ -1362,6 +1365,7 @@ impl SurfacePrefs {
         motion: BTreeMap::new(),
         shortcuts: None,
         shortcut_jokers: BTreeSet::new(),
+        shortcut_receipts: Vec::new(),
         bar_layout_locked: false,
         former_advanced: BTreeMap::new(),
     };
@@ -1399,6 +1403,7 @@ impl SurfacePrefs {
                 .as_ref()
                 .is_none_or(|r| crate::shortcuts::registry_errors(r).is_empty())
             && self.shortcut_jokers.len() <= 16
+            && self.shortcut_receipts.len() <= crate::shortcuts::RECEIPTS_KEPT
             && self.dictation_bubble <= 2
             && (8..=48).contains(&self.dictation_companion_gap_px)
     }
@@ -1684,6 +1689,115 @@ impl SurfacePrefs {
         })
     }
 
+    /// ADR-025: replace the whole shortcut table when it checks clean.
+    pub fn replace_shortcut_registry(&mut self, reg: crate::shortcuts::ShortcutRegistry) -> bool {
+        if !crate::shortcuts::registry_errors(&reg).is_empty() {
+            return false;
+        }
+        self.shortcuts = Some(reg);
+        true
+    }
+
+    /// ADR-025: the last receipts of signed-block writes/rollbacks.
+    pub fn shortcut_receipts(&self) -> &[crate::shortcuts::Receipt] {
+        &self.shortcut_receipts
+    }
+
+    /// ADR-025: write the signed block into the dedicated
+    /// `~/.config/hypr/gnosix.conf` (never `hyprland.conf`), on an explicit
+    /// action: backup the previous file, refuse to overwrite a hand edit,
+    /// move the revision only when the body changed, and keep a receipt.
+    pub fn write_shortcuts_block(
+        &mut self,
+        why: &str,
+        at: &str,
+    ) -> crate::shortcuts::BlockWriteOutcome {
+        let Some(dir) = shortcuts_host_dir() else {
+            return crate::shortcuts::BlockWriteOutcome::failed("no config directory");
+        };
+        self.write_shortcuts_block_in(&dir, why, at)
+    }
+
+    fn write_shortcuts_block_in(
+        &mut self,
+        dir: &std::path::Path,
+        why: &str,
+        at: &str,
+    ) -> crate::shortcuts::BlockWriteOutcome {
+        let path = dir.join("gnosix.conf");
+        let backup = dir.join("gnosix.conf.bak");
+        let existing = std::fs::read_to_string(&path).unwrap_or_default();
+        if existing.contains("# gnosix:begin") && !crate::shortcuts::read_block(&existing).found {
+            return crate::shortcuts::BlockWriteOutcome::blocked("malformed block");
+        }
+        let mut reg = self.shortcut_registry();
+        let outcome = crate::shortcuts::sync_block(&mut reg, &existing, &[]);
+        if outcome.blocked {
+            return crate::shortcuts::BlockWriteOutcome::blocked("hand edit");
+        }
+        if !outcome.written {
+            return crate::shortcuts::BlockWriteOutcome {
+                written: false,
+                blocked: false,
+                rev: crate::shortcuts::read_block(&existing).rev,
+                backup: false,
+                detail: "unchanged".to_owned(),
+            };
+        }
+        let made_backup = if path.exists() {
+            std::fs::write(&backup, &existing).is_ok()
+        } else {
+            false
+        };
+        if let Err(e) = std::fs::create_dir_all(dir)
+            .and_then(|()| std::fs::write(dir.join("gnosix.conf.tmp"), &outcome.conf))
+            .and_then(|()| std::fs::rename(dir.join("gnosix.conf.tmp"), &path))
+        {
+            return crate::shortcuts::BlockWriteOutcome::failed(&e.to_string());
+        }
+        let rev = crate::shortcuts::read_block(&outcome.conf).rev;
+        self.shortcuts = Some(reg.clone());
+        let receipt = crate::shortcuts::receipt_of(&reg, &outcome.conf, why, at);
+        self.shortcut_receipts = crate::shortcuts::add_receipt(&self.shortcut_receipts, receipt);
+        crate::shortcuts::BlockWriteOutcome {
+            written: true,
+            blocked: false,
+            rev,
+            backup: made_backup,
+            detail: String::new(),
+        }
+    }
+
+    /// ADR-025: restore the backup of the dedicated `gnosix.conf` over the
+    /// current file and drop the backup (one rollback per write).
+    pub fn rollback_shortcuts_block(&mut self, at: &str) -> bool {
+        let Some(dir) = shortcuts_host_dir() else {
+            return false;
+        };
+        self.rollback_shortcuts_block_in(&dir, at)
+    }
+
+    fn rollback_shortcuts_block_in(&mut self, dir: &std::path::Path, at: &str) -> bool {
+        let path = dir.join("gnosix.conf");
+        let backup = dir.join("gnosix.conf.bak");
+        let Ok(contents) = std::fs::read_to_string(&backup) else {
+            return false;
+        };
+        if std::fs::write(dir.join("gnosix.conf.tmp"), &contents)
+            .and_then(|()| std::fs::rename(dir.join("gnosix.conf.tmp"), &path))
+            .is_err()
+        {
+            return false;
+        }
+        let _ = std::fs::remove_file(&backup);
+        let block = crate::shortcuts::read_block(&contents);
+        let reg = self.shortcut_registry();
+        let receipt = crate::shortcuts::receipt_of(&reg, &contents, "rollback", at);
+        self.shortcut_receipts = crate::shortcuts::add_receipt(&self.shortcut_receipts, receipt);
+        let _ = block;
+        true
+    }
+
     pub fn osd_dwell(&self) -> Duration {
         Duration::from_millis(self.osd_dwell_ms.into())
     }
@@ -1857,17 +1971,25 @@ struct Cache {
 
 static CACHE: RwLock<Option<Cache>> = RwLock::new(None);
 
+/// ADR-025: the host's Hyprland configuration directory (`$XDG_CONFIG_HOME`
+/// or `~/.config`, then `hypr`).
+pub fn shortcuts_host_dir() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config"))
+        })?;
+    Some(base.join("hypr"))
+}
+
 /// ADR-025: one of the host's Hyprland configuration files, read as text
 /// (missing or unreadable reads as empty). The dedicated `gnosix.conf` is
 /// the one Gnosix may write; `hyprland.conf` is only read for the drift.
 pub fn read_shortcuts_host(name: &str) -> String {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")));
-    let Some(base) = base else {
+    let Some(dir) = shortcuts_host_dir() else {
         return String::new();
     };
-    std::fs::read_to_string(base.join("hypr").join(name)).unwrap_or_default()
+    std::fs::read_to_string(dir.join(name)).unwrap_or_default()
 }
 
 /// The settings now (the defaults in tests).
@@ -2705,5 +2827,67 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn the_signed_block_writes_backs_up_refuses_hand_edits_and_rolls_back() {
+        let dir = std::env::temp_dir().join(format!("gnosix-shortcuts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut p = SurfacePrefs::default();
+        // First write creates the dedicated file, rev 1, no backup yet.
+        let out = p.write_shortcuts_block_in(&dir, "first write", "12:00:00");
+        assert!(
+            out.written && !out.blocked && out.rev == 1 && !out.backup,
+            "{out:?}"
+        );
+        let first = std::fs::read_to_string(dir.join("gnosix.conf")).unwrap();
+        let blk = crate::shortcuts::read_block(&first);
+        assert!(blk.found && blk.intact && blk.rev == 1);
+        assert_eq!(p.shortcut_receipts().len(), 1);
+        assert_eq!(p.shortcut_receipts()[0].why, "first write");
+        // Writing the same body writes nothing and adds no receipt.
+        let out = p.write_shortcuts_block_in(&dir, "again", "12:00:01");
+        assert!(!out.written && !out.blocked && out.detail == "unchanged");
+        assert_eq!(p.shortcut_receipts().len(), 1);
+        // Changing the table rewrites, backs the previous file up, moves rev.
+        assert!(p.unbind_shortcut(0));
+        let out = p.write_shortcuts_block_in(&dir, "unbind", "12:00:02");
+        assert!(out.written && out.rev == 2 && out.backup, "{out:?}");
+        let second = std::fs::read_to_string(dir.join("gnosix.conf")).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join("gnosix.conf.bak")).unwrap(),
+            first
+        );
+        assert_eq!(p.shortcut_receipts().len(), 2);
+        // A hand edit breaks the signature: the write refuses, the file and
+        // the backup stay as they were.
+        let edited = second.replace(
+            "bind = SUPER, Q, killactive,",
+            "bind = SUPER, Q, exec, killall kitty",
+        );
+        assert_ne!(edited, second);
+        std::fs::write(dir.join("gnosix.conf"), &edited).unwrap();
+        let out = p.write_shortcuts_block_in(&dir, "refused", "12:00:03");
+        assert!(out.blocked && !out.written, "{out:?}");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("gnosix.conf")).unwrap(),
+            edited
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("gnosix.conf.bak")).unwrap(),
+            first
+        );
+        assert_eq!(p.shortcut_receipts().len(), 2);
+        // Rollback restores the backup over the file and drops it.
+        assert!(p.rollback_shortcuts_block_in(&dir, "12:00:04"));
+        assert_eq!(
+            std::fs::read_to_string(dir.join("gnosix.conf")).unwrap(),
+            first
+        );
+        assert!(!dir.join("gnosix.conf.bak").exists());
+        assert_eq!(p.shortcut_receipts().first().unwrap().why, "rollback");
+        assert!(!p.rollback_shortcuts_block_in(&dir, "12:00:05"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

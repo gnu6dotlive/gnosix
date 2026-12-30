@@ -685,5 +685,7 @@
   "The table": "La table",
   "Search: a name, an action, keys": "Chercher : un nom, une action, des touches",
   "conflicts": "conflits",
-  "Simulate a hand edit": "Simuler une retouche"
+  "Simulate a hand edit": "Simuler une retouche",
+  "Write the block to gnosix.conf": "Écrire le bloc dans gnosix.conf",
+  "Roll back gnosix.conf": "Restaurer gnosix.conf"
 }

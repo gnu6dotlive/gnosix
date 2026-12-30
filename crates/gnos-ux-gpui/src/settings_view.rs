@@ -246,6 +246,7 @@ fn line_element(paint: LinePaint, origin: (f32, f32), instrument: bool) -> Div {
             detail,
             primary,
             secondary,
+            ..
         } => {
             let (chip_bg, chip_ink) = match state.as_str() {
                 s if s == t("conflict") || s == t("missing") => (0x3b2224ff, 0xf26367ff),
@@ -324,19 +325,32 @@ fn line_element(paint: LinePaint, origin: (f32, f32), instrument: bool) -> Div {
             .items_center()
             .px(px(8.0))
             .child(line(&value, COLOR_ON_SURFACE_VARIANT, 12.5, 18.0)),
-        SettingsLine::Button { label } => placed(rect, origin).child(
-            div()
-                .absolute()
-                .left(px(0.0))
-                .top(px(-13.0))
-                .h(px(30.0))
-                .rounded(px(6.0))
-                .bg(rgba(0x0d1013ff))
-                .px(px(12.0))
-                .flex()
-                .items_center()
-                .child(line(&label, COLOR_ON_SURFACE, 12.5, 18.0)),
-        ),
+        SettingsLine::Button { label, action } => {
+            let top = if action.is_some() { 1.0 } else { -13.0 };
+            let bg = if action.is_some() {
+                rgba(COLOR_PRIMARY)
+            } else {
+                rgba(0x0d1013ff)
+            };
+            let ink = if action.is_some() {
+                0x111418ff
+            } else {
+                COLOR_ON_SURFACE
+            };
+            placed(rect, origin).child(
+                div()
+                    .absolute()
+                    .left(px(0.0))
+                    .top(px(top))
+                    .h(px(30.0))
+                    .rounded(px(6.0))
+                    .bg(bg)
+                    .px(px(12.0))
+                    .flex()
+                    .items_center()
+                    .child(line(&label, ink, 12.5, 18.0)),
+            )
+        }
         SettingsLine::Toggle { label, on, .. } => {
             let (button, _) = paint.buttons[0];
             let track = if on { 0x0d1013ff } else { 0x30373eff };

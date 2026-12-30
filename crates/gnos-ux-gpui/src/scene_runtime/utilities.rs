@@ -2100,6 +2100,118 @@ impl SceneHost {
                 self.refresh_settings_lines(cx);
                 cx.notify();
             }
+            LiveControl::ShortcutsWrite => {
+                let mut p = crate::surface_prefs::current();
+                let out = p.write_shortcuts_block("manual write", "");
+                let saved = crate::surface_prefs::save(&p).map_err(|e| e.to_string());
+                println!(
+                    "GNOS_UX_SHORTCUT_BLOCK op=write written={} blocked={} rev={} backup={} detail={:?} outcome={saved:?}",
+                    out.written, out.blocked, out.rev, out.backup, out.detail
+                );
+                if out.written {
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                }
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::ShortcutsRollback => {
+                let mut p = crate::surface_prefs::current();
+                let restored = p.rollback_shortcuts_block("");
+                let saved = if restored {
+                    crate::surface_prefs::save(&p).map_err(|e| e.to_string())
+                } else {
+                    Err("no backup".to_owned())
+                };
+                println!(
+                    "GNOS_UX_SHORTCUT_BLOCK op=rollback restored={restored} outcome={saved:?}"
+                );
+                if restored {
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                }
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::ShortcutAdopt(index) => {
+                let mut p = crate::surface_prefs::current();
+                let reg = p.shortcut_registry();
+                let hypr = crate::surface_prefs::read_shortcuts_host("hyprland.conf");
+                let gnosix = crate::surface_prefs::read_shortcuts_host("gnosix.conf");
+                let mut live = crate::shortcuts::parse_binds(&hypr);
+                live.extend(crate::shortcuts::parse_binds(&gnosix));
+                let rows: Vec<_> = crate::shortcuts::classify(&reg, &live)
+                    .into_iter()
+                    .filter(|r| {
+                        matches!(
+                            r.state,
+                            crate::shortcuts::DriftState::Conflict
+                                | crate::shortcuts::DriftState::External
+                                | crate::shortcuts::DriftState::Missing
+                        )
+                    })
+                    .collect();
+                let target = rows.get(usize::from(index)).cloned();
+                let mut changed = false;
+                let mut adopted = String::new();
+                if let Some(row) = target {
+                    let mut next = reg.clone();
+                    if let Some(id) = crate::shortcuts::adopt(&mut next, &row) {
+                        adopted = id;
+                        changed = p.replace_shortcut_registry(next);
+                    }
+                }
+                let outcome = if changed {
+                    crate::surface_prefs::save(&p).map_err(|e| e.to_string())
+                } else {
+                    Err("unknown drift row".to_owned())
+                };
+                println!(
+                    "GNOS_UX_SHORTCUT op=adopt index={index} adopted={adopted} changed={changed} outcome={outcome:?}"
+                );
+                if changed {
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                }
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::ShortcutRelease(index) => {
+                let mut p = crate::surface_prefs::current();
+                let reg = p.shortcut_registry();
+                let hypr = crate::surface_prefs::read_shortcuts_host("hyprland.conf");
+                let gnosix = crate::surface_prefs::read_shortcuts_host("gnosix.conf");
+                let mut live = crate::shortcuts::parse_binds(&hypr);
+                live.extend(crate::shortcuts::parse_binds(&gnosix));
+                let rows: Vec<_> = crate::shortcuts::classify(&reg, &live)
+                    .into_iter()
+                    .filter(|r| {
+                        matches!(
+                            r.state,
+                            crate::shortcuts::DriftState::Conflict
+                                | crate::shortcuts::DriftState::External
+                                | crate::shortcuts::DriftState::Missing
+                        )
+                    })
+                    .collect();
+                let target = rows.get(usize::from(index)).cloned();
+                let mut changed = false;
+                if let Some(row) = target {
+                    let mut next = reg.clone();
+                    crate::shortcuts::release(&mut next, &row);
+                    changed = p.replace_shortcut_registry(next);
+                }
+                let outcome = if changed {
+                    crate::surface_prefs::save(&p).map_err(|e| e.to_string())
+                } else {
+                    Err("unknown drift row".to_owned())
+                };
+                println!(
+                    "GNOS_UX_SHORTCUT op=release index={index} changed={changed} outcome={outcome:?}"
+                );
+                if changed {
+                    crate::surface_prefs::SettingsChanged::announce(cx);
+                }
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
             LiveControl::ShortcutsReset => {
                 let mut p = crate::surface_prefs::current();
                 p.reset_shortcuts();
