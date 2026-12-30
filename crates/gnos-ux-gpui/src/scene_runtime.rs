@@ -706,6 +706,8 @@ struct SceneHost {
     q11_zone_end: Option<(f32, f32)>,
     q11_clipboard: crate::clipboard_history::ClipboardHistory,
     q11_clipboard_open: bool,
+    /// ADR-027: flight of the grabbed window into the held card.
+    window_card_flight: Option<window_card::WindowCardFlight>,
     /// ADR-028: the output's one FrameClock (Auto = monitor mode or a
     /// configured cap per output, dirty-only, zero tick at rest).
     frame_clock: gnos_ux_surface::frame_clock::FrameClock,
@@ -2051,6 +2053,7 @@ connectivity={} checked={} overlay={} scene_output={}",
             q11_zone_end: None,
             q11_clipboard: crate::clipboard_history::ClipboardHistory::sample(),
             q11_clipboard_open: false,
+            window_card_flight: None,
             frame_clock: gnos_ux_surface::frame_clock::FrameClock::default(),
             cadence_config: gnos_ux_surface::frame_clock::load_cadence_config(),
             frame_clock_callback_at: None,
