@@ -26,18 +26,61 @@ unsafe extern "C" {
     fn fcntl(fd: i32, cmd: i32, ...) -> i32;
 }
 
-/// The GStreamer arguments for consuming one portal PipeWire stream.
-pub fn gst_pipeline(node_id: u32, fd: i32, video: bool, output: &str) -> String {
-    let source = format!("pipewiresrc fd={fd} path={node_id} do-timestamp=true");
+/// The GStreamer argument vector for consuming one portal PipeWire stream.
+/// `gst-launch-1.0` expects each element/property as its own argv token; a
+/// whole pipeline string is rejected with "erroneous pipeline: syntax error".
+pub fn gst_pipeline_args(node_id: u32, fd: i32, video: bool, output: &str) -> Vec<String> {
+    let mut args = vec![
+        "pipewiresrc".to_owned(),
+        format!("fd={fd}"),
+        format!("path={node_id}"),
+        "do-timestamp=true".to_owned(),
+        "!".to_owned(),
+        "videoconvert".to_owned(),
+        "!".to_owned(),
+    ];
     if video {
-        format!(
-            "{source} ! videoconvert ! videorate ! vp8enc deadline=1 ! webmmux ! filesink location=\"{output}\""
-        )
+        args.extend([
+            "videorate".to_owned(),
+            "!".to_owned(),
+            "vp8enc".to_owned(),
+            "deadline=1".to_owned(),
+            "!".to_owned(),
+            "webmmux".to_owned(),
+            "!".to_owned(),
+            "filesink".to_owned(),
+            format!("location={output}"),
+        ]);
     } else {
-        format!(
-            "{source} ! videoconvert ! videoscale ! video/x-raw,width=64,height=36 ! fakesink sync=false"
-        )
+        args.extend([
+            "videoscale".to_owned(),
+            "!".to_owned(),
+            "video/x-raw,width=64,height=36".to_owned(),
+            "!".to_owned(),
+            "fakesink".to_owned(),
+            "sync=false".to_owned(),
+        ]);
     }
+    args
+}
+
+/// The human-readable pipeline (tests/receipts); the launcher uses
+/// [`gst_pipeline_args`].
+pub fn gst_pipeline(node_id: u32, fd: i32, video: bool, output: &str) -> String {
+    let mut text = String::new();
+    for arg in gst_pipeline_args(node_id, fd, video, output) {
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        if arg.starts_with("location=") {
+            text.push_str("filesink location=\"");
+            text.push_str(output);
+            text.push('"');
+            break;
+        }
+        text.push_str(&arg);
+    }
+    text
 }
 
 fn portal_source(source: ShareSource) -> ashpd::enumflags2::BitFlags<SourceType> {
@@ -140,13 +183,14 @@ fn run(source: ShareSource, video: bool, generation: u64) -> Result<(), String> 
             "GNOS_UX_Q11 surface=screencast state=stream source={source:?} node={node_id} size={size:?} video={video}"
         );
         let raw_fd = fd.as_raw_fd();
-        let pipeline = gst_pipeline(node_id, raw_fd, video, &pipeline_output);
+        let pipeline = gst_pipeline_args(node_id, raw_fd, video, &pipeline_output);
         let mut command = Command::new("gst-launch-1.0");
         command
-            .args(["-q", &pipeline])
+            .arg("-q")
+            .args(&pipeline)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stderr(Stdio::piped());
         // SAFETY: the closure only clears FD_CLOEXEC so the child inherits the
         // portal PipeWire remote descriptor; fcntl is async-signal-safe.
         unsafe {
@@ -168,7 +212,7 @@ fn run(source: ShareSource, video: bool, generation: u64) -> Result<(), String> 
         // Keep the portal session alive for as long as the consumer runs.
         Ok::<_, String>((child, session, node_id))
     })?;
-    let (mut child, session, node_id) = gst;
+    let (child, session, node_id) = gst;
     let pid = child.id();
     if !current(generation) {
         // SAFETY: kill(2) only takes the pid and signal number.
@@ -181,12 +225,30 @@ fn run(source: ShareSource, video: bool, generation: u64) -> Result<(), String> 
     println!(
         "GNOS_UX_Q11 surface=screencast state=pipewire_live node={node_id} pid={pid} video={video} output={output}"
     );
-    let status = child.wait();
+    let waited = child.wait_with_output();
     let _ = STREAM_PID.compare_exchange(pid as i32, 0, Ordering::SeqCst, Ordering::SeqCst);
     // Closing the session and the runtime releases the portal cast.
     let _ = runtime.block_on(session.close());
     drop(runtime);
-    println!("GNOS_UX_Q11 surface=screencast state=ended node={node_id} status={status:?}");
+    match waited {
+        Ok(result) => {
+            let status = result.status;
+            let stderr = String::from_utf8_lossy(&result.stderr);
+            println!(
+                "GNOS_UX_Q11 surface=screencast state=ended node={node_id} status={status:?} stderr={}",
+                stderr.trim().replace('\n', " | ")
+            );
+            if !status.success() && !stderr.trim().is_empty() {
+                return Err(format!("gst-launch-1.0 failed: {}", stderr.trim()));
+            }
+        }
+        Err(error) => {
+            println!(
+                "GNOS_UX_Q11 surface=screencast state=ended node={node_id} status=wait_failed detail={error}"
+            );
+            return Err(format!("gst-launch-1.0 wait: {error}"));
+        }
+    }
     Ok(())
 }
 
@@ -218,6 +280,12 @@ mod tests {
         let plain = gst_pipeline(42, 9, false, "/tmp/out.webm");
         assert!(plain.contains("fakesink"));
         assert!(!plain.contains("filesink"));
+        let args = gst_pipeline_args(42, 9, true, "/tmp/with space/out.webm");
+        assert_eq!(args[0], "pipewiresrc");
+        assert_eq!(args[1], "fd=9");
+        assert_eq!(args[2], "path=42");
+        assert!(args.iter().any(|a| a == "!"));
+        assert!(args.contains(&"location=/tmp/with space/out.webm".to_owned()));
     }
 
     #[test]

@@ -145,3 +145,21 @@ Hyprland qui ouvre le sélecteur « Select what to share »
 (`hyprland-share-picker`) ; la sélection demande une interaction utilisateur,
 donc le flux PipeWire complet n’est pas automatisable sans consentement.
 Le sélecteur ouvert par la sonde a été refermé.
+
+## ScreenCast/PipeWire — validation complète enregistrée (2026-12-30)
+
+Sonde réelle (test temporaire hors dépôt, `XDG_VIDEOS_DIR=/tmp/opencode/screencast-e2e`) :
+- `GNOS_UX_Q11 surface=screencast state=portal_request source=Output video=true` ;
+- `state=stream source=Output node=88 size=Some((1920, 1080)) video=true` ;
+- `state=pipewire_live node=88 pid=… video=true output=…/gnosix-capture-1798674622.webm` ;
+- `state=stopped pid=…` puis `state=ended … status=ExitStatus(unix_wait_status(15))`.
+
+Correctif trouvé par cette sonde : `gst-launch-1.0` refuse une pipeline passée
+comme un seul argument (`erroneous pipeline: syntax error`) ; `gst_pipeline_args`
+construit désormais les tokens séparés (y compris `location=…` avec espaces) et
+`gst-launch-1.0 -q` les reçoit un par un. La stderr de GStreamer est capturée
+et journalisée dans le reçu `state=ended` en cas d’échec.
+
+Fichier produit : **841 340 octets**, `ffprobe` :
+`codec_name=vp8`, `width=1920`, `height=1080`, `avg_frame_rate=248/3`,
+`format_name=matroska,webm`. Log : `screencast-e2e.log`.
