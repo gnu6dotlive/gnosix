@@ -5,6 +5,9 @@
   that window).
 - **Keeps:** SUR-012 — no Settings page or control changes (21 pages /
   121 controls).
+- **Presentation superseded (2026-12-30):** ADR-020 replaces the list rows
+  with titled cards at the Deck's form and face in a wrapping grid; the
+  order, click-to-restore and receipt contract stay.
 
 ## Context
 

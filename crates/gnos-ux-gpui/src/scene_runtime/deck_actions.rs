@@ -817,10 +817,24 @@ impl SceneHost {
         }
     }
 
-    /// ADR-012: the drawer's ordered entries, synced with the observed stash.
+    /// ADR-012/V-006: the drawer's ordered entries, synced with the observed
+    /// stash and enriched from the application catalogue (the icon and suit
+    /// of the card's face when the window class resolves to an entry).
     pub(super) fn sync_stash_entries(&mut self) -> Vec<crate::product_stash::StashEntry> {
-        self.stash_drawer
-            .sync(self.product_runtime.stashed_applications())
+        let mut entries = self
+            .stash_drawer
+            .sync(self.product_runtime.stashed_applications());
+        let catalog = self.product_runtime.application_catalog();
+        let installed = self.product_runtime.installed_applications();
+        for entry in &mut entries {
+            if let Some(id) = crate::reference_bar::resolve_window_entry(catalog, &entry.class)
+                && let Some(app) = installed.iter().find(|app| app.reference.entry() == &id)
+            {
+                entry.icon = app.icon.clone();
+                entry.suit = crate::deck::suit_for_categories(&app.categories);
+            }
+        }
+        entries
     }
 
     /// Primary press. Returns whether the Deck took it.
@@ -850,11 +864,21 @@ impl SceneHost {
                 && let Some(shape) = self.deck_shape.as_ref().cloned()
             {
                 let entries = self.sync_stash_entries();
+                let face_h = crate::product_stash::drawer_face_height(
+                    crate::surface_prefs::current().deck_look.card_form,
+                );
                 let drawer =
                     crate::product_stash::drawer_rect(shape.base, shape.grows_up, entries.len());
                 if drawer.contains(x, y) {
                     for index in 0..entries.len() {
-                        if crate::product_stash::drawer_row_rect(drawer, index).contains(x, y) {
+                        if crate::product_stash::drawer_card_rect(
+                            drawer,
+                            index,
+                            entries.len(),
+                            face_h,
+                        )
+                        .contains(x, y)
+                        {
                             self.stash_drag = Some(StashRowDrag {
                                 from: index,
                                 start: (x, y),

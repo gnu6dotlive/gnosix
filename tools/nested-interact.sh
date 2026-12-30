@@ -1039,7 +1039,7 @@ if ! wait_log 'GNOS_UX_STASH state=drawer open=true' 10; then
   grep -E 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -4 >&2
   exit 1
 fi
-if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=1 .*rows=\[\{0 ' 10; then
+if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=1 .*cards=\[\{0 ' 10; then
   echo STASH_DRAWER_ROWS_FAILED >&2
   grep -E 'GNOS_UX_STASH_DRAWER' "$RUN/logs/scene.out" | tail -4 >&2
   exit 1
@@ -1071,7 +1071,7 @@ if ! wait_log 'GNOS_UX_STASH state=observed count=2' 10; then
   grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -4 >&2
   exit 1
 fi
-if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=2 .*rows=\[\{0 ' 10; then
+if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=2 .*cards=\[\{0 ' 10; then
   echo STASH_DRAWER_TWO_FAILED >&2
   grep 'GNOS_UX_STASH_DRAWER' "$RUN/logs/scene.out" | tail -4 >&2
   exit 1
@@ -1190,7 +1190,7 @@ x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
 PY2
 )
 click_nested "$HX2" "$HY2" 0xC0
-if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=2 .*rows=\[\{0 ' 10; then
+if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=2 .*cards=\[\{0 ' 10; then
   echo STASH_DRAWER_DRAG_OPEN_FAILED >&2
   grep 'GNOS_UX_STASH_DRAWER' "$RUN/logs/scene.out" | tail -4 >&2
   exit 1

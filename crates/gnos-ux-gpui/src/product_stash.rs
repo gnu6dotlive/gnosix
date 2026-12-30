@@ -45,10 +45,40 @@ pub fn handle_rect(base: blobin_ui_core::layout::Rect) -> blobin_ui_core::layout
     )
 }
 
-pub const DRAWER_WIDTH: f32 = 220.0;
+/// V-006 (ADR-020): the stash drawer holds the put-away windows as titled
+/// cards with the Deck's form and face, in a wrapping grid of two columns
+/// (the mockup's `.drawer` / `.dcard` / `.dface`).
+pub const DRAWER_COLUMNS: usize = 2;
 pub const DRAWER_PAD: f32 = 8.0;
-pub const DRAWER_ROW: f32 = 30.0;
-pub const DRAWER_GAP: f32 = 4.0;
+pub const DRAWER_GAP: f32 = 8.0;
+/// One drawer card, as the mockup's `.dcard`: 88 px wide, 4 px padding,
+/// the face then a two-line title (line-height 14).
+pub const DRAWER_CARD_W: f32 = 88.0;
+pub const DRAWER_CARD_PAD: f32 = 4.0;
+pub const DRAWER_CARD_GAP: f32 = 4.0;
+pub const DRAWER_TITLE_H: f32 = 28.0;
+/// The face in the drawer keeps the mockup's 48 px width (`.dface`), its
+/// height following the Deck's form: 67 px a playing card, 48 a tile, 84 a
+/// tarot.
+pub const DRAWER_FACE_W: f32 = 48.0;
+pub const DRAWER_WIDTH: f32 = 2.0 * DRAWER_PAD
+    + DRAWER_COLUMNS as f32 * DRAWER_CARD_W
+    + (DRAWER_COLUMNS - 1) as f32 * DRAWER_GAP;
+
+/// The height of a drawer card's face for the Deck's card form.
+pub fn drawer_face_height(form: crate::surface_prefs::CardForm) -> f32 {
+    use crate::surface_prefs::CardForm;
+    match form {
+        CardForm::Tile => 48.0,
+        CardForm::Playing => 67.0,
+        CardForm::Tarot => 84.0,
+    }
+}
+
+/// A drawer card's total height (face, padding and the two-line title).
+pub fn drawer_card_height(face_h: f32) -> f32 {
+    DRAWER_CARD_PAD + face_h + DRAWER_CARD_GAP + DRAWER_TITLE_H + DRAWER_CARD_PAD
+}
 
 /// One window in the stash drawer.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,16 +87,30 @@ pub struct StashEntry {
     pub class: String,
     pub title: String,
     pub colour: u32,
+    /// The installed application's icon name when the class resolves to one.
+    pub icon: Option<String>,
+    /// The Deck suit of the resolved application (♣ when none).
+    pub suit: &'static str,
 }
 
 impl StashEntry {
-    /// What the row shows: the window title, or its class when untitled.
+    /// What the card's title shows: the window title, or its class when
+    /// untitled.
     pub fn label(&self) -> &str {
         if self.title.trim().is_empty() {
             &self.class
         } else {
             &self.title
         }
+    }
+
+    /// The card's corner initial (its title's first alphanumeric character).
+    pub fn badge(&self) -> String {
+        self.label()
+            .chars()
+            .find(|c| c.is_alphanumeric())
+            .map(|c| c.to_uppercase().to_string())
+            .unwrap_or_else(|| "?".to_owned())
     }
 }
 
@@ -94,6 +138,8 @@ impl StashDrawer {
                     class: window.class.clone(),
                     title: window.title.clone(),
                     colour: slice_colour(&window.class),
+                    icon: None,
+                    suit: "♣",
                 }
             })
             .collect();
@@ -133,35 +179,88 @@ impl StashDrawer {
     }
 }
 
-/// The drawer's rectangle: above the Deck when it grows up, below it
-/// otherwise, its right edge aligned with the handle's.
-pub fn drawer_rect(
+/// The drawer's rectangle for a given face height: above the Deck when it
+/// grows up, below it otherwise, its right edge aligned with the handle's.
+/// One card makes a one-column drawer, two or more the two-column grid.
+pub fn drawer_rect_with_face(
     base: blobin_ui_core::layout::Rect,
     grows_up: bool,
     count: usize,
+    face_h: f32,
 ) -> blobin_ui_core::layout::Rect {
-    let rows = count.max(1) as f32;
-    let height = rows * DRAWER_ROW + (rows - 1.0) * DRAWER_GAP + 2.0 * DRAWER_PAD;
+    let cols = count.clamp(1, DRAWER_COLUMNS) as f32;
+    let rows = count.max(1).div_ceil(DRAWER_COLUMNS) as f32;
+    let width = if count == 0 {
+        DRAWER_WIDTH
+    } else {
+        2.0 * DRAWER_PAD + cols * DRAWER_CARD_W + (cols - 1.0) * DRAWER_GAP
+    };
+    let height = if count == 0 {
+        2.0 * DRAWER_PAD + 30.0
+    } else {
+        let card_h = drawer_card_height(face_h);
+        2.0 * DRAWER_PAD + rows * card_h + (rows - 1.0) * DRAWER_GAP
+    };
     let handle = handle_rect(base);
-    let x = (handle.x + handle.width - DRAWER_WIDTH).max(0.0);
+    let x = (handle.x + handle.width - width).max(0.0);
     let y = if grows_up {
         (base.y - height - 8.0).max(0.0)
     } else {
         base.y + base.height + 8.0
     };
-    blobin_ui_core::layout::Rect::new(x, y, DRAWER_WIDTH, height)
+    blobin_ui_core::layout::Rect::new(x, y, width, height)
 }
 
-pub fn drawer_row_rect(
+/// The drawer's rectangle with the Deck's current form.
+pub fn drawer_rect(
+    base: blobin_ui_core::layout::Rect,
+    grows_up: bool,
+    count: usize,
+) -> blobin_ui_core::layout::Rect {
+    let form = crate::surface_prefs::current().deck_look.card_form;
+    drawer_rect_with_face(base, grows_up, count, drawer_face_height(form))
+}
+
+/// One card of the drawer grid, left to right then top to bottom.
+pub fn drawer_card_rect(
     drawer: blobin_ui_core::layout::Rect,
     index: usize,
+    count: usize,
+    face_h: f32,
 ) -> blobin_ui_core::layout::Rect {
+    let cols = count.clamp(1, DRAWER_COLUMNS);
+    let card_h = drawer_card_height(face_h);
+    let col = index % cols;
+    let row = index / cols;
     blobin_ui_core::layout::Rect::new(
-        drawer.x + DRAWER_PAD,
-        drawer.y + DRAWER_PAD + index as f32 * (DRAWER_ROW + DRAWER_GAP),
-        (drawer.width - 2.0 * DRAWER_PAD).max(0.0),
-        DRAWER_ROW,
+        drawer.x + DRAWER_PAD + col as f32 * (DRAWER_CARD_W + DRAWER_GAP),
+        drawer.y + DRAWER_PAD + row as f32 * (card_h + DRAWER_GAP),
+        DRAWER_CARD_W,
+        card_h,
     )
+}
+
+/// The card slot under (or nearest to) a point of the drawer, for a drag's
+/// reorder target.
+pub fn drawer_target_index(
+    drawer: blobin_ui_core::layout::Rect,
+    count: usize,
+    face_h: f32,
+    x: f32,
+    y: f32,
+) -> usize {
+    if count == 0 {
+        return 0;
+    }
+    let cols = count.clamp(1, DRAWER_COLUMNS);
+    let card_h = drawer_card_height(face_h);
+    let col = ((x - drawer.x - DRAWER_PAD + DRAWER_GAP / 2.0) / (DRAWER_CARD_W + DRAWER_GAP))
+        .floor() as isize;
+    let row =
+        ((y - drawer.y - DRAWER_PAD + DRAWER_GAP / 2.0) / (card_h + DRAWER_GAP)).floor() as isize;
+    let col = col.clamp(0, cols as isize - 1) as usize;
+    let row = row.max(0) as usize;
+    (row * cols + col).min(count - 1)
 }
 
 /// What the handle shows: how many windows are put away and the last five
@@ -181,6 +280,8 @@ pub fn handle_model(stashed: &[ProductApplicationContent]) -> StashHandle {
             class: window.class.clone(),
             title: window.title.clone(),
             colour: slice_colour(&window.class),
+            icon: None,
+            suit: "♣",
         })
         .collect();
     handle_from_entries(&entries)
@@ -424,17 +525,63 @@ mod tests {
         );
 
         let base = blobin_ui_core::layout::Rect::new(393.0, 964.0, 180.0, 68.0);
-        let drawer_rect = drawer_rect(base, true, 2);
+        let face_h = 67.0;
+        let card_h = drawer_card_height(face_h);
+        let drawer_rect = drawer_rect_with_face(base, true, 2, face_h);
         assert_eq!(drawer_rect.width, DRAWER_WIDTH);
+        assert_eq!(drawer_rect.height, 2.0 * DRAWER_PAD + card_h);
         assert!(drawer_rect.y + drawer_rect.height <= base.y);
         assert_eq!(
             drawer_rect.x + drawer_rect.width,
             handle_rect(base).x + handle_rect(base).width
         );
-        let row0 = drawer_row_rect(drawer_rect, 0);
-        let row1 = drawer_row_rect(drawer_rect, 1);
-        assert_eq!(row1.y - (row0.y + row0.height), DRAWER_GAP);
-        assert!(drawer_rect.contains(row0.x, row0.y));
+        let card0 = drawer_card_rect(drawer_rect, 0, 2, face_h);
+        let card1 = drawer_card_rect(drawer_rect, 1, 2, face_h);
+        assert_eq!(card1.y, card0.y, "two cards sit side by side");
+        assert_eq!(card1.x - (card0.x + card0.width), DRAWER_GAP);
+        assert_eq!(card0.width, DRAWER_CARD_W);
+        assert_eq!(card0.height, card_h);
+        assert!(drawer_rect.contains(card0.x, card0.y));
+        // A third card wraps to a second row and the drawer grows taller.
+        let three = drawer_rect_with_face(base, true, 3, face_h);
+        assert_eq!(three.width, DRAWER_WIDTH);
+        assert_eq!(three.height, 2.0 * DRAWER_PAD + 2.0 * card_h + DRAWER_GAP);
+        let three0 = drawer_card_rect(three, 0, 3, face_h);
+        let card2 = drawer_card_rect(three, 2, 3, face_h);
+        assert_eq!(card2.x, three0.x);
+        assert_eq!(card2.y - (three0.y + three0.height), DRAWER_GAP);
+        assert_eq!(card2.x - three0.x, 0.0);
+        // One card makes a one-column drawer; empty keeps the note width.
+        let one = drawer_rect_with_face(base, true, 1, 48.0);
+        assert_eq!(one.width, 2.0 * DRAWER_PAD + DRAWER_CARD_W);
+        assert_eq!(one.height, 2.0 * DRAWER_PAD + drawer_card_height(48.0));
+        assert_eq!(
+            drawer_rect_with_face(base, true, 0, 48.0).width,
+            DRAWER_WIDTH
+        );
+        // Drag targeting walks the grid.
+        assert_eq!(
+            drawer_target_index(drawer_rect, 2, face_h, card0.x + 10.0, card0.y + 10.0),
+            0
+        );
+        assert_eq!(
+            drawer_target_index(drawer_rect, 2, face_h, card1.x + 10.0, card1.y + 10.0),
+            1
+        );
+        assert_eq!(
+            drawer_target_index(three, 3, face_h, card2.x + 10.0, card2.y + 10.0),
+            2
+        );
+        // The face height follows the Deck form.
+        for (form, h) in [
+            (crate::surface_prefs::CardForm::Tile, 48.0),
+            (crate::surface_prefs::CardForm::Playing, 67.0),
+            (crate::surface_prefs::CardForm::Tarot, 84.0),
+        ] {
+            assert_eq!(drawer_face_height(form), h);
+        }
+        assert_eq!(first[0].suit, "♣");
+        assert_eq!(first[0].badge(), "A");
 
         let lua = restore_window_lua("term", "a \"quoted\" \\ window");
         assert!(lua.contains(r#"local cls="term";"#));
