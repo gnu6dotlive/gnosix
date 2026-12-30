@@ -403,7 +403,14 @@ read -r SX SY < <(rect_center StatusIcons)
 echo "STATUS=$SX,$SY"
 click_nested "$SX" "$SY" 0xC0
 wait_log 'GNOS_UX_UTILITIES state=opened open=true' 5 || { echo UTILITIES_FAILED; tail -20 "$RUN/logs/scene.out"; }
+if [ "${GNOS_INTERACT_STOP:-}" = "utilities" ]; then
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  wait_log 'GNOS_UX_UTILITIES state=settled_open' 5 || true
+  wait_log 'GNOS_UX_UTILITIES_BRIGHTNESS state=detected' 6 || true
+  sleep 1.2
+fi
 screenshot 07-utilities.png
+if [ "${GNOS_INTERACT_STOP:-}" = "utilities" ]; then echo UTILITIES_CAPTURE_OK; exit 0; fi
 # click outside to close utilities
 click_nested 700 500 0xC0
 sleep 0.4

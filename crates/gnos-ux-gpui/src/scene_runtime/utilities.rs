@@ -497,9 +497,13 @@ impl SceneHost {
                             crate::utilities_panel::UtilitiesRow::Toggle { state, .. } => {
                                 state.kind.slug().to_owned()
                             }
-                            crate::utilities_panel::UtilitiesRow::Slider { index, .. } => {
-                                format!("slider{index}")
-                            }
+                            crate::utilities_panel::UtilitiesRow::Step { level, .. } => match level
+                            {
+                                crate::utilities_panel::LevelKind::Volume => "volume".to_owned(),
+                                crate::utilities_panel::LevelKind::Brightness => {
+                                    "brightness".to_owned()
+                                }
+                            },
                             _ => return None,
                         };
                         Some(format!(

@@ -52,7 +52,7 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `bureau` | fixture `fixtures/scene-states/bureau.json` | `tools/nested-smoke.sh` avec Deck épinglé (`GNOS_NESTED_PINS`) | à apparier |
 | `bar-menu` | menu contextuel ouvert sur l’horloge | `tools/nested-interact.sh` (`02-clock-menu.png`) | **pass** (2026-12-30) |
 | `bar-edition` | mode édition : anneaux, `+` par zone, « Terminer » | `tools/nested-interact.sh` (`04-edit-mode.png`, `06b-after-done.png`) | **pass** (2026-12-30) |
-| `utilities` | panneau d’état unique ouvert | `tools/nested-interact.sh` (`07-utilities.png`) | à apparier |
+| `utilities` | enveloppe quick-settings ouverte | `tools/nested-interact.sh` (`07-utilities.png`) | **partiel** : enveloppe pass, pleine image résiduelle Deck (2026-12-30) |
 | `reglages` | Réglages › Apparence | `tools/nested-interact.sh` (`09-settings.png`) | à apparier |
 
 Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
@@ -157,4 +157,37 @@ centres.
 `bar-menu` `mae=0.019490`, `changed=0.044025`, `luma=0.019245`, rail
 `mae=0.010676`, `luma=0.009107`. Preuve :
 [`../evidence/q9-v2/bar-edition/`](../evidence/q9-v2/bar-edition/README.md).
+`tools/nested-interact.sh` complet rend `INTERACT_OK`.
+
+## État `utilities` : enveloppe passante, pleine image résiduelle (2026-12-30, MR !96)
+
+`python3 tools/q9_v2_capture.py --state utilities` ouvre l’enveloppe
+quick-settings native par clic sur les statuts (`GNOS_INTERACT_STOP=utilities`,
+capture `07-utilities.png`) et la maquette par clic sur
+`.bar .module[data-module=quick-settings]`. Le panneau natif est réécrit en
+enveloppe Agnosix (hull 327×260, contenu 303×236, 7 lignes de 32 px gap 2,
+moitiés 150,5 px, interrupteurs 34×20, boutons ±5 de 32 px à 179/271 px,
+sections dépliables en place) ; les effets typés et la télémétrie
+`GNOS_UX_UTILITIES` restent la source des actions. Le harnais transmet au web
+l’état observé volume/luminosité/sourdine (`Q9_QUICK_STATE`,
+`quick-state.json`) pour comparer le rendu à entrée égale.
+
+| comparaison | mae | changed | luma | verdict |
+|---|---|---|---|---|
+| enveloppe (crop 0,740,440×212) | **0.013943** | **0.059069** | **0.013552** | **pass** |
+| rail gauche 60×1042 | **0.013739** | **0.047793** | **0.012098** | **pass** |
+| pleine image 916×1042 | 0.020232 | 0.045027 | 0.020021 | **fail** (`luma` dépasse 0.02 de 0.000021) |
+
+Le résidu de pleine image est hors enveloppe : il vient du Deck (**V-006/V-007**)
+et du recouvrement de l’enveloppe par le Deck dans la maquette (le natif peint
+l’enveloppe du champ au-dessus du Deck). La maquette laisse aussi `Son` et un
+SSID long déborder ; le natif affiche `Sound` et ellipse le SSID. **C-001 reste
+ouvert** pour la pleine image `utilities` et pour `reglages`. Preuve :
+[`../evidence/q9-v2/utilities/`](../evidence/q9-v2/utilities/README.md).
+
+**Non-régression** (même binaire) : `bureau-nu` `mae=0.019376`,
+`changed=0.042307`, `luma=0.019143`, rail `mae=0.010828`, `luma=0.009276` ;
+`bar-menu` `mae=0.019481`, `changed=0.044049`, `luma=0.019237`, rail
+`mae=0.010868`, `luma=0.009302` ; `bar-edition` `mae=0.019301`,
+`changed=0.043246`, `luma=0.019069`, rail `mae=0.011618`, `luma=0.010060`.
 `tools/nested-interact.sh` complet rend `INTERACT_OK`.
