@@ -103,6 +103,21 @@ impl StashDrawer {
     pub fn order(&self) -> &[String] {
         &self.order
     }
+
+    /// Move the entry at `from` to `to` (clamped); returns whether the order
+    /// changed.
+    pub fn move_entry(&mut self, from: usize, to: usize) -> bool {
+        if from >= self.order.len() || self.order.is_empty() {
+            return false;
+        }
+        let to = to.min(self.order.len() - 1);
+        if from == to {
+            return false;
+        }
+        let key = self.order.remove(from);
+        self.order.insert(to, key);
+        true
+    }
 }
 
 /// The drawer's rectangle: above the Deck when it grows up, below it
@@ -385,6 +400,15 @@ mod tests {
         );
         assert_eq!(drawer.order().len(), 2);
         assert_eq!(third[0].colour, slice_colour("a"));
+        // Reordering moves the entry and keeps it across the next sync.
+        assert!(drawer.move_entry(0, 1));
+        assert!(!drawer.move_entry(1, 1));
+        assert!(!drawer.move_entry(9, 0));
+        let reordered = drawer.sync(&[a.clone(), c.clone()]);
+        assert_eq!(
+            reordered.iter().map(StashEntry::label).collect::<Vec<_>>(),
+            ["Gamma", "Alpha"]
+        );
 
         let base = blobin_ui_core::layout::Rect::new(393.0, 964.0, 180.0, 68.0);
         let drawer_rect = drawer_rect(base, true, 2);

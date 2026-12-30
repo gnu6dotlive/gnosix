@@ -406,6 +406,8 @@ struct SceneHost {
     #[cfg(feature = "component-lab")]
     stash_drawer_reported: Option<String>,
     #[cfg(feature = "component-lab")]
+    stash_drag: Option<deck_actions::StashRowDrag>,
+    #[cfg(feature = "component-lab")]
     deck_press: Option<deck_actions::DeckPress>,
     /// DECK-MOD-01: the module whose card is pressed (it acts on a release
     /// over the same card).
@@ -1766,6 +1768,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             stash_drawer_open: false,
             #[cfg(feature = "component-lab")]
             stash_drawer_reported: None,
+            #[cfg(feature = "component-lab")]
+            stash_drag: None,
             #[cfg(feature = "component-lab")]
             deck_press: None,
             #[cfg(feature = "component-lab")]

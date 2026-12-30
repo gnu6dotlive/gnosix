@@ -365,9 +365,11 @@ impl SceneHost {
                         .into_any_element(),
                 ]
             } else {
+                let dragging = self.stash_drag.as_ref().filter(|drag| drag.moved);
                 stash_entries
                     .iter()
-                    .map(|entry| {
+                    .enumerate()
+                    .map(|(index, entry)| {
                         div()
                             .flex()
                             .items_center()
@@ -378,6 +380,15 @@ impl SceneHost {
                             .rounded(px(crate::product_design::ProductRadius::control()))
                             .bg(rgba(COLOR_SURFACE_CONTAINER))
                             .px(px(8.0))
+                            .when(dragging.is_some_and(|drag| drag.from == index), |row| {
+                                row.opacity(0.4)
+                            })
+                            .when(
+                                dragging.is_some_and(|drag| {
+                                    drag.target == index && drag.target != drag.from
+                                }),
+                                |row| row.border_2().border_color(rgba(COLOR_PRIMARY)),
+                            )
                             .child(
                                 div()
                                     .w(px(8.0))
@@ -472,6 +483,26 @@ impl SceneHost {
         // open sheet holds the wave while the pointer is above the row.
         if let Some((x, y)) = pointer {
             self.deck_last_pointer = Some((x, y));
+            if let Some(drag) = self.stash_drag.as_mut() {
+                drag.pointer = (x, y);
+                if (x - drag.start.0).hypot(y - drag.start.1) > crate::deck::drag::DRAG_SLOP {
+                    drag.moved = true;
+                }
+                if let Some(shape) = self.deck_shape.as_ref() {
+                    let count = self.product_runtime.stashed_applications().len().max(1);
+                    let drawer =
+                        crate::product_stash::drawer_rect(shape.base, shape.grows_up, count);
+                    let stride =
+                        crate::product_stash::DRAWER_ROW + crate::product_stash::DRAWER_GAP;
+                    let relative =
+                        (y - drawer.y - crate::product_stash::DRAWER_PAD + stride / 2.0) / stride;
+                    drag.target = (relative.floor() as isize)
+                        .clamp(0, count.saturating_sub(1) as isize)
+                        as usize;
+                }
+                cx.notify();
+                return;
+            }
             if self.deck_drag.is_some() {
                 self.deck_drag_moved(Some((x, y)), cx);
             } else {
