@@ -55,6 +55,8 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `utilities` | enveloppe quick-settings ouverte | `tools/nested-interact.sh` (`07-utilities.png`) | **pass** (2026-12-30) |
 | `reglages` | Réglages › Apparence | `tools/nested-interact.sh` (`09-settings.png`) | **pass** (2026-12-30) |
 | `applications` | AppStack ouvert depuis le jeton Applications du Deck | `tools/nested-interact.sh` (`08c-appstack.png`) | **pass** (2026-12-30) |
+| `matiere` | matière non par défaut (opacité 0.70, flou 12, edge 0.80, lumière 0.60/45°, grain 0.06, verre 12) | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
+| `ivoire` | thème clair Ivory (`matTint: ivory`) | `tools/nested-smoke.sh` + `GNOS_NESTED_SURFACES_JSON` (`scene.png`) | **pass** (2026-12-30) |
 
 Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
 passant est cité par chemin et sha256 dans le registre d’audit, ou copié sous
@@ -266,3 +268,47 @@ Preuve : [`../evidence/q9-v2/applications/`](../evidence/q9-v2/applications/READ
 `reglages` `mae=0.018376`, `changed=0.065898`, `luma=0.017769`, rail
 `0.013110`/`0.011571`. `tools/nested-interact.sh` complet rend
 `INTERACT_OK`.
+
+## États `matiere` et `ivoire` passants (2026-12-30, MR !100)
+
+`python3 tools/q9_v2_capture.py --state matiere` injecte les préférences
+matérielles stockées dans le config isolé (`GNOS_NESTED_SURFACES_JSON` :
+opacité 70 %, flou 12 px, edge light 0.80, lumière 0.60 à 45°, grain 0.06,
+verre 12 px, teinte Graphite) et les mêmes valeurs dans l’état web.
+`shell_field_paint.rs` porte la loi du shader de la maquette en Rust
+(`lueur` analytique, saturation, teinte, lumière de bord 8 px, verre 18 px,
+grain PCG, ligne de contour `edgeLight × 22 %`, anti-alias par le champ
+`ShellField`), en image BGRA mise en cache par forme et préférences ; le
+chemin de repli (wallpaper photo, transition) garde le remplissage par
+chemin avec `edge_light_bp` et l’encre du thème.
+
+`--state ivoire` active `material.tint = ivory` : `theme.rs` résout les
+tokens `TOKENS` → `IVORY` de `tokens.js` dans tout le shell et les surfaces,
+garde les faces/encres de cartes inchangées comme la maquette, et le fond
+`lueur` + la matière passent en palette claire. Une capture
+`settings-ivoire.png` vérifie le panneau Réglages dans ce thème.
+
+| état | comparaison | mae | changed | luma | verdict |
+|---|---|---|---|---|---|
+| `matiere` | pleine image | **0.017362** | **0.041519** | **0.017279** | **pass** |
+| `matiere` | rail gauche | **0.007271** | **0.029367** | **0.007220** | **pass** |
+| `ivoire` | pleine image | **0.008965** | **0.042721** | **0.008757** | **pass** |
+| `ivoire` | rail gauche | **0.008191** | **0.026536** | **0.008176** | **pass** |
+
+Limites : le chemin de repli hors champ (wallpaper photo, transition de
+Bar) n’applique pas lumière/grain/verre ; l’image matérielle est calculée à
+la résolution logique (pas de shader GPU) ; les ombres gardent l’alpha du
+token natif ; les couleurs hors tokens restent celles de la maquette.
+Preuves : [`../evidence/q9-v2/matiere/`](../evidence/q9-v2/matiere/README.md)
+et [`../evidence/q9-v2/ivoire/`](../evidence/q9-v2/ivoire/README.md).
+
+**Non-régression des six états Q9 v2 avec le même binaire** :
+`bureau-nu` `mae=0.016739`, `changed=0.037554`, `luma=0.016678`, rail
+`0.007218`/`0.007179` ; `bar-menu` `0.016796`/`0.039863`/`0.016737`, rail
+`0.007787`/`0.007729` ; `bar-edition`
+`0.016653`/`0.038514`/`0.016590`, rail `0.008512`/`0.008401` ;
+`utilities` `0.017145`/`0.040838`/`0.017128`, rail
+`0.007655`/`0.007601` ; `reglages` `0.018042`/`0.064045`/`0.017572`, rail
+`0.009979`/`0.009955` ; `applications`
+`0.017562`/`0.053271`/`0.017054`, rail `0.009991`/`0.009966`.
+`tools/nested-interact.sh` complet rend `INTERACT_OK`.

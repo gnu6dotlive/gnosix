@@ -10,8 +10,9 @@
 //! (they are also semantic keys in the Bar's model); `tabler_name` maps
 //! those, and passes a Tabler name through.
 
+use crate::theme::rgba;
 use gnos_icons::{GRID, STROKE, Segment, Style};
-use gpui::{Bounds, Div, ParentElement, PathBuilder, Pixels, Styled, canvas, div, point, px, rgba};
+use gpui::{Bounds, Div, ParentElement, PathBuilder, Pixels, Styled, canvas, div, point, px};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;

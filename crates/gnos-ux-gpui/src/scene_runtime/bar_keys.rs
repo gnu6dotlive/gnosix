@@ -21,6 +21,7 @@ use super::*;
 use crate::bar_pointer_routing::BarPointerIntent;
 use crate::bar_strip::{ModulePlacement, moved};
 use crate::reference_bar::{BarModuleOrder, IdleBarEntry};
+use crate::theme::rgba;
 use blobin_ui_core::layout::Rect;
 
 /// The keyboard returns after this long without a key.

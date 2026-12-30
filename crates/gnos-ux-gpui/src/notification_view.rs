@@ -17,11 +17,12 @@ use crate::reference_bar::{
     COLOR_ERROR, COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_PRIMARY,
     COLOR_SURFACE_CONTAINER, COLOR_SURFACE_CONTAINER_HIGHEST,
 };
+use crate::theme::rgba;
 use blobin_ui_core::layout::Rect;
 use gnos_notifications::Urgency;
 use gpui::{
     Bounds, Div, IntoElement, ParentElement, PathBuilder, Pixels, Rgba, Styled, Window, canvas,
-    div, point, px, rgba,
+    div, point, px,
 };
 
 // Live scheme roles the Bar palette does not carry yet.
@@ -34,7 +35,8 @@ const STROKE: f32 = 2.0;
 const GLYPH: f32 = 10.0;
 
 pub(crate) fn with_alpha(colour: u32, alpha: u8) -> Rgba {
-    rgba((colour & 0xffff_ff00) | u32::from(alpha))
+    let resolved = crate::theme::resolve(colour);
+    gpui::rgba((resolved & 0xffff_ff00) | u32::from(alpha))
 }
 
 /// The drawer as one closed path, traversed clockwise.

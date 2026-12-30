@@ -10,8 +10,9 @@ use crate::bar_popout_host::PopoutFrame;
 use crate::bar_popout_view::paint_popout_hull;
 use crate::notification_view::line;
 use crate::reference_bar::{COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT, COLOR_PRIMARY};
+use crate::theme::rgba;
 use crate::utilities_panel::UtilitiesRow;
-use gpui::{Bounds, Div, ParentElement, Rgba, Styled, canvas, div, point, px, rgba, size};
+use gpui::{Bounds, Div, ParentElement, Rgba, Styled, canvas, div, point, px, size};
 
 const TEXT: f32 = 14.0;
 const LINE: f32 = 18.0;

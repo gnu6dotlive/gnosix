@@ -124,7 +124,7 @@ def main() -> int:
     ap.add_argument("--state-template", type=Path,
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
-    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "applications"), default="bureau-nu",
+    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "applications", "matiere", "ivoire"), default="bureau-nu",
                     help="frozen Q9 v2 state to pair (default: bureau-nu)")
     args = ap.parse_args()
     # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
@@ -160,6 +160,29 @@ def main() -> int:
         # descriptors and would otherwise hold a pipe open after the script exits.
         smoke_out = out / "native-smoke.stdout.log"
         smoke_err = out / "native-smoke.stderr.log"
+        MATTER_PREFS = {
+            "matiere": {
+                "matTint": "graphite", "matOpacity": 0.7, "matBlur": 12,
+                "edgeLight": 0.8, "matLight": 0.6, "matLightAngle": 45,
+                "matGrain": 0.06, "matGlass": 12,
+            },
+            "ivoire": {"matTint": "ivory"},
+        }
+        NATIVE_SURFACES = {
+            "matiere": {
+                "material": {
+                    "translucent": True, "shell_opacity_pct": 70,
+                    "layer_opacity_pct": 40, "tint": "neutral",
+                    "blur": True, "blur_mask": "pixels", "shell_field": True,
+                    "blur_radius_px": 12, "edge_light_bp": 80,
+                    "light_pct": 60, "light_angle_deg": 45,
+                    "grain_bp": 6, "glass_px": 12,
+                }
+            },
+            "ivoire": {"material": {"tint": "ivory"}},
+        }
+        if args.state in NATIVE_SURFACES:
+            env["GNOS_NESTED_SURFACES_JSON"] = json.dumps(NATIVE_SURFACES[args.state])
         if args.state in ("bar-menu", "bar-edition", "utilities", "reglages", "applications"):
             env["GNOS_INTERACT_SIZE"] = "916x1042"
             env["GNOS_INTERACT_STOP"] = args.state
@@ -234,6 +257,8 @@ def main() -> int:
         "utilities": "bureau-utilities",
         "reglages": "bureau-reglages",
         "applications": "bureau-applications",
+        "matiere": "bureau-matiere",
+        "ivoire": "bureau-ivoire",
     }[args.state]
     state["lang"] = "en"
     state["time"] = frozen_time
@@ -241,6 +266,8 @@ def main() -> int:
                                   "rail": "left", "ws": {"active": 1, "previous": 1}}}
     state["layout"] = empty_layout(template["layout"])
     state["prefs"] = dict(template.get("prefs", {}))
+    if args.state in MATTER_PREFS:
+        state["prefs"].update(MATTER_PREFS[args.state])
     state["prefs"]["reducedMotion"] = "always"
     # Native's Bar is shown at rest (SurfacePrefs default); the fixture's
     # hover-reveal would hide it in the web capture and make the pair compare

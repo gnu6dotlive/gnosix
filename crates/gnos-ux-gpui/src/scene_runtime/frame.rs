@@ -2,6 +2,7 @@
 //! reservation it asks of the compositor, its paint, and its receipts.
 
 use super::*;
+use crate::theme::rgba;
 
 impl SceneHost {
     /// The reservation and all that follows it. One entry, because every

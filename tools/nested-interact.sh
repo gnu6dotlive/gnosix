@@ -145,6 +145,10 @@ export XDG_CONFIG_HOME="$RUN/config"
 export XDG_STATE_HOME="$RUN/state"
 export XDG_CACHE_HOME="$RUN/cache"
 export XDG_DATA_HOME="$RUN/data"
+if [ -n "${GNOS_NESTED_SURFACES_JSON:-}" ]; then
+  mkdir -p "$XDG_CONFIG_HOME/gnosix"
+  printf '%s\n' "$GNOS_NESTED_SURFACES_JSON" > "$XDG_CONFIG_HOME/gnosix/surfaces.json"
+fi
 if [ -n "${GNOS_NESTED_PINS:-}" ]; then
   mkdir -p "$XDG_STATE_HOME/gnosix"
   python3 - "$XDG_STATE_HOME/gnosix/deck.json" "$GNOS_NESTED_PINS" <<'PY'

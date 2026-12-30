@@ -6,6 +6,7 @@
 
 use crate::product_icon::{IconRole, icon_role_for_categories};
 use crate::product_status_glyph::{PowerProfileGlyph, StatusGlyph};
+use crate::theme::rgba;
 use gnos_ux_surface::grammar::{
     AlongEdgeAlignment, BarPlacement, BarReservationPolicy, BarSensingPolicy, SurfaceViewport,
 };
@@ -13,7 +14,7 @@ use gnos_ux_surface::grammar::{
 #[cfg(feature = "component-lab")]
 use gpui::{
     AnyElement, Bounds, Div, FontWeight, PathBuilder, Pixels, Window, canvas, div, fill, img,
-    point, prelude::*, px, rgba, size, svg,
+    point, prelude::*, px, size, svg,
 };
 
 /// PARITY-01 idle Bar source facts from the live Caelestia configuration.
@@ -124,9 +125,9 @@ pub const COLOR_ON_SURFACE: u32 = 0xf7f3edff;
 pub const COLOR_ON_SURFACE_VARIANT: u32 = 0xa1a6adff;
 pub const COLOR_OUTLINE_VARIANT: u32 = 0x30373eff;
 pub const COLOR_PRIMARY: u32 = 0xff6a00ff;
-pub const COLOR_IVORY: u32 = 0xf7f3edff;
-pub const COLOR_CARD_INK: u32 = 0x111418ff;
-pub const COLOR_ON_PRIMARY: u32 = 0x111418ff;
+pub const COLOR_IVORY: u32 = 0xf7f3edfc;
+pub const COLOR_CARD_INK: u32 = 0x111418fc;
+pub const COLOR_ON_PRIMARY: u32 = 0x111418fd;
 pub const COLOR_SECONDARY: u32 = 0xa1a6adff;
 pub const COLOR_TERTIARY: u32 = 0x8da982ff;
 pub const COLOR_ERROR: u32 = 0xf26367ff;

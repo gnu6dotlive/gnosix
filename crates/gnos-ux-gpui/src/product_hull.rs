@@ -187,7 +187,10 @@ pub fn paint_shared_dock(
     outer: gnos_ux_surface::grammar::GeometryRect,
     window: &mut gpui::Window,
 ) {
-    window.paint_path(rounded_rect_path(bounds, outer), gpui::rgba(0x191d22ff));
+    window.paint_path(
+        rounded_rect_path(bounds, outer),
+        crate::theme::rgba(0x191d22ff),
+    );
 }
 
 /// An outline as rectangles inside it (`[x0, y0, x1, y1]`). The blur

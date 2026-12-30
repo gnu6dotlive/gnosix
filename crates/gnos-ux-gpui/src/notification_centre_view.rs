@@ -19,11 +19,12 @@ use crate::reference_bar::{
     COLOR_ERROR, COLOR_ON_PRIMARY, COLOR_ON_SURFACE, COLOR_ON_SURFACE_VARIANT,
     COLOR_OUTLINE_VARIANT, COLOR_PRIMARY, COLOR_SURFACE_CONTAINER_HIGHEST,
 };
+use crate::theme::rgba;
 use blobin_ui_core::layout::Rect;
 use gnos_notifications::Urgency;
 use gpui::{
     Bounds, ContentMask, Div, IntoElement, ParentElement, PathBuilder, Pixels, Rgba, Styled,
-    Window, canvas, div, point, px, rgba, size,
+    Window, canvas, div, point, px, size,
 };
 
 // Live scheme roles.
