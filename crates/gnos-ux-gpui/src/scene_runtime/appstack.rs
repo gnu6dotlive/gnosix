@@ -278,7 +278,7 @@ impl SceneHost {
             &query,
             &search_preferences,
         );
-        let rows: Vec<crate::deck::stack::AppRow> = hits
+        let mut rows: Vec<crate::deck::stack::AppRow> = hits
             .into_iter()
             .map(|hit| {
                 let item = content.iter().find(|c| c.reference.entry() == &hit.entry);
@@ -302,13 +302,63 @@ impl SceneHost {
                     categories: item.map(|c| c.categories.clone()).unwrap_or_default(),
                     running: show_open && card.is_some_and(|c| !c.windows.is_empty()),
                     pinned: card.is_some_and(|c| c.pinned),
+                    joker: None,
                 }
             })
             .collect();
+        // V-008 (K3): the Jokers are searched by name only, never in a
+        // category mode; they are the table's macros in table order.
+        if query.mode == crate::product_application_search::ApplicationSearchMode::Name {
+            let generation = self
+                .product_runtime
+                .application_catalog()
+                .generation()
+                .clone();
+            let mut jokers: Vec<((u32, usize), crate::deck::stack::AppRow)> = crate::macros::list()
+                .iter()
+                .enumerate()
+                .filter_map(|(order, def)| {
+                    let name = crate::macros::display_name(def).to_owned();
+                    let score = crate::macros::search_score(def, &query.text)?;
+                    let slug = def.id.replace('.', "-");
+                    let entry = gnosix_application_catalog::DesktopEntryId::parse(format!(
+                        "joker-{slug}.desktop"
+                    ))
+                    .ok()?;
+                    let key = crate::macros::joker_key(def.id);
+                    let pinned = self.deck_cards.iter().any(|c| c.key == key);
+                    Some((
+                        (score, order),
+                        crate::deck::stack::AppRow {
+                            entry,
+                            generation: generation.clone(),
+                            name,
+                            detail: String::new(),
+                            icon: None,
+                            favourite: false,
+                            categories: Vec::new(),
+                            running: false,
+                            pinned,
+                            joker: Some(def.id),
+                        },
+                    ))
+                })
+                .collect();
+            // Highest score first; ties keep the table order.
+            jokers.sort_by(|left, right| {
+                right
+                    .0
+                    .0
+                    .cmp(&left.0.0)
+                    .then_with(|| left.0.1.cmp(&right.0.1))
+            });
+            rows.extend(jokers.into_iter().map(|(_, row)| row));
+        }
         // APPSTACK-UX-02: the rail lists the catalogue's categories (every
         // visible application, hidden ones excluded), not only the results.
         let visible_categories: Vec<_> = rows
             .iter()
+            .filter(|r| r.joker.is_none())
             .map(|r| crate::deck::stack_content::AppCategory::of(&r.categories))
             .collect();
         let ordered = crate::deck::stack::order_rows(rows, self.stack.frequency(), query_empty);
@@ -358,6 +408,7 @@ impl SceneHost {
             opened,
             closed,
             launch,
+            macro_run,
             drag,
             edit,
             refused,
@@ -416,6 +467,21 @@ impl SceneHost {
         }
         if let Some((entry, generation)) = launch {
             self.launch_from_stack(entry, generation, window, cx);
+        } else if let Some(macro_id) = macro_run {
+            // V-008: a Joker tile plays its macro and the AppStack closes
+            // like after a launch (mockup `launchFromStack`, K4).
+            self.run_macro(macro_id, window, cx);
+            #[cfg(feature = "component-lab")]
+            let close_on_launch = crate::surface_prefs::current().appstack.close_on_launch;
+            #[cfg(not(feature = "component-lab"))]
+            let close_on_launch = true;
+            if close_on_launch {
+                let outcome = self.stack.close();
+                self.apply_stack_outcome(outcome, window, cx);
+            } else {
+                self.start_motion_driver(cx);
+                cx.notify();
+            }
         } else if changed && !opened && !closed && !keys_moved && !quiet {
             self.report_stack("changed");
         }

@@ -259,7 +259,11 @@ PY2
     sleep 0.05
   done
 fi
-"$SCENE" --sdk8-topology-reconcile --product-scene --review-native-rail \
+SCENE_ENV=()
+if [ -n "${GNOS_INTERACT_SCENE_DATA_DIRS:-}" ]; then
+  SCENE_ENV=(env XDG_DATA_DIRS="$GNOS_INTERACT_SCENE_DATA_DIRS")
+fi
+"${SCENE_ENV[@]}" "$SCENE" --sdk8-topology-reconcile --product-scene --review-native-rail \
   >"$RUN/logs/scene.out" 2>"$RUN/logs/scene.err" &
 SCENE_PID=$!
 wait_log 'GNOS_UX_HEALTH_RECEIPT .*phase=READY .*health=HEALTHY' 25 || { echo NO_READY; tail -30 "$RUN/logs/scene.out"; exit 1; }
@@ -345,6 +349,27 @@ for name,x,y,w,h in mods:
     print(f'{name} {float(x):.1f} {float(y):.1f} {float(w):.1f} {float(h):.1f}')
 PY
 cat "$RUN/logs/layout.txt"
+# 0y) V-008: a Joker card of the default hand plays its macro (run with an
+# empty application catalog so no launch step starts an external app).
+if [ "${GNOS_INTERACT_STOP:-}" = "joker-run" ]; then
+  DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r JX JY < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'\{joker:macro\.focus-mode[^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "JOKER_CARD=$JX,$JY"
+  click_nested "$JX" "$JY" 0xC0
+  if ! wait_log 'GNOS_UX_MACRO state=run id=macro.focus-mode name="Focus mode" steps=4' 5; then
+    echo JOKER_RUN_FAILED >&2
+    grep -E 'GNOS_UX_MACRO' "$RUN/logs/scene.out" | tail -6 >&2
+    exit 1
+  fi
+  grep 'GNOS_UX_MACRO_STEP id=macro.focus-mode' "$RUN/logs/scene.out" | tail -4
+  echo JOKER_RUN_OK
+  exit 0
+fi
 # 0z) V-006: the keyboard standing on a Deck module token spreads the tokens
 # (the mockup's `deckmodule` focus), and Tab returns to the Bar.
 deck_pitch() {
@@ -702,6 +727,63 @@ PY3
   sleep 1.6
   screenshot 08c-appstack.png
   echo APPLICATIONS_CAPTURE_OK
+  exit 0
+fi
+# 3c) V-008: the AppStack's ★ Jokers rail lists the macro table's Jokers.
+if [ "${GNOS_INTERACT_STOP:-}" = "jokers" ]; then
+  DECK=$(grep '^GNOS_UX_DECK deck=' "$RUN/logs/scene.out" | tail -1)
+  read -r ASX ASY < <(python3 - "$DECK" <<'PY3'
+import re,sys
+m=re.search(r'gnosix\.appstack rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY3
+)
+  move_host_abs $(( WX + ASX )) $(( WY + ASY )) || true
+  sleep 0.5
+  DECK=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r ASX ASY < <(python3 - "$DECK" <<'PY3'
+import re,sys
+m=re.search(r'gnosix\.appstack rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY3
+)
+  click_nested "$ASX" "$ASY" 0xC0
+  if ! wait_log 'GNOS_UX_APPSTACK state=opened' 5; then
+    echo JOKERS_APPSTACK_OPEN_FAILED >&2
+    exit 1
+  fi
+  APP_LINE=""
+  for _ in $(seq 1 50); do
+    APP_LINE=$(grep '^GNOS_UX_APPSTACK ' "$RUN/logs/scene.out" | grep 'rail=\[' | tail -1 || true)
+    [ -n "$APP_LINE" ] && break
+    sleep 0.1
+  done
+  if [ -z "$APP_LINE" ]; then
+    echo JOKERS_FRAME_FAILED >&2
+    exit 1
+  fi
+  read -r JRX JRY < <(python3 - "$APP_LINE" <<'PY3'
+import re,sys
+m=re.search(r'\{jokers rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY3
+)
+  echo "JOKERS_RAIL=$JRX,$JRY"
+  click_nested "$JRX" "$JRY" 0xC0
+  if ! wait_log 'GNOS_UX_APPSTACK state=.*scope=jokers.*tiles=\[.*joker-macro-focus-mode' 5; then
+    echo JOKERS_TAB_FAILED >&2
+    grep '^GNOS_UX_APPSTACK ' "$RUN/logs/scene.out" | tail -3 | cut -c1-400 >&2
+    exit 1
+  fi
+  if ! grep '^GNOS_UX_APPSTACK state=.*scope=jokers.*tiles=\[' "$RUN/logs/scene.out" | tail -1 | grep -q 'joker-macro-morning'; then
+    echo JOKERS_MORNING_MISSING >&2
+    grep '^GNOS_UX_APPSTACK ' "$RUN/logs/scene.out" | tail -2 | cut -c1-400 >&2
+    exit 1
+  fi
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  sleep 0.8
+  screenshot 08d-appstack-jokers.png
+  echo JOKERS_CAPTURE_OK
   exit 0
 fi
 # 4) Click settings deck module

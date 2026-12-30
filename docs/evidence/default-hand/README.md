@@ -29,3 +29,9 @@ pins=[com.mitchellh.ghostty.desktop;micro.desktop;google-chrome-beta.desktop;mpv
 `0.0071`) ; `applications` `0.0195`/`0.0552`/`0.0189` ; `deck-jetons`
 `0.0193`/`0.0425`/`0.0192` ; `deck-formes` luma `0.0081` ; `reglages` luma
 `0.0193`. Rapports `q9-bureau-nu-report*.json`.
+
+**Mise à jour 2026-12-30 (ADR-021)** : l’autorité des macros est portée ;
+la main par défaut ajoute le Joker `joker:macro.focus-mode` en septième
+carte et le rôle Fichiers accepte `Filesystem` en dernier recours. Le reçu
+ci-dessus (`count=5`, sans Joker) est celui de l’incrément ADR-015 ; la
+recapture `docs/evidence/macros-jokers/` montre `count=7` avec le Joker.

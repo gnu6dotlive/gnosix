@@ -160,12 +160,12 @@ pub fn rail_entries(catalogue: &[AppCategory], results: Option<&[AppRow]>) -> Ve
     scopes
         .map(|scope| {
             let count = results.map(|rows| match scope {
-                StackTab::All => rows.len(),
+                StackTab::All => rows.iter().filter(|r| r.joker.is_none()).count(),
                 StackTab::Category(c) => rows
                     .iter()
-                    .filter(|r| AppCategory::of(&r.categories) == c)
+                    .filter(|r| r.joker.is_none() && AppCategory::of(&r.categories) == c)
                     .count(),
-                StackTab::Jokers => 0,
+                StackTab::Jokers => rows.iter().filter(|r| r.joker.is_some()).count(),
             });
             RailEntry {
                 scope,
@@ -321,9 +321,11 @@ pub fn lay_out(
         // results, still in the search's order.
         let indices: Vec<usize> = (0..rows.len())
             .filter(|&i| match tab {
-                StackTab::All => true,
-                StackTab::Category(c) => AppCategory::of(&rows[i].categories) == c,
-                StackTab::Jokers => false,
+                StackTab::All => rows[i].joker.is_none(),
+                StackTab::Category(c) => {
+                    rows[i].joker.is_none() && AppCategory::of(&rows[i].categories) == c
+                }
+                StackTab::Jokers => rows[i].joker.is_some(),
             })
             .collect();
         let rows_len = indices.len();
@@ -336,11 +338,20 @@ pub fn lay_out(
     layout.columns = columns;
     let in_tab: Vec<usize> = (0..rows.len())
         .filter(|&i| match tab {
-            StackTab::All => true,
-            StackTab::Category(c) => AppCategory::of(&rows[i].categories) == c,
-            StackTab::Jokers => false,
+            StackTab::All => rows[i].joker.is_none(),
+            StackTab::Category(c) => {
+                rows[i].joker.is_none() && AppCategory::of(&rows[i].categories) == c
+            }
+            StackTab::Jokers => rows[i].joker.is_some(),
         })
         .collect();
+    if tab == StackTab::Jokers {
+        // K2 (V-008): the Jokers rubric is the table's order, no letter
+        // headings; searching keeps the scene's score order.
+        place_tiles(&mut layout, &in_tab, &mut y, columns);
+        layout.height = y.max(0.0);
+        return layout;
+    }
     let mut sections: Vec<(String, Vec<usize>)> = Vec::new();
     if tab == StackTab::All {
         let mut frequent: Vec<usize> = in_tab
@@ -456,6 +467,7 @@ mod tests {
             categories: categories.iter().map(|c| (*c).to_owned()).collect(),
             running: false,
             pinned: false,
+            joker: None,
         }
     }
 
@@ -718,5 +730,57 @@ mod tests {
         assert_eq!(entries.last().unwrap().count, Some(0));
         assert!(!entries.last().unwrap().enabled);
         assert_eq!(StackTab::Jokers.label(), "Jokers");
+    }
+
+    fn joker(id: &'static str, name: &str) -> AppRow {
+        let mut row = row(&id.replace('.', "-"), name, &[]);
+        row.joker = Some(id);
+        row
+    }
+
+    #[test]
+    fn jokers_are_counted_in_the_star_scope_and_never_in_all_or_a_suit() {
+        use AppCategory::*;
+        let rows = vec![
+            row("mail", "Mail", &["Network"]),
+            row("term", "Terminal", &["System"]),
+            joker("macro.focus-mode", "Focus mode"),
+            joker("macro.morning", "Morning"),
+        ];
+        let entries = rail_entries(&[Internet, System], Some(&rows));
+        let seen: Vec<(&str, Option<usize>, bool)> = entries
+            .iter()
+            .map(|e| (e.scope.slug(), e.count, e.enabled))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("all", Some(2), true),
+                ("internet", Some(1), true),
+                ("system", Some(1), true),
+                ("jokers", Some(2), true),
+            ]
+        );
+        let all = lay_out(&rows, &LaunchFrequency::default(), StackTab::All, false, 6);
+        let names = |layout: &ContentLayout| -> Vec<String> {
+            layout
+                .tiles
+                .iter()
+                .filter_map(|&i| match &layout.items[i] {
+                    Laid::Tile { row, .. } => Some(rows[*row].name.clone()),
+                    Laid::Heading { .. } => None,
+                })
+                .collect()
+        };
+        assert_eq!(names(&all), ["Mail", "Terminal"]);
+        let jokers = lay_out(
+            &rows,
+            &LaunchFrequency::default(),
+            StackTab::Jokers,
+            false,
+            6,
+        );
+        assert_eq!(names(&jokers), ["Focus mode", "Morning"]);
+        assert!(jokers.items.iter().all(|i| matches!(i, Laid::Tile { .. })));
     }
 }

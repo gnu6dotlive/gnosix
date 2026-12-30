@@ -85,3 +85,13 @@ no explicit choice to read.
   `default_roles_prefer_a_category_match_over_a_name_hint` (priorité de la
   catégorie). Preuve d’exécution : `docs/evidence/default-hand/` ; Q9 v2
   recapturée, les 15 états passent.
+
+## Mise à jour 2026-12-30 — Joker et repli Fichiers (ADR-021)
+
+- La main par défaut compte désormais le septième emplacement de la
+  maquette : `joker:macro.focus-mode` (l’autorité des macros est portée par
+  ADR-021). Elle compte six cartes applicatives + le Joker.
+- Le rôle Fichiers accepte aussi la catégorie `Filesystem` en dernier
+  recours (`FileManager`/`FileTools` d’abord), afin que les six rôles
+  applicatifs restent remplis sur un catalogue minimal ; la grille de sept
+  cartes native s’aligne alors sur celle de la maquette (Q9).

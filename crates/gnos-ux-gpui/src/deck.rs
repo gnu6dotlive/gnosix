@@ -17,6 +17,7 @@
 //! - **Identity is the key**, never the name: the entry id, or `class:<class>`
 //!   for an unresolved window.
 
+use crate::macros::DefaultRoleKind;
 use crate::product_runtime::ProductInstalledApplicationContent;
 use crate::product_scene::ProductApplicationContent;
 use blobin_ui_core::layout::Rect;
@@ -360,117 +361,171 @@ struct DefaultRole {
     hints: &'static [&'static str],
 }
 
-const DEFAULT_ROLES: [DefaultRole; 6] = [
-    DefaultRole {
-        categories: &["FileManager", "FileTools"],
-        hints: &[
-            "nautilus",
-            "dolphin",
-            "thunar",
-            "nemo",
-            "pcmanfm",
-            "caja",
-            "spacefm",
-            "skwir",
-            "spacedrive",
-            "files",
-            "filemanager",
-            "gnosix-filemanager",
-        ],
-    },
-    DefaultRole {
-        categories: &["TerminalEmulator"],
-        hints: &[
-            "terminal",
-            "foot",
-            "kitty",
-            "alacritty",
-            "konsole",
-            "ghostty",
-            "wezterm",
-            "xterm",
-            "gnome-terminal",
-        ],
-    },
-    DefaultRole {
-        categories: &["TextEditor", "IDE"],
-        hints: &[
-            "code",
-            "vscodium",
-            "codium",
-            "antigravity-ide",
-            "geany",
-            "kate",
-            "gedit",
-            "gnome-text-editor",
-            "micro",
-            "vim",
-            "nvim",
-            "neovim",
-            "emacs",
-            "zed",
-            "editor",
-        ],
-    },
-    DefaultRole {
-        categories: &["WebBrowser"],
-        hints: &[
-            "firefox",
-            "librewolf",
-            "chromium",
-            "chrome",
-            "google-chrome-beta",
-            "brave",
-            "vivaldi",
-            "helium",
-            "epiphany",
-            "browser",
-        ],
-    },
-    DefaultRole {
-        categories: &["AudioPlayer", "Player"],
-        hints: &[
-            "spotify",
-            "rhythmbox",
-            "amberol",
-            "lollypop",
-            "elisa",
-            "audacious",
-            "mpv",
-            "vlc",
-            "clementine",
-            "strawberry",
-            "music",
-        ],
-    },
-    DefaultRole {
-        categories: &["Chat", "InstantMessaging"],
-        hints: &[
-            "discord", "telegram", "slack", "signal", "whatsapp", "element", "fractal", "nheko",
-            "chat",
-        ],
-    },
+const DEFAULT_ROLES: [(DefaultRoleKind, DefaultRole); 6] = [
+    (
+        DefaultRoleKind::Files,
+        DefaultRole {
+            categories: &["FileManager", "FileTools", "Filesystem"],
+            hints: &[
+                "nautilus",
+                "dolphin",
+                "thunar",
+                "nemo",
+                "pcmanfm",
+                "caja",
+                "spacefm",
+                "skwir",
+                "spacedrive",
+                "files",
+                "filemanager",
+                "gnosix-filemanager",
+            ],
+        },
+    ),
+    (
+        DefaultRoleKind::Terminal,
+        DefaultRole {
+            categories: &["TerminalEmulator"],
+            hints: &[
+                "terminal",
+                "foot",
+                "kitty",
+                "alacritty",
+                "konsole",
+                "ghostty",
+                "wezterm",
+                "xterm",
+                "gnome-terminal",
+            ],
+        },
+    ),
+    (
+        DefaultRoleKind::Editor,
+        DefaultRole {
+            categories: &["TextEditor", "IDE"],
+            hints: &[
+                "code",
+                "vscodium",
+                "codium",
+                "antigravity-ide",
+                "geany",
+                "kate",
+                "gedit",
+                "gnome-text-editor",
+                "micro",
+                "vim",
+                "nvim",
+                "neovim",
+                "emacs",
+                "zed",
+                "editor",
+            ],
+        },
+    ),
+    (
+        DefaultRoleKind::Browser,
+        DefaultRole {
+            categories: &["WebBrowser"],
+            hints: &[
+                "firefox",
+                "librewolf",
+                "chromium",
+                "chrome",
+                "google-chrome-beta",
+                "brave",
+                "vivaldi",
+                "helium",
+                "epiphany",
+                "browser",
+            ],
+        },
+    ),
+    (
+        DefaultRoleKind::Music,
+        DefaultRole {
+            categories: &["AudioPlayer", "Player"],
+            hints: &[
+                "spotify",
+                "rhythmbox",
+                "amberol",
+                "lollypop",
+                "elisa",
+                "audacious",
+                "mpv",
+                "vlc",
+                "clementine",
+                "strawberry",
+                "music",
+            ],
+        },
+    ),
+    (
+        DefaultRoleKind::Chat,
+        DefaultRole {
+            categories: &["Chat", "InstantMessaging"],
+            hints: &[
+                "discord", "telegram", "slack", "signal", "whatsapp", "element", "fractal",
+                "nheko", "chat",
+            ],
+        },
+    ),
 ];
+
+fn role_spec(kind: DefaultRoleKind) -> &'static DefaultRole {
+    &DEFAULT_ROLES
+        .iter()
+        .find(|(role, _)| *role == kind)
+        .expect("every role has a specification")
+        .1
+}
+
+/// The installed application filling one role, without considering another
+/// role's choice (ADR-015; a macro step launches this application).
+pub fn role_entry(
+    installed: &[ProductInstalledApplicationContent],
+    kind: DefaultRoleKind,
+) -> Option<usize> {
+    pick_role(installed, kind, &[])
+}
+
+fn pick_role(
+    installed: &[ProductInstalledApplicationContent],
+    kind: DefaultRoleKind,
+    selected: &[String],
+) -> Option<usize> {
+    let role = role_spec(kind);
+    let available = |entry: &ProductInstalledApplicationContent| {
+        !selected
+            .iter()
+            .any(|pin| pin == entry.reference.entry().as_str())
+    };
+    installed
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| available(entry))
+        .find(|(_, entry)| role_matches_categories(role, entry))
+        .or_else(|| {
+            installed
+                .iter()
+                .enumerate()
+                .filter(|(_, entry)| available(entry))
+                .find(|(_, entry)| role_matches_hint(role, entry))
+        })
+        .map(|(index, _)| index)
+}
 
 pub fn default_pins(installed: &[ProductInstalledApplicationContent]) -> Vec<String> {
     let mut pins: Vec<String> = Vec::new();
-    for role in DEFAULT_ROLES {
-        let available = |entry: &&ProductInstalledApplicationContent| {
-            !pins
-                .iter()
-                .any(|pin| pin == entry.reference.entry().as_str())
+    for (kind, _) in DEFAULT_ROLES {
+        let Some(index) = pick_role(installed, kind, &pins) else {
+            continue;
         };
-        let entry = installed
-            .iter()
-            .find(|entry| available(entry) && role_matches_categories(&role, entry))
-            .or_else(|| {
-                installed
-                    .iter()
-                    .find(|entry| available(entry) && role_matches_hint(&role, entry))
-            });
-        if let Some(entry) = entry {
-            pins.push(entry.reference.entry().as_str().to_owned());
-        }
+        pins.push(installed[index].reference.entry().as_str().to_owned());
+    }
+    // V-008: the mockup hand closes with the Focus mode Joker; its macro is
+    // in the authority's table, so the default hand carries its card.
+    if crate::macros::get("macro.focus-mode").is_some() {
+        pins.push(crate::macros::joker_key("macro.focus-mode"));
     }
     pins
 }
@@ -534,6 +589,21 @@ pub fn deck_cards(
     let mut cards: Vec<DeckCard> = Vec::new();
     for pin in pins {
         if cards.iter().any(|c| &c.key == pin) {
+            continue;
+        }
+        if let Some(macro_id) = crate::macros::joker_macro(pin) {
+            if let Some(def) = crate::macros::get(macro_id) {
+                cards.push(DeckCard {
+                    key: pin.clone(),
+                    entry: None,
+                    name: crate::macros::display_name(def).to_owned(),
+                    icon: None,
+                    pinned: true,
+                    windows: Vec::new(),
+                    focused: false,
+                    suit: "★",
+                });
+            }
             continue;
         }
         if let Some(entry) = installed

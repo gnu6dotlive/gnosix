@@ -40,6 +40,7 @@ fn row(id: &str, name: &str) -> AppRow {
         categories: Vec::new(),
         running: false,
         pinned: false,
+        joker: None,
     }
 }
 
@@ -680,7 +681,11 @@ fn rail_host(rows: Vec<AppRow>, grows_up: bool) -> StackHost {
     let mut host = StackHost::new();
     host.set_geometry(geometry(grows_up));
     host.set_label_widths([80.0; 6]);
-    host.set_catalogue(rows.iter().map(|r| AppCategory::of(&r.categories)));
+    host.set_catalogue(
+        rows.iter()
+            .filter(|r| r.joker.is_none())
+            .map(|r| AppCategory::of(&r.categories)),
+    );
     host.set_rows(rows, "");
     host.open();
     settle(&mut host);
@@ -1535,4 +1540,34 @@ fn the_jokers_scope_is_selectable_and_says_no_macro() {
     let rail = f.rail.unwrap();
     assert_eq!(rail.entries.last().unwrap().scope, StackTab::Jokers);
     assert!(rail.entries.last().unwrap().current);
+}
+
+fn joker_row(id: &'static str, name: &str) -> AppRow {
+    let mut r = row(&id.replace('.', "-"), name);
+    r.joker = Some(id);
+    r.pinned = true;
+    r
+}
+
+#[test]
+fn the_jokers_tab_lists_the_macros_and_enter_runs_one() {
+    use crate::deck::stack_content::StackTab;
+    let mut rows = four_categories();
+    rows.push(joker_row("macro.focus-mode", "Focus mode"));
+    rows.push(joker_row("macro.morning", "Morning"));
+    let mut host = rail_host(rows, true);
+    assert!(host.select_tab(StackTab::Jokers));
+    settle(&mut host);
+    let f = host.frame().unwrap();
+    assert!(f.empty.is_none());
+    let names: Vec<_> = f.tiles.iter().map(|t| t.row.name.as_str()).collect();
+    assert_eq!(names, ["Focus mode", "Morning"]);
+    assert!(f.tiles.iter().all(|t| t.row.joker.is_some()));
+    assert!(
+        f.headings.is_empty(),
+        "the Jokers rubric has no letter headings"
+    );
+    let out = host.key(StackKey::Enter);
+    assert_eq!(out.macro_run, Some("macro.focus-mode"));
+    assert!(out.launch.is_none());
 }

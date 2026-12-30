@@ -86,6 +86,8 @@ mod desktop;
 #[cfg(feature = "component-lab")]
 mod launch_feedback;
 #[cfg(feature = "component-lab")]
+mod macros_host;
+#[cfg(feature = "component-lab")]
 mod osd;
 #[cfg(feature = "component-lab")]
 mod overflow;
