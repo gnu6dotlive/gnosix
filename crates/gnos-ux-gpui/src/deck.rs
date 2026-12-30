@@ -345,33 +345,160 @@ fn ignored(window: &ProductApplicationContent) -> bool {
 /// ADR-015 (V-006): the default hand when no pin preference exists.
 ///
 /// The mockup's product hand is six application cards (Files, Terminal,
-/// Editor, Browser, Music, Chat). The native shell has no site pages: it
-/// fills each role from the installed catalogue by desktop categories, in
-/// the catalogue's id order, without repeating an application. A fresh
-/// profile therefore starts with a useful Deck instead of only its modules;
-/// any explicit pin list (including the empty one) replaces it.
+/// Editor, Browser, Music, Chat) plus one macro Joker. The native shell has
+/// no site pages and no macro authority yet (V-008): it fills each of the
+/// six application roles from the installed catalogue in the mockup's order,
+/// without repeating an application. A role matches its freedesktop
+/// categories first (including the FileTools helper category for a file
+/// manager), and falls back to the usual application ids/names of that role
+/// when a desktop entry omits or mistypes its categories. A fresh profile
+/// therefore starts with a useful Deck instead of only its modules; any
+/// explicit pin list (including the empty one) replaces it.
+#[derive(Clone, Copy)]
+struct DefaultRole {
+    categories: &'static [&'static str],
+    hints: &'static [&'static str],
+}
+
+const DEFAULT_ROLES: [DefaultRole; 6] = [
+    DefaultRole {
+        categories: &["FileManager", "FileTools"],
+        hints: &[
+            "nautilus",
+            "dolphin",
+            "thunar",
+            "nemo",
+            "pcmanfm",
+            "caja",
+            "spacefm",
+            "skwir",
+            "spacedrive",
+            "files",
+            "filemanager",
+            "gnosix-filemanager",
+        ],
+    },
+    DefaultRole {
+        categories: &["TerminalEmulator"],
+        hints: &[
+            "terminal",
+            "foot",
+            "kitty",
+            "alacritty",
+            "konsole",
+            "ghostty",
+            "wezterm",
+            "xterm",
+            "gnome-terminal",
+        ],
+    },
+    DefaultRole {
+        categories: &["TextEditor", "IDE"],
+        hints: &[
+            "code",
+            "vscodium",
+            "codium",
+            "antigravity-ide",
+            "geany",
+            "kate",
+            "gedit",
+            "gnome-text-editor",
+            "micro",
+            "vim",
+            "nvim",
+            "neovim",
+            "emacs",
+            "zed",
+            "editor",
+        ],
+    },
+    DefaultRole {
+        categories: &["WebBrowser"],
+        hints: &[
+            "firefox",
+            "librewolf",
+            "chromium",
+            "chrome",
+            "google-chrome-beta",
+            "brave",
+            "vivaldi",
+            "helium",
+            "epiphany",
+            "browser",
+        ],
+    },
+    DefaultRole {
+        categories: &["AudioPlayer", "Player"],
+        hints: &[
+            "spotify",
+            "rhythmbox",
+            "amberol",
+            "lollypop",
+            "elisa",
+            "audacious",
+            "mpv",
+            "vlc",
+            "clementine",
+            "strawberry",
+            "music",
+        ],
+    },
+    DefaultRole {
+        categories: &["Chat", "InstantMessaging"],
+        hints: &[
+            "discord", "telegram", "slack", "signal", "whatsapp", "element", "fractal", "nheko",
+            "chat",
+        ],
+    },
+];
+
 pub fn default_pins(installed: &[ProductInstalledApplicationContent]) -> Vec<String> {
-    const ROLES: [fn(&ProductInstalledApplicationContent) -> bool; 6] = [
-        |entry| has_category(entry, &["FileManager"]),
-        |entry| has_category(entry, &["TerminalEmulator"]),
-        |entry| has_category(entry, &["TextEditor", "IDE"]),
-        |entry| has_category(entry, &["WebBrowser"]),
-        |entry| has_category(entry, &["AudioPlayer", "Player"]),
-        |entry| has_category(entry, &["Chat", "InstantMessaging"]),
-    ];
     let mut pins: Vec<String> = Vec::new();
-    for role in ROLES {
-        let Some(entry) = installed.iter().find(|entry| {
-            role(entry)
-                && !pins
-                    .iter()
-                    .any(|pin| pin == entry.reference.entry().as_str())
-        }) else {
-            continue;
+    for role in DEFAULT_ROLES {
+        let available = |entry: &&ProductInstalledApplicationContent| {
+            !pins
+                .iter()
+                .any(|pin| pin == entry.reference.entry().as_str())
         };
-        pins.push(entry.reference.entry().as_str().to_owned());
+        let entry = installed
+            .iter()
+            .find(|entry| available(entry) && role_matches_categories(&role, entry))
+            .or_else(|| {
+                installed
+                    .iter()
+                    .find(|entry| available(entry) && role_matches_hint(&role, entry))
+            });
+        if let Some(entry) = entry {
+            pins.push(entry.reference.entry().as_str().to_owned());
+        }
     }
     pins
+}
+
+fn role_matches_categories(role: &DefaultRole, entry: &ProductInstalledApplicationContent) -> bool {
+    role.categories
+        .iter()
+        .any(|wanted| has_category(entry, &[wanted]))
+}
+
+/// ADR-015 amendment: a role's usual application names cover desktop entries
+/// whose Categories are missing or incomplete (the mockup's own hand names:
+/// Files, Terminal, Editor, Browser, Music, Chat).
+fn role_matches_hint(role: &DefaultRole, entry: &ProductInstalledApplicationContent) -> bool {
+    let id = entry.reference.entry().as_str().to_lowercase();
+    let stem = id.strip_suffix(".desktop").unwrap_or(&id);
+    let stem_parts: Vec<&str> = stem
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .collect();
+    let name = entry.name.to_lowercase();
+    let name_words: Vec<&str> = name
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .collect();
+    role.hints.iter().any(|hint| {
+        stem == *hint || stem_parts.contains(hint) || name_words.contains(hint) || name == *hint
+    })
 }
 
 fn has_category(entry: &ProductInstalledApplicationContent, wanted: &[&str]) -> bool {

@@ -607,3 +607,48 @@ fn the_spread_approaches_exponentially_and_blends_the_token_gap() {
         "{half_gap}"
     );
 }
+
+#[test]
+fn default_roles_cover_file_tools_and_mockup_names_without_categories() {
+    let installed = installed_with(
+        "aliases",
+        &[
+            ("org.gnome.Nautilus.desktop", "Files", "System;FileTools;"),
+            ("kitty.desktop", "Kitty", ""),
+            ("org.gnome.TextEditor.desktop", "Text Editor", ""),
+            ("firefox.desktop", "Firefox", ""),
+            ("spotify.desktop", "Spotify", ""),
+            ("discord.desktop", "Discord", ""),
+        ],
+    );
+    assert_eq!(
+        default_pins(&installed),
+        [
+            "org.gnome.Nautilus.desktop",
+            "kitty.desktop",
+            "org.gnome.TextEditor.desktop",
+            "firefox.desktop",
+            "spotify.desktop",
+            "discord.desktop"
+        ],
+        "FileTools fills Files, then usual ids/names fill a role with no category"
+    );
+}
+
+#[test]
+fn default_roles_prefer_a_category_match_over_a_name_hint() {
+    let installed = installed_with(
+        "priority",
+        &[
+            ("code.desktop", "Code", ""),
+            ("micro.desktop", "Micro", "Utility;TextEditor;"),
+        ],
+    );
+    assert_eq!(
+        default_pins(&installed),
+        ["micro.desktop"],
+        "a desktop category outranks a name hint for the same role"
+    );
+    let hint_only = installed_with("hint-only", &[("code.desktop", "Code", "Utility;")]);
+    assert_eq!(default_pins(&hint_only), ["code.desktop"]);
+}

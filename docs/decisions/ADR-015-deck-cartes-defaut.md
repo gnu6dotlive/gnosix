@@ -59,3 +59,29 @@ no explicit choice to read.
   mockup; the full metric still fails (`mae=0.0877`, `changed=0.8035`,
   `luma=0.0927`) because the remaining gaps are the Bar, material, clock
   and different installed app names/icons; **C-001 stays open**.
+
+## Amendement 2026-12-30 — rôles et replis alignés sur la main maquette
+
+- **Rôles** : les six rôles gardent l’ordre et les noms de la main maquette
+  (`Files`, `Terminal`, `Editor`, `Browser`, `Music`, `Chat`). Le rôle Files
+  accepte `FileManager` et `FileTools` (catégorie d’aide des gestionnaires de
+  fichiers) ; les autres gardent leurs catégories (`TerminalEmulator`,
+  `TextEditor`/`IDE`, `WebBrowser`, `AudioPlayer`/`Player`,
+  `Chat`/`InstantMessaging`).
+- **Repli par nom usuel** : quand aucune entrée installée ne porte la
+  catégorie d’un rôle, `default_pins` choisit la première entrée dont
+  l’identifiant ou le nom correspond aux applications habituelles du rôle
+  (Nautilus/Dolphin/Thunar/Files…, Kitty/Foot/Ghostty/Terminal…,
+  Code/Micro/Vim/Text Editor…, Firefox/Chromium/Chrome/Helium…,
+  Spotify/Mpv/Vlc…, Discord/Telegram/Slack…). Une correspondance par
+  catégorie reste prioritaire sur un indice de nom ; un logiciel déjà choisi
+  n’est jamais repris.
+- **Joker** : la main maquette compte un septième emplacement (Joker
+  `macro.focus-mode`) ; il reste hors main tant que l’autorité des macros
+  n’est pas portée (V-008), comme pour l’onglet ★ Jokers de l’AppStack
+  (ADR-019). La formule couvre donc les six rôles applicatifs.
+- **Tests ajoutés** : `default_roles_cover_file_tools_and_mockup_names_without_categories`
+  (FileTools + noms usuels sans catégories) et
+  `default_roles_prefer_a_category_match_over_a_name_hint` (priorité de la
+  catégorie). Preuve d’exécution : `docs/evidence/default-hand/` ; Q9 v2
+  recapturée, les 15 états passent.
