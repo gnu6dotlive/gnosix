@@ -58,7 +58,7 @@ fn window(byte: u8, class: &str) -> ProductApplicationContent {
 }
 
 #[test]
-fn pins_come_first_running_windows_join_their_pin_and_the_rest_follow() {
+fn open_windows_never_make_deck_cards_and_only_join_their_pinned_card() {
     let (catalog, installed) = catalog("order");
     let resolve = |class: &str| crate::reference_bar::resolve_window_entry(&catalog, class);
     let pins = vec![
@@ -78,28 +78,22 @@ fn pins_come_first_running_windows_join_their_pin_and_the_rest_follow() {
     let keys: Vec<&str> = cards.iter().map(|c| c.key.as_str()).collect();
     assert_eq!(
         keys,
-        [
-            "gamma-term.desktop",
-            "alpha-notes.desktop",
-            "beta-paint.desktop",
-            "class:unknown-tool"
-        ],
-        "pins in pin order (missing skipped), then running in observed order"
+        ["gamma-term.desktop", "alpha-notes.desktop"],
+        "ADR-029: only pinned hand cards; open windows never add cards"
     );
     assert!(
         cards[0].pinned && cards[0].running(),
-        "the window joined its pin"
+        "a pinned card still sees its running window"
     );
     assert!(cards[1].pinned && !cards[1].running());
-    assert_eq!(
-        cards[2].windows.len(),
-        2,
-        "grouped per entry via StartupWMClass"
-    );
-    assert!(cards[2].focused && !cards[0].focused);
-    assert_eq!(cards[3].entry, None);
-    assert_eq!(cards[3].badge(), "U");
     assert_eq!(cards[1].icon.as_deref(), Some("notes"));
+    // BetaPaint and unknown-tool are open but not in the hand: they are
+    // previewed in the workspace manager, not on the Deck.
+    assert!(
+        cards
+            .iter()
+            .all(|c| c.key != "beta-paint.desktop" && !c.key.starts_with("class:"))
+    );
 }
 
 #[test]
@@ -111,24 +105,27 @@ fn ignored_tags_never_make_an_appcard() {
 }
 
 #[test]
-fn the_layout_separates_pins_from_running_and_ends_with_the_modules() {
+fn the_layout_ends_the_hand_with_a_separator_then_the_modules() {
     use modules::DeckModuleId::{AppStack, Dictation, Settings};
     let (_, installed) = catalog("layout");
     let pins = vec!["alpha-notes.desktop".to_owned()];
     let cards = deck_cards(&pins, &installed, &[window(1, "x")], |_| None, |_| false);
     let layout = deck_layout(&cards, 100.0, 700.0);
-    assert_eq!(layout.cards.len(), 2);
-    assert_eq!(layout.separators.len(), 2, "pins | running | modules");
+    assert_eq!(
+        layout.cards.len(),
+        1,
+        "ADR-029: no running card on the Deck"
+    );
+    assert_eq!(layout.separators.len(), 1, "hand | modules");
     assert_eq!(layout.cards[0].x, 100.0 + PAD);
     assert!(layout.separators[0].x > layout.cards[0].x + CARD);
-    assert!(layout.cards[1].x > layout.separators[0].x);
     // DECK-MOD-01 / ADR-018: the default row of modules follows the
     // appcards, each a token of the appcards' size, overlapped by 42 % at
     // rest (`tok_stack`).
     let order: Vec<_> = layout.modules.iter().map(|(m, _)| *m).collect();
     assert_eq!(order, vec![Dictation, Settings, AppStack]);
     let overlap = -TOKEN * 0.42;
-    let mut previous_end = layout.separators[1].x + SEPARATOR + GAP;
+    let mut previous_end = layout.separators[0].x + SEPARATOR + GAP;
     let module_y = layout.cards[0].y + CARD_HEIGHT - TOKEN;
     for (index, (_, card)) in layout.modules.iter().enumerate() {
         assert_eq!((card.width, card.height), (TOKEN, TOKEN));
@@ -209,30 +206,26 @@ fn pins_round_trip_and_a_malformed_file_is_refused() {
 }
 
 #[test]
-fn running_cards_keep_their_first_observed_order_across_snapshots() {
-    let (_, installed) = catalog("observed");
+fn pinned_hand_order_is_never_resorted_by_open_windows() {
+    let (_, installed) = catalog("observed-order");
+    let pins = vec![
+        "alpha-notes.desktop".to_owned(),
+        "gamma-term.desktop".to_owned(),
+    ];
+    let cards = deck_cards(
+        &pins,
+        &installed,
+        &[window(1, "beta-paint")],
+        |_| None,
+        |_| false,
+    );
+    let keys: Vec<&str> = cards.iter().map(|c| c.key.as_str()).collect();
+    assert_eq!(keys, ["alpha-notes.desktop", "gamma-term.desktop"]);
     let mut seen = Vec::new();
-    let snapshot = |classes: &[&str]| {
-        let windows: Vec<_> = classes
-            .iter()
-            .enumerate()
-            .map(|(i, c)| window(i as u8 + 1, c))
-            .collect();
-        deck_cards(&[], &installed, &windows, |_| None, |_| false)
-    };
-    let keys = |cards: &[DeckCard]| cards.iter().map(|c| c.key.clone()).collect::<Vec<_>>();
-    let mut first = snapshot(&["b"]);
-    keep_observed_order(&mut first, &mut seen);
-    // The compositor now lists the newer window first.
-    let mut second = snapshot(&["c", "b"]);
-    keep_observed_order(&mut second, &mut seen);
-    assert_eq!(keys(&second), ["class:b", "class:c"]);
-    // b closes, then reopens: it is newer than c now.
-    let mut third = snapshot(&["c"]);
-    keep_observed_order(&mut third, &mut seen);
-    let mut fourth = snapshot(&["b", "c"]);
-    keep_observed_order(&mut fourth, &mut seen);
-    assert_eq!(keys(&fourth), ["class:c", "class:b"]);
+    let mut again = cards.clone();
+    keep_observed_order(&mut again, &mut seen);
+    let again_keys: Vec<&str> = again.iter().map(|c| c.key.as_str()).collect();
+    assert_eq!(again_keys, keys);
 }
 
 fn installed_with(

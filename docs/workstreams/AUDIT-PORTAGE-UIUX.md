@@ -64,3 +64,12 @@ le holdclick sur une fenêtre ouverte ; une fois la carte prise (anneau
 complet, `desktop.window -> held.card`), SUPER et CTRL peuvent être relâchés
 tant que le clic reste enfoncé — la carte reste grabée par le curseur.
 Implémentation à venir (bind + helper + machine d’état + tests imbriqués).
+
+## ADR-029 livré 2026-12-30 (étape 1)
+
+Le Deck n’affiche plus de cartes d’applications ouvertes non épinglées
+(`deck_cards` = main + Jokers + modules) ; les fenêtres ouvertes restent
+visibles dans le gestionnaire d’espaces (aperçus WS-03/WS-04) et rejoignent
+seulement leur carte épinglée. L’ordre de la cache est désormais global
+(`$XDG_STATE_HOME/gnosix/stash-order`), partagé entre moniteurs et scènes.
+Q9 `bureau-nu`/`applications` restent passants.
