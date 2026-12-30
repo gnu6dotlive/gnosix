@@ -281,3 +281,27 @@ produit.
   (signature cassée, carte « Edited by hand ») ; l’écriture suivante est
   refusée (`blocked=true`) sans toucher au fichier ni à la sauvegarde —
   vérifié dans `the_signed_block_writes_backs_up_refuses_hand_edits_and_rolls_back`.
+
+## Livraison 2026-12-30 — retuilage natif et vol `desktop.window -> deck.stash.card`
+
+- **Retuilage natif (`desktop.layout`, `retile_ms`)** : `motion_contracts`
+  porte `LayoutRect` et `Retile::pose_at` (interpolation sous l’ease du
+  contrat `desktop.layout`, test `a_retile_slides_its_rect_under_the_layout_contract_ease`).
+  `SceneHost::{start_deck_retile, apply_deck_retile, tick_deck_retile}` :
+  au dépôt d’une carte sur le Deck, les cartes déjà là glissent de leur
+  ancienne case à la nouvelle sur `retile_duration(retile_ms, landing_ms)`
+  (140 ms par défaut, toujours 40 ms avant l’atterrissage) ; la forme du
+  Deck est interpolée à chaque frame ; mouvement réduit ou retile 0 → saut.
+  Preuve imbriquée `deck-flight` : `GNOS_UX_RETILE state=start dur_ms=140
+  contract=desktop.layout->desktop.layout cards=7`, `settled frames=23`,
+  `DECK_FLIGHT_OK` (`docs/evidence/deck-retile/`).
+- **Deuxième contrat de vol natif (`desktop.window -> deck.stash.card`)** :
+  `SceneHost::start_stash_flight` sur `DropTarget::Stash` ; source = fantôme
+  tenu, cible = poignée de cache ; override Mouvements lu par
+  `SurfacePrefs::motion_for`. Preuve imbriquée `stash-flight` avec override
+  `dur=700 ms, path=straight, turn=flipX` : `GNOS_UX_FLIGHT state=start …
+  contract=desktop.window->deck.stash.card dur_ms=700 path=Straight
+  turn=FlipX`, `settled … p=1.000`, `GNOS_UX_STASH state=observed count=1`,
+  `STASH_FLIGHT_OK` (`docs/evidence/stash-flight/01j-stash-flight.png`).
+- Limite : le retuilage porte sur les cartes du Deck (surfaces composées par
+  le shell) ; les fenêtres Hyprland elles-mêmes ne sont pas animées.

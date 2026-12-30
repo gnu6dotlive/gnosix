@@ -316,8 +316,10 @@ impl SceneHost {
             | self.relayout_active()
             | self.tick_deck();
         #[cfg(feature = "component-lab")]
-        let surfaces_moving =
-            surfaces_moving | self.tick_bar_overlay_reveal(motion_now) | self.tick_deck_flight();
+        let surfaces_moving = surfaces_moving
+            | self.tick_bar_overlay_reveal(motion_now)
+            | self.tick_deck_flight()
+            | self.tick_deck_retile();
         if !self.effective_reduced_motion()
             && let Some((plan, started)) = &self.bar_transition_qualification
         {

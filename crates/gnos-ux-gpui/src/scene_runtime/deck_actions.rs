@@ -525,6 +525,9 @@ impl SceneHost {
             target.receipt()
         );
         if target == DropTarget::Stash {
+            // ADR-025: a running window card flies to the stash card under
+            // `desktop.window->deck.stash.card`.
+            self.start_stash_flight(&drag, cx);
             self.drop_on_stash(&drag.key, cx);
             self.deck_wave_reported = None;
             cx.notify();
@@ -548,9 +551,28 @@ impl SceneHost {
             (DropTarget::Stash, _) => None,
         };
         // ADR-025: a drop that lands in the Deck flies from the held card to
-        // its slot under the resolved `held.card->deck.*` contract.
+        // its slot under the resolved `held.card->deck.*` contract; the cards
+        // already there retile under `desktop.layout` before it lands.
+        let old_cards: Vec<(String, blobin_ui_core::layout::Rect)> = self
+            .deck_shape
+            .as_ref()
+            .map(|shape| {
+                self.deck_cards
+                    .iter()
+                    .zip(shape.cards.iter())
+                    .map(|(card, rect)| (card.key.clone(), *rect))
+                    .collect()
+            })
+            .unwrap_or_default();
         if matches!(target, DropTarget::Insert(_)) {
             self.start_deck_flight(&drag, target, cx);
+            if let Some(landing_ms) = self
+                .deck_flight
+                .as_ref()
+                .map(|flight| flight.flight.contract.dur_ms)
+            {
+                self.start_deck_retile(old_cards, landing_ms, cx);
+            }
         }
         if let Some(op) = op {
             self.drop_on_pins(&drag.key, target, op, cx);

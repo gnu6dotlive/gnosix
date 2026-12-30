@@ -615,6 +615,39 @@ pub fn face_at(phi: f32) -> (u8, f32) {
     }
 }
 
+/// A rectangle of the shell for the layout retile (`desktop.layout`): the
+/// shell's own surfaces (Deck cards) sliding to their new slots before the
+/// landing card touches down.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LayoutRect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+/// One object retiling from its old slot to its new one under the layout
+/// contract.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Retile {
+    pub from: LayoutRect,
+    pub to: LayoutRect,
+}
+
+impl Retile {
+    /// The slot at progress `p` in 0..=1 under the layout contract's ease.
+    pub fn pose_at(&self, contract: &MotionContract, p: f32) -> LayoutRect {
+        let e = ease(contract.ease, p.clamp(0.0, 1.0));
+        let mix = |a: f32, b: f32| a + (b - a) * e;
+        LayoutRect {
+            x: mix(self.from.x, self.to.x),
+            y: mix(self.from.y, self.to.y),
+            w: mix(self.from.w, self.to.w),
+            h: mix(self.from.h, self.to.h),
+        }
+    }
+}
+
 /// How long the retile of a launch lasts: the setting (or the layout
 /// contract's), never longer than the landing's flight less the margin, so
 /// the windows already there have arrived before the card lands. 0 is a
@@ -764,6 +797,42 @@ mod tests {
         assert_eq!(reduced.arc, 0.0);
         short.dur_ms = 120.0;
         assert_eq!(reduced_contract(&short).unwrap().dur_ms, 60.0);
+    }
+
+    #[test]
+    fn a_retile_slides_its_rect_under_the_layout_contract_ease() {
+        let reg = MotionRegistry::defaults();
+        let contract = reg
+            .resolve("desktop.layout", "desktop.layout", &BTreeMap::new())
+            .expect("layout contract");
+        assert_eq!(contract.ease, ContractEase::Out);
+        let from = LayoutRect {
+            x: 0.0,
+            y: 100.0,
+            w: 40.0,
+            h: 60.0,
+        };
+        let to = LayoutRect {
+            x: 80.0,
+            y: 100.0,
+            w: 48.0,
+            h: 60.0,
+        };
+        let retile = Retile { from, to };
+        assert_eq!(retile.pose_at(&contract, 0.0), from);
+        assert_eq!(retile.pose_at(&contract, 1.0), to);
+        // Out at 0.5 is 0.875: x = 70, w = 47.
+        let mid = retile.pose_at(&contract, 0.5);
+        assert!((mid.x - 70.0).abs() < 1e-3);
+        assert!((mid.w - 47.0).abs() < 1e-3);
+        assert_eq!(mid.y, 100.0);
+        // A linear contract moves proportionally; p is clamped.
+        let linear = MotionContract {
+            ease: ContractEase::Linear,
+            ..contract
+        };
+        assert!((retile.pose_at(&linear, 0.25).x - 20.0).abs() < 1e-3);
+        assert_eq!(retile.pose_at(&linear, 2.0), to);
     }
 
     #[test]

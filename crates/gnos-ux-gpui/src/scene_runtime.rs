@@ -452,6 +452,9 @@ struct SceneHost {
     /// ADR-025: the landing flight of a card dropped on the Deck.
     #[cfg(feature = "component-lab")]
     deck_flight: Option<deck_flight::DeckFlight>,
+    /// ADR-025: the retile of the Deck's cards under `desktop.layout`.
+    #[cfg(feature = "component-lab")]
+    deck_retile: Option<deck_flight::DeckRetile>,
     /// BAR-04B: how far the Deck has slid out (0 shown, 1 hidden), where it
     /// is going, what waits for its delay, and the pointer it answers.
     #[cfg(feature = "component-lab")]
@@ -1818,6 +1821,8 @@ connectivity={} checked={} overlay={} scene_output={}",
             deck_last_pointer: None,
             #[cfg(feature = "component-lab")]
             deck_flight: None,
+            #[cfg(feature = "component-lab")]
+            deck_retile: None,
             #[cfg(feature = "component-lab")]
             deck_hide: 0.0,
             #[cfg(feature = "component-lab")]
@@ -3198,6 +3203,8 @@ impl Render for SceneHost {
                         )),
                     };
                 }
+                #[cfg(feature = "component-lab")]
+                self.apply_deck_retile(&mut shape);
                 self.deck_shape = Some(shape);
                 self.report_deck_drag();
                 // A drag reports where it lands, not every step of the row;

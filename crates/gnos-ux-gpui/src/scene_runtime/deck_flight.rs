@@ -14,15 +14,174 @@ use std::path::PathBuf;
 
 #[derive(Clone)]
 pub(super) struct DeckFlight {
-    key: String,
-    name: String,
-    icon: Option<PathBuf>,
-    suit: &'static str,
-    flight: Flight,
+    pub(super) key: String,
+    pub(super) name: String,
+    pub(super) icon: Option<PathBuf>,
+    pub(super) suit: &'static str,
+    pub(super) flight: Flight,
+    pub(super) started: Instant,
+}
+
+/// ADR-025: the Deck's cards sliding from their old slots to their new ones
+/// under the layout contract (`desktop.layout`) while the landing card flies.
+#[derive(Clone)]
+pub(super) struct DeckRetile {
+    old: Vec<(String, blobin_ui_core::layout::Rect)>,
+    contract: crate::motion_contracts::MotionContract,
+    duration_ms: f32,
     started: Instant,
+    frames: u32,
+}
+
+fn pose(rect: blobin_ui_core::layout::Rect) -> crate::motion_contracts::LayoutRect {
+    crate::motion_contracts::LayoutRect {
+        x: rect.x,
+        y: rect.y,
+        w: rect.width,
+        h: rect.height,
+    }
 }
 
 impl SceneHost {
+    /// ADR-025: a running window card dropped on the stash handle flies to
+    /// the stash card under `desktop.window->deck.stash.card`, reading the
+    /// operator's override from Mouvements.
+    pub(super) fn start_stash_flight(
+        &mut self,
+        drag: &crate::deck::drag::DeckDrag,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(mut contract) =
+            crate::surface_prefs::current().motion_for("desktop.window", "deck.stash.card")
+        else {
+            return false;
+        };
+        if self.effective_reduced_motion() {
+            let Some(reduced) = crate::motion_contracts::reduced_contract(&contract) else {
+                return false;
+            };
+            contract = reduced;
+        }
+        let Some(shape) = self.deck_shape.as_ref() else {
+            return false;
+        };
+        let handle = crate::product_stash::handle_rect(shape.base);
+        let to = Pose {
+            x: handle.x,
+            y: handle.y,
+            w: handle.width,
+            h: handle.height,
+            rot: 0.0,
+        };
+        let ghost = drag.ghost();
+        let from = Pose {
+            x: ghost.x,
+            y: ghost.y,
+            w: ghost.width,
+            h: ghost.height,
+            rot: 0.0,
+        };
+        let flight = Flight::new(contract.clone(), from, to);
+        println!(
+            "GNOS_UX_FLIGHT state=start key={} contract={} dur_ms={:.0} path={:?} turn={:?} arc={:.1}",
+            drag.key,
+            contract.key(),
+            contract.dur_ms,
+            contract.path,
+            contract.turn,
+            contract.arc
+        );
+        self.deck_flight = Some(DeckFlight {
+            key: drag.key.clone(),
+            name: drag.name.clone(),
+            icon: drag.icon.clone(),
+            suit: drag.suit,
+            flight,
+            started: Instant::now(),
+        });
+        self.start_motion_driver(cx);
+        true
+    }
+
+    /// ADR-025: retile the Deck's cards from their old slots to the new ones
+    /// under `desktop.layout`, for `retile_ms` but ending 40 ms before the
+    /// landing. Returns false under reduced motion or with a 0 setting.
+    pub(super) fn start_deck_retile(
+        &mut self,
+        old: Vec<(String, blobin_ui_core::layout::Rect)>,
+        landing_ms: f32,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.effective_reduced_motion() || old.len() < 2 {
+            return false;
+        }
+        let prefs = crate::surface_prefs::current();
+        let Some(contract) = prefs.motion_for("desktop.layout", "desktop.layout") else {
+            return false;
+        };
+        let duration_ms =
+            crate::motion_contracts::retile_duration(prefs.motion_retile_ms as f32, landing_ms);
+        if duration_ms <= 0.0 {
+            return false;
+        }
+        println!(
+            "GNOS_UX_RETILE state=start dur_ms={duration_ms:.0} contract={} cards={}",
+            contract.key(),
+            old.len()
+        );
+        self.deck_retile = Some(DeckRetile {
+            old,
+            contract,
+            duration_ms,
+            started: Instant::now(),
+            frames: 0,
+        });
+        self.start_motion_driver(cx);
+        true
+    }
+
+    /// Apply the running retile to the freshly laid out Deck shape: every
+    /// card that was there slides from its old slot to the new one.
+    pub(super) fn apply_deck_retile(&self, shape: &mut crate::deck::wave::DeckShape) {
+        let Some(retile) = &self.deck_retile else {
+            return;
+        };
+        let elapsed_ms = retile.started.elapsed().as_secs_f32() * 1000.0;
+        let p = (elapsed_ms / retile.duration_ms.max(1.0)).clamp(0.0, 1.0);
+        for (index, card) in self.deck_cards.iter().enumerate() {
+            let Some((_, old)) = retile.old.iter().find(|(key, _)| key == &card.key) else {
+                continue;
+            };
+            let Some(rect) = shape.cards.get_mut(index) else {
+                continue;
+            };
+            let slide = crate::motion_contracts::Retile {
+                from: pose(*old),
+                to: pose(*rect),
+            };
+            let at = slide.pose_at(&retile.contract, p);
+            *rect = blobin_ui_core::layout::Rect::new(at.x, at.y, at.w, at.h);
+        }
+    }
+
+    /// Advance the retile; true while it still slides.
+    pub(super) fn tick_deck_retile(&mut self) -> bool {
+        let Some(retile) = &mut self.deck_retile else {
+            return false;
+        };
+        retile.frames += 1;
+        let elapsed_ms = retile.started.elapsed().as_secs_f32() * 1000.0;
+        if elapsed_ms >= retile.duration_ms {
+            let frames = retile.frames;
+            let contract = retile.contract.key();
+            println!("GNOS_UX_RETILE state=settled frames={frames} contract={contract}");
+            self.deck_retile = None;
+            false
+        } else {
+            true
+        }
+    }
+
     /// Start a landing flight for a drop that lands in the Deck's pins.
     /// Returns whether a flight was started (false under a snapping reduced
     /// motion or when there is no resolved contract/slot).

@@ -677,6 +677,11 @@ PYD
     grep -E 'GNOS_UX_FLIGHT|GNOS_UX_DECK_DRAG' "$RUN/logs/scene.out" | tail -6 >&2
     exit 1
   fi
+  if ! wait_log 'GNOS_UX_RETILE state=start dur_ms=140 contract=desktop.layout->desktop.layout' 3; then
+    echo DECK_RETILE_START_FAILED >&2
+    grep -E 'GNOS_UX_RETILE|GNOS_UX_FLIGHT' "$RUN/logs/scene.out" | tail -6 >&2
+    exit 1
+  fi
   sleep 0.25
   screenshot 01i-deck-flight.png
   if ! wait_log 'GNOS_UX_FLIGHT state=settled key=.* contract=held.card->deck.*' 3; then
@@ -684,8 +689,73 @@ PYD
     grep 'GNOS_UX_FLIGHT' "$RUN/logs/scene.out" | tail -4 >&2
     exit 1
   fi
-  grep 'GNOS_UX_FLIGHT' "$RUN/logs/scene.out" | tail -2
+  if ! wait_log 'GNOS_UX_RETILE state=settled' 3; then
+    echo DECK_RETILE_SETTLE_FAILED >&2
+    grep 'GNOS_UX_RETILE' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  grep -E 'GNOS_UX_FLIGHT|GNOS_UX_RETILE' "$RUN/logs/scene.out" | tail -4
   echo DECK_FLIGHT_OK
+  exit 0
+fi
+# 0a3) ADR-025: a running window card dropped on the stash handle flies under
+# the resolved desktop.window->deck.stash.card contract (override from Mouvements).
+if [ "${GNOS_INTERACT_STOP:-}" = "stash-flight" ]; then
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 1:1 1:0 >/dev/null 2>&1 || true
+  sleep 0.4
+  setsid weston-terminal >/dev/null 2>&1 &
+  if ! wait_log 'GNOS_UX_DECK .*class:org\.freedesktop\.weston\.wayland-terminal' 15; then
+    echo STASH_FLIGHT_WINDOW_MISSING >&2
+    grep 'GNOS_UX_DECK' "$RUN/logs/scene.out" | tail -2 >&2
+    exit 1
+  fi
+  sleep 0.6
+  DECK_LINE=$(grep 'GNOS_UX_DECK deck=.*class:org.freedesktop.weston.wayland-terminal' "$RUN/logs/scene.out" | tail -1)
+  read -r TCX TCY < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'\{class:org\.freedesktop\.weston\.wayland-terminal[^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  STASH_LINE=$(grep 'GNOS_UX_STASH state=observed' "$RUN/logs/scene.out" | tail -1)
+  read -r SHX SHY < <(python3 - "$STASH_LINE" <<'PYD'
+import re,sys
+m=re.search(r'rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "STASH_FLIGHT_CARD=$TCX,$TCY HANDLE=$SHX,$SHY"
+  move_host_abs $(( WX + TCX )) $(( WY + TCY )) || true
+  sleep 0.2
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x40 >/dev/null 2>&1
+  sleep 0.2
+  move_host_abs $(( WX + SHX )) $(( WY + SHY )) || true
+  if ! wait_log 'GNOS_UX_DECK_DRAG state=start source=card' 5; then
+    echo STASH_FLIGHT_DRAG_FAILED >&2
+    grep -E 'GNOS_UX_DECK_DRAG|GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  sleep 0.2
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool click 0x80 >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_FLIGHT state=start key=class:.* contract=desktop.window->deck.stash.card dur_ms=700 path=Straight turn=FlipX' 4; then
+    echo STASH_FLIGHT_START_FAILED >&2
+    grep -E 'GNOS_UX_FLIGHT|GNOS_UX_DECK_DRAG' "$RUN/logs/scene.out" | tail -6 >&2
+    exit 1
+  fi
+  sleep 0.25
+  screenshot 01j-stash-flight.png
+  if ! wait_log 'GNOS_UX_FLIGHT state=settled key=class:.* contract=desktop.window->deck.stash.card' 3; then
+    echo STASH_FLIGHT_SETTLE_FAILED >&2
+    grep 'GNOS_UX_FLIGHT' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  if ! wait_log 'GNOS_UX_STASH state=observed count=1' 5; then
+    echo STASH_FLIGHT_NOT_STASHED >&2
+    grep 'GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  grep -E 'GNOS_UX_FLIGHT|GNOS_UX_STASH state=observed' "$RUN/logs/scene.out" | tail -4
+  echo STASH_FLIGHT_OK
   exit 0
 fi
 # 0b) V-006: a held card keeps the Deck's form and face (capture mid-drag).
