@@ -383,6 +383,12 @@ pub enum LiveControl {
     Wm(crate::wm_options::WmOption, i8),
     /// ADR-007: one focus-frame or edge control, one step in a direction.
     WmFrame(crate::wm_options::FrameField, i8),
+    /// ADR-008: one application rule's field, one step in a direction.
+    WmRule(u16, crate::wm_options::RuleField, i8),
+    /// ADR-008: add a rule for the application at this index of `wm_apps`.
+    WmRuleAdd(u16),
+    /// ADR-008: remove the rule at this index.
+    WmRuleRemove(u16),
 }
 
 /// SETTINGS-02: the live facts the pages show beside the observed services.
@@ -439,9 +445,13 @@ pub struct LiveFacts {
     pub keyboard: crate::settings_keyboard::KeyboardFacts,
     /// ADR-003: the profile's durable reduced-motion preference.
     pub reduced_motion: crate::settings_motion::MotionFacts,
-    /// ADR-006/ADR-007: the compositor window options and frame as stored.
+    /// ADR-006/ADR-007/ADR-008: the compositor window options, frame and
+    /// application rules as stored.
     #[cfg(feature = "component-lab")]
     pub wm: crate::wm_options::WmPrefs,
+    /// ADR-008: the installed applications a rule can name.
+    #[cfg(feature = "component-lab")]
+    pub wm_apps: Vec<crate::wm_options::WmAppInfo>,
     /// Q4 (M6): the installed applications the AppStack can show, in the
     /// AppStack's order: entry id, visible name, and whether shown.
     #[cfg(feature = "component-lab")]
@@ -580,6 +590,13 @@ impl SettingsAction {
                 field.slug(),
                 if dir < 0 { "down" } else { "up" }
             ),
+            Self::Live(LiveControl::WmRule(index, field, dir)) => format!(
+                "wm_rule_{index}_{}_{}",
+                field.slug(),
+                if dir < 0 { "down" } else { "up" }
+            ),
+            Self::Live(LiveControl::WmRuleAdd(index)) => format!("wm_rule_add_{index}"),
+            Self::Live(LiveControl::WmRuleRemove(index)) => format!("wm_rule_remove_{index}"),
             Self::Live(control) => format!("live_{control:?}").to_lowercase(),
             Self::DeckModulePin(m) => format!("deck_module_pin_{}", m.manifest_id()),
             Self::DeckModuleOrder(m, d) => format!(
@@ -1436,6 +1453,46 @@ fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
     lines
 }
 
+/// ADR-008: the installed applications a window rule can name, in the
+/// AppStack's order: entry id, visible name, and the window class the rule
+/// matches (`StartupWMClass`, else the entry id's last segment).
+pub fn wm_apps(
+    runtime: &crate::product_runtime::ProductRuntime,
+) -> Vec<crate::wm_options::WmAppInfo> {
+    let mut apps: Vec<_> = runtime
+        .installed_applications()
+        .into_iter()
+        .map(|item| {
+            let id = item.reference.entry().as_str().to_owned();
+            let class = item
+                .startup_wm_class
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| {
+                    id.trim_end_matches(".desktop")
+                        .rsplit('.')
+                        .next()
+                        .unwrap_or(id.as_str())
+                        .to_owned()
+                });
+            crate::wm_options::WmAppInfo {
+                id,
+                name: item.name,
+                class,
+            }
+        })
+        .collect();
+    apps.sort_by(|left, right| {
+        left.name
+            .to_lowercase()
+            .cmp(&right.name.to_lowercase())
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    apps
+}
+
 /// Q4 (M6): the installed applications in the AppStack's order (visible
 /// name, then entry id), with the entry id the prefs hide by.
 #[cfg(feature = "component-lab")]
@@ -2132,8 +2189,11 @@ fn plugin_lines(registry: &'static gnos_modules::Registry) -> Vec<SettingsLine> 
 /// ADR-006 / ADR-007 / S-006: Réglages › Fenêtres — the eleven typed
 /// Hyprland window options, the edge's resize switch and the focus frame.
 #[cfg(feature = "component-lab")]
-fn wm_lines(wm: &crate::wm_options::WmPrefs) -> Vec<SettingsLine> {
-    use crate::wm_options::{FrameField as F, WmOption as O};
+fn wm_lines(
+    wm: &crate::wm_options::WmPrefs,
+    apps: &[crate::wm_options::WmAppInfo],
+) -> Vec<SettingsLine> {
+    use crate::wm_options::{FrameField as F, RuleField as RF, RuleWorkspace, WmOption as O};
     let options = &wm.options;
     let frame = &wm.frame;
     let mut lines = vec![
@@ -2236,6 +2296,112 @@ fn wm_lines(wm: &crate::wm_options::WmPrefs) -> Vec<SettingsLine> {
                 action: SettingsAction::Live(LiveControl::WmFrame(field, 1)),
             });
         }
+    }
+    // ADR-008: the mockup's « Règles d'application ».
+    lines.push(SettingsLine::Header(t("Application rules").into()));
+    lines.push(SettingsLine::Caption(
+        t("One rule per application: floating, size, pin, workspace and silent launch.").into(),
+    ));
+    let on_off = |on: bool| if on { t("On") } else { t("Off") }.to_owned();
+    for (index, rule) in wm.rules.iter().enumerate() {
+        let Ok(index) = u16::try_from(index) else {
+            break;
+        };
+        let name = apps
+            .iter()
+            .find(|app| app.id == rule.app)
+            .map_or_else(|| rule.app.clone(), |app| app.name.clone());
+        lines.push(SettingsLine::Header(tf(
+            "Rule for {app}",
+            &[("app", &name)],
+        )));
+        let step =
+            |field: RF, dir: i8| SettingsAction::Live(LiveControl::WmRule(index, field, dir));
+        lines.push(SettingsLine::Choice {
+            label: t("Floating").into(),
+            value: on_off(rule.float),
+            action: step(RF::Float, 1),
+        });
+        if rule.float {
+            lines.push(SettingsLine::Stepper {
+                label: t("Width").into(),
+                value: format!("{} px", rule.width),
+                down: step(RF::Width, -1),
+                up: step(RF::Width, 1),
+            });
+            lines.push(SettingsLine::Stepper {
+                label: t("Height").into(),
+                value: format!("{} px", rule.height),
+                down: step(RF::Height, -1),
+                up: step(RF::Height, 1),
+            });
+            lines.push(SettingsLine::Choice {
+                label: t("Pinned").into(),
+                value: on_off(rule.pin),
+                action: step(RF::Pin, 1),
+            });
+        } else {
+            lines.push(SettingsLine::Value {
+                label: t("Width").into(),
+                value: format!("{} px", rule.width),
+            });
+            lines.push(SettingsLine::Value {
+                label: t("Height").into(),
+                value: format!("{} px", rule.height),
+            });
+            lines.push(SettingsLine::Value {
+                label: t("Pinned").into(),
+                value: t("Off").into(),
+            });
+        }
+        let workspace = match rule.ws {
+            None => t("None").to_owned(),
+            Some(RuleWorkspace::Number(n)) => n.to_string(),
+            Some(RuleWorkspace::Special) => t("Special").to_owned(),
+        };
+        lines.push(SettingsLine::Choice {
+            label: t("Workspace").into(),
+            value: workspace,
+            action: step(RF::Workspace, 1),
+        });
+        if rule.ws.is_some() {
+            lines.push(SettingsLine::Choice {
+                label: t("Launch without switching").into(),
+                value: on_off(rule.silent),
+                action: step(RF::Silent, 1),
+            });
+        } else {
+            lines.push(SettingsLine::Value {
+                label: t("Launch without switching").into(),
+                value: t("Off").into(),
+            });
+        }
+        lines.push(SettingsLine::Choice {
+            label: t("Remove this rule").into(),
+            value: t("Remove").into(),
+            action: SettingsAction::Live(LiveControl::WmRuleRemove(index)),
+        });
+    }
+    let free = apps
+        .iter()
+        .enumerate()
+        .find(|(_, app)| !wm.rules.iter().any(|rule| rule.app == app.id));
+    match free {
+        Some((index, app)) => {
+            if let Ok(index) = u16::try_from(index) {
+                lines.push(SettingsLine::Choice {
+                    label: t("New rule for").into(),
+                    value: app.name.clone(),
+                    action: SettingsAction::Live(LiveControl::WmRuleAdd(index)),
+                });
+            }
+        }
+        None if apps.is_empty() => lines.push(SettingsLine::Caption(
+            t("No installed applications to make a rule for.").into(),
+        )),
+        None => lines.push(SettingsLine::Caption(
+            t("Every installed application has a rule.").into(),
+        )),
     }
     lines
 }
@@ -2532,7 +2698,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
         #[cfg(not(feature = "component-lab"))]
         PageId::Advanced => unreachable!("answered by missing_power"),
         #[cfg(feature = "component-lab")]
-        PageId::Windows => wm_lines(&facts.live.wm),
+        PageId::Windows => wm_lines(&facts.live.wm, &facts.live.wm_apps),
         #[cfg(not(feature = "component-lab"))]
         PageId::Windows => unreachable!("answered by missing_power"),
         PageId::About => vec![
@@ -3044,6 +3210,8 @@ mod tests {
         reduced_motion: crate::settings_motion::MotionFacts::NONE,
         #[cfg(feature = "component-lab")]
         wm: crate::wm_options::WmPrefs::DEFAULT,
+        #[cfg(feature = "component-lab")]
+        wm_apps: Vec::new(),
     };
 
     #[cfg(feature = "component-lab")]
@@ -3704,6 +3872,103 @@ mod tests {
         assert!(PageId::Windows.missing_power().is_some());
     }
 
+    #[cfg(feature = "component-lab")]
+    #[test]
+    fn windows_page_shows_application_rules_and_offers_the_free_app() {
+        let (p, n, b, a) = empty();
+        let mut prefs = crate::wm_options::WmPrefs::default();
+        assert!(prefs.add_rule("files.desktop", "files"));
+        let live = LiveFacts {
+            wm: prefs,
+            wm_apps: vec![
+                crate::wm_options::WmAppInfo {
+                    id: "files.desktop".into(),
+                    name: "Files".into(),
+                    class: "files".into(),
+                },
+                crate::wm_options::WmAppInfo {
+                    id: "browser.desktop".into(),
+                    name: "Browser".into(),
+                    class: "browser".into(),
+                },
+            ],
+            ..LiveFacts::default()
+        };
+        let base = facts(&p, &n, &b, &a);
+        let f = SettingsFacts {
+            live: &live,
+            ..base
+        };
+        let lines = page_lines(PageId::Windows, &f);
+        assert!(lines.iter().any(|l| matches!(
+            l,
+            SettingsLine::Header(h) if h == "Application rules"
+        )));
+        assert!(lines.iter().any(|l| matches!(
+            l,
+            SettingsLine::Header(h) if h == "Rule for Files"
+        )));
+        let actions: Vec<_> = lines
+            .iter()
+            .filter_map(|l| match l {
+                SettingsLine::Choice {
+                    label,
+                    value,
+                    action,
+                } => Some((label.as_str(), value.as_str(), *action)),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            actions
+                .iter()
+                .any(|(l, v, _)| *l == "Floating" && *v == "Off")
+        );
+        assert!(
+            !actions.iter().any(|(l, _, _)| *l == "Pinned"),
+            "pinned is a value, not a control, while floating is off"
+        );
+        assert!(
+            actions
+                .iter()
+                .any(|(l, v, _)| *l == "New rule for" && *v == "Browser")
+        );
+        assert!(
+            actions
+                .iter()
+                .any(|(l, v, _)| *l == "Remove this rule" && *v == "Remove")
+        );
+        assert!(lines.iter().any(|l| matches!(
+            l,
+            SettingsLine::Value { label, value } if label == "Width" && value == "800 px"
+        )));
+        assert_eq!(
+            actions
+                .iter()
+                .find(|(l, _, _)| *l == "Floating")
+                .map(|(_, _, a)| *a),
+            Some(SettingsAction::Live(LiveControl::WmRule(
+                0,
+                crate::wm_options::RuleField::Float,
+                1
+            )))
+        );
+        assert_eq!(
+            actions
+                .iter()
+                .find(|(l, _, _)| *l == "New rule for")
+                .map(|(_, _, a)| *a),
+            Some(SettingsAction::Live(LiveControl::WmRuleAdd(1)))
+        );
+        assert_eq!(
+            actions
+                .iter()
+                .find(|(l, _, _)| *l == "Remove this rule")
+                .map(|(_, _, a)| *a),
+            Some(SettingsAction::Live(LiveControl::WmRuleRemove(0)))
+        );
+    }
+
     /// The surface's inventory and its ratchet (gnosix.ds SUR-012): every
     /// page is named by subject, and the whole Settings surface offers at
     /// most 121 choice and stepper controls (90 on the default facts, 91
@@ -3716,7 +3981,9 @@ mod tests {
     /// the 105 ceiling; ADR-002: the Region choice; ADR-003: the Reduced
     /// motion choice of Appearance; ADR-004: the AppStack behaviour on the
     /// Deck page, 94; ADR-006: Fenêtres and its eleven typed window options,
-    /// 21 pages and 116; ADR-007: the focus frame and the edge switch, 121).
+    /// 21 pages and 116; ADR-007: the focus frame and the edge switch, 121;
+    /// ADR-008: application-rule rows follow the installed catalogue and
+    /// the operator's stored rules, so the default facts add no control).
     #[test]
     fn settings_controls_hold_their_ratchet() {
         let (p, n, b, a) = empty();

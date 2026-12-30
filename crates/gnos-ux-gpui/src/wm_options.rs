@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::sync::RwLock;
+use std::sync::{Mutex, RwLock};
 use std::time::{Duration, Instant, SystemTime};
 
 pub const GAPS_IN_MIN: u8 = 0;
@@ -618,6 +618,339 @@ impl FrameField {
     }
 }
 
+pub const RULE_SIZE_MIN: u16 = 200;
+pub const RULE_SIZE_MAX: u16 = 1600;
+pub const RULE_SIZE_STEP: u16 = 20;
+pub const RULE_WIDTH_DEFAULT: u16 = 800;
+pub const RULE_HEIGHT_DEFAULT: u16 = 560;
+pub const RULE_WORKSPACE_MAX: u8 = 10;
+pub const RULE_LIMIT: usize = 128;
+
+/// Where a rule sends the application's windows: any, a numbered workspace,
+/// or the special workspace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuleWorkspace {
+    Number(u8),
+    Special,
+}
+
+impl Serialize for RuleWorkspace {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Number(n) => serializer.serialize_u8(*n),
+            Self::Special => serializer.serialize_str("special"),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for RuleWorkspace {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visitor;
+        impl serde::de::Visitor<'_> for Visitor {
+            type Value = RuleWorkspace;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a workspace number or \"special\"")
+            }
+            fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Self::Value, E> {
+                u8::try_from(value)
+                    .map(RuleWorkspace::Number)
+                    .map_err(|_| E::custom("workspace out of range"))
+            }
+            fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<Self::Value, E> {
+                u8::try_from(value)
+                    .map(RuleWorkspace::Number)
+                    .map_err(|_| E::custom("workspace out of range"))
+            }
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                if value == "special" {
+                    Ok(RuleWorkspace::Special)
+                } else {
+                    Err(E::custom("unknown workspace"))
+                }
+            }
+        }
+        deserializer.deserialize_any(Visitor)
+    }
+}
+
+/// The rule fields the page controls.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuleField {
+    Float,
+    Width,
+    Height,
+    Pin,
+    Workspace,
+    Silent,
+}
+
+impl RuleField {
+    pub const ALL: [Self; 6] = [
+        Self::Float,
+        Self::Width,
+        Self::Height,
+        Self::Pin,
+        Self::Workspace,
+        Self::Silent,
+    ];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Float => "float",
+            Self::Width => "width",
+            Self::Height => "height",
+            Self::Pin => "pin",
+            Self::Workspace => "workspace",
+            Self::Silent => "silent",
+        }
+    }
+
+    pub fn is_stepper(self) -> bool {
+        matches!(self, Self::Width | Self::Height)
+    }
+}
+
+/// ADR-008: one application's window rule (the mockup's `wm.rules` row).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct WmRule {
+    pub app: String,
+    /// The window class the rule matches; derived from the installed
+    /// application when the rule is added.
+    pub class: String,
+    #[serde(rename = "float")]
+    pub float: bool,
+    pub width: u16,
+    pub height: u16,
+    pub pin: bool,
+    pub ws: Option<RuleWorkspace>,
+    pub silent: bool,
+}
+
+impl Default for WmRule {
+    fn default() -> Self {
+        Self {
+            app: String::new(),
+            class: String::new(),
+            float: false,
+            width: RULE_WIDTH_DEFAULT,
+            height: RULE_HEIGHT_DEFAULT,
+            pin: false,
+            ws: None,
+            silent: false,
+        }
+    }
+}
+
+impl WmRule {
+    pub fn new(app: &str, class: &str) -> Self {
+        Self {
+            app: app.to_owned(),
+            class: class.to_owned(),
+            ..Self::default()
+        }
+    }
+
+    pub fn is_valid(&self) -> bool {
+        let text_ok = |s: &str, max: usize| {
+            !s.trim().is_empty() && s.chars().count() <= max && !s.chars().any(char::is_control)
+        };
+        text_ok(&self.app, 128)
+            && text_ok(&self.class, 256)
+            && (RULE_SIZE_MIN..=RULE_SIZE_MAX).contains(&self.width)
+            && (RULE_SIZE_MIN..=RULE_SIZE_MAX).contains(&self.height)
+            && (!self.pin || self.float)
+            && self
+                .ws
+                .is_none_or(|ws| !matches!(ws, RuleWorkspace::Number(n) if !(1..=RULE_WORKSPACE_MAX).contains(&n)))
+    }
+
+    pub fn step(&mut self, field: RuleField, dir: i8) -> bool {
+        let before = self.clone();
+        match field {
+            RuleField::Float => {
+                self.float = !self.float;
+                if !self.float {
+                    self.pin = false;
+                }
+            }
+            RuleField::Width => {
+                self.width = stepped_u16(
+                    self.width,
+                    RULE_SIZE_STEP,
+                    RULE_SIZE_MIN,
+                    RULE_SIZE_MAX,
+                    dir,
+                );
+            }
+            RuleField::Height => {
+                self.height = stepped_u16(
+                    self.height,
+                    RULE_SIZE_STEP,
+                    RULE_SIZE_MIN,
+                    RULE_SIZE_MAX,
+                    dir,
+                );
+            }
+            RuleField::Pin => {
+                if self.float {
+                    self.pin = !self.pin;
+                }
+            }
+            RuleField::Workspace => {
+                self.ws = next_workspace(self.ws, dir);
+                if self.ws.is_none() {
+                    self.silent = false;
+                }
+            }
+            RuleField::Silent => {
+                if self.ws.is_some() {
+                    self.silent = !self.silent;
+                }
+            }
+        }
+        *self != before
+    }
+
+    /// The Hyprland class regex the rule matches, built from its class.
+    fn class_pattern(&self) -> String {
+        format!("^({})$", regex_escape(&self.class))
+    }
+
+    fn canonical(&self) -> String {
+        let ws = match self.ws {
+            None => "none".to_owned(),
+            Some(RuleWorkspace::Number(n)) => n.to_string(),
+            Some(RuleWorkspace::Special) => "special".to_owned(),
+        };
+        format!(
+            "{}|{}|{}|{}|{}|{}|{}|{}",
+            self.app, self.class, self.float, self.width, self.height, self.pin, ws, self.silent
+        )
+    }
+
+    /// The stable named rule: a new value is a new name, so the previous
+    /// declaration is neutralised instead of merged with the new one.
+    pub fn lua_name(&self) -> String {
+        format!("gnosix.wm.{:016x}", fnv1a64(&self.canonical()))
+    }
+
+    /// One `hl.window_rule` declaration for this rule.
+    pub fn lua_declaration(&self) -> String {
+        let mut fields = vec![
+            format!("name = \"{}\"", self.lua_name()),
+            format!(
+                "match = {{ class = \"{}\" }}",
+                lua_escape(&self.class_pattern())
+            ),
+            format!("float = {}", self.float),
+        ];
+        if self.float {
+            fields.push(format!("size = \"{} {}\"", self.width, self.height));
+            fields.push(format!("pin = {}", self.pin));
+        }
+        if let Some(ws) = self.ws {
+            let target = match ws {
+                RuleWorkspace::Number(n) => n.to_string(),
+                RuleWorkspace::Special => "special".to_owned(),
+            };
+            fields.push(format!(
+                "workspace = \"{}{}\"",
+                target,
+                if self.silent { " silent" } else { "" }
+            ));
+        }
+        format!("hl.window_rule({{ {} }})", fields.join(", "))
+    }
+}
+
+/// A declaration that keeps a previous rule name while matching nothing: the
+/// named rule stays in Hyprland's table but no window answers it.
+pub fn neutralize_lua(name: &str) -> String {
+    format!(
+        "hl.window_rule({{ name = \"{}\", match = {{ class = \"^$\" }} }})",
+        lua_escape(name)
+    )
+}
+
+fn stepped_u16(value: u16, step: u16, min: u16, max: u16, dir: i8) -> u16 {
+    let steps = i32::from(value.saturating_sub(min)) / i32::from(step);
+    let max_steps = i32::from(max - min) / i32::from(step);
+    let next = (steps + i32::from(dir.signum())).clamp(0, max_steps);
+    (min + next as u16 * step).clamp(min, max)
+}
+
+fn next_workspace(current: Option<RuleWorkspace>, dir: i8) -> Option<RuleWorkspace> {
+    // 0 = none, 1..=10 = numbered workspaces, 11 = special.
+    let at: i32 = match current {
+        None => 0,
+        Some(RuleWorkspace::Number(n)) => i32::from(n),
+        Some(RuleWorkspace::Special) => i32::from(RULE_WORKSPACE_MAX) + 1,
+    };
+    let count = i32::from(RULE_WORKSPACE_MAX) + 2;
+    let next = (at + i32::from(dir.signum())).rem_euclid(count);
+    match next {
+        0 => None,
+        1..=10 => Some(RuleWorkspace::Number(next as u8)),
+        _ => Some(RuleWorkspace::Special),
+    }
+}
+
+/// The workspace a rule names, for the page and receipts.
+pub fn workspace_label(ws: Option<RuleWorkspace>) -> String {
+    match ws {
+        None => "None".to_owned(), // i18n
+        Some(RuleWorkspace::Number(n)) => n.to_string(),
+        Some(RuleWorkspace::Special) => "Special".to_owned(), // i18n
+    }
+}
+
+fn fnv1a64(text: &str) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for byte in text.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+fn regex_escape(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        if matches!(
+            c,
+            '\\' | '.' | '+' | '*' | '?' | '(' | ')' | '|' | '[' | ']' | '{' | '}' | '^' | '$'
+        ) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn lua_escape(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// One installed application the rule list can name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WmAppInfo {
+    pub id: String,
+    pub name: String,
+    pub class: String,
+}
+
 /// ADR-006/ADR-007: what `wm.json` holds: the eleven window options flat,
 /// and the focus frame / edge preferences under `frame`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -626,6 +959,8 @@ pub struct WmPrefs {
     pub options: WmOptions,
     #[serde(default)]
     pub frame: FramePrefs,
+    #[serde(default)]
+    pub rules: Vec<WmRule>,
 }
 
 impl Default for WmPrefs {
@@ -638,10 +973,63 @@ impl WmPrefs {
     pub const DEFAULT: Self = Self {
         options: WmOptions::DEFAULT,
         frame: FramePrefs::DEFAULT,
+        rules: Vec::new(),
     };
 
     pub fn is_valid(&self) -> bool {
-        self.options.is_valid() && self.frame.is_valid()
+        self.options.is_valid()
+            && self.frame.is_valid()
+            && self.rules.len() <= RULE_LIMIT
+            && self.rules.iter().all(WmRule::is_valid)
+            && self
+                .rules
+                .iter()
+                .map(|r| r.app.as_str())
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                == self.rules.len()
+    }
+
+    pub fn add_rule(&mut self, app: &str, class: &str) -> bool {
+        if self.rules.len() >= RULE_LIMIT || self.rules.iter().any(|r| r.app == app) {
+            return false;
+        }
+        let rule = WmRule::new(app, class);
+        if !rule.is_valid() {
+            return false;
+        }
+        self.rules.push(rule);
+        true
+    }
+
+    pub fn remove_rule(&mut self, index: usize) -> bool {
+        if index >= self.rules.len() {
+            return false;
+        }
+        self.rules.remove(index);
+        true
+    }
+
+    pub fn step_rule(&mut self, index: usize, field: RuleField, dir: i8) -> bool {
+        let Some(rule) = self.rules.get_mut(index) else {
+            return false;
+        };
+        rule.step(field, dir)
+    }
+
+    /// The full Lua code for a projection: the configuration, each active
+    /// rule, and the neutralisation of previously named rules that are gone.
+    pub fn projection(&self, neutralized: &[String]) -> String {
+        let mut code = self.lua_config();
+        for rule in &self.rules {
+            code.push('\n');
+            code.push_str(&rule.lua_declaration());
+        }
+        for name in neutralized {
+            code.push('\n');
+            code.push_str(&neutralize_lua(name));
+        }
+        code
     }
 
     /// The Hyprland Lua table that puts every stored option, the resize
@@ -723,6 +1111,24 @@ pub fn parse_prefs(text: &str) -> WmPrefs {
     for (key, value) in ordered {
         if key == "frame" {
             out.frame = FramePrefs::parse_object(value);
+            continue;
+        }
+        if key == "rules" {
+            let mut rules = Vec::new();
+            if let serde_json::Value::Array(items) = value {
+                for item in items {
+                    if rules.len() >= RULE_LIMIT {
+                        break;
+                    }
+                    let Ok(rule) = serde_json::from_value::<WmRule>(item) else {
+                        continue;
+                    };
+                    if rule.is_valid() && !rules.iter().any(|r: &WmRule| r.app == rule.app) {
+                        rules.push(rule);
+                    }
+                }
+            }
+            out.rules = rules;
             continue;
         }
         let mut one = serde_json::Map::new();
@@ -812,11 +1218,24 @@ pub fn save(prefs: &WmPrefs) -> std::io::Result<()> {
     Ok(())
 }
 
+static PROJECTED_RULES: Mutex<Option<std::collections::BTreeSet<String>>> = Mutex::new(None);
+
 /// Put the stored preferences in force in Hyprland (the compositor stays
 /// the engine; `hyprctl eval` runs the Lua table through the active instance).
+/// A rule that disappeared has its previous named declaration neutralised.
 pub fn project(prefs: &WmPrefs) -> Result<(), String> {
+    let current: std::collections::BTreeSet<String> =
+        prefs.rules.iter().map(WmRule::lua_name).collect();
+    let neutralized: Vec<String> = {
+        let mut guard = PROJECTED_RULES.lock().unwrap_or_else(|e| e.into_inner());
+        let before = guard.clone().unwrap_or_default();
+        let gone = before.difference(&current).cloned().collect();
+        *guard = Some(current);
+        gone
+    };
+    let code = prefs.projection(&neutralized);
     let out = std::process::Command::new("hyprctl")
-        .args(["eval", &prefs.lua_config()])
+        .args(["eval", &code])
         .output()
         .map_err(|e| e.to_string())?;
     if out.status.success() {
@@ -1042,5 +1461,143 @@ mod tests {
         };
         assert!(!bad_angle.is_valid());
         assert!(save(&bad_angle).is_err());
+    }
+    #[test]
+    fn rules_add_step_validate_and_parse() {
+        let mut p = WmPrefs::default();
+        assert!(p.add_rule("files.desktop", "files"));
+        assert!(!p.add_rule("files.desktop", "other"), "one rule per app");
+        assert!(p.add_rule("org.mozilla.firefox.desktop", "firefox"));
+        assert_eq!(p.rules.len(), 2);
+        assert!(p.is_valid());
+
+        // Floating, size, pin: pin leaves with floating.
+        assert!(p.step_rule(0, RuleField::Float, 1));
+        assert!(p.rules[0].float);
+        assert!(
+            p.step_rule(0, RuleField::Pin, 1),
+            "pin joins while floating"
+        );
+        assert!(p.rules[0].pin);
+        assert!(p.step_rule(0, RuleField::Width, 1));
+        assert_eq!(p.rules[0].width, RULE_WIDTH_DEFAULT + RULE_SIZE_STEP);
+        assert!(p.step_rule(0, RuleField::Height, -1));
+        assert_eq!(p.rules[0].height, RULE_HEIGHT_DEFAULT - RULE_SIZE_STEP);
+        assert!(p.step_rule(0, RuleField::Float, 1));
+        assert!(!p.rules[0].float);
+        assert!(!p.rules[0].pin, "turning floating off clears pin");
+        assert!(
+            !p.step_rule(0, RuleField::Pin, 1),
+            "no pin without floating"
+        );
+
+        // Workspace cycles none, 1..=10, special; silent follows.
+        assert_eq!(p.rules[0].ws, None);
+        assert!(!p.step_rule(0, RuleField::Silent, 1));
+        for expected in 1..=RULE_WORKSPACE_MAX {
+            assert!(p.step_rule(0, RuleField::Workspace, 1));
+            assert_eq!(p.rules[0].ws, Some(RuleWorkspace::Number(expected)));
+        }
+        assert!(p.step_rule(0, RuleField::Workspace, 1));
+        assert_eq!(p.rules[0].ws, Some(RuleWorkspace::Special));
+        assert!(p.step_rule(0, RuleField::Silent, 1));
+        assert!(p.rules[0].silent);
+        assert!(p.step_rule(0, RuleField::Workspace, 1));
+        assert_eq!(p.rules[0].ws, None);
+        assert!(!p.rules[0].silent, "no silent launch without a workspace");
+
+        // Size bounds.
+        for _ in 0..100 {
+            p.step_rule(0, RuleField::Width, -1);
+        }
+        assert_eq!(p.rules[0].width, RULE_SIZE_MIN);
+        for _ in 0..200 {
+            p.step_rule(0, RuleField::Width, 1);
+        }
+        assert_eq!(p.rules[0].width, RULE_SIZE_MAX);
+
+        // Removal and parse: invalid or duplicate rules lose only themselves.
+        assert!(p.remove_rule(0));
+        assert_eq!(p.rules.len(), 1);
+        assert!(!p.remove_rule(9));
+        let parsed = parse_prefs(
+            r#"{"rules":[
+                {"app":"a.desktop","class":"a","float":true,"width":900,"height":500,
+                 "pin":true,"ws":2,"silent":true},
+                {"app":"a.desktop","class":"again","float":true},
+                {"app":"b.desktop","class":"b","width":50},
+                {"app":"c.desktop","class":"c","pin":true},
+                {"app":"d.desktop","class":"d","ws":11},
+                {"app":"e.desktop","class":"e","ws":"special","float":false}
+            ]}"#,
+        );
+        assert_eq!(
+            parsed.rules.len(),
+            2,
+            "only a.desktop and e.desktop are valid"
+        );
+        assert_eq!(parsed.rules[0].app, "a.desktop");
+        assert_eq!(parsed.rules[0].ws, Some(RuleWorkspace::Number(2)));
+        assert!(parsed.rules[0].silent && parsed.rules[0].pin);
+        assert_eq!(parsed.rules[1].app, "e.desktop");
+        assert_eq!(parsed.rules[1].ws, Some(RuleWorkspace::Special));
+        assert!(parse_prefs(r#"{"layout":"master"}"#).rules.is_empty());
+    }
+
+    #[test]
+    fn rule_lua_declarations_are_named_and_escaped() {
+        let mut rule = WmRule::new("org.mozilla.firefox.desktop", "firefox.app");
+        assert!(rule.is_valid());
+        let plain = rule.lua_name();
+        assert!(plain.starts_with("gnosix.wm."));
+        let decl = rule.lua_declaration();
+        assert!(decl.contains(&format!("name = \"{plain}\"")));
+        assert!(decl.contains(r#"match = { class = "^(firefox\\.app)$" }"#));
+        assert!(decl.contains("float = false"));
+        assert!(!decl.contains("size ="));
+        assert!(!decl.contains("workspace ="));
+
+        rule.float = true;
+        rule.width = 900;
+        rule.height = 500;
+        rule.pin = true;
+        rule.ws = Some(RuleWorkspace::Number(3));
+        rule.silent = true;
+        let full = rule.lua_declaration();
+        assert_ne!(rule.lua_name(), plain, "a changed rule is a new name");
+        assert!(full.contains("float = true"));
+        assert!(full.contains(r#"size = "900 500""#));
+        assert!(full.contains("pin = true"));
+        assert!(full.contains(r#"workspace = "3 silent""#));
+        rule.ws = Some(RuleWorkspace::Special);
+        assert!(
+            rule.lua_declaration()
+                .contains(r#"workspace = "special silent""#)
+        );
+
+        let mut p = WmPrefs::default();
+        p.rules.push(rule);
+        let gone = vec!["gnosix.wm.0000000000000000".to_owned()];
+        let code = p.projection(&gone);
+        assert!(code.starts_with(&p.lua_config()));
+        assert!(code.contains("hl.window_rule("));
+        assert!(code.contains(&gone[0]));
+        assert_eq!(
+            neutralize_lua("gnosix.wm.abc"),
+            r#"hl.window_rule({ name = "gnosix.wm.abc", match = { class = "^$" } })"#
+        );
+        assert!(
+            WmRule::new("bad", "")
+                .lua_declaration()
+                .contains(r#"match = { class = "^()$" }"#)
+        );
+        assert!(!WmRule::new("bad", "").is_valid());
+        assert!(
+            !WmRule {
+                pin: true,
+                ..WmRule::new("app", "app")
+            }
+            .is_valid()
+        );
     }
 }
