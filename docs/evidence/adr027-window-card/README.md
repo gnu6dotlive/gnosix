@@ -111,7 +111,17 @@ Log : `nested-window-card.log`.
   presse-papiers sont privés quand `GNOSIX_WINDOW_CARD_SOCKET` est posé ;
   `nested-interact.sh` exporte cette variable vers le run imbriqué, passe son
   helper absolu avec `--socket` et le helper accepte `--socket <chemin>`.
-  Limite de test : le bind hôte actif `SUPER+CTRL mouse:272` consomme
-  l’événement avant le composieur imbriqué, donc le scénario imbriqué
-  `window-card` n’a pas pu être rejoué tel quel sans désactiver le bind hôte ;
-  les preuves de ce lot sont les tests unitaires, la sonde helper et Q9.
+- **Rejeu imbriqué avec bind hôte actif** : `GNOS_INTERACT_STOP=
+  window-card-scripted` et `window-card-scripted-discard` parlent au socket
+  privé du run (événements helper JSON directs) pour rejouer le geste sans
+  dépendre du `mouse:272` consommé par le bind hôte. Preuves :
+  - `nested-window-card-scripted.log` : `armed` → `grab outcome=Ok("stashed")`
+    → `flight contract=desktop.window->held.card dur_ms=260 path=Straight
+    turn=Fold from=[60,10,533,1040]` → `flight_settled` →
+    `drop target=deck outcome=cached`, sans `state=cancel` après `mod_up`.
+  - `nested-window-card-scripted-discard.log` : même chaîne puis maintien sur
+    `state=discard rect=[28,973,32,67] dwell_ms=700` et
+    `drop target=discard armed=true outcome=Ok("closed:…")`, cache revenue à
+    `count=0`.
+  Limite : ce rejeu scene-level ne traverse pas les événements evdev du helper
+  (déjà couverts par la sonde helper et `hyprctl binds -j`).

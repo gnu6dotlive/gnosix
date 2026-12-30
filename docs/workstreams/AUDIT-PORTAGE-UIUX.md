@@ -135,3 +135,26 @@ Q9 pass : `bureau-nu` 0.016389, `applications` 0.014889, `bar-menu`
 passés, 1 ignoré ; preuve `docs/evidence/q11-surfaces/`. Limites : agent D-Bus
 polkit, veilleur presse-papiers, ScreenCast vidéo et rectangle de zone natif
 restent à brancher.
+
+## Mise à jour 2026-12-30 (après lots Q11, ADR-027/028/029, shell_space)
+
+- **Q9** : 17/17 états pass (les 17 paires du harnais `q9_v2_capture.py`, y
+  compris `reglages-mouvements`, `reglages-controles`, `applications`,
+  `matiere`, `ivoire`, `deck-*`). Les écarts textuels/antialias et les
+  fixtures d’applications restent documentés dans les README par état.
+- **wp_presentation_feedback** : explicite dans le présentateur Wayland
+  gpui-pre (`wp_presentation` + `presented` → `PresentationFeedback`), branché
+  sur `FrameClock` ; preuve imbriquée `GNOS_UX_PRESENTATION_FEEDBACK
+  source=wp_presentation`.
+- **Généralisation shell_space** : obstacles étendus à Réglages rapides,
+  session, OSD et centre de notifications ; menus Bar/tray et fiches Deck
+  négocient contre tous les composants debout.
+- **ScreenCast** : `CreateSession`/`SelectSources` atteignent le portail réel
+  (runtime tokio) et le sélecteur Hyprland ; le flux PipeWire après sélection
+  manuelle reste à confirmer par consentement utilisateur.
+- **ADR-027** : cibles AppStack/Bar/défausse, anneau de maintien 700 ms,
+  vol `desktop.window->held.card`, rejeu imbriqué scripté avec bind hôte actif
+  (preuves dans `docs/evidence/adr027-window-card/`).
+- **Restent ouverts** : retuilage des fenêtres Hyprland (le shell ne compose
+  pas les fenêtres), `held.window` (aucun chemin émis par la maquette), et
+  l’upgrade visuel fin au-delà de la parité Q9 mesurée.
