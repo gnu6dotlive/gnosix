@@ -3868,6 +3868,7 @@ mod tests {
                 empty_class,
                 app2.clone(),
             ],
+            stashed_applications: vec![],
             visible_application_count: 1,
             focused_application: Some(app1),
         }));
@@ -3933,6 +3934,7 @@ mod tests {
                 workspace_manager_targets: vec![ws1.clone(), ws2.clone()],
                 visible_workspaces: vec![ws1, ws2],
                 applications: vec![],
+                stashed_applications: vec![],
                 visible_application_count: 0,
                 focused_application: None,
             }))
@@ -4196,6 +4198,7 @@ mod tests {
             workspace_manager_targets: vec![workspace.clone()],
             visible_workspaces: vec![workspace],
             applications: vec![app.clone()],
+            stashed_applications: vec![],
             visible_application_count: 1,
             focused_application: Some(app),
         }));
@@ -4268,6 +4271,7 @@ mod tests {
                 workspace_manager_targets: vec![ws1.clone(), ws2.clone()],
                 visible_workspaces: vec![ws1, ws2],
                 applications: vec![],
+                stashed_applications: vec![],
                 visible_application_count: 0,
                 focused_application: None,
             }))
@@ -4942,6 +4946,7 @@ mod tests {
             focused_workspace: Some(workspace.clone()),
             workspace_manager_targets: vec![workspace.clone()],
             visible_workspaces: vec![workspace],
+            stashed_applications: vec![],
             visible_application_count: applications.len(),
             applications,
             focused_application,

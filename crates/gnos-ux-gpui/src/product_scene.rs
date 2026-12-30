@@ -76,6 +76,9 @@ pub struct ProductContent {
     pub workspace_manager_targets: Vec<ProductWorkspaceContent>,
     pub visible_workspaces: Vec<ProductWorkspaceContent>,
     pub applications: Vec<ProductApplicationContent>,
+    /// ADR-011/V-006: windows put away in a special workspace
+    /// (`special:stash`), kept out of the Deck's live cards.
+    pub stashed_applications: Vec<ProductApplicationContent>,
     pub visible_application_count: usize,
     pub focused_application: Option<ProductApplicationContent>,
     /// WS-03: the output's area, in the layout's logical pixels.
@@ -83,6 +86,14 @@ pub struct ProductContent {
 }
 
 impl ProductSemanticState {
+    /// ADR-011/V-006: the windows currently in a special (stash) workspace.
+    pub fn stashed_applications(&self) -> &[ProductApplicationContent] {
+        match self {
+            Self::Current(content) => &content.stashed_applications,
+            _ => &[],
+        }
+    }
+
     pub fn from_projection(
         expected_output: &RuntimeId,
         projection: Option<&DesktopOutputProjection>,
@@ -127,6 +138,7 @@ impl ProductSemanticState {
         let workspace_manager_targets = view
             .workspaces
             .iter()
+            .filter(|workspace| !workspace.name.as_str().starts_with("special:"))
             .map(|workspace| ProductWorkspaceContent {
                 reference: ObservedWorkspaceReference::new(workspace.workspace_id, view.generation),
                 label: workspace.name.as_str().to_owned(),
@@ -141,34 +153,42 @@ impl ProductSemanticState {
                 label: workspace.name.as_str().to_owned(),
             })
             .collect();
-        let applications = view
+        let special_workspace = |id: gnosix_desktop_model::WorkspaceId| {
+            view.workspaces.iter().any(|workspace| {
+                workspace.workspace_id == id && workspace.name.as_str().starts_with("special:")
+            })
+        };
+        let mut applications = Vec::new();
+        let mut stashed_applications = Vec::new();
+        for surface in view
             .surfaces
             .iter()
             .filter(|surface| surface.role == DesktopSurfaceRole::Application)
-            .filter_map(|surface| {
-                surface
-                    .application
-                    .as_ref()
-                    .map(|application| ProductApplicationContent {
-                        bounds: Some(surface.bounds),
-                        reference: ObservedSurfaceReference::new(
-                            surface.surface_id,
-                            view.generation,
-                        ),
-                        workspace: surface.workspace_id.map(|workspace_id| {
-                            ObservedWorkspaceReference::new(workspace_id, view.generation)
-                        }),
-                        title: application.title.clone(),
-                        class: application.class.clone(),
-                        initial_class: application.initial_class.clone(),
-                        tags: application.tags.clone(),
-                        process_id: application.process_id,
-                        xwayland: application.xwayland,
-                        visibility: surface.visibility,
-                        focus: surface.focus,
-                    })
-            })
-            .collect::<Vec<_>>();
+        {
+            let Some(application) = surface.application.as_ref() else {
+                continue;
+            };
+            let content = ProductApplicationContent {
+                bounds: Some(surface.bounds),
+                reference: ObservedSurfaceReference::new(surface.surface_id, view.generation),
+                workspace: surface.workspace_id.map(|workspace_id| {
+                    ObservedWorkspaceReference::new(workspace_id, view.generation)
+                }),
+                title: application.title.clone(),
+                class: application.class.clone(),
+                initial_class: application.initial_class.clone(),
+                tags: application.tags.clone(),
+                process_id: application.process_id,
+                xwayland: application.xwayland,
+                visibility: surface.visibility,
+                focus: surface.focus,
+            };
+            if surface.workspace_id.is_some_and(special_workspace) {
+                stashed_applications.push(content);
+            } else {
+                applications.push(content);
+            }
+        }
         let visible_application_count = applications
             .iter()
             .filter(|application| {
@@ -203,6 +223,7 @@ impl ProductSemanticState {
             workspace_manager_targets,
             visible_workspaces,
             applications,
+            stashed_applications,
             visible_application_count,
             focused_application,
         }))
@@ -2309,6 +2330,7 @@ mod panel_state_tests {
             visible_application_count: 0,
             focused_application: None,
             applications: Vec::new(),
+            stashed_applications: Vec::new(),
             focused_workspace: None,
         }));
         assert!(!no_workspace.can_open_workspace());

@@ -610,6 +610,11 @@ impl ProductRuntime {
         self.semantic.application_targets()
     }
 
+    /// ADR-011/V-006: the windows put away in a special (stash) workspace.
+    pub fn stashed_applications(&self) -> &[ProductApplicationContent] {
+        self.semantic.stashed_applications()
+    }
+
     pub fn application_is_focused(&self, target: &ProductApplicationContent) -> bool {
         self.semantic.application_is_focused(target)
     }
@@ -750,6 +755,7 @@ mod tests {
                 workspace_manager_targets: vec![],
                 visible_workspaces: vec![],
                 applications: vec![],
+                stashed_applications: vec![],
                 visible_application_count: 0,
                 focused_application: None,
             },

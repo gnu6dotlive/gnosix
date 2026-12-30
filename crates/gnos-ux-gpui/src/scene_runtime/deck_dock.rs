@@ -300,6 +300,45 @@ impl SceneHost {
                     ),
             );
         }
+        // ADR-011/V-006: the stash handle just right of the Deck row: a
+        // faint grip when empty, up to five coloured slices for the windows
+        // put away (`+n` past them in the receipt).
+        let stash = crate::product_stash::handle_model(self.product_runtime.stashed_applications());
+        let handle_rect = crate::product_stash::handle_rect(shape.base);
+        let mut handle_el = div()
+            .absolute()
+            .left(px(handle_rect.x - origin.0))
+            .top(px(handle_rect.y - origin.1))
+            .w(px(handle_rect.width))
+            .h(px(handle_rect.height))
+            .rounded(px(9.0))
+            .border_1()
+            .border_color(rgba(COLOR_OUTLINE_VARIANT))
+            .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(3.0))
+            .opacity(if stash.count == 0 { 0.55 } else { 1.0 });
+        if stash.count == 0 {
+            handle_el = handle_el.children((0..3).map(|_| {
+                div()
+                    .w(px(3.0))
+                    .h(px(3.0))
+                    .rounded_full()
+                    .bg(rgba(COLOR_ON_SURFACE_VARIANT))
+            }));
+        } else {
+            handle_el = handle_el.children(stash.slices.iter().map(|colour| {
+                div()
+                    .w(px(10.0))
+                    .h(px(3.0))
+                    .rounded(px(2.0))
+                    .bg(rgba(*colour | 0xff00_0000))
+            }));
+        }
+        dock = dock.child(handle_el);
         // DECK-FORM-01D: beside a turned Deck the search field is the
         // panel's, on top of it.
         let control = match self.stack.frame() {
@@ -581,6 +620,20 @@ impl SceneHost {
         if self.deck_reported.as_deref() != Some(line.as_str()) {
             println!("{line}");
             self.deck_reported = Some(line);
+        }
+        let stash = crate::product_stash::handle_model(self.product_runtime.stashed_applications());
+        let rect = crate::product_stash::handle_rect(
+            self.deck_shape.as_ref().map_or(layout.deck, |s| s.base),
+        );
+        let stash_line = format!(
+            "GNOS_UX_STASH state=observed count={} slices={} rect={}",
+            stash.count,
+            stash.slices.len(),
+            r(&rect)
+        );
+        if self.stash_reported.as_deref() != Some(stash_line.as_str()) {
+            println!("{stash_line}");
+            self.stash_reported = Some(stash_line);
         }
     }
 }

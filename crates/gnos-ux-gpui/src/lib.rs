@@ -292,6 +292,7 @@ pub mod overflow_view;
 pub mod product_icon;
 pub mod product_notification_session;
 pub mod product_shell_material;
+pub mod product_stash;
 pub mod product_status_glyph;
 #[cfg(feature = "component-lab")]
 pub mod product_thumbnails;

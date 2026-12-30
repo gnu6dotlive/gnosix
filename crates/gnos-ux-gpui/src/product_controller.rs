@@ -406,6 +406,7 @@ mod tests {
                 workspace_manager_targets: vec![],
                 visible_workspaces: vec![],
                 applications: vec![],
+                stashed_applications: vec![],
                 visible_application_count: 0,
                 focused_application: None,
             },
