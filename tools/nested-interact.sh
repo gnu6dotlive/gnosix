@@ -153,6 +153,28 @@ pins = [x.strip() for x in sys.argv[2].split(',') if x.strip()]
 open(sys.argv[1], 'w').write(json.dumps({"schema": "gnosix.deck.v1", "pinned": pins}) + "\n")
 PY
 fi
+# Q9 applications: keep the reference fixture's 12 apps (two rows) by hiding
+# the others in the isolated test config; hidden_apps is a native preference.
+if [ -n "${GNOS_INTERACT_KEEP_APPS:-}" ]; then
+  mkdir -p "$XDG_CONFIG_HOME/gnosix"
+  python3 - "$XDG_CONFIG_HOME/gnosix/surfaces.json" "$GNOS_INTERACT_KEEP_APPS" <<'PY'
+import json, os, sys
+keep = {x.strip() for x in sys.argv[2].split(',') if x.strip()}
+roots = [os.path.join(d, 'applications') for d in
+         [os.environ.get('XDG_DATA_HOME', os.path.expanduser('~/.local/share'))]
+         + os.environ.get('XDG_DATA_DIRS', '/usr/local/share:/usr/share').split(':')
+         + [os.path.expanduser('~/.local/share')]]
+ids = set()
+for root in roots:
+    if os.path.isdir(root):
+        for name in os.listdir(root):
+            if name.endswith('.desktop'):
+                ids.add(name)
+hidden = sorted(ids - keep)
+open(sys.argv[1], 'w').write(json.dumps({'appstack': {'hidden_apps': hidden}}) + '\n')
+print('Q9_KEEP_APPS hidden=%d keep=%d' % (len(hidden), len(ids & keep)))
+PY
+fi
 mkdir -p "$XDG_CONFIG_HOME/hypr"
 cat > "$XDG_CONFIG_HOME/hypr/hyprland.lua" <<'CONF'
 hl.config({
@@ -496,6 +518,28 @@ echo "EDIT_DONE=escape"
 yd key 1:1 1:0 >/dev/null 2>&1
 wait_log 'GNOS_UX_BAR_EDIT state=stop reason=escape' 5 || { echo EDIT_ESCAPE_FAILED; tail -20 "$RUN/logs/scene.out"; exit 1; }
 screenshot 06b-after-done.png
+# 3b) Applications: open the AppStack from its Deck module
+if [ "${GNOS_INTERACT_STOP:-}" = "applications" ]; then
+  DECK=$(grep '^GNOS_UX_DECK deck=' "$RUN/logs/scene.out" | tail -1)
+  read -r ASX ASY < <(python3 - "$DECK" <<'PY3'
+import re,sys
+m=re.search(r'gnosix\.appstack rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY3
+)
+  echo "APPSTACK_DECK=$ASX,$ASY"
+  click_nested "$ASX" "$ASY" 0xC0
+  if ! wait_log 'GNOS_UX_APPSTACK state=opened' 5; then
+    echo APPLICATIONS_OPEN_FAILED >&2
+    grep 'GNOS_UX_APPSTACK' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  sleep 1.6
+  screenshot 08c-appstack.png
+  echo APPLICATIONS_CAPTURE_OK
+  exit 0
+fi
 # 4) Click settings deck module
 DECK=$(grep '^GNOS_UX_DECK deck=' "$RUN/logs/scene.out" | tail -1)
 read -r DSX DSY < <(python3 - "$DECK" <<'PY'

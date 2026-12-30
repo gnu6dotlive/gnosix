@@ -54,6 +54,7 @@ Même état, même taille de viewport, même horloge figée, mouvement réduit.
 | `bar-edition` | mode édition : anneaux, `+` par zone, « Terminer » | `tools/nested-interact.sh` (`04-edit-mode.png`, `06b-after-done.png`) | **pass** (2026-12-30) |
 | `utilities` | enveloppe quick-settings ouverte | `tools/nested-interact.sh` (`07-utilities.png`) | **pass** (2026-12-30) |
 | `reglages` | Réglages › Apparence | `tools/nested-interact.sh` (`09-settings.png`) | **pass** (2026-12-30) |
+| `applications` | AppStack ouvert depuis le jeton Applications du Deck | `tools/nested-interact.sh` (`08c-appstack.png`) | **pass** (2026-12-30) |
 
 Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
 passant est cité par chemin et sha256 dans le registre d’audit, ou copié sous
@@ -94,7 +95,7 @@ Agnosix et l’horloge du bureau sont alignées sur la maquette.
 | rail gauche 60×1042 | **0.010233** | **0.043426** | **0.008677** | **pass** |
 
 Preuve : [`../evidence/q9-v2/q9-pass/`](../evidence/q9-v2/q9-pass/README.md).
-Les états ouverts (`utilities`, `reglages`) restent à apparier ; voir leurs sections ci-dessous.
+Les états ouverts (`utilities`, `reglages`, `applications`) sont appariés ; voir leurs sections ci-dessous.
 
 ## Paire `bar-menu` passante (2026-12-30, MR !94)
 
@@ -224,3 +225,44 @@ Preuve : [`../evidence/q9-v2/reglages/`](../evidence/q9-v2/reglages/README.md).
 `changed=0.042582`, `luma=0.017331`, rail `0.010504`/`0.008928`.
 `tools/nested-interact.sh` complet rend `INTERACT_OK` (y compris la nav
 Réglages compacte sur l’output 698×573 du harnais).
+
+## État `applications` passant (2026-12-30, MR !99)
+
+`python3 tools/q9_v2_capture.py --state applications` ouvre l’AppStack natif
+depuis le jeton Applications du Deck (`GNOS_INTERACT_STOP=applications`,
+`08c-appstack.png`) et la maquette par clic sur
+`card.main.module.apps`. La fixture de référence montre 10 applications en
+deux sections (6 + 4) ; le config isolé du harnais conserve ces 10 entrées
+par la préférence native `appstack.hidden_apps` (`GNOS_INTERACT_KEEP_APPS`),
+afin de comparer la même forme de grille (sur la machine réelle, les 23
+applications installées remplissent et plafonnent le panneau).
+
+Le portage remplace l’ancienne enveloppe qui élargissait et repliait la
+rangée du Deck : panneau flottant Agnosix au-dessus d’un Deck inchangé
+(membre du champ shell, coins 10, chevauchement 4 px sur la base), en-tête
+« Applications » + croix 32×32, champ 40 px dans le puits avec loupe et
+`Ctrl Space`, rail 32 px à suits, grille de cartes 76×97 gap 6 (face 48×67
+ivoire, pastille 24, nom 11 px, marques), en-têtes 11 px, corps plafonné à
+70 % de la hauteur utile. Le rail ne liste plus que les catégories des
+applications visibles.
+
+| comparaison | mae | changed | luma | verdict |
+|---|---|---|---|---|
+| pleine image 916×1042 | **0.018152** | **0.054862** | **0.017393** | **pass** |
+| rail gauche 60×1042 | **0.013110** | **0.046897** | **0.011572** | **pass** |
+
+Écarts résiduels : catégories natives freedesktop (9) contre quatre suits
++ « ★ Jokers » de la maquette, macros Jokers absentes (`PORTAGE-MAQUETTE.md
+§3`), pastilles à icône installée contre glyphes Tabler de la fixture,
+marques des cartes épinglées natives contre cartes armées de la fixture.
+Preuve : [`../evidence/q9-v2/applications/`](../evidence/q9-v2/applications/README.md).
+
+**Non-régression après le panneau AppStack** : `bureau-nu` `mae=0.016858`,
+`changed=0.039636`, `luma=0.016662`, rail `0.010158`/`0.008602` ;
+`bar-menu` `mae=0.017062`, `changed=0.041484`, `luma=0.016855`, rail
+`0.010674`/`0.009105` ; `bar-edition` `mae=0.016898`, `changed=0.040839`,
+`luma=0.016702`, rail `0.011493`/`0.009933` ; `utilities` `mae=0.017576`,
+`changed=0.042582`, `luma=0.017383`, rail `0.010698`/`0.009123` ;
+`reglages` `mae=0.018376`, `changed=0.065898`, `luma=0.017769`, rail
+`0.013110`/`0.011571`. `tools/nested-interact.sh` complet rend
+`INTERACT_OK`.

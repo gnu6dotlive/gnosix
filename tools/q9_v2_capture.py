@@ -124,7 +124,7 @@ def main() -> int:
     ap.add_argument("--state-template", type=Path,
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
-    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages"), default="bureau-nu",
+    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "applications"), default="bureau-nu",
                     help="frozen Q9 v2 state to pair (default: bureau-nu)")
     args = ap.parse_args()
     # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
@@ -160,9 +160,25 @@ def main() -> int:
         # descriptors and would otherwise hold a pipe open after the script exits.
         smoke_out = out / "native-smoke.stdout.log"
         smoke_err = out / "native-smoke.stderr.log"
-        if args.state in ("bar-menu", "bar-edition", "utilities", "reglages"):
+        if args.state in ("bar-menu", "bar-edition", "utilities", "reglages", "applications"):
             env["GNOS_INTERACT_SIZE"] = "916x1042"
             env["GNOS_INTERACT_STOP"] = args.state
+            if args.state == "applications":
+                # The reference fixture holds 12 sample apps in two rows;
+                # hidden_apps is a supported native preference, set in the
+                # isolated state so the pair compares the same grid shape.
+                env["GNOS_INTERACT_KEEP_APPS"] = ",".join([
+                    "0ad.desktop",
+                    "org.gnome.design.AppIconPreview.desktop",
+                    "ai.storyteller.artcraft-launcher.desktop",
+                    "blender.desktop",
+                    "blueman-manager.desktop",
+                    "btop.desktop",
+                    "io.github.Faugus.faugus-launcher.desktop",
+                    "com.github.Alcaro.Flips.desktop",
+                    "com.mitchellh.ghostty.desktop",
+                    "gnusnip.desktop",
+                ])
             with smoke_out.open("w") as stdout, smoke_err.open("w") as stderr:
                 proc = subprocess.run(
                     [str(ROOT / "tools/nested-interact.sh"), str(args.scene)],
@@ -177,6 +193,7 @@ def main() -> int:
                 "bar-edition": "04-edit-mode.png",
                 "utilities": "07-utilities.png",
                 "reglages": "09-settings.png",
+                "applications": "08c-appstack.png",
             }[args.state]
             shots = sorted((out / "native-run").glob(f"interact-*/{shot_name}"),
                            key=lambda p: p.stat().st_mtime)
@@ -216,6 +233,7 @@ def main() -> int:
         "bar-edition": "bureau-bar-edition",
         "utilities": "bureau-utilities",
         "reglages": "bureau-reglages",
+        "applications": "bureau-applications",
     }[args.state]
     state["lang"] = "en"
     state["time"] = frozen_time

@@ -283,56 +283,76 @@ fn closed_it_paints_nothing_and_listens_on_the_border_under_the_deck() {
 }
 
 #[test]
-fn open_the_deck_widens_and_extrudes_the_grid_as_one_envelope() {
+fn open_the_deck_shows_the_agnosix_panel_above_the_unchanged_deck() {
     let host = open_host(10, true);
     let g = geometry(true);
     let f = host.frame().expect("open");
     assert_eq!(f.phase, 1.0);
     assert_eq!(f.columns, 6);
-    // Six 96 px tiles, five gaps, a 16 px pad on each side.
-    assert_eq!(f.envelope.width, 6.0 * 96.0 + 5.0 * 8.0 + 32.0);
-    // A letter heading and two rows of tiles above the Deck row, which
-    // keeps its place (DECK-02: the A–Z section).
-    assert_eq!(f.row.y, g.rest.y);
-    assert_eq!(f.envelope.y + f.envelope.height, g.rest.y + HEIGHT);
+    // Six 76 px appcards, five 6 px gaps, a 14 px pad on each side.
+    assert_eq!(
+        f.envelope.width,
+        6.0 * TILE + 5.0 * TILE_GAP + 2.0 * PANEL_PAD
+    );
+    // The Deck stays at rest; the panel overlaps its base by 4 px (cards
+    // start 10 px in, the panel stops 6 px short of them).
+    assert_eq!(f.row, g.rest);
+    assert_eq!(
+        f.envelope.x + f.envelope.width / 2.0,
+        (g.span.0 + g.span.1) / 2.0
+    );
+    assert_eq!(f.envelope.y + f.envelope.height, g.rest.y + 4.0);
+    assert_eq!(f.radius, PANEL_RADIUS);
+    // The header, the field and the body are inside the panel: header 32,
+    // gap 6, field 40, gap 6, body with a heading and two appcard rows.
+    assert_eq!(f.header.height, HEADER_H);
+    assert_eq!(f.close.width, 32.0);
+    assert_eq!(f.control.height, FIELD_H);
+    assert_eq!(f.control.y, f.header.y + HEADER_H + HEADER_GAP);
     assert_eq!(
         f.grid.height,
-        crate::deck::stack_content::HEADING + 4.0 + 2.0 * 96.0 + 8.0
+        crate::deck::stack_content::HEADING + 4.0 + 2.0 * TILE_HEIGHT + TILE_GAP
     );
     assert_eq!(f.headings.len(), 1);
-    assert_eq!(f.clip.y + f.clip.height, g.rest.y);
-    assert!(f.grid.y >= f.clip.y && f.grid.y + f.grid.height <= f.clip.y + f.clip.height);
-    // Centred on the Deck; the control stretched by exactly the widening.
-    let centre = g.rest.x + g.rest.width / 2.0;
-    assert!((f.envelope.x + f.envelope.width / 2.0 - centre).abs() < 1e-3);
-    assert_eq!(f.control.width - 96.0, f.envelope.width - g.rest.width);
-    assert_eq!(
-        f.control.x + f.control.width,
-        f.envelope.x + f.envelope.width - 10.0
-    );
     assert_eq!(f.tiles.len(), 10);
     assert!(f.tiles[0].current);
+    assert!(!f.tiles[0].focused, "the field holds the keyboard at open");
     assert_eq!(
         f.tiles[6].rect.y,
-        f.tiles[0].rect.y + 104.0,
+        f.tiles[0].rect.y + TILE_HEIGHT + TILE_GAP,
         "reading order"
     );
+    assert!(f.control.y + f.control.height <= f.grid.y);
 }
 
 #[test]
-fn hanging_from_the_top_it_extrudes_downward() {
+fn the_panel_close_button_is_live_in_the_header() {
+    let mut host = open_host(4, true);
+    let f = host.frame().unwrap();
+    assert!(f.header.width > 0.0 && f.header.height == HEADER_H);
+    assert_eq!(f.close.width, 32.0);
+    assert_eq!(f.close.height, 32.0);
+    assert!(f.close.x >= f.header.x);
+    assert!(f.close.x + f.close.width <= f.header.x + f.header.width + 1e-3);
+    assert!(!f.close.contains(f.envelope.x, f.envelope.y));
+    let cx = f.close.x + f.close.width / 2.0;
+    let cy = f.close.y + f.close.height / 2.0;
+    let out = host.pointer_down(cx, cy);
+    assert!(out.consumed && out.closed);
+}
+
+#[test]
+fn hanging_from_the_top_it_places_the_panel_below_the_deck() {
     let host = open_host(4, false);
     let g = geometry(false);
     let f = host.frame().expect("open");
-    assert_eq!(f.envelope.y, g.rest.y);
-    assert_eq!(f.clip.y, g.rest.y + HEIGHT);
-    assert!(f.grid.y + f.grid.height <= f.envelope.y + f.envelope.height - GRID_PAD + 1e-3);
+    assert_eq!(f.envelope.y, g.rest.y + HEIGHT - crate::deck::pad() + 6.0);
+    assert_eq!(f.row, g.rest);
+    assert!(f.grid.y + f.grid.height <= f.envelope.y + f.envelope.height - PANEL_PAD + 1e-3);
 }
 
 #[test]
-fn a_wide_deck_keeps_the_search_field_wide_enough() {
-    // A Deck full of applications: the search field, not the grid, sets
-    // the open width.
+fn a_one_result_panel_keeps_the_search_field_usable() {
     let mut host = StackHost::new();
     let mut g = geometry(true);
     g.rest = Rect::new(390.0, g.rest.y, 500.0, HEIGHT);
@@ -342,11 +362,12 @@ fn a_wide_deck_keeps_the_search_field_wide_enough() {
     host.open();
     settle(&mut host);
     let f = host.frame().unwrap();
-    // DECK-02 (A02): the grid fits its one result.
+    // DECK-02 (A02): the grid fits its one result; the panel never
+    // narrows under the search field's minimum.
     assert_eq!(f.columns, 1);
-    assert!(f.envelope.width > 6.0 * 96.0 + 5.0 * 8.0 + 32.0);
+    assert_eq!(f.envelope.width, SEARCH_MIN + 2.0 * PANEL_PAD);
     assert!((f.control.width - SEARCH_MIN).abs() < 1e-3);
-    // A narrow span still holds the envelope; the field gets what fits.
+    // A narrow span still holds the envelope.
     g.span = (420.0, 860.0);
     host.set_geometry(g);
     settle(&mut host);
@@ -355,10 +376,15 @@ fn a_wide_deck_keeps_the_search_field_wide_enough() {
 }
 
 #[test]
-fn four_rows_show_and_the_rest_scroll_to_the_current_tile() {
+fn the_panel_body_caps_to_the_safe_height_and_scrolls_to_the_current_tile() {
     let mut host = open_host(40, true);
     let f = host.frame().unwrap();
-    assert_eq!(f.grid.height, MAX_CONTENT);
+    let safe_body = 0.7 * (VIEWPORT.1 - 2.0 * 10.0) - (HEADER_H + HEADER_GAP + FIELD_H + FIELD_GAP);
+    assert!(
+        (f.grid.height - safe_body).abs() < 1e-3,
+        "{}",
+        f.grid.height
+    );
     for _ in 0..6 {
         host.key(StackKey::Down);
     }
@@ -366,7 +392,7 @@ fn four_rows_show_and_the_rest_scroll_to_the_current_tile() {
     let current = f.tiles.iter().find(|t| t.current).expect("current painted");
     assert_eq!(current.index, 36);
     assert!(
-        current.rect.y + TILE <= f.grid.y + f.grid.height + 1e-3,
+        current.rect.y + TILE_HEIGHT <= f.grid.y + f.grid.height + 1e-3,
         "scrolled into view"
     );
 }
@@ -608,8 +634,8 @@ fn feedback_takes_a_line_at_the_far_edge_and_a_new_query_clears_it() {
     }
     let f = host.frame().unwrap();
     let (rect, _) = f.feedback.clone().expect("feedback");
-    assert!(rect.y < f.grid.y, "at the far edge, above the grid");
-    assert!((f.grid.y - before.y).abs() < 1e-3 || f.envelope.height > 0.0);
+    assert!(rect.y >= f.grid.y && rect.y + rect.height <= f.grid.y + f.grid.height + 1e-3);
+    assert_eq!(f.grid.height, before.height);
     host.set_rows(rows(3), "a");
     assert!(host.frame().unwrap().feedback.is_none());
 }
@@ -809,8 +835,15 @@ fn shift_tab_from_the_first_tile_enters_the_rail_and_tab_or_enter_come_back() {
 fn one_ring_at_a_time() {
     let mut host = rail_host(four_categories(), true);
     let f = host.frame().unwrap();
-    assert_eq!(f.tiles.iter().filter(|t| t.focused).count(), 1);
+    assert!(
+        f.tiles.iter().all(|t| !t.focused),
+        "the field holds the keyboard"
+    );
     assert!(f.rail.unwrap().entries.iter().all(|e| !e.focused));
+    host.key(StackKey::Right);
+    let f = host.frame().unwrap();
+    assert_eq!(f.tiles.iter().filter(|t| t.focused).count(), 1);
+    host.key(StackKey::Left);
     host.key(StackKey::BackTab);
     let f = host.frame().unwrap();
     assert!(f.tiles.iter().all(|t| !t.focused));
@@ -872,9 +905,9 @@ fn a_narrow_span_gives_up_columns_before_the_rail() {
     settle(&mut host);
     let f = host.frame().unwrap();
     assert!(f.rail.is_some());
-    assert_eq!(f.columns, 3);
+    assert_eq!(f.columns, 4);
     let mut narrow = wide;
-    narrow.span = (100.0, 370.0);
+    narrow.span = (100.0, 330.0);
     host.set_geometry(narrow);
     settle(&mut host);
     let f = host.frame().unwrap();
@@ -981,13 +1014,12 @@ fn hover_changes_on_the_rail_are_quiet() {
     assert!(out.changed && out.quiet);
 }
 
-// DECK-MOD-01: the Deck row folded into the open AppStack.
+// Agnosix M6: the Deck row is untouched; the field and grid live in the
+// floating panel above it.
 
 #[test]
-fn folded_the_appstack_card_is_the_field_and_the_other_modules_keep_their_side() {
+fn the_field_belongs_to_the_panel_and_the_deck_row_is_untouched() {
     use crate::deck::modules::DeckModuleId::{AppStack, Dictation, Settings};
-    use crate::deck::wave::{WaveInput, deck_shape_spaced};
-    // The AppStack between the microphone and Settings.
     let spacing = crate::deck::DeckSpacing {
         modules: Some(vec![Dictation, AppStack, Settings]),
         ..Default::default()
@@ -1002,31 +1034,16 @@ fn folded_the_appstack_card_is_the_field_and_the_other_modules_keep_their_side()
     host.open();
     settle(&mut host);
     let frame = host.frame().unwrap();
-    let mut shape = deck_shape_spaced(
-        &[],
-        &spacing,
-        400.0,
-        700.0,
-        true,
-        (0.0, 4000.0),
-        &WaveInput::default(),
-    );
-    fold_deck(&mut shape, &frame);
-
-    let mic = shape.module(Dictation).unwrap();
-    let field = shape.module(AppStack).unwrap();
-    let settings = shape.module(Settings).unwrap();
-    assert_eq!(field, frame.control);
-    assert_eq!(shape.control, frame.control);
-    // The microphone stays before the field, Settings after it, a gap
-    // apart, inside the row: nothing stands in the search field.
-    assert!((mic.x + mic.width + crate::deck::GAP - field.x).abs() < 1e-3);
-    assert!((field.x + field.width + crate::deck::GAP - settings.x).abs() < 1e-3);
-    assert!(mic.x >= frame.row.x + crate::deck::PAD - 1e-3);
-    assert!(
-        (settings.x + settings.width + crate::deck::PAD - (frame.row.x + frame.row.width)).abs()
-            < 1e-3
-    );
+    assert_eq!(frame.row, rest.deck);
+    assert_eq!(frame.row_shift, 0.0);
+    assert_ne!(frame.control, rest.control, "the field left the Deck row");
+    assert!(frame.envelope.contains(frame.control.x, frame.control.y));
+    assert!(frame.envelope.contains(
+        frame.control.x + frame.control.width,
+        frame.control.y + frame.control.height
+    ));
+    assert!(frame.control.y + frame.control.height < frame.row.y);
+    assert!((frame.envelope.y + frame.envelope.height - (frame.row.y + 4.0)).abs() < 1e-3);
 }
 
 // DECK-PANEL-01: one panel, several contents.
@@ -1340,20 +1357,18 @@ fn the_proposal_stands_by_the_field_in_the_grid_column() {
         settle(&mut host);
         let f = host.frame().unwrap();
         let sheet = f.proposal.as_ref().unwrap().sheet;
-        let rail = f.rail.as_ref().unwrap().view;
-        if grows_up {
-            assert!((sheet.y + sheet.height - (grid_before.y + grid_before.height)).abs() < 0.5);
-        } else {
-            assert!((sheet.y - grid_before.y).abs() < 0.5, "right under the row");
-        }
+        let _ = grid_before;
+        let content_x = f.envelope.x + PANEL_PAD;
+        let content_w = f.envelope.width - 2.0 * PANEL_PAD;
+        assert!((sheet.x - content_x).abs() < 0.5);
+        assert!((sheet.width - content_w).abs() < 0.5);
         assert!(
-            sheet.x >= rail.x + rail.width + RAIL_GAP - 0.5,
-            "beside the rail"
+            sheet.y >= f.control.y + f.control.height - 0.5,
+            "below the field"
         );
+        assert!(sheet.y + sheet.height <= f.envelope.y + f.envelope.height + 0.5);
         let parts = vec![
             ("search".to_owned(), f.control),
-            ("rail".to_owned(), rail),
-            ("grid".to_owned(), f.grid),
             ("modes".to_owned(), sheet),
         ];
         let (overlaps, _) = layout_conflicts(&parts, VIEWPORT);

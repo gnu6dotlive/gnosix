@@ -98,6 +98,8 @@ impl SceneHost {
         origin: (f32, f32),
         affordance: Option<gpui::AnyElement>,
         field_painted: bool,
+        window: &Window,
+        cx: &gpui::App,
     ) -> gpui::Div {
         use crate::deck::MAX_DOTS;
         use crate::reference_bar::{
@@ -267,9 +269,6 @@ impl SceneHost {
         let dictation = self.dictation_face();
         for (module, rect) in &shape.modules {
             use crate::deck::modules::{DeckModuleId, DictationFace};
-            if *module == DeckModuleId::AppStack && stack_out && self.deck_turn.is_none() {
-                continue;
-            }
             let scale = rect.width / crate::deck::TOKEN;
             let (glyph_color, opacity) = match module {
                 DeckModuleId::Settings if settings_open => (COLOR_PRIMARY, 1.0),
@@ -441,24 +440,47 @@ impl SceneHost {
             }
             dock = dock.child(drawer_el.children(row_items));
         }
-        // DECK-FORM-01D: beside a turned Deck the search field is the
-        // panel's, on top of it.
+        // Agnosix M6: the AppStack's search field is the floating panel's
+        // own field (top of the panel); beside a turned Deck it is the
+        // panel's top row too. The Deck row keeps its modules and cards.
         let control = match self.stack.frame() {
-            Some(frame) if self.deck_turn.is_some() => frame.control,
+            Some(frame) if stack_out => frame.control,
             _ => shape.control,
         };
-        let affordance = if stack_out {
+        let field = if stack_out {
             let search: gpui::AnyView = self.appstack_search.clone().into();
+            let focused = self.appstack_search.read(cx).focused_in(window);
+            let mut shell = div()
+                .size_full()
+                .rounded(px(crate::deck::stack::FIELD_RADIUS))
+                .bg(rgba(0x0d1013ff))
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .px(px(10.0))
+                .overflow_hidden();
+            shell = if focused {
+                shell.border_2().border_color(rgba(COLOR_PRIMARY))
+            } else {
+                shell.border_1().border_color(rgba(0x30373eff))
+            };
             Some(
-                div()
-                    .size_full()
-                    .rounded_full()
-                    .bg(rgba(crate::reference_bar::COLOR_SURFACE_CONTAINER))
-                    .flex()
-                    .items_center()
-                    .px(px(16.0))
-                    .overflow_hidden()
-                    .child(search)
+                shell
+                    .child(crate::icons::icon(
+                        "search",
+                        18.0,
+                        crate::reference_bar::COLOR_ON_SURFACE_VARIANT,
+                    ))
+                    .child(div().flex_1().min_w_0().h_full().child(search))
+                    .child(
+                        div()
+                            .flex_none()
+                            .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
+                            .text_size(px(11.0))
+                            .line_height(px(14.0))
+                            .text_color(rgba(crate::reference_bar::COLOR_ON_SURFACE_VARIANT))
+                            .child(gnos_i18n::t("Ctrl Space")),
+                    )
                     .into_any_element(),
             )
         } else {
@@ -467,7 +489,7 @@ impl SceneHost {
             let _ = affordance;
             None
         };
-        dock.when_some(affordance, |dock, affordance| {
+        dock.when_some(field, |dock, field| {
             dock.child(
                 div()
                     .absolute()
@@ -475,10 +497,7 @@ impl SceneHost {
                     .top(px(control.y - origin.1))
                     .w(px(control.width))
                     .h(px(control.height))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(affordance),
+                    .child(field),
             )
         })
     }

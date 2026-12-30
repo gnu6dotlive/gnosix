@@ -3047,25 +3047,11 @@ impl Render for SceneHost {
                 if self.stack.set_geometry(geometry) {
                     self.report_stack("synced");
                 }
-                // Beside a turned Deck the Deck stays as it is; the panel
-                // stands beside it.
+                // Agnosix M6: the AppStack is its own floating panel over an
+                // unchanged Deck (the mockup's `.appstack` block), never the
+                // legacy envelope that widens and folds the Deck row.
                 if let Some(frame) = self.stack.frame().filter(|_| beside.is_none()) {
-                    let mut folded = crate::deck::wave::deck_shape_spaced(
-                        &self.deck_cards,
-                        &spacing,
-                        self.deck_rest_left,
-                        layout.dock.top(),
-                        !dock_on_top,
-                        span,
-                        &crate::deck::wave::WaveInput {
-                            amount: 0.0,
-                            tab: None,
-                            ..self.deck_wave.input()
-                        },
-                    );
-                    crate::deck::stack::fold_deck(&mut folded, &frame);
-                    self.report_stack_conflicts(&frame, &folded, (viewport.width, viewport.height));
-                    shape = folded;
+                    self.report_stack_conflicts(&frame, &shape, (viewport.width, viewport.height));
                 }
                 // BAR-01C: during a travel the solver lifts a bottom Dock clear
                 // of the arms; the painted Deck eases into that clearance at
@@ -3456,7 +3442,7 @@ impl Render for SceneHost {
                     search.set_grid_arrows(true);
                     // APPSTACK-UX-02 (01C, Q2): the modes are hidden; the field
                     // says how to see them.
-                    search.set_placeholder("Search · @ for modes"); // i18n
+                    search.set_placeholder("Search for an application"); // i18n
                 });
                 // TOPO-01A: centred drawers sit between the frame's insets; a
                 // top Bar is where Settings extrudes from (T04). DECK-01C: the
@@ -3933,15 +3919,12 @@ impl Render for SceneHost {
                 // DECK-FORM-01: a Deck of one material with the frame is the
                 // field's too.
                 if deck_fused && let Some(shape) = &self.deck_shape {
-                    let beside = self.deck_turn.is_some();
-                    members.extend(crate::shell_field_paint::deck_members(
-                        shape,
-                        self.stack.frame().is_some() && !beside,
-                        hole,
-                    ));
-                    // DECK-FORM-01D: the panel beside it joins the same
-                    // material.
-                    if let Some(f) = self.stack.frame().filter(|_| beside) {
+                    members.extend(crate::shell_field_paint::deck_members(shape, false, hole));
+                    // Agnosix M6 / DECK-FORM-01D: the AppStack's floating
+                    // panel (above the Deck, or beside a turned one) joins the
+                    // same shell material; it overlaps the Deck's base by
+                    // 4 px so the field draws one contour.
+                    if let Some(f) = self.stack.frame() {
                         let e = f.envelope;
                         members.push(gnos_ux_surface::grammar::shell_field::FieldBox::new(
                             e.x,
@@ -4007,8 +3990,9 @@ impl Render for SceneHost {
             // outline (in the field when the Deck is one with the frame).
             #[cfg(feature = "component-lab")]
             let beside_panel = self
-                .deck_turn
-                .and_then(|_| self.stack.frame())
+                .stack
+                .frame()
+                .filter(|f| self.deck_turn.is_some() || f.header.width > 0.0)
                 .map(|f| crate::deck::stack::rounded_outline(f.envelope, f.radius))
                 .filter(|_| self.review_native_rail && !(deck_fused && field_shape.is_some()));
             let paint_perf = self.perf_counters.clone();
@@ -5087,6 +5071,8 @@ impl Render for SceneHost {
                             (layout.dock.left(), layout.dock.top()),
                             affordance.map(|a| a.into_any_element()),
                             drawer_field_painted,
+                            window,
+                            cx,
                         ),
                         None,
                     )

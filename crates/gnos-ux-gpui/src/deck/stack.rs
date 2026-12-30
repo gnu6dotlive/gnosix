@@ -56,33 +56,55 @@ struct Placed {
     control: Rect,
 }
 
-/// One tile (D05).
-pub const TILE: f32 = 96.0;
-pub const TILE_ICON: f32 = 48.0;
-pub const TILE_GAP: f32 = 8.0;
-pub const TILE_RADIUS: f32 = 20.0;
-/// How far a hovered or current tile rises on each side.
-pub const TILE_RISE: f32 = 3.0;
-/// Inside the envelope, around the grid.
-pub const GRID_PAD: f32 = 16.0;
-/// Between the grid and the Deck row.
+/// One appcard in the AppStack grid: its box, face and label (Agnosix
+/// playing card: face 48 × 67, label 11 px, 6 px gaps).
+pub const TILE: f32 = 76.0;
+/// The appcard's whole height (face 67 + label line + paddings).
+pub const TILE_HEIGHT: f32 = 97.0;
+/// The coloured pip inside the ivory face (52 % of the inner face).
+pub const TILE_ICON: f32 = 24.0;
+pub const TILE_GAP: f32 = 6.0;
+pub const TILE_RADIUS: f32 = 6.0;
+/// The AppStack's cards do not rise; hover is a hairline and the keyboard
+/// draws the ring (Agnosix M6).
+pub const TILE_RISE: f32 = 0.0;
+/// Inside the floating panel's envelope, around its content.
+pub const GRID_PAD: f32 = 14.0;
+/// Between the grid and the Deck row (legacy hosted path).
 const ROW_GAP: f32 = 6.0;
 const MAX_COLUMNS: usize = 6;
 /// The grid's viewport holds at most four rows of tiles and two headings;
-/// more scrolls.
-const MAX_CONTENT: f32 = 4.0 * TILE + 3.0 * TILE_GAP + 2.0 * (super::stack_content::HEADING + 4.0);
+/// more scrolls (legacy hosted path; the Agnosix panel caps by the safe
+/// height instead).
+const MAX_CONTENT: f32 =
+    4.0 * TILE_HEIGHT + 3.0 * TILE_GAP + 2.0 * (super::stack_content::HEADING + 4.0);
+/// Agnosix AppStack panel: padding, radius, header, field and gaps.
+pub const PANEL_PAD: f32 = 14.0;
+pub const PANEL_RADIUS: f32 = 10.0;
+pub const HEADER_H: f32 = 32.0;
+pub const HEADER_GAP: f32 = 6.0;
+pub const FIELD_H: f32 = 40.0;
+pub const FIELD_GAP: f32 = 6.0;
+pub const FIELD_RADIUS: f32 = 6.0;
 /// APPSTACK-UX-02 (01C): the proposal's rows, gap and padding; the band
 /// the grid's viewport keeps clear beside it.
-pub const MODE_ROW: f32 = 28.0;
+pub const MODE_ROW: f32 = 32.0;
 pub const MODE_GAP: f32 = 2.0;
 pub const MODE_PAD: f32 = 6.0;
 const MODE_CLEAR: f32 = 8.0;
 /// APPSTACK-UX-02: between the rail and the grid's column.
-pub const RAIL_GAP: f32 = 14.0;
+pub const RAIL_GAP: f32 = 10.0;
+/// The Agnosix rail: entries 32 px high, 2 px apart, 10 px inset, a
+/// 14 px suit column and an 8 px gap to the label.
+pub const RAIL_ENTRY: f32 = 32.0;
+pub const RAIL_ENTRY_GAP: f32 = 2.0;
+pub const RAIL_INSET: f32 = 10.0;
+pub const RAIL_SUIT: f32 = 14.0;
+pub const RAIL_SUIT_GAP: f32 = 8.0;
 /// The search field is never narrower than this once open.
 pub const SEARCH_MIN: f32 = 280.0;
 /// The "No results" block.
-pub const EMPTY_HEIGHT: f32 = 96.0;
+pub const EMPTY_HEIGHT: f32 = 48.0;
 /// One line of launch feedback at the grid's far edge.
 pub const FEEDBACK_HEIGHT: f32 = 28.0;
 const FEEDBACK_GAP: f32 = 8.0;
@@ -401,12 +423,18 @@ pub struct StackFrame {
     /// The one material: the Deck row and the grid it extruded.
     pub envelope: Rect,
     pub radius: f32,
-    /// The Deck row inside the envelope.
+    /// The Deck row inside the envelope (the Deck at rest for the
+    /// floating Agnosix panel).
     pub row: Rect,
     /// How far the row's content moved from rest.
     pub row_shift: f32,
-    /// The control's slot, stretched into the search field.
+    /// The search field's rect (in the Deck row's slot in the legacy
+    /// layout, at the top of the Agnosix panel).
     pub control: Rect,
+    /// Agnosix panel header and its close button (zero for the legacy
+    /// hosted/beside layouts).
+    pub header: Rect,
+    pub close: Rect,
     /// The extruded part; tiles, feedback and the empty state are clipped
     /// to it.
     pub clip: Rect,
@@ -486,6 +514,9 @@ pub struct StackHost {
     /// DECK-PANEL-01: a switch of content is under way (until the size
     /// settles): the new content is laid out at its final place.
     switching: bool,
+    /// Whether keyboard navigation has moved into the grid (the field
+    /// holds the keyboard when the AppStack opens, so no tile ring yet).
+    grid_ring: bool,
 }
 
 impl Default for StackHost {
@@ -532,6 +563,7 @@ impl StackHost {
             last_tick: None,
             content: PanelContent::AppStack,
             switching: false,
+            grid_ring: false,
         }
     }
 
@@ -550,6 +582,59 @@ impl StackHost {
             PanelContent::AppStack => None,
             PanelContent::Hosted { width, height } => Some((width.max(0.0), height.max(0.0))),
         }
+    }
+
+    /// The Agnosix floating panel: the AppStack shown as its own panel
+    /// above (or below) an unchanged Deck, rather than the legacy envelope
+    /// that widens the Deck row.
+    fn panel_mode(&self, g: StackGeometry) -> bool {
+        self.hosted().is_none() && g.beside.is_none()
+    }
+
+    /// The edge of the Agnosix panel nearest the Deck: its bottom when the
+    /// Deck grows up, its top otherwise. It stops 6 px short of the cards'
+    /// edge (the mockup's panelPad 14 and SHAPE.margin 6).
+    fn panel_edge(&self, g: StackGeometry) -> f32 {
+        if g.grows_up {
+            g.rest.y + crate::deck::pad() - 6.0
+        } else {
+            g.rest.y + g.rest.height - crate::deck::pad() + 6.0
+        }
+    }
+
+    /// The most the panel's content box may be tall before its body
+    /// scrolls: 70 % of the output's height (the mockup's deckRoom share),
+    /// and never past the output's limit.
+    fn panel_content_cap(&self, g: StackGeometry) -> f32 {
+        let hole = (g.viewport.1 - 2.0 * g.border).max(0.0);
+        let edge = self.panel_edge(g);
+        let vertical = if g.grows_up {
+            edge - g.limit
+        } else {
+            g.limit - edge
+        } - 2.0 * PANEL_PAD;
+        let safe = 0.7 * hole;
+        safe.min(vertical)
+            .max(2.0 * PANEL_PAD + HEADER_H + HEADER_GAP + FIELD_H + FIELD_GAP)
+    }
+
+    /// The Agnosix panel body's height (the rail and grid viewport).
+    fn panel_body_height(&self, g: StackGeometry) -> f32 {
+        let natural = if self.layout.tiles.is_empty() {
+            EMPTY_HEIGHT
+        } else {
+            self.layout.height
+        };
+        let rail = if self.rail_shown(g) {
+            self.rail.len() as f32 * RAIL_ENTRY
+                + self.rail.len().saturating_sub(1) as f32 * RAIL_ENTRY_GAP
+        } else {
+            0.0
+        };
+        let natural = natural.max(rail).max(self.sheet_height());
+        let chrome = HEADER_H + HEADER_GAP + FIELD_H + FIELD_GAP;
+        let cap = (self.panel_content_cap(g) - chrome).max(RAIL_ENTRY);
+        natural.min(cap)
     }
 
     /// DECK-PANEL-01: show this content. Closed, the panel opens on it;
@@ -736,13 +821,19 @@ impl StackHost {
         })
     }
 
-    /// The rail's width for the entries it shows.
+    /// The rail's width for the entries it shows (Agnosix: the widest
+    /// label, the 14 px suit and 8 px gap, and 10 px inset each side).
     fn rail_width(&self) -> f32 {
         let widths: Vec<f32> = match self.labels {
             Some(labels) => self.rail.iter().map(|e| labels[e.scope.index()]).collect(),
             None => Vec::new(),
         };
-        crate::panel_rail::width(&widths, true)
+        let widest = widths
+            .iter()
+            .copied()
+            .filter(|w| w.is_finite())
+            .fold(0.0_f32, f32::max);
+        (widest + 2.0 * RAIL_INSET + RAIL_SUIT + RAIL_SUIT_GAP + 2.0).clamp(122.0, 200.0)
     }
 
     /// Why no rail stands, or `None` when it stands.
@@ -810,7 +901,7 @@ impl StackHost {
             return;
         };
         let layout = crate::panel_rail::lay_out(
-            &vec![crate::panel_rail::ENTRY; self.rail.len()],
+            &vec![RAIL_ENTRY; self.rail.len()],
             rail.view,
             self.rail_scroll,
         );
@@ -911,6 +1002,11 @@ impl StackHost {
                 .max(g.rest.width)
                 .min(g.span.1 - g.span.0);
         }
+        if self.panel_mode(g) {
+            let grid = self.grid_width() + 2.0 * PANEL_PAD + self.rail_band(g);
+            let min = SEARCH_MIN + 2.0 * PANEL_PAD;
+            return grid.max(min).min(g.span.1 - g.span.0);
+        }
         let grid = self.grid_width() + 2.0 * GRID_PAD + self.rail_band(g);
         let search = if g.beside.is_some() {
             SEARCH_MIN + 2.0 * GRID_PAD
@@ -938,9 +1034,12 @@ impl StackHost {
         }
     }
 
-    /// The grid viewport's height: the content up to `MAX_CONTENT`, inside
-    /// the room.
+    /// The grid viewport's height: the Agnosix panel body, or the legacy
+    /// envelope content up to `MAX_CONTENT` inside the room.
     fn content_height(&self, g: StackGeometry) -> f32 {
+        if self.panel_mode(g) {
+            return self.panel_body_height(g);
+        }
         let grid = if self.layout.tiles.is_empty() {
             EMPTY_HEIGHT
         } else {
@@ -949,7 +1048,8 @@ impl StackHost {
         // APPSTACK-UX-02: while the rail stands the panel is never shorter
         // than the rail (it scrolls only when the room is short).
         let rail = if self.rail_shown(g) {
-            crate::panel_rail::natural_height(&vec![crate::panel_rail::ENTRY; self.rail.len()])
+            (self.rail.len() as f32 * RAIL_ENTRY
+                + self.rail.len().saturating_sub(1) as f32 * RAIL_ENTRY_GAP)
                 .min(MAX_CONTENT)
         } else {
             0.0
@@ -962,6 +1062,10 @@ impl StackHost {
     }
 
     fn target_extra(&self, g: StackGeometry) -> f32 {
+        if self.panel_mode(g) {
+            let chrome = PANEL_PAD * 2.0 + HEADER_H + HEADER_GAP + FIELD_H + FIELD_GAP;
+            return chrome + self.panel_body_height(g);
+        }
         if let Some((_, height)) = self.hosted() {
             let cap = (g.room() - GRID_PAD - ROW_GAP).max(0.0);
             return GRID_PAD + height.min(cap) + ROW_GAP;
@@ -970,7 +1074,7 @@ impl StackHost {
     }
 
     fn rows_shown(&self, g: StackGeometry) -> usize {
-        ((self.content_height(g) + TILE_GAP) / (TILE + TILE_GAP))
+        ((self.content_height(g) + TILE_GAP) / (TILE_HEIGHT + TILE_GAP))
             .floor()
             .max(1.0) as usize
     }
@@ -1116,6 +1220,7 @@ impl StackHost {
             self.feedback = None;
             self.tab = StackTab::All;
             self.keys = StackKeys::Grid;
+            self.grid_ring = false;
             self.rail_scroll = 0.0;
             self.rail_hovered = None;
             self.relayout();
@@ -1178,8 +1283,8 @@ impl StackHost {
         let viewport = self.content_height(g);
         if top < self.scroll {
             self.scroll = top;
-        } else if top + TILE > self.scroll + viewport {
-            self.scroll = top + TILE - viewport;
+        } else if top + TILE_HEIGHT > self.scroll + viewport {
+            self.scroll = top + TILE_HEIGHT - viewport;
         }
         self.clamp_scroll();
     }
@@ -1278,6 +1383,7 @@ impl StackHost {
                 _ => outcome,
             };
         };
+        self.grid_ring = true;
         let page = self.rows_shown(g);
         let last = n - 1;
         // Visual rows up or down; a page that runs out of rows lands on the
@@ -1461,6 +1567,10 @@ impl StackHost {
         let Some(frame) = self.frame() else {
             return self.close();
         };
+        // Agnosix floating panel: the header's close button closes it.
+        if frame.close.width > 0.0 && frame.close.contains(x, y) {
+            return self.close();
+        }
         // DECK-PANEL-01: a press in a hosted content is its host's.
         if frame.hosted.is_some() && frame.clip.contains(x, y) {
             return outcome;
@@ -1563,7 +1673,7 @@ impl StackHost {
             && rail.view.contains(x, y)
         {
             let layout = crate::panel_rail::lay_out(
-                &vec![crate::panel_rail::ENTRY; self.rail.len()],
+                &vec![RAIL_ENTRY; self.rail.len()],
                 rail.view,
                 self.rail_scroll,
             );
@@ -1681,9 +1791,15 @@ impl StackHost {
             frame.row_shift = current.row_shift;
             frame.control = current.control;
             frame.clip = current.clip;
-            frame.radius = (crate::deck::height() / 2.0)
-                .min(current.envelope.height / 2.0)
-                .min(current.envelope.width / 2.0);
+            frame.radius = if self.panel_mode(g) {
+                PANEL_RADIUS
+                    .min(current.envelope.height / 2.0)
+                    .min(current.envelope.width / 2.0)
+            } else {
+                (crate::deck::height() / 2.0)
+                    .min(current.envelope.height / 2.0)
+                    .min(current.envelope.width / 2.0)
+            };
         }
         Some(frame)
     }
@@ -1693,6 +1809,33 @@ impl StackHost {
     fn placed(&self, g: StackGeometry, extra: f32, width: f32) -> Placed {
         if let Some(right) = g.beside {
             return self.placed_beside(g, extra, width, right);
+        }
+        if self.panel_mode(g) {
+            let width = width.clamp(0.0, g.span.1 - g.span.0);
+            let centre = (g.span.0 + g.span.1) / 2.0;
+            let left = (centre - width / 2.0).clamp(g.span.0, (g.span.1 - width).max(g.span.0));
+            let height = extra.max(0.0);
+            let top = if g.grows_up {
+                self.panel_edge(g) - height
+            } else {
+                self.panel_edge(g)
+            };
+            let envelope = Rect::new(left, top, width, height);
+            let content_left = left + PANEL_PAD;
+            let content_w = (width - 2.0 * PANEL_PAD).max(0.0);
+            let control = Rect::new(
+                content_left,
+                top + PANEL_PAD + HEADER_H + HEADER_GAP,
+                content_w,
+                FIELD_H,
+            );
+            return Placed {
+                envelope,
+                clip: envelope,
+                row: g.rest,
+                row_shift: 0.0,
+                control,
+            };
         }
         let centre = g.rest.x + g.rest.width / 2.0;
         let left = (centre - width / 2.0).clamp(g.span.0, (g.span.1 - width).max(g.span.0));
@@ -1787,6 +1930,166 @@ impl StackHost {
             control,
         } = placed;
         let (left, width) = (envelope.x, envelope.width);
+        if self.panel_mode(g) {
+            let content = Rect::new(
+                envelope.x + PANEL_PAD,
+                envelope.y + PANEL_PAD,
+                (envelope.width - 2.0 * PANEL_PAD).max(0.0),
+                (envelope.height - 2.0 * PANEL_PAD).max(0.0),
+            );
+            let header = Rect::new(content.x, content.y, content.width, HEADER_H);
+            let close = Rect::new(
+                (content.x + content.width - 32.0).max(content.x),
+                content.y,
+                32.0,
+                32.0,
+            );
+            let field = Rect::new(
+                content.x,
+                content.y + HEADER_H + HEADER_GAP,
+                content.width,
+                FIELD_H,
+            );
+            let body_y = field.y + FIELD_H + FIELD_GAP;
+            let body_h = self.content_height(g);
+            let body = Rect::new(content.x, body_y, content.width, body_h);
+            let grid_width = self.grid_width();
+            let rail_band = self.rail_band(g);
+            let gx = body.x + rail_band;
+            let grid = Rect::new(gx, body.y, (body.width - rail_band).max(0.0), body_h);
+            let placement = Rect::new(gx, body.y, grid_width, body_h);
+            let sheet_h = self.sheet_height();
+            let proposal = self.proposal.as_ref().map(|p| {
+                let sheet = Rect::new(body.x, body.y, body.width, sheet_h.min(body_h));
+                let row_at = |i: usize| {
+                    Rect::new(
+                        sheet.x + MODE_PAD,
+                        sheet.y + MODE_PAD + i as f32 * (MODE_ROW + MODE_GAP),
+                        (sheet.width - 2.0 * MODE_PAD).max(0.0),
+                        MODE_ROW,
+                    )
+                };
+                ProposalFrame {
+                    sheet,
+                    rows: p
+                        .modes
+                        .iter()
+                        .enumerate()
+                        .map(|(i, mode)| ModePaint {
+                            mode: *mode,
+                            rect: row_at(i),
+                            current: i == p.current,
+                        })
+                        .collect(),
+                    unknown: p.modes.is_empty().then(|| row_at(0)),
+                }
+            });
+            let rail_hidden = self.rail_hidden(g);
+            let rail = self.rail_shown(g).then(|| {
+                let view = Rect::new(body.x, body.y, self.rail_width(), body_h);
+                let layout = crate::panel_rail::lay_out(
+                    &vec![RAIL_ENTRY; self.rail.len()],
+                    view,
+                    self.rail_scroll,
+                );
+                let entries = self
+                    .rail
+                    .iter()
+                    .enumerate()
+                    .map(|(i, entry)| RailPaint {
+                        scope: entry.scope,
+                        rect: layout.rows[i],
+                        current: entry.scope == self.tab,
+                        hovered: self.rail_hovered == Some(i) && entry.enabled,
+                        focused: self.keys == StackKeys::Rail && entry.scope == self.tab,
+                        count: entry.count,
+                        enabled: entry.enabled,
+                        in_view: layout.in_view(i),
+                    })
+                    .collect();
+                RailFrame { view, entries }
+            });
+            let columns = self.columns();
+            let name_marks = self.searching() && self.mode == ApplicationSearchMode::Name;
+            let mut tiles = Vec::new();
+            let mut headings = Vec::new();
+            let mut n = 0;
+            for item in &self.layout.items {
+                let (rect, tile) = match item {
+                    Laid::Tile { row, rect } => (*rect, Some(*row)),
+                    Laid::Heading { rect, .. } => (*rect, None),
+                };
+                let placed = Rect::new(
+                    placement.x + rect.x,
+                    placement.y + rect.y - self.scroll,
+                    rect.width,
+                    rect.height,
+                );
+                let visible = placed.y + placed.height > grid.y && placed.y < grid.y + grid.height;
+                match (item, tile) {
+                    (_, Some(row)) => {
+                        if visible && let Some(app) = self.rows.get(row) {
+                            tiles.push(TilePaint {
+                                index: n,
+                                row: app.clone(),
+                                rect: placed,
+                                current: self.current == Some(n),
+                                hovered: self.hovered == Some(n),
+                                focused: self.current == Some(n)
+                                    && self.keys == StackKeys::Grid
+                                    && self.grid_ring,
+                                marked: if name_marks {
+                                    marked(&app.name, &self.text)
+                                } else {
+                                    Vec::new()
+                                },
+                            });
+                        }
+                        n += 1;
+                    }
+                    (Laid::Heading { label, .. }, None) if visible => {
+                        headings.push((label.clone(), placed));
+                    }
+                    _ => {}
+                }
+            }
+            let feedback = self.feedback.clone().map(|text| {
+                (
+                    Rect::new(
+                        grid.x,
+                        (grid.y + grid.height - FEEDBACK_HEIGHT).max(grid.y),
+                        grid.width,
+                        FEEDBACK_HEIGHT,
+                    ),
+                    text,
+                )
+            });
+            return StackFrame {
+                phase,
+                envelope,
+                radius: PANEL_RADIUS
+                    .min(envelope.height / 2.0)
+                    .min(envelope.width / 2.0),
+                row,
+                row_shift,
+                control: field,
+                header,
+                close,
+                clip,
+                grid,
+                columns,
+                feedback,
+                tiles,
+                empty: self.empty_kind(),
+                headings,
+                rail,
+                rail_hidden,
+                keys: self.keys,
+                proposal,
+                content: self.content,
+                hosted: None,
+            };
+        }
         // From the far edge when the Deck grows up; from the row down when
         // it hangs, or beside a turned Deck (DECK-FORM-01D).
         let top_down = !g.grows_up || g.beside.is_some();
@@ -1813,6 +2116,8 @@ impl StackHost {
                 row,
                 row_shift,
                 control,
+                header: Rect::new(0.0, 0.0, 0.0, 0.0),
+                close: Rect::new(0.0, 0.0, 0.0, 0.0),
                 clip,
                 grid: hosted,
                 columns: 0,
@@ -1902,7 +2207,7 @@ impl StackHost {
         let rail = self.rail_shown(g).then(|| {
             let view = Rect::new(bx, grid_y, self.rail_width(), content);
             let layout = crate::panel_rail::lay_out(
-                &vec![crate::panel_rail::ENTRY; self.rail.len()],
+                &vec![RAIL_ENTRY; self.rail.len()],
                 view,
                 self.rail_scroll,
             );
@@ -1949,7 +2254,9 @@ impl StackHost {
                             rect: placed,
                             current: self.current == Some(n),
                             hovered: self.hovered == Some(n),
-                            focused: self.current == Some(n) && self.keys == StackKeys::Grid,
+                            focused: self.current == Some(n)
+                                && self.keys == StackKeys::Grid
+                                && self.grid_ring,
                             marked: if name_marks {
                                 marked(&app.name, &self.text)
                             } else {
@@ -1972,6 +2279,8 @@ impl StackHost {
             row,
             row_shift,
             control,
+            header: Rect::new(0.0, 0.0, 0.0, 0.0),
+            close: Rect::new(0.0, 0.0, 0.0, 0.0),
             clip,
             grid,
             columns,
@@ -1987,37 +2296,6 @@ impl StackHost {
             hosted: None,
         }
     }
-}
-
-/// The Deck row folded into the AppStack's envelope: its cards and
-/// separators move with the row, its control slot is the stretched search
-/// field, and its outline and bounds are the envelope's.
-pub fn fold_deck(shape: &mut super::wave::DeckShape, frame: &StackFrame) {
-    for card in &mut shape.cards {
-        card.x += frame.row_shift;
-    }
-    for separator in &mut shape.separators {
-        separator.x += frame.row_shift;
-    }
-    // DECK-MOD-01: the AppStack's card is the stretched search field; the
-    // modules before it move with the row, those after it keep their place
-    // against the row's end.
-    let rest_control = shape.control;
-    let grown = frame.control.width - rest_control.width;
-    for (module, card) in &mut shape.modules {
-        if *module == super::modules::DeckModuleId::AppStack {
-            *card = frame.control;
-        } else if card.x > rest_control.x {
-            card.x += frame.row_shift + grown;
-        } else {
-            card.x += frame.row_shift;
-        }
-    }
-    shape.control = frame.control;
-    shape.base = frame.row;
-    shape.tab = None;
-    shape.bounds = frame.envelope;
-    shape.outline = rounded_outline(frame.envelope, frame.radius);
 }
 
 /// APPSTACK-SPACE-01: the parts of an open AppStack and of the Deck around

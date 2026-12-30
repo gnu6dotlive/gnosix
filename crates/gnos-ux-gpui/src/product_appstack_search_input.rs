@@ -69,6 +69,11 @@ impl AppStackSearchInput {
         self.bare = bare;
     }
 
+    /// Whether the field holds the keyboard (its host draws the focus ring).
+    pub fn focused_in(&self, window: &Window) -> bool {
+        self.focus_handle.is_focused(window)
+    }
+
     /// DECK-01C: in a grid, Left and Right move between tiles, so the field
     /// lets them through instead of moving its caret (Home and End still
     /// do).

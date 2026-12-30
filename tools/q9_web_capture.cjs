@@ -95,6 +95,18 @@ const { chromium } = require(pw);
         throw new Error('reglages: appearance page not shown');
       }
     }
+    if (action === 'applications') {
+      const apps = page.locator('.deck [data-entity="card.main.module.apps"]').first();
+      const box = await apps.boundingBox();
+      if (!box) throw new Error('applications: appstack deck module not found');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(700);
+      if (await page.locator('.appstack').count() === 0) {
+        throw new Error('applications: appstack did not open');
+      }
+      await page.mouse.move(16 + 700, 16 + 500);
+      await page.waitForTimeout(500);
+    }
     if (action === 'bar-menu' || action === 'bar-edition') {
       const clock = page.locator('.bar .module[data-module=clock]');
       const box = await clock.boundingBox();
