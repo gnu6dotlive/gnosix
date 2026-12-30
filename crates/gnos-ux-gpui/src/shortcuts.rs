@@ -24,6 +24,16 @@ pub const STATES: [DriftState; 5] = [
 ];
 pub const RECEIPTS_KEPT: usize = 6;
 
+/// ADR-027: infrastructure bind of the window → card hold gesture. It lives
+/// in the signed block's config lines (not the SUR-012 shortcut table: no
+/// new control), and the desk's drift ignores it as a known shell bind.
+pub const WINDOW_CARD_BIND: &str =
+    "bind = SUPER CTRL, mouse:272, exec, gnosix-window-card-helper hold";
+
+pub fn window_card_config() -> Vec<String> {
+    vec![WINDOW_CARD_BIND.to_owned()]
+}
+
 /// The groups of the table, in order (`GROUPS` in the mockup).
 pub const GROUPS: [(&str, &str); 11] = [
     ("shell", "Shell"),
@@ -708,7 +718,16 @@ pub fn classify(reg: &ShortcutRegistry, live: &[LiveBind]) -> Vec<DriftRow> {
         .collect();
     let mut rows = Vec::new();
     let mut seen: BTreeSet<String> = BTreeSet::new();
+    let window_card_bind = parse_binds(WINDOW_CARD_BIND).into_iter().next();
     for l in live {
+        if window_card_bind.as_ref().is_some_and(|infra| {
+            infra.modmask == l.modmask
+                && infra.key == l.key
+                && infra.dispatcher == l.dispatcher
+                && infra.arg == l.arg
+        }) {
+            continue;
+        }
         let k = format!("{}:{}", l.modmask, l.key.to_lowercase());
         let Some((_, b)) = want.iter().find(|(ck, _)| *ck == k) else {
             rows.push(DriftRow {
@@ -1638,6 +1657,26 @@ mod tests {
                 .iter()
                 .any(|e| e.contains("unknown step"))
         );
+    }
+
+    #[test]
+    fn the_window_card_bind_lives_in_the_signed_block_and_never_drifts() {
+        let reg = default_registry();
+        let conf = write_block(&reg, "", &window_card_config());
+        assert!(conf.contains(WINDOW_CARD_BIND));
+        let live = parse_binds(&conf);
+        let infra = live
+            .iter()
+            .find(|b| b.key == "mouse:272" && b.modmask == 68)
+            .expect("SUPER+CTRL mouse:272 bind in the block");
+        assert_eq!(infra.dispatcher, "exec");
+        assert!(infra.arg.contains("gnosix-window-card-helper hold"));
+        // The infra bind is not an external drift row, and adds no SUR-012
+        // shortcut control to the table.
+        let rows = classify(&reg, &live);
+        assert!(rows.iter().all(|r| r.chord != "68:mouse:272"));
+        assert_eq!(reg.binds.len(), 79);
+        assert_eq!(reg.actions.len(), 81);
     }
 
     #[test]

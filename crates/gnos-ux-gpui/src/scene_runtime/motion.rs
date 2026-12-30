@@ -534,6 +534,9 @@ impl SceneHost {
         let dictation_moving = self.dictation_frames_wanted;
         #[cfg(not(all(feature = "component-lab", feature = "indicator-production-client")))]
         let dictation_moving = false;
-        solver_moving || surfaces_moving || dictation_moving
+        // ADR-027: the arming ring fills and the held card follows the cursor
+        // on the same frame clock.
+        let window_card_moving = crate::window_card_host::shared_window_card().is_active();
+        solver_moving || surfaces_moving || dictation_moving || window_card_moving
     }
 }
