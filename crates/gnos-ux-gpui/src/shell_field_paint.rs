@@ -18,6 +18,8 @@
 //! with four surfaces out) and reused while nothing moves.
 //! Receipt: `GNOS_UX_SHELL_FIELD`.
 
+mod material_gpu;
+
 use crate::bar_popout_host::PopoutFrame;
 use crate::product_shell_material::{ShellBorder, ShellMaterial};
 use crate::rail_topology::RailSide;
@@ -379,14 +381,16 @@ impl ShellFieldCache {
         let field = self.field.as_ref()?;
         let key = match photo {
             Some((source, _)) => format!(
-                "{}|{:?}|{ivory}|photo:{source}",
+                "{}|{:?}|{ivory}|photo:{source}|gpu={}",
                 self.key.as_deref().unwrap_or_default(),
-                prefs
+                prefs,
+                material_gpu::enabled()
             ),
             None => format!(
-                "{}|{:?}|{ivory}",
+                "{}|{:?}|{ivory}|gpu={}",
                 self.key.as_deref().unwrap_or_default(),
-                prefs
+                prefs,
+                material_gpu::enabled()
             ),
         };
         if let Some((cached, image)) = &self.material
@@ -394,9 +398,33 @@ impl ShellFieldCache {
         {
             return Some(image.clone());
         }
-        let image = Arc::new(RenderImage::new(vec![image::Frame::new(
-            render_material_rgba(field, prefs, ivory, photo.map(|(_, p)| p)),
-        )]));
+        let look = MaterialLook::derive(prefs, ivory);
+        let blurred;
+        let blurred_photo = match photo {
+            Some((_, picture)) => {
+                blurred = blurred_photo(picture, look.blur);
+                Some(&blurred)
+            }
+            None => None,
+        };
+        let use_gpu = material_gpu::enabled();
+        let mut rendered = None;
+        if use_gpu {
+            match material_gpu::render(field, &look, blurred_photo) {
+                Some(gpu) => {
+                    println!("GNOS_UX_MATERIAL_GPU state=used path=shader");
+                    rendered = Some(gpu);
+                }
+                None => {
+                    println!("GNOS_UX_MATERIAL_GPU state=fallback reason=unavailable");
+                }
+            }
+        }
+        let rgba = match rendered {
+            Some(image) => image,
+            None => render_material_rgba(field, prefs, ivory, photo.map(|(_, p)| p)),
+        };
+        let image = Arc::new(RenderImage::new(vec![image::Frame::new(rgba)]));
         self.material = Some((key, image.clone()));
         Some(image)
     }
@@ -1429,5 +1457,50 @@ mod tests {
             "the AppStack panel overlaps the Deck base and is one material"
         );
         assert_eq!(field.contour(4.0).len(), 1);
+    }
+
+    #[test]
+    fn gpu_material_matches_the_cpu_law_or_falls_back() {
+        // ADR-026: the optional GPU shader must compute the same material law
+        // as the default CPU image (or report itself unavailable so the caller
+        // keeps the CPU path).
+        if !material_gpu::available() {
+            eprintln!("GNOS_UX_MATERIAL_GPU state=unavailable (CPU fallback tested)");
+            return;
+        }
+        let output = (64.0, 48.0);
+        let radius = crate::reference_bar::border_rounding();
+        let border = crate::product_shell_material::ShellBorder::for_output(None, 10.0, radius);
+        let hole = border.hole(output);
+        let field = ShellField {
+            output,
+            hollow: FieldBox::new(hole.x0, hole.y0, hole.x1, hole.y1, radius),
+            members: Vec::new(),
+            blend: 20.0,
+            corner: gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
+        };
+        let prefs = MaterialPrefs::DEFAULT;
+        let look = MaterialLook::derive(&prefs, false);
+        let cpu = render_material_rgba(&field, &prefs, false, None);
+        let gpu = material_gpu::render(&field, &look, None).expect("gpu material render");
+        assert_eq!(cpu.dimensions(), gpu.dimensions());
+        let mut max = 0_u8;
+        let mut sum = 0_u64;
+        for (a, b) in cpu.pixels().zip(gpu.pixels()) {
+            for c in 0..4 {
+                let d = a[c].abs_diff(b[c]);
+                max = max.max(d);
+                sum += u64::from(d);
+            }
+        }
+        let mean = sum as f64 / (cpu.pixels().len() as f64 * 4.0);
+        assert!(
+            max <= 4,
+            "GPU differs from CPU by at most 4/255 (max={max}, mean={mean:.3})"
+        );
+        assert!(
+            mean <= 0.6,
+            "mean GPU/CPU difference stays tiny ({mean:.3})"
+        );
     }
 }

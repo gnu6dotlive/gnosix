@@ -44,9 +44,12 @@ limite documentée. Aucune ligne n’est réputée portée sans preuve nommée.
    armée/ouverte alignés sur `tokens.js`/`index.html`, testés ; l'écart Q9
    résiduel vient de la fixture (main installée réelle contre exemples de la
    maquette) — **QUALIFIED avec réserve de fixture**.
-3. **V-009 shader GPU** : la loi matière est rendue dans une image CPU en
-   cache à la résolution logique ; Q9 `matiere`/`ivoire` passent. Décision
-   opérateur requise : garder l'image CPU ou porter un shader GPU.
+3. **V-009 shader GPU — tranché et livré (ADR-026, 2026-12-30)** :
+   décision opérateur « hybride » — image CPU en cache **par défaut**
+   (référence Q9 `matiere`/`ivoire`), voie shader GPU **optionnelle**
+   (`GNOSIX_MATERIAL_GPU=1`, compute wgpu/WGSL `material_gpu.rs`, repli CPU,
+   test d’équivalence ≤ 4/255) ; Q9 GPU `matiere`/`ivoire` passent et CPU
+   défaut reste pass ; sans contrôle SUR-012, V-009 clos sur le défaut.
 4. **`held.window`** : contrats déclarés sans chemin joué par la maquette —
    aucun branchement natif tant que la maquette ne les émet pas.
 5. **Preuves Q9** : 16 paires Q9 passent (dont `reglages-mouvements`,
