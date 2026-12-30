@@ -797,6 +797,78 @@ PYD
   echo LAUNCH_FLIGHT_OK
   exit 0
 fi
+# 0a5) ADR-025: a window restored from the stash drawer flies under
+# deck.stash.card->desktop.window (override from Mouvements).
+if [ "${GNOS_INTERACT_STOP:-}" = "stash-restore-flight" ]; then
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 1:1 1:0 >/dev/null 2>&1 || true
+  sleep 0.4
+  setsid weston-terminal >/dev/null 2>&1 &
+  if ! wait_log 'GNOS_UX_DECK .*class:org\.freedesktop\.weston\.wayland-terminal' 15; then
+    echo STASH_RESTORE_WINDOW_MISSING >&2
+    exit 1
+  fi
+  sleep 0.6
+  DECK_LINE=$(grep 'GNOS_UX_DECK deck=.*class:org.freedesktop.weston.wayland-terminal' "$RUN/logs/scene.out" | tail -1)
+  read -r TCX TCY < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'\{class:org\.freedesktop\.weston\.wayland-terminal[^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  click_nested "$TCX" "$TCY" 0xC1
+  if ! wait_log 'GNOS_UX_DECK_SHEET state=settled .*stash:0' 10; then
+    echo STASH_RESTORE_SHEET_MISSING >&2
+    exit 1
+  fi
+  SHEET_LINE=$(grep 'GNOS_UX_DECK_SHEET state=settled .*stash:0' "$RUN/logs/scene.out" | tail -1)
+  read -r SSX SSY < <(python3 - "$SHEET_LINE" <<'PYD'
+import re,sys
+m=re.search(r'\{stash:0 rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  click_nested "$SSX" "$SSY" 0xC0
+  if ! wait_log 'GNOS_UX_STASH state=observed count=1' 10; then
+    echo STASH_RESTORE_STASH_FAILED >&2
+    exit 1
+  fi
+  move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+  sleep 1.2
+  STASH_LINE=$(grep 'GNOS_UX_STASH state=observed count=1' "$RUN/logs/scene.out" | tail -1)
+  read -r SHX SHY < <(python3 - "$STASH_LINE" <<'PYD'
+import re,sys
+m=re.search(r'rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  click_nested "$SHX" "$SHY" 0xC0
+  if ! wait_log 'GNOS_UX_STASH_DRAWER state=open count=1 .*cards=\[\{0 ' 10; then
+    echo STASH_RESTORE_DRAWER_FAILED >&2
+    exit 1
+  fi
+  DRAWER_LINE=$(grep 'GNOS_UX_STASH_DRAWER state=open count=1' "$RUN/logs/scene.out" | tail -1)
+  read -r DCX DCY < <(python3 - "$DRAWER_LINE" <<'PYD'
+import re,sys
+m=re.search(r'\{0 [^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  click_nested "$DCX" "$DCY" 0xC0
+  if ! wait_log 'GNOS_UX_FLIGHT state=start key=.* contract=deck.stash.card->desktop.window dur_ms=680 path=Arc turn=Fold' 5; then
+    echo STASH_RESTORE_FLIGHT_START_FAILED >&2
+    grep -E 'GNOS_UX_FLIGHT|GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -5 >&2
+    exit 1
+  fi
+  sleep 0.25
+  screenshot 01l-stash-restore-flight.png
+  if ! wait_log 'GNOS_UX_FLIGHT state=settled key=.* contract=deck.stash.card->desktop.window' 4; then
+    echo STASH_RESTORE_FLIGHT_SETTLE_FAILED >&2
+    exit 1
+  fi
+  grep -E 'GNOS_UX_FLIGHT|GNOS_UX_STASH state=restore' "$RUN/logs/scene.out" | tail -4
+  echo STASH_RESTORE_FLIGHT_OK
+  exit 0
+fi
 # 0b) V-006: a held card keeps the Deck's form and face (capture mid-drag).
 if [ "${GNOS_INTERACT_STOP:-}" = "deck-held" ]; then
   DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)

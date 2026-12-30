@@ -1,0 +1,7 @@
+# stash-restore-flight (override deck.stash.card->desktop.window dur=680ms path=arc turn=fold) — 2026-12-30
+GNOS_UX_STASH_DRAWER state=closed
+GNOS_UX_STASH_DRAWER state=open count=1 rect=[659.1,814.0,104.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[667.1,822.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=restore entry=0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" outcome=Ok("restored:~/Projects/.worktrees/gnosix-p0 - fish")
+GNOS_UX_FLIGHT state=start key=org.freedesktop.weston.wayland-terminal contract=deck.stash.card->desktop.window dur_ms=680 path=Arc turn=Fold arc=-40.0
+GNOS_UX_STASH_DRAWER state=closed
+GNOS_UX_FLIGHT state=settled key=org.freedesktop.weston.wayland-terminal contract=deck.stash.card->desktop.window p=1.000

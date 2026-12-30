@@ -173,6 +173,71 @@ impl SceneHost {
         true
     }
 
+    /// ADR-025: a stashed window restored from the drawer flies from its
+    /// drawer card to its workspace slot under `deck.*->desktop.window`
+    /// (resolved `deck.stash.card->desktop.window`), reading the override.
+    pub(super) fn start_stash_restore_flight(
+        &mut self,
+        entry: &crate::product_stash::StashEntry,
+        from_rect: blobin_ui_core::layout::Rect,
+        pointer: Option<(f32, f32)>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(mut contract) =
+            crate::surface_prefs::current().motion_for("deck.stash.card", "desktop.window")
+        else {
+            return false;
+        };
+        if self.effective_reduced_motion() {
+            let Some(reduced) = crate::motion_contracts::reduced_contract(&contract) else {
+                return false;
+            };
+            contract = reduced;
+        }
+        let (vw, vh) = self.bar_viewport;
+        let vw = vw.max(320.0);
+        let vh = vh.max(320.0);
+        let w = vw * 0.5;
+        let h = vh * 0.5;
+        let (px, py) = pointer.unwrap_or((vw / 2.0, vh / 2.0));
+        let x = (px - w / 2.0).clamp(0.0, (vw - w).max(0.0));
+        let y = (py - h / 2.0).clamp(0.0, (vh - h).max(0.0));
+        let to = Pose {
+            x,
+            y,
+            w,
+            h,
+            rot: 0.0,
+        };
+        let from = Pose {
+            x: from_rect.x,
+            y: from_rect.y,
+            w: from_rect.width,
+            h: from_rect.height,
+            rot: 0.0,
+        };
+        let flight = Flight::new(contract.clone(), from, to);
+        println!(
+            "GNOS_UX_FLIGHT state=start key={} contract={} dur_ms={:.0} path={:?} turn={:?} arc={:.1}",
+            entry.class,
+            contract.key(),
+            contract.dur_ms,
+            contract.path,
+            contract.turn,
+            contract.arc
+        );
+        self.deck_flight = Some(DeckFlight {
+            key: entry.class.clone(),
+            name: entry.label().to_owned(),
+            icon: None,
+            suit: entry.suit,
+            flight,
+            started: Instant::now(),
+        });
+        self.start_motion_driver(cx);
+        true
+    }
+
     /// ADR-025: retile the Deck's cards from their old slots to the new ones
     /// under `desktop.layout`, for `retile_ms` but ending 40 ms before the
     /// landing. Returns false under reduced motion or with a 0 setting.

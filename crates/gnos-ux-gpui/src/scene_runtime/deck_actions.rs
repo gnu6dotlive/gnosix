@@ -1068,6 +1068,22 @@ impl SceneHost {
                 let dropped_outside = drawer.is_some_and(|drawer| !drawer.contains(x, y));
                 if dropped_outside {
                     let entries = self.sync_stash_entries();
+                    let face_h = crate::product_stash::drawer_face_height(
+                        crate::surface_prefs::current().deck_look.card_form,
+                    );
+                    let card_rect = self.deck_shape.as_ref().map(|shape| {
+                        let drawer = crate::product_stash::drawer_rect(
+                            shape.base,
+                            shape.grows_up,
+                            entries.len(),
+                        );
+                        crate::product_stash::drawer_card_rect(
+                            drawer,
+                            drag.from,
+                            entries.len(),
+                            face_h,
+                        )
+                    });
                     if let Some(entry) = entries.get(drag.from) {
                         let outcome =
                             crate::product_stash::restore_window(&entry.class, &entry.title);
@@ -1075,6 +1091,9 @@ impl SceneHost {
                             "GNOS_UX_STASH state=restore entry={} via=drag class={} title={:?} outcome={outcome:?}",
                             drag.from, entry.class, entry.title
                         );
+                        if let Some(rect) = card_rect {
+                            self.start_stash_restore_flight(entry, rect, Some((x, y)), cx);
+                        }
                     }
                     self.stash_drawer_open = false;
                     self.refresh_product_runtime();
@@ -1097,12 +1116,26 @@ impl SceneHost {
                 cx.notify();
             } else {
                 let entries = self.sync_stash_entries();
+                let face_h = crate::product_stash::drawer_face_height(
+                    crate::surface_prefs::current().deck_look.card_form,
+                );
+                let card_rect = self.deck_shape.as_ref().map(|shape| {
+                    let drawer = crate::product_stash::drawer_rect(
+                        shape.base,
+                        shape.grows_up,
+                        entries.len(),
+                    );
+                    crate::product_stash::drawer_card_rect(drawer, drag.from, entries.len(), face_h)
+                });
                 if let Some(entry) = entries.get(drag.from) {
                     let outcome = crate::product_stash::restore_window(&entry.class, &entry.title);
                     println!(
                         "GNOS_UX_STASH state=restore entry={} class={} title={:?} outcome={outcome:?}",
                         drag.from, entry.class, entry.title
                     );
+                    if let Some(rect) = card_rect {
+                        self.start_stash_restore_flight(entry, rect, None, cx);
+                    }
                 }
                 self.stash_drawer_open = false;
                 self.refresh_product_runtime();
