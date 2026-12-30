@@ -8,7 +8,10 @@ use crate::shell_space::{Axis, Negotiation, fit_sheet_height, negotiate};
 impl SceneHost {
     /// Every shell component currently standing on this output besides the
     /// Deck's own row (which is handled separately by the Deck layout).
-    pub(super) fn shell_space_obstacles(&self) -> Vec<blobin_ui_core::layout::Rect> {
+    pub(super) fn shell_space_obstacles(
+        &self,
+        include_tray: bool,
+    ) -> Vec<blobin_ui_core::layout::Rect> {
         let mut out = Vec::new();
         if let Some(shape) = &self.deck_shape {
             let base = shape.base;
@@ -49,7 +52,7 @@ impl SceneHost {
         if let Some(frame) = self.bar_popout.frame() {
             out.push(visible(&frame));
         }
-        if let Some(frame) = self.tray_menu.frame() {
+        if include_tray && let Some(frame) = self.tray_menu.frame() {
             out.push(visible(&frame));
         }
         out.retain(|rect| rect.width > 0.5 && rect.height > 0.5);
@@ -60,7 +63,7 @@ impl SceneHost {
     /// slides along its rail to a free slot instead of covering the Deck;
     /// if no free slot exists it takes the least-overlapping place.
     pub(super) fn negotiate_bar_menu(&self, menu: &mut bar_menu::BarMenu) -> Option<Negotiation> {
-        let obstacles = self.shell_space_obstacles();
+        let obstacles = self.shell_space_obstacles(true);
         let axis = match menu.side {
             RailSide::Left | RailSide::Right => Axis::Vertical,
             RailSide::Top | RailSide::Bottom => Axis::Horizontal,

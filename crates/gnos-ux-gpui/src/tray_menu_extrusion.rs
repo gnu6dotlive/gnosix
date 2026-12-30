@@ -49,6 +49,9 @@ pub struct TrayMenuExtrusion {
     went_in: Option<usize>,
     /// FOCUS-01D: how deep it may come out while a surface stands with it.
     give_way: Option<f32>,
+    /// Shell-space negotiation: offset applied to the target menu rect so it
+    /// does not cover the Deck/cache/other shell components.
+    space_offset: (f32, f32),
 }
 
 impl TrayMenuExtrusion {
@@ -207,10 +210,9 @@ impl TrayMenuExtrusion {
         })
     }
 
-    /// The menu rectangle the shown item asks for: flush with the rail at
-    /// its item, inside the output. While the next item's menu is not yet
-    /// measured, the one shown keeps its place.
-    fn target_rect(&self) -> Option<GeometryRect> {
+    /// The menu rectangle the shown item asks for before negotiation: flush
+    /// with the rail at its item, inside the output.
+    fn preferred_rect(&self) -> Option<GeometryRect> {
         let key = self
             .key
             .filter(|k| self.size_of(*k).is_some())
@@ -234,6 +236,38 @@ impl TrayMenuExtrusion {
             RailSide::Right => (vw - rail - w, along(at, h, vh)),
         };
         GeometryRect::try_new(l, t, l + w, t + h, 0.0).ok()
+    }
+
+    /// The menu rectangle the shown item asks for, with the negotiated space
+    /// offset applied (still clamped inside the output).
+    fn target_rect(&self) -> Option<GeometryRect> {
+        let base = self.preferred_rect()?;
+        let (vw, vh) = self.viewport;
+        let w = base.width();
+        let h = base.height();
+        let l = (base.left() + self.space_offset.0).clamp(MARGIN, (vw - MARGIN - w).max(MARGIN));
+        let t = (base.top() + self.space_offset.1).clamp(MARGIN, (vh - MARGIN - h).max(MARGIN));
+        GeometryRect::try_new(l, t, l + w, t + h, 0.0).ok()
+    }
+
+    /// Negotiate the tray menu's place against the shell's other components
+    /// (same `shell_space::negotiate` law as the Bar context menu): slide
+    /// along the rail to the nearest free slot, else least overlap.
+    pub fn negotiate_space(
+        &mut self,
+        obstacles: &[blobin_ui_core::layout::Rect],
+    ) -> Option<crate::shell_space::Negotiation> {
+        let base = self.preferred_rect()?;
+        let preferred =
+            blobin_ui_core::layout::Rect::new(base.left(), base.top(), base.width(), base.height());
+        let axis = match self.side? {
+            RailSide::Left | RailSide::Right => crate::shell_space::Axis::Vertical,
+            RailSide::Top | RailSide::Bottom => crate::shell_space::Axis::Horizontal,
+        };
+        let negotiated =
+            crate::shell_space::negotiate(preferred, self.viewport, obstacles, axis, MARGIN, 8.0);
+        self.space_offset = (negotiated.dx, negotiated.dy);
+        negotiated.moved.then_some(negotiated)
     }
 
     /// FOCUS-01D: the body it has fully out, and the edge it comes out of.
@@ -411,6 +445,28 @@ mod tests {
         assert_eq!((f.width(), f.height()), (260.0, 120.0));
         assert_eq!(f.left(), 324.0, "at its item");
         assert_eq!(m.contents(), vec![(1, 0.0, Some((260.0, 120.0)))]);
+    }
+
+    #[test]
+    fn a_tray_menu_slides_along_the_rail_to_clear_a_shell_component() {
+        let view = (1000.0, 800.0);
+        let mut m = TrayMenuExtrusion::default();
+        m.sync(true, 0, (300.0, 30.0), RailSide::Top, view);
+        m.measured(0, (220.0, 160.0));
+        // A panel covering the menu's preferred place (left 284, top 40..200).
+        let obstacle = blobin_ui_core::layout::Rect::new(250.0, 40.0, 300.0, 200.0);
+        let negotiated = m.negotiate_space(&[obstacle]).expect("moved");
+        assert_eq!(negotiated.overlap_after, 0.0);
+        assert!(negotiated.dx > 0.0 || negotiated.dx < 0.0);
+        let base = m.preferred_rect().unwrap();
+        let shifted = m.target_rect().unwrap();
+        assert_eq!(shifted.left(), base.left() + negotiated.dx);
+        assert!(
+            shifted.left() >= 250.0 + 300.0 + 8.0 - 0.01 || shifted.right() <= 250.0 - 8.0 + 0.01
+        );
+        // With no obstacle it returns to the item's preferred place.
+        assert!(m.negotiate_space(&[]).is_none());
+        assert_eq!(m.target_rect().unwrap().left(), base.left());
     }
 
     #[test]
