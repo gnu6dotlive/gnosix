@@ -236,9 +236,23 @@ comme la maquette. Imbriqué : `JOKERS_CAPTURE_OK`
 catalogue vide), `SMOKE_OK layers=6`. Recapture Q9 v2 des **15 états** :
 tous **pass**, avec un gain net — `applications` `mae=0.0153`,
 `changed=0.0453`, `luma=0.0148` (rail `0.0102`/`0.0322`/`0.0102`) ;
-`bureau-nu` `0.0093`/`0.0272`/`0.0091` ; `reglages` luma `0.0154` ;
+`bureau-nu` `0.0093`/`0.0273`/`0.0092` ; `reglages` luma `0.0154` ;
 `deck-jetons` `0.0176`/`0.0422`/`0.0175`. Preuves
 `docs/evidence/macros-jokers/`.
+
+## V-009 : matière sur photo (2026-12-30, ADR-022)
+
+Le champ shell applique désormais la loi matière de la maquette sur la photo
+de fond préparée (flou séparable borné, teinte/opacité, lumière
+directionnelle, verre, grain, ligne de contour), avec cache par
+(chemin@taille) ; le creux reste transparent. Imbriqué `matiere-photo` :
+`GNOS_UX_WALLPAPER … outcome=ready`, `MATIERE_PHOTO_OK`, capture
+`docs/evidence/matiere-photo/01f-matiere-photo.png`. Test
+`a_photo_wallpaper_takes_the_same_material_law` (suite **1122 passés,
+1 ignoré**). Q9 v2 non-régression (chemins par défaut inchangés) : `matiere`
+PASS (`mae=0.0100`/`changed=0.0315`/`luma=0.0098`), `ivoire` PASS
+(`0.0074`/`0.0387`/`0.0072`), `bureau-nu` PASS
+(`0.0093`/`0.0273`/`0.0092`).
 
 ## Première paire réelle (2026-12-29)
 

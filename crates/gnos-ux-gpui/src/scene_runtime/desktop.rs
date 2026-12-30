@@ -316,6 +316,41 @@ impl SceneHost {
         !matches!(&self.desktop_state.wallpaper_key, Some((Some(_), _, _)))
     }
 
+    /// V-009: the prepared picture wallpaper, decoded at the output's size
+    /// and cached by its prepared path; `None` when no picture is in force
+    /// or its file cannot be read (the solid shell fallback stays).
+    #[cfg(feature = "component-lab")]
+    pub(super) fn wallpaper_material_photo(
+        &mut self,
+        viewport: (f32, f32),
+    ) -> Option<(String, std::sync::Arc<image::RgbaImage>)> {
+        let path = match &self.desktop_state.wallpaper_key {
+            Some((Some(path), _, _)) => path.clone(),
+            _ => return None,
+        };
+        let (w, h) = (
+            viewport.0.round().max(1.0) as u32,
+            viewport.1.round().max(1.0) as u32,
+        );
+        let key = format!("{}@{w}x{h}", path.display());
+        if let Some((cached, image)) = &self.wallpaper_material
+            && cached == &key
+        {
+            return Some((key, image.clone()));
+        }
+        let decoded = image::open(&path).ok()?.to_rgba8();
+        let sized = if decoded.dimensions() == (w, h) {
+            decoded
+        } else {
+            image::DynamicImage::ImageRgba8(decoded)
+                .resize_exact(w, h, image::imageops::FilterType::Triangle)
+                .to_rgba8()
+        };
+        let image = std::sync::Arc::new(sized);
+        self.wallpaper_material = Some((key.clone(), image.clone()));
+        Some((key, image))
+    }
+
     /// WALL-01: the preferences, read again when their file changed.
     pub(super) fn wallpaper_prefs(&mut self) -> crate::wallpaper::WallpaperPrefs {
         let modified = crate::wallpaper::prefs_path()

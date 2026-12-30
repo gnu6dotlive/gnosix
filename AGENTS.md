@@ -57,7 +57,7 @@ implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
 the inventory's ratchet (21 pages, 121 controls at most on the default facts
 measured by `settings_controls_hold_their_ratchet`); a new control takes
 another's place, or an ADR raises the ratchet and says why (gnosix.ds
-SUR-012; skwir ADR-072). Twenty-one ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
+SUR-012; skwir ADR-072). Twenty-two ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
 page, 20 pages — all 11 native controls have landed: the material spring,
 Congé, Arrondi, Marge autour des cartes, Retrait des cartes du bord, frame
 thickness and rounding, Coins du trou), ADR-002
@@ -112,4 +112,6 @@ Settings inventory change), ADR-020
 cards with the Deck's form and face in a wrapping grid; no Settings inventory
 change) and ADR-021
 (`docs/decisions/ADR-021-autorite-macros-jokers.md`, the macro authority and
-Jokers in the AppStack and default hand; no Settings inventory change).
+Jokers in the AppStack and default hand; no Settings inventory change) and
+ADR-022 (`docs/decisions/ADR-022-matiere-photo.md`, the material law over a
+picture wallpaper; no Settings inventory change).
