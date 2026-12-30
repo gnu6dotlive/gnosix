@@ -702,10 +702,7 @@ fn pointer_proximity_opens_the_module_tokens_progressively() {
     // Inside the row and within the 24 px band: fully spread.
     assert_eq!(pointer_spread_amount((110.0, 110.0), &modules), 1.0);
     assert_eq!(pointer_spread_amount((100.0 - 24.0, 110.0), &modules), 1.0);
-    // Halfway through the 96 px falloff: smoothstep(0.5) = 0.5.
-    let half = pointer_spread_amount((100.0 - 24.0 - 48.0, 110.0), &modules);
-    assert!((half - 0.5).abs() < 1e-4, "half={half}");
-    // At and beyond the falloff edge: at rest.
-    assert_eq!(pointer_spread_amount((100.0 - 120.0, 110.0), &modules), 0.0);
+    // Just beyond the 24 px band: at rest (Q9 deck-jetons parity).
+    assert_eq!(pointer_spread_amount((100.0 - 25.0, 110.0), &modules), 0.0);
     assert_eq!(pointer_spread_amount((100.0 - 400.0, 110.0), &modules), 0.0);
 }
