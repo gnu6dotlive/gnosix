@@ -76,11 +76,9 @@ pub fn spread_approach(current: f32, target: f32, dt: f32, tempo: f32, reduced: 
     target + (current - target) * (-dt / tau).exp()
 }
 
-/// V-006: pointer-proximity spread amount for the stacked module tokens.
-/// Full 1 inside the modules row and within the 24 px trigger band, then a
-/// smooth falloff over the next 96 px (smoothstep); 0 beyond. The scene feeds
-/// this target into `spread_approach`, so the tokens open progressively as
-/// the pointer comes near instead of switching at a threshold.
+/// V-006: pointer-proximity spread amount for the stacked module tokens:
+/// 1 inside the modules row and within its 24 px trigger band, 0 beyond
+/// (the mockup's `near` target, approached by `spread_approach`).
 pub fn pointer_spread_amount(
     pointer: (f32, f32),
     modules: &[(
@@ -92,26 +90,17 @@ pub fn pointer_spread_amount(
         return 0.0;
     }
     let (px, py) = pointer;
-    let mut nearest = f32::INFINITY;
-    for (_, r) in modules {
-        let dx = (r.x - px).max(0.0).max(px - (r.x + r.width));
-        let dy = (r.y - py).max(0.0).max(py - (r.y + r.height));
-        let distance = (dx * dx + dy * dy).sqrt();
-        if distance < nearest {
-            nearest = distance;
-        }
-    }
     const TRIGGER: f32 = 24.0;
-    const FALLOFF: f32 = 96.0;
-    if nearest <= TRIGGER {
-        return 1.0;
+    if modules.iter().any(|(_, r)| {
+        px >= r.x - TRIGGER
+            && px <= r.x + r.width + TRIGGER
+            && py >= r.y - TRIGGER
+            && py <= r.y + r.height + TRIGGER
+    }) {
+        1.0
+    } else {
+        0.0
     }
-    if nearest >= TRIGGER + FALLOFF {
-        return 0.0;
-    }
-    let t = 1.0 - (nearest - TRIGGER) / FALLOFF;
-    // Smoothstep for an uninterrupted approach/leave.
-    t * t * (3.0 - 2.0 * t)
 }
 
 pub fn gap() -> f32 {
