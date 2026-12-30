@@ -59,3 +59,14 @@ Les captures de travail restent dans `.ci-cache/` (ignoré) ; un rapport
 passant est cité par chemin et sha256 dans le registre d’audit, ou copié sous
 `docs/evidence/` pour les états promus. Tant que la paire n’a pas été capturée
 et passée sous les seuils, **C-001 reste ouvert**.
+
+## Première paire réelle (2026-12-29)
+
+`python3 tools/q9_v2_capture.py` capture le bureau vide en 916×1042 :
+`tools/nested-smoke.sh` pour le natif, état dérivé `bureau-nu` chargé par
+`tools/q9_web_capture.cjs` (Playwright) pour la maquette, puis
+`tools/parity_diff.py` sur l'image entière et le crop rail. Résultats et
+écarts dans [`../evidence/q9-v2/first-pair/README.md`](../evidence/q9-v2/first-pair/README.md).
+Verdict de cette première paire : **fail** (`mae=0.0865`, `changed=0.7807`,
+`luma=0.0916` ; rail `mae=0.0460`) — la mesure est réelle et reproductible,
+les états Q9 v2 restent à figer pour atteindre les seuils. **C-001 ouvert.**

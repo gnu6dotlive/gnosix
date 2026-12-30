@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Capture the first real Q9 v2 pair (web Agnosix mockup vs native gnosix) of
+the same frozen empty desktop state, then report the parity_diff metrics.
+
+1. Native: tools/nested-smoke.sh on the product scene binary (isolated
+   Hyprland, private bus); the PNG's dimensions give the output size.
+2. Web: the desk mockup build loads a derived frozen state (empty layout,
+   same output size, en, frozen clock at the current minute, reduced motion)
+   through decklab.loadSceneState and captures #holder.
+3. Both images are measured by tools/parity_diff.py (whole frame and the Bar
+   rail crop).
+
+Outputs: <out>/native.png, <out>/web.png, <out>/state.json, <out>/report.json,
+<out>/report-rail.json.
+"""
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from tools.parity_diff import evaluate, measure  # noqa: E402
+
+
+def empty_layout(template: dict) -> dict:
+    layout = dict(template)
+    # The web format requires at least one window; keep a stub on workspace 5
+    # (not the active workspace, so nothing is drawn) to describe an empty desk.
+    stub = {"id": "w1", "app": "files", "title": "files", "ws": 5, "floating": False,
+            "pinned": False, "float": None, "pseudo": None, "group": None}
+    layout.update({"v": template.get("v", 2), "active": 1, "previous": 1, "special": False,
+                   "focus": None, "stash": [], "windows": {"w1": stub}, "groups": {}})
+    ws = {}
+    for i in range(1, 6):
+        ws[str(i)] = {"tree": None, "order": [], "floating": [], "fullscreen": None,
+                      "fsMode": 0, "mfact": None, "nmaster": 1, "orientation": None,
+                      "lastFocus": None}
+    layout["ws"] = ws
+    return layout
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", type=Path, default=ROOT / ".ci-cache/parity-q9-v2/first-pair")
+    ap.add_argument("--native", type=Path, help="existing native capture (skip nested smoke)")
+    ap.add_argument("--scene", type=Path, default=Path("/mnt/sandbox/builds/cargo/release/gnos-ux-scene"))
+    ap.add_argument("--desk", type=Path, default=Path.home() / "Projects/desk")
+    ap.add_argument("--state-template", type=Path,
+                    default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
+    ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
+    args = ap.parse_args()
+    out = args.out
+    out.mkdir(parents=True, exist_ok=True)
+    native = out / "native.png"
+    web = out / "web.png"
+    if args.native:
+        native.write_bytes(args.native.read_bytes())
+    else:
+        env = dict(os.environ)
+        env["GNOS_NESTED_OUT"] = str(out / "native-run")
+        # File redirection, not pipes: dbus-daemon/portal children inherit the
+        # descriptors and would otherwise hold a pipe open after the script exits.
+        smoke_out = out / "native-smoke.stdout.log"
+        smoke_err = out / "native-smoke.stderr.log"
+        with smoke_out.open("w") as stdout, smoke_err.open("w") as stderr:
+            proc = subprocess.run([str(ROOT / "tools/nested-smoke.sh"), str(args.scene)],
+                                  stdout=stdout, stderr=stderr, env=env, timeout=120)
+        stdout_text = smoke_out.read_text()
+        print(stdout_text[-500:])
+        if proc.returncode != 0:
+            print(smoke_err.read_text()[-1000:], file=sys.stderr)
+            return 1
+        run = next((line.split("RUN=", 1)[1].strip() for line in stdout_text.splitlines() if "RUN=" in line), None)
+        if not run:
+            print("no RUN in nested smoke output", file=sys.stderr)
+            return 1
+        native.write_bytes((Path(run) / "scene.png").read_bytes())
+    from tools.parity_diff import read_png
+    width, height, _ = read_png(native)
+    template = json.loads(args.state_template.read_text())
+    state = dict(template)
+    state["name"] = "bureau-nu"
+    state["lang"] = "en"
+    state["time"] = args.time or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:00Z")
+    state["outputs"] = {"main": {"rect": {"x": 0, "y": 0, "w": width, "h": height},
+                                  "rail": "left", "ws": {"active": 1, "previous": 1}}}
+    state["layout"] = empty_layout(template["layout"])
+    state["prefs"] = dict(template.get("prefs", {}))
+    state["prefs"]["reducedMotion"] = "always"
+    # Native's Bar is shown at rest (SurfacePrefs default); the fixture's
+    # hover-reveal would hide it in the web capture and make the pair compare
+    # a hidden Bar to a shown one.
+    state["prefs"]["barReveal"] = "always"
+    (out / "state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n")
+    proc = subprocess.run(["node", str(ROOT / "tools/q9_web_capture.cjs"), str(args.desk),
+                           str(out / "state.json"), str(web), str(width), str(height)],
+                          capture_output=True, text=True, timeout=120)
+    print(proc.stdout.strip())
+    if proc.returncode != 0:
+        print(proc.stderr[-1200:], file=sys.stderr)
+        return 1
+    thresholds = {"mae": 0.035, "changed": 0.20, "luma": 0.02}
+    full = evaluate(measure(web, native), thresholds)
+    (out / "report.json").write_text(json.dumps(full, indent=2) + "\n")
+    rail_w = 60 if width >= 60 else width
+    rail = evaluate(measure(web, native, crop=(0, 0, rail_w, height)), thresholds)
+    rail["crop"] = {"x": 0, "y": 0, "width": rail_w, "height": height}
+    (out / "report-rail.json").write_text(json.dumps(rail, indent=2) + "\n")
+    for name, rep in (("full", full), ("rail", rail)):
+        if "metrics" in rep:
+            m = rep["metrics"]
+            print(f"Q9 {name}: {rep['verdict']} mae={m['mae']:.4f} changed={m['changed']:.4f} luma={m['luma']:.4f} dims={rep['reference']['dimensions']}")
+        else:
+            print(f"Q9 {name}: {rep['verdict']} error={rep.get('error')}")
+    return 0 if full["verdict"] == "pass" else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
