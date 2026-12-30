@@ -3916,15 +3916,15 @@ impl Render for SceneHost {
             }
             let transition_paint = transition_frame.clone();
             // SHELL-FIELD-01B: the frame, the Bar and the surfaces out of it as
-            // one shape (not while the Bar travels: its arms are painted on
-            // the bare frame). A surface with its own opacity stays out and
-            // paints its own hull.
+            // one shape. V-009 (ADR-023): while the Bar travels its arms are
+            // members of the same field, so the material law paints them with
+            // the frame. A surface with its own opacity stays out and paints
+            // its own hull.
             // DECK-FORM-01: one material with the frame.
             #[cfg(feature = "component-lab")]
             let deck_fused = self.deck_fused();
             #[cfg(feature = "component-lab")]
             let field_shape = if self.review_native_rail
-                && !transition_active
                 && crate::shell_field_paint::enabled()
                 && let Some(material) = native_material.as_ref()
             {
@@ -3962,6 +3962,14 @@ impl Render for SceneHost {
                 let edges =
                     |r: blobin_ui_core::layout::Rect| (r.x, r.y, r.x + r.width, r.y + r.height);
                 let mut members = members;
+                // V-009 (ADR-023): the travelling Bar's arms join the field,
+                // clipped to the frame's hollow and flush with its edges.
+                if let Some(transition) = transition_frame.as_ref() {
+                    members.extend(crate::shell_field_paint::bar_travel_members(
+                        &transition.arms,
+                        hole,
+                    ));
+                }
                 // BAR-01K: the context menu is a member of the same shell
                 // field, joined to the rail by the fillet as it extrudes.
                 if let Some(menu) = self.bar_menu.as_ref()
@@ -4134,8 +4142,12 @@ impl Render for SceneHost {
                             ),
                         }
                         // TOPO-01B: the travelling rail, as arms of shell
-                        // material on the frame.
-                        if let Some(transition) = &transition_paint {
+                        // material on the frame. V-009 (ADR-023): in the field
+                        // the material image paints the arms as members, so
+                        // only the bare-frame path paints them flat here.
+                        if field_shape.is_none()
+                            && let Some(transition) = &transition_paint
+                        {
                             let surface = rgba(u32::from_be_bytes(material.surface.to_u8()));
                             let w = f32::from(bounds.size.width);
                             let h = f32::from(bounds.size.height);

@@ -240,6 +240,22 @@ tous **pass**, avec un gain net — `applications` `mae=0.0153`,
 `deck-jetons` `0.0176`/`0.0422`/`0.0175`. Preuves
 `docs/evidence/macros-jokers/`.
 
+## V-009 : Bar en transit dans le champ matière (2026-12-30, ADR-023)
+
+Pendant un déplacement de la Bar, ses armes sont clippées au creux du cadre
+et ajoutées comme membres du champ shell (`bar_travel_members`), poussées
+dans le cadre sur leurs côtés affleurants pour former un seul contour ; la loi
+matière (fond `lueur` ou photo, teinte/opacité, lumière, verre, grain,
+contour) couvre le cadre et les armes, avec cache invalidé à chaque mouvement
+d’arme. Imbriqué `bar-travel` (`--qualify-bar-transition=left:bottom
+--qualify-bar-duration-ms=10000`, préférences matière graphite) :
+`GNOS_UX_TOPO_TRANSITION phase=CornerTransfer` avec deux armes,
+`GNOS_UX_SHELL_FIELD members=2/3 edge_loops=1 continuous=true`,
+`BAR_TRAVEL_CAPTURE_OK`, capture `docs/evidence/bar-travel/01g-bar-travel.png`.
+Transit 900 ms mesuré : `GNOS_UX_FRAME_STATS frames=56
+interval_ms_median=7.9 p95=35.0 max=67.8 fps_median=126.7`. Chemins par défaut
+au repos inchangés (même condition `field_shape`, Q9 v2 de référence intact).
+
 ## V-009 : matière sur photo (2026-12-30, ADR-022)
 
 Le champ shell applique désormais la loi matière de la maquette sur la photo

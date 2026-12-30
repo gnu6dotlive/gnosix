@@ -270,7 +270,12 @@ SCENE_ENV=()
 if [ -n "${GNOS_INTERACT_SCENE_DATA_DIRS:-}" ]; then
   SCENE_ENV=(env XDG_DATA_DIRS="$GNOS_INTERACT_SCENE_DATA_DIRS")
 fi
+SCENE_EXTRA=()
+if [ -n "${GNOS_INTERACT_SCENE_ARGS:-}" ]; then
+  read -r -a SCENE_EXTRA <<< "$GNOS_INTERACT_SCENE_ARGS"
+fi
 "${SCENE_ENV[@]}" "$SCENE" --sdk8-topology-reconcile --product-scene --review-native-rail \
+  "${SCENE_EXTRA[@]}" \
   >"$RUN/logs/scene.out" 2>"$RUN/logs/scene.err" &
 SCENE_PID=$!
 wait_log 'GNOS_UX_HEALTH_RECEIPT .*phase=READY .*health=HEALTHY' 25 || { echo NO_READY; tail -30 "$RUN/logs/scene.out"; exit 1; }
@@ -343,7 +348,7 @@ fi
 ACTIVE_NOW=$(parent_hypr -j activewindow 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("address",""))' || true)
 echo "ACTIVE_PARENT=$ACTIVE_NOW"
 # Parse latest module rects from scene log
-python3 - "$RUN/logs/scene.out" <<'PY' > "$RUN/logs/layout.txt"
+if ! python3 - "$RUN/logs/scene.out" <<'PY' > "$RUN/logs/layout.txt"
 import re,sys
 lines=open(sys.argv[1]).read().splitlines()
 mods=[]
@@ -355,7 +360,24 @@ if not mods:
 for name,x,y,w,h in mods:
     print(f'{name} {float(x):.1f} {float(y):.1f} {float(w):.1f} {float(h):.1f}')
 PY
+then
+  if [ "${GNOS_INTERACT_STOP:-}" = "bar-travel" ]; then
+    : > "$RUN/logs/layout.txt"
+  else
+    echo NO_MODULES >&2
+    exit 1
+  fi
+fi
 cat "$RUN/logs/layout.txt"
+# 0w) V-009: the Bar travelling between edges, arms in the material field.
+if [ "${GNOS_INTERACT_STOP:-}" = "bar-travel" ]; then
+  sleep 2.0
+  screenshot 01g-bar-travel.png
+  grep 'GNOS_UX_TOPO_TRANSITION' "$RUN/logs/scene.out" | tail -3 || true
+  grep 'GNOS_UX_SHELL_FIELD' "$RUN/logs/scene.out" | tail -4 || true
+  echo BAR_TRAVEL_CAPTURE_OK
+  exit 0
+fi
 # 0x) V-009: the material law over a picture wallpaper.
 if [ "${GNOS_INTERACT_STOP:-}" = "matiere-photo" ]; then
   if ! wait_log 'GNOS_UX_WALLPAPER .*outcome=ready' 15; then
