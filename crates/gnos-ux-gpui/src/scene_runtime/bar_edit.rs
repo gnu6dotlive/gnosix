@@ -17,7 +17,7 @@ const MARGIN: f32 = 6.0;
 /// The visible « Done » pill of the edit mode, beside the rail.
 const DONE_W: f32 = 124.0;
 const DONE_H: f32 = 30.0;
-const DONE_GAP: f32 = 8.0;
+const DONE_GAP: f32 = 0.0;
 const DONE_MARGIN: f32 = 8.0;
 
 /// One `+` slot for a zone (0 start, 1 centre, 2 end).
@@ -50,6 +50,24 @@ impl EditDone {
     pub(super) fn contains(self, x: f32, y: f32) -> bool {
         x >= self.x && x < self.x + self.width && y >= self.y && y < self.y + self.height
     }
+}
+
+/// The « Done » pill as a member of the shell field: its rail-facing side
+/// reaches into the frame by the control radius so the field joins the pill
+/// to the rail with a fillet.
+pub(super) fn done_field_member(
+    rect: EditDone,
+    side: RailSide,
+) -> gnos_ux_surface::grammar::shell_field::FieldBox {
+    let radius = crate::panel_rail::radius();
+    let (l, t, r, b) = (rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
+    let (l, t, r, b) = match side {
+        RailSide::Left => (l - radius, t, r, b),
+        RailSide::Right => (l, t, r + radius, b),
+        RailSide::Top => (l, t - radius, r, b),
+        RailSide::Bottom => (l, t, r, b + radius),
+    };
+    gnos_ux_surface::grammar::shell_field::FieldBox::new(l, t, r, b, radius)
 }
 
 /// A keyboard-reachable control of the edit mode: the three `+` slots, then
@@ -246,6 +264,14 @@ impl SceneHost {
             return None;
         }
         Some(done_rect(self.bar_viewport, self.rail_side()))
+    }
+
+    /// The « Done » pill as a shell-field member while edit mode is on.
+    pub(super) fn bar_edit_done_field_member(
+        &self,
+    ) -> Option<gnos_ux_surface::grammar::shell_field::FieldBox> {
+        self.bar_edit_done_rect()
+            .map(|rect| done_field_member(rect, self.rail_side()))
     }
 
     fn reset_bar_edit_pointer(&mut self) {
@@ -458,7 +484,7 @@ impl SceneHost {
     /// lasts. Styling, radius, text and accessibility come from the product
     /// primitives (M-005); curvature comes from the single authority
     /// (`ProductRadius::control`).
-    pub(super) fn bar_edit_layer(&self) -> Option<gpui::Div> {
+    pub(super) fn bar_edit_layer(&self, field_painted: bool) -> Option<gpui::Div> {
         if !self.bar_edit_mode || self.bar_travelling {
             return None;
         }
@@ -496,7 +522,7 @@ impl SceneHost {
         };
         let done = self
             .bar_edit_done_rect()
-            .map(|rect| self.edit_done_pill(rect));
+            .map(|rect| self.edit_done_pill(rect, field_painted));
         Some(
             gpui::div()
                 .absolute()
@@ -564,7 +590,7 @@ impl SceneHost {
         )
     }
 
-    fn edit_done_pill(&self, rect: EditDone) -> impl gpui::IntoElement {
+    fn edit_done_pill(&self, rect: EditDone, field_painted: bool) -> impl gpui::IntoElement {
         use crate::product_design::{
             ProductControlFocus, ProductControlState, ProductDesignContext, ProductPalette,
             ProductRadius, ProductTextStyle, control_accessibility, text,
@@ -579,26 +605,30 @@ impl SceneHost {
             ProductControlState::Default
         };
         let context = ProductDesignContext::default();
-        let pill = gpui::div()
+        let mut pill = gpui::div()
             .id("gnosix-bar-edit-done")
             .absolute()
             .left(px(rect.x))
             .top(px(rect.y))
             .w(px(rect.width))
             .h(px(rect.height))
-            .rounded(px(ProductRadius::control()))
-            .bg(if pressed {
-                ProductPalette::control_pressed()
-            } else if hot {
-                ProductPalette::control_hover()
-            } else {
-                ProductPalette::panel_elevated()
-            })
-            .border_color(if hot || pressed {
-                ProductPalette::accent()
-            } else {
-                ProductPalette::border()
-            })
+            .rounded(px(ProductRadius::control()));
+        if !field_painted {
+            pill = pill
+                .bg(if pressed {
+                    ProductPalette::control_pressed()
+                } else if hot {
+                    ProductPalette::control_hover()
+                } else {
+                    ProductPalette::panel_elevated()
+                })
+                .border_color(if hot || pressed {
+                    ProductPalette::accent()
+                } else {
+                    ProductPalette::border()
+                });
+        }
+        let pill = pill
             .flex()
             .items_center()
             .justify_center()
@@ -609,7 +639,9 @@ impl SceneHost {
                 crate::reference_bar::COLOR_ON_SURFACE,
             ))
             .child(text(label, ProductTextStyle::Body, context));
-        let pill = if focused {
+        let pill = if field_painted {
+            pill
+        } else if focused {
             pill.border_2()
         } else {
             pill.border_1()
@@ -819,5 +851,26 @@ mod tests {
         assert!(src.contains("ProductTextStyle::Body"));
         assert!(src.contains("ProductControlState::Selected"));
         assert!(src.contains("control_accessibility("));
+    }
+    #[test]
+    fn the_done_pill_is_a_tab_of_the_shell_field() {
+        let viewport = (916.0, 1042.0);
+        for side in [
+            RailSide::Top,
+            RailSide::Bottom,
+            RailSide::Left,
+            RailSide::Right,
+        ] {
+            let rect = done_rect(viewport, side);
+            let member = done_field_member(rect, side);
+            let radius = crate::panel_rail::radius();
+            assert_eq!(member.radius, radius);
+            match side {
+                RailSide::Left => assert_eq!(member.left, rect.x - radius),
+                RailSide::Right => assert_eq!(member.right, rect.x + rect.width + radius),
+                RailSide::Top => assert_eq!(member.top, rect.y - radius),
+                RailSide::Bottom => assert_eq!(member.bottom, rect.y + rect.height + radius),
+            }
+        }
     }
 }
