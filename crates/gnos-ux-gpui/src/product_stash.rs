@@ -8,6 +8,7 @@
 //! dispatch keeps Gnosix the caller and Hyprland the window manager.
 
 use crate::product_scene::ProductApplicationContent;
+use std::sync::{Arc, Mutex};
 
 /// The special workspace the Deck's stash lives in (the mockup's `STASH`).
 pub const STASH_WORKSPACE: &str = "special:stash";
@@ -114,6 +115,50 @@ impl StashEntry {
     }
 }
 
+/// The stable key of a stashed window (its surface id, hex).
+pub fn stash_key(window: &ProductApplicationContent) -> String {
+    window
+        .reference
+        .surface_id()
+        .as_bytes()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn observed_stash_entry(window: &ProductApplicationContent) -> StashEntry {
+    StashEntry {
+        key: stash_key(window),
+        class: window.class.clone(),
+        title: window.title.clone(),
+        colour: slice_colour(&window.class),
+        icon: None,
+        suit: "♣",
+    }
+}
+
+/// The keys of the observed stashed windows, in observation order.
+pub fn stash_keys(stashed: &[ProductApplicationContent]) -> Vec<String> {
+    stashed.iter().map(stash_key).collect()
+}
+
+/// The drawer entries in the shared cache order; any observed window not in
+/// the order yet appends after it.
+pub fn entries_in_order(
+    stashed: &[ProductApplicationContent],
+    order: &[String],
+) -> Vec<StashEntry> {
+    let mut observed: Vec<StashEntry> = stashed.iter().map(observed_stash_entry).collect();
+    let mut ordered = Vec::with_capacity(observed.len());
+    for key in order {
+        if let Some(index) = observed.iter().position(|entry| &entry.key == key) {
+            ordered.push(observed.remove(index));
+        }
+    }
+    ordered.append(&mut observed);
+    ordered
+}
+
 /// The drawer's order: the windows as they were put away. New observations
 /// append; a window that left the stash is dropped.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -123,40 +168,14 @@ pub struct StashDrawer {
 
 impl StashDrawer {
     pub fn sync(&mut self, stashed: &[ProductApplicationContent]) -> Vec<StashEntry> {
-        let mut observed: Vec<StashEntry> = stashed
-            .iter()
-            .map(|window| {
-                let key = window
-                    .reference
-                    .surface_id()
-                    .as_bytes()
-                    .iter()
-                    .map(|byte| format!("{byte:02x}"))
-                    .collect::<String>();
-                StashEntry {
-                    key,
-                    class: window.class.clone(),
-                    title: window.title.clone(),
-                    colour: slice_colour(&window.class),
-                    icon: None,
-                    suit: "♣",
-                }
-            })
-            .collect();
-        let keys: Vec<&str> = observed.iter().map(|entry| entry.key.as_str()).collect();
-        self.order.retain(|key| keys.contains(&key.as_str()));
-        for entry in &observed {
-            if !self.order.contains(&entry.key) {
-                self.order.push(entry.key.clone());
+        let keys = stash_keys(stashed);
+        self.order.retain(|key| keys.contains(key));
+        for key in &keys {
+            if !self.order.contains(key) {
+                self.order.push(key.clone());
             }
         }
-        let mut ordered = Vec::with_capacity(observed.len());
-        for key in &self.order {
-            if let Some(index) = observed.iter().position(|entry| &entry.key == key) {
-                ordered.push(observed.remove(index));
-            }
-        }
-        ordered
+        entries_in_order(stashed, &self.order)
     }
 
     pub fn order(&self) -> &[String] {
@@ -366,6 +385,246 @@ pub fn save_stash_order(order: &[String]) {
         format!("{}\n", order.join("\n"))
     };
     let _ = std::fs::write(path, body);
+}
+
+/// ADR-029: the complete shared cache state — open/closed and order — not
+/// just the order, so every output and scene shows the same drawer.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StashState {
+    pub open: bool,
+    pub order: Vec<String>,
+}
+
+impl StashState {
+    pub fn parse(text: &str) -> Self {
+        let mut state = Self::default();
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if let Some(value) = line.strip_prefix("open=") {
+                state.open = matches!(value.trim(), "true" | "1" | "yes" | "on");
+            } else if let Some(key) = line.strip_prefix("order=") {
+                let key = key.trim();
+                if !key.is_empty() {
+                    state.order.push(key.to_owned());
+                }
+            } else if let Some(key) = line.strip_prefix("key=") {
+                let key = key.trim();
+                if !key.is_empty() {
+                    state.order.push(key.to_owned());
+                }
+            } else {
+                // Legacy `stash-order`: one key per line.
+                state.order.push(line.to_owned());
+            }
+        }
+        state
+    }
+
+    pub fn format(&self) -> String {
+        let mut out = format!("open={}\n", self.open);
+        for key in &self.order {
+            out.push_str(&format!("order={key}\n"));
+        }
+        out
+    }
+}
+
+/// The path of the shared cache state:
+/// `$XDG_STATE_HOME/gnosix/stash-state` (fallback `~/.local/state`).
+pub fn stash_state_path() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("XDG_STATE_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".local/state"))
+        })?;
+    Some(base.join("gnosix").join("stash-state"))
+}
+
+pub fn load_stash_state_from(path: &std::path::Path) -> StashState {
+    std::fs::read_to_string(path)
+        .map(|text| StashState::parse(&text))
+        .unwrap_or_default()
+}
+
+pub fn save_stash_state_to(path: &std::path::Path, state: &StashState) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let tmp = path.with_extension(format!("tmp.{}", std::process::id()));
+    if std::fs::write(&tmp, state.format()).is_ok() {
+        let _ = std::fs::rename(&tmp, path);
+    }
+}
+
+/// Loads the shared cache state; the old order-only file is accepted as a
+/// legacy fallback (drawer closed, order preserved).
+pub fn load_stash_state() -> StashState {
+    if let Some(path) = stash_state_path()
+        && path.exists()
+    {
+        return load_stash_state_from(&path);
+    }
+    StashState {
+        open: false,
+        order: load_stash_order(),
+    }
+}
+
+pub fn save_stash_state(state: &StashState) {
+    if let Some(path) = stash_state_path() {
+        save_stash_state_to(&path, state);
+    }
+}
+
+/// ADR-029: one cache handle shared by every SceneHost (all outputs and
+/// scenes) in the process, persisted across restarts. Opening, closing and
+/// reordering through any handle is immediately visible through all others.
+#[derive(Clone)]
+pub struct GlobalStash {
+    inner: Arc<Mutex<StashState>>,
+    path: Option<std::path::PathBuf>,
+}
+
+impl GlobalStash {
+    /// A handle on a private state (tests, or an isolated scene).
+    pub fn isolated(state: StashState) -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(state)),
+            path: None,
+        }
+    }
+
+    /// The persisted process-wide handle.
+    pub fn saved() -> Self {
+        Self {
+            inner: Arc::new(Mutex::new(load_stash_state())),
+            path: stash_state_path(),
+        }
+    }
+
+    fn snapshot_locked(&self) -> StashState {
+        match self.inner.lock() {
+            Ok(state) => state.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
+    fn persist(&self, state: &StashState) {
+        if let Some(path) = &self.path {
+            save_stash_state_to(path, state);
+        }
+    }
+
+    pub fn snapshot(&self) -> StashState {
+        self.snapshot_locked()
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.snapshot_locked().open
+    }
+
+    pub fn order(&self) -> Vec<String> {
+        self.snapshot_locked().order
+    }
+
+    /// Sets the shared drawer open/closed; returns whether it changed.
+    pub fn set_open(&self, open: bool) -> bool {
+        let mut state = match self.inner.lock() {
+            Ok(state) => state,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if state.open == open {
+            return false;
+        }
+        state.open = open;
+        let snapshot = state.clone();
+        drop(state);
+        self.persist(&snapshot);
+        true
+    }
+
+    /// Toggles the shared drawer open/closed and returns its new state.
+    pub fn toggle_open(&self) -> bool {
+        let mut state = match self.inner.lock() {
+            Ok(state) => state,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        state.open = !state.open;
+        let open = state.open;
+        let snapshot = state.clone();
+        drop(state);
+        self.persist(&snapshot);
+        open
+    }
+
+    /// Merges the observed stash keys into the shared order: stale keys
+    /// leave, new keys append in observation order. Returns whether the
+    /// order changed.
+    pub fn merge_observed(&self, observed_keys: &[String]) -> bool {
+        let mut state = match self.inner.lock() {
+            Ok(state) => state,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let before = state.order.clone();
+        state.order.retain(|key| observed_keys.contains(key));
+        for key in observed_keys {
+            if !state.order.contains(key) {
+                state.order.push(key.clone());
+            }
+        }
+        if state.order == before {
+            return false;
+        }
+        let snapshot = state.clone();
+        drop(state);
+        self.persist(&snapshot);
+        true
+    }
+
+    pub fn set_order(&self, order: Vec<String>) -> bool {
+        let mut state = match self.inner.lock() {
+            Ok(state) => state,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if state.order == order {
+            return false;
+        }
+        state.order = order;
+        let snapshot = state.clone();
+        drop(state);
+        self.persist(&snapshot);
+        true
+    }
+
+    /// Move one cache entry (shared reorder); returns whether it changed.
+    pub fn move_entry(&self, from: usize, to: usize) -> bool {
+        let mut state = match self.inner.lock() {
+            Ok(state) => state,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if from >= state.order.len() || state.order.is_empty() {
+            return false;
+        }
+        let to = to.min(state.order.len() - 1);
+        if from == to {
+            return false;
+        }
+        let key = state.order.remove(from);
+        state.order.insert(to, key);
+        let snapshot = state.clone();
+        drop(state);
+        self.persist(&snapshot);
+        true
+    }
+}
+
+/// The one cache every SceneHost of this process shares.
+pub fn shared_global_stash() -> GlobalStash {
+    static SHARED: std::sync::OnceLock<GlobalStash> = std::sync::OnceLock::new();
+    SHARED.get_or_init(GlobalStash::saved).clone()
 }
 
 /// A Lua string literal for arbitrary text.
@@ -712,5 +971,97 @@ mod tests {
         assert!(shared_b.merge_shared_order(&observed));
         let entries = shared_b.sync(&stashed(&["A", "B", "C"]));
         assert_eq!(entries.last().unwrap().class, "C");
+    }
+
+    #[test]
+    fn one_global_cache_state_is_shared_across_scenes_open_and_order() {
+        let scene_a = GlobalStash::isolated(StashState::default());
+        let scene_b = scene_a.clone();
+        assert!(!scene_a.is_open());
+        assert!(!scene_b.is_open());
+        // Opening the drawer on scene A opens it on scene B too.
+        assert!(scene_a.toggle_open());
+        assert!(scene_b.is_open());
+        assert!(!scene_a.set_open(true), "already open");
+        assert!(!scene_b.toggle_open(), "closed through scene B");
+        assert!(!scene_a.is_open());
+        assert!(scene_a.set_open(true));
+        assert!(scene_b.is_open());
+        // Reordering on one scene is the same shared order.
+        let keys: Vec<String> = (0..3).map(|i| format!("surface-{i}")).collect();
+        assert!(scene_a.merge_observed(&keys));
+        assert_eq!(scene_b.order(), keys);
+        assert!(scene_b.move_entry(0, 2));
+        assert_eq!(scene_a.order(), vec!["surface-1", "surface-2", "surface-0"]);
+        // The snapshot carries both the open flag and the order.
+        let snapshot = scene_b.snapshot();
+        assert!(snapshot.open);
+        assert_eq!(snapshot.order, vec!["surface-1", "surface-2", "surface-0"]);
+        // A key that leaves the stash drops from the shared state.
+        assert!(scene_a.merge_observed(&["surface-0".to_owned(), "surface-3".to_owned()]));
+        assert_eq!(scene_b.order(), vec!["surface-0", "surface-3"]);
+        assert!(
+            scene_b.snapshot().open,
+            "order sync never closes the drawer"
+        );
+    }
+
+    #[test]
+    fn the_global_cache_open_flag_and_order_persist_and_accept_the_legacy_file() {
+        let dir = std::env::temp_dir().join(format!(
+            "gnosix-stash-state-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let path = dir.join("stash-state");
+        let state = StashState {
+            open: true,
+            order: vec!["aa".to_owned(), "bb".to_owned()],
+        };
+        save_stash_state_to(&path, &state);
+        assert_eq!(load_stash_state_from(&path), state);
+        assert_eq!(StashState::parse("open=true\norder=aa\norder=bb\n"), state);
+        // Legacy `stash-order` (bare keys, one per line) still loads.
+        let legacy = StashState::parse("aa\nbb\n");
+        assert!(!legacy.open);
+        assert_eq!(legacy.order, vec!["aa", "bb"]);
+        assert_eq!(StashState::parse("open=false\n").open, false);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn entries_follow_the_shared_order_and_append_new_windows() {
+        let stashed: Vec<ProductApplicationContent> = (1..=3u8)
+            .map(|i| ProductApplicationContent {
+                bounds: None,
+                reference: gnos_ux_product_intent::ObservedSurfaceReference::new(
+                    gnosix_desktop_model::SurfaceId::from_bytes([i; 16]),
+                    gnosix_desktop_model::DesktopContextGeneration(1),
+                ),
+                workspace: None,
+                title: format!("w{i}"),
+                class: format!("c{i}"),
+                initial_class: format!("c{i}"),
+                tags: Vec::new(),
+                process_id: 100 + u32::from(i),
+                xwayland: false,
+                visibility: gnosix_desktop_model::SurfaceVisibility::Visible,
+                focus: gnosix_desktop_model::SurfaceFocus::Unfocused,
+            })
+            .collect();
+        let keys = stash_keys(&stashed);
+        let order = vec![keys[2].clone(), keys[0].clone()];
+        let entries = entries_in_order(&stashed, &order);
+        assert_eq!(
+            entries.iter().map(|e| e.class.as_str()).collect::<Vec<_>>(),
+            ["c3", "c1", "c2"],
+            "shared order first, unlisted observed windows appended"
+        );
+        let reversed = vec![keys[0].clone(), keys[1].clone(), keys[2].clone()];
+        let entries = entries_in_order(&stashed, &reversed);
+        assert_eq!(
+            entries.iter().map(|e| e.class.as_str()).collect::<Vec<_>>(),
+            ["c1", "c2", "c3"]
+        );
     }
 }

@@ -915,7 +915,7 @@ impl SceneHost {
         // the put-away windows as titled cards with the Deck's form and face,
         // in a wrapping grid in the order they were put away (ADR-020); a
         // press on a card draws that window back.
-        if self.stash_drawer_open
+        if self.global_stash.is_open()
             && self.deck_turn.is_none()
             && !self.settings.is_open()
             && !self.stack.is_visible()
@@ -1463,7 +1463,7 @@ impl SceneHost {
             println!("{stash_line}");
             self.stash_reported = Some(stash_line);
         }
-        let drawer_line = if self.stash_drawer_open {
+        let drawer_line = if self.global_stash.is_open() {
             let face_h = crate::product_stash::drawer_face_height(
                 crate::surface_prefs::current().deck_look.card_form,
             );

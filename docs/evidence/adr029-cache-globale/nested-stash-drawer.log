@@ -1,0 +1,11 @@
+GNOS_UX_STASH state=observed count=0 slices=0 rect=[611.1,1014.0,32.0,67.0]
+GNOS_UX_STASH_DRAWER state=closed
+GNOS_UX_WORKSPACES state=changed open=false rect=None cards=[{1 active=true windows=0}] rows=[]
+GNOS_UX_STASH state=observed count=0 slices=0 rect=[622.1,1039.0,32.0,67.0]
+GNOS_UX_WORKSPACES state=changed open=false rect=None cards=[{1 active=true windows=1}] rows=[]
+GNOS_UX_STASH state=observed count=1 slices=1 rect=[622.1,1039.0,32.0,67.0]
+GNOS_UX_WORKSPACES state=changed open=false rect=None cards=[{1 active=true windows=0}] rows=[]
+GNOS_UX_STASH state=drawer open=true count=1
+GNOS_UX_STASH_DRAWER state=open count=1 rect=[550.1,898.0,104.0,123.0] cards=[{0 class=org.freedesktop.weston.wayland-terminal title="~/Projects/.worktrees/gnosix-p0 - fish" rect=[558.1,906.0,88.0,107.0]}] extrusion=field
+GNOS_UX_STASH state=drawer open=false count=1
+GNOS_UX_STASH_DRAWER state=closed

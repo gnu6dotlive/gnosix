@@ -83,3 +83,13 @@ du moniteur 75/165 Hz, plafond `CapHz` configurable par sortie dans
 n’a plus de boucle 4 ms ni de boucle 16 ms : `render()` chaîne
 `window.on_next_frame` et le `FrameClock` rythme Dictée, vols, retuilage et
 retile. Preuve : `docs/evidence/adr028-frameclock/`.
+
+## ADR-029 étape 2 livrée 2026-12-30
+
+La cache est un seul état global (`GlobalStash`: ouvert/fermé + ordre,
+persisté dans `stash-state`, partagé et notifié entre toutes les scènes du
+processus). Seul `special:stash` est la cache ; le gestionnaire d’espaces
+liste tous les autres espaces (y compris les autres spéciaux) et toutes les
+fenêtres ouvertes non ignorées, le Deck restant la main épinglée. Preuve
+imbriquée `STASH_DRAWER_OK` et Q9 `bureau-nu`/`applications` pass dans
+`docs/evidence/adr029-cache-globale/`.

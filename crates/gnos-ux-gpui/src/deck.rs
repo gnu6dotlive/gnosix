@@ -1,9 +1,11 @@
 //! DECK-01A: the Deck at rest.
 //!
-//! The Deck is the designed Dock (DECK-01, D01): pinned appcards, a thin
-//! separator, the running applications that are not pinned, then the AppStack
-//! control. Its width follows its content, so the shared Dock envelope that
-//! paints it is as wide as what it holds.
+//! The Deck is the designed Dock (DECK-01, D01): the pinned hand (appcards,
+//! Jokers), a thin separator, then the AppStack control. ADR-029: open
+//! applications no longer create cards on the Deck — their previews live in
+//! the workspace manager and their windows only join a pinned card when the
+//! class resolves to it. Its width follows its content, so the shared Dock
+//! envelope that paints it is as wide as what it holds.
 //!
 //! Three rules decide what an appcard is.
 //! - **Pins are catalog entries**, kept in pin order. A pin whose entry is no

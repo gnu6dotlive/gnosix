@@ -425,10 +425,10 @@ struct SceneHost {
     deck_sheet_reported: Option<String>,
     #[cfg(feature = "component-lab")]
     stash_reported: Option<String>,
+    /// ADR-029: the one global cache state (open + order), shared by every
+    /// SceneHost (all outputs and scenes) of the process.
     #[cfg(feature = "component-lab")]
-    stash_drawer: crate::product_stash::StashDrawer,
-    #[cfg(feature = "component-lab")]
-    stash_drawer_open: bool,
+    global_stash: crate::product_stash::GlobalStash,
     #[cfg(feature = "component-lab")]
     stash_drawer_reported: Option<String>,
     #[cfg(feature = "component-lab")]
@@ -828,6 +828,8 @@ impl SceneHost {
         host_windows: ProductHostWindows,
         cx: &mut Context<Self>,
     ) -> Self {
+        #[cfg(feature = "component-lab")]
+        register_stash_scene(cx.weak_entity());
         let args = env::args().collect::<Vec<_>>();
         let cycle_enabled = args.iter().any(|arg| arg == "--scene-cycle");
         let product_mode = args.iter().any(|arg| arg == "--product-scene");
@@ -1778,9 +1780,7 @@ connectivity={} checked={} overlay={} scene_output={}",
             #[cfg(feature = "component-lab")]
             stash_reported: None,
             #[cfg(feature = "component-lab")]
-            stash_drawer: crate::product_stash::StashDrawer::default(),
-            #[cfg(feature = "component-lab")]
-            stash_drawer_open: false,
+            global_stash: crate::product_stash::shared_global_stash(),
             #[cfg(feature = "component-lab")]
             stash_drawer_reported: None,
             #[cfg(feature = "component-lab")]
@@ -3774,7 +3774,7 @@ impl Render for SceneHost {
                     origin: point(px(h.x), px(h.y)),
                     size: gpui::Size::new(px(h.width), px(h.height)),
                 });
-                if self.stash_drawer_open && self.deck_turn.is_none() {
+                if self.global_stash.is_open() && self.deck_turn.is_none() {
                     let count = self.product_runtime.stashed_applications().len();
                     let drawer =
                         crate::product_stash::drawer_rect(shape.base, shape.grows_up, count);
@@ -4020,7 +4020,7 @@ impl Render for SceneHost {
                     }
                     // ADR-016: the stash drawer joins the Deck and the shell
                     // field while it is out, like an extrusion of the handle.
-                    if self.stash_drawer_open
+                    if self.global_stash.is_open()
                         && self.deck_turn.is_none()
                         && !self.settings.is_open()
                         && !self.stack.is_visible()
@@ -7622,6 +7622,35 @@ fn discover_product_application_catalog(product_mode: bool) -> Arc<ApplicationCa
         catalog.generation().hex(),
     );
     Arc::new(catalog)
+}
+
+thread_local! {
+    /// ADR-029: every open SceneHost shares the one cache; a mutation on one
+    /// output (open/close/reorder) repaints the others too.
+    static STASH_SCENES: std::cell::RefCell<Vec<gpui::WeakEntity<SceneHost>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn register_stash_scene(entity: gpui::WeakEntity<SceneHost>) {
+    STASH_SCENES.with(|scenes| {
+        let mut scenes = scenes.borrow_mut();
+        scenes.retain(|scene| scene.upgrade().is_some());
+        scenes.push(entity);
+    });
+}
+
+fn notify_stash_scenes(cx: &mut Context<SceneHost>) {
+    let scenes = STASH_SCENES.with(|scenes| scenes.borrow().clone());
+    let current = cx.entity_id();
+    let app: &mut gpui::App = cx;
+    for scene in scenes {
+        // The mutating scene is already inside its own update and notifies
+        // itself; only the other outputs/scenes are repainted here.
+        if scene.entity_id() == current {
+            continue;
+        }
+        let _ = scene.update(app, |_, cx| cx.notify());
+    }
 }
 
 pub fn run_scene() -> i32 {

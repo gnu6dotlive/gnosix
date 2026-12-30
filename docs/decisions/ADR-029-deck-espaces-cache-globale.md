@@ -53,3 +53,22 @@
   1163 passés, 1 ignoré.
 - Q9 : `bureau-nu` pass (`0.014337`/`0.039325`/`0.014225`), `applications`
   pass (`0.015034`/`0.045075`/`0.014082`), preuve `docs/evidence/adr029-deck/`.
+
+## Livraison étape 2 — 2026-12-30 : cache globale (état complet) et aperçus
+
+- `GlobalStash` (`product_stash`) porte l’état complet `StashState { open, order }`
+  partagé par tous les `SceneHost` du processus (`shared_global_stash()`),
+  persisté dans `$XDG_STATE_HOME/gnosix/stash-state` (écriture atomique,
+  ancien `stash-order` accepté). Ouvrir/fermer/réordonner sur une sortie
+  notifie et repeint les autres scènes (`register_stash_scene` /
+  `notify_stash_scenes`). Plus d’état `stash_drawer_open` ni de tiroir local
+  par scène.
+- `product_scene::from_projection` : la cache est strictement
+  `special:stash` ; les autres espaces spéciaux restent des fenêtres ouvertes.
+  `workspace_manager_targets` inclut tous les espaces sauf `special:stash`, de
+  sorte que chaque fenêtre ouverte non ignorée (hors popups/non mappées) a un
+  aperçu dans le gestionnaire d’espaces, jamais une carte sur le Deck.
+- Preuves : `docs/evidence/adr029-cache-globale/` (tests, nested
+  `STASH_DRAWER_OK`, Q9 `bureau-nu`/`applications` pass). Limite : la
+  notification en direct est en processus ; pas de veille de fichier
+  inter-processus.
