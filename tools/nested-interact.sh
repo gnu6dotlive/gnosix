@@ -616,6 +616,11 @@ PYD
     grep -E 'GNOS_UX_DECK_SHEET|GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -4 >&2
     exit 1
   fi
+  if ! wait_log 'GNOS_UX_SHELL_FIELD .*members=3 edge_loops=1 continuous=true' 5; then
+    echo DECK_MENU_FIELD_FAILED >&2
+    grep 'GNOS_UX_SHELL_FIELD' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
   move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
   sleep 1.4
   screenshot 01c-deck-menu-sheet.png
@@ -676,7 +681,15 @@ if [ "${GNOS_INTERACT_STOP:-}" = "bar-menu" ]; then
   sleep 1.6
 fi
 screenshot 02-clock-menu.png
-if [ "${GNOS_INTERACT_STOP:-}" = "bar-menu" ]; then echo BAR_MENU_CAPTURE_OK; exit 0; fi
+if [ "${GNOS_INTERACT_STOP:-}" = "bar-menu" ]; then
+  if ! grep 'GNOS_UX_SHELL_FIELD' "$RUN/logs/scene.out" | tail -1 | grep -q 'members=2 edge_loops=1 continuous=true'; then
+    echo BAR_MENU_FIELD_FAILED >&2
+    grep 'GNOS_UX_SHELL_FIELD' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  echo BAR_MENU_CAPTURE_OK
+  exit 0
+fi
 # The module menu opens on the Clock: row 1 ("Bar menu") switches to the
 # Bar's own menu, whose row 1 locks the layout.
 python3 - "$CX" "$CY" 4 "$WIDTH" "$HEIGHT" 1 <<'PY' > "$RUN/logs/click-barmenu.txt"
@@ -746,7 +759,15 @@ if [ "${GNOS_INTERACT_STOP:-}" = "utilities" ]; then
   sleep 1.2
 fi
 screenshot 07-utilities.png
-if [ "${GNOS_INTERACT_STOP:-}" = "utilities" ]; then echo UTILITIES_CAPTURE_OK; exit 0; fi
+if [ "${GNOS_INTERACT_STOP:-}" = "utilities" ]; then
+  if ! grep 'GNOS_UX_SHELL_FIELD' "$RUN/logs/scene.out" | tail -1 | grep -q 'members=2 edge_loops=1 continuous=true'; then
+    echo UTILITIES_FIELD_FAILED >&2
+    grep 'GNOS_UX_SHELL_FIELD' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
+  echo UTILITIES_CAPTURE_OK
+  exit 0
+fi
 # click outside to close utilities
 click_nested 700 500 0xC0
 sleep 0.4
@@ -861,6 +882,11 @@ PY3
   fi
   move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
   sleep 1.6
+  if ! grep 'GNOS_UX_SHELL_FIELD' "$RUN/logs/scene.out" | tail -1 | grep -q 'members=2 edge_loops=1 continuous=true'; then
+    echo APPLICATIONS_FIELD_FAILED >&2
+    grep 'GNOS_UX_SHELL_FIELD' "$RUN/logs/scene.out" | tail -3 >&2
+    exit 1
+  fi
   screenshot 08c-appstack.png
   echo APPLICATIONS_CAPTURE_OK
   exit 0

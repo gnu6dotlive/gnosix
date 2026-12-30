@@ -56,3 +56,30 @@ attached surface outside the field.
 - Remaining under V-007: Bar/envelope visual polish and the Q9 visual gaps
   (clock truncation, Bar module composition, wallpaper/material), tracked by
   **C-001**.
+
+## Amendment (2026-12-30) — vérification surface par surface des menus
+
+La vérification des menus extrudés étend les tests de topologie à toutes les
+familles de menus et de surfaces sortantes, sans changer le contrat :
+
+- `scene_runtime/bar_menu.rs` :
+  `every_bar_menu_joins_the_shell_field_as_one_piece` construit le
+  `ShellField` réel (cadre + bordure de Bar du côté courant) avec
+  `menu.field_member(progress)` pour les quatre côtés et pour la révélation
+  0 / 0,5 / 1 : un composant, un trou, une boucle.
+- `tray_menu_extrusion.rs` :
+  `every_tray_menu_joins_the_shell_field_as_one_piece` fait de même pour le
+  menu de zone de notification (quatre côtés) via `member(&frame)`.
+- `shell_field_paint.rs` : `the_appstack_panel_joins_the_fused_deck_field`
+  vérifie le panneau AppStack soudé au Deck fusionné (un composant, un trou,
+  une boucle).
+- `tools/nested-interact.sh` : les arrêts `bar-menu`, `deck-menu`,
+  `utilities` et `applications` échouent si la dernière empreinte
+  `GNOS_UX_SHELL_FIELD` n'est pas `edge_loops=1 continuous=true` avec le bon
+  nombre de membres (`members=2` / `3`).
+- Preuves : `docs/evidence/extruded-menus/` (quatre captures et
+  `receipts.log`).
+
+Limites inchangées : Settings reste la carte flottante de la maquette (membre
+flush seulement dans la variante testée) et une surface avec opacité propre
+sort du champ.
