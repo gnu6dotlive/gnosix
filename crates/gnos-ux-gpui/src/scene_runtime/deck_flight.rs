@@ -238,6 +238,61 @@ impl SceneHost {
         true
     }
 
+    /// ADR-025: a running window card dropped on a Bar workspace cell flies
+    /// to that cell under `held.card->bar.ws`, reading the override.
+    pub(super) fn start_bar_ws_flight(
+        &mut self,
+        drag: &crate::deck::drag::DeckDrag,
+        target_rect: blobin_ui_core::layout::Rect,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(mut contract) = crate::surface_prefs::current().motion_for("held.card", "bar.ws")
+        else {
+            return false;
+        };
+        if self.effective_reduced_motion() {
+            let Some(reduced) = crate::motion_contracts::reduced_contract(&contract) else {
+                return false;
+            };
+            contract = reduced;
+        }
+        let to = Pose {
+            x: target_rect.x,
+            y: target_rect.y,
+            w: target_rect.width,
+            h: target_rect.height,
+            rot: 0.0,
+        };
+        let ghost = drag.ghost();
+        let from = Pose {
+            x: ghost.x,
+            y: ghost.y,
+            w: ghost.width,
+            h: ghost.height,
+            rot: 0.0,
+        };
+        let flight = Flight::new(contract.clone(), from, to);
+        println!(
+            "GNOS_UX_FLIGHT state=start key={} contract={} dur_ms={:.0} path={:?} turn={:?} arc={:.1}",
+            drag.key,
+            contract.key(),
+            contract.dur_ms,
+            contract.path,
+            contract.turn,
+            contract.arc
+        );
+        self.deck_flight = Some(DeckFlight {
+            key: drag.key.clone(),
+            name: drag.name.clone(),
+            icon: drag.icon.clone(),
+            suit: drag.suit,
+            flight,
+            started: Instant::now(),
+        });
+        self.start_motion_driver(cx);
+        true
+    }
+
     /// ADR-025: retile the Deck's cards from their old slots to the new ones
     /// under `desktop.layout`, for `retile_ms` but ending 40 ms before the
     /// landing. Returns false under reduced motion or with a 0 setting.

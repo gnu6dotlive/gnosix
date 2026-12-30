@@ -518,6 +518,55 @@ impl SceneHost {
         let Some(drag) = self.deck_drag.take() else {
             return;
         };
+        // ADR-025: a running window card dropped on a Bar workspace cell
+        // flies there under `held.card->bar.ws` and asks the activation
+        // authority to move its window to that workspace.
+        if matches!(drag.source, DragSource::Card { .. })
+            && self
+                .deck_cards
+                .iter()
+                .find(|c| c.key == drag.key)
+                .is_some_and(|c| !c.windows.is_empty())
+            && let Some((ws_index, ws_rect)) =
+                self.bar_popout.workspace_rect_at(pointer.0, pointer.1)
+        {
+            self.start_bar_ws_flight(&drag, ws_rect, cx);
+            let card = self.deck_cards.iter().find(|c| c.key == drag.key).cloned();
+            if let Some(card) = card {
+                let focused = card
+                    .windows
+                    .iter()
+                    .find(|w| self.product_runtime.application_is_focused(w))
+                    .or_else(|| card.windows.first())
+                    .cloned();
+                let destination = self
+                    .product_runtime
+                    .workspace_manager_targets()
+                    .get(ws_index)
+                    .cloned();
+                if let (Some(window), Some(destination)) = (focused, destination) {
+                    let record = self.product_controller.move_application(
+                        &mut self.product_runtime,
+                        window.clone(),
+                        destination,
+                    );
+                    println!(
+                        "GNOS_UX_BAR_WS action=move key={} ws={ws_index} pid={} outcome={}",
+                        drag.key,
+                        window.process_id,
+                        record.terminal.map_or("NONE", |t| t.as_str())
+                    );
+                } else {
+                    println!(
+                        "GNOS_UX_BAR_WS action=move key={} ws={ws_index} outcome=NO_TARGET",
+                        drag.key
+                    );
+                }
+            }
+            self.deck_wave_reported = None;
+            cx.notify();
+            return;
+        }
         let target = drag.target();
         println!(
             "GNOS_UX_DECK_DRAG state=drop key={} target={}",
