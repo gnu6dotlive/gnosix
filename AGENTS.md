@@ -56,7 +56,7 @@ with few controls that matter first, and no catch-all page of
 implementation values. `crates/gnos-ux-gpui/src/settings_pages.rs` holds
 the inventory's ratchet (21 pages, 121 controls at most in the largest build,
 90 on the default facts); a new control takes another's place, or an ADR
-raises the ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Seven
+raises the ratchet and says why (gnosix.ds SUR-012; skwir ADR-072). Eight
 ADRs did: ADR-001 (`docs/decisions/ADR-001-page-avancee.md`, the Advanced
 page, 20 pages — all 11 native controls have landed: the material spring,
 Congé, Arrondi, Marge autour des cartes, Retrait des cartes du bord, frame
@@ -72,4 +72,8 @@ web-only), ADR-006 (`docs/decisions/ADR-006-fenetres-options-wm.md`,
 Fenêtres and its eleven typed Hyprland window options, 21 pages and 116
 controls with the shell's surfaces) and ADR-007
 (`docs/decisions/ADR-007-fenetres-cadre-bord.md`, the Fenêtres focus frame
-and edge switch, 121 controls with the shell's surfaces).
+and edge switch, 121 controls with the shell's surfaces) and ADR-008
+(`docs/decisions/ADR-008-fenetres-regles-application.md`, per-application
+window rules in `wm.json` and named `hl.window_rule` projections; their rows
+follow the installed catalogue and the operator's rules, like the
+notification and AppStack per-app lists, so the ratchet stays at 121).

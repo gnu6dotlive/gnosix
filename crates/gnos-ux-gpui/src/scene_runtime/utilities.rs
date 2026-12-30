@@ -1032,6 +1032,7 @@ impl SceneHost {
             default_apps: self.default_apps(),
             surfaces: crate::surface_prefs::current(),
             wm: crate::wm_options::current(),
+            wm_apps: crate::settings_pages::wm_apps(&self.product_runtime),
             thumbnail_apps: self.thumbnail_apps(),
             appstack_apps: {
                 let hidden = &crate::surface_prefs::current().appstack.hidden_apps;
@@ -1704,6 +1705,60 @@ impl SceneHost {
                     field.slug(),
                     prefs.frame.display(field)
                 );
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::WmRule(index, field, dir) => {
+                let index = usize::from(index);
+                let mut prefs = crate::wm_options::current();
+                let changed = prefs.step_rule(index, field, dir);
+                let outcome = if !changed {
+                    Ok(())
+                } else {
+                    crate::wm_options::save(&prefs)
+                        .map_err(|e| e.to_string())
+                        .and_then(|()| crate::wm_options::project(&prefs))
+                };
+                println!(
+                    "GNOS_UX_WM_RULE op=step index={index} field={} changed={changed} outcome={outcome:?}",
+                    field.slug()
+                );
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::WmRuleAdd(index) => {
+                let apps = crate::settings_pages::wm_apps(&self.product_runtime);
+                let mut prefs = crate::wm_options::current();
+                let (app, outcome) = match apps.get(usize::from(index)) {
+                    Some(app) => {
+                        let changed = prefs.add_rule(&app.id, &app.class);
+                        let outcome = if !changed {
+                            Err("refused".to_owned())
+                        } else {
+                            crate::wm_options::save(&prefs)
+                                .map_err(|e| e.to_string())
+                                .and_then(|()| crate::wm_options::project(&prefs))
+                        };
+                        (app.id.clone(), outcome)
+                    }
+                    None => (String::new(), Err("unknown application".to_owned())),
+                };
+                println!("GNOS_UX_WM_RULE op=add app={app} outcome={outcome:?}");
+                self.refresh_settings_lines(cx);
+                cx.notify();
+            }
+            LiveControl::WmRuleRemove(index) => {
+                let index = usize::from(index);
+                let mut prefs = crate::wm_options::current();
+                let removed = prefs.remove_rule(index);
+                let outcome = if !removed {
+                    Err("missing".to_owned())
+                } else {
+                    crate::wm_options::save(&prefs)
+                        .map_err(|e| e.to_string())
+                        .and_then(|()| crate::wm_options::project(&prefs))
+                };
+                println!("GNOS_UX_WM_RULE op=remove index={index} outcome={outcome:?}");
                 self.refresh_settings_lines(cx);
                 cx.notify();
             }

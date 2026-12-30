@@ -59,6 +59,17 @@ click_nested() {
 screenshot() {
   grim "$RUN/$1" 2>>"$RUN/logs/grim.err" || true
 }
+scroll_page_to() {
+  local slug="$1" sign="$2" line
+  for _ in $(seq 1 40); do
+    line=$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | tail -1)
+    if printf '%s' "$line" | grep -q "$slug@"; then return 0; fi
+    YDOTOOL_SOCKET="$YD_SOCK" ydotool mousemove --wheel -x 0 -y "$sign" >/dev/null 2>&1 || true
+    sleep 0.15
+  done
+  return 1
+}
+
 log_has() {
   grep -qE "$1" "$RUN/logs/scene.out" 2>/dev/null
 }
@@ -388,18 +399,13 @@ if ! grep -q '"gapsIn": 6' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
 fi
 # ADR-007: scroll the page to the focus frame, cycle the active colour
 # and read the projected border back from Hyprland.
-for _ in $(seq 1 8); do
-  YDOTOOL_SOCKET="$YD_SOCK" ydotool mousemove --wheel -x 0 -y -2 >/dev/null 2>&1 || true
-  sleep 0.12
-done
-sleep 0.3
-screenshot 11-settings-windows-frame.png
-FRAME_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | grep 'wm_frame_active_a_up' | tail -1)
-if [ -z "$FRAME_LINE" ]; then
+if ! scroll_page_to wm_frame_active_a_up -2; then
   echo SETTINGS_WM_FRAME_NOT_VISIBLE >&2
-  grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | tail -1 >&2
   exit 1
 fi
+sleep 0.2
+screenshot 11-settings-windows-frame.png
+FRAME_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | grep 'wm_frame_active_a_up' | tail -1)
 read -r FX FY < <(python3 - "$FRAME_LINE" <<'PY2'
 import re,sys
 m=re.search(r'wm_frame_active_a_up@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
@@ -424,6 +430,94 @@ if ! grep -q '"active_a": "ink"' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
   exit 1
 fi
 echo "WM_FRAME_OK active_a=ink reading=$frame_readback"
+# ADR-008: application rules: add one for the first free application, turn
+# it floating, widen it, then remove it.
+if ! scroll_page_to wm_rule_add_0 -2; then
+  echo SETTINGS_WM_RULE_ADD_NOT_VISIBLE >&2
+  exit 1
+fi
+read -r AX AY < <(python3 - "$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | grep 'wm_rule_add_0@' | tail -1)" <<'PY2'
+import re,sys
+m=re.search(r'wm_rule_add_0@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$AX" "$AY" 0xC0
+if ! wait_log 'GNOS_UX_WM_RULE op=add app=.* outcome=Ok' 10; then
+  echo SETTINGS_WM_RULE_ADD_FAILED >&2
+  grep -E 'GNOS_UX_WM_RULE' "$RUN/logs/scene.out" | tail -3 >&2
+  exit 1
+fi
+if ! grep -q '"rules": \[' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
+  echo SETTINGS_WM_RULE_STORE_MISSING >&2
+  cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
+  exit 1
+fi
+if ! scroll_page_to wm_rule_0_float_up -2; then
+  echo SETTINGS_WM_RULE_FLOAT_NOT_VISIBLE >&2
+  exit 1
+fi
+read -r FX2 FY2 < <(python3 - "$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | grep 'wm_rule_0_float_up@' | tail -1)" <<'PY2'
+import re,sys
+m=re.search(r'wm_rule_0_float_up@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$FX2" "$FY2" 0xC0
+if ! wait_log 'GNOS_UX_WM_RULE op=step index=0 field=float .*outcome=Ok' 10; then
+  echo SETTINGS_WM_RULE_FLOAT_FAILED >&2
+  grep -E 'GNOS_UX_WM_RULE' "$RUN/logs/scene.out" | tail -3 >&2
+  exit 1
+fi
+if ! grep -q '"float": true' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
+  echo SETTINGS_WM_RULE_FLOAT_STORE_FAILED >&2
+  cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
+  exit 1
+fi
+if ! scroll_page_to wm_rule_0_width_up -2; then
+  echo SETTINGS_WM_RULE_WIDTH_NOT_VISIBLE >&2
+  exit 1
+fi
+read -r WX3 WY3 < <(python3 - "$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | grep 'wm_rule_0_width_up@' | tail -1)" <<'PY2'
+import re,sys
+m=re.search(r'wm_rule_0_width_up@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$WX3" "$WY3" 0xC0
+if ! wait_log 'GNOS_UX_WM_RULE op=step index=0 field=width .*outcome=Ok' 10; then
+  echo SETTINGS_WM_RULE_WIDTH_FAILED >&2
+  exit 1
+fi
+if ! grep -q '"width": 820' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
+  echo SETTINGS_WM_RULE_WIDTH_STORE_FAILED >&2
+  cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
+  exit 1
+fi
+screenshot 12-settings-windows-rule.png
+if ! scroll_page_to wm_rule_remove_0 -2; then
+  echo SETTINGS_WM_RULE_REMOVE_NOT_VISIBLE >&2
+  exit 1
+fi
+read -r RX RY < <(python3 - "$(grep 'GNOS_UX_UXE05_SETTINGS .*page=windows' "$RUN/logs/scene.out" | grep 'wm_rule_remove_0@' | tail -1)" <<'PY2'
+import re,sys
+m=re.search(r'wm_rule_remove_0@\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY2
+)
+click_nested "$RX" "$RY" 0xC0
+if ! wait_log 'GNOS_UX_WM_RULE op=remove index=0 outcome=Ok' 10; then
+  echo SETTINGS_WM_RULE_REMOVE_FAILED >&2
+  grep -E 'GNOS_UX_WM_RULE' "$RUN/logs/scene.out" | tail -3 >&2
+  exit 1
+fi
+if ! grep -q '"rules": \[\]' "$XDG_CONFIG_HOME/gnosix/wm.json"; then
+  echo SETTINGS_WM_RULE_REMOVE_STORE_FAILED >&2
+  cat "$XDG_CONFIG_HOME/gnosix/wm.json" >&2
+  exit 1
+fi
+screenshot 13-settings-windows-rules-removed.png
+echo "WM_RULES_OK add=Ok float=true width=820 remove=Ok"
 echo "WM_SETTINGS_OK gaps_in=$readback store=$(tr -d ' \n' < "$XDG_CONFIG_HOME/gnosix/wm.json" | cut -c1-80)"
 echo "INTERACT_OK"
 echo "== LOG RECEIPTS =="
