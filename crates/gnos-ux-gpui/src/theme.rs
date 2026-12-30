@@ -53,6 +53,19 @@ pub fn resolve_for(hex: u32, ivory: bool) -> u32 {
         _ => {
             let rgb = hex & 0xffff_ff00;
             let alpha = hex & 0xff;
+            // V-009: the mockup's Ivory shadows are warm umber with their own
+            // alphas (shadow-card .22, shadow-held .30, shadow-key .14), not
+            // the dark theme's 0.35/0.45/0.30 carried over.
+            let shadow_alpha = if rgb == 0x0000_0000 {
+                match alpha {
+                    0x59 => 0x38,
+                    0x73 => 0x4d,
+                    0x4d => 0x24,
+                    _ => alpha,
+                }
+            } else {
+                alpha
+            };
             let mapped = match rgb {
                 // tokens.js IVORY (the Agnosix dark token -> its Ivory value).
                 0x1114_1800 => 0xe9e4_da00, // bg
@@ -76,7 +89,7 @@ pub fn resolve_for(hex: u32, ivory: bool) -> u32 {
                 0x0000_0000 => 0x3c30_1e00, // shadows and lines: warm umber
                 _ => rgb,
             };
-            mapped | alpha
+            mapped | shadow_alpha
         }
     }
 }
@@ -188,7 +201,7 @@ mod tests {
         assert_eq!(resolve_for(ON_PRIMARY, true), 0xffff_ffff);
         // Alpha is preserved.
         assert_eq!(resolve_for(0x191d_22f7, true), 0xf4ef_e6f7);
-        assert_eq!(resolve_for(0x0000_0059, true), 0x3c30_1e59);
+        assert_eq!(resolve_for(0x0000_0059, true), 0x3c30_1e38);
         // The Ivory wallpaper is the light `lueur` of tokens.js.
         let (wp, dot) = wallpaper_colours_for(true);
         assert_eq!(wp[3], [0xc2, 0xa6, 0x7e]);
@@ -197,5 +210,19 @@ mod tests {
         let (dark, dot) = wallpaper_colours_for(false);
         assert_eq!(dark[0], [0x8a, 0x6a, 0x3e]);
         assert_eq!(dot, [0, 0, 0, 46]);
+    }
+
+    #[test]
+    fn ivory_shadow_tokens_use_the_mockups_warm_umber_and_alphas() {
+        // Dark tokens keep their black alpha; Ivory swaps the three shadow
+        // tokens for the mockup's rgba(60,48,30, alpha) values.
+        assert_eq!(resolve_for(0x0000_0059, false), 0x0000_0059);
+        assert_eq!(resolve_for(0x0000_0073, false), 0x0000_0073);
+        assert_eq!(resolve_for(0x0000_004d, false), 0x0000_004d);
+        assert_eq!(resolve_for(0x0000_0059, true), 0x3c30_1e38);
+        assert_eq!(resolve_for(0x0000_0073, true), 0x3c30_1e4d);
+        assert_eq!(resolve_for(0x0000_004d, true), 0x3c30_1e24);
+        // A non-shadow black keeps its alpha and becomes the warm umber.
+        assert_eq!(resolve_for(0x0000_00ff, true), 0x3c30_1eff);
     }
 }

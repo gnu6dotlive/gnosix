@@ -384,3 +384,18 @@ produit.
   `docs/evidence/v008-macro-place/01h-joker-drag.png`.
 - Restent V-008 : pastilles icône/glyphe, marques épinglées/armées ;
   V-009 : shader GPU, ombres/tokens.
+
+## Livraison 2026-12-30 — V-009 : alphas des ombres Ivory
+
+- `theme::resolve_for` : en thème Ivory, les trois jetons d’ombre sombres
+  résolvent vers les valeurs `tokens.js` Ivory — `rgba(60,48,30,.22)`
+  (`shadow-card`, alpha 0x38), `.30` (`shadow-held`, 0x4d), `.14`
+  (`shadow-key`, 0x24) — au lieu de garder les alphas sombres
+  0.35/0.45/0.30. Test
+  `ivory_shadow_tokens_use_the_mockups_warm_umber_and_alphas`.
+- Q9 `ivoire` recapturé : pleine image **pass** (`mae=0.009915`,
+  `changed=0.035265`, `luma=0.009527`), rail **pass**
+  (`0.008783`/`0.027271`/`0.008779`) ; preuve
+  `docs/evidence/v009-ivory-shadows/`.
+- Restent V-008 (pastilles icône installée vs glyphes Tabler), V-009 (pas de
+  shader GPU, couleurs hors tokens non auditées) et `held.window`.
