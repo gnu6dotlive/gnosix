@@ -10,6 +10,7 @@ pub mod dictation_bubble;
 pub mod geometry_lab;
 #[cfg(feature = "qualification-surfaces")]
 pub mod hull_input_qualification;
+pub mod hypr_retile;
 pub mod hyprland_live;
 pub mod interaction_lease;
 #[cfg(feature = "component-lab")]
