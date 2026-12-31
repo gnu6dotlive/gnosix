@@ -816,6 +816,132 @@ PYD
   echo LAUNCH_FLIGHT_OK
   exit 0
 fi
+# 0a4y) ADR-027: real helper evdev path on the isolated nested compositor
+# while the host bind stays active. The nested bind command is invoked through
+# Hyprland's own exec path with a FIFO-backed evdev directory (synthetic key
+# events drive the real helper's evdev reader; cursor moves go through the
+# nested compositor's cursor dispatcher). GNOS_INTERACT_STOP=window-card-evdev[-discard].
+if [ "${GNOS_INTERACT_STOP:-}" = "window-card-evdev" ] || [ "${GNOS_INTERACT_STOP:-}" = "window-card-evdev-discard" ]; then
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool key 1:1 1:0 >/dev/null 2>&1 || true
+  sleep 0.4
+  mkdir -p "$RUN/evdev"; rm -f "$RUN/evdev/event0"; mkfifo "$RUN/evdev/event0"
+  cat > "$RUN/window-card-helper-evdev" <<WRAP
+#!/bin/sh
+exec "$SCENE_HELPER" hold --socket "$RUN/window-card.sock" --evdev "$RUN/evdev"
+WRAP
+  chmod +x "$RUN/window-card-helper-evdev"
+  setsid weston-terminal >/dev/null 2>&1 &
+  for _ in $(seq 1 150); do
+    if nested_hypr clients -j 2>/dev/null | grep -q 'weston'; then break; fi
+    sleep 0.1
+  done
+  sleep 0.8
+  TARGET=deck
+  if [ "${GNOS_INTERACT_STOP:-}" = "window-card-evdev-discard" ]; then TARGET=discard; fi
+  DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r DX DY DW DH < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'deck=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x),int(y),int(w),int(h))
+PYD
+)
+  read -r CX CY < <(nested_hypr clients -j | python3 -c 'import json,sys
+d=json.load(sys.stdin)
+w=next((x for x in d if "weston" in x.get("class","") or "terminal" in x.get("class","")), None)
+print(int(w["at"][0]+w["size"][0]/2), int(w["at"][1]+w["size"][1]/2))' 2>/dev/null || true)
+  nested_hypr repl "return tostring(hl.dispatch(hl.dsp.cursor.move({x=$CX,y=$CY})))" >/dev/null 2>&1 || true
+  sleep 0.15
+  echo "WINDOW_CARD_EVDEV target=$TARGET cursor=$CX,$CY deck=$DX,$DY,$DW,$DH"
+  python3 - "$RUN/evdev/event0" "$RUN/logs/scene.out" "$TARGET" "$DX" "$DY" "$DW" "$DH" <<'PYE' &
+import os,re,struct,subprocess,sys,time
+fifo, log_path, target, dx, dy, dw, dh = sys.argv[1:]
+dx,dy,dw,dh = map(float,(dx,dy,dw,dh))
+fd = os.open(fifo, os.O_WRONLY)
+def key(code, value):
+    os.write(fd, struct.pack("<qqHHi", 0, 0, 1, code, value))
+def move(x, y):
+    subprocess.run(["hyprctl", "repl", f"return tostring(hl.dispatch(hl.dsp.cursor.move({{x={x},y={y}}})))"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(0.95)
+key(29, 0)   # KEY_LEFTCTRL up
+key(125, 0)  # KEY_LEFTMETA up
+time.sleep(0.35)
+if target == "discard":
+    m = None
+    for _ in range(80):
+        try:
+            text = open(log_path, errors="ignore").read()
+            found = list(re.finditer(r"GNOS_UX_WINDOW_CARD state=discard rect=\[([^\]]+)\] dwell_ms=(\d+)", text))
+            if found:
+                m = found[-1]; break
+        except OSError:
+            pass
+        time.sleep(0.05)
+    if m is None:
+        os._exit(2)
+    rx,ry,rw,rh = map(float, m.group(1).split(','))
+    dwell = int(m.group(2)) / 1000.0
+    move(rx + rw/2, ry + rh/2)
+    time.sleep(dwell + 0.35)
+else:
+    move(dx + dw/2, dy + dh/2)
+    time.sleep(0.3)
+key(272, 0)  # BTN_LEFT up
+time.sleep(0.2)
+os.close(fd)
+PYE
+  WRITER_PID=$!
+  nested_hypr repl "hl.exec_cmd('$RUN/window-card-helper-evdev'); return 'ok'" >/dev/null 2>&1 || true
+  if ! wait_log 'GNOS_UX_WINDOW_CARD state=armed' 6; then
+    echo WINDOW_CARD_EVDEV_NOT_ARMED >&2
+    grep -E 'GNOS_UX_WINDOW_CARD|GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -8 >&2
+    tail -8 "$RUN/window-card-helper.log" >&2 2>/dev/null || true
+    kill "$WRITER_PID" 2>/dev/null || true
+    exit 1
+  fi
+  if ! wait_log 'GNOS_UX_WINDOW_CARD state=grab' 6; then
+    echo WINDOW_CARD_EVDEV_NOT_GRABBED >&2
+    grep -E 'GNOS_UX_WINDOW_CARD|GNOS_UX_STASH' "$RUN/logs/scene.out" | tail -8 >&2
+    kill "$WRITER_PID" 2>/dev/null || true
+    exit 1
+  fi
+  if ! wait_log 'GNOS_UX_WINDOW_CARD state=flight .*contract=desktop.window->held.card' 5; then
+    echo WINDOW_CARD_EVDEV_FLIGHT_MISSING >&2
+    grep -E 'GNOS_UX_WINDOW_CARD' "$RUN/logs/scene.out" | tail -8 >&2
+    kill "$WRITER_PID" 2>/dev/null || true
+    exit 1
+  fi
+  if [ "$TARGET" = "discard" ]; then
+    if ! wait_log 'GNOS_UX_WINDOW_CARD state=drop target=discard armed=true' 6; then
+      echo WINDOW_CARD_EVDEV_DISCARD_FAILED >&2
+      grep -E 'GNOS_UX_WINDOW_CARD' "$RUN/logs/scene.out" | tail -10 >&2
+      tail -8 "$RUN/window-card-helper.log" >&2 2>/dev/null || true
+      kill "$WRITER_PID" 2>/dev/null || true
+      exit 1
+    fi
+  else
+    if ! wait_log 'GNOS_UX_WINDOW_CARD state=drop target=deck' 6; then
+      echo WINDOW_CARD_EVDEV_DECK_FAILED >&2
+      grep -E 'GNOS_UX_WINDOW_CARD' "$RUN/logs/scene.out" | tail -10 >&2
+      tail -8 "$RUN/window-card-helper.log" >&2 2>/dev/null || true
+      kill "$WRITER_PID" 2>/dev/null || true
+      exit 1
+    fi
+  fi
+  wait "$WRITER_PID" 2>/dev/null || true
+  if grep -q 'GNOS_UX_WINDOW_CARD state=cancel' "$RUN/logs/scene.out"; then
+    echo WINDOW_CARD_EVDEV_CANCELLED >&2; exit 1
+  fi
+  if ! grep -q 'left_up' "$RUN/window-card-helper.log" 2>/dev/null || ! grep -q 'mod_up code=29' "$RUN/window-card-helper.log" 2>/dev/null || ! grep -q 'mod_up code=125' "$RUN/window-card-helper.log" 2>/dev/null; then
+    echo WINDOW_CARD_EVDEV_HELPER_LOG_MISSING >&2
+    tail -10 "$RUN/window-card-helper.log" >&2 2>/dev/null || true
+    exit 1
+  fi
+  echo "WINDOW_CARD_EVDEV_OK target=$TARGET"
+  grep -E 'GNOS_UX_WINDOW_CARD' "$RUN/logs/scene.out" | tail -8
+  tail -8 "$RUN/window-card-helper.log"
+  exit 0
+fi
+
 # 0a4z) ADR-027: scripted scene-level replay (works while the host bind is
 # active: no host mouse:272 event is needed; JSON helper lines go straight to
 # the nested scene socket). Tests arming -> grab -> flight -> drop (Deck or

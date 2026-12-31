@@ -125,3 +125,29 @@ Log : `nested-window-card.log`.
     `count=0`.
   Limite : ce rejeu scene-level ne traverse pas les événements evdev du helper
   (déjà couverts par la sonde helper et `hyprctl binds -j`).
+
+## Rejeu via le helper evdev réel sur composieur imbriqué isolé (2026-12-30)
+
+- Le helper accepte `--evdev <répertoire>` (ou `GNOSIX_WINDOW_CARD_EVDEV_DIR`)
+  pour remplacer `/dev/input` dans les qualifications isolées.
+- `GNOS_INTERACT_STOP=window-card-evdev[-discard]` :
+  - démarre `weston-terminal` dans le Hyprland imbriqué ;
+  - déplace le curseur du composieur imbriqué sur la fenêtre par
+    `hl.dsp.cursor.move` ;
+  - lance le **vrai binaire helper** via le chemin `hl.exec_cmd` du composieur
+    imbriqué, avec une FIFO `event0` comme source evdev synthétique ;
+  - le helper résout la fenêtre par `hyprctl`, envoie `press`, lit les
+    événements evdev (`mod_up` 29/125 puis `left_up`), suit le curseur déplacé
+    par le composieur et transmet `move`/`left_up` sur la socket privée du run.
+- Preuves (`nested-window-card-evdev.log`, `nested-window-card-evdev-discard.log`) :
+  `WINDOW_CARD_EVDEV_OK target=deck` et `target=discard` ; reçus complets
+  `armed` → `grab Ok("stashed")` → `flight desktop.window->held.card` →
+  `flight_settled` → `drop target=deck outcome=cached` ou
+  `drop target=discard armed=true outcome=Ok("closed:…")`, cache revenue à 0 ;
+  journal helper : `press x=494 y=530 class=…`, `mod_up code=29`,
+  `mod_up code=125`, `left_up`.
+- Le bind hôte `SUPER+CTRL mouse:272` reste actif (`hyprctl binds -j` :
+  `modmask=68 key=mouse:272 mouse=true`) ; le composieur imbriqué est isolé
+  par `GNOSIX_WINDOW_CARD_SOCKET` et la FIFO evdev. Limite : les événements
+  evdev sont synthétiques (pas de périphérique physique), mais le helper et
+  son parseur evdev sont les vrais.

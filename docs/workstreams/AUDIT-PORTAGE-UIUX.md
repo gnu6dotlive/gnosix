@@ -154,7 +154,8 @@ restent à brancher.
   enregistrée (`node=88`, 1920×1080, WebM VP8 841 Ko, `ffprobe` ok), après
   correction des arguments `gst-launch-1.0`.
 - **ADR-027** : cibles AppStack/Bar/défausse, anneau de maintien 700 ms,
-  vol `desktop.window->held.card`, rejeu imbriqué scripté avec bind hôte actif
+  vol `desktop.window->held.card`, rejeu imbriqué scripté **et** rejeu via le
+  vrai helper evdev sur composieur imbriqué isolé avec bind hôte actif
   (preuves dans `docs/evidence/adr027-window-card/`).
 - **Restent ouverts** : retuilage des fenêtres Hyprland (le shell ne compose
   pas les fenêtres), `held.window` (aucun chemin émis par la maquette), et
