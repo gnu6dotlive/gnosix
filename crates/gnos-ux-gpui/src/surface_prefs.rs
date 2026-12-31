@@ -747,11 +747,11 @@ impl MaterialSpring {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Net => "Crisp",    // i18n
-            Self::Souple => "Soft",  // i18n
-            Self::Vif => "Quick",    // i18n
-            Self::Lourd => "Heavy",  // i18n
-            Self::Regle => "Custom", // i18n
+            Self::Net => "Crisp",     // i18n
+            Self::Souple => "Supple", // i18n
+            Self::Vif => "Brisk",     // i18n
+            Self::Lourd => "Heavy",   // i18n
+            Self::Regle => "Custom",  // i18n
         }
     }
 
@@ -800,6 +800,228 @@ impl HoleCorner {
         match self {
             Self::Circular => gnos_ux_surface::grammar::shell_field::CornerShape::Circular,
             Self::Continuous => gnos_ux_surface::grammar::shell_field::CornerShape::Continuous,
+        }
+    }
+}
+
+/// Agnosix (Bar › Spread): the modules in the three zones or spaced evenly.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BarSpread {
+    #[default]
+    Zones,
+    Justify,
+}
+
+impl BarSpread {
+    pub const ALL: [Self; 2] = [Self::Zones, Self::Justify];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Zones => "In zones",    // i18n
+            Self::Justify => "Justified", // i18n
+        }
+    }
+}
+
+/// Agnosix (Bar › Display): the Bar always out, or revealed on hover.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BarRevealMode {
+    #[default]
+    Hover,
+    Always,
+}
+
+impl BarRevealMode {
+    pub const ALL: [Self; 2] = [Self::Hover, Self::Always];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Hover => "On hover", // i18n
+            Self::Always => "Always",  // i18n
+        }
+    }
+}
+
+/// Agnosix (Bar › Panels): one envelope following the modules, or one panel
+/// per module.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BarPanelsMode {
+    #[default]
+    Envelope,
+    PerModule,
+}
+
+impl BarPanelsMode {
+    pub const ALL: [Self; 2] = [Self::Envelope, Self::PerModule];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Envelope => "One envelope",    // i18n
+            Self::PerModule => "One per module", // i18n
+        }
+    }
+}
+
+/// Agnosix (Bar › Panels): a module's panel opens on hover or on click.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BarPanelOpenMode {
+    #[default]
+    Hover,
+    Click,
+}
+
+impl BarPanelOpenMode {
+    pub const ALL: [Self; 2] = [Self::Hover, Self::Click];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Hover => "On hover", // i18n
+            Self::Click => "On click", // i18n
+        }
+    }
+}
+
+/// Agnosix (Bar › Beyond the v2): the Session cube's entrance.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogoAnim {
+    #[default]
+    Lid,
+    Spin,
+    None,
+}
+
+impl LogoAnim {
+    pub const ALL: [Self; 3] = [Self::Lid, Self::Spin, Self::None];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Lid => "Lid",   // i18n
+            Self::Spin => "Spin", // i18n
+            Self::None => "None", // i18n
+        }
+    }
+}
+
+/// Agnosix (Réglages › Bar): the Bar's display, panels and beyond-v2 tracks.
+/// The modules' places stay in the profile's Bar layout and the Deck store.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct BarPrefs {
+    pub spread: BarSpread,
+    pub thickness_px: u32,
+    pub reveal: BarRevealMode,
+    pub reveal_reserves: bool,
+    pub hide_ms: u32,
+    pub panels: BarPanelsMode,
+    pub panel_open: BarPanelOpenMode,
+    pub panel_dwell_ms: u32,
+    pub corner_snap: bool,
+    pub corner_snap_px: u32,
+    pub env_glide: bool,
+    pub bumps: bool,
+    pub direct: bool,
+    pub bud: bool,
+    pub drops: bool,
+    pub logo_anim: LogoAnim,
+}
+
+impl Default for BarPrefs {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+impl BarPrefs {
+    pub const DEFAULT: Self = Self {
+        spread: BarSpread::Zones,
+        thickness_px: 60,
+        reveal: BarRevealMode::Hover,
+        reveal_reserves: false,
+        hide_ms: 450,
+        panels: BarPanelsMode::Envelope,
+        panel_open: BarPanelOpenMode::Hover,
+        panel_dwell_ms: 180,
+        corner_snap: true,
+        corner_snap_px: 40,
+        env_glide: true,
+        bumps: false,
+        direct: false,
+        bud: false,
+        drops: false,
+        logo_anim: LogoAnim::Lid,
+    };
+
+    pub fn is_valid(&self) -> bool {
+        (40..=72).contains(&self.thickness_px)
+            && self.hide_ms <= 2000
+            && self.panel_dwell_ms <= 800
+            && self.corner_snap_px <= 120
+    }
+}
+
+/// Agnosix (Advanced › Extrusion): how a surface comes out of its module.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtrudeStyle {
+    #[default]
+    Pousse,
+    Tige,
+    Nappe,
+}
+
+impl ExtrudeStyle {
+    pub const ALL: [Self; 3] = [Self::Pousse, Self::Tige, Self::Nappe];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Pousse => "Push", // i18n
+            Self::Tige => "Stem",   // i18n
+            Self::Nappe => "Sheet", // i18n
+        }
+    }
+}
+
+/// Agnosix (Advanced › Extrusion): how the content rides the growing matter.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtrudeContent {
+    #[default]
+    Porte,
+    Decouvre,
+}
+
+impl ExtrudeContent {
+    pub const ALL: [Self; 2] = [Self::Porte, Self::Decouvre];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Porte => "Carried",      // i18n
+            Self::Decouvre => "Uncovered", // i18n
+        }
+    }
+}
+
+/// Agnosix (Advanced › Cadre): how the matter is painted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MatterRender {
+    #[default]
+    Webgl,
+    Svg,
+}
+
+impl MatterRender {
+    pub const ALL: [Self; 2] = [Self::Webgl, Self::Svg];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Webgl => "WebGL",
+            Self::Svg => "SVG",
         }
     }
 }
@@ -1294,6 +1516,13 @@ pub struct SurfacePrefs {
     pub shape: ShapePrefs,
     /// ADR-001: the shell's material spring (Advanced › Extrusion).
     pub material_spring: MaterialSpringPrefs,
+    /// Agnosix (Réglages › Bar): spread, thickness, reveal, panels, beyond v2.
+    pub bar: BarPrefs,
+    /// Agnosix (Advanced › Extrusion): the extrusion style and content.
+    pub extrude_style: ExtrudeStyle,
+    pub extrude_content: ExtrudeContent,
+    /// Agnosix (Advanced › Cadre): the matter's renderer.
+    pub matter_render: MatterRender,
     /// Q4 (M6): the AppStack's behaviour, set from the Deck page.
     pub appstack: AppStackPrefs,
     /// Agnosix M6: the Deck's card forms, composition and modules.
@@ -1359,6 +1588,10 @@ impl SurfacePrefs {
         thumbnails: ThumbnailPrefs::DEFAULT,
         shape: ShapePrefs::DEFAULT,
         material_spring: MaterialSpringPrefs::DEFAULT,
+        bar: BarPrefs::DEFAULT,
+        extrude_style: ExtrudeStyle::Pousse,
+        extrude_content: ExtrudeContent::Porte,
+        matter_render: MatterRender::Webgl,
         appstack: AppStackPrefs::DEFAULT,
         deck_look: DeckLookPrefs::DEFAULT,
         motion_retile_ms: crate::motion_contracts::RETILE_DEFAULT_MS,
@@ -1390,6 +1623,7 @@ impl SurfacePrefs {
             && self.behaviour.is_valid()
             && self.thumbnails.is_valid()
             && self.shape.is_valid()
+            && self.bar.is_valid()
             && self.material_spring.is_valid()
             && self.appstack.is_valid()
             && self.deck_look.is_valid()
@@ -3009,5 +3243,69 @@ mod tests {
         assert_eq!(p.shortcut_receipts().first().unwrap().why, "rollback");
         assert!(!p.rollback_shortcuts_block_in(&dir, "12:00:05"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_bar_and_extrusion_preferences_keep_the_mockups_defaults_and_bounds() {
+        use self::{
+            BarPanelOpenMode, BarPanelsMode, BarRevealMode, BarSpread, ExtrudeContent,
+            ExtrudeStyle, LogoAnim, MaterialSpring, MatterRender,
+        };
+        let p = SurfacePrefs::default();
+        assert_eq!(p.bar, BarPrefs::DEFAULT);
+        assert_eq!(p.bar.spread, BarSpread::Zones);
+        assert_eq!(p.bar.thickness_px, 60);
+        assert_eq!(p.bar.reveal, BarRevealMode::Hover);
+        assert!(!p.bar.reveal_reserves && p.bar.corner_snap && p.bar.env_glide);
+        assert_eq!(p.bar.hide_ms, 450);
+        assert_eq!(p.bar.panels, BarPanelsMode::Envelope);
+        assert_eq!(p.bar.panel_open, BarPanelOpenMode::Hover);
+        assert_eq!(p.bar.panel_dwell_ms, 180);
+        assert_eq!(p.bar.corner_snap_px, 40);
+        assert_eq!(p.bar.logo_anim, LogoAnim::Lid);
+        assert_eq!(p.extrude_style, ExtrudeStyle::Pousse);
+        assert_eq!(p.extrude_content, ExtrudeContent::Porte);
+        assert_eq!(p.matter_render, MatterRender::Webgl);
+        assert!(p.bar.is_valid() && p.is_valid());
+        for bad in [
+            BarPrefs {
+                thickness_px: 39,
+                ..BarPrefs::DEFAULT
+            },
+            BarPrefs {
+                thickness_px: 73,
+                ..BarPrefs::DEFAULT
+            },
+            BarPrefs {
+                hide_ms: 2001,
+                ..BarPrefs::DEFAULT
+            },
+            BarPrefs {
+                panel_dwell_ms: 801,
+                ..BarPrefs::DEFAULT
+            },
+            BarPrefs {
+                corner_snap_px: 121,
+                ..BarPrefs::DEFAULT
+            },
+        ] {
+            assert!(!bad.is_valid(), "{bad:?}");
+        }
+        let mut q = SurfacePrefs::default();
+        q.bar.thickness_px = 72;
+        q.bar.reveal = BarRevealMode::Always;
+        q.bar.panels = BarPanelsMode::PerModule;
+        q.bar.panel_open = BarPanelOpenMode::Click;
+        q.bar.logo_anim = LogoAnim::Spin;
+        q.extrude_style = ExtrudeStyle::Tige;
+        q.extrude_content = ExtrudeContent::Decouvre;
+        q.matter_render = MatterRender::Svg;
+        let back = parse_surfaces(&serde_json::to_string(&q).unwrap());
+        assert_eq!(back.bar, q.bar);
+        assert_eq!(back.extrude_style, ExtrudeStyle::Tige);
+        assert_eq!(back.extrude_content, ExtrudeContent::Decouvre);
+        assert_eq!(back.matter_render, MatterRender::Svg);
+        assert_eq!(MaterialSpring::Souple.label(), "Supple");
+        assert_eq!(MaterialSpring::Souple.preset(), Some((380, 312, 10)));
     }
 }

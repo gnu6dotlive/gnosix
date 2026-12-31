@@ -124,7 +124,7 @@ def main() -> int:
     ap.add_argument("--state-template", type=Path,
                     default=Path.home() / "Projects/desk/fixtures/scene-states/bureau.json")
     ap.add_argument("--time", help="frozen ISO time (default: current minute UTC)")
-    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "reglages-deck", "reglages-mouvements", "reglages-controles", "applications", "matiere", "ivoire", "deck-formes", "deck-eventail", "deck-tuiles", "deck-menu", "deck-contexte", "deck-jetons"), default="bureau-nu",
+    ap.add_argument("--state", choices=("bureau-nu", "bar-menu", "bar-edition", "utilities", "reglages", "reglages-deck", "reglages-mouvements", "reglages-controles", "applications", "matiere", "ivoire", "deck-formes", "deck-eventail", "deck-tuiles", "deck-menu", "deck-contexte", "deck-jetons", "deck-hover", "applications-modes", "reglages-bar", "reglages-advanced"), default="bureau-nu",
                     help="frozen Q9 v2 state to pair (default: bureau-nu)")
     args = ap.parse_args()
     # Absolute: nested-smoke.sh exports XDG dirs under its run directory and
@@ -253,12 +253,39 @@ def main() -> int:
                     "tok_stack": True, "deck_groups": "groove",
                 }
             },
+            # deck-hover compares the wave and the name tab; the native
+            # card-sheet dwell is held past the capture so the sheet does
+            # not open in the pair (the mockup has no hover sheet).
+            "deck-hover": {
+                "behaviour": {"sheet_dwell_ms": 2000},
+            },
+            # The mockup's fixture prefs for the Advanced page (shape, spring,
+            # extrusion) so the pair compares the same values and layout.
+            "reglages-advanced": {
+                "shape": {
+                    "joint_fillet_px": 24, "round_px": 8, "deck_gap_px": 6,
+                    "deck_pad_px": 10, "frame_thickness_px": 10,
+                    "frame_rounding_px": 18, "hole_corner": "circular",
+                },
+                # Preset Souple carries the fixture's 380 / 31.2 / 1; the
+                # stored custom fields stay valid (0.5 step) for the parser.
+                "material_spring": {
+                    "preset": "souple", "stiffness": 380,
+                    "damping_tenths": 400, "mass_tenths": 10,
+                },
+                "extrude_style": "pousse", "extrude_content": "porte",
+                "matter_render": "webgl",
+            },
         }
         if args.state in NATIVE_SURFACES:
             env["GNOS_NESTED_SURFACES_JSON"] = json.dumps(NATIVE_SURFACES[args.state])
-        if args.state in ("bar-menu", "bar-edition", "utilities", "reglages", "reglages-deck", "reglages-mouvements", "reglages-controles", "applications"):
+        if args.state in ("bar-menu", "bar-edition", "utilities", "reglages", "reglages-deck", "reglages-mouvements", "reglages-controles", "reglages-bar", "reglages-advanced", "applications", "applications-modes", "deck-hover"):
             env["GNOS_INTERACT_SIZE"] = "916x1042"
             env["GNOS_INTERACT_STOP"] = args.state
+            if args.state == "deck-hover":
+                # The web state runs with reduced motion; let the native wave
+                # settle at once so the pair shows the same hovered tab.
+                env["GNOS_INTERACT_SCENE_ARGS"] = "--reduced-motion"
             if args.state == "reglages-controles":
                 # The mockup's Controls fixture is a sample hyprland.conf
                 # (USER_CONF) with the block in a dedicated gnosix.conf; seed
@@ -277,7 +304,7 @@ def main() -> int:
                     ["node", "-e", js, str(seed / "hyprland.conf"), str(seed / "gnosix.conf")],
                     check=True)
                 env["GNOS_INTERACT_SEED_CONF_DIR"] = str(seed)
-            if args.state == "applications":
+            if args.state in ("applications", "applications-modes"):
                 # The reference fixture holds 12 sample apps in two rows;
                 # hidden_apps is a supported native preference, set in the
                 # isolated state so the pair compares the same grid shape.
@@ -311,6 +338,10 @@ def main() -> int:
                 "reglages-mouvements": "09c-settings-motion.png",
                 "reglages-controles": "09d-settings-controls.png",
                 "applications": "08c-appstack.png",
+                "applications-modes": "08d-appstack-modes.png",
+                "deck-hover": "01i-deck-hover.png",
+                "reglages-bar": "09f-settings-bar.png",
+                "reglages-advanced": "09g-settings-advanced.png",
             }[args.state]
             shots = sorted((out / "native-run").glob(f"interact-*/{shot_name}"),
                            key=lambda p: p.stat().st_mtime)
@@ -362,6 +393,10 @@ def main() -> int:
         "deck-menu": "bureau-deck-menu",
         "deck-contexte": "bureau-deck-contexte",
         "deck-jetons": "bureau-deck-jetons",
+        "deck-hover": "bureau-deck-hover",
+        "applications-modes": "bureau-applications-modes",
+        "reglages-bar": "bureau-reglages-bar",
+        "reglages-advanced": "bureau-reglages-advanced",
     }[args.state]
     state["lang"] = "en"
     state["time"] = frozen_time
@@ -419,7 +454,7 @@ def main() -> int:
         panel = evaluate(measure(web, native, crop=(0, panel_y, panel_w, panel_h)), thresholds)
         panel["crop"] = {"x": 0, "y": panel_y, "width": panel_w, "height": panel_h}
         (out / "report-panel.json").write_text(json.dumps(panel, indent=2) + "\n")
-    if args.state in ("reglages", "reglages-deck", "reglages-mouvements", "reglages-controles"):
+    if args.state in ("reglages", "reglages-deck", "reglages-mouvements", "reglages-controles", "reglages-bar", "reglages-advanced"):
         page = evaluate(measure(web, native, crop=(496, 199, 388, 736)), thresholds)
         page["crop"] = {"x": 496, "y": 199, "width": 388, "height": 736}
         (out / "report-page.json").write_text(json.dumps(page, indent=2) + "\n")

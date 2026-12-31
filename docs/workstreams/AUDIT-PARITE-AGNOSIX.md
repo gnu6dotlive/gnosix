@@ -96,3 +96,43 @@ mesure l'invariant nommé.
 **Revue exhaustive et décisions 2026-12-30** — matrice complète dans `docs/workstreams/AUDIT-PORTAGE-UIUX.md` (surfaces, 14 contrats de vol, retuilage, V-008/V-009, preuves Q9). **ADR-026** : décision opérateur V-009 « hybride » — image CPU en cache par défaut (référence Q9 `matiere`/`ivoire`), shader GPU optionnel en labour derrière capacité explicite avec repli CPU, sans contrôle SUR-012 ; V-009 clos sur le défaut. **V-008 marques AppStack** : `stack_view::mark_specs` extrait les marques armée (`cards` sur primaire) et ouverte (`app-window` sur `surface-2`, anneau `edge` #454c54) et `tile_element` les peint ; test `appstack_marks_follow_the_mockup_armed_and_open_marks`. `held.window` (3 contrats) : déclaré dans `motion.js` sans aucun appel dans `desk/src/render/*`, aucun chemin maquette à brancher ; retuilage des fenêtres Hyprland hors shell natif (OPEN documenté).
 
 **ADR-026 livré 2026-12-30** : voie shader GPU optionnelle de la matière (`GNOSIX_MATERIAL_GPU=1`, compute wgpu/WGSL `shell_field_paint/material_gpu.rs`, même loi que `material_pixel`, repli CPU si indisponible, clé de cache `gpu=`) ; tests `gpu_material_matches_the_cpu_law_or_falls_back` (écart max ≤ 4/255, moyenne ≤ 0,6/255) et `gpu_material_is_explicit_opt_in_never_the_default` ; Q9 `matiere` GPU `0.009920/0.031096/0.009650`, `ivoire` GPU `0.006972/0.029511/0.006621`, `matiere` CPU défaut `0.010149/0.031380/0.009877`, tous **pass** ; reçus `GNOS_UX_MATERIAL_GPU state=used path=shader`, preuve `docs/evidence/v009-material-gpu/`.
+
+
+## Mise à jour 2026-12-30 — AppStack modes, Bar, Avancé, survol Deck
+
+- **V-008 / AppStack (`applications-modes`)** : la proposition `@` est
+  désormais le corps entier du panneau — rail et grille masqués, enveloppe
+  316×416 au lieu de 646×906 —, lignes pleine largeur sans encadré,
+  `Name` sans `@n`/`default` ; Q9 pleine image **pass** `mae=0.013155`,
+  `changed=0.036467`, `luma=0.012937`, rail `0.007387`/`0.029143`/`0.007348`
+  (`docs/evidence/q9-v2/applications-modes/`). Tests de géométrie et
+  d’affichage ajoutés.
+- **S-006 / Réglages › Bar (`reglages-bar`)** : page portée sur le modèle de
+  la maquette (11 lignes de modules avec place/zone/flèches, 17 contrôles
+  `SurfacePrefs.bar`, aide des modules requis) ; Q9 **pass** sur les 4
+  comparaisons — pleine image `0.016704`/`0.059244`/`0.016091`, page
+  `0.017355`/`0.071556`/`0.017598`, nav `0.012405`/`0.056911`/`0.011881`,
+  rail `0.007497`/`0.029095`/`0.007460`
+  (`docs/evidence/q9-v2/reglages-bar/`). ADR-031 : plafond SUR-012 253 → 272
+  (Bar −1 +17, Avancé +3). Limites : consommation complète de `BarPrefs` au
+  rendu encore à brancher ; placement `Deck` d’un module de Bar arbitraire
+  non inventé (`ModulePlace(_,1)` → `None`) ; `Clipboard` labo inerte.
+- **S-006 / Réglages › Avancé (`reglages-advanced`)** : page portée en
+  curseurs et segments de la maquette, dépendance du ressort (sliders
+  grisés hors `Custom`), nouveaux champs `extrude_style`/`extrude_content`/
+  `matter_render` persistés ; Q9 **pass** sur les 4 comparaisons — pleine
+  image `0.019735`/`0.063905`/`0.019257`, page `0.013617`/`0.070516`/
+  `0.013703`, nav `0.010760`/`0.056399`/`0.010158`, rail
+  `0.007533`/`0.029127`/`0.007496`
+  (`docs/evidence/q9-v2/reglages-advanced/`). Limites : consommation des
+  nouveaux champs par l’extrusion/le rendu matière encore ouverte ; défauts
+  `ShapePrefs` ADR-001 conservés (la paire Q9 synchronise la fixture).
+- **Micro-interaction / survol Deck (`deck-hover`)** : Q9 **pass** pleine
+  image `0.020034`/`0.048674`/`0.019620`, rail `0.007442`/`0.029159`/
+  `0.007404` (`docs/evidence/q9-v2/deck-hover/`) avec mouvement réduit
+  comme la maquette et fiche au survol native neutralisée par
+  `sheet_dwell_ms=2000`. Limite : fixture de cartes différente
+  (applications installées vs échantillon maquette) et fiche au survol sans
+  équivalent maquette, documentées.
+- **Gates** : `gnos-ux-gpui --lib` **1203 passés, 1 ignoré** ; fmt ; i18n
+  **765/765** ; clippy `-D warnings` — voir README des preuves et ADR-031.

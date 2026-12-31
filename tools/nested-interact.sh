@@ -400,6 +400,44 @@ then
   fi
 fi
 cat "$RUN/logs/layout.txt"
+# 0v2) ciblé : survol d'une carte du Deck (vague + étiquette + nom).
+if [ "${GNOS_INTERACT_STOP:-}" = "deck-hover" ]; then
+  DECK_LINE=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r CX CY < <(python3 - "$DECK_LINE" <<'PYD'
+import re,sys
+m=re.search(r'cards=\[\{[^}]*rect=\[([^\]]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.group(1).split(',')); print(int(x+w/2), int(y+h/2))
+PYD
+)
+  echo "DECK_HOVER_CARD=$CX,$CY"
+  move_host_abs $(( WX + CX )) $(( WY + CY )) || true
+  for _ in $(seq 1 40); do
+    pos=$(nested_hypr cursorpos 2>/dev/null | tr -d ' ') || break
+    cx="${pos%,*}"; cy="${pos#*,}"
+    dx=$(( CX - cx )); dy=$(( CY - cy ))
+    if [ "${dx#-}" -le 1 ] && [ "${dy#-}" -le 1 ]; then break; fi
+    sx=$dx; sy=$dy
+    [ "$sx" -gt 24 ] && sx=24; [ "$sx" -lt -24 ] && sx=-24
+    [ "$sy" -gt 24 ] && sy=24; [ "$sy" -lt -24 ] && sy=-24
+    yd mousemove -x "$sx" -y "$sy" >/dev/null 2>&1 || break
+    sleep 0.04
+  done
+  if ! wait_log 'GNOS_UX_DECK_HOVER card=[^ ]+ pointer=' 5; then
+    echo DECK_HOVER_NO_CARD >&2
+    grep -E 'GNOS_UX_DECK_HOVER|GNOS_UX_DECK_WAVE' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  if ! wait_log 'GNOS_UX_DECK_WAVE state=settled amount=1.000 frames=[0-9]+ hovered=[^N]' 5; then
+    echo DECK_HOVER_WAVE_FAILED >&2
+    grep 'GNOS_UX_DECK_WAVE' "$RUN/logs/scene.out" | tail -4 >&2
+    exit 1
+  fi
+  sleep 0.7
+  screenshot 01i-deck-hover.png
+  grep -E 'GNOS_UX_DECK_HOVER|GNOS_UX_DECK_WAVE state=settled' "$RUN/logs/scene.out" | tail -2
+  echo DECK_HOVER_OK
+  exit 0
+fi
 # 0w) V-009: the Bar travelling between edges, arms in the material field.
 if [ "${GNOS_INTERACT_STOP:-}" = "bar-travel" ]; then
   sleep 2.0
@@ -1582,6 +1620,55 @@ PY3
   echo APPLICATIONS_CAPTURE_OK
   exit 0
 fi
+# 3b2) ciblé : recherche AppStack et propositions de modes (`@`).
+if [ "${GNOS_INTERACT_STOP:-}" = "applications-modes" ]; then
+  DECK=$(grep '^GNOS_UX_DECK deck=' "$RUN/logs/scene.out" | tail -1)
+  read -r ASX ASY < <(python3 - "$DECK" <<'PY3'
+import re,sys
+m=re.search(r'gnosix\.appstack rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY3
+)
+  move_host_abs $(( WX + ASX )) $(( WY + ASY )) || true
+  sleep 0.5
+  DECK=$(grep '^GNOS_UX_DECK ' "$RUN/logs/scene.out" | tail -1)
+  read -r ASX ASY < <(python3 - "$DECK" <<'PY3'
+import re,sys
+m=re.search(r'gnosix\.appstack rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY3
+)
+  click_nested "$ASX" "$ASY" 0xC0
+  if ! wait_log 'GNOS_UX_APPSTACK state=opened' 5; then
+    echo APPLICATIONS_MODES_OPEN_FAILED >&2; exit 1
+  fi
+  APP_LINE=""
+  for _ in $(seq 1 50); do
+    APP_LINE=$(grep '^GNOS_UX_APPSTACK ' "$RUN/logs/scene.out" | grep 'search=\[' | tail -1 || true)
+    [ -n "$APP_LINE" ] && break
+    sleep 0.1
+  done
+  read -r QX QY < <(python3 - "$APP_LINE" <<'PY3'
+import re,sys
+m=re.search(r'search=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PY3
+)
+  echo "APPSTACK_SEARCH=$QX,$QY"
+  click_nested "$QX" "$QY" 0xC0
+  sleep 0.2
+  YDOTOOL_SOCKET="$YD_SOCK" ydotool type --next-delay 40 '@' >/dev/null 2>&1
+  if ! wait_log 'GNOS_UX_APPSTACK state=.*intent=proposing.*modes=\[\{@n' 5; then
+    echo APPLICATIONS_MODES_PROPOSAL_FAILED >&2
+    grep '^GNOS_UX_APPSTACK ' "$RUN/logs/scene.out" | tail -3 | cut -c1-500 >&2
+    exit 1
+  fi
+  sleep 0.8
+  screenshot 08d-appstack-modes.png
+  grep '^GNOS_UX_APPSTACK ' "$RUN/logs/scene.out" | tail -2 | cut -c1-700
+  echo APPLICATIONS_MODES_OK
+  exit 0
+fi
 # 3c) V-008: the AppStack's ★ Jokers rail lists the macro table's Jokers.
 if [ "${GNOS_INTERACT_STOP:-}" = "jokers" ]; then
   DECK=$(grep '^GNOS_UX_DECK deck=' "$RUN/logs/scene.out" | tail -1)
@@ -1665,6 +1752,31 @@ if [ "${GNOS_INTERACT_STOP:-}" = "reglages" ]; then
 fi
 sleep 0.8
 screenshot 09-settings.png
+# 4a2) ciblé : pages Réglages Bar et Avancé (contrôles denses).
+for TARGET_PAGE in bar advanced; do
+  if [ "${GNOS_INTERACT_STOP:-}" = "reglages-$TARGET_PAGE" ]; then
+    SET_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*open=true page=' "$RUN/logs/scene.out" | tail -1)
+    read -r NDX NDY < <(python3 - "$SET_LINE" "$TARGET_PAGE" <<'PYD'
+import re,sys
+m=re.search(r'\{'+re.escape(sys.argv[2])+r' rect=\[([\d.-]+),([\d.-]+),([\d.-]+),([\d.-]+)\]', sys.argv[1])
+x,y,w,h=map(float,m.groups()); print(int(x+w/2), int(y+h/2))
+PYD
+)
+    echo "SETTINGS_PAGE_NAV=$TARGET_PAGE@$NDX,$NDY"
+    click_nested "$NDX" "$NDY" 0xC0
+    if ! wait_log "GNOS_UX_UXE05_SETTINGS .*open=true page=$TARGET_PAGE" 5; then
+      echo SETTINGS_PAGE_NAV_FAILED >&2
+      grep 'GNOS_UX_UXE05_SETTINGS' "$RUN/logs/scene.out" | tail -3 >&2
+      exit 1
+    fi
+    move_host_abs $(( WX + 700 )) $(( WY + 500 )) || true
+    sleep 1.2
+    if [ "$TARGET_PAGE" = "bar" ]; then SHOT=09f-settings-bar.png; else SHOT=09g-settings-advanced.png; fi
+    screenshot "$SHOT"
+    echo "SETTINGS_PAGE_OK page=$TARGET_PAGE"
+    exit 0
+  fi
+done
 # 4b) ADR-017: the Deck page and one Deck look control (Card form -> Tarot).
 if [ "${GNOS_INTERACT_STOP:-}" = "reglages-deck" ]; then
   SET_LINE=$(grep 'GNOS_UX_UXE05_SETTINGS .*open=true page=' "$RUN/logs/scene.out" | tail -1)

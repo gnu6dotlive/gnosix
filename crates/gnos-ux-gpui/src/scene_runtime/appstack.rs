@@ -147,16 +147,16 @@ impl SceneHost {
         if frame.phase < 0.999 {
             return;
         }
-        let mut parts = vec![
-            ("search".to_owned(), frame.control),
-            ("grid".to_owned(), frame.grid),
-        ];
-        // APPSTACK-UX-02: the rail and the proposal are parts of their own.
+        let mut parts = vec![("search".to_owned(), frame.control)];
+        // APPSTACK-UX-02: the rail and the proposal are parts of their own;
+        // while a proposal stands the rail and the grid are hidden.
         if let Some(rail) = &frame.rail {
             parts.push(("rail".to_owned(), rail.view));
         }
         if let Some(proposal) = &frame.proposal {
             parts.push(("modes".to_owned(), proposal.sheet));
+        } else {
+            parts.push(("grid".to_owned(), frame.grid));
         }
         parts.extend(
             folded

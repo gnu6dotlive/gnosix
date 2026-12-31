@@ -65,6 +65,13 @@ pub fn line_height(line: &SettingsLine) -> f32 {
         SettingsLine::UnderConstruction { .. } => 160.0,
         // MODS-01B: a name over a description line.
         SettingsLine::Module { .. } => 52.0,
+        SettingsLine::ModuleRow { hint, .. } => {
+            if hint.is_some() {
+                88.0
+            } else {
+                70.0
+            }
+        }
         // Agnosix M6 Appearance rows (measured exactly in the appearance layout).
         SettingsLine::Group(_) => 16.0,
         SettingsLine::Note(_) => 32.0,
@@ -501,7 +508,15 @@ impl SettingsHost {
                     .collect(),
                 SettingsLine::Stepper { down, up, .. } => vec![*down, *up],
                 SettingsLine::Segment { options, .. } => options.iter().map(|o| o.action).collect(),
-                SettingsLine::Slider { down, up, .. } => vec![*down, *up],
+                SettingsLine::Slider {
+                    down, up, disabled, ..
+                } => {
+                    if *disabled {
+                        Vec::new()
+                    } else {
+                        vec![*down, *up]
+                    }
+                }
                 _ => Vec::new(),
             })
             .collect()
@@ -1235,7 +1250,10 @@ impl SettingsHost {
         let (surface, title, _) = self.agnosix_boxes(g);
         if self.page() == PageId::Appearance {
             self.layout_appearance(surface, title).1
-        } else if matches!(self.page(), PageId::Deck | PageId::Motion) {
+        } else if matches!(
+            self.page(),
+            PageId::Deck | PageId::Motion | PageId::Bar | PageId::Advanced
+        ) {
             self.layout_deck(surface, title).1
         } else {
             let page_area = Rect::new(
@@ -1352,14 +1370,17 @@ impl SettingsHost {
         // when it fits, under it otherwise, as the mockup's flex rows do).
         let (mut lines, scroll_max) = if self.page() == PageId::Appearance {
             self.layout_appearance(page_surface, page_title)
-        } else if matches!(self.page(), PageId::Deck | PageId::Motion) {
+        } else if matches!(
+            self.page(),
+            PageId::Deck | PageId::Motion | PageId::Bar | PageId::Advanced
+        ) {
             self.layout_deck(page_surface, page_title)
         } else {
             (self.layout_generic_page(page_area, page_title), 0.0)
         };
         let scroll_max = if matches!(
             self.page(),
-            PageId::Appearance | PageId::Deck | PageId::Motion
+            PageId::Appearance | PageId::Deck | PageId::Motion | PageId::Bar | PageId::Advanced
         ) {
             scroll_max
         } else {
@@ -1483,6 +1504,7 @@ impl SettingsHost {
                     fraction,
                     down,
                     up,
+                    disabled,
                     ..
                 } => {
                     let (sx, sy) = if *compact {
@@ -1501,9 +1523,11 @@ impl SettingsHost {
                         (x, y + sl_h + 6.0)
                     };
                     let _ = fraction;
-                    let mid = sx + 80.0;
-                    btns.push((Rect::new(sx, sy, 80.0, 32.0), *down));
-                    btns.push((Rect::new(mid, sy, 80.0, 32.0), *up));
+                    if !*disabled {
+                        let mid = sx + 80.0;
+                        btns.push((Rect::new(sx, sy, 80.0, 32.0), *down));
+                        btns.push((Rect::new(mid, sy, 80.0, 32.0), *up));
+                    }
                 }
                 _ => {
                     btns = line_buttons(line, rect);
@@ -1557,6 +1581,52 @@ impl SettingsHost {
                 y += h + 4.0 + LINE_GAP;
                 continue;
             }
+            if let SettingsLine::ModuleRow {
+                hint,
+                place,
+                zone,
+                zone_disabled,
+                up,
+                down,
+                ..
+            } = line
+            {
+                let h = line_height(line);
+                let rect = Rect::new(x, y, w, h);
+                let modrow_y = y + if hint.is_some() { 46.0 } else { 28.0 };
+                let mut btns = Vec::new();
+                let mut bx = x;
+                for (group_index, options) in
+                    [place.as_slice(), zone.as_slice()].into_iter().enumerate()
+                {
+                    let disabled_group = group_index == 1 && *zone_disabled;
+                    let mut ox = bx + 3.0;
+                    for option in options {
+                        let ow = segment_option_width(&option.label);
+                        if !disabled_group
+                            && !option.disabled
+                            && let Some(action) = option.action
+                        {
+                            btns.push((Rect::new(ox, modrow_y + 3.0, ow, 32.0), action));
+                        }
+                        ox += ow;
+                    }
+                    bx += module_segment_width(options) + 4.0;
+                }
+                if let Some(action) = up {
+                    btns.push((Rect::new(bx, modrow_y + 3.0, 32.0, 32.0), *action));
+                }
+                if let Some(action) = down {
+                    btns.push((Rect::new(bx + 36.0, modrow_y + 3.0, 32.0, 32.0), *action));
+                }
+                lines.push(LinePaint {
+                    line: line.clone(),
+                    rect,
+                    buttons: btns,
+                });
+                y += h + 2.0;
+                continue;
+            }
             if matches!(
                 line,
                 SettingsLine::Segment { .. }
@@ -1580,11 +1650,15 @@ impl SettingsHost {
                             ox += ow;
                         }
                     }
-                    SettingsLine::Slider { down, up, .. } => {
-                        let sx = x + row.control_x;
-                        let sy = y + row.control_y;
-                        btns.push((Rect::new(sx, sy, 80.0, 32.0), *down));
-                        btns.push((Rect::new(sx + 80.0, sy, 80.0, 32.0), *up));
+                    SettingsLine::Slider {
+                        down, up, disabled, ..
+                    } => {
+                        if !*disabled {
+                            let sx = x + row.control_x;
+                            let sy = y + row.control_y;
+                            btns.push((Rect::new(sx, sy, 80.0, 32.0), *down));
+                            btns.push((Rect::new(sx + 80.0, sy, 80.0, 32.0), *up));
+                        }
                     }
                     SettingsLine::Toggle { action, .. } => {
                         btns.push((
@@ -1680,8 +1754,59 @@ pub(crate) fn text_px_approx(text: &str, size: f32) -> f32 {
     units * size
 }
 
+/// The advance of one glyph of Space Grotesk Medium at 12.5 px, measured in
+/// the mockup (the segment labels are set in that font).
+fn segment_char_advance(c: char) -> f32 {
+    match c {
+        'i' | 'j' | 'l' | 'I' => 3.2,
+        ' ' | '.' | '’' | '\'' | ':' => 3.3,
+        'r' => 4.84,
+        'f' => 5.49,
+        't' => 5.73,
+        'm' => 10.71,
+        'M' => 10.93,
+        'w' => 9.9,
+        'W' => 11.09,
+        's' => 6.56,
+        'z' => 6.49,
+        'k' => 6.89,
+        'v' => 6.8,
+        'e' => 7.3,
+        'a' => 7.21,
+        'c' => 7.4,
+        'b' | 'd' | 'g' | 'p' | 'q' => 8.01,
+        'h' | 'n' | 'o' | 'u' | 'y' => 7.69,
+        'L' | '-' => 6.8,
+        'E' => 6.99,
+        'F' => 6.71,
+        'T' => 7.35,
+        'Z' => 7.21,
+        'J' => 7.53,
+        'S' => 7.61,
+        'P' => 7.54,
+        'V' => 7.74,
+        'Y' => 7.71,
+        'X' => 8.01,
+        'C' | 'A' | 'R' => 7.94,
+        'B' => 8.29,
+        'D' => 8.31,
+        'G' => 8.26,
+        'H' => 8.2,
+        'K' => 7.73,
+        'N' => 8.34,
+        'O' | 'Q' => 8.41,
+        'U' => 8.36,
+        '0' => 8.06,
+        '1' => 5.44,
+        '2' => 7.48,
+        '3' | '4' => 7.7,
+        '5' | '6' | '7' | '8' | '9' => 7.5,
+        _ => 7.65,
+    }
+}
+
 pub(crate) fn segment_option_width(label: &str) -> f32 {
-    (text_px_approx(label, 12.5) + 24.0).ceil()
+    label.chars().map(segment_char_advance).sum::<f32>() + 24.0
 }
 
 /// Instrument voice (Mouvements, Contrôles): the mockup sets the labels in
@@ -1708,6 +1833,14 @@ pub(crate) fn segment_width_for(
     6.0 + options
         .iter()
         .map(|o| segment_option_width_for(&o.label, mono))
+        .sum::<f32>()
+}
+
+/// Agnosix (Bar › Modules): the width of a module row's segmented control.
+pub(crate) fn module_segment_width(options: &[crate::settings_pages::ModuleOption]) -> f32 {
+    6.0 + options
+        .iter()
+        .map(|o| segment_option_width(&o.label))
         .sum::<f32>()
 }
 
@@ -2316,6 +2449,7 @@ mod tests {
             down: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckCardSize, -1)),
             up: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::DeckCardSize, 1)),
             compact: hint.is_none(),
+            disabled: false,
         };
         let card_size = deck_row(&slider("Card size", None), 360.0);
         assert!(card_size.beside);

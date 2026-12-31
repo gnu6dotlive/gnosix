@@ -86,11 +86,11 @@ pub const HEADER_GAP: f32 = 6.0;
 pub const FIELD_H: f32 = 40.0;
 pub const FIELD_GAP: f32 = 6.0;
 pub const FIELD_RADIUS: f32 = 6.0;
-/// APPSTACK-UX-02 (01C): the proposal's rows, gap and padding; the band
-/// the grid's viewport keeps clear beside it.
+/// APPSTACK-UX-02 (01C): the proposal's rows and gap; the band the
+/// grid's viewport keeps clear beside it. The rows fill the panel's
+/// content column edge to edge, as in the Agnosix panel.
 pub const MODE_ROW: f32 = 32.0;
 pub const MODE_GAP: f32 = 2.0;
-pub const MODE_PAD: f32 = 6.0;
 const MODE_CLEAR: f32 = 8.0;
 /// APPSTACK-UX-02: between the rail and the grid's column.
 pub const RAIL_GAP: f32 = 10.0;
@@ -101,8 +101,9 @@ pub const RAIL_ENTRY_GAP: f32 = 2.0;
 pub const RAIL_INSET: f32 = 10.0;
 pub const RAIL_SUIT: f32 = 14.0;
 pub const RAIL_SUIT_GAP: f32 = 8.0;
-/// The search field is never narrower than this once open.
-pub const SEARCH_MIN: f32 = 280.0;
+/// The search field is never narrower than this once open; the Agnosix
+/// panel opens on its field's measured width (288 px inside 14 px pads).
+pub const SEARCH_MIN: f32 = 288.0;
 /// The "No results" block.
 pub const EMPTY_HEIGHT: f32 = 48.0;
 /// One line of launch feedback at the grid's far edge.
@@ -622,8 +623,15 @@ impl StackHost {
             .max(2.0 * PANEL_PAD + HEADER_H + HEADER_GAP + FIELD_H + FIELD_GAP)
     }
 
-    /// The Agnosix panel body's height (the rail and grid viewport).
+    /// The Agnosix panel body's height (the rail and grid viewport); while
+    /// a mode is proposed the body is the proposal alone, so the panel
+    /// hugs the sheet as the mockup does.
     fn panel_body_height(&self, g: StackGeometry) -> f32 {
+        let chrome = HEADER_H + HEADER_GAP + FIELD_H + FIELD_GAP;
+        let cap = (self.panel_content_cap(g) - chrome).max(RAIL_ENTRY);
+        if self.proposal.is_some() {
+            return self.sheet_height().min(cap);
+        }
         let natural = if self.layout.tiles.is_empty() {
             EMPTY_HEIGHT
         } else {
@@ -636,8 +644,6 @@ impl StackHost {
             0.0
         };
         let natural = natural.max(rail).max(self.sheet_height());
-        let chrome = HEADER_H + HEADER_GAP + FIELD_H + FIELD_GAP;
-        let cap = (self.panel_content_cap(g) - chrome).max(RAIL_ENTRY);
         natural.min(cap)
     }
 
@@ -1010,8 +1016,11 @@ impl StackHost {
                 .min(g.span.1 - g.span.0);
         }
         if self.panel_mode(g) {
-            let grid = self.grid_width() + 2.0 * PANEL_PAD + self.rail_band(g);
             let min = SEARCH_MIN + 2.0 * PANEL_PAD;
+            if self.proposal.is_some() {
+                return min.min(g.span.1 - g.span.0);
+            }
+            let grid = self.grid_width() + 2.0 * PANEL_PAD + self.rail_band(g);
             return grid.max(min).min(g.span.1 - g.span.0);
         }
         let grid = self.grid_width() + 2.0 * GRID_PAD + self.rail_band(g);
@@ -1030,7 +1039,7 @@ impl StackHost {
             return 0.0;
         };
         let n = proposal.modes.len().max(1) as f32;
-        2.0 * MODE_PAD + n * MODE_ROW + (n - 1.0) * MODE_GAP
+        n * MODE_ROW + (n - 1.0) * MODE_GAP
     }
 
     fn feedback_height(&self) -> f32 {
@@ -1972,37 +1981,64 @@ impl StackHost {
             let body_y = field.y + FIELD_H + FIELD_GAP;
             let body_h = self.content_height(g);
             let body = Rect::new(content.x, body_y, content.width, body_h);
+            // APPSTACK-UX-02 (01C): while a mode is proposed, the proposal
+            // is the panel's whole body: the rail and the grid are hidden
+            // and the panel hugs the sheet, as Agnosix does.
+            if let Some(p) = self.proposal.as_ref() {
+                let sheet = Rect::new(body.x, body.y, body.width, body_h);
+                let row_at = |i: usize| {
+                    Rect::new(
+                        sheet.x,
+                        sheet.y + i as f32 * (MODE_ROW + MODE_GAP),
+                        sheet.width,
+                        MODE_ROW,
+                    )
+                };
+                return StackFrame {
+                    phase,
+                    envelope,
+                    radius: PANEL_RADIUS
+                        .min(envelope.height / 2.0)
+                        .min(envelope.width / 2.0),
+                    row,
+                    row_shift,
+                    control: field,
+                    header,
+                    close,
+                    clip,
+                    grid: sheet,
+                    columns: 0,
+                    feedback: None,
+                    tiles: Vec::new(),
+                    empty: None,
+                    headings: Vec::new(),
+                    rail: None,
+                    rail_hidden: None,
+                    keys: self.keys,
+                    proposal: Some(ProposalFrame {
+                        sheet,
+                        rows: p
+                            .modes
+                            .iter()
+                            .enumerate()
+                            .map(|(i, mode)| ModePaint {
+                                mode: *mode,
+                                rect: row_at(i),
+                                current: i == p.current,
+                            })
+                            .collect(),
+                        unknown: p.modes.is_empty().then(|| row_at(0)),
+                    }),
+                    content: self.content,
+                    hosted: None,
+                };
+            }
             let grid_width = self.grid_width();
             let rail_band = self.rail_band(g);
             let gx = body.x + rail_band;
             let grid = Rect::new(gx, body.y, (body.width - rail_band).max(0.0), body_h);
             let placement = Rect::new(gx, body.y, grid_width, body_h);
-            let sheet_h = self.sheet_height();
-            let proposal = self.proposal.as_ref().map(|p| {
-                let sheet = Rect::new(body.x, body.y, body.width, sheet_h.min(body_h));
-                let row_at = |i: usize| {
-                    Rect::new(
-                        sheet.x + MODE_PAD,
-                        sheet.y + MODE_PAD + i as f32 * (MODE_ROW + MODE_GAP),
-                        (sheet.width - 2.0 * MODE_PAD).max(0.0),
-                        MODE_ROW,
-                    )
-                };
-                ProposalFrame {
-                    sheet,
-                    rows: p
-                        .modes
-                        .iter()
-                        .enumerate()
-                        .map(|(i, mode)| ModePaint {
-                            mode: *mode,
-                            rect: row_at(i),
-                            current: i == p.current,
-                        })
-                        .collect(),
-                    unknown: p.modes.is_empty().then(|| row_at(0)),
-                }
-            });
+            let proposal = None;
             let rail_hidden = self.rail_hidden(g);
             let rail = self.rail_shown(g).then(|| {
                 let view = Rect::new(body.x, body.y, self.rail_width(), body_h);
@@ -2191,9 +2227,9 @@ impl StackHost {
             let sheet = Rect::new(column_x, sheet_y, column_width, sheet_h);
             let row_at = |i: usize| {
                 Rect::new(
-                    sheet.x + MODE_PAD,
-                    sheet.y + MODE_PAD + i as f32 * (MODE_ROW + MODE_GAP),
-                    (sheet.width - 2.0 * MODE_PAD).max(0.0),
+                    sheet.x,
+                    sheet.y + i as f32 * (MODE_ROW + MODE_GAP),
+                    sheet.width,
                     MODE_ROW,
                 )
             };

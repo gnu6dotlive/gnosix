@@ -33,6 +33,12 @@ pub fn mode_label(mode: ApplicationSearchMode) -> &'static str {
         .map_or("", |(_, label)| gnos_i18n::t(label))
 }
 
+/// The shortcut shown at the right of a proposed mode, if any: the
+/// default mode (Name) has none, the others show `@` and their letter.
+pub fn mode_shortcut(mode: ApplicationSearchMode) -> Option<String> {
+    (mode != ApplicationSearchMode::Name).then(|| format!("@{}", mode.letter()))
+}
+
 /// What the field holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FieldIntent {
@@ -227,6 +233,18 @@ mod tests {
         for text in ["@t ", "gimp", "@z gimp"] {
             assert!(FieldIntent::of(text).is_query(), "{text}");
         }
+    }
+
+    #[test]
+    fn only_non_default_modes_show_their_at_shortcut() {
+        assert_eq!(mode_shortcut(Name), None);
+        assert_eq!(mode_shortcut(Categories).as_deref(), Some("@c"));
+        assert_eq!(mode_shortcut(StartupClass).as_deref(), Some("@w"));
+        assert!(
+            ApplicationSearchMode::ALL
+                .iter()
+                .all(|m| *m != Name || mode_shortcut(*m).is_none())
+        );
     }
 
     #[test]

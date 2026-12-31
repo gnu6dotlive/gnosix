@@ -2515,6 +2515,29 @@ impl SceneHost {
                             }
                         }
                     }
+                    S::BarThickness => {
+                        let now = p.bar.thickness_px as i32 + i32::from(dir.signum());
+                        p.bar.thickness_px = now.clamp(40, 72) as u32;
+                    }
+                    S::BarRevealReserves => p.bar.reveal_reserves = !p.bar.reveal_reserves,
+                    S::BarHideMs => {
+                        let now = p.bar.hide_ms as i32 + i32::from(dir.signum()) * 50;
+                        p.bar.hide_ms = now.clamp(0, 2000) as u32;
+                    }
+                    S::BarPanelDwellMs => {
+                        let now = p.bar.panel_dwell_ms as i32 + i32::from(dir.signum()) * 20;
+                        p.bar.panel_dwell_ms = now.clamp(0, 800) as u32;
+                    }
+                    S::CornerSnap => p.bar.corner_snap = !p.bar.corner_snap,
+                    S::CornerSnapPx => {
+                        let now = p.bar.corner_snap_px as i32 + i32::from(dir.signum()) * 2;
+                        p.bar.corner_snap_px = now.clamp(0, 120) as u32;
+                    }
+                    S::EnvGlide => p.bar.env_glide = !p.bar.env_glide,
+                    S::BarBumps => p.bar.bumps = !p.bar.bumps,
+                    S::BarDirect => p.bar.direct = !p.bar.direct,
+                    S::BarBud => p.bar.bud = !p.bar.bud,
+                    S::BarDrops => p.bar.drops = !p.bar.drops,
                     S::MaterialSpringPreset => p.material_spring.step_preset(),
                     S::MaterialStiffness => p.material_spring.step_stiffness(dir),
                     S::MaterialDamping => p.material_spring.step_damping(dir),
@@ -2573,6 +2596,14 @@ impl SceneHost {
                     | S::DeckModuleForm
                     | S::DeckComposition
                     | S::DeckGroups
+                    | S::BarSpread
+                    | S::BarReveal
+                    | S::BarPanels
+                    | S::BarPanelOpen
+                    | S::LogoAnim
+                    | S::ExtrudeStyle
+                    | S::ExtrudeContent
+                    | S::MatterRender
                     | S::MotionPath(_)
                     | S::MotionTurn(_) => {}
                 }
@@ -2634,6 +2665,87 @@ impl SceneHost {
                         }
                         true
                     }
+                    S::MaterialSpringPreset => {
+                        if let Some(preset) =
+                            crate::surface_prefs::MaterialSpring::ALL.get(usize::from(choice))
+                        {
+                            p.material_spring.preset = *preset;
+                        }
+                        true
+                    }
+                    S::HoleCorner => {
+                        use crate::surface_prefs::HoleCorner;
+                        if let Some(corner) =
+                            [HoleCorner::Circular, HoleCorner::Continuous].get(usize::from(choice))
+                        {
+                            p.shape.hole_corner = *corner;
+                        }
+                        true
+                    }
+                    S::BarSpread => {
+                        if let Some(choice) =
+                            crate::surface_prefs::BarSpread::ALL.get(usize::from(choice))
+                        {
+                            p.bar.spread = *choice;
+                        }
+                        true
+                    }
+                    S::BarReveal => {
+                        if let Some(choice) =
+                            crate::surface_prefs::BarRevealMode::ALL.get(usize::from(choice))
+                        {
+                            p.bar.reveal = *choice;
+                        }
+                        true
+                    }
+                    S::BarPanels => {
+                        if let Some(choice) =
+                            crate::surface_prefs::BarPanelsMode::ALL.get(usize::from(choice))
+                        {
+                            p.bar.panels = *choice;
+                        }
+                        true
+                    }
+                    S::BarPanelOpen => {
+                        if let Some(choice) =
+                            crate::surface_prefs::BarPanelOpenMode::ALL.get(usize::from(choice))
+                        {
+                            p.bar.panel_open = *choice;
+                        }
+                        true
+                    }
+                    S::LogoAnim => {
+                        if let Some(choice) =
+                            crate::surface_prefs::LogoAnim::ALL.get(usize::from(choice))
+                        {
+                            p.bar.logo_anim = *choice;
+                        }
+                        true
+                    }
+                    S::ExtrudeStyle => {
+                        if let Some(style) =
+                            crate::surface_prefs::ExtrudeStyle::ALL.get(usize::from(choice))
+                        {
+                            p.extrude_style = *style;
+                        }
+                        true
+                    }
+                    S::ExtrudeContent => {
+                        if let Some(content) =
+                            crate::surface_prefs::ExtrudeContent::ALL.get(usize::from(choice))
+                        {
+                            p.extrude_content = *content;
+                        }
+                        true
+                    }
+                    S::MatterRender => {
+                        if let Some(render) =
+                            crate::surface_prefs::MatterRender::ALL.get(usize::from(choice))
+                        {
+                            p.matter_render = *render;
+                        }
+                        true
+                    }
                     S::MotionPath(index) => p.set_motion_path(index, choice),
                     S::MotionTurn(index) => p.set_motion_turn(index, choice),
                     _ => false,
@@ -2676,6 +2788,23 @@ impl SceneHost {
                 // Every output follows at once, this one included.
                 crate::surface_prefs::SettingsChanged::announce(cx);
                 self.refresh_settings_lines(cx);
+            }
+            LiveControl::BarSide(choice) => {
+                use crate::product_preferences::BarEdgePreference;
+                let edge = match choice {
+                    0 => BarEdgePreference::Left,
+                    1 => BarEdgePreference::Top,
+                    2 => BarEdgePreference::Right,
+                    _ => BarEdgePreference::Bottom,
+                };
+                #[cfg(feature = "r12-production-client")]
+                {
+                    let session = crate::product_profile::ProfileSession::shared(cx);
+                    session.update(cx, |session, cx| session.select(edge, cx));
+                }
+                println!("GNOS_UX_SETTINGS_LIVE bar_side={edge:?}");
+                self.refresh_settings_lines(cx);
+                cx.notify();
             }
             LiveControl::Language => {
                 // The system's, then each shipped language, round again.

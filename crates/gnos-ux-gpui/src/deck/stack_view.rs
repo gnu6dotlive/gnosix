@@ -11,7 +11,7 @@
 
 use super::stack::{ProposalFrame, RailFrame, RailPaint, StackFrame, TILE, TILE_ICON, TilePaint};
 use super::stack_content::{AppCategory, StackEmpty, StackTab};
-use crate::notification_view::{line, with_alpha};
+use crate::notification_view::line;
 use crate::reference_bar::{
     COLOR_CARD_INK, COLOR_ERROR, COLOR_IVORY, COLOR_ON_PRIMARY, COLOR_ON_SURFACE,
     COLOR_ON_SURFACE_VARIANT, COLOR_PRIMARY, COLOR_SECONDARY, COLOR_SURFACE_CONTAINER_HIGHEST,
@@ -434,39 +434,28 @@ fn proposal_element(proposal: ProposalFrame, origin: (f32, f32)) -> Div {
             .gap(px(16.0))
             .px(px(10.0))
     };
-    let mut sheet = placed(proposal.sheet, origin)
-        .rounded(px(12.0))
-        .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
-        .overflow_hidden();
+    // Agnosix lists the modes directly in the panel's content column: no
+    // sheet box of its own, every row the column's full width.
+    let mut sheet = placed(proposal.sheet, origin);
     for mode in proposal.rows {
-        let mut element = row(mode.rect)
-            .child(
-                div()
-                    .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
-                    .text_size(px(12.5))
-                    .line_height(px(18.0))
-                    .text_color(rgba(COLOR_ON_SURFACE))
-                    .child(super::stack_modes::mode_label(mode.mode).to_owned()),
-            )
-            .child(
+        let mut element = row(mode.rect).child(
+            div()
+                .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
+                .text_size(px(12.5))
+                .line_height(px(18.0))
+                .text_color(rgba(COLOR_ON_SURFACE))
+                .child(super::stack_modes::mode_label(mode.mode).to_owned()),
+        );
+        // The default mode (Name) carries no shortcut; the others show `@x`.
+        if let Some(shortcut) = super::stack_modes::mode_shortcut(mode.mode) {
+            element = element.child(
                 div()
                     .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
                     .text_size(px(11.0))
                     .line_height(px(14.0))
                     .text_color(rgba(COLOR_ON_SURFACE_VARIANT))
-                    .child(format!("@{}", mode.mode.letter())),
+                    .child(shortcut),
             );
-        if mode.mode == crate::product_application_search::ApplicationSearchMode::Name {
-            element = element.child(
-                div()
-                    .font_family(crate::product_fonts::PRODUCT_FONT_REGULAR)
-                    .text_size(px(11.0))
-                    .text_color(rgba(COLOR_ON_SURFACE_VARIANT))
-                    .child(gnos_i18n::t("default").to_owned()),
-            );
-        }
-        if mode.current {
-            element = element.bg(with_alpha(COLOR_PRIMARY, 0x29));
         }
         sheet = sheet.child(element);
     }
