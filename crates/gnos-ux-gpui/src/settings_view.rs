@@ -523,7 +523,9 @@ fn line_element(paint: LinePaint, origin: (f32, f32), instrument: bool) -> Div {
             16.0,
             rect.width,
         )),
-        SettingsLine::Segment { .. } | SettingsLine::Slider { .. } => placed(rect, origin),
+        SettingsLine::Segment { .. }
+        | SettingsLine::Slider { .. }
+        | SettingsLine::ModuleRow { .. } => placed(rect, origin),
         SettingsLine::UnderConstruction { reason } => placed(rect, origin)
             .flex()
             .flex_col()
@@ -630,6 +632,7 @@ fn slider_control(
     value: &str,
     fraction: f32,
     instrument: bool,
+    disabled: bool,
 ) -> Vec<Div> {
     let mut out = Vec::new();
     let mut track = div()
@@ -664,18 +667,20 @@ fn slider_control(
                 })),
         );
     }
+    if disabled {
+        track = track.opacity(0.48);
+    }
     out.push(track);
     let thumb_x = box_x + fraction.clamp(0.0, 1.0) * (160.0 - 12.0);
-    out.push(
-        div()
-            .absolute()
-            .left(px(thumb_x))
-            .top(px(box_y + 8.0))
-            .w(px(12.0))
-            .h(px(16.0))
-            .rounded(px(4.0))
-            .bg(rgba(COLOR_PRIMARY)),
-    );
+    let thumb = div()
+        .absolute()
+        .left(px(thumb_x))
+        .top(px(box_y + 8.0))
+        .w(px(12.0))
+        .h(px(16.0))
+        .rounded(px(4.0))
+        .bg(rgba(COLOR_PRIMARY));
+    out.push(if disabled { thumb.opacity(0.48) } else { thumb });
     out.push(
         div()
             .absolute()
@@ -734,7 +739,10 @@ pub fn settings_layer(
         .rounded(px(10.0))
         .bg(rgba(COLOR_SURFACE_CONTAINER_HIGHEST))
         .overflow_hidden();
-    let deck_page = matches!(frame.page, PageId::Deck | PageId::Motion);
+    let deck_page = matches!(
+        frame.page,
+        PageId::Deck | PageId::Motion | PageId::Bar | PageId::Advanced
+    );
     let instrument = matches!(frame.page, PageId::Motion | PageId::Controls);
     let label_font = if instrument {
         crate::product_fonts::PRODUCT_MONO_REGULAR
@@ -766,6 +774,125 @@ pub fn settings_layer(
     for paint in frame.lines {
         let rect = paint.rect;
         match &paint.line {
+            SettingsLine::ModuleRow {
+                label,
+                hint,
+                place,
+                zone,
+                zone_disabled,
+                up,
+                down,
+            } => {
+                let row_x = rect.x - surface.x;
+                let row_y = rect.y - surface.y;
+                page_children.push(
+                    placed(Rect::new(row_x, row_y + 4.0, 360.0, 18.0), (0.0, 0.0))
+                        .flex()
+                        .items_center()
+                        .child(text_line(
+                            label,
+                            COLOR_ON_SURFACE,
+                            14.0,
+                            18.0,
+                            crate::product_fonts::PRODUCT_FONT_REGULAR,
+                        ))
+                        .into_any_element(),
+                );
+                if let Some(hint) = hint {
+                    page_children.push(
+                        placed(Rect::new(row_x, row_y + 24.0, 360.0, 16.0), (0.0, 0.0))
+                            .child(wrapped_line(
+                                hint,
+                                COLOR_ON_SURFACE_VARIANT,
+                                12.5,
+                                16.0,
+                                360.0,
+                            ))
+                            .into_any_element(),
+                    );
+                }
+                let mod_y = row_y + if hint.is_some() { 46.0 } else { 28.0 };
+                let segment = |options: &[crate::settings_pages::ModuleOption],
+                               group_disabled: bool| {
+                    let mut seg = div()
+                        .h(px(38.0))
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .rounded(px(6.0))
+                        .bg(rgba(0x0d1013ff))
+                        .p(px(3.0))
+                        .shadow(vec![
+                            gpui::BoxShadow::new(px(0.0), px(2.0), rgba(0x111418ff).into())
+                                .blur_radius(px(3.0))
+                                .inset(),
+                            gpui::BoxShadow::new(px(0.0), px(0.0), rgba(0x30373eff).into())
+                                .spread_radius(px(1.0))
+                                .inset(),
+                        ]);
+                    if group_disabled {
+                        seg = seg.opacity(0.48);
+                    }
+                    for option in options {
+                        let colour = if option.active {
+                            COLOR_PRIMARY
+                        } else {
+                            COLOR_ON_SURFACE
+                        };
+                        let mut text = div()
+                            .font_family(crate::product_fonts::PRODUCT_FONT_MEDIUM)
+                            .text_size(px(12.5))
+                            .line_height(px(16.0))
+                            .text_color(rgba(colour))
+                            .child(option.label.clone());
+                        if option.active {
+                            text = text
+                                .border_b(px(2.0))
+                                .border_color(rgba(COLOR_PRIMARY))
+                                .pb(px(5.0));
+                        }
+                        let mut cell = div()
+                            .h(px(32.0))
+                            .px(px(12.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(6.0))
+                            .child(text);
+                        if option.disabled && !group_disabled {
+                            cell = cell.opacity(0.48);
+                        }
+                        seg = seg.child(cell);
+                    }
+                    seg
+                };
+                let arrow = |action: &Option<crate::settings_pages::SettingsAction>,
+                             glyph: &str| {
+                    let mut arrow = div()
+                        .size(px(32.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(crate::icons::icon(glyph, 18.0, COLOR_ON_SURFACE));
+                    if action.is_none() {
+                        arrow = arrow.opacity(0.48);
+                    }
+                    arrow
+                };
+                let row = div()
+                    .absolute()
+                    .left(px(row_x))
+                    .top(px(mod_y))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(4.0))
+                    .child(segment(place, false))
+                    .child(segment(zone, *zone_disabled))
+                    .child(arrow(up, "chevron-up"))
+                    .child(arrow(down, "chevron-down"));
+                page_children.push(row.into_any_element());
+            }
             SettingsLine::Group(_) | SettingsLine::Note(_) => {
                 page_children.push(
                     line_element(paint, (surface.x, surface.y), instrument).into_any_element(),
@@ -874,6 +1001,7 @@ pub fn settings_layer(
                 value,
                 fraction,
                 compact,
+                disabled,
                 ..
             } => {
                 let compact = *compact;
@@ -934,7 +1062,8 @@ pub fn settings_layer(
                             .into_any_element(),
                     );
                 }
-                for ctrl in slider_control(ctrl_x, ctrl_y, value, *fraction, instrument) {
+                for ctrl in slider_control(ctrl_x, ctrl_y, value, *fraction, instrument, *disabled)
+                {
                     page_children.push(ctrl.into_any_element());
                 }
             }

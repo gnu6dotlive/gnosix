@@ -1259,13 +1259,14 @@ fn browse_rows() -> Vec<AppRow> {
 }
 
 #[test]
-fn typing_at_proposes_the_modes_and_leaves_the_grid_as_it_was() {
+fn typing_at_proposes_the_modes_and_hugs_the_sheet() {
     use crate::deck::stack_modes::FieldIntent;
     let mut host = rail_host(browse_rows(), true);
     host.key(StackKey::Down);
     host.key(StackKey::Down);
     let current = host.current_index();
     let before = host.frame().unwrap();
+    assert!(!before.tiles.is_empty());
     host.set_rows(browse_rows(), "@");
     settle(&mut host);
     let (modes, at) = host.proposal().expect("proposed");
@@ -1275,11 +1276,13 @@ fn typing_at_proposes_the_modes_and_leaves_the_grid_as_it_was() {
     assert_eq!(host.current_index(), current, "the current tile is kept");
     assert!(matches!(host.intent(), FieldIntent::Proposing { .. }));
     let after = host.frame().unwrap();
-    for tile in &after.tiles {
-        if let Some(was) = before.tiles.iter().find(|t| t.index == tile.index) {
-            assert_eq!(was.rect, tile.rect, "a tile moved");
-        }
-    }
+    assert!(after.tiles.is_empty(), "the grid is hidden while proposing");
+    assert!(after.rail.is_none(), "the rail is hidden while proposing");
+    let sheet = after.proposal.as_ref().unwrap().sheet;
+    let chrome = 2.0 * PANEL_PAD + HEADER_H + HEADER_GAP + FIELD_H + FIELD_GAP;
+    assert!((after.envelope.width - (SEARCH_MIN + 2.0 * PANEL_PAD)).abs() < 0.5);
+    assert!((after.envelope.height - (chrome + sheet.height)).abs() < 0.5);
+    assert!(after.envelope.width < before.envelope.width);
 }
 
 #[test]
@@ -1410,20 +1413,25 @@ fn the_proposal_stands_by_the_field_in_the_grid_column() {
 }
 
 #[test]
-fn the_proposal_masks_tiles_without_moving_them() {
+fn the_proposal_replaces_the_grid_while_it_stands() {
     let mut host = rail_host(browse_rows(), true);
     host.set_rows(browse_rows(), "@");
     settle(&mut host);
     let f = host.frame().unwrap();
     let sheet = f.proposal.unwrap().sheet;
-    // A press under the sheet presses no tile.
+    assert!(f.tiles.is_empty() && f.rail.is_none() && f.empty.is_none());
+    // A press on the sheet chooses no grid tile.
     let x = sheet.x + sheet.width / 2.0;
     let y = sheet.y + sheet.height - 2.0;
     host.pointer_down(x, y);
     let out = host.pointer_up(x, y);
     assert!(out.launch.is_none());
-    // The tiles still painted lie above the mask.
-    assert!(f.tiles.iter().all(|t| t.rect.y < f.grid.y + f.grid.height));
+    // Clearing the field brings the grid back at its wide envelope.
+    host.set_rows(browse_rows(), "");
+    settle(&mut host);
+    let back = host.frame().unwrap();
+    assert!(!back.tiles.is_empty() && back.rail.is_some());
+    assert!(back.envelope.width > f.envelope.width);
 }
 
 #[test]
@@ -1456,18 +1464,37 @@ fn a_click_on_a_mode_writes_it_and_a_slip_does_not() {
 }
 
 #[test]
-fn the_panel_grows_only_when_the_sheet_is_taller_than_its_content() {
-    let mut empty = rail_host(Vec::new(), true);
-    empty.set_rows(Vec::new(), "@");
-    settle(&mut empty);
-    let sheet = empty.frame().unwrap().proposal.unwrap().sheet;
-    assert!(sheet.height >= 9.0 * MODE_ROW);
-    assert!(empty.frame().unwrap().clip.height >= sheet.height);
-    let mut full = rail_host(browse_rows(), true);
-    let before = full.frame().unwrap().envelope.height;
-    full.set_rows(browse_rows(), "@");
-    settle(&mut full);
-    assert_eq!(full.frame().unwrap().envelope.height, before);
+fn the_proposal_panel_hugs_the_sheet_and_restores_the_grid() {
+    let chrome = 2.0 * PANEL_PAD + HEADER_H + HEADER_GAP + FIELD_H + FIELD_GAP;
+    let sheet_h = 9.0 * MODE_ROW + 8.0 * MODE_GAP;
+    for (original, mut host) in [
+        (Vec::new(), rail_host(Vec::new(), true)),
+        (browse_rows(), rail_host(browse_rows(), true)),
+    ] {
+        let before = host.frame().unwrap().envelope;
+        host.set_rows(browse_rows(), "@");
+        settle(&mut host);
+        let f = host.frame().unwrap();
+        let sheet = f.proposal.as_ref().unwrap().sheet;
+        assert!((sheet.height - sheet_h).abs() < 0.5);
+        assert!((sheet.width - (SEARCH_MIN)).abs() < 0.5);
+        assert!((f.envelope.width - (SEARCH_MIN + 2.0 * PANEL_PAD)).abs() < 0.5);
+        assert!((f.envelope.height - (chrome + sheet_h)).abs() < 0.5);
+        // The rows fill the sheet edge to edge, 2 px apart.
+        let rows = &f.proposal.as_ref().unwrap().rows;
+        assert_eq!(rows.len(), 9);
+        assert!((rows[0].rect.x - sheet.x).abs() < 0.5);
+        assert!((rows[0].rect.width - sheet.width).abs() < 0.5);
+        assert!((rows[0].rect.y - sheet.y).abs() < 0.5);
+        for pair in rows.windows(2) {
+            assert!((pair[1].rect.y - (pair[0].rect.y + MODE_ROW + MODE_GAP)).abs() < 0.5);
+        }
+        host.set_rows(original, "");
+        settle(&mut host);
+        let back = host.frame().unwrap().envelope;
+        assert!((back.width - before.width).abs() < 0.5);
+        assert!((back.height - before.height).abs() < 0.5);
+    }
 }
 
 #[test]

@@ -7,8 +7,7 @@
 
 use crate::bar_status_popouts::{InfoPopout, InfoRowKind};
 use crate::product_preferences::{
-    BarEdgePreference, EffectiveProductPreferences, PreferenceValueSource,
-    ProductPreferenceProjectionState,
+    BarEdgePreference, EffectiveProductPreferences, ProductPreferenceProjectionState,
 };
 use gnos_audio::{AudioEndpointKind, AudioProviderState, AudioSnapshot};
 use gnos_bluetooth::BluetoothSnapshot;
@@ -251,6 +250,12 @@ pub enum SettingsAction {
     ModuleGroup(BarModule),
     /// A module one place earlier (-1) or later (+1) in its group.
     ModuleOrder(BarModule, i8),
+    /// Agnosix (Bar › Modules): place a Bar module directly (Bar 0, Deck 1,
+    /// Off 2).
+    ModulePlace(BarModule, u8),
+    /// Agnosix (Bar › Modules): put a Bar module in the start (0), centre (1)
+    /// or end (2) zone.
+    ModuleZone(BarModule, u8),
     /// SETTINGS-02: a live system control (a power, not a preference).
     Live(LiveControl),
     /// DECK-MOD-01: pin a Deck module, or unpin it.
@@ -327,6 +332,27 @@ pub enum SurfaceSetting {
     MaterialStiffness,
     MaterialDamping,
     MaterialMass,
+    /// Agnosix (Advanced): extrusion style/content and the matter renderer.
+    ExtrudeStyle,
+    ExtrudeContent,
+    MatterRender,
+    /// Agnosix (Réglages › Bar): spread, thickness, reveal, panels, beyond v2.
+    BarSpread,
+    BarThickness,
+    BarReveal,
+    BarRevealReserves,
+    BarHideMs,
+    BarPanels,
+    BarPanelOpen,
+    BarPanelDwellMs,
+    CornerSnap,
+    CornerSnapPx,
+    EnvGlide,
+    BarBumps,
+    BarDirect,
+    BarBud,
+    BarDrops,
+    LogoAnim,
     /// ADR-001: the shell's shape (Advanced › Matière and Cadre).
     ShapeJointFillet,
     DeckGap,
@@ -472,6 +498,8 @@ pub enum LiveControl {
     ReducedMotionSet(bool),
     /// Select the exact option `u8` of a segmented surface setting.
     SurfaceChoice(SurfaceSetting, u8),
+    /// Agnosix (Bar side): the output's rail side (left, top, right, bottom).
+    BarSide(u8),
     /// ADR-006: one compositor window option, one step in a direction.
     Wm(crate::wm_options::WmOption, i8),
     /// ADR-007: one focus-frame or edge control, one step in a direction.
@@ -723,6 +751,8 @@ impl SettingsAction {
                 module_slug(m),
                 if d < 0 { "earlier" } else { "later" }
             ),
+            Self::ModulePlace(m, place) => format!("module_{}_place_{place}", module_slug(m)),
+            Self::ModuleZone(m, zone) => format!("module_{}_zone_{zone}", module_slug(m)),
             Self::Live(LiveControl::Wm(option, dir)) => format!(
                 "wm_{}_{}",
                 option.slug(),
@@ -793,7 +823,10 @@ pub fn bar_layout_edit_allowed(action: SettingsAction, locked: bool) -> bool {
     !(locked
         && matches!(
             action,
-            SettingsAction::ModuleGroup(_) | SettingsAction::ModuleOrder(_, _)
+            SettingsAction::ModuleGroup(_)
+                | SettingsAction::ModuleOrder(_, _)
+                | SettingsAction::ModulePlace(_, _)
+                | SettingsAction::ModuleZone(_, _)
         ))
 }
 
@@ -910,6 +943,44 @@ pub fn bar_edit(
                 return None;
             }
             groups[g].swap(i, j);
+            next.modules =
+                Some(BarModuleLayout::from_groups([&groups[0], &groups[1], &groups[2]]).ok()?);
+        }
+        SettingsAction::ModulePlace(module, place) => {
+            let mut groups = current
+                .modules
+                .unwrap_or_else(default_module_layout)
+                .groups();
+            let from = groups.iter().position(|g| g.contains(&module));
+            // A module leaving the Bar leaves its group; the Deck place has
+            // no native carrier yet for arbitrary Bar modules, so it keeps
+            // the module where it stands instead of pretending.
+            if place == 1 {
+                return None;
+            }
+            if let Some(g) = from {
+                groups[g].retain(|m| *m != module);
+            }
+            if place == 0 {
+                let zone = match module {
+                    BarModule::Workspaces => 0,
+                    BarModule::ActiveWindow => 1,
+                    _ => 2,
+                };
+                groups[zone].push(module);
+            }
+            next.modules =
+                Some(BarModuleLayout::from_groups([&groups[0], &groups[1], &groups[2]]).ok()?);
+        }
+        SettingsAction::ModuleZone(module, zone) => {
+            let mut groups = current
+                .modules
+                .unwrap_or_else(default_module_layout)
+                .groups();
+            let from = groups.iter().position(|g| g.contains(&module))?;
+            groups[from].retain(|m| *m != module);
+            let zone = usize::from(zone).min(2);
+            groups[zone].push(module);
             next.modules =
                 Some(BarModuleLayout::from_groups([&groups[0], &groups[1], &groups[2]]).ok()?);
         }
@@ -1035,6 +1106,17 @@ pub enum SettingsLine {
         /// control. It shows as text and takes no click; only the arrows act.
         fixed: bool,
     },
+    /// Agnosix (Bar › Modules): one option of a module row's place or zone
+    /// segment.
+    ModuleRow {
+        label: String,
+        hint: Option<String>,
+        place: Vec<ModuleOption>,
+        zone: Vec<ModuleOption>,
+        zone_disabled: bool,
+        up: Option<SettingsAction>,
+        down: Option<SettingsAction>,
+    },
     /// Agnosix M6: a page group heading (h3.grp).
     Group(String),
     /// Agnosix M6: a note paragraph under a control.
@@ -1108,6 +1190,8 @@ pub enum SettingsLine {
         up: SettingsAction,
         /// A one-line row: label at left and slider at right.
         compact: bool,
+        /// Dimmed and inert, as the mockup's dependent range inputs.
+        disabled: bool,
     },
 }
 
@@ -1131,6 +1215,15 @@ impl ShortcutTextField {
     }
 }
 
+/// Agnosix (Bar › Modules): one option of a module row's segmented control.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModuleOption {
+    pub label: String,
+    pub active: bool,
+    pub disabled: bool,
+    pub action: Option<SettingsAction>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SegmentOption {
     pub label: String,
@@ -1151,6 +1244,7 @@ impl SettingsLine {
             Self::Toggle { .. } => "toggle",
             Self::Stepper { .. } => "stepper",
             Self::Module { .. } => "module",
+            Self::ModuleRow { .. } => "module_row",
             Self::Group(_) => "group",
             Self::Note(_) => "note",
             Self::Segment { .. } => "segment",
@@ -1176,7 +1270,8 @@ impl SettingsLine {
             | Self::Choice { label, .. }
             | Self::Toggle { label, .. }
             | Self::Stepper { label, .. }
-            | Self::Module { label, .. } => label,
+            | Self::Module { label, .. }
+            | Self::ModuleRow { label, .. } => label,
             Self::UnderConstruction { reason } => reason,
             Self::Group(text) | Self::Note(text) => text,
             Self::Segment { label, .. }
@@ -1214,7 +1309,9 @@ pub struct SettingsFacts<'a> {
     pub deck_modules: Option<(&'a crate::deck_modules::DeckModules, bool)>,
 }
 
-fn source(source: Option<PreferenceValueSource>) -> &'static str {
+#[cfg(not(feature = "component-lab"))]
+fn source(source: Option<crate::product_preferences::PreferenceValueSource>) -> &'static str {
+    use crate::product_preferences::PreferenceValueSource;
     match source {
         Some(PreferenceValueSource::ProductDefault) => "default",
         Some(PreferenceValueSource::SystemObservation) => "from the system",
@@ -1606,6 +1703,458 @@ fn behaviour_lines(
     lines
 }
 
+/// Agnosix (Réglages › Bar): the modules' place rows and the Bar's display,
+/// panels and beyond-v2 tracks, as the mockup's `page === 'bar'` branch.
+#[cfg(feature = "component-lab")]
+fn bar_lines(facts: &SettingsFacts) -> Vec<SettingsLine> {
+    use crate::deck::modules::{DeckModuleId as D, DeckModules};
+    use crate::product_preferences::BarEdgePreference;
+    use crate::surface_prefs::{
+        BarPanelOpenMode, BarPanelsMode, BarRevealMode, BarSpread, LogoAnim,
+    };
+    use SurfaceSetting as S;
+
+    #[derive(Clone, Copy)]
+    enum Target {
+        Bar(BarModule),
+        Deck(D),
+        Both {
+            bar: Option<BarModule>,
+            deck: Option<D>,
+        },
+        None,
+    }
+    struct Def {
+        label: &'static str,
+        target: Target,
+        required: bool,
+        can_deck: bool,
+    }
+    let defs = [
+        Def {
+            label: "Workspaces",
+            target: Target::Bar(BarModule::Workspaces),
+            required: false,
+            can_deck: true,
+        },
+        Def {
+            label: "Active window",
+            target: Target::Bar(BarModule::ActiveWindow),
+            required: false,
+            can_deck: false,
+        },
+        Def {
+            label: "Tray",
+            target: Target::Bar(BarModule::Tray),
+            required: false,
+            can_deck: true,
+        },
+        Def {
+            label: "Clock",
+            target: Target::Bar(BarModule::Clock),
+            required: false,
+            can_deck: true,
+        },
+        Def {
+            label: "Quick settings",
+            target: Target::Bar(BarModule::StatusIcons),
+            required: false,
+            can_deck: true,
+        },
+        Def {
+            label: "Notifications",
+            target: Target::Bar(BarModule::Notifications),
+            required: false,
+            can_deck: true,
+        },
+        Def {
+            label: "Clipboard",
+            target: Target::None,
+            required: false,
+            can_deck: true,
+        },
+        Def {
+            label: "Session",
+            target: Target::Bar(BarModule::Power),
+            required: true,
+            can_deck: true,
+        },
+        Def {
+            label: "Dictation",
+            target: Target::Deck(D::Dictation),
+            required: false,
+            can_deck: true,
+        },
+        Def {
+            label: "Settings",
+            target: Target::Both {
+                bar: Some(BarModule::Settings),
+                deck: Some(D::Settings),
+            },
+            required: true,
+            can_deck: true,
+        },
+        Def {
+            label: "Applications",
+            target: Target::Both {
+                bar: Some(BarModule::Applications),
+                deck: Some(D::AppStack),
+            },
+            required: true,
+            can_deck: true,
+        },
+    ];
+
+    let p = &facts.live.surfaces;
+    let layout = facts
+        .preferences
+        .bar_overrides
+        .modules
+        .unwrap_or_else(default_module_layout);
+    let raw = layout.groups();
+    let filtered: Vec<Vec<BarModule>> = raw
+        .iter()
+        .map(|group| {
+            group
+                .iter()
+                .copied()
+                .filter(|m| *m != BarModule::Logo)
+                .collect()
+        })
+        .collect();
+    let deck_order: Vec<D> = facts
+        .deck_modules
+        .map(|(modules, _)| modules.order().to_vec())
+        .unwrap_or_else(|| DeckModules::default().order().to_vec());
+
+    let place_of_bar = |m: BarModule| -> Option<(usize, usize)> {
+        for (g, group) in filtered.iter().enumerate() {
+            if let Some(i) = group.iter().position(|x| *x == m) {
+                return Some((g, i));
+            }
+        }
+        None
+    };
+    let place_of_deck = |m: D| -> Option<usize> { deck_order.iter().position(|x| *x == m) };
+
+    let hint = |required: bool| {
+        required.then(|| t("Always there: it moves, it is never taken off.").to_owned())
+    };
+    let option = |label: String, active: bool, disabled: bool, action: Option<SettingsAction>| {
+        ModuleOption {
+            label,
+            active,
+            disabled,
+            action,
+        }
+    };
+
+    let mut rows = Vec::new();
+    for def in defs {
+        let (bar_module, deck_module) = match def.target {
+            Target::Bar(m) => (Some(m), None),
+            Target::Deck(d) => (None, Some(d)),
+            Target::Both { bar, deck } => (bar, deck),
+            Target::None => (None, None),
+        };
+        let bar_pos = bar_module.and_then(place_of_bar);
+        let deck_pos = deck_module.and_then(place_of_deck);
+        let (place, zone, list_len, at, zone_in_zone) = if let Some((g, i)) = bar_pos {
+            (0u8, Some(g), filtered[g].len(), i, true)
+        } else if let Some(i) = deck_pos {
+            (1u8, None, deck_order.len(), i, false)
+        } else {
+            (2u8, None, 0usize, usize::MAX, false)
+        };
+        let off = place == 2;
+        let at = if off { isize::MAX } else { at as isize };
+        let len = if off { 0isize } else { list_len as isize };
+        let first = at <= 0 && (!zone_in_zone || zone == Some(0));
+        let last = off || (at >= len.saturating_sub(1) && (!zone_in_zone || zone == Some(2)));
+
+        let place_action = |choice: u8| -> Option<SettingsAction> {
+            if choice == place {
+                return None;
+            }
+            match choice {
+                0 => bar_module.map(|m| SettingsAction::ModulePlace(m, 0)),
+                1 => {
+                    if let Some(d) = deck_module {
+                        if deck_pos.is_none() {
+                            Some(SettingsAction::DeckModulePin(d))
+                        } else {
+                            None
+                        }
+                    } else {
+                        bar_module.map(|m| SettingsAction::ModulePlace(m, 1))
+                    }
+                }
+                2 => {
+                    if let Some(m) = bar_module {
+                        Some(SettingsAction::ModulePlace(m, 2))
+                    } else if let Some(d) = deck_module {
+                        d.removable().then_some(SettingsAction::DeckModulePin(d))
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            }
+        };
+        let place_opts = vec![
+            option(t("Bar").to_owned(), place == 0, false, place_action(0)),
+            option(
+                t("Deck").to_owned(),
+                place == 1,
+                !def.can_deck,
+                if def.can_deck { place_action(1) } else { None },
+            ),
+            option(
+                t("Off").to_owned(),
+                place == 2,
+                def.required,
+                if def.required { None } else { place_action(2) },
+            ),
+        ];
+        let zone_disabled = place != 0;
+        let zone_opts = ["Start", "Centre", "End"]
+            .iter()
+            .enumerate()
+            .map(|(i, label)| {
+                option(
+                    t(label).to_owned(),
+                    !zone_disabled && zone == Some(i),
+                    zone_disabled,
+                    if zone_disabled {
+                        None
+                    } else {
+                        bar_module.map(|m| SettingsAction::ModuleZone(m, i as u8))
+                    },
+                )
+            })
+            .collect();
+        let up = (!first)
+            .then(|| {
+                if let Some(m) = bar_module {
+                    bar_pos.map(|_| SettingsAction::ModuleOrder(m, -1))
+                } else {
+                    deck_module
+                        .and_then(|d| deck_pos.map(|_| SettingsAction::DeckModuleOrder(d, -1)))
+                }
+            })
+            .flatten();
+        let down = (!last)
+            .then(|| {
+                if let Some(m) = bar_module {
+                    bar_pos.map(|_| SettingsAction::ModuleOrder(m, 1))
+                } else {
+                    deck_module
+                        .and_then(|d| deck_pos.map(|_| SettingsAction::DeckModuleOrder(d, 1)))
+                }
+            })
+            .flatten();
+        rows.push(SettingsLine::ModuleRow {
+            label: t(def.label).to_owned(),
+            hint: hint(def.required),
+            place: place_opts,
+            zone: zone_opts,
+            zone_disabled,
+            up,
+            down,
+        });
+    }
+
+    let seg =
+        |label: &str, hint: Option<&str>, options: Vec<SegmentOption>| SettingsLine::Segment {
+            label: label.to_owned(),
+            hint: hint.map(str::to_owned),
+            options,
+        };
+    let choice = |label: String, active: bool, setting: S, index: usize| SegmentOption {
+        label,
+        active,
+        action: SettingsAction::Live(LiveControl::SurfaceChoice(setting, index as u8)),
+    };
+    let slider = |label: &str, value: String, fraction: f32, setting: S, disabled: bool| {
+        SettingsLine::Slider {
+            label: label.to_owned(),
+            hint: None,
+            value,
+            fraction: fraction.clamp(0.0, 1.0),
+            down: SettingsAction::Live(LiveControl::Surface(setting, -1)),
+            up: SettingsAction::Live(LiveControl::Surface(setting, 1)),
+            compact: false,
+            disabled,
+        }
+    };
+    let toggle = |label: &str, hint: Option<&str>, on: bool, setting: S| SettingsLine::Toggle {
+        label: label.to_owned(),
+        hint: hint.map(str::to_owned),
+        on,
+        action: SettingsAction::Live(LiveControl::Surface(setting, 1)),
+    };
+
+    let mut lines = vec![
+        SettingsLine::Group(t("Modules").into()),
+        // Module rows come before the group's remaining controls.
+    ];
+    // The group contains the module rows; the mockup places them directly
+    // under the "Modules" heading.
+    lines.extend(rows);
+    let edge_index = match facts.preferences.bar_edge {
+        Some(BarEdgePreference::Top) => 1,
+        Some(BarEdgePreference::Right) => 2,
+        Some(BarEdgePreference::Bottom) => 3,
+        Some(BarEdgePreference::Left) | None => 0,
+    };
+    lines.push(seg(
+        t("Spread"),
+        Some(t("In zones: start, centre and end, the free space between them. Justified: the modules evenly spaced over the whole length.")),
+        BarSpread::ALL
+            .iter()
+            .enumerate()
+            .map(|(i, v)| choice(t(v.label()).to_owned(), p.bar.spread == *v, S::BarSpread, i))
+            .collect(),
+    ));
+    lines.push(SettingsLine::Group(t("Display").into()));
+    lines.push(seg(
+        t("Bar side"),
+        None,
+        ["Left", "Top", "Right", "Bottom"]
+            .iter()
+            .enumerate()
+            .map(|(i, label)| SegmentOption {
+                label: t(label).to_owned(),
+                active: edge_index == i,
+                action: SettingsAction::Live(LiveControl::BarSide(i as u8)),
+            })
+            .collect(),
+    ));
+    lines.push(slider(
+        t("Bar thickness"),
+        format!("{} px", p.bar.thickness_px),
+        (p.bar.thickness_px as f32 - 40.0) / 32.0,
+        S::BarThickness,
+        false,
+    ));
+    lines.push(seg(
+        t("Display"),
+        None,
+        BarRevealMode::ALL
+            .iter()
+            .enumerate()
+            .map(|(i, v)| choice(t(v.label()).to_owned(), p.bar.reveal == *v, S::BarReveal, i))
+            .collect(),
+    ));
+    let hover_only = p.bar.reveal == BarRevealMode::Hover;
+    lines.push(toggle(
+        t("Reserve its space"),
+        Some(t("On hover only: windows leave its band.")),
+        p.bar.reveal_reserves,
+        S::BarRevealReserves,
+    ));
+    lines.push(slider(
+        t("Delay before hiding"),
+        format!("{} ms", p.bar.hide_ms),
+        p.bar.hide_ms as f32 / 2000.0,
+        S::BarHideMs,
+        !hover_only,
+    ));
+    lines.push(SettingsLine::Group(t("Panels").into()));
+    lines.push(seg(
+        t("Module panels"),
+        Some(t("One envelope glides from one module to the next and changes its content; one panel per module comes out afresh.")),
+        BarPanelsMode::ALL
+            .iter()
+            .enumerate()
+            .map(|(i, v)| choice(t(v.label()).to_owned(), p.bar.panels == *v, S::BarPanels, i))
+            .collect(),
+    ));
+    lines.push(seg(
+        t("Open a panel"),
+        None,
+        BarPanelOpenMode::ALL
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                choice(
+                    t(v.label()).to_owned(),
+                    p.bar.panel_open == *v,
+                    S::BarPanelOpen,
+                    i,
+                )
+            })
+            .collect(),
+    ));
+    lines.push(slider(
+        t("Hover delay"),
+        format!("{} ms", p.bar.panel_dwell_ms),
+        p.bar.panel_dwell_ms as f32 / 800.0,
+        S::BarPanelDwellMs,
+        p.bar.panel_open != BarPanelOpenMode::Hover,
+    ));
+    lines.push(toggle(
+        t("Panels snap to the corner"),
+        Some(t(
+            "A panel stands at its module; near a corner, it fuses with it.",
+        )),
+        p.bar.corner_snap,
+        S::CornerSnap,
+    ));
+    lines.push(slider(
+        t("Snap distance"),
+        format!("{} px", p.bar.corner_snap_px),
+        p.bar.corner_snap_px as f32 / 120.0,
+        S::CornerSnapPx,
+        !p.bar.corner_snap,
+    ));
+    lines.push(toggle(
+        t("Panel glide"),
+        Some(t("From one module to the next, the panel glides on its springs and its content passes; off: a cut. Instant with reduced motion.")),
+        p.bar.env_glide,
+        S::EnvGlide,
+    ));
+    lines.push(SettingsLine::Group(t("Beyond the v2").into()));
+    lines.push(toggle(
+        t("Modules as bumps"),
+        Some(t(
+            "The module hovered or open swells the matter; its panel is born out of the bump.",
+        )),
+        p.bar.bumps,
+        S::BarBumps,
+    ));
+    lines.push(toggle(
+        t("Direct manipulation"),
+        Some(t("Dragging along the status module sets the volume (Shift: the brightness); the OSD is the module growing.")),
+        p.bar.direct,
+        S::BarDirect,
+    ));
+    lines.push(toggle(
+        t("Budding modules"),
+        Some(t("On hover, the status unfolds into its parts; its panel gathers them, and divides into them as it closes.")),
+        p.bar.bud,
+        S::BarBud,
+    ));
+    lines.push(toggle(
+        t("Drops"),
+        Some(t(
+            "The tray’s apps hang as drops; a notification that leaves falls into the centre.",
+        )),
+        p.bar.drops,
+        S::BarDrops,
+    ));
+    lines.push(seg(
+        t("Cube animation"),
+        Some(t("When the session opens, the Session button’s cube lifts its lid or turns a sixth of a turn.")),
+        LogoAnim::ALL
+            .iter()
+            .enumerate()
+            .map(|(i, v)| choice(t(v.label()).to_owned(), p.bar.logo_anim == *v, S::LogoAnim, i))
+            .collect(),
+    ));
+    lines
+}
+
 /// ADR-001: the Advanced page, by group. This increment lands the
 /// Extrusion group's material spring (the shells' analytic spring through
 /// `in-gnu6-core`); the matter and frame groups follow in their own MRs and
@@ -1642,6 +2191,7 @@ fn motion_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
         down: SettingsAction::Live(LiveControl::Surface(S::MotionRetile, -1)),
         up: SettingsAction::Live(LiveControl::Surface(S::MotionRetile, 1)),
         compact: false,
+        disabled: false,
     }];
     for (index, base) in flights.iter().enumerate() {
         let Ok(index_u8) = u8::try_from(index) else {
@@ -1672,6 +2222,7 @@ fn motion_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
             down: SettingsAction::Live(LiveControl::Surface(S::MotionDuration(index_u8), -1)),
             up: SettingsAction::Live(LiveControl::Surface(S::MotionDuration(index_u8), 1)),
             compact: true,
+            disabled: false,
         });
         lines.push(SettingsLine::Segment {
             label: t("Path").into(),
@@ -1997,93 +2548,216 @@ fn controls_lines(
 }
 
 fn advanced_lines(p: &crate::surface_prefs::SurfacePrefs) -> Vec<SettingsLine> {
+    use crate::surface_prefs::{
+        ExtrudeContent, ExtrudeStyle, HoleCorner, MaterialSpring, MatterRender,
+    };
     use SurfaceSetting as S;
-    let step = |label: &'static str, value: String, setting: S| SettingsLine::Stepper {
-        label: t(label).to_owned(),
+    let span = |value: f32, min: f32, max: f32| ((value - min) / (max - min)).clamp(0.0, 1.0);
+    let slider = |label: &str,
+                  hint: Option<&str>,
+                  value: String,
+                  fraction: f32,
+                  setting: S,
+                  disabled: bool| SettingsLine::Slider {
+        label: label.to_owned(),
+        hint: hint.map(str::to_owned),
         value,
+        fraction: fraction.clamp(0.0, 1.0),
         down: SettingsAction::Live(LiveControl::Surface(setting, -1)),
         up: SettingsAction::Live(LiveControl::Surface(setting, 1)),
+        compact: false,
+        disabled,
     };
-    let value = |label: &str, value: String| SettingsLine::Value {
+    let segment = |label: &str, hint: &str, options: Vec<SegmentOption>| SettingsLine::Segment {
         label: label.to_owned(),
-        value,
+        hint: Some(hint.to_owned()),
+        options,
+    };
+    let option = |label: String, active: bool, setting: S, choice: usize| SegmentOption {
+        label,
+        active,
+        action: SettingsAction::Live(LiveControl::SurfaceChoice(setting, choice as u8)),
     };
     let shape = &p.shape;
-    let mut lines = vec![
-        SettingsLine::Header(t("Material").into()),
-        step(
-            "Joint fillet",
-            format!("{} px", shape.joint_fillet_px),
-            S::ShapeJointFillet,
-        ),
-        SettingsLine::Caption(t("Minimal radius of the contour's hollows.").into()),
-    ];
-    lines.push(step("Round", format!("{} px", shape.round_px), S::Round));
-    lines.push(SettingsLine::Caption(
-        t("Minimal radius of the bosses.").into(),
-    ));
-    lines.push(step(
-        "Card margin",
-        format!("{} px", shape.deck_gap_px),
-        S::DeckGap,
-    ));
-    lines.push(step(
-        "Card edge inset",
-        format!("{} px", shape.deck_pad_px),
-        S::DeckPad,
-    ));
-    lines.push(SettingsLine::Caption(
-        t("The gap between the screen edge and the foot of the cards.").into(),
-    ));
     let spring = &p.material_spring;
     let (stiffness, damping_tenths, mass_tenths) = spring.effective();
-    let damping = format!("{:.1}", f64::from(damping_tenths) / 10.0);
-    let mass = format!("{:.1}", f64::from(mass_tenths) / 10.0);
-    lines.push(SettingsLine::Header(t("Extrusion").into()));
-    lines.push(live_choice(
-        t("Matter spring"),
-        t(spring.preset.label()).to_owned(),
-        LiveControl::Surface(S::MaterialSpringPreset, 1),
-    ));
-    lines.push(SettingsLine::Caption(
-        t("The shell's springs, same units. Instant under reduced motion.").into(),
-    ));
-    if spring.preset == crate::surface_prefs::MaterialSpring::Regle {
-        lines.push(step(
-            "Stiffness",
+    let decimal = |tenths: u32| {
+        if tenths.is_multiple_of(10) {
+            format!("{}", tenths / 10)
+        } else {
+            format!("{:.1}", tenths as f32 / 10.0)
+        }
+    };
+    let custom = spring.preset == MaterialSpring::Regle;
+    let lines = vec![
+        SettingsLine::Group(t("The matter").into()),
+        slider(
+            t("Fillet"),
+            Some(t("Minimum radius of the outline hollows.")),
+            format!("{} px", shape.joint_fillet_px),
+            span(shape.joint_fillet_px as f32, 16.0, 32.0),
+            S::ShapeJointFillet,
+            false,
+        ),
+        slider(
+            t("Round"),
+            Some(t("Minimum radius of the bumps.")),
+            format!("{} px", shape.round_px),
+            span(shape.round_px as f32, 6.0, 12.0),
+            S::Round,
+            false,
+        ),
+        slider(
+            t("Margin around the cards"),
+            None,
+            format!("{} px", shape.deck_gap_px),
+            span(shape.deck_gap_px as f32, 4.0, 10.0),
+            S::DeckGap,
+            false,
+        ),
+        slider(
+            t("Cards’ inset from the edge"),
+            Some(t(
+                "The gap between the screen’s edge and the foot of the cards.",
+            )),
+            format!("{} px", shape.deck_pad_px),
+            span(shape.deck_pad_px as f32, 4.0, 24.0),
+            S::DeckPad,
+            false,
+        ),
+        SettingsLine::Group(t("Extrusion").into()),
+        segment(
+            t("Extrusion style"),
+            t(
+                "How a surface comes out of its module: neck and depth together, the depth first at the module’s width, or the neck along the edge first. Closing runs the same way back.",
+            ),
+            ExtrudeStyle::ALL
+                .iter()
+                .enumerate()
+                .map(|(i, style)| {
+                    option(
+                        t(style.label()).to_owned(),
+                        p.extrude_style == *style,
+                        S::ExtrudeStyle,
+                        i,
+                    )
+                })
+                .collect(),
+        ),
+        segment(
+            t("The content"),
+            t("Carried by the edge of the growing matter, or uncovered in place. Never a fade."),
+            ExtrudeContent::ALL
+                .iter()
+                .enumerate()
+                .map(|(i, content)| {
+                    option(
+                        t(content.label()).to_owned(),
+                        p.extrude_content == *content,
+                        S::ExtrudeContent,
+                        i,
+                    )
+                })
+                .collect(),
+        ),
+        segment(
+            t("Matter spring"),
+            t("The shell’s springs, same units. Instant with reduced motion."),
+            MaterialSpring::ALL
+                .iter()
+                .enumerate()
+                .map(|(i, preset)| {
+                    option(
+                        t(preset.label()).to_owned(),
+                        spring.preset == *preset,
+                        S::MaterialSpringPreset,
+                        i,
+                    )
+                })
+                .collect(),
+        ),
+        slider(
+            t("Stiffness"),
+            None,
             stiffness.to_string(),
+            span(stiffness as f32, 50.0, 1500.0),
             S::MaterialStiffness,
-        ));
-        lines.push(step("Damping", damping, S::MaterialDamping));
-        lines.push(step("Mass", mass, S::MaterialMass));
-    } else {
-        lines.push(value(t("Stiffness"), stiffness.to_string()));
-        lines.push(value(t("Damping"), damping));
-        lines.push(value(t("Mass"), mass));
-    }
-    lines.push(SettingsLine::Header(t("Frame").into()));
-    lines.push(step(
-        "Frame thickness",
-        format!("{} px", shape.frame_thickness_px),
-        S::FrameThickness,
-    ));
-    lines.push(step(
-        "Frame rounding",
-        format!("{} px", shape.frame_rounding_px),
-        S::FrameRounding,
-    ));
-    lines.push(SettingsLine::Caption(
-        t("The radius of the hole's corners where windows live.").into(),
-    ));
-    lines.push(live_choice(
-        t("Hole corners"),
-        t(shape.hole_corner.label()).to_owned(),
-        LiveControl::Surface(S::HoleCorner, 1),
-    ));
-    lines.push(SettingsLine::Caption(
-        t("Circular: an arc of a circle. Continuous: a superellipse, with no break in curvature.")
-            .into(),
-    ));
+            !custom,
+        ),
+        slider(
+            t("Damping"),
+            None,
+            decimal(damping_tenths),
+            span(damping_tenths as f32 / 10.0, 0.0, 120.0),
+            S::MaterialDamping,
+            !custom,
+        ),
+        slider(
+            t("Mass"),
+            None,
+            decimal(mass_tenths),
+            span(mass_tenths as f32 / 10.0, 0.2, 5.0),
+            S::MaterialMass,
+            !custom,
+        ),
+        SettingsLine::Group(t("The frame").into()),
+        slider(
+            t("Frame thickness"),
+            Some(t("The material around the screen, outside the Bar.")),
+            format!("{} px", shape.frame_thickness_px),
+            span(shape.frame_thickness_px as f32, 4.0, 24.0),
+            S::FrameThickness,
+            false,
+        ),
+        slider(
+            t("Frame rounding"),
+            Some(t("The radius of the hole's corners where windows live.")),
+            format!("{} px", shape.frame_rounding_px),
+            span(shape.frame_rounding_px as f32, 8.0, 40.0),
+            S::FrameRounding,
+            false,
+        ),
+        segment(
+            t("Hole corners"),
+            t(
+                "Circular: an arc of a circle. Continuous: a superellipse, with no break in curvature.",
+            ),
+            [HoleCorner::Circular, HoleCorner::Continuous]
+                .iter()
+                .enumerate()
+                .map(|(i, corner)| {
+                    let label = match corner {
+                        HoleCorner::Circular => t("Circular"),
+                        HoleCorner::Continuous => t("Continuous"),
+                    };
+                    option(
+                        label.to_owned(),
+                        shape.hole_corner == *corner,
+                        S::HoleCorner,
+                        i,
+                    )
+                })
+                .collect(),
+        ),
+        segment(
+            t("Material rendering"),
+            t(
+                "WebGL: a shader paints the matter from the contour's field. SVG: the fallback, a cut path.",
+            ),
+            MatterRender::ALL
+                .iter()
+                .enumerate()
+                .map(|(i, render)| {
+                    option(
+                        t(render.label()).to_owned(),
+                        p.matter_render == *render,
+                        S::MatterRender,
+                        i,
+                    )
+                })
+                .collect(),
+        ),
+    ];
     lines
 }
 
@@ -2180,6 +2854,7 @@ fn deck_look_lines(
             down: SettingsAction::Live(LiveControl::Surface(setting, -1)),
             up: SettingsAction::Live(LiveControl::Surface(setting, 1)),
             compact: hint.is_none(),
+            disabled: false,
         }
     };
     let mut lines = vec![
@@ -2251,6 +2926,7 @@ fn deck_look_lines(
             down: SettingsAction::Step(ShellStep::DeckMagnify, -1),
             up: SettingsAction::Step(ShellStep::DeckMagnify, 1),
             compact: true,
+            disabled: false,
         });
     } else {
         lines.push(SettingsLine::Value {
@@ -3394,6 +4070,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                     )),
                     up: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::ShellOpacity, 1)),
                     compact: false,
+                    disabled: false,
                 });
                 lines.push(SettingsLine::Slider {
                     label: t("Wallpaper blur").into(),
@@ -3409,6 +4086,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                         1,
                     )),
                     compact: true,
+                    disabled: false,
                 });
                 lines.push(SettingsLine::Slider {
                     label: t("Edge light").into(),
@@ -3418,6 +4096,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                     down: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::EdgeLight, -1)),
                     up: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::EdgeLight, 1)),
                     compact: false,
+                    disabled: false,
                 });
                 lines.push(SettingsLine::Group(t("The material").into()));
                 let decimal = |hundredths: u32| {
@@ -3445,6 +4124,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                         1,
                     )),
                     compact: false,
+                    disabled: false,
                 });
                 lines.push(SettingsLine::Slider {
                     label: t("Light direction").into(),
@@ -3457,6 +4137,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                     )),
                     up: SettingsAction::Live(LiveControl::Surface(SurfaceSetting::LightAngle, 1)),
                     compact: false,
+                    disabled: false,
                 });
                 lines.push(SettingsLine::Slider {
                     label: t("Grain").into(),
@@ -3475,6 +4156,7 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                         1,
                     )),
                     compact: false,
+                    disabled: false,
                 });
                 lines.push(SettingsLine::Slider {
                     label: t("Glass").into(),
@@ -3490,114 +4172,123 @@ pub fn page_lines(page: PageId, facts: &SettingsFacts<'_>) -> Vec<SettingsLine> 
                         1,
                     )),
                     compact: false,
+                    disabled: false,
                 });
             }
             lines
         }
         PageId::Bar => {
-            let o = &p.bar_overrides;
-            let edge = format!(
-                "{} ({})",
-                match p.bar_edge {
-                    Some(BarEdgePreference::Top) => t("Top"),
-                    Some(BarEdgePreference::Right) => t("Right"),
-                    Some(BarEdgePreference::Bottom) => t("Bottom"),
-                    Some(BarEdgePreference::Left) => t("Left"),
-                    None => t("Unknown"),
-                },
-                source(p.bar_edge_source)
-            );
-            let count = o
-                .workspace_count
-                .map_or(t("Default").into(), |c| c.get().to_string());
-            let display = o
-                .workspace_display
-                .map_or(t("Default").into(), |m| format!("{m:?}"));
-            #[cfg(feature = "component-lab")]
-            let bar_locked = facts.live.surfaces.bar_layout_locked;
-            #[cfg(not(feature = "component-lab"))]
-            let bar_locked = false;
-            let bar_writable = facts.profile_writes && facts.profile_ready && !bar_locked;
-            let mut lines = vec![SettingsLine::Header(t("Bar").into())];
-            if facts.profile_writes && facts.profile_ready {
-                let choice = |label: &str, value: String, action| SettingsLine::Choice {
-                    label: label.to_owned(),
-                    value,
-                    action,
-                };
-                lines.extend([
-                    choice(t("Edge"), edge, SettingsAction::CycleEdge),
-                    choice(
-                        t("Always visible"),
-                        on_off(o.persistent),
-                        SettingsAction::CyclePersistent,
-                    ),
-                    choice(
-                        t("Show on hover"),
-                        on_off(o.show_on_hover),
-                        SettingsAction::CycleShowOnHover,
-                    ),
-                    choice(
-                        t("Reserve space when shown"),
-                        on_off(o.reveal_reserves),
-                        SettingsAction::CycleRevealReserves,
-                    ),
-                    SettingsLine::Stepper {
-                        label: t("Workspaces shown").into(),
-                        value: count,
-                        down: SettingsAction::WorkspaceCountDown,
-                        up: SettingsAction::WorkspaceCountUp,
-                    },
-                    choice(
-                        t("Workspace display"),
-                        display,
-                        SettingsAction::CycleWorkspaceDisplay,
-                    ),
-                    choice(
-                        t("Compact tray"),
-                        on_off(o.tray_compact),
-                        SettingsAction::CycleTrayCompact,
-                    ),
-                ]);
-                lines.extend(shell_lines(o, bar_writable));
-            } else {
-                lines.extend([
-                    value(t("Edge"), edge),
-                    value(t("Always visible"), on_off(o.persistent)),
-                    value(t("Show on hover"), on_off(o.show_on_hover)),
-                    value(t("Reserve space when shown"), on_off(o.reveal_reserves)),
-                    value(t("Workspaces shown"), count),
-                    value(t("Workspace display"), display),
-                    value(t("Compact tray"), on_off(o.tray_compact)),
-                ]);
-                lines.extend(shell_lines(o, bar_writable));
-            }
             #[cfg(feature = "component-lab")]
             {
-                let locked = facts.live.surfaces.bar_layout_locked;
-                lines.push(live_choice(
-                    t("Lock the Bar layout"),
-                    if locked { t("On") } else { t("Off") }.into(),
-                    LiveControl::Surface(SurfaceSetting::BarLayoutLocked, 1),
-                ));
-                lines.push(SettingsLine::Caption(
-                    t("Locked: dragging and Shift+arrows keep the modules where they are.").into(),
-                ));
+                bar_lines(facts)
             }
-            lines.push(value(
-                t("Profile"),
-                facts
-                    .profile_status
-                    .map_or_else(|| projection(p.projection_state).to_owned(), str::to_owned),
-            ));
-            lines.push(SettingsLine::Caption(if !facts.profile_writes {
-                t("Read-only here: this build has no profile client to write.").into()
-            } else if facts.profile_ready {
-                t("A click steps a value; each change goes to your profile authority.").into()
-            } else {
-                t("Waiting for the profile authority; values are read-only meanwhile.").into()
-            }));
-            lines
+            #[cfg(not(feature = "component-lab"))]
+            {
+                let o = &p.bar_overrides;
+                let edge = format!(
+                    "{} ({})",
+                    match p.bar_edge {
+                        Some(BarEdgePreference::Top) => t("Top"),
+                        Some(BarEdgePreference::Right) => t("Right"),
+                        Some(BarEdgePreference::Bottom) => t("Bottom"),
+                        Some(BarEdgePreference::Left) => t("Left"),
+                        None => t("Unknown"),
+                    },
+                    source(p.bar_edge_source)
+                );
+                let count = o
+                    .workspace_count
+                    .map_or(t("Default").into(), |c| c.get().to_string());
+                let display = o
+                    .workspace_display
+                    .map_or(t("Default").into(), |m| format!("{m:?}"));
+                #[cfg(feature = "component-lab")]
+                let bar_locked = facts.live.surfaces.bar_layout_locked;
+                #[cfg(not(feature = "component-lab"))]
+                let bar_locked = false;
+                let bar_writable = facts.profile_writes && facts.profile_ready && !bar_locked;
+                let mut lines = vec![SettingsLine::Header(t("Bar").into())];
+                if facts.profile_writes && facts.profile_ready {
+                    let choice = |label: &str, value: String, action| SettingsLine::Choice {
+                        label: label.to_owned(),
+                        value,
+                        action,
+                    };
+                    lines.extend([
+                        choice(t("Edge"), edge, SettingsAction::CycleEdge),
+                        choice(
+                            t("Always visible"),
+                            on_off(o.persistent),
+                            SettingsAction::CyclePersistent,
+                        ),
+                        choice(
+                            t("Show on hover"),
+                            on_off(o.show_on_hover),
+                            SettingsAction::CycleShowOnHover,
+                        ),
+                        choice(
+                            t("Reserve space when shown"),
+                            on_off(o.reveal_reserves),
+                            SettingsAction::CycleRevealReserves,
+                        ),
+                        SettingsLine::Stepper {
+                            label: t("Workspaces shown").into(),
+                            value: count,
+                            down: SettingsAction::WorkspaceCountDown,
+                            up: SettingsAction::WorkspaceCountUp,
+                        },
+                        choice(
+                            t("Workspace display"),
+                            display,
+                            SettingsAction::CycleWorkspaceDisplay,
+                        ),
+                        choice(
+                            t("Compact tray"),
+                            on_off(o.tray_compact),
+                            SettingsAction::CycleTrayCompact,
+                        ),
+                    ]);
+                    lines.extend(shell_lines(o, bar_writable));
+                } else {
+                    lines.extend([
+                        value(t("Edge"), edge),
+                        value(t("Always visible"), on_off(o.persistent)),
+                        value(t("Show on hover"), on_off(o.show_on_hover)),
+                        value(t("Reserve space when shown"), on_off(o.reveal_reserves)),
+                        value(t("Workspaces shown"), count),
+                        value(t("Workspace display"), display),
+                        value(t("Compact tray"), on_off(o.tray_compact)),
+                    ]);
+                    lines.extend(shell_lines(o, bar_writable));
+                }
+                #[cfg(feature = "component-lab")]
+                {
+                    let locked = facts.live.surfaces.bar_layout_locked;
+                    lines.push(live_choice(
+                        t("Lock the Bar layout"),
+                        if locked { t("On") } else { t("Off") }.into(),
+                        LiveControl::Surface(SurfaceSetting::BarLayoutLocked, 1),
+                    ));
+                    lines.push(SettingsLine::Caption(
+                        t("Locked: dragging and Shift+arrows keep the modules where they are.")
+                            .into(),
+                    ));
+                }
+                lines.push(value(
+                    t("Profile"),
+                    facts
+                        .profile_status
+                        .map_or_else(|| projection(p.projection_state).to_owned(), str::to_owned),
+                ));
+                lines.push(SettingsLine::Caption(if !facts.profile_writes {
+                    t("Read-only here: this build has no profile client to write.").into()
+                } else if facts.profile_ready {
+                    t("A click steps a value; each change goes to your profile authority.").into()
+                } else {
+                    t("Waiting for the profile authority; values are read-only meanwhile.").into()
+                }));
+                lines
+            }
         }
         PageId::Deck => {
             // The profile controls render as controls where the profile
@@ -3846,6 +4537,7 @@ fn audio_lines(audio: &AudioSnapshot) -> Vec<SettingsLine> {
 
 /// BAR-01E: a bounded value as a stepper when the profile can be written,
 /// as a value otherwise.
+#[cfg(not(feature = "component-lab"))]
 fn bounded_line(label: &str, value: String, step: ShellStep, writable: bool) -> SettingsLine {
     if writable {
         SettingsLine::Stepper {
@@ -3862,6 +4554,7 @@ fn bounded_line(label: &str, value: String, step: ShellStep, writable: bool) -> 
     }
 }
 
+#[cfg(not(feature = "component-lab"))]
 fn toggle_line(label: &str, on: bool, action: SettingsAction, writable: bool) -> SettingsLine {
     let value = if on { t("On") } else { t("Off") }.to_owned();
     if writable {
@@ -3884,6 +4577,7 @@ fn tempo(percent: i64) -> String {
 
 /// The Bar page's shell preferences (B03): thickness, density, motion,
 /// clock, title, status icons and the modules.
+#[cfg(not(feature = "component-lab"))]
 fn shell_lines(o: &BarPreferenceOverrides, writable: bool) -> Vec<SettingsLine> {
     use shell_defaults as d;
     let n = |v: Option<i64>, default: i64| v.unwrap_or(default);
@@ -3967,6 +4661,7 @@ fn shell_lines(o: &BarPreferenceOverrides, writable: bool) -> Vec<SettingsLine> 
 /// start, centre, end and off the Bar, and two arrows move it earlier or
 /// later. Only the modules the hull boots for the Bar are offered (the
 /// profile may still name others, such as the donor's logo button).
+#[cfg(not(feature = "component-lab"))]
 fn module_catalogue(layout: &BarModuleLayout, writable: bool) -> Vec<SettingsLine> {
     let registry = crate::modules::registry();
     let manifest = |m: BarModule| {
@@ -4223,6 +4918,7 @@ fn deck_wave_lines(o: &BarPreferenceOverrides, writable: bool) -> Vec<SettingsLi
             down: SettingsAction::Step(ShellStep::DeckReach, -1),
             up: SettingsAction::Step(ShellStep::DeckReach, 1),
             compact: false,
+            disabled: false,
         });
         lines.push(SettingsLine::Slider {
             label: t("Tempo").into(),
@@ -4232,6 +4928,7 @@ fn deck_wave_lines(o: &BarPreferenceOverrides, writable: bool) -> Vec<SettingsLi
             down: SettingsAction::Step(ShellStep::DeckTempo, -1),
             up: SettingsAction::Step(ShellStep::DeckTempo, 1),
             compact: false,
+            disabled: false,
         });
     } else {
         lines.push(SettingsLine::Value {
@@ -4663,44 +5360,107 @@ mod tests {
 
     #[cfg(feature = "component-lab")]
     #[test]
-    fn the_advanced_page_offers_the_material_spring_and_hides_preset_values() {
+    fn the_advanced_page_offers_the_material_spring_and_dims_preset_values() {
+        use crate::surface_prefs::MaterialSpring;
         let (p, n, b, a) = empty();
         let f = facts(&p, &n, &b, &a);
         let lines = page_lines(PageId::Advanced, &f);
-        let actions: Vec<_> = lines
+        let sliders: Vec<(String, String, bool)> = lines
             .iter()
             .filter_map(|line| match line {
-                SettingsLine::Choice {
-                    action: SettingsAction::Live(control),
+                SettingsLine::Slider {
+                    label,
+                    value,
+                    disabled,
+                    down: SettingsAction::Live(LiveControl::Surface(_, -1)),
+                    up: SettingsAction::Live(LiveControl::Surface(_, 1)),
                     ..
-                } => Some(*control),
-                SettingsLine::Stepper {
-                    down: SettingsAction::Live(down),
-                    up: SettingsAction::Live(up),
-                    ..
-                } => (*down != *up).then_some(*up),
+                } => Some((label.clone(), value.clone(), *disabled)),
                 _ => None,
             })
             .collect();
         assert_eq!(
-            actions,
+            sliders,
             [
-                LiveControl::Surface(SurfaceSetting::ShapeJointFillet, 1),
-                LiveControl::Surface(SurfaceSetting::Round, 1),
-                LiveControl::Surface(SurfaceSetting::DeckGap, 1),
-                LiveControl::Surface(SurfaceSetting::DeckPad, 1),
-                LiveControl::Surface(SurfaceSetting::MaterialSpringPreset, 1),
-                LiveControl::Surface(SurfaceSetting::MaterialStiffness, 1),
-                LiveControl::Surface(SurfaceSetting::MaterialDamping, 1),
-                LiveControl::Surface(SurfaceSetting::MaterialMass, 1),
-                LiveControl::Surface(SurfaceSetting::FrameThickness, 1),
-                LiveControl::Surface(SurfaceSetting::FrameRounding, 1),
-                LiveControl::Surface(SurfaceSetting::HoleCorner, 1),
+                ("Fillet".to_owned(), "30 px".to_owned(), false),
+                ("Round".to_owned(), "10 px".to_owned(), false),
+                (
+                    "Margin around the cards".to_owned(),
+                    "10 px".to_owned(),
+                    false
+                ),
+                (
+                    "Cards’ inset from the edge".to_owned(),
+                    "10 px".to_owned(),
+                    false
+                ),
+                ("Stiffness".to_owned(), "400".to_owned(), false),
+                ("Damping".to_owned(), "40".to_owned(), false),
+                ("Mass".to_owned(), "1".to_owned(), false),
+                ("Frame thickness".to_owned(), "10 px".to_owned(), false),
+                ("Frame rounding".to_owned(), "25 px".to_owned(), false),
             ]
         );
-        // A preset shows its values as facts, not as steppers.
+        let segments: Vec<(String, Vec<(String, bool)>)> = lines
+            .iter()
+            .filter_map(|line| match line {
+                SettingsLine::Segment { label, options, .. } => Some((
+                    label.clone(),
+                    options
+                        .iter()
+                        .map(|o| (o.label.clone(), o.active))
+                        .collect(),
+                )),
+                _ => None,
+            })
+            .collect();
+        let segment = |label: &str| {
+            segments
+                .iter()
+                .find(|(l, _)| l == label)
+                .map(|(_, o)| o.clone())
+                .unwrap_or_default()
+        };
+        assert_eq!(
+            segment("Extrusion style"),
+            [
+                ("Push".to_owned(), true),
+                ("Stem".to_owned(), false),
+                ("Sheet".to_owned(), false)
+            ]
+        );
+        assert_eq!(
+            segment("The content"),
+            [
+                ("Carried".to_owned(), true),
+                ("Uncovered".to_owned(), false)
+            ]
+        );
+        assert_eq!(
+            segment("Matter spring"),
+            [
+                ("Crisp".to_owned(), false),
+                ("Supple".to_owned(), false),
+                ("Brisk".to_owned(), false),
+                ("Heavy".to_owned(), false),
+                ("Custom".to_owned(), true)
+            ]
+        );
+        assert_eq!(
+            segment("Hole corners"),
+            [
+                ("Circular".to_owned(), true),
+                ("Continuous".to_owned(), false)
+            ]
+        );
+        assert_eq!(
+            segment("Material rendering"),
+            [("WebGL".to_owned(), true), ("SVG".to_owned(), false)]
+        );
+        // A named preset dims the three custom sliders, still showing the
+        // preset's values; Custom enables them again.
         let mut preset = LiveFacts::default();
-        preset.surfaces.material_spring.step_preset();
+        preset.surfaces.material_spring.preset = MaterialSpring::Net;
         let facts = SettingsFacts {
             preferences: &p,
             network: &n,
@@ -4714,20 +5474,25 @@ mod tests {
             deck_modules: None,
         };
         let lines = page_lines(PageId::Advanced, &facts);
+        let spring = |label: &str| {
+            lines.iter().find_map(|line| match line {
+                SettingsLine::Slider {
+                    label: l,
+                    value,
+                    disabled,
+                    ..
+                } if l == label => Some((value.clone(), *disabled)),
+                _ => None,
+            })
+        };
+        assert_eq!(spring("Stiffness"), Some(("600".to_owned(), true)));
+        assert_eq!(spring("Damping"), Some(("49".to_owned(), true)));
+        assert_eq!(spring("Mass"), Some(("1".to_owned(), true)));
         assert!(lines.iter().any(|line| matches!(
             line,
-            SettingsLine::Choice { label, value, .. }
-                if label == "Matter spring" && value == "Crisp"
-        )));
-        assert!(!lines.iter().any(|line| matches!(
-            line,
-            SettingsLine::Stepper { label, .. }
-                if matches!(label.as_str(), "Stiffness" | "Damping" | "Mass")
-        )));
-        assert!(lines.iter().any(|line| matches!(
-            line,
-            SettingsLine::Value { label, value }
-                if label == "Stiffness" && value == "600"
+            SettingsLine::Segment { label, options, .. }
+                if label == "Matter spring"
+                    && options.iter().any(|o| o.label == "Crisp" && o.active)
         )));
     }
 
@@ -4857,14 +5622,18 @@ mod tests {
                 .filter_map(|line| match line {
                     SettingsLine::Choice { label, .. }
                     | SettingsLine::Stepper { label, .. }
+                    | SettingsLine::Segment { label, .. }
+                    | SettingsLine::Slider { label, .. }
                     | SettingsLine::Value { label, .. } => Some(label.as_str()),
                     _ => None,
                 })
                 .collect();
-            assert!(labels.contains(&"Joint fillet"));
+            assert!(labels.contains(&"Fillet"));
             assert!(labels.contains(&"Round"));
-            assert!(labels.contains(&"Card margin"));
-            assert!(labels.contains(&"Card edge inset"));
+            assert!(labels.contains(&"Margin around the cards"));
+            assert!(labels.contains(&"Cards’ inset from the edge"));
+            assert!(labels.contains(&"Extrusion style"));
+            assert!(labels.contains(&"The content"));
             assert!(labels.contains(&"Matter spring"));
             assert!(labels.contains(&"Stiffness"));
             assert!(labels.contains(&"Damping"));
@@ -4872,10 +5641,11 @@ mod tests {
             assert!(labels.contains(&"Frame thickness"));
             assert!(labels.contains(&"Frame rounding"));
             assert!(labels.contains(&"Hole corners"));
-            for header in ["Material", "Extrusion", "Frame"] {
+            assert!(labels.contains(&"Material rendering"));
+            for header in ["The matter", "Extrusion", "The frame"] {
                 assert!(lines.iter().any(|line| matches!(
                     line,
-                    SettingsLine::Header(h) if h == header
+                    SettingsLine::Group(h) if h == header
                 )));
             }
         }
@@ -5256,19 +6026,155 @@ mod tests {
         );
     }
 
-    const SETTINGS_CONTROLS_RATCHET: usize = 253;
+    const SETTINGS_CONTROLS_RATCHET: usize = 272;
 
+    #[cfg(feature = "component-lab")]
     #[test]
-    fn the_bar_page_reads_the_projection_and_says_it_cannot_write() {
+    fn the_bar_page_ports_the_mockups_modules_group_and_controls() {
+        use super::SurfaceSetting as S;
         let (p, n, b, a) = empty();
         let lines = page_lines(PageId::Bar, &facts(&p, &n, &b, &a));
-        let labels: Vec<_> = lines.iter().map(|l| l.label().to_owned()).collect();
-        assert_eq!(labels[1], "Edge");
-        assert!(lines.contains(&SettingsLine::Value {
-            label: "Profile".into(),
-            value: "profile authority unavailable".into()
-        }));
-        assert!(labels.last().unwrap().contains("no profile client"));
+        assert_eq!(lines[0], SettingsLine::Group("Modules".into()));
+        let rows: Vec<(
+            &str,
+            &[crate::settings_pages::ModuleOption],
+            &[crate::settings_pages::ModuleOption],
+            bool,
+            Option<String>,
+            Option<SettingsAction>,
+            Option<SettingsAction>,
+        )> = lines
+            .iter()
+            .filter_map(|line| match line {
+                SettingsLine::ModuleRow {
+                    label,
+                    hint,
+                    place,
+                    zone,
+                    zone_disabled,
+                    up,
+                    down,
+                } => Some((
+                    label.as_str(),
+                    place.as_slice(),
+                    zone.as_slice(),
+                    *zone_disabled,
+                    hint.clone(),
+                    *up,
+                    *down,
+                )),
+                _ => None,
+            })
+            .collect();
+        let labels: Vec<_> = rows.iter().map(|r| r.0).collect();
+        assert_eq!(
+            labels,
+            [
+                "Workspaces",
+                "Active window",
+                "Tray",
+                "Clock",
+                "Quick settings",
+                "Notifications",
+                "Clipboard",
+                "Session",
+                "Dictation",
+                "Settings",
+                "Applications",
+            ]
+        );
+        let opt = |opts: &[crate::settings_pages::ModuleOption], label: &str| {
+            opts.iter().find(|o| o.label == label).cloned().unwrap()
+        };
+        // Workspaces: Bar, start zone, up disabled at the zone head, down live.
+        let ws = &rows[0];
+        assert!(opt(ws.1, "Bar").active && !opt(ws.1, "Bar").disabled);
+        assert!(opt(ws.2, "Start").active && !ws.3);
+        assert!(ws.5.is_none());
+        assert!(matches!(ws.6, Some(SettingsAction::ModuleOrder(_, 1))));
+        assert!(
+            matches!(
+                opt(ws.1, "Off").action,
+                Some(SettingsAction::ModulePlace(BarModule::Workspaces, 2))
+            ),
+            "Off action"
+        );
+        // Active window cannot stand on the Deck: the option is dimmed.
+        assert!(opt(rows[1].1, "Deck").disabled);
+        // Clipboard is off (lab-only module native does not carry): zone and
+        // arrows are dimmed.
+        let clip = &rows[6];
+        assert!(opt(clip.1, "Off").active);
+        assert!(clip.3 && clip.5.is_none() && clip.6.is_none());
+        // Session is required: Off is dimmed and it carries the hint.
+        let session = &rows[7];
+        assert!(opt(session.1, "Off").disabled);
+        assert_eq!(
+            session.4.as_deref(),
+            Some("Always there: it moves, it is never taken off.")
+        );
+        // Dictation lives in the Deck.
+        let dict = &rows[8];
+        assert!(opt(dict.1, "Deck").active);
+        assert!(dict.3, "no Bar zone outside the Bar");
+
+        // The Bar's own surface controls, below the module rows.
+        let controls: Vec<_> = lines
+            .iter()
+            .filter(|line| {
+                matches!(
+                    line,
+                    SettingsLine::Segment { .. }
+                        | SettingsLine::Slider { .. }
+                        | SettingsLine::Toggle { .. }
+                )
+            })
+            .map(|line| line.label().to_owned())
+            .collect();
+        assert_eq!(
+            controls,
+            [
+                "Spread",
+                "Bar side",
+                "Bar thickness",
+                "Display",
+                "Reserve its space",
+                "Delay before hiding",
+                "Module panels",
+                "Open a panel",
+                "Hover delay",
+                "Panels snap to the corner",
+                "Snap distance",
+                "Panel glide",
+                "Modules as bumps",
+                "Direct manipulation",
+                "Budding modules",
+                "Drops",
+                "Cube animation",
+            ]
+        );
+        for (label, setting) in [
+            ("Bar thickness", S::BarThickness),
+            ("Delay before hiding", S::BarHideMs),
+            ("Hover delay", S::BarPanelDwellMs),
+            ("Snap distance", S::CornerSnapPx),
+        ] {
+            assert!(lines.iter().any(|line| matches!(
+                line,
+                SettingsLine::Slider {
+                    label: l,
+                    up: SettingsAction::Live(LiveControl::Surface(s, 1)),
+                    ..
+                } if l == label && *s == setting
+            )));
+        }
+        assert!(lines.iter().any(|line| matches!(
+            line,
+            SettingsLine::Segment { label, options, .. }
+                if label == "Spread"
+                    && options.iter().any(|o| o.active
+                        && o.action == SettingsAction::Live(LiveControl::SurfaceChoice(S::BarSpread, 0)))
+        )));
     }
 
     #[test]
@@ -5307,6 +6213,7 @@ mod tests {
         assert!(!status.status_icons.unwrap().bluetooth && status.status_icons.unwrap().battery);
     }
 
+    #[cfg(not(feature = "component-lab"))]
     #[test]
     fn the_module_catalogue_lists_the_bar_in_order_then_what_is_available() {
         use in_gnu_os_settings_read_model::BarModule as M;
@@ -5401,6 +6308,37 @@ mod tests {
         assert!(
             edit(SettingsAction::ModuleOrder(M::Logo, -1), &earlier).is_none(),
             "first"
+        );
+    }
+
+    #[test]
+    fn module_place_and_zone_actions_edit_the_profile_layout_directly() {
+        use in_gnu_os_settings_read_model::BarModule as M;
+        let none = BarPreferenceOverrides::default();
+        let edit = |action, from: &BarPreferenceOverrides| match bar_edit(action, None, from) {
+            Some(BarEdit::Overrides(o)) => Some(o),
+            _ => None,
+        };
+        let hidden = edit(SettingsAction::ModulePlace(M::Clock, 2), &none).unwrap();
+        assert!(
+            hidden
+                .modules
+                .as_ref()
+                .unwrap()
+                .groups()
+                .iter()
+                .all(|g| !g.contains(&M::Clock))
+        );
+        let shown = edit(SettingsAction::ModulePlace(M::Clock, 0), &hidden).unwrap();
+        assert_eq!(
+            shown.modules.unwrap().groups()[2].last().copied(),
+            Some(M::Clock)
+        );
+        let centred = edit(SettingsAction::ModuleZone(M::Clock, 1), &none).unwrap();
+        assert!(centred.modules.unwrap().groups()[1].contains(&M::Clock));
+        assert!(
+            edit(SettingsAction::ModulePlace(M::Clock, 1), &none).is_none(),
+            "the Deck carrier is not invented for arbitrary Bar modules"
         );
     }
 
@@ -5560,6 +6498,7 @@ mod tests {
         assert_eq!(SettingsAction::CycleDeckEdge.slug(), "deck_edge");
     }
 
+    #[cfg(not(feature = "component-lab"))]
     #[test]
     fn a_ready_profile_turns_bar_values_into_controls() {
         let (p, n, b, a) = empty();
@@ -5942,11 +6881,17 @@ mod tests {
         }
         let value = |lines: &[SettingsLine], setting: S| {
             lines.iter().find_map(|line| match line {
-                SettingsLine::Stepper {
+                SettingsLine::Slider {
                     value,
                     up: SettingsAction::Live(LiveControl::Surface(s, 1)),
                     ..
                 } if *s == setting => Some(value.clone()),
+                SettingsLine::Segment { options, .. } => options
+                    .iter()
+                    .find(|o| {
+                        o.action == SettingsAction::Live(LiveControl::SurfaceChoice(setting, 1))
+                    })
+                    .map(|_| String::new()),
                 _ => None,
             })
         };
@@ -5993,7 +6938,7 @@ mod tests {
         for setting in [S::MaterialStiffness, S::MaterialDamping, S::MaterialMass] {
             assert!(
                 value(&lines, setting).is_some(),
-                "{setting:?} is a stepper on Custom"
+                "{setting:?} is live on Custom"
             );
         }
         let mut named = SurfacePrefs::default();
@@ -6001,8 +6946,17 @@ mod tests {
         let lines = advanced(&named);
         for setting in [S::MaterialStiffness, S::MaterialDamping, S::MaterialMass] {
             assert!(
-                value(&lines, setting).is_none(),
-                "{setting:?} is read-only on Crisp"
+                lines.iter().any(|line| matches!(
+                    line,
+                    SettingsLine::Slider { label, disabled: true, .. }
+                        if matches!(
+                            (label.as_str(), setting),
+                            ("Stiffness", S::MaterialStiffness)
+                                | ("Damping", S::MaterialDamping)
+                                | ("Mass", S::MaterialMass)
+                        )
+                )),
+                "{setting:?} is dimmed on Crisp"
             );
         }
     }
@@ -6073,7 +7027,7 @@ mod tests {
         }
         let value = |lines: &[SettingsLine], setting: S| {
             lines.iter().find_map(|line| match line {
-                SettingsLine::Stepper {
+                SettingsLine::Slider {
                     value,
                     up: SettingsAction::Live(LiveControl::Surface(s, 1)),
                     ..
@@ -6093,7 +7047,12 @@ mod tests {
         assert_eq!(value(&lines, S::DeckGap).as_deref(), Some("10 px"));
         assert_eq!(value(&lines, S::DeckPad).as_deref(), Some("10 px"));
         assert_eq!(value(&lines, S::ShapeJointFillet).as_deref(), Some("30 px"));
-        assert!(value(&lines, S::HoleCorner).is_some());
+        assert!(lines.iter().any(|line| matches!(
+            line,
+            SettingsLine::Segment { label, options, .. }
+                if label == "Hole corners"
+                    && options.iter().any(|o| o.label == "Circular" && o.active)
+        )));
         assert_eq!(crate::reference_bar::border_thickness_for(&defaults), 10.0);
         assert_eq!(crate::reference_bar::border_rounding_for(&defaults), 25.0);
         assert_eq!(crate::deck::gap_for(&defaults), 10.0);
@@ -6151,7 +7110,10 @@ mod tests {
         let default_spring = defaults.material_spring.spring_config();
         assert_ne!(custom.stiffness, default_spring.stiffness);
         let lines = advanced(&spring);
-        assert!(value(&lines, S::MaterialStiffness).is_none());
+        assert!(lines.iter().any(|line| matches!(
+            line,
+            SettingsLine::Slider { label, disabled: true, .. } if label == "Stiffness"
+        )));
         let reloaded = parse_surfaces(&serde_json::to_string(&spring).unwrap());
         assert_eq!(reloaded.material_spring, spring.material_spring);
         assert_eq!(reloaded.material_spring.spring_config(), custom);

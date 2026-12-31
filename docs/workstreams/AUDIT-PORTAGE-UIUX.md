@@ -163,3 +163,30 @@ restent à brancher.
   branché par décision (aucun chemin émis par la maquette).
 - **Reste ouvert** : upgrade visuel fin au-delà de la parité Q9 mesurée et
   essai evdev sur périphérique physique avec seat isolé (non disponible).
+
+
+## Mise à jour 2026-12-30 — parité ciblée AppStack/Deck/Réglages (ADR-031)
+
+- **AppStack propositions (`applications-modes`, Q9 pass)** : panneau
+  réduit à la feuille 316×416 (comme la maquette), grille/rail masqués,
+  `Name` sans `@n`/`default`, largeur de champ 288 px.
+- **Bar (`reglages-bar`, Q9 pass 4/4)** : lignes de modules de la maquette
+  (place/zone/flèches + aide requise), 17 contrôles `SurfacePrefs.bar`
+  persistés, actions `ModulePlace`/`ModuleZone`/`ModuleOrder`/`DeckModulePin`
+  et `BarSide`. Limites : consommation complète de `BarPrefs` au rendu à
+  brancher ; `Deck` arbitraire d’un module de Bar non porté ; `Clipboard`
+  labo inerte.
+- **Avancé (`reglages-advanced`, Q9 pass 4/4)** : curseurs et segments de la
+  maquette, désactivation du ressort hors `Custom`, champs
+  `extrude_style`/`extrude_content`/`matter_render` persistés ; largeurs de
+  segments mesurées pour Space Grotesk Medium 12,5 px (repli des aides
+  conforme). Limites : consommation des 3 nouveaux champs au rendu encore
+  ouverte ; défauts `ShapePrefs` ADR-001 conservés (fixture synchronisée en
+  Q9).
+- **Survol Deck (`deck-hover`, Q9 pass)** : vague et languette vérifiées
+  (`amount=1.000`, carte `scale=1.500`, tab 26 px) ; limite : cartes de
+  fixture différentes, fiche native au survol (`sheet_dwell_ms`) hors
+  maquette, neutralisée dans la paire.
+- **Surfaces/plafond** : ADR-031 porte SUR-012 à **23 pages / 272 contrôles**
+  (décision opérateur, correction de mesure 271 → 272). Preuves :
+  `docs/evidence/q9-v2/{applications-modes,deck-hover,reglages-bar,reglages-advanced}/`.

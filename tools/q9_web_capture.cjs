@@ -76,8 +76,8 @@ const { chromium } = require(pw);
         throw new Error('utilities: quick-settings envelope did not open');
       }
     }
-    if (action === 'reglages' || action === 'reglages-deck' || action === 'reglages-mouvements' || action === 'reglages-controles') {
-      const pageName = action === 'reglages-deck' ? 'deck' : action === 'reglages-mouvements' ? 'motion' : action === 'reglages-controles' ? 'controls' : 'appearance';
+    if (action === 'reglages' || action === 'reglages-deck' || action === 'reglages-mouvements' || action === 'reglages-controles' || action === 'reglages-bar' || action === 'reglages-advanced') {
+      const pageName = action === 'reglages-deck' ? 'deck' : action === 'reglages-mouvements' ? 'motion' : action === 'reglages-controles' ? 'controls' : action === 'reglages-bar' ? 'bar' : action === 'reglages-advanced' ? 'advanced' : 'appearance';
       const gear = page.locator('.deck [data-entity="card.main.module.settings"]').first();
       const box = await gear.boundingBox();
       if (!box) throw new Error('reglages: settings deck module not found');
@@ -109,7 +109,7 @@ const { chromium } = require(pw);
         await page.waitForTimeout(150);
       }
     }
-    if (action === 'applications') {
+    if (action === 'applications' || action === 'applications-modes') {
       const apps = page.locator('.deck [data-entity="card.main.module.apps"]').first();
       const box = await apps.boundingBox();
       if (!box) throw new Error('applications: appstack deck module not found');
@@ -118,8 +118,27 @@ const { chromium } = require(pw);
       if (await page.locator('.appstack').count() === 0) {
         throw new Error('applications: appstack did not open');
       }
+      if (action === 'applications-modes') {
+        const input = page.locator('.appstack .asfield input').first();
+        await input.click();
+        await page.keyboard.type('@');
+        await page.waitForTimeout(650);
+        const shown = await page.locator('.appstack .asprop:not([hidden])').count();
+        if (shown === 0) throw new Error('applications-modes: proposal not shown');
+      }
       await page.mouse.move(16 + 700, 16 + 500);
       await page.waitForTimeout(500);
+    }
+    if (action === 'deck-hover') {
+      const card = page.locator('.deck .card[data-kind=card]').first();
+      const box = await card.boundingBox();
+      if (!box) throw new Error('deck-hover: deck card not found');
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(950);
+      if (await page.locator('.deck .tab').count() === 0 && await page.locator('.deck .name').count() === 0) {
+        // The wave/hover still paints even if the tab uses another class.
+        await page.waitForTimeout(200);
+      }
     }
     if (action === 'bar-menu' || action === 'bar-edition') {
       const clock = page.locator('.bar .module[data-module=clock]');
