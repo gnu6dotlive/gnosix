@@ -35,8 +35,14 @@ impl SceneHost {
         record: &crate::product_runtime::ProductLaunchRecord,
         cx: &mut Context<Self>,
     ) {
+        if !record.terminal.as_ref().is_some_and(|t| t.is_launched()) {
+            return;
+        }
+        // ADR-030: delegate the launch retile to Hyprland's windowsMove
+        // animation (duration from motion_retile_ms; reduced motion jumps).
+        crate::hypr_retile::apply_for_launch_logged(self.effective_reduced_motion());
         let ceiling = crate::surface_prefs::current().behaviour.launch_feedback_s;
-        if ceiling == 0 || !record.terminal.as_ref().is_some_and(|t| t.is_launched()) {
+        if ceiling == 0 {
             return;
         }
         let key = record.entry.as_str().to_owned();

@@ -240,6 +240,8 @@ hl.config({
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 -- ADR-027: SUPER+CTRL+hold on an open window arms the window→card gesture.
 hl.bind("SUPER + CTRL + mouse:272", function() hl.exec_cmd("$RUN/window-card-helper") end, { mouse = true })
+-- ADR-030: retuile Hyprland délégué (snippet géré par le shell).
+pcall(dofile, "$XDG_CONFIG_HOME/hypr/gnosix-retile.lua")
 CONF
 # Parent state before nested
 parent_hypr clients -j > "$RUN/logs/parent-clients-before.json" 2>/dev/null || echo '[]' > "$RUN/logs/parent-clients-before.json"

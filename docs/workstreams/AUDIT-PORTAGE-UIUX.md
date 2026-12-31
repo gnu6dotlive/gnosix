@@ -157,6 +157,9 @@ restent à brancher.
   vol `desktop.window->held.card`, rejeu imbriqué scripté **et** rejeu via le
   vrai helper evdev sur composieur imbriqué isolé avec bind hôte actif
   (preuves dans `docs/evidence/adr027-window-card/`).
-- **Restent ouverts** : retuilage des fenêtres Hyprland (le shell ne compose
-  pas les fenêtres), `held.window` (aucun chemin émis par la maquette), et
-  l’upgrade visuel fin au-delà de la parité Q9 mesurée.
+- **Retuile Hyprland (ADR-030)** : délégué au compositeur par
+  `gnosix-retile.lua` (`windowsMove`, durée `motion_retile_ms`, rechargement
+  ciblé + vérification `hyprctl animations`) ; `held.window` reste non
+  branché par décision (aucun chemin émis par la maquette).
+- **Reste ouvert** : upgrade visuel fin au-delà de la parité Q9 mesurée et
+  essai evdev sur périphérique physique avec seat isolé (non disponible).

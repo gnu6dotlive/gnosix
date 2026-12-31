@@ -112,6 +112,9 @@ impl SceneHost {
         pointer: (f32, f32),
         cx: &mut Context<Self>,
     ) -> bool {
+        // ADR-030: before the launch opens a window, delegate the workspace
+        // retile to Hyprland (windowsMove duration from motion_retile_ms).
+        crate::hypr_retile::apply_for_launch_logged(self.effective_reduced_motion());
         let from_place = match drag.source {
             DragSource::Card { .. } => "held.card",
             DragSource::Tile => "appstack.card",
